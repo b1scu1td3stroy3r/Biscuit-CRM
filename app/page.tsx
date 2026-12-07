@@ -9,6 +9,8 @@ import OnboardingWizard from '../components/OnboardingWizard';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
 import { canAccessManagerHub } from '../lib/permissions';
+import { loadStageOverrides, applyStageOverrides, StageOverrides } from '../lib/workspaceConfig';
+import WorkspaceConfigModal from '../components/WorkspaceConfigModal';
 
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
@@ -276,6 +278,11 @@ export default function Dashboard() {
       updatedAt: new Date().toISOString()
     } as any);
   };
+  // Pipeline label customisation (IT/MD)
+  const [stageOverrides, setStageOverrides] = useState<StageOverrides>({});
+  const [showStageConfig, setShowStageConfig] = useState(false);
+  useEffect(() => { loadStageOverrides().then(setStageOverrides); }, []);
+
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
   const [soItems, setSoItems] = useState<{ itemId: string; name: string; quantity: number; unitPrice: number; location: string }[]>([
@@ -1035,7 +1042,10 @@ export default function Dashboard() {
   // Resolve visible contacts scoped to active user clearance and org topology
   const scopedContacts = scopeContactsByOrg(contacts, currentProfile, roster, orgStructure);
 
-    const currentPipelineStages = department === 'Customer Services' ? CS_PIPELINE_STAGES : PIPELINE_STAGES;
+    const currentPipelineStages: Array<{ key: string; label: string; desc: string; color: string }> =
+      department === 'Customer Services'
+        ? (CS_PIPELINE_STAGES as any)
+        : applyStageOverrides(PIPELINE_STAGES, stageOverrides);
   const isMD = department === 'MD';
   const isIT = department === 'IT';
   const isSales = department === 'Sales';
@@ -1665,6 +1675,24 @@ export default function Dashboard() {
             department={department}
             contacts={contacts}
           />
+          {(isMD || isIT) && (
+            <div className="flex justify-end mb-3">
+              <button
+                onClick={() => setShowStageConfig(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition"
+              >
+                ⚙ Customise Pipeline Labels
+              </button>
+            </div>
+          )}
+          {showStageConfig && (
+            <WorkspaceConfigModal
+              baseStages={PIPELINE_STAGES as any}
+              overrides={stageOverrides}
+              onClose={() => setShowStageConfig(false)}
+              onSaved={(o) => setStageOverrides(o)}
+            />
+          )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
           {currentPipelineStages.map((col, idx) => {
             const colContacts = scopedContacts.filter(c => c.stage === col.key);
