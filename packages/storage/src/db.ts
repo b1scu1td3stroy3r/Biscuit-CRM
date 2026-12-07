@@ -552,95 +552,46 @@ export class BiscuitDB extends Dexie {
       whiteboardNotes: '++id, author, department, createdAt',
       settings: 'key, updatedAt'
     });
+    // Each version below adds only its NEW tables; Dexie carries unchanged
+    // tables forward. Versions MUST be strictly increasing — the previous schema
+    // declared SIX separate version(5) blocks, which Dexie cannot order, silently
+    // dropping most of these tables from the runtime schema.
     this.version(5).stores({
-      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
-      projects: '++id, title, companyName, startDate, endDate',
-      templates: '++id, category, title',
-      auditLogs: '++id, timestamp, actor, action, synced',
-      employees: '++id, name, department, status, role, clearanceLevel, primaryManagerId',
-      outbox: '++id, type, table, timestamp',
-      newsFeed: '++id, category, department, createdAt',
-      leaveRequests: '++id, employeeName, department, status, startDate',
-      holidays: '++id, employeeName, department, status, startDate',
-      callLogs: '++id, contactId, phoneNumber, callerName, timestamp',
-      whiteboardNotes: '++id, author, department, createdAt',
-      settings: 'key, updatedAt',
       mutationLog: 'id, timestamp, nodeId, tableName, entityId'
     });
-    this.version(5).stores({
-      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
-      projects: '++id, title, companyName, startDate, endDate',
-      templates: '++id, category, title',
-      auditLogs: '++id, timestamp, actor, action, synced',
-      employees: '++id, name, department, status, role, clearanceLevel, primaryManagerId',
-      outbox: '++id, type, table, timestamp',
-      newsFeed: '++id, category, department, createdAt',
-      leaveRequests: '++id, employeeName, department, status, startDate',
-      holidays: '++id, employeeName, department, status, startDate',
-      callLogs: '++id, contactId, phoneNumber, callerName, timestamp',
-      whiteboardNotes: '++id, author, department, createdAt',
-      settings: 'key, updatedAt',
+    this.version(6).stores({
       organisations: 'id, name, isParent',
       intercompanyEliminations: 'id, date, entityAId, entityBId, eliminated',
       cloudBackupConfig: 'id, provider'
     });
-    this.version(5).stores({
-      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
-      projects: '++id, title, companyName, startDate, endDate',
-      templates: '++id, category, title',
-      auditLogs: '++id, timestamp, actor, action, synced',
-      employees: '++id, name, department, status, role, clearanceLevel, primaryManagerId',
-      outbox: '++id, type, table, timestamp',
-      newsFeed: '++id, category, department, createdAt',
-      leaveRequests: '++id, employeeName, department, status, startDate',
-      holidays: '++id, employeeName, department, status, startDate',
-      callLogs: '++id, contactId, phoneNumber, callerName, timestamp',
-      whiteboardNotes: '++id, author, department, createdAt',
-      settings: 'key, updatedAt',
+    this.version(7).stores({
       billOfMaterials: 'id, parentSku, componentSku',
       signedContracts: 'id, documentTitle, signerEmail, sha256Hash',
       itcmdbLinks: 'id, assetId, ticketId'
     });
-    this.version(5).stores({
-      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
-      projects: '++id, title, companyName, startDate, endDate',
-      templates: '++id, category, title',
-      auditLogs: '++id, timestamp, actor, action, synced',
-      employees: '++id, name, department, status, role, clearanceLevel, primaryManagerId',
-      outbox: '++id, type, table, timestamp',
-      newsFeed: '++id, category, department, createdAt',
-      leaveRequests: '++id, employeeName, department, status, startDate',
-      holidays: '++id, employeeName, department, status, startDate',
-      callLogs: '++id, contactId, phoneNumber, callerName, timestamp',
-      whiteboardNotes: '++id, author, department, createdAt',
-      settings: 'key, updatedAt',
+    this.version(8).stores({
       fixedAssets: 'id, category, purchaseDate',
       threeWayMatches: 'id, purchaseOrderId, billId, status, approved'
     });
-    this.version(5).stores({
-      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
-      templates: '++id, category, title',
-      auditLogs: '++id, timestamp, actor, action, synced',
-      employees: '++id, name, department, status, role, clearanceLevel, primaryManagerId',
-      outbox: '++id, type, table, timestamp',
-      newsFeed: '++id, category, department, createdAt',
-      leaveRequests: '++id, employeeName, department, status, startDate',
-      holidays: '++id, employeeName, department, status, startDate',
-      callLogs: '++id, contactId, phoneNumber, callerName, timestamp',
-      whiteboardNotes: '++id, author, department, createdAt',
-      settings: 'key, updatedAt',
+    this.version(9).stores({
       tasks: 'id, projectId, status, assignee, dueDate'
     });
-
-    this.version(5).stores({
+    this.version(10).stores({
       itTickets: '++id, ticketNumber, category, priority, status, requesterEmail, assignedTechId, createdAt, resolvedAt',
       internalTickets: '++id, ticketNumber, type, category, priority, status, requesterEmail, createdAt',
       teamKpis: '++id, managerId, targetScope, targetEmployeeId, department, horizon, metric, startDate, endDate, createdAt'
     });
-
-    this.version(6).stores({
+    this.version(11).stores({
       complianceCertificates: '++id, employeeId, department, certificationName, expiryDate, status, createdAt',
       giftAidClaims: '++id, donorName, donationDate, status, hmrcBatchReference, createdAt'
+    });
+    // Tables declared on the class and used across the app (inventory, journal
+    // entries, bank statement lines) but previously absent from every schema
+    // version, so their object stores never existed at runtime.
+    this.version(12).stores({
+      inventory: '++id, sku, category, status, updatedAt',
+      journalEntries: '++id, entryDate, reference, reconciled, createdAt',
+      bankLines: '++id, date, status, type, matchedJournalId'
     });
   }
 }
