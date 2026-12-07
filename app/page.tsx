@@ -8,6 +8,7 @@ import ManagementHub from '../components/ManagementHub';
 import OnboardingWizard from '../components/OnboardingWizard';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
+import { canAccessManagerHub } from '../lib/permissions';
 
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
@@ -1486,8 +1487,8 @@ export default function Dashboard() {
           </button>
         )}
 
-        {/* Supervisor Management Hub */}
-        {(isMD || isIT || (currentProfile && currentProfile.clearanceLevel >= 2) || allowedTabs?.includes('management')) && (
+        {/* Supervisor Management Hub — Team Leader (clearance 2) and above only */}
+        {canAccessManagerHub(currentProfile) && (
           <button
             onClick={() => setViewMode('management' as any)}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${
@@ -1635,8 +1636,8 @@ export default function Dashboard() {
         />
       )}
 
-      {/* Screen: Management Hub */}
-      {viewMode === 'management' && (
+      {/* Screen: Management Hub — gated again at render for defence in depth */}
+      {viewMode === 'management' && canAccessManagerHub(currentProfile) && (
         <ManagementHub
           currentProfile={currentProfile}
           onAwardXP={awardRepXP}

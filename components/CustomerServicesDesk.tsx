@@ -1,6 +1,7 @@
 // Zendesk SLA Parity Engine Enabled
 "use client";
 import { Contact, db } from "../packages/storage/src/db";
+import { DEMO_MODE } from "../lib/demoMode";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -416,12 +417,14 @@ export default function CustomerServicesDesk({
               <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-center py-8">
                 <PhoneIncoming className="w-8 h-8 text-slate-600 mx-auto mb-2" />
                 <p className="text-xs text-slate-400">Lines Ready. Waiting for next customer dial...</p>
-                <button
-                  onClick={() => { setIncomingCall(true); setRingTimeSeconds(2); }}
-                  className="mt-3 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700"
-                >
-                  Simulate Inbound Call
-                </button>
+                {DEMO_MODE && (
+                  <button
+                    onClick={() => { setIncomingCall(true); setRingTimeSeconds(2); }}
+                    className="mt-3 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs border border-slate-700"
+                  >
+                    Simulate Inbound Call
+                  </button>
+                )}
               </div>
             )}
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Package, Search, X, CheckCircle, AlertTriangle, Layers, ArrowUpRight, Upload, Plus } from "lucide-react";
 import { db, InventoryItem } from "../packages/storage/src/db";
+import { canImportStock as canImportStockPerm } from "../lib/permissions";
 
 export default function LiveStockHUDModal({ currentUserRole,
   isOpen,
@@ -17,16 +18,10 @@ export default function LiveStockHUDModal({ currentUserRole,
   currentDepartment?: string;
   currentUserRole?: string;
 }) {
-    const userRoleStr = typeof currentUser === 'string'
-    ? currentUser
-    : (currentUser as any)?.role || (currentUser as any)?.name || (typeof window !== 'undefined' ? localStorage.getItem('biscuit_crm_user_role') || 'Managing Director' : 'Managing Director');
-
-  const canImportStock = [
-    'Managing Director',
-    'Operations Manager',
-    'IT Manager',
-    'Procurement Manager'
-  ].includes(userRoleStr);
+  // Fail closed: only a resolved MD, or a Manager+ in Operations / IT /
+  // Procurement, may import stock. An unresolved user gets no import rights
+  // (previously this defaulted to "Managing Director", which was fail-open).
+  const canImportStock = canImportStockPerm(currentUser);
   const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
