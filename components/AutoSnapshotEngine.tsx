@@ -40,8 +40,17 @@ export default function AutoSnapshotEngine() {
         setS3Endpoint(parsed.endpoint || '');
         setS3Bucket(parsed.bucket || '');
         setS3AccessKey(parsed.accessKey || '');
-        setS3SecretKey(parsed.secretKey || '');
-        setIsCloudConfigured(true);
+        // The secret key is NEVER restored from storage — it is kept in memory
+        // only (see saveCloudConfig). Purge any legacy plaintext secret written
+        // by an older build so it no longer sits at rest in the browser.
+        if (parsed.secretKey) {
+          localStorage.setItem('biscuit_s3_backup_config', JSON.stringify({
+            endpoint: parsed.endpoint || '',
+            bucket: parsed.bucket || '',
+            accessKey: parsed.accessKey || '',
+          }));
+        }
+        setIsCloudConfigured(Boolean(parsed.endpoint && parsed.bucket));
       } catch {}
     }
   }, []);
@@ -84,14 +93,17 @@ export default function AutoSnapshotEngine() {
 
   const saveCloudConfig = (e: React.FormEvent) => {
     e.preventDefault();
+    // SECURITY: never persist the secret access key in the browser. localStorage
+    // is readable by any script on the page (e.g. via XSS) and survives across
+    // sessions. We store only the non-secret config; the secret key stays in
+    // memory for this session and must be re-entered next time.
     localStorage.setItem('biscuit_s3_backup_config', JSON.stringify({
       endpoint: s3Endpoint.trim(),
       bucket: s3Bucket.trim(),
-      accessKey: s3AccessKey.trim(),
-      secretKey: s3SecretKey.trim()
+      accessKey: s3AccessKey.trim()
     }));
     setIsCloudConfigured(true);
-    alert('BYO Cloud Storage settings saved. Automatic zero-knowledge backup target locked.');
+    alert('Cloud backup target saved. For security, your secret key is kept only in memory for this session — you will re-enter it next time.');
   };
 
   return (
