@@ -1,4 +1,5 @@
 import { Contact } from './db';
+import { sanitizeVaultContacts } from './vaultSchema';
 
 export interface VaultDiscoveryResult {
   provider: 'google' | 'microsoft';
@@ -56,9 +57,8 @@ export async function discoverGoogleVault(accessToken: string): Promise<VaultDis
       if (download.ok) {
         try {
           const parsed = await download.json();
-          if (Array.isArray(parsed.contacts)) {
-            contacts = parsed.contacts;
-          }
+          // The vault file is untrusted input — validate & sanitise, never trust.
+          contacts = sanitizeVaultContacts((parsed as any)?.contacts);
         } catch (e) {
           console.warn('Could not parse existing biscuit_data.json', e);
         }
@@ -121,9 +121,8 @@ export async function discoverMicrosoftVault(accessToken: string): Promise<Vault
       if (dbRes.ok) {
         foundDb = true;
         const parsed = await dbRes.json();
-        if (Array.isArray(parsed.contacts)) {
-          contacts = parsed.contacts;
-        }
+        // The vault file is untrusted input — validate & sanitise, never trust.
+        contacts = sanitizeVaultContacts((parsed as any)?.contacts);
       }
     }
   } catch (err) {
