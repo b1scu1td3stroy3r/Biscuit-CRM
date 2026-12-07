@@ -86,3 +86,20 @@ export function canAccessManagerHub(user: unknown): boolean {
   if (!s) return false;
   return isMD(s) || s.clearanceLevel >= CLEARANCE.TEAM_LEADER;
 }
+
+/**
+ * Manage user accounts — add, suspend, reactivate, offboard, and change another
+ * user's clearance or privileges. Granted to: MD; anyone holding the
+ * canManageRoster privilege; or an IT / HR user at Manager level or above.
+ * This is a privilege-escalation surface, so it fails closed.
+ */
+export function canManageUsers(user: unknown): boolean {
+  const s = toSubject(user);
+  if (!s) return false;
+  if (isMD(s)) return true;
+  if (s.customPrivileges?.canManageRoster) return true;
+  return (
+    (s.department === 'IT' || s.department === 'HR') &&
+    s.clearanceLevel >= CLEARANCE.MANAGER
+  );
+}
