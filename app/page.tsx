@@ -1624,6 +1624,7 @@ export default function Dashboard() {
             triggerDebouncedSync();
           }}
           currentUser={senderName}
+          currentProfile={currentProfile}
           employees={roster}
         />
       )}
