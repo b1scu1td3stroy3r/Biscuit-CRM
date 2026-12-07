@@ -40,6 +40,7 @@ import {
   Landmark,
 } from 'lucide-react';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
+import { canEditTaxInfo } from '../lib/permissions';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -48,6 +49,7 @@ interface FinanceDeskProps {
   contacts: Contact[];
   onContactUpdated: () => void;
   currentUser: string;
+  currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
 }
 
@@ -81,6 +83,7 @@ export default function FinanceDesk({
   contacts,
   onContactUpdated,
   currentUser,
+  currentProfile = null,
   employees = []
 }: FinanceDeskProps) {
 
@@ -469,18 +472,10 @@ const statutoryMetrics = useMemo(() => {
     ? currentUser 
     : (currentUser as any)?.role || (currentUser as any)?.name || '';
 
-  const userRoleRaw = (
-    typeof currentUser === 'string' ? currentUser :
-    (currentUser as any)?.role || (currentUser as any)?.name || ''
-  ).toLowerCase();
-
-  const canEditTax = Boolean(
-    userRoleRaw.includes('director') ||
-    userRoleRaw.includes('md') ||
-    userRoleRaw.includes('finance') ||
-    (currentUser as any)?.department === 'Finance' ||
-    (currentUser as any)?.department === 'Executive'
-  );
+  // Fail closed: only MD, Finance Manager, or Finance Director may edit tax info.
+  // (Previously this matched substrings of the user's name, which let any
+  // Finance-dept user — including assistants — and any Director through.)
+  const canEditTax = canEditTaxInfo(currentProfile);
 
   const handleSaveHmrcSettings = (updates: Partial<typeof hmrcSettings>) => {
     const next = { ...hmrcSettings, ...updates };
