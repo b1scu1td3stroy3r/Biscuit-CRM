@@ -102,6 +102,7 @@ export default function EmployeeHub({
   const [supportTitle, setSupportTitle] = useState('');
   const [supportDesc, setSupportDesc] = useState('');
   const [supportPriority, setSupportPriority] = useState('P3-Medium');
+  const [profileSaved, setProfileSaved] = useState(false);
   
   const [profile, setProfile] = useState<EmployeeProfile>({
     name: currentRepName || 'Team Member',
@@ -282,6 +283,20 @@ export default function EmployeeHub({
     if (profile.id) {
       await db.employees.update(profile.id, { xp: updatedXP, level: prog.level });
     }
+  };
+
+  // Self-service: let a user set their OWN directory links & contact details.
+  const handleSaveProfileLinks = async () => {
+    if (!profile.id) return;
+    await db.employees.update(profile.id, {
+      companyPhone: profile.companyPhone || '',
+      linkedInUrl: profile.linkedInUrl || '',
+      duolingoProfile: profile.duolingoProfile || '',
+      credlyProfile: profile.credlyProfile || '',
+      openLearnProfile: profile.openLearnProfile || '',
+    });
+    setProfileSaved(true);
+    setTimeout(() => setProfileSaved(false), 2000);
   };
 
   const handleCreateNote = async (e: React.FormEvent) => {
@@ -572,6 +587,39 @@ export default function EmployeeHub({
               <span>&bull;</span>
               <span className="text-emerald-400 font-mono">{contacts.length} Accounts Monitored</span>
             </p>
+
+            {/* Self-service profile & badge links */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">My Profile &amp; Badges</span>
+                <button
+                  onClick={handleSaveProfileLinks}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition"
+                >
+                  {profileSaved ? 'Saved ✓' : 'Save'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {([
+                  ['companyPhone', 'Company phone / extension', '+44 20 1234 5678 x204'],
+                  ['linkedInUrl', 'LinkedIn URL', 'https://linkedin.com/in/you'],
+                  ['credlyProfile', 'Credly profile URL', 'https://credly.com/users/you'],
+                  ['duolingoProfile', 'Duolingo username', '@yourhandle'],
+                  ['openLearnProfile', 'OpenLearn profile URL', 'https://open.edu/...'],
+                ] as const).map(([key, label, ph]) => (
+                  <label key={key} className="block">
+                    <span className="text-[10px] text-slate-500">{label}</span>
+                    <input
+                      type="text"
+                      value={(profile as any)[key] || ''}
+                      onChange={(e) => setProfile({ ...profile, [key]: e.target.value })}
+                      placeholder={ph}
+                      className="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-400"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
