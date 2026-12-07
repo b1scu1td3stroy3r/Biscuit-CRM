@@ -11,6 +11,8 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@stripe/react-stripe-js": "^2.8.1",
+    "@stripe/stripe-js": "^4.9.0",
     "cmdk": "^1.0.0",
     "dexie": "^4.0.10",
     "lucide-react": "^0.460.0",
