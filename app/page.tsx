@@ -604,6 +604,8 @@ export default function Dashboard() {
     localStorage.removeItem('biscuit_crm_google_token');
     localStorage.removeItem('biscuit_crm_google_token_exp');
     localStorage.removeItem('biscuit_crm_google_refresh_token');
+    // Also clear the server-side HttpOnly refresh cookies (JS can't touch them).
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null);
   };
 
