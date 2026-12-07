@@ -2,6 +2,7 @@
 
 import { parseBankCSV, ParsedTransaction } from '../packages/storage/src/bankParser';
 import React, { useState, useEffect, useMemo } from 'react';
+import { MotoPaymentForm } from './MotoPaymentForm';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -495,16 +496,7 @@ const statutoryMetrics = useMemo(() => {
 
   // MOTO Phone Terminal Modal
   const [phonePaymentContact, setPhonePaymentContact] = useState<Contact | null>(null);
-  const [cardForm, setCardForm] = useState({
-    cardNumber: '',
-    expMonth: '',
-    expYear: '',
-    cvc: '',
-    amount: ''
-  });
-  const [isCharging, setIsCharging] = useState(false);
-  const [chargeError, setChargeError] = useState<string | null>(null);
-  const [chargeSuccess, setChargeSuccess] = useState(false);
+  const [motoInitialAmount, setMotoInitialAmount] = useState('');
 
   // Credit Note Modal State
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
@@ -598,11 +590,9 @@ const statutoryMetrics = useMemo(() => {
 
   // Load Stripe Key & Courier Shipping Costs
   useEffect(() => {
-    const savedKey = localStorage.getItem('biscuit_crm_stripe_secret_key');
-    if (savedKey) {
-      setStripeKey(savedKey);
-      setIsKeySaved(true);
-    }
+    // The Stripe secret key is configured server-side (STRIPE_SECRET_KEY) and is
+    // never read from or stored in the browser. Flag as configured for the UI.
+    setIsKeySaved(true);
 
     // Pull shipping costs from Operations Desk if not yet synchronized
     try {
@@ -639,9 +629,13 @@ const statutoryMetrics = useMemo(() => {
 
   const handleSaveKey = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('biscuit_crm_stripe_secret_key', stripeKey.trim());
+    // The Stripe secret key now lives only in server env (STRIPE_SECRET_KEY).
+    // Never persist a secret key in the browser (localStorage is readable by any
+    // script running on the page, e.g. via XSS). This handler is retained only so
+    // the legacy form does not error; the key-entry field is vestigial and should
+    // be removed in a follow-up.
     setIsKeySaved(true);
-    alert('Stripe Secret Key saved locally.');
+    alert('Stripe is configured on the server. No secret key is stored in the browser.');
   };
 
   // Helper to record a transaction in ledger
@@ -1702,8 +1696,8 @@ const statutoryMetrics = useMemo(() => {
                             </button>
                             <button
                               onClick={() => {
+                                setMotoInitialAmount(gross.toString());
                                 setPhonePaymentContact(contact);
-                                setCardForm(prev => ({ ...prev, amount: gross.toString() }));
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
                             >
@@ -3227,148 +3221,34 @@ const statutoryMetrics = useMemo(() => {
               </button>
             </div>
 
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              setIsCharging(true);
-              setChargeError(null);
-
-              try {
-                const res = await fetch('/api/stripe/charge', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    apiKey: stripeKey.trim(),
-                    contact: phonePaymentContact,
-                    amount: Number(cardForm.amount),
-                    cardNumber: cardForm.cardNumber,
-                    expMonth: cardForm.expMonth,
-                    expYear: cardForm.expYear,
-                    cvc: cardForm.cvc,
-                  }),
-                });
-
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Payment declined.');
-
+            <MotoPaymentForm
+              contact={phonePaymentContact}
+              initialAmount={motoInitialAmount}
+              onClose={() => setPhonePaymentContact(null)}
+              onPaid={async (amount) => {
                 await db.contacts.update(phonePaymentContact.id!, {
                   invoiceStatus: 'Paid',
                   paymentMethod: 'Stripe Card',
                   updatedAt: new Date().toISOString(),
                 });
-
                 recordTransaction({
                   type: 'incoming',
                   category: 'Customer Settlement',
                   reference: `MOTO-${phonePaymentContact.accountNumber}`,
                   counterparty: phonePaymentContact.company || phonePaymentContact.name,
-                  grossAmount: Number(cardForm.amount),
-                  vatAmount: Number(cardForm.amount) * 0.2,
-                  netAmount: Number(cardForm.amount) * 0.8,
+                  grossAmount: amount,
+                  vatAmount: amount * 0.2,
+                  netAmount: amount * 0.8,
                   status: 'Settled',
                   paymentMethod: 'Stripe Card',
-                  timestamp: new Date().toISOString()
+                  timestamp: new Date().toISOString(),
                 });
-
-                setChargeSuccess(true);
                 setTimeout(() => {
                   setPhonePaymentContact(null);
-                  setChargeSuccess(false);
                   onContactUpdated();
-                }, 1500);
-              } catch (err: any) {
-                setChargeError(err.message || 'Payment failed.');
-              } finally {
-                setIsCharging(false);
-              }
-            }} className="space-y-4">
-              {chargeError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
-                  {chargeError}
-                </div>
-              )}
-              {chargeSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
-                  Payment successfully authorized and captured.
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Total Charge (£)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={cardForm.amount}
-                  onChange={(e) => setCardForm({ ...cardForm, amount: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Card Number</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="4242 •••• •••• 4242"
-                  value={cardForm.cardNumber}
-                  onChange={(e) => setCardForm({ ...cardForm, cardNumber: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">MM</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="12"
-                    value={cardForm.expMonth}
-                    onChange={(e) => setCardForm({ ...cardForm, expMonth: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono text-center"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">YY</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="28"
-                    value={cardForm.expYear}
-                    onChange={(e) => setCardForm({ ...cardForm, expYear: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono text-center"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-400 mb-1">CVC</label>
-                  <input
-                    type="password"
-                    required
-                    placeholder="•••"
-                    value={cardForm.cvc}
-                    onChange={(e) => setCardForm({ ...cardForm, cvc: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono text-center"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPhonePaymentContact(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCharging}
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
-                >
-                  {isCharging ? 'Authorizing...' : 'Process MOTO Payment'}
-                </button>
-              </div>
-            </form>
+                }, 1200);
+              }}
+            />
           </div>
         </div>
       )}
