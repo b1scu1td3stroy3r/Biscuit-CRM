@@ -1580,6 +1580,7 @@ export default function Dashboard() {
         <OrgRosterDesk
           currentRepName={senderName}
           userRole={department}
+          currentProfile={currentProfile}
           contacts={contacts}
           onDataChanged={loadData}
         />

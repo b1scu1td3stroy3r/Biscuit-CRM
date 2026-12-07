@@ -8,15 +8,20 @@ import {
 } from 'lucide-react';
 import { db, EmployeeProfile, DepartmentRole, OrgStructureType, ClearanceLevel, Contact } from '../packages/storage/src/db';
 import { CLEARANCE_LABELS } from '../packages/storage/src/orgEngine';
+import { canManageUsers } from '../lib/permissions';
 
 interface OrgRosterDeskProps {
   currentRepName: string;
   userRole: DepartmentRole;
+  currentProfile?: EmployeeProfile | null;
   contacts: Contact[];
   onDataChanged: () => void;
 }
 
-export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDataChanged }: OrgRosterDeskProps) {
+export default function OrgRosterDesk({ currentRepName, userRole, currentProfile = null, contacts, onDataChanged }: OrgRosterDeskProps) {
+  // Fail-closed gate for all account-management actions (add / suspend /
+  // reactivate / offboard, and editing another user's clearance or privileges).
+  const canManage = canManageUsers(currentProfile);
   const [roster, setRoster] = useState<EmployeeProfile[]>([]);
   const [orgStructure, setOrgStructure] = useState<OrgStructureType>('Hierarchical');
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeProfile | null>(null);
@@ -87,10 +92,44 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
 
   const handleUpdateEmployee = async (emp: EmployeeProfile) => {
     if (!emp.id) return;
+    if (!canManage) return; // fail closed — only authorised managers may write
     await db.employees.put(emp);
     setSelectedEmployee(emp);
     await loadOrgData();
     onDataChanged();
+  };
+
+  // Suspend / reactivate a user account (reversible status change).
+  const handleSetStatus = async (
+    emp: EmployeeProfile,
+    status: EmployeeProfile['status']
+  ) => {
+    if (!canManage || !emp.id) return;
+    await handleUpdateEmployee({ ...emp, status });
+  };
+
+  // Offboard: deactivate the account but RETAIN the record (referential
+  // integrity for contacts, audit logs, KPIs). handoverActive flags their
+  // accounts for reallocation.
+  const handleOffboard = async (emp: EmployeeProfile) => {
+    if (!canManage || !emp.id) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Offboard ${emp.name}? Their account is deactivated and sign-in revoked, but their records are kept for audit and reporting.`
+      )
+    ) {
+      return;
+    }
+    await handleUpdateEmployee({ ...emp, status: 'Dormant', handoverActive: true });
+  };
+
+  const statusBadgeClass = (status?: EmployeeProfile['status']) => {
+    if (status === 'Dormant')
+      return 'bg-rose-950/40 text-rose-300 border-rose-800/50';
+    if (status === 'On Leave')
+      return 'bg-amber-950/40 text-amber-300 border-amber-800/50';
+    return 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50';
   };
 
   const potentialManagers = roster.filter(e => (e.clearanceLevel || 1) >= 2);
@@ -155,12 +194,14 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
             {orgStructure === 'Matrix' && ' Dual reporting enabled. Functional Heads and Dotted-Line Project Leads share joint visibility.'}
           </span>
         </div>
-        <button
-          onClick={() => setIsNewModalOpen(true)}
-          className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-lg font-bold text-xs transition"
-        >
-          <UserPlus className="w-3.5 h-3.5" /> Add Staff Member
-        </button>
+        {canManage && (
+          <button
+            onClick={() => setIsNewModalOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-lg font-bold text-xs transition"
+          >
+            <UserPlus className="w-3.5 h-3.5" /> Add Staff Member
+          </button>
+        )}
       </div>
 
       {/* Main Roster Grid */}
@@ -232,6 +273,45 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                 </span>
               </div>
 
+              {/* Account Status & Lifecycle */}
+              <div className="mt-4 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-300">Account Status</span>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadgeClass(selectedEmployee.status)}`}>
+                    {selectedEmployee.status || 'Active'}
+                  </span>
+                </div>
+                {canManage ? (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {selectedEmployee.status === 'Dormant' ? (
+                      <button
+                        onClick={() => handleSetStatus(selectedEmployee, 'Active')}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] transition"
+                      >
+                        Reactivate
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleSetStatus(selectedEmployee, 'Dormant')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-[11px] transition"
+                      >
+                        Suspend
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleOffboard(selectedEmployee)}
+                      className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold text-[11px] transition"
+                    >
+                      Offboard
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    You don&apos;t have permission to change account status.
+                  </p>
+                )}
+              </div>
+
               {/* Clearance Level Slider */}
               <div className="mt-4 space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
@@ -246,11 +326,12 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                   max="5"
                   step="1"
                   value={selectedEmployee.clearanceLevel || 1}
+                  disabled={!canManage}
                   onChange={(e) => handleUpdateEmployee({
                     ...selectedEmployee,
                     clearanceLevel: Number(e.target.value) as ClearanceLevel,
                   })}
-                  className="w-full accent-amber-500"
+                  className={`w-full accent-amber-500 ${!canManage ? 'opacity-50 cursor-not-allowed' : ''}`}
                 />
                 <p className="text-[11px] text-slate-400">
                   {CLEARANCE_LABELS[selectedEmployee.clearanceLevel || 1].title}
@@ -265,6 +346,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                   </label>
                   <select
                     value={selectedEmployee.primaryManagerId || ''}
+                    disabled={!canManage}
                     onChange={(e) => handleUpdateEmployee({
                       ...selectedEmployee,
                       primaryManagerId: e.target.value ? Number(e.target.value) : undefined,
@@ -291,6 +373,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                   </label>
                   <select
                     value={(selectedEmployee.matrixManagerIds || [])[0] || ''}
+                    disabled={!canManage}
                     onChange={(e) => {
                       const id = e.target.value ? Number(e.target.value) : null;
                       handleUpdateEmployee({
@@ -336,6 +419,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                       <input
                         type="checkbox"
                         checked={isChecked}
+                        disabled={!canManage}
                         onChange={(e) => {
                           const updated = {
                             ...(selectedEmployee.customPrivileges || {}),
@@ -346,7 +430,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, contacts, onDa
                             customPrivileges: updated,
                           });
                         }}
-                        className="rounded border-slate-700 text-amber-500 focus:ring-0"
+                        className={`rounded border-slate-700 text-amber-500 focus:ring-0 ${!canManage ? 'opacity-50 cursor-not-allowed' : ''}`}
                       />
                     </label>
                   );
