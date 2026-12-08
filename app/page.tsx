@@ -11,6 +11,8 @@ import '../lib/cloudGuard';
 import { canAccessManagerHub } from '../lib/permissions';
 import { loadStageOverrides, applyStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 import WorkspaceConfigModal from '../components/WorkspaceConfigModal';
+import { loadDepartmentExtraTabs, effectiveAllowedTabs, DepartmentExtraTabs } from '../lib/departmentConfig';
+import DepartmentToolsModal from '../components/DepartmentToolsModal';
 
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
@@ -282,6 +284,11 @@ export default function Dashboard() {
   const [stageOverrides, setStageOverrides] = useState<StageOverrides>({});
   const [showStageConfig, setShowStageConfig] = useState(false);
   useEffect(() => { loadStageOverrides().then(setStageOverrides); }, []);
+
+  // Department tool-access customisation (IT/MD)
+  const [deptExtraTabs, setDeptExtraTabs] = useState<DepartmentExtraTabs>({});
+  const [showDeptTools, setShowDeptTools] = useState(false);
+  useEffect(() => { loadDepartmentExtraTabs().then(setDeptExtraTabs); }, []);
 
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
@@ -1055,7 +1062,11 @@ export default function Dashboard() {
   const canAddBusiness = isMD || isSales || isMarketing || isOperations;
   const canViewDriveDetails = isMD || isIT;
 
-  const allowedTabs = DEPARTMENT_CONFIG[department].allowedTabs;
+  const allowedTabs = effectiveAllowedTabs(
+    department,
+    DEPARTMENT_CONFIG[department].allowedTabs,
+    deptExtraTabs
+  ) as ViewTabType[];
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
 
   const allTemplates = [
@@ -1676,7 +1687,13 @@ export default function Dashboard() {
             contacts={contacts}
           />
           {(isMD || isIT) && (
-            <div className="flex justify-end mb-3">
+            <div className="flex justify-end gap-2 mb-3">
+              <button
+                onClick={() => setShowDeptTools(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition"
+              >
+                ⚙ Department Tools
+              </button>
               <button
                 onClick={() => setShowStageConfig(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition"
@@ -1691,6 +1708,14 @@ export default function Dashboard() {
               overrides={stageOverrides}
               onClose={() => setShowStageConfig(false)}
               onSaved={(o) => setStageOverrides(o)}
+            />
+          )}
+          {showDeptTools && (
+            <DepartmentToolsModal
+              departments={Object.entries(DEPARTMENT_CONFIG).map(([role, cfg]) => ({ role, label: cfg.label, defaultTabs: cfg.allowedTabs }))}
+              extras={deptExtraTabs}
+              onClose={() => setShowDeptTools(false)}
+              onSaved={(e) => setDeptExtraTabs(e)}
             />
           )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
