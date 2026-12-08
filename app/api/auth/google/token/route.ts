@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
@@ -26,11 +29,21 @@ export async function POST(req: Request) {
 
     const data = await res.json();
     if (!res.ok) {
-      return NextResponse.json({ error: data.error_description || data.error || 'Failed to exchange auth code' }, { status: res.status });
+      return NextResponse.json(
+        { error: data.error_description || data.error || 'Failed to exchange auth code' },
+        { status: res.status }
+      );
     }
 
-    return NextResponse.json(data);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    // Keep the refresh token server-side only: store it in an HttpOnly cookie the
+    // browser's JS can never read, and strip it from the response body.
+    const { refresh_token, ...safe } = data;
+    const response = NextResponse.json(safe);
+    if (refresh_token) {
+      response.cookies.set(RT_COOKIES.google, refresh_token, refreshCookieOptions(RT_MAX_AGE));
+    }
+    return response;
+  } catch {
+    return NextResponse.json({ error: 'Failed to exchange auth code' }, { status: 500 });
   }
 }
