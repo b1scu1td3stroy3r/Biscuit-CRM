@@ -5,7 +5,7 @@ import {
   X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
-import { Contact, db } from '../packages/storage/src/db';
+import { Contact, CallLog, db } from '../packages/storage/src/db';
 
 interface DealDetailDrawerProps {
   contact: Contact | null;
@@ -73,6 +73,10 @@ export default function DealDetailDrawer({
   const [formData, setFormData] = useState<Partial<Contact>>({});
   const [newNote, setNewNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [showCallLog, setShowCallLog] = useState(false);
+  const [callOutcome, setCallOutcome] = useState<CallLog['outcome']>('Spoke with DM');
+  const [callDuration, setCallDuration] = useState('');
+  const [callNotes, setCallNotes] = useState('');
 
   useEffect(() => {
     if (contact) {
@@ -86,6 +90,28 @@ export default function DealDetailDrawer({
     const proto = localStorage.getItem('biscuit_crm_cti_protocol') || 'tel';
     const cleanNumber = phoneNumber.replace(/[^0-9+]/g, '');
     window.location.href = `${proto}:${cleanNumber}`;
+    // Prompt to log the call outcome once it's done.
+    setShowCallLog(true);
+  };
+
+  const handleSaveCallLog = async () => {
+    if (!contact?.id) return;
+    await db.callLogs.add({
+      contactId: contact.id,
+      contactName: contact.name || '',
+      companyName: contact.company,
+      phoneNumber: contact.phone || '',
+      callerName: contact.name || contact.company || 'Unknown',
+      direction: 'Outbound',
+      durationSeconds: Math.max(0, parseInt(callDuration || '0', 10) || 0),
+      outcome: callOutcome,
+      notes: callNotes,
+      timestamp: new Date().toISOString(),
+    });
+    setShowCallLog(false);
+    setCallDuration('');
+    setCallNotes('');
+    setCallOutcome('Spoke with DM');
   };
 
   const handleSaveContact = async (e: React.FormEvent) => {
@@ -259,6 +285,43 @@ export default function DealDetailDrawer({
                             </button>
                           ) : (
                             <p className="text-xs text-slate-400">—</p>
+                          )}
+                          {showCallLog && (
+                            <div className="mt-2 p-2.5 rounded-lg bg-slate-900 border border-slate-700 space-y-2">
+                              <p className="text-[11px] font-semibold text-slate-300">Log this call</p>
+                              <div className="grid grid-cols-2 gap-2">
+                                <select
+                                  value={callOutcome}
+                                  onChange={(e) => setCallOutcome(e.target.value as CallLog['outcome'])}
+                                  className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
+                                >
+                                  <option>Spoke with DM</option>
+                                  <option>Left Voicemail</option>
+                                  <option>Gatekeeper Block</option>
+                                  <option>Busy / No Answer</option>
+                                  <option>Wrong Number</option>
+                                </select>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={callDuration}
+                                  onChange={(e) => setCallDuration(e.target.value)}
+                                  placeholder="Duration (s)"
+                                  className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-600"
+                                />
+                              </div>
+                              <input
+                                type="text"
+                                value={callNotes}
+                                onChange={(e) => setCallNotes(e.target.value)}
+                                placeholder="Call notes…"
+                                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-600"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button onClick={() => setShowCallLog(false)} className="text-[11px] text-slate-400 hover:text-white px-2 py-1">Cancel</button>
+                                <button onClick={handleSaveCallLog} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950">Save call</button>
+                              </div>
+                            </div>
                           )}
                         </div>
                       </div>

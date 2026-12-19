@@ -40,6 +40,6 @@
 
 1. **Clone and Install:**
    ```bash
-   git clone [https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git](https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git)
+   git clone https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git
    cd biscuit-crm
    npm install
