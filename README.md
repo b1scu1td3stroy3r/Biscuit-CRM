@@ -4,6 +4,8 @@
 
 👉 **[View Live Production App](https://biscuit-crm-six.vercel.app)**
 
+[![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
+
 ---
 
 ## 🌟 Why Biscuit Beats Legacy Enterprise CRMs
