@@ -1,47 +1,74 @@
 # 🍪 Biscuit CRM
-**The Open-Source, Zero-Storage Business Operating System.**
-*Run Sales, Ops, HR, Projects, and Comms with zero central databases. 100% of your data stays in your company's secure cloud workspace (Google Workspace or Microsoft 365).*
+**An open-source business operating system that aims to run entirely on the storage you already pay for.**
 
-👉 **[View Live Production App](https://biscuit-crm-six.vercel.app)**
+👉 **[View the live app](https://biscuit-crm-six.vercel.app)**
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
 
----
+> **Status: in active development.** Biscuit is not ready to be a business's only system of record. Most data currently lives in one browser, so export a snapshot regularly. See [Where your data lives](#where-your-data-lives).
 
-## 🌟 Why Biscuit Beats Legacy Enterprise CRMs
+## The idea
 
-| Feature | Salesforce & Legacy CRMs | HubSpot | Biscuit CRM 🍪 |
-| :--- | :--- | :--- | :--- |
-| **Data Ownership** | Proprietary Cloud Lock-In | Proprietary Cloud Lock-In | **100% Client-Owned Workspace (Google/Microsoft)** |
-| **Central Database Fees** | Thousands / month | Escalating per-contact tiers | **£0 / month (Free & Open Source)** |
-| **UK GDPR & CIA Triad** | Complex third-party processing | Data processor liability | **Zero Third-Party Storage Risk** |
-| **Offline Resilience** | Sluggish without connectivity | Breaks without Wi-Fi | **Instant IndexedDB Outbox Queue** |
-| **Interactive Gamification** | None or clunky plugins | Basic leaderboards | **10-5-5 Career Ladders & Crumb Engine** |
-| **Integrated Project Mgmt** | Requires Asana/Monday addon | Separate Deals only | **Interactive Gantt + Calendar Sync** |
+Businesses often pay for storage several times over: once for Google Workspace or Microsoft 365, then again inside their CRM, accounting and project tools. Biscuit's goal is to bring those jobs into one app, with no central Biscuit database, and keep the data in the company's own Google or Microsoft account.
 
----
+## Works today
 
-## 🚀 Key Modules Included
+- **Pipeline:** move customers from lead through sales, procurement, logistics and customer service.
+- **Projects:** Kanban board and Gantt timeline.
+- **Finance:** invoices, bank statement CSV import and reconciliation, and a ledger. Reconciliation does not split out VAT yet, so do not use the VAT figures for a return.
+- **Team tools:** staff directory, leave requests, IT helpdesk, XP and levels, and a company newsfeed with emoji reactions.
+- **Templates:** sales templates with automatic variable substitution.
+- **Calls and email:** click-to-dial through your own phone app, call logging, and drafts opened in your email app.
+- **Import and export:** CSV import, including exports from other systems, CSV export, and full JSON snapshots.
 
-1. **Cross-Department Pipeline State Machine:** Seamless handoffs from Lead -> Sales -> Procurement -> Logistics -> Customer Service with persistent Account Manager 360° radar.
-2. **Interactive Social Feed:** Automated company-wide celebrations when staff level up, with emoji reactions, comments, and pinned leadership announcements.
-3. **Interactive Gantt & Projects:** Reschedule tasks by dragging; automatically generates and adjusts Calendar milestone events.
-4. **Standardized Template Vault:** One-click sales scripts, objection battlecards, and marketing cadences with automated variable substitution.
-5. **Interactive Training Hub:** Embedded deck viewers with anti-cheat timers that verify study time before awarding completion XP.
-6. **Zero-Storage Integrations & Enterprise Identity:**
-   * **Microsoft Entra ID & M365:** Single Sign-On (SSO), Outlook Calendar sync, and SharePoint/OneDrive file export bridges.
-   * **Google Workspace:** Bring-Your-Own-Google (BYOG) drive provisioning and Sheets auto-sync.
-   * **UK Companies House:** Live solvency and CRN lookups.
-   * **Accounting:** Automatic draft invoice dispatch to Xero and QuickBooks.
-   * **Logistics & Marketing:** Royal Mail label generation and Mailchimp audience synchronization.
-   * **Telephony & Comms:** Click-to-dial, inbound softphone screen-pops, and email drawers.
+### Integrations
 
----
+| Service | What it does now | Needs |
+| :--- | :--- | :--- |
+| Google Sheets | Saves contacts and an audit log of pipeline changes (one-way) | Google OAuth client |
+| Stripe | Card payments | Stripe keys |
+| Mailchimp | Sends contacts to an audience | Mailchimp API key, entered in the app |
+| Companies House | Company lookup. Shows **sample results** if no key is set | `COMPANIES_HOUSE_API_KEY` in `.env.local` |
 
-## 🛠️ Local Development & Deployment
+## Where your data lives
 
-1. **Clone and Install:**
-   ```bash
-   git clone https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git
-   cd biscuit-crm
-   npm install
+| Data | Location |
+| :--- | :--- |
+| Contacts | This browser, with a copy of the main fields in Google Sheets |
+| Everything else, including finance, stock, staff, projects and tickets | This browser only (IndexedDB) |
+
+- Clearing your browser data deletes anything you have not exported.
+- Data does not sync back from Google Sheets to the app, or between colleagues' devices.
+- Roles and permissions are checked in the browser. They tidy the interface, but they are not yet a security boundary.
+
+## Roadmap
+
+None of these work yet:
+
+- [ ] Two-way sync of all data through Google Drive
+- [ ] Microsoft 365: sign-in, OneDrive storage and Outlook Calendar
+- [ ] Permissions enforced by Google or Microsoft folder access
+- [ ] VAT handling in the ledger, then VAT submission to HMRC
+- [ ] Xero and QuickBooks connections
+- [ ] Open Banking feeds
+- [ ] Outbound webhooks
+- [ ] Royal Mail labels and real courier tracking
+- [ ] Drag-to-reschedule Gantt, with calendar milestones
+- [ ] Training hub
+- [ ] Newsfeed comments
+
+## Local development
+
+```bash
+git clone https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git
+cd Biscuit-CRM
+npm install
+cp .env.example .env.local   # then add your own keys
+npm run dev
+```
+
+Run the tests with `npm test`.
+
+## Licence
+
+See [LICENSE](LICENSE).
