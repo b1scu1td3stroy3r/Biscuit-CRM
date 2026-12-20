@@ -28,7 +28,7 @@ Businesses often pay for storage several times over: once for Google Workspace o
 | Google Sheets | Saves contacts and an audit log of pipeline changes (one-way) | Google OAuth client |
 | Stripe | Card payments | Stripe keys |
 | Mailchimp | Sends contacts to an audience | Mailchimp API key, entered in the app |
-| Companies House | Company lookup. Shows **sample results** if no key is set | `COMPANIES_HOUSE_API_KEY` in `.env.local` |
+| Companies House | Company lookup (disabled until a key is set) | `COMPANIES_HOUSE_API_KEY` in `.env.local` |
 
 ## Where your data lives
 

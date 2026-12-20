@@ -45,7 +45,7 @@ export async function logAuditEvent(accessToken: string, folderId: string, recor
 
     // Initialise headers
     await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${auditSheetId}/values/Immutable_Audit_Log!A1:E1?valueInputOption=USER_ENTERED`,
+      `https://sheets.googleapis.com/v4/spreadsheets/${auditSheetId}/values/Immutable_Audit_Log!A1:E1?valueInputOption=RAW`,
       {
         method: 'PUT',
         headers: {
@@ -75,7 +75,7 @@ export async function logAuditEvent(accessToken: string, folderId: string, recor
 
   // 2. Append immutable record to next free row
   await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${auditSheetId}/values/Immutable_Audit_Log!A:E:append?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${auditSheetId}/values/Immutable_Audit_Log!A:E:append?valueInputOption=RAW`,
     {
       method: 'POST',
       headers: {

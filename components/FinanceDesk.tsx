@@ -759,9 +759,10 @@ const statutoryMetrics = useMemo(() => {
     try {
       const res = await fetch(`/api/companies-house?q=${encodeURIComponent(query.trim())}`);
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
       setChResults(data.items || []);
-    } catch (err) {
-      alert('Failed to query Companies House API.');
+    } catch (err: any) {
+      alert(err?.message || 'Failed to query Companies House API.');
     } finally {
       setChLoading(false);
     }

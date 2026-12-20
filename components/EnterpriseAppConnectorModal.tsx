@@ -39,7 +39,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
       name: name.trim(),
       targetUrl: targetUrl.trim(),
       eventTrigger,
-      status: 'Active',
+      status: 'Saved',
       createdDate: new Date().toLocaleDateString()
     };
 
@@ -62,7 +62,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Enterprise Extensibility &amp; Webhook Hub</h2>
-              <p className="text-[11px] text-slate-400 font-mono">Salesforce AppExchange / Zapier Parity • Zero-Server Outbound Dispatches</p>
+              <p className="text-[11px] text-slate-400 font-mono">Preview: connectors are saved, but nothing is sent yet</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200">
@@ -121,9 +121,9 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-white uppercase tracking-wider">
-              Active Enterprise Connectors ({connectors.length})
+              Saved Connectors ({connectors.length})
             </span>
-            <span className="text-[10px] text-slate-500 font-mono">Dispatched Client-Side via Fetch</span>
+            <span className="text-[10px] text-slate-500 font-mono">Sending not built yet</span>
           </div>
 
           <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden max-h-48 overflow-y-auto">
@@ -168,7 +168,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
 
         <div className="flex items-center justify-between pt-2 border-t border-slate-800">
           <span className="text-[11px] text-slate-500 font-mono">
-            Zero vendor data retention: Webhooks dispatch with SHA-256 payload signatures
+            Saved in this browser only
           </span>
           <button
             type="button"
