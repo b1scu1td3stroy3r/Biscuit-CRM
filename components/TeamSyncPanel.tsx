@@ -52,7 +52,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
-  const pick = (d: Record<string, unknown> | undefined) => d && (d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
+  const pick = (d: Record<string, unknown> | undefined) => d && ([d.number, d.customerName].filter(Boolean).join(', ') || d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
   const label = ENTITY_LABELS[record.entityType] || 'Record';
   const title = `${label}: ${String(pick(record.data) || versions.map((v) => pick(v.data)).find(Boolean) || 'untitled')}`;
   return (
