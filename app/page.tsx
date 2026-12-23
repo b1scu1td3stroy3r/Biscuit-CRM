@@ -58,6 +58,7 @@ import MarketingCampaignDesk from '../components/MarketingCampaignDesk';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
 import CryptoSignatureModal from '../components/CryptoSignatureModal';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
+import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
@@ -309,7 +310,7 @@ export default function Dashboard() {
     const orderNum = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
 
     try {
-      const inv = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+      const inv = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
       const updatedInv = inv.map((invItem: any) => {
         const matchingSOItem = soItems.find(si => si.name.toLowerCase() === invItem.item.toLowerCase() || invItem.id === si.itemId);
         if (matchingSOItem) {
@@ -322,13 +323,13 @@ export default function Dashboard() {
         }
         return invItem;
       });
-      localStorage.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
+      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
     } catch (err) {
       console.warn(err);
     }
 
     try {
-      const existingOrders = JSON.parse(localStorage.getItem('biscuit_crm_dispatch_orders') || '[]');
+      const existingOrders = JSON.parse(localDocs.getItem('biscuit_crm_dispatch_orders') || '[]');
       const newDispatchOrder = {
         id: `DSP-${Date.now()}`,
         orderNumber: orderNum,
@@ -346,7 +347,7 @@ export default function Dashboard() {
           status: 'Reserved'
         }))
       };
-      localStorage.setItem('biscuit_crm_dispatch_orders', JSON.stringify([newDispatchOrder, ...existingOrders]));
+      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify([newDispatchOrder, ...existingOrders]));
     } catch (err) {
       console.warn(err);
     }
@@ -635,6 +636,15 @@ export default function Dashboard() {
     const query = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
     setTimeout(() => alert(messages[result] || messages.error), 0);
+  }, []);
+
+  // Business data that used to live in localStorage is loaded from IndexedDB
+  // (and moved there on first run) before any screen reads it.
+  const [localDocsReady, setLocalDocsReady] = useState(false);
+  useEffect(() => {
+    hydrateLocalDocs()
+      .catch((err) => console.error('Loading local business data failed:', err))
+      .finally(() => setLocalDocsReady(true));
   }, []);
 
   useEffect(() => {
@@ -1077,6 +1087,12 @@ export default function Dashboard() {
   const userXP = currentProfile?.xp || 200;
   const prog = computeProgression(userTier, userXP);
   const progressPercent = Math.min(100, Math.max(0, ((userXP - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
+
+  if (!localDocsReady) {
+    return (
+      <main className="max-w-[1540px] mx-auto px-6 py-8 text-sm text-slate-400">Loading your workspace...</main>
+    );
+  }
 
   return (
     <main className="max-w-[1540px] mx-auto px-6 py-8">
@@ -2240,7 +2256,7 @@ export default function Dashboard() {
       {salesOrderContact && (() => {
         let availableInventory: any[] = [];
         try {
-          availableInventory = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+          availableInventory = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
         } catch (e) {}
 
         const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);

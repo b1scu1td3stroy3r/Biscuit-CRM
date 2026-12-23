@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   X
 } from "lucide-react";
+import { localDocs } from '../packages/storage/src/localDocs';
 
 export interface OrderItem {
   id: string;
@@ -53,7 +54,7 @@ export default function OperationsDesk({
   const [orders, setOrders] = useState<DispatchOrder[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("biscuit_crm_dispatch_orders");
+        const saved = localDocs.getItem('biscuit_crm_dispatch_orders');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -79,7 +80,7 @@ export default function OperationsDesk({
 
   useEffect(() => {
     try {
-      localStorage.setItem("biscuit_crm_dispatch_orders", JSON.stringify(orders));
+      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify(orders));
     } catch (err) {
       console.warn("Failed to persist dispatch orders to localStorage", err);
     }
@@ -124,7 +125,7 @@ export default function OperationsDesk({
 
     // Deduct shipping fee from daily revenue record in localStorage
     try {
-      const existingCosts = JSON.parse(localStorage.getItem("biscuit_crm_daily_shipping_costs") || "[]");
+      const existingCosts = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || "[]");
       existingCosts.push({
         orderNumber: activeModalOrder.orderNumber,
         customer: activeModalOrder.customer,
@@ -132,7 +133,7 @@ export default function OperationsDesk({
         amount: parsedCost,
         timestamp: new Date().toISOString()
       });
-      localStorage.setItem("biscuit_crm_daily_shipping_costs", JSON.stringify(existingCosts));
+      localDocs.setItem('biscuit_crm_daily_shipping_costs', JSON.stringify(existingCosts));
       window.dispatchEvent(new Event("shipping_fee_updated"));
     } catch (err) {
       console.warn("Failed to deduct shipping cost from daily revenue", err);

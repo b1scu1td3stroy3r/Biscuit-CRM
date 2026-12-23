@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { canEditTaxInfo } from '../lib/permissions';
+import { localDocs } from '../packages/storage/src/localDocs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -453,7 +454,7 @@ const statutoryMetrics = useMemo(() => {
   const [hmrcSettings, setHmrcSettings] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_hmrc_settings');
+        const saved = localDocs.getItem('biscuit_crm_hmrc_settings');
         if (saved) return JSON.parse(saved);
       } catch (err) {
         console.warn('Failed to load HMRC settings', err);
@@ -479,7 +480,7 @@ const statutoryMetrics = useMemo(() => {
   const handleSaveHmrcSettings = (updates: Partial<typeof hmrcSettings>) => {
     const next = { ...hmrcSettings, ...updates };
     setHmrcSettings(next);
-    localStorage.setItem('biscuit_crm_hmrc_settings', JSON.stringify(next));
+    localDocs.setItem('biscuit_crm_hmrc_settings', JSON.stringify(next));
   };
 
   // Stripe Configuration
@@ -544,7 +545,7 @@ const statutoryMetrics = useMemo(() => {
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_financial_transactions');
+        const saved = localDocs.getItem('biscuit_crm_financial_transactions');
         if (saved) return JSON.parse(saved);
       } catch (err) {
         console.warn('Failed to load transactions', err);
@@ -556,7 +557,7 @@ const statutoryMetrics = useMemo(() => {
   const [creditNotes, setCreditNotes] = useState<CreditNote[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_credit_notes');
+        const saved = localDocs.getItem('biscuit_crm_credit_notes');
         if (saved) return JSON.parse(saved);
       } catch (err) {
         console.warn('Failed to load credit notes', err);
@@ -568,7 +569,7 @@ const statutoryMetrics = useMemo(() => {
   // Sync state to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_financial_transactions', JSON.stringify(transactions));
+      localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify(transactions));
     } catch (err) {
       console.warn('Failed to persist transactions', err);
     }
@@ -576,7 +577,7 @@ const statutoryMetrics = useMemo(() => {
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_credit_notes', JSON.stringify(creditNotes));
+      localDocs.setItem('biscuit_crm_credit_notes', JSON.stringify(creditNotes));
     } catch (err) {
       console.warn('Failed to persist credit notes', err);
     }
@@ -590,7 +591,7 @@ const statutoryMetrics = useMemo(() => {
 
     // Pull shipping costs from Operations Desk if not yet synchronized
     try {
-      const shippingDeductions = JSON.parse(localStorage.getItem('biscuit_crm_daily_shipping_costs') || '[]');
+      const shippingDeductions = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || '[]');
       if (shippingDeductions.length > 0) {
         setTransactions(prev => {
           const existingRefs = new Set(prev.map(t => t.reference));
@@ -701,7 +702,7 @@ const statutoryMetrics = useMemo(() => {
     // 4. Shipping deductions logged directly
     let shippingCosts = 0;
     try {
-      const shippingDeductions = JSON.parse(localStorage.getItem('biscuit_crm_daily_shipping_costs') || '[]');
+      const shippingDeductions = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || '[]');
       shippingCosts = shippingDeductions
         .filter((s: any) => isWithinTimeframe(s.timestamp, timeframe))
         .reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0);
