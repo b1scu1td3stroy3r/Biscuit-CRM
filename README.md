@@ -23,7 +23,8 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, starter and leaver checklists, compliance and training expiry reminders.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
-- **Team sync (beta):** colleagues share records through a Google Drive folder or SharePoint site, with conflicts shown for a person to settle.
+- **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
+- **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. See [own-storage.md](docs/own-storage.md).
 
 ## Capability register
 
@@ -45,6 +46,7 @@ What has actually been proven, and how. Updated for every release.
 - Team sync through Google Drive and SharePoint. Tested with three people on a simulated cloud that enforces sharing; a live check against your real storage is built in (Tools → Team sync). The two-person test on real Google accounts is next; SharePoint at the pilot stage.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
+- A local or network folder (Chrome and Edge) and your own WebDAV server, for backups and team sync. Tested against simulated folders and servers, and in a production build; not yet on a real NAS or Nextcloud.
 - Incoming-call pop-ups through a deployed relay, and call recording on a real call.
 
 **Not yet:**
@@ -52,7 +54,7 @@ What has actually been proven, and how. Updated for every release.
 - HMRC production approval (needed before live VAT returns): see [docs/hmrc-production.md](docs/hmrc-production.md).
 - An accountant's review of the VAT and exchange-rate treatment.
 - Team sync for staff, ledger entries, bank lines and call logs (waits for the stable-ID switch in [docs/migration.md](docs/migration.md)).
-- Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, your own servers as an alternative to Google or Microsoft, Sign in with Apple.
+- Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
 ## Where your data lives
 
@@ -91,7 +93,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md)
+[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md)
 
 ## Local development
 

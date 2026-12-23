@@ -22,7 +22,7 @@ export const BACKUP_FORMAT = 'biscuit-backup';
 export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_FILE_PREFIX = 'biscuit_backup_';
 export const DEFAULT_BACKUPS_KEPT = 5;
-export type BackupProvider = 'google' | 'microsoft';
+export type BackupProvider = 'google' | 'microsoft' | 'folder' | 'webdav';
 export const LAST_VERIFIED_KEY = 'biscuit_last_verified_backup';
 const lastVerifiedKey = (p: BackupProvider) => (p === 'google' ? LAST_VERIFIED_KEY : `${LAST_VERIFIED_KEY}_microsoft`);
 
@@ -506,7 +506,7 @@ export function fetchLatestBackup(token: string, folderId: string, f: FetchLike 
 
 const AUTO_BACKUP_INTERVAL_MS = 10 * 60 * 1000;
 const AUTO_BACKUP_RETRY_MS = 2 * 60 * 1000;
-const lastAutoAttempt: Record<BackupProvider, number> = { google: 0, microsoft: 0 };
+const lastAutoAttempt: Record<BackupProvider, number> = { google: 0, microsoft: 0, folder: 0, webdav: 0 };
 
 /**
  * Back up at most every ten minutes per provider, and wait two minutes after a

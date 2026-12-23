@@ -23,6 +23,9 @@ import {
 } from '../packages/storage/src/driveBackup';
 import { connectMicrosoft, disconnectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import { ensureGoogleSession } from '../packages/storage/src/googleSession';
+import { chooseFolder, folderAccessSupported, ownBackupTargets, savedFolder, usableFolder } from '../packages/storage/src/ownStorage';
+import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
+import { loadWebDavConfig, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
 
@@ -36,7 +39,8 @@ export default function AutoSnapshotEngine() {
   const [isPersisted, setIsPersisted] = useState<boolean | null>(null);
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [lastVerified, setLastVerified] = useState<Record<BackupProvider, VerifiedBackup | null>>({ google: null, microsoft: null });
+  const [lastVerified, setLastVerified] = useState<Record<BackupProvider, VerifiedBackup | null>>({ google: null, microsoft: null, folder: null, webdav: null });
+  const [folderName, setFolderName] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
   const [msConnected, setMsConnected] = useState(false);
@@ -59,7 +63,7 @@ export default function AutoSnapshotEngine() {
   }, []);
 
   const refreshVerified = () =>
-    setLastVerified({ google: getLastVerifiedBackup('google'), microsoft: getLastVerifiedBackup('microsoft') });
+    setLastVerified({ google: getLastVerifiedBackup('google'), microsoft: getLastVerifiedBackup('microsoft'), folder: getLastVerifiedBackup('folder'), webdav: getLastVerifiedBackup('webdav') });
 
   useEffect(() => {
     refreshVerified();
@@ -87,7 +91,16 @@ export default function AutoSnapshotEngine() {
         timer = setInterval(tick, 10 * 60 * 1000);
       });
     }
+    // A folder or your own server: back up every ten minutes too, if set up
+    // and (for a folder) the browser still has permission. Never prompts.
+    savedFolder().then(d => setFolderName(d?.name || null));
+    const ownTick = async () => {
+      for (const t of await ownBackupTargets(false)) if (await maybeAutoBackupTo(t)) refreshVerified();
+    };
+    ownTick();
+    const ownTimer = setInterval(ownTick, 10 * 60 * 1000);
     return () => {
+      clearInterval(ownTimer);
       window.removeEventListener('biscuit:backup-verified', refreshVerified);
       window.removeEventListener('biscuit:open-backups', open);
       if (timer) clearInterval(timer);
@@ -99,12 +112,25 @@ export default function AutoSnapshotEngine() {
       const g = await getDriveSession();
       return g ? googleDriveTarget(g.token, g.folderId) : null;
     }
+    if (provider === 'folder') {
+      // Called from a click, so the browser may ask for permission again.
+      const d = (await usableFolder(true)) || (await chooseFolder());
+      setFolderName(d.name);
+      return folderBackupTarget(d, `the folder "${d.name}"`);
+    }
+    if (provider === 'webdav') {
+      const c = loadWebDavConfig();
+      return c ? webDavBackupTarget(c) : null;
+    }
     const m = await ensureMicrosoftSession();
     return m ? oneDriveTarget(m.accessToken) : null;
   };
 
   const signInHint = (provider: BackupProvider) =>
-    provider === 'google' ? 'Sign in with Google first (use Sync), then try again.' : 'Connect Microsoft 365 first, then try again.';
+    provider === 'google' ? 'Sign in with Google first (use Sync), then try again.'
+      : provider === 'microsoft' ? 'Connect Microsoft 365 first, then try again.'
+      : provider === 'folder' ? 'Choose a folder first.'
+      : 'Set up your server first: Tools → Team sync → Own server.';
 
   const handleDriveBackup = async (provider: BackupProvider) => {
     const offer = offers.find((o) => o.provider === provider);
@@ -287,10 +313,19 @@ export default function AutoSnapshotEngine() {
                 ))}
 
                 <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3 text-xs">
-                  {(['google', 'microsoft'] as BackupProvider[]).map((provider) => {
-                    const label = provider === 'google' ? 'Google Drive' : 'OneDrive';
+                  {(['google', 'microsoft', ...(folderAccessSupported() ? ['folder'] : []), ...(loadWebDavConfig() ? ['webdav'] : [])] as BackupProvider[]).map((provider) => {
+                    const label = provider === 'google' ? 'Google Drive' : provider === 'microsoft' ? 'OneDrive' : provider === 'folder' ? (folderName ? `folder "${folderName}"` : 'folder or network drive') : 'own server';
                     const last = lastVerified[provider];
                     const needsConnect = provider === 'microsoft' && !msConnected;
+                    if (provider === 'folder' && !folderName) {
+                      return (
+                        <div key={provider} className="flex justify-between items-center gap-2">
+                          <span className="text-slate-400">Also back up to a folder on this computer or a network drive (no account needed)</span>
+                          <button type="button" disabled={driveBusy !== null} onClick={async () => { try { const d = await chooseFolder(); setFolderName(d.name); setDriveMessage(`Backups will also go to "${d.name}".`); } catch (e: any) { if (e?.name !== 'AbortError') setDriveMessage(e?.message || 'No folder chosen.'); } }}
+                            className="px-3 py-1.5 border border-slate-700 rounded-xl text-slate-200 hover:text-white font-semibold whitespace-nowrap">Choose folder</button>
+                        </div>
+                      );
+                    }
                     return (
                       <div key={provider} className="space-y-1.5">
                         <div className="flex justify-between font-mono text-slate-300">
