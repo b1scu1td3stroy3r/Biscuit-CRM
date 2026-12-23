@@ -569,13 +569,6 @@ export default function Dashboard() {
     throw new Error('Google is not connected.');
   }, [token, onGoogleConnected]);
 
-  useEffect(() => {
-    purgeLegacyGoogleTokens();
-    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
-      authenticateToken(false).catch(() => {});
-    }
-  }, [authenticateToken]);
-
   const handleDisconnectGoogle = () => {
     disconnectGoogle();
     provisionedRef.current = false;
@@ -629,11 +622,7 @@ export default function Dashboard() {
         not_configured: 'Google sign-in is not set up on this server yet.',
         error: 'Google sign-in failed. Please try again.',
       };
-      if (googleResult === 'connected') {
-        // The start-up check above ran before this flag existed, so connect now.
-        localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
-        authenticateToken(false).catch(() => {});
-      }
+      if (googleResult === 'connected') localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
       params.delete('google');
       const q = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
@@ -664,6 +653,15 @@ export default function Dashboard() {
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
     setTimeout(() => alert(messages[result] || messages.error), 0);
   }, []);
+
+  // Reconnect Google on start-up. Must stay after the effect above, which sets
+  // the connected flag when the browser has just come back from Google.
+  useEffect(() => {
+    purgeLegacyGoogleTokens();
+    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
+      authenticateToken(false).catch(() => {});
+    }
+  }, [authenticateToken]);
 
   // Business data that used to live in localStorage is loaded from IndexedDB
   // (and moved there on first run) before any screen reads it.
