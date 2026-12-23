@@ -1,0 +1,28 @@
+# Invoicing
+
+Finance → **Invoices**. Everything here is built into Biscuit: no Xero, QuickBooks or paid email service.
+
+## What it does
+
+- **Create invoices** from scratch or from a won deal, with several lines, a VAT rate per line, payment terms and a note.
+- **Issue** fixes the number (a gap-free `INV-0001` run, as HMRC requires), the invoice date and the due date. On invoice-basis VAT, it posts the sale and output VAT to the ledger.
+- **PDF** made in the browser. It has your business details, VAT number, each line's VAT rate, totals and how to pay.
+- **Send** emails the PDF from your own Gmail or Outlook. Until you allow email sending, Send downloads the PDF and opens your mail app instead.
+- **Payments**: full or part, in the invoice currency. On cash-basis VAT the sale and VAT are recognised when paid.
+- **Reminders**: a polite note 3 days before the due date, then 1, 14 and 30 days after (each can be changed or switched off). Reminders stop once the invoice is paid, never repeat, and never go back a stage. They can go out automatically while someone in Finance or the MD has Biscuit open.
+- **Credit holds**: a customer goes on hold when an invoice is too many days overdue (30 by default), when they go over their credit limit, or when Finance puts them on hold. Orders on account are blocked for held customers; paying by card up front still works. Credit Control shows what each customer really owes.
+- **Multi-currency**: invoice in EUR, USD and others. The GBP rate is fixed when the invoice is issued (use **Today** for the central-bank reference rate, or type your own). The PDF shows the VAT in sterling, as UK VAT invoices must. The ledger stays in GBP, and the difference between the invoice rate and what actually reaches your bank is posted to `7900 Exchange Rate Gains and Losses`.
+
+## Allowing email sending (one-off)
+
+Biscuit asks for permission to send email only when someone clicks **Allow email sending**, never at first sign-in.
+
+**Google**: in Google Cloud Console → Google Auth Platform → Data Access, add the `https://www.googleapis.com/auth/gmail.send` scope to the Biscuit CRM app. While the app is in Testing, only listed test users can grant it. Before publishing to everyone, Google reviews apps that use this scope.
+
+**Microsoft**: in Entra ID → App registrations → Biscuit CRM → API permissions, add Microsoft Graph → Delegated → `Mail.Send`.
+
+Emails are sent as the signed-in person and saved in their Sent folder. Nothing passes through a Biscuit server.
+
+## Where the data lives
+
+Invoices are their own table (`invoices`, database v16). They are included in Drive and OneDrive backups and in team sync. Each invoice records the customer's sync ID, so the link to the customer holds on every device.

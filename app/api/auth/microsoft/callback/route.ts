@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { MAIL_COOKIES, MS_MAIL_SCOPE, mailCookieOptions, microsoftHasMail } from '../../../../../lib/mailScope';
 import { MS_OAUTH_COOKIE, MS_SCOPE, MS_TOKEN, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/microsoftAuth';
 import { logTokenFailure } from '../../../../../lib/oauthPkce';
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
 
   const code = params.get('code');
   const state = params.get('state');
-  let saved: { state?: string; verifier?: string } = {};
+  let saved: { state?: string; verifier?: string; mail?: boolean } = {};
   try {
     saved = JSON.parse(req.cookies.get(MS_OAUTH_COOKIE)?.value || '{}');
   } catch {
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
       code,
       redirect_uri: redirectUri(req.nextUrl.origin),
       code_verifier: saved.verifier,
-      scope: MS_SCOPE,
+      scope: saved.mail ? `${MS_SCOPE} ${MS_MAIL_SCOPE}` : MS_SCOPE,
     }).toString(),
   }).catch(() => null);
 
@@ -53,5 +54,6 @@ export async function GET(req: NextRequest) {
 
   const res = back('connected');
   res.cookies.set(RT_COOKIES.microsoft, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
+  if (microsoftHasMail(data.scope)) res.cookies.set(MAIL_COOKIES.microsoft, '1', mailCookieOptions(RT_MAX_AGE));
   return res;
 }

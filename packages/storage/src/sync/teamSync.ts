@@ -38,12 +38,13 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'creditNote', table: 'creditNotes', key: 'text' },
   { entityType: 'transaction', table: 'financialTransactions', key: 'text' },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
+  { entityType: 'invoice', table: 'invoices', key: 'text' },
 ];
 
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost',
+  creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice',
 };
 
 export interface TeamSyncResult {

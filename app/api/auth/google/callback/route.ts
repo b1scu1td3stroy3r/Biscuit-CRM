@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
 import { GOOGLE_OAUTH_COOKIE, GOOGLE_TOKEN, googleOauthCookieOptions, googleRedirectUri, safeEqual } from '../../../../../lib/googleAuth';
+import { MAIL_COOKIES, googleHasMail, mailCookieOptions } from '../../../../../lib/mailScope';
 import { appBaseUrl, logTokenFailure } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
@@ -51,5 +52,6 @@ export async function GET(req: NextRequest) {
 
   const res = back('connected');
   res.cookies.set(RT_COOKIES.google, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
+  if (googleHasMail(data.scope)) res.cookies.set(MAIL_COOKIES.google, '1', mailCookieOptions(RT_MAX_AGE));
   return res;
 }

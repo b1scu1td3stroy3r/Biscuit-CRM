@@ -7,6 +7,8 @@ export interface MicrosoftSession {
   expiresAt: number;
   userEmail: string;
   displayName: string;
+  /** Mail.Send granted. */
+  mail?: boolean;
 }
 
 // The access token lives in memory only (docs/architecture.md, section 7). The
@@ -42,7 +44,7 @@ export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null>
         session = null;
         return null;
       }
-      const { access_token, expires_in } = await res.json();
+      const { access_token, expires_in, mail } = await res.json();
       if (!access_token) return null;
       let userEmail = '';
       let displayName = '';
@@ -56,7 +58,7 @@ export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null>
           displayName = p.displayName || '';
         }
       } catch {}
-      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, userEmail, displayName };
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, userEmail, displayName, mail: !!mail };
       return session;
     } catch {
       return null;
@@ -77,6 +79,11 @@ export async function getMicrosoftAccessToken(): Promise<string> {
 /** Sends the browser to Microsoft sign-in (PKCE and state are handled by the server). */
 export function connectMicrosoft() {
   window.location.href = '/api/auth/microsoft/start';
+}
+
+/** Signs in again, also allowing Biscuit to send email as the person (Mail.Send). */
+export function connectMicrosoftMail() {
+  window.location.href = '/api/auth/microsoft/start?mail=1';
 }
 
 export async function disconnectMicrosoft() {
