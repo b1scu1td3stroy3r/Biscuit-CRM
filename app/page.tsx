@@ -41,7 +41,7 @@ import {
   InventoryItem,
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
-import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
+import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
@@ -586,6 +586,8 @@ export default function Dashboard() {
         localStorage.setItem('biscuit_crm_user_department', next.role);
         setViewMode(DEPARTMENT_CONFIG[next.role].defaultTab);
       }
+      // A new or cleared browser: offer the backup before anything is written over it.
+      findCloudBackup(googleDriveTarget(accessToken, ws.driveFolderId)).catch(() => {});
     } catch (wsErr) {
       console.warn('Workspace provisioning fallback:', wsErr);
       provisionedRef.current = false;
@@ -757,6 +759,8 @@ export default function Dashboard() {
           }
           if (cancelled) return;
           setIdentity(next);
+          // Use their own name, as Google sign-in does, unless they've already set one.
+          if (!localStorage.getItem('biscuit_crm_sender_name') && next.name) handleUpdateSenderName(next.name);
           if (next.role) {
             const keep = next.role === 'MD' ? (localStorage.getItem('biscuit_crm_user_department') as DepartmentRole) : null;
             const dept = keep && DEPARTMENT_CONFIG[keep] ? keep : next.role;
@@ -817,6 +821,12 @@ export default function Dashboard() {
       if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     };
   }, [handleSyncToSheets]);
+
+  // Your own roster entry decides what you can manage, so load it as soon as it's known who you are.
+  useEffect(() => {
+    if (identity?.role) loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identity?.email, identity?.role, senderName]);
 
   const awardRepXP = async (amount: number, reason: string) => {
     try {

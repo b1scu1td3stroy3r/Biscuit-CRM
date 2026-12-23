@@ -42,6 +42,7 @@ import {
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { downloadCsv } from '../packages/storage/src/csv';
 import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
 import HmrcVatPanel from './HmrcVatPanel';
@@ -888,14 +889,7 @@ export default function FinanceDesk({
       ['Box 9', 'Total value of acquisitions from other EC member states', boxValues.box9.toFixed(2)]
     ];
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + csvRows.map(r => r.join(',')).join('\n');
-    const encoded = encodeURI(csvContent);
-    const a = document.createElement('a');
-    a.href = encoded;
-    a.download = `HMRC_MTD_VAT_Return_${taxQuarter}_${new Date().toISOString().substring(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    downloadCsv(csvRows, `HMRC_MTD_VAT_Return_${taxQuarter}_${new Date().toISOString().substring(0, 10)}.csv`);
   };
 
   // Generate Audit & Financial Report Export
@@ -923,7 +917,7 @@ export default function FinanceDesk({
         t.type.toUpperCase(),
         t.category,
         t.reference,
-        `"${t.counterparty.replace(/"/g, '""')}"`,
+        t.counterparty,
         t.grossAmount.toFixed(2),
         t.vatAmount.toFixed(2),
         t.netAmount.toFixed(2),
@@ -932,14 +926,7 @@ export default function FinanceDesk({
       ]);
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + reportData.map(e => e.join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `BiscuitCRM_Financial_Audit_${timeframe}_${new Date().toISOString().substring(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(reportData, `BiscuitCRM_Financial_Audit_${timeframe}_${new Date().toISOString().substring(0, 10)}.csv`);
   };
 
   // Filtered contacts and ledger transactions
@@ -2160,23 +2147,16 @@ export default function FinanceDesk({
         const handleDownloadHMRCSpreadsheet = () => {
           const headers = ['Donor Name', 'Donor Address', 'Postcode', 'Donation Date', 'Donation Amount (GBP)', 'Gift Aid Reclaim 25% (GBP)', 'Status', 'Declaration Confirmed'];
           const rows = giftAidClaims.map(c => [
-            `"${c.donorName}"`,
-            `"${c.donorAddress}"`,
-            `"${c.donorPostcode}"`,
+            c.donorName,
+            c.donorAddress,
+            c.donorPostcode,
             c.donationDate,
             c.donationAmount.toFixed(2),
             c.claimAmount.toFixed(2),
             c.status,
             c.declarationConfirmed ? 'YES' : 'NO'
           ]);
-          const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-          const encodedUri = encodeURI(csvContent);
-          const link = document.createElement('a');
-          link.setAttribute('href', encodedUri);
-          link.setAttribute('download', `HMRC_Gift_Aid_Schedule_${new Date().toISOString().slice(0, 10)}.csv`);
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          downloadCsv([headers, ...rows], `HMRC_Gift_Aid_Schedule_${new Date().toISOString().slice(0, 10)}.csv`);
         };
 
         return (

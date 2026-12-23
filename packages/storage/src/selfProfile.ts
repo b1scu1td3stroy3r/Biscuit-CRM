@@ -23,25 +23,36 @@ export function ensureSelfProfile(name: string, dealsClosed = 0): Promise<Employ
   return p;
 }
 
+/**
+ * Earlier versions made this entry when Biscuit was opened, before anyone had
+ * signed in: a "Managing Director" with junior Sales access.
+ */
+function isPlaceholder(p: EmployeeProfile): boolean {
+  return p.name === 'Managing Director' && !p.email && p.department === 'Sales' && p.role === 'Sales team' && p.clearanceLevel === 1;
+}
+
 async function makeSelf(name: string, dealsClosed: number): Promise<EmployeeProfile> {
   const who = loadIdentity();
+  if (!who?.role) throw new Error('Nobody has signed in yet.');
   const roster = await db.employees.toArray();
-  const found = findSelf(roster, name, who?.email);
+  const placeholder = roster.find(isPlaceholder);
+  const found = findSelf(roster.filter((p) => p !== placeholder), name, who.email);
   if (found) return found;
-  const dept = (who?.role || 'Sales') as EmployeeProfile['department'];
-  const initial: EmployeeProfile = {
+  const dept = who.role as EmployeeProfile['department'];
+  const mine = {
     name,
-    email: who?.email,
-    role: who?.jobTitle || (dept === 'MD' ? 'Managing Director' : `${dept} team`),
+    email: who.email,
+    role: who.jobTitle || (dept === 'MD' ? 'Managing Director' : `${dept} team`),
     department: dept,
-    tier: dept === 'MD' ? 'Director' : 'Staff',
-    clearanceLevel: dept === 'MD' ? 5 : 1,
-    status: 'Active',
-    xp: 0,
-    level: 1,
-    dealsClosed,
-    handoverActive: false,
+    tier: (dept === 'MD' ? 'Director' : 'Staff') as EmployeeProfile['tier'],
+    clearanceLevel: (dept === 'MD' ? 5 : 1) as EmployeeProfile['clearanceLevel'],
   };
+  if (placeholder?.id) {
+    // It was theirs all along, so keep its number and any points earned.
+    await db.employees.update(placeholder.id, mine);
+    return { ...placeholder, ...mine };
+  }
+  const initial: EmployeeProfile = { ...mine, status: 'Active', xp: 0, level: 1, dealsClosed, handoverActive: false };
   const id = await db.employees.add(initial);
   return { ...initial, id };
 }

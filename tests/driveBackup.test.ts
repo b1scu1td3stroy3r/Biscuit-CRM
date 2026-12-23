@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
 import {
   BackupError,
@@ -7,6 +7,12 @@ import {
   fetchLatestBackup,
   getLastVerifiedBackup,
   backupTo,
+  backupOffers,
+  backupsToBin,
+  findCloudBackup,
+  googleDriveTarget,
+  markRestored,
+  maybeAutoBackupTo,
   fetchLatestFrom,
   LAST_VERIFIED_KEY,
   oneDriveTarget,
@@ -265,5 +271,74 @@ describe('older backups', () => {
     expect((await db.table('creditNotes').get('CN-1'))?.id).toBe('CN-1');
     expect(await db.localDocs.get('biscuit_crm_credit_notes')).toBeUndefined();
     expect(store.has('biscuit_crm_credit_notes')).toBe(false);
+  });
+});
+
+describe('a new or cleared browser', () => {
+  const store = new Map<string, string>();
+  beforeEach(async () => {
+    store.clear();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    await Promise.all(db.tables.map((t) => t.clear()));
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  let clock = Date.parse('2027-01-01T09:00:00Z');
+  /** Automatic backups run at most every ten minutes, so move time on. */
+  const auto = (t: ReturnType<typeof googleDriveTarget>) => { clock += 3_600_000; vi.spyOn(Date, 'now').mockReturnValue(clock); return maybeAutoBackupTo(t); };
+  const customer = (n: number) => ({ accountNumber: `ACC-${n}`, name: `C${n}`, company: 'Acme', email: '', stage: 'Won', updatedAt: '' }) as any;
+  const setUp = async () => {
+    const target = googleDriveTarget('tok', 'folder', fakeDrive().fetchImpl as any);
+    await db.contacts.bulkAdd(Array.from({ length: 12 }, (_, i) => customer(i)));
+    const good = await backupTo(target);
+    await db.contacts.clear();
+    return { target, good };
+  };
+
+  it('never puts an empty backup on top of a good one, and offers the good one', async () => {
+    const { target, good } = await setUp();
+    store.clear();
+    await db.employees.add({ name: 'Me' } as any); // the entry signing in makes
+    expect(await auto(target)).toBeNull();
+    expect((await target.list()).map((f) => f.id)).toEqual([good.fileId]);
+    expect(backupOffers()[0].file.id).toBe(good.fileId);
+    const { file, snapshot } = await fetchLatestFrom(target);
+    await restoreSnapshot(snapshot);
+    markRestored('google', file, snapshot);
+    expect(await db.contacts.count()).toBe(12);
+    expect(backupOffers()).toEqual([]);
+    expect(await auto(target)).not.toBeNull(); // automatic backups carry on
+  });
+  it('waits when someone starts typing into a new browser without restoring', async () => {
+    const { target, good } = await setUp();
+    store.clear();
+    await db.contacts.add(customer(99));
+    expect(await auto(target)).toBeNull();
+    expect((await target.list())[0].id).toBe(good.fileId);
+    await backupTo(target); // they chose to back up what's here
+    expect(await auto(target)).not.toBeNull();
+  });
+  it('waits when only the database was cleared, or most of it has gone', async () => {
+    const { target } = await setUp();
+    expect(await auto(target)).toBeNull();
+    await db.contacts.bulkAdd([customer(1), customer(2)]);
+    expect(await auto(target)).toBeNull();
+    await db.contacts.bulkAdd(Array.from({ length: 6 }, (_, i) => customer(i + 10)));
+    expect(await auto(target)).not.toBeNull();
+  });
+  it('does not back up when there is nothing anywhere, and starts once there is', async () => {
+    const target = googleDriveTarget('tok', 'folder', fakeDrive().fetchImpl as any);
+    expect(await auto(target)).toBeNull();
+    expect(await target.list()).toEqual([]);
+    await db.contacts.add(customer(1));
+    expect(await findCloudBackup(target)).toBeNull();
+    expect(await auto(target)).not.toBeNull();
+  });
+  it('keeps the last backup of each of the past 14 days as well as the newest few', () => {
+    const files = Array.from({ length: 20 }, (_, d) => [9, 17].map((h) => ({ id: `${d}-${h}`, name: '', createdTime: new Date(Date.UTC(2027, 0, 1 + d, h)).toISOString() }))).flat();
+    const gone = new Set(backupsToBin(files, 4).map((f) => f.id));
+    const kept = files.filter((f) => !gone.has(f.id)).map((f) => f.id);
+    expect(kept).toHaveLength(16); // 14 evenings, and the two newest mornings
+    expect(kept).toContain('6-17');
+    expect(kept).not.toContain('5-17');
   });
 });

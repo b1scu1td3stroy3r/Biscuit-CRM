@@ -71,6 +71,8 @@ export interface VerifiedBackup {
   sha256: string;
   bytes: number;
   verifiedAt: string;
+  /** How many business records it held, to notice when a browser has lost most of them. */
+  records?: number;
 }
 
 export interface DriveBackupFile {
@@ -125,6 +127,16 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
     tables,
     local,
   };
+}
+
+// Tables Biscuit fills in by itself. A browser with only these has no business data in it.
+const HOUSEKEEPING = new Set(['settings', 'localDocs', 'newsFeed', 'auditLogs', 'templates', 'outbox', 'mutationLog', 'employees']);
+
+/** Business records in a snapshot. The person's own roster entry doesn't count. */
+export function businessRecords(s: BackupSnapshot): number {
+  let n = Math.max(0, (s.tables.employees?.length ?? 0) - 1);
+  for (const [name, rows] of Object.entries(s.tables)) if (!HOUSEKEEPING.has(name)) n += rows.length;
+  return n;
 }
 
 function checkNoDangerousKeys(value: unknown, path: string, depth = 0): void {
@@ -373,6 +385,23 @@ export function getLastVerifiedBackup(provider: BackupProvider = 'google'): Veri
   }
 }
 
+const DAILY_BACKUPS_KEPT = 14;
+
+/**
+ * Which older backups can go: all but the newest few and the last one from each
+ * of the past 14 days they were made on. Without the daily ones, an hour of bad
+ * backups would push out every good one.
+ */
+export function backupsToBin(files: DriveBackupFile[], keep: number): DriveBackupFile[] {
+  const days = new Set<string>();
+  return [...files].sort((a, b) => b.createdTime.localeCompare(a.createdTime)).filter((f, i) => {
+    const day = f.createdTime.slice(0, 10);
+    const lastOfDay = !days.has(day);
+    days.add(day);
+    return i >= keep && !(lastOfDay && days.size <= DAILY_BACKUPS_KEPT);
+  });
+}
+
 /**
  * Write a full snapshot, read it back, and only then record it as the last
  * verified backup. Older backups beyond `keep` go to the provider's bin, and
@@ -401,12 +430,14 @@ export async function backupTo(
     sha256,
     bytes: new TextEncoder().encode(body).length,
     verifiedAt: new Date().toISOString(),
+    records: businessRecords(snapshot),
   };
+  offers.delete(target.provider);
   globalThis.localStorage?.setItem(lastVerifiedKey(target.provider), JSON.stringify(verified));
 
   try {
     const existing = await target.list();
-    for (const old of existing.filter((x) => x.id !== created.id).slice(keep - 1)) await target.bin(old.id);
+    for (const old of backupsToBin(existing.filter((x) => x.id !== created.id), keep - 1)) await target.bin(old.id);
   } catch (err) {
     console.warn('Old backups could not be tidied up:', err);
   }
@@ -422,15 +453,51 @@ export function backupToDrive(
   return backupTo(googleDriveTarget(token, folderId, opts.fetchImpl), opts);
 }
 
-/** Download the newest backup, check it against its recorded checksum, and validate it. */
+/** Download one backup, check it against its recorded checksum, and validate it. */
+export async function fetchBackup(target: BackupTarget, file: DriveBackupFile): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
+  const text = await target.download(file.id);
+  if (!file.sha256 || (await sha256Hex(text)) !== file.sha256) {
+    throw new BackupError('verification_failed', 'This backup does not match its recorded checksum, so it will not be restored.');
+  }
+  return { file, snapshot: parseSnapshot(text) };
+}
+
+/** The newest backup, checked and validated. */
 export async function fetchLatestFrom(target: BackupTarget): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
   const [latest] = await target.list();
   if (!latest) throw new BackupError('not_found', `No Biscuit backups were found in ${target.label}.`);
-  const text = await target.download(latest.id);
-  if (!latest.sha256 || (await sha256Hex(text)) !== latest.sha256) {
-    throw new BackupError('verification_failed', 'The newest backup does not match its recorded checksum, so it will not be restored.');
-  }
-  return { file: latest, snapshot: parseSnapshot(text) };
+  return fetchBackup(target, latest);
+}
+
+/** After restoring, this browser holds that backup's data, so automatic backups can carry on from it. */
+export function markRestored(provider: BackupProvider, file: DriveBackupFile, snapshot: BackupSnapshot) {
+  const v: VerifiedBackup = { provider, fileId: file.id, fileName: file.name, sha256: file.sha256 || '', bytes: 0, verifiedAt: file.createdTime, records: businessRecords(snapshot) };
+  offers.delete(provider);
+  globalThis.localStorage?.setItem(lastVerifiedKey(provider), JSON.stringify(v));
+}
+
+/** A cloud backup this browser's data doesn't come from. Automatic backups wait until the person restores it or backs up themselves. */
+export interface BackupOffer {
+  provider: BackupProvider;
+  label: string;
+  file: DriveBackupFile;
+}
+const offers = new Map<BackupProvider, BackupOffer>();
+export const BACKUP_OFFER_EVENT = 'biscuit:backup-found';
+export const backupOffers = (): BackupOffer[] => [...offers.values()];
+
+/** A new, cleared or mostly emptied browser: is there a backup it should get its data from? */
+export async function findCloudBackup(target: BackupTarget, snapshot?: BackupSnapshot): Promise<BackupOffer | null> {
+  const last = getLastVerifiedBackup(target.provider);
+  const here = businessRecords(snapshot ?? (await buildSnapshot()));
+  const lostMost = (last?.records ?? 0) >= 10 && here < last!.records! / 2;
+  if (last && here > 0 && !lostMost) return null;
+  const [file] = await target.list();
+  if (!file) return null;
+  const offer: BackupOffer = { provider: target.provider, label: target.label, file };
+  offers.set(target.provider, offer);
+  globalThis.dispatchEvent?.(new Event(BACKUP_OFFER_EVENT));
+  return offer;
 }
 
 export function fetchLatestBackup(token: string, folderId: string, f: FetchLike = fetch) {
@@ -444,7 +511,8 @@ const lastAutoAttempt: Record<BackupProvider, number> = { google: 0, microsoft: 
 /**
  * Back up at most every ten minutes per provider, and wait two minutes after a
  * failed attempt so a broken connection does not trigger an upload on every
- * sync. Never throws; returns null when skipped or failed.
+ * sync. Skipped when this browser is empty, or the cloud has a backup it hasn't
+ * been restored from. Never throws; returns null when skipped or failed.
  */
 export async function maybeAutoBackupTo(target: BackupTarget): Promise<VerifiedBackup | null> {
   const last = getLastVerifiedBackup(target.provider);
@@ -452,7 +520,10 @@ export async function maybeAutoBackupTo(target: BackupTarget): Promise<VerifiedB
   if (Date.now() - lastAutoAttempt[target.provider] < AUTO_BACKUP_RETRY_MS) return null;
   lastAutoAttempt[target.provider] = Date.now();
   try {
-    return await backupTo(target);
+    const snapshot = await buildSnapshot();
+    // Never let a new or cleared browser's data become the newest backup.
+    if ((await findCloudBackup(target, snapshot)) || businessRecords(snapshot) === 0) return null;
+    return await backupTo(target, { snapshot });
   } catch (err) {
     console.warn(`Automatic ${target.label} backup failed:`, err);
     return null;

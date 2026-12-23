@@ -1,5 +1,6 @@
+import { DEFAULT_LEAVE_SETTINGS } from '../packages/storage/src/leave';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { buildChecklist, completeChecklist, complianceState, currentRecords, holidayOwedOnLeaving, itemState, progress, reminders, toggleItem, ComplianceRecord } from '../packages/storage/src/peopleOps';
+import { buildChecklist, completeChecklist, complianceState, currentRecords, holidayOwedOnLeaving, itemState, leaverHoliday, progress, reminders, toggleItem, ComplianceRecord } from '../packages/storage/src/peopleOps';
 import { db } from '../packages/storage/src/db';
 import { cancelChecklist, finishChecklist, saveCompliance, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 
@@ -86,5 +87,20 @@ describe('store', () => {
   });
   it('rejects an expiry before the completion date', async () => {
     await expect(saveCompliance({ employeeId: 1, employeeName: 'Sam', kind: 'training', title: 'First aid', completedOn: '2026-05-01', expiresOn: '2026-04-01' })).rejects.toThrow(/before/);
+  });
+});
+
+describe('holiday owed to a leaver', () => {
+  const S = { ...DEFAULT_LEAVE_SETTINGS, bankHolidaysIncluded: false };
+  const off = (startDate: string, endDate: string, days: number) => ({ employeeId: 1, employeeName: 'Lee', leaveType: 'Annual Leave', status: 'Approved', startDate, endDate, days }) as any;
+  const owed = (lastDay: string, leave: any[] = []) => leaverHoliday({ id: 1, name: 'Lee' }, leave, S, new Set(), lastDay);
+  it('is the whole year when they leave on its last day, not zero', () => {
+    expect(owed('2026-12-31')).toBe(28);
+    expect(owed('2026-12-30')).toBeCloseTo(27.9, 1);
+  });
+  it('takes off leave up to and including the last day, but not leave booked after it', () => {
+    expect(owed('2026-12-31', [off('2026-12-28', '2026-12-31', 4)])).toBe(24);
+    expect(owed('2026-07-02', [off('2026-06-01', '2026-06-05', 5), off('2026-08-03', '2026-08-07', 5)])).toBe(9);
+    expect(owed('2026-07-02', [off('2026-06-29', '2026-07-10', 10)])).toBe(10);
   });
 });

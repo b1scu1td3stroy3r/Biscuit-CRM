@@ -4,12 +4,18 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
 import {
+  BACKUP_OFFER_EVENT,
+  BackupOffer,
+  backupOffers,
   backupTo,
   BackupProvider,
   BackupTarget,
-  fetchLatestFrom,
+  businessRecords,
+  DriveBackupFile,
+  fetchBackup,
   getLastVerifiedBackup,
   googleDriveTarget,
+  markRestored,
   maybeAutoBackupTo,
   oneDriveTarget,
   restoreSnapshot,
@@ -34,6 +40,23 @@ export default function AutoSnapshotEngine() {
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
   const [msConnected, setMsConnected] = useState(false);
+
+  const [offers, setOffers] = useState<BackupOffer[]>([]);
+  const [older, setOlder] = useState<{ provider: BackupProvider; files: DriveBackupFile[] } | null>(null);
+
+  // This browser is new or has been cleared, and there's a backup: ask before anything else happens.
+  useEffect(() => {
+    const show = () => {
+      setOffers(backupOffers());
+      if (backupOffers().length && !sessionStorage.getItem('biscuit_backup_offer_seen')) {
+        sessionStorage.setItem('biscuit_backup_offer_seen', '1');
+        setShowPrompt(true);
+      }
+    };
+    show();
+    window.addEventListener(BACKUP_OFFER_EVENT, show);
+    return () => window.removeEventListener(BACKUP_OFFER_EVENT, show);
+  }, []);
 
   const refreshVerified = () =>
     setLastVerified({ google: getLastVerifiedBackup('google'), microsoft: getLastVerifiedBackup('microsoft') });
@@ -84,6 +107,8 @@ export default function AutoSnapshotEngine() {
     provider === 'google' ? 'Sign in with Google first (use Sync), then try again.' : 'Connect Microsoft 365 first, then try again.';
 
   const handleDriveBackup = async (provider: BackupProvider) => {
+    const offer = offers.find((o) => o.provider === provider);
+    if (offer && !window.confirm(`${offer.label} has a backup from ${new Date(offer.file.createdTime).toLocaleString('en-GB')} that isn't in this browser.\n\nBack up what's here now instead? It becomes the newest backup. The older one is kept.`)) return;
     setDriveBusy(`backup-${provider}`);
     setDriveMessage(null);
     try {
@@ -91,6 +116,7 @@ export default function AutoSnapshotEngine() {
       if (!target) return setDriveMessage(signInHint(provider));
       const verified = await backupTo(target);
       refreshVerified();
+      setOffers(backupOffers());
       setDriveMessage(`Backed up to ${target.label} and verified: ${verified.fileName}`);
     } catch (err: any) {
       setDriveMessage(err?.message || 'Backup failed.');
@@ -99,26 +125,45 @@ export default function AutoSnapshotEngine() {
     }
   };
 
-  const handleDriveRestore = async (provider: BackupProvider) => {
+  const handleDriveRestore = async (provider: BackupProvider, chosen?: DriveBackupFile) => {
     setDriveBusy(`restore-${provider}`);
     setDriveMessage(null);
     try {
       const target = await getTarget(provider);
       if (!target) return setDriveMessage(signInHint(provider));
-      const { file, snapshot } = await fetchLatestFrom(target);
-      const when = new Date(file.createdTime).toLocaleString();
+      const wanted = chosen ?? (await target.list())[0];
+      if (!wanted) return setDriveMessage(`No Biscuit backups were found in ${target.label}.`);
+      const { file, snapshot } = await fetchBackup(target, wanted);
+      const when = new Date(file.createdTime).toLocaleString('en-GB');
+      const count = (t: string) => snapshot.tables[t]?.length ?? 0;
+      const inside = businessRecords(snapshot)
+        ? `It holds ${businessRecords(snapshot)} records, including ${count('contacts')} customers, ${count('invoices')} invoices and ${count('inventory')} stock items.`
+        : 'This backup is EMPTY: it has no business records in it. Cancel and choose an older one.';
       const ok = window.confirm(
-        `Restore the ${target.label} backup from ${when}?\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
+        `Restore the ${target.label} backup from ${when}?\n\n${inside}\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
       );
       if (!ok) return;
       await triggerDatabaseExport();
       const result = await restoreSnapshot(snapshot);
+      markRestored(provider, file, snapshot);
       alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.`);
       window.location.reload();
     } catch (err: any) {
       setDriveMessage(err?.message || 'Restore failed.');
     } finally {
       setDriveBusy(null);
+    }
+  };
+
+  const showOlder = async (provider: BackupProvider) => {
+    if (older?.provider === provider) return setOlder(null);
+    setDriveMessage(null);
+    try {
+      const target = await getTarget(provider);
+      if (!target) return setDriveMessage(signInHint(provider));
+      setOlder({ provider, files: await target.list() });
+    } catch (err: any) {
+      setDriveMessage(err?.message || 'The backups could not be listed.');
     }
   };
 
@@ -193,8 +238,8 @@ export default function AutoSnapshotEngine() {
           title="Zero-Knowledge Local Storage Status"
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
-          <HardDrive className={`w-3.5 h-3.5 ${isPersisted ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span>Backups</span>
+          <HardDrive className={`w-3.5 h-3.5 ${isPersisted && !offers.length ? 'text-emerald-400' : 'text-amber-400'}`} />
+          <span>{offers.length ? 'Backups: restore?' : 'Backups'}</span>
         </button>
       </div>
 
@@ -235,6 +280,12 @@ export default function AutoSnapshotEngine() {
                   Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive or OneDrive, or export a file, so you can recover them.
                 </p>
 
+                {offers.map((o) => (
+                  <div key={o.provider} role="status" className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-200">
+                    {o.label} has a backup from {new Date(o.file.createdTime).toLocaleString('en-GB')} that isn&apos;t in this browser. Restore it to carry on where you left off. Automatic {o.label} backups are paused until you restore it or press Back up now.
+                  </div>
+                ))}
+
                 <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3 text-xs">
                   {(['google', 'microsoft'] as BackupProvider[]).map((provider) => {
                     const label = provider === 'google' ? 'Google Drive' : 'OneDrive';
@@ -264,6 +315,9 @@ export default function AutoSnapshotEngine() {
                                   Disconnect
                                 </button>
                               )}
+                              <button type="button" disabled={driveBusy !== null} onClick={() => showOlder(provider)} className="px-2 py-1.5 text-slate-400 hover:text-white">
+                                {older?.provider === provider ? 'Hide list' : 'All backups'}
+                              </button>
                               <button
                                 type="button"
                                 disabled={driveBusy !== null}
@@ -284,11 +338,24 @@ export default function AutoSnapshotEngine() {
                             </>
                           )}
                         </div>
+                        {older?.provider === provider && (
+                          <ul aria-label={`${label} backups`} className="max-h-40 overflow-y-auto divide-y divide-slate-800">
+                            {older.files.length === 0 && <li className="py-1.5 text-slate-500">No backups found.</li>}
+                            {older.files.map((f) => (
+                              <li key={f.id} className="py-1.5 flex justify-between items-center text-slate-300">
+                                <span>{new Date(f.createdTime).toLocaleString('en-GB')}</span>
+                                <button type="button" disabled={driveBusy !== null} onClick={() => handleDriveRestore(provider, f)} className="text-sky-300 hover:text-white disabled:opacity-50">
+                                  Restore this one
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     );
                   })}
                   <p className="text-[11px] text-slate-500">
-                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five. OneDrive backups go in Biscuit's own app folder.
+                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder.
                   </p>
                   {driveMessage && <p className="text-[11px] text-slate-300">{driveMessage}</p>}
                 </div>

@@ -8,10 +8,9 @@ import { liveQuery } from 'dexie';
 import { AlertTriangle, CheckCircle2, Circle, ClipboardList, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
-  COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, holidayOwedOnLeaving, itemState, progress, reminders,
+  COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, progress, reminders,
 } from '../packages/storage/src/peopleOps';
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
-import { leaveBalance } from '../packages/storage/src/leave';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
@@ -62,9 +61,8 @@ export default function PeopleOps({ me }: { me: { name: string } }) {
       for (const l of leavers) {
         const e = staff.find(x => x.id === l.employeeId);
         if (!e) continue;
-        const b = leaveBalance(e as any, leave, s, dates, addDays(l.date, 1));
         const started = lists.find(x => x.kind === 'onboarding' && x.employeeId === l.employeeId && x.status !== 'cancelled')?.date;
-        const days = holidayOwedOnLeaving(b.available, b.year.from, l.date, b.taken, started);
+        const days = leaverHoliday(e as any, leave, s, dates, l.date, started);
         next[l.id] = days >= 0 ? `${days} day${days === 1 ? '' : 's'} of holiday to pay` : `${-days} day${days === -1 ? '' : 's'} more holiday taken than earned`;
       }
       setOwed(next);
