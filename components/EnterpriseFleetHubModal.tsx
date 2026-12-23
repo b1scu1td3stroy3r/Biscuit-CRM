@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../packages/storage/src/db';
 import { Radio, RefreshCw, X, CheckCircle2 } from 'lucide-react';
+import { randomRef } from '../packages/storage/src/refs';
 
 interface EnterpriseFleetHubModalProps {
   isOpen: boolean;
@@ -56,7 +57,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
   useEffect(() => {
     let currentId = localStorage.getItem('biscuit_node_id');
     if (!currentId) {
-      currentId = `NODE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      currentId = randomRef('NODE');
       localStorage.setItem('biscuit_node_id', currentId);
     }
     setNodeId(currentId);

@@ -82,6 +82,7 @@ import MailchimpDesk from '../components/MailchimpDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
+import { randomRef } from '../packages/storage/src/refs';
 
 declare global {
   interface Window {
@@ -267,7 +268,7 @@ export default function Dashboard() {
 
 
   const handleQualifyMarketingLead = async (leadData: { name: string; company: string; email: string; phone?: string; dealValue?: number }) => {
-    const assignedAcc = `ACC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const assignedAcc = randomRef('ACC');
     await db.contacts.add({
       accountNumber: assignedAcc,
       name: leadData.name,
@@ -307,7 +308,7 @@ export default function Dashboard() {
     if (!salesOrderContact) return;
 
     const totalVal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-    const orderNum = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderNum = randomRef('ORD');
 
     try {
       const inv = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
@@ -839,7 +840,7 @@ export default function Dashboard() {
     }
 
     setNewContact({
-      accountNumber: `ACC-${Math.floor(10000 + Math.random() * 90000)}`,
+      accountNumber: randomRef('ACC'),
       name: '',
       company: '',
       crn: '',
@@ -1011,7 +1012,7 @@ export default function Dashboard() {
     e.preventDefault();
     if (!newContact.name && !newContact.company) return;
 
-    const assignedAcc = newContact.accountNumber || `ACC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const assignedAcc = newContact.accountNumber || randomRef('ACC');
 
     const newId = await db.contacts.add({
         ...(newContact as any),

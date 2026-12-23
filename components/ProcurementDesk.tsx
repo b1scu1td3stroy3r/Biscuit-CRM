@@ -27,6 +27,7 @@ import {
   Send
 } from 'lucide-react';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -326,7 +327,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const handleCreateQuote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newQuote.vendorName || !newQuote.item) return;
-    const ref = newQuote.quoteRef || `Q-${Math.floor(1000 + Math.random() * 9000)}`;
+    const ref = newQuote.quoteRef || randomRef('Q');
     const total = Number(newQuote.quantity) * Number(newQuote.unitPrice);
     const entry: VendorQuote = {
       id: `q-${Date.now()}`,
@@ -446,7 +447,7 @@ Biscuit CRM`;
       const vat = po.amount * 0.20;
       const gross = po.amount + vat;
       const newPayable = {
-        id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        id: randomRef('TX', 10),
         type: 'outgoing',
         category: 'Supplier Payable',
         reference: po.poNumber,
@@ -511,7 +512,7 @@ Biscuit CRM`;
           location: targetBay
         } : item);
       } else {
-        assignedSku = `SKU-${receivingPO.item.substring(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+        assignedSku = randomRef(`SKU-${receivingPO.item.substring(0, 3).toUpperCase()}`, 6);
         const newStock: StockItem = {
           id: `stk-${Date.now()}`,
           sku: assignedSku,

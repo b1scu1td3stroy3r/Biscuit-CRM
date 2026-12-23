@@ -29,6 +29,7 @@ import {
   DollarSign
 } from "lucide-react";
 import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export interface ServiceTicket {
   id: string;
@@ -525,8 +526,7 @@ export default function CustomerServicesDesk({
                         });
                       }
                       const newTkt: ServiceTicket = {
-                        id: `TKT-${Math.floor(100 + Math.random() * 900)}`,
-                        ticketNumber: `TKT-${Math.floor(100 + Math.random() * 900)}`,
+                        ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
                         customerName: activeAccount.name,
                         company: activeAccount.company,
                         accountRef: activeAccount.accountRef,
@@ -574,8 +574,7 @@ export default function CustomerServicesDesk({
             <button
               onClick={() => {
                 const newTkt: ServiceTicket = {
-                  id: `TKT-${Math.floor(100 + Math.random() * 900)}`,
-                  ticketNumber: `TKT-${Math.floor(100 + Math.random() * 900)}`,
+                  ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
                   customerName: selectedContact ? (selectedContact.contactName || selectedContact.companyName || "Valued Customer") : "Inbound Client",
                   company: selectedContact ? (selectedContact.companyName || "Direct Account") : "General Enquiries",
                   accountRef: selectedContact ? (selectedContact.accountNumber || `ACC-${selectedContact.id || "000"}`) : "ACC-GEN",
