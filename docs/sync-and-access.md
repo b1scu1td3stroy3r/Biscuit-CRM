@@ -35,7 +35,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Simulated shared cloud that enforces sharing | `packages/storage/src/sync/memoryStore.ts` | Built; used by the tests |
 | Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API. **Not yet verified on a live Workspace** |
 | Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant**, and needs a permission Biscuit does not request yet |
-| Wiring into the app | Contacts synced through the engine (`sync/contactBridge.ts`, `sync/teamSync.ts`), conflict screen, Tools → Team sync | **Built, off by default.** Contacts only so far; other tables follow. Not yet run on real two-person accounts. |
+| Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, quotes, dispatch orders, credit notes, transactions and shipping costs. Conflict screen; Tools → Team sync | **Built, off by default.** Not yet run on real two-person accounts. Journal entries, bank lines, employees and call logs wait for the ID migration, because they point at other records by local auto-numbers. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
 ## Mapping to each provider

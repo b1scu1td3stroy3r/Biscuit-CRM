@@ -13,7 +13,7 @@ export default function TeamSyncConflictBanner({ onReview }: { onReview: () => v
     <div className="mb-3 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-3">
       <span className="flex items-center gap-2">
         <AlertTriangle className="w-4 h-4" />
-        {count} contact{count === 1 ? ' was' : 's were'} edited by two people at once. Nothing is lost; choose which version to keep.
+        {count} record{count === 1 ? ' was' : 's were'} edited by two people at once. Nothing is lost; choose which version to keep.
       </span>
       <button onClick={onReview} className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold">Review</button>
     </div>
