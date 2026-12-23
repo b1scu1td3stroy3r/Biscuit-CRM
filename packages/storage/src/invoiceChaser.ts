@@ -6,6 +6,7 @@
 // with finance access has Biscuit open, at most once an hour.
 
 import { db } from './db';
+import { workspaceIsCurrent } from './workspace';
 import { reminderEmail } from './invoicing';
 import { claimReminder, releaseReminder } from './invoiceStore';
 import { invoiceFileName, invoicePdf } from './invoicePdf';
@@ -26,6 +27,7 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent: number
   const today = now.toISOString().slice(0, 10);
   let sent = 0, failed = 0;
   for (const { id } of await db.invoices.toArray()) {
+    if (!workspaceIsCurrent()) return { sent, failed, skipped: 'signed-out' };
     // Checked again just before each email: someone may have paid since the run started.
     const claim = await claimReminder(id, settings.reminders, today);
     if (!claim) continue;

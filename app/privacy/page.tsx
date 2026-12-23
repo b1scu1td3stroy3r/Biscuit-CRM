@@ -61,7 +61,7 @@ export default function Privacy() {
       <h2>Your rights</h2>
       <ul>
         <li>Your records are yours to export, change or delete at any time: from Biscuit, from your own storage, or by clearing your browser.</li>
-        <li>Signing out removes Biscuit&apos;s cookies. You can also remove Biscuit&apos;s access in your Google, Microsoft or HMRC account settings.</li>
+        <li>Signing out removes Biscuit&apos;s cookies. Your records stay in the browser, hidden from anyone who signs in with a different account. On a shared computer, use Backups, then &quot;Remove my data from this computer&quot;. You can also remove Biscuit&apos;s access in your Google, Microsoft or HMRC account settings.</li>
         <li>For anything the project itself holds, contact us as above. You can also complain to the Information Commissioner&apos;s Office (ico.org.uk).</li>
       </ul>
 

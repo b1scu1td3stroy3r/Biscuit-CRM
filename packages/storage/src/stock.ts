@@ -20,6 +20,8 @@ export type MovementType = 'goods_in' | 'reserve' | 'release' | 'dispatch' | 'ad
 export interface StockMovement {
   id: string;
   sku: string;
+  /** The item's team-sync ID, once it has one. */
+  itemSyncId?: string;
   type: MovementType;
   /** Change to on-hand (goods in +, dispatch −, adjust ±). */
   onHandDelta: number;
