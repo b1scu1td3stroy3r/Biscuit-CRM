@@ -1,0 +1,13 @@
+# Copy to wrangler.toml, then:
+#   npx wrangler kv namespace create RELAY_KV     (paste the id below)
+#   npx wrangler secret put SIGNING_SECRET
+#   npx wrangler secret put PULL_TOKEN
+#   npx wrangler secret put STORAGE_KEY
+#   npx wrangler deploy
+name = "biscuit-webhook-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "RELAY_KV"
+id = "PASTE_KV_NAMESPACE_ID"

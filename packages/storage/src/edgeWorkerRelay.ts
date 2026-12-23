@@ -1,34 +1,241 @@
-/**
- * Biscuit CRM - Zero-Cost Edge Webhook Relay (Cloudflare Worker / Edge Runtime)
- * Deployable on Cloudflare's free tier (100,000 requests/day).
- * Encrypts incoming webhooks and delivers them to the user's BYO Google Drive or ephemeral P2P queue.
- */
+// packages/storage/src/edgeWorkerRelay.ts
+//
+// Webhook relay: a small Cloudflare Worker each business runs on its own
+// Cloudflare account (free tier), so services such as Stripe or a phone
+// provider have somewhere to send events while Biscuit itself has no server
+// database. The worker (workers/webhook-relay) uses this module to:
+//
+// 1. Accept an event only if it carries a valid HMAC-SHA256 signature over
+//    "<timestamp>.<raw body>" made with the shared signing secret, sent as
+//    `Biscuit-Signature: t=<unix seconds>,v1=<hex>`. Stripe signs webhooks the
+//    same way (`Stripe-Signature`), so Stripe can post straight to the relay.
+// 2. Refuse old timestamps (5 minutes) and signatures it has already seen.
+// 3. Encrypt the event with AES-GCM before storing it, so the stored queue is
+//    unreadable without the storage key.
+// 4. Hand events only to a caller with the pull token. Biscuit, in the
+//    browser, pulls, decrypts and acknowledges them; acknowledged events are
+//    deleted, and anything unclaimed expires after 7 days.
+//
+// Everything here uses Web Crypto, so the same code runs in the worker, the
+// browser and the tests.
 
-export const CLOUDFLARE_WORKER_RECIPE = `
-export default {
-  async fetch(request, env) {
-    if (request.method !== 'POST') {
-      return new Response(JSON.stringify({ error: 'POST required for inbound webhook ingestion' }), { status: 405 });
-    }
+export const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
+export const MAX_BODY_BYTES = 64 * 1024;
+export const EVENT_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-    const payload = await request.json();
-    const timestamp = new Date().toISOString();
+const enc = new TextEncoder();
+const dec = new TextDecoder();
 
-    // Zero-knowledge encryption with client-provided shared secret
-    const record = {
-      id: 'WH-' + crypto.randomUUID(),
-      timestamp,
-      payload
-    };
-
-    // Forward to client WebRTC signaling or append to Google Drive synced JSON file
-    return new Response(JSON.stringify({
-      status: 'success',
-      receivedAt: timestamp,
-      biscuitRecordId: record.id
-    }), {
-      headers: { 'Content-Type': 'application/json' }
-    });
-  }
+const toHex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const toB64 = (bytes: Uint8Array) => {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
 };
-`;
+const fromB64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+/** Constant-time comparison of two strings. */
+export function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function hmacHex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return toHex(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
+}
+
+/** `t=1700000000,v1=abc,v1=def` → timestamp and every v1 signature. */
+export function parseSignatureHeader(header: string | null): { timestamp: number; signatures: string[] } | null {
+  if (!header) return null;
+  let timestamp = NaN;
+  const signatures: string[] = [];
+  for (const part of header.split(',')) {
+    const [k, v] = part.trim().split('=', 2);
+    if (k === 't') timestamp = Number(v);
+    if (k === 'v1' && /^[0-9a-f]{64}$/i.test(v || '')) signatures.push(v.toLowerCase());
+  }
+  return Number.isInteger(timestamp) && signatures.length ? { timestamp, signatures } : null;
+}
+
+/** Makes the header a sender attaches. Used by Biscuit's own senders and the tests. */
+export async function signPayload(secret: string, body: string, timestamp = Math.floor(Date.now() / 1000)): Promise<string> {
+  return `t=${timestamp},v1=${await hmacHex(secret, `${timestamp}.${body}`)}`;
+}
+
+export type VerifyResult = { ok: true; timestamp: number; signature: string } | { ok: false; reason: 'missing' | 'malformed' | 'expired' | 'mismatch' };
+
+export async function verifySignature(secret: string, body: string, header: string | null, nowSeconds = Math.floor(Date.now() / 1000)): Promise<VerifyResult> {
+  if (!header) return { ok: false, reason: 'missing' };
+  const parsed = parseSignatureHeader(header);
+  if (!parsed) return { ok: false, reason: 'malformed' };
+  if (Math.abs(nowSeconds - parsed.timestamp) > SIGNATURE_TOLERANCE_SECONDS) return { ok: false, reason: 'expired' };
+  const expected = await hmacHex(secret, `${parsed.timestamp}.${body}`);
+  const match = parsed.signatures.find((s) => timingSafeEqualStr(s, expected));
+  return match ? { ok: true, timestamp: parsed.timestamp, signature: match } : { ok: false, reason: 'mismatch' };
+}
+
+/** The storage key is 32 random bytes, base64. Generate one with `newStorageKey()`. */
+async function aesKey(keyB64: string, usage: KeyUsage[]): Promise<CryptoKey> {
+  const raw = fromB64(keyB64);
+  if (raw.length !== 32) throw new Error('The relay storage key must be 32 bytes, base64 encoded.');
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, usage);
+}
+
+export function newStorageKey(): string {
+  return toB64(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export interface RelayEvent {
+  id: string;
+  source: string;
+  receivedAt: string;
+  body: string;
+}
+
+export interface SealedEvent {
+  id: string;
+  iv: string;
+  data: string;
+}
+
+/** Encrypts an event; its ID is bound in as additional data so envelopes can't be swapped. */
+export async function sealEvent(keyB64: string, event: RelayEvent): Promise<SealedEvent> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await aesKey(keyB64, ['encrypt']);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(event.id) }, key, enc.encode(JSON.stringify(event)));
+  return { id: event.id, iv: toB64(iv), data: toB64(new Uint8Array(data)) };
+}
+
+export async function openEvent(keyB64: string, sealed: SealedEvent): Promise<RelayEvent> {
+  const key = await aesKey(keyB64, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(sealed.iv), additionalData: enc.encode(sealed.id) }, key, fromB64(sealed.data));
+  const event = JSON.parse(dec.decode(plain)) as RelayEvent;
+  if (event.id !== sealed.id) throw new Error('Relay event ID does not match its envelope.');
+  return event;
+}
+
+/** Minimal Workers KV surface the relay needs, so tests can supply a fake. */
+export interface RelayKV {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+  list(options: { prefix: string; limit?: number; cursor?: string }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
+}
+
+export interface RelayEnv {
+  RELAY_KV: RelayKV;
+  /** Shared with whoever sends events (for Stripe: the endpoint's signing secret, whsec_...). */
+  SIGNING_SECRET: string;
+  /** Biscuit sends this as a bearer token to pull and acknowledge events. */
+  PULL_TOKEN: string;
+  /** 32 random bytes, base64. Biscuit needs the same key to read events. */
+  STORAGE_KEY: string;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+/**
+ * Events are stored under ev:<id>. The ID starts with the time and a counter,
+ * so a prefix list returns them oldest first even within one millisecond.
+ */
+let lastMs = 0;
+let seq = 0;
+function newEventId(nowMs: number): string {
+  nowMs = Math.max(nowMs, lastMs); // never step backwards if the clock does
+  if (nowMs === lastMs) seq++;
+  else { lastMs = nowMs; seq = 0; }
+  return `${nowMs.toString(36).padStart(9, '0')}${seq.toString(36).padStart(4, '0')}-${crypto.randomUUID()}`;
+}
+
+/** The worker's request handler. */
+export async function handleRelayRequest(request: Request, env: RelayEnv, nowSeconds = Math.floor(Date.now() / 1000)): Promise<Response> {
+  if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
+  const url = new URL(request.url);
+
+  // Inbound: POST /in/<source>
+  const inbound = url.pathname.match(/^\/in\/([a-z0-9-]{1,32})$/);
+  if (inbound) {
+    if (request.method !== 'POST') return json({ error: 'POST required.' }, 405);
+    const declared = Number(request.headers.get('content-length') || 0);
+    if (declared > MAX_BODY_BYTES) return json({ error: 'Too large.' }, 413);
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > MAX_BODY_BYTES) return json({ error: 'Too large.' }, 413);
+    const body = dec.decode(raw);
+
+    const header = request.headers.get('biscuit-signature') || request.headers.get('stripe-signature');
+    const check = await verifySignature(env.SIGNING_SECRET, body, header, nowSeconds);
+    // The same answer for every failure, so senders can't probe which check failed.
+    if (!check.ok) return json({ error: 'Invalid signature.' }, 401);
+
+    const seenKey = `seen:${check.signature}`;
+    if (await env.RELAY_KV.get(seenKey)) return json({ error: 'Already received.' }, 409);
+    await env.RELAY_KV.put(seenKey, '1', { expirationTtl: SIGNATURE_TOLERANCE_SECONDS * 2 + 60 });
+
+    const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: inbound[1], receivedAt: new Date(nowSeconds * 1000).toISOString(), body };
+    await env.RELAY_KV.put(`ev:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
+    return json({ received: true }, 202);
+  }
+
+  // Biscuit: GET /events, DELETE /events/<id>
+  if (url.pathname === '/events' || url.pathname.startsWith('/events/')) {
+    const auth = request.headers.get('authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!token || !timingSafeEqualStr(token, env.PULL_TOKEN)) return json({ error: 'Unauthorised.' }, 401);
+
+    if (url.pathname === '/events' && request.method === 'GET') {
+      const listed = await env.RELAY_KV.list({ prefix: 'ev:', limit: 50, cursor: url.searchParams.get('cursor') || undefined });
+      const events: SealedEvent[] = [];
+      for (const k of listed.keys) {
+        const v = await env.RELAY_KV.get(k.name);
+        if (v) events.push(JSON.parse(v));
+      }
+      return json({ events, cursor: listed.list_complete ? null : listed.cursor || null });
+    }
+    const ack = url.pathname.match(/^\/events\/([0-9a-z]{13}-[0-9a-f-]{36})$/);
+    if (ack && request.method === 'DELETE') {
+      await env.RELAY_KV.delete(`ev:${ack[1]}`);
+      return json({ deleted: true });
+    }
+    return json({ error: 'Not found.' }, 404);
+  }
+
+  return json({ error: 'Not found.' }, 404);
+}
+
+export interface RelaySettings {
+  url: string;
+  pullToken: string;
+  storageKey: string;
+}
+
+/**
+ * Browser side: fetch waiting events, decrypt them, hand each to `onEvent`,
+ * and acknowledge it (which deletes it from the relay) only after `onEvent`
+ * has finished without throwing.
+ */
+export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: RelayEvent) => Promise<void> | void, fetchImpl: typeof fetch = fetch): Promise<number> {
+  const base = settings.url.replace(/\/+$/, '');
+  if (!/^https:\/\//.test(base)) throw new Error('The relay URL must start with https://');
+  const headers = { Authorization: `Bearer ${settings.pullToken}` };
+  let handled = 0;
+  // Handled events are deleted, so each round asks for the oldest batch again
+  // rather than following a cursor (which deletions would make skip events).
+  for (let round = 0; round < 200; round++) {
+    const res = await fetchImpl(`${base}/events`, { headers });
+    if (!res.ok) throw new Error(res.status === 401 ? 'The relay refused the pull token.' : `The relay returned ${res.status}.`);
+    const page = (await res.json()) as { events: SealedEvent[] };
+    if (!page.events.length) break;
+    for (const sealed of page.events) {
+      const event = await openEvent(settings.storageKey, sealed);
+      await onEvent(event);
+      const ack = await fetchImpl(`${base}/events/${encodeURIComponent(sealed.id)}`, { method: 'DELETE', headers });
+      if (!ack.ok) throw new Error(`The relay did not accept the acknowledgement (${ack.status}).`);
+      handled++;
+    }
+  }
+  return handled;
+}

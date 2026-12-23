@@ -1,0 +1,35 @@
+# Biscuit webhook relay
+
+A Cloudflare Worker that gives services like Stripe or a phone provider
+somewhere to send events, without Biscuit running a database. Each business
+deploys its own copy on its own Cloudflare account; the free tier covers
+100,000 requests a day.
+
+## What it does
+
+- **POST `/in/<source>`** (for example `/in/stripe`): accepts an event only
+  with a valid signature, `Biscuit-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "t.body">`.
+  Stripe's `Stripe-Signature` header uses the same scheme, so use the Stripe
+  endpoint's signing secret (`whsec_...`) as `SIGNING_SECRET`.
+  Timestamps older than 5 minutes, repeated signatures and bodies over 64 KB
+  are refused. Accepted events are encrypted (AES-GCM) before being stored, and
+  expire after 7 days if Biscuit never collects them.
+- **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
+  acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
+  how an event is marked handled.
+
+## Secrets
+
+| Secret | What it is |
+| --- | --- |
+| `SIGNING_SECRET` | Shared with the sender. For Stripe, the endpoint's `whsec_...` secret. |
+| `PULL_TOKEN` | A long random string Biscuit uses to collect events. |
+| `STORAGE_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Biscuit needs the same key to read events. |
+
+Keep `PULL_TOKEN` and `STORAGE_KEY` out of chat and email; enter them once in
+Biscuit's settings.
+
+## Deploy
+
+See `wrangler.toml.example`. The code and its tests are in
+`packages/storage/src/edgeWorkerRelay.ts` and `tests/edgeWorkerRelay.test.ts`.
