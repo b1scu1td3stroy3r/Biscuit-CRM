@@ -40,7 +40,7 @@ export function parseOfx(text: string): BankLine[] {
   const out: (Omit<BankLine, 'fingerprint'> & { fitId?: string })[] = [];
   const blocks = text.split(/<STMTTRN>/i).slice(1);
   for (const b of blocks) {
-    const tag = (t: string) => new RegExp(`<${t}>([^<\\r\\n]*)`, 'i').exec(b)?.[1]?.trim() || '';
+    const tag = (t: string) => (new RegExp(`<${t}>([^<\\r\\n]*)`, 'i').exec(b)?.[1] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
     const amt = Number(tag('TRNAMT').replace(/,/g, ''));
     const d = tag('DTPOSTED');
     if (!Number.isFinite(amt) || amt === 0 || !/^\d{8}/.test(d)) continue;
@@ -58,14 +58,17 @@ export function parseOfx(text: string): BankLine[] {
 
 /** CSV exports: one signed amount column, or separate paid in / paid out columns. */
 export function parseBankCsv(text: string, preferUS = false): BankLine[] {
-  const rows = parseCsv(text);
+  let rows = parseCsv(text);
+  // HSBC's download has no headings, just date, description and amount.
+  if (rows.length && rows.every((r) => r.length === 3 && isoDate(r[0], preferUS) && r[1] && /^[-+£\d.,\s]+$/.test(r[2]))) rows = [['Date', 'Description', 'Amount'], ...rows];
   if (rows.length < 2) return [];
   const h = findHeader(rows);
   const headers = rows[h].map(norm);
   const col = (...tests: RegExp[]) => headers.findIndex(x => tests.some(t => t.test(x)));
   const date = col(/^date$/, /transactiondate/, /^posted/, /date/);
-  const desc = col(/description/, /narrative/, /details/, /memo/, /payee/, /reference/, /^name$/);
-  const ref = col(/^reference$/, /^ref$/);
+  // Banks split who, what and the reference across different columns, and any of them can hold the invoice number.
+  const about = headers.flatMap((x, i) => (/description|narrative|details|memo|payee$|payer$|counterparty|reference|^ref$|^name$|^notes/.test(x) && !/date|account|card|amount/.test(x) ? [i] : []));
+  const state = col(/^state$/, /^status$/);
   const amount = col(/^amount$/, /^value$/, /amount/);
   const paidIn = col(/paidin/, /^credit/, /moneyin/, /^in$/);
   const paidOut = col(/paidout/, /^debit/, /moneyout/, /^out$/);
@@ -74,6 +77,8 @@ export function parseBankCsv(text: string, preferUS = false): BankLine[] {
   for (const r of rows.slice(h + 1)) {
     const d = isoDate(r[date] || '', preferUS);
     if (!d) continue;
+    // Declined, reversed and still-pending payments haven't moved any money.
+    if (state >= 0 && /declin|revert|fail|cancel|pending/i.test(r[state] || '')) continue;
     let signed = 0;
     if (paidIn >= 0 || paidOut >= 0) {
       const inn = paidIn >= 0 ? money(r[paidIn]) : 0;
@@ -87,7 +92,8 @@ export function parseBankCsv(text: string, preferUS = false): BankLine[] {
       if (signed > 0 && /^(dr|debit|d|dd|so|fpo|pos|card)/.test(t) && !/credit|cr|fpi|bgc/.test(t)) signed = -signed;
     }
     if (!signed) continue;
-    const description = [r[desc], ref >= 0 && ref !== desc ? r[ref] : ''].filter(Boolean).join(' ').trim() || 'Bank transaction';
+    const parts = about.map((i) => (r[i] || '').replace(/^'/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const description = parts.filter((x, i) => !parts.some((y, j) => j !== i && y.toLowerCase().includes(x.toLowerCase()) && (y.length > x.length || j < i))).join(' ') || 'Bank transaction';
     lines.push({ date: d, description, amount: Math.round(Math.abs(signed) * 100) / 100, type: signed > 0 ? 'CREDIT' : 'DEBIT' });
   }
   return withFingerprints(lines);

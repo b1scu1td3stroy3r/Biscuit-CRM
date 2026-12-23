@@ -34,3 +34,9 @@ export function parseBatchFileName(name: string): { deviceId: string; seq: numbe
 
 /** Device IDs end up in file names and queries, so only safe characters are allowed. */
 export const safeDeviceId = (id: string) => /^[A-Za-z0-9-]{1,64}$/.test(id);
+
+/**
+ * The browser's fetch, safe to keep on an object. Calling `this.f(url)` when f is
+ * window.fetch itself throws "Illegal invocation", because fetch must be called on window.
+ */
+export const plainFetch: typeof fetch = (input, init) => fetch(input, init);

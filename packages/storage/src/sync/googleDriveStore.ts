@@ -14,7 +14,7 @@
 // - The author is Drive's lastModifyingUser, not anything in the file.
 
 import { fail, ok, Result } from '../contract/types';
-import { batchFileName, httpError, safeDeviceId } from './http';
+import { batchFileName, httpError, plainFetch, safeDeviceId } from './http';
 import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
@@ -28,7 +28,7 @@ export class GoogleDriveStore implements ChangeLogStore {
   /** "space/device/seq" -> Drive file ID, filled by listBatches. */
   private fileIds = new Map<string, string>();
 
-  constructor(private readonly getToken: () => Promise<string>, private readonly f: typeof fetch = fetch) {}
+  constructor(private readonly getToken: () => Promise<string>, private readonly f: typeof fetch = plainFetch) {}
 
   private async get(url: string): Promise<Response> {
     return this.f(url, { headers: { Authorization: `Bearer ${await this.getToken()}` } });

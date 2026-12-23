@@ -12,7 +12,7 @@
 // - The author is Graph's lastModifiedBy, not anything in the file.
 
 import { fail, ok, Result } from '../contract/types';
-import { batchFileName, httpError, parseBatchFileName, safeDeviceId } from './http';
+import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId } from './http';
 import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -23,7 +23,7 @@ export class SharePointStore implements ChangeLogStore {
   constructor(
     private readonly siteId: string,
     private readonly getToken: () => Promise<string>,
-    private readonly f: typeof fetch = fetch,
+    private readonly f: typeof fetch = plainFetch,
     private readonly rootFolder = 'Biscuit'
   ) {}
 
