@@ -23,7 +23,7 @@ Things to know:
 
 - After restarting the browser, Chrome asks once for permission to use the folder again (Backups or Team sync → *Allow access again*). Until then, automatic backups to the folder wait.
 - Who can open the folder is decided by the computer or the network share's permissions. Give each department its own share if they shouldn't see each other's records.
-- A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit trusts each device's own account of itself. On an office network you control, that's fine; on a folder strangers can write to, it isn't.
+- A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit **signs** every change instead (see [Who wrote what](#who-wrote-what)).
 - Firefox and Safari can't use folders this way. Use Chrome or Edge, or the own-server option.
 
 ## Own server (WebDAV)
@@ -74,8 +74,21 @@ Things to know:
 
 - Use an app password limited to files, not your main password. It's kept in this browser.
 - Files are never overwritten: uploads ask the server to refuse a file that already exists.
-- As with a folder, the server's accounts and folder permissions decide who sees what; authorship of change files is each device's own account of itself.
+- As with a folder, the server's accounts and folder permissions decide who sees what, and every change is signed by the device that made it.
+
+## Who wrote what
+
+Google Drive and SharePoint record who wrote every file, and Biscuit relies on that. Folders and WebDAV servers don't, so Biscuit signs instead:
+
+- Each browser has its own signing key (ECDSA P-256). The private half is created so it can't be copied out of the browser.
+- The first time a device writes to a space it publishes its public key in `keys/`, once. Files are never overwritten, so that key is the device's key for good.
+- Every change file is signed. A file that isn't signed by its device's key (forged, edited afterwards, or written by hand) is never listed or applied; it's ignored and noted in the browser console.
+- Someone who plants a fake file to block a device's next change finds it moved to `rejected/` when that device writes the real one.
+- Each person's Biscuit remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
+- Team sync → **Devices writing here** lists each device with its owner's name and a short key. Read keys out to each other to be sure.
+
+What signing can't do: someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
 
 ## How it fits
 
-Both options implement the same storage contract as Google Drive and SharePoint (`packages/storage/src/sync/folderStore.ts`, `webdavStore.ts`), pass the same live check, and use the same verified backup routine. Tests: `tests/ownStorage.test.ts`.
+Both options implement the same storage contract as Google Drive and SharePoint (`packages/storage/src/sync/folderStore.ts`, `webdavStore.ts`), pass the same live check, and use the same verified backup routine. Signing: `sync/signing.ts` and `sync/signedFileStore.ts`. Tests: `tests/ownStorage.test.ts`, including forged, unsigned, edited and blocking files, and a replaced key.

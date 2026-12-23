@@ -91,10 +91,10 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
 
 export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
-export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'>): StoreWithSpaces {
+export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
-  if (s.provider === 'folder') return folderSyncStore();
-  if (s.provider === 'webdav') return webDavSyncStore();
+  if (s.provider === 'folder') return folderSyncStore(s.actor);
+  if (s.provider === 'webdav') return webDavSyncStore(s.actor);
   if (!s.siteId) throw new Error('Choose a SharePoint site first.');
   return new SharePointStore(s.siteId, getMicrosoftAccessToken);
 }

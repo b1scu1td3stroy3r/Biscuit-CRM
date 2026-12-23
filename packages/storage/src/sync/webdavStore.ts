@@ -11,12 +11,13 @@
 // allow the copy's address (CORS). See docs/own-storage.md.
 //
 // Files are never overwritten: uploads send If-None-Match: *, so the server
-// itself refuses a second file with the same name. Like a shared folder,
-// WebDAV doesn't record who wrote each file, so authorship is what each
-// device says about itself; access is decided by the server's accounts.
+// itself refuses a second file with the same name. WebDAV doesn't record who
+// wrote each file, so every change file is signed by its device's own key
+// (signedFileStore.ts); access is decided by the server's accounts.
 
 import { fail, ok, Result } from '../contract/types';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { FileBackend, SignedFileStore } from './signedFileStore';
+import type { Signer } from './signing';
 import type { BackupTarget, DriveBackupFile } from '../driveBackup';
 
 export interface WebDavConfig {
@@ -53,13 +54,11 @@ export function checkWebDavUrl(url: string, extra?: string): string {
 }
 
 const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
-const BATCH = /^([A-Za-z0-9_-]{1,64})\.(\d{1,9})\.json$/;
 const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json$/;
-const safeName = (s: string) => /^[A-Za-z0-9 _.,()'&-]{1,80}$/.test(s) && !s.startsWith('.');
 
 /** Names in a PROPFIND (Depth: 1) reply, folders marked. Tolerates any namespace prefix. */
-export function parsePropfind(xml: string, folderPath: string): { name: string; folder: boolean }[] {
-  const out: { name: string; folder: boolean }[] = [];
+export function parsePropfind(xml: string, folderPath: string): { name: string; folder: boolean; version?: string }[] {
+  const out: { name: string; folder: boolean; version?: string }[] = [];
   const base = decodeURIComponent(new URL(folderPath, 'https://x').pathname).replace(/\/+$/, '');
   for (const m of xml.matchAll(/<(?:[\w-]+:)?response\b[\s\S]*?<\/(?:[\w-]+:)?response>/g)) {
     const href = /<(?:[\w-]+:)?href>\s*([^<]+?)\s*<\//.exec(m[0])?.[1];
@@ -67,7 +66,9 @@ export function parsePropfind(xml: string, folderPath: string): { name: string; 
     const path = decodeURIComponent(new URL(href.replace(/&amp;/g, '&'), 'https://x').pathname).replace(/\/+$/, '');
     if (path === base) continue; // the folder itself
     const name = path.slice(path.lastIndexOf('/') + 1);
-    if (name) out.push({ name, folder: /<(?:[\w-]+:)?collection\s*\/?>/.test(m[0]) });
+    const tag = (t: string) => new RegExp(`<(?:[\\w-]+:)?${t}>\\s*([^<]+?)\\s*</`).exec(m[0])?.[1];
+    const version = tag('getetag') || tag('getlastmodified');
+    if (name) out.push({ name, folder: /<(?:[\w-]+:)?collection\s*\/?>/.test(m[0]), ...(version ? { version } : {}) });
   }
   return out;
 }
@@ -91,10 +92,10 @@ export class WebDavClient {
     }
   }
 
-  async list(path: string): Promise<{ name: string; folder: boolean }[] | null> {
+  async list(path: string): Promise<{ name: string; folder: boolean; version?: string }[] | null> {
     const res = await this.req('PROPFIND', path.replace(/\/?$/, '/'), {
       headers: { Depth: '1', 'Content-Type': 'application/xml' },
-      body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>',
+      body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>',
     });
     if (res.status === 404) return null;
     if (!res.ok && res.status !== 207) throw status(res, `Listing ${path}`);
@@ -142,56 +143,23 @@ function asResult(e: any): Result<never> {
   return fail('invalid', e.message);
 }
 
-/** Team sync over WebDAV. Spaces are folders under Biscuit/Team. */
-export class WebDavStore implements ChangeLogStore {
-  private readonly dav: WebDavClient;
-  constructor(cfg: WebDavConfig, f?: typeof fetch) { this.dav = new WebDavClient(cfg, f); }
+/** File operations on the WebDAV server, for the signed team-sync store. */
+export function webDavBackend(dav: WebDavClient): FileBackend {
+  return {
+    list: (path) => dav.list(path),
+    read: (path) => dav.get(path),
+    writeNew: (path, body) => dav.putNew(path, body),
+    move: (from, to) => dav.move(from, to),
+    mkdirs: (path) => dav.ensureFolders(path),
+    removeFolder: (path) => dav.remove(path.replace(/\/?$/, '/')),
+    fail: (e) => asResult(e),
+  };
+}
 
-  async listSpaces(): Promise<Result<SpaceInfo[]>> {
-    try {
-      const items = (await this.dav.list('Biscuit/Team')) || [];
-      return ok(items.filter(i => i.folder).map(i => ({ id: i.name, name: i.name, access: 'write' as const })));
-    } catch (e) { return asResult(e); }
-  }
-
-  async createSpace(name: string): Promise<Result<SpaceInfo>> {
-    const clean = name.trim();
-    if (!safeName(clean)) return fail('invalid', 'Use letters, numbers and spaces for the space name.');
-    try { await this.dav.ensureFolders(`Biscuit/Team/${clean}`); return ok({ id: clean, name: clean, access: 'write' }); }
-    catch (e) { return asResult(e); }
-  }
-
-  async removeSpace(spaceId: string): Promise<Result<void>> {
-    if (!safeName(spaceId)) return fail('invalid', 'Unknown space.');
-    try { await this.dav.remove(`Biscuit/Team/${spaceId}/`); return ok(undefined); } catch (e) { return asResult(e); }
-  }
-
-  async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
-    if (!safeName(spaceId) || !/^[A-Za-z0-9_-]{1,64}$/.test(batch.deviceId) || !Number.isInteger(batch.seq) || batch.seq < 1) return fail('invalid', 'Unsafe space, device ID or number.');
-    try {
-      const fresh = await this.dav.putNew(`Biscuit/Team/${spaceId}/${batch.deviceId}.${batch.seq}.json`, JSON.stringify(batch));
-      if (!fresh) return fail('conflict', 'A batch with this number already exists.');
-      return ok({ deviceId: batch.deviceId, seq: batch.seq, author: `device:${batch.deviceId}` });
-    } catch (e) { return asResult(e); }
-  }
-
-  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
-    if (!safeName(spaceId)) return fail('not_found', 'Unknown space.');
-    try {
-      const items = await this.dav.list(`Biscuit/Team/${spaceId}`);
-      if (!items) return fail('not_found', 'That space no longer exists.');
-      const refs: BatchRef[] = [];
-      for (const i of items) {
-        const m = !i.folder ? BATCH.exec(i.name) : null;
-        if (m && Number(m[2]) >= 1) refs.push({ deviceId: m[1], seq: Number(m[2]), author: `device:${m[1]}` });
-      }
-      return ok(refs);
-    } catch (e) { return asResult(e); }
-  }
-
-  async readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>> {
-    try { return ok(JSON.parse(await this.dav.get(`Biscuit/Team/${spaceId}/${ref.deviceId}.${ref.seq}.json`))); }
-    catch (e) { return e instanceof SyntaxError ? fail('invalid', 'A change file is damaged.') : asResult(e); }
+/** Team sync over WebDAV: spaces are folders under Biscuit/Team, every change file signed by its device. */
+export class WebDavStore extends SignedFileStore {
+  constructor(cfg: WebDavConfig, f?: typeof fetch, opts: { signer?: Signer; actor?: string } = {}) {
+    super(webDavBackend(new WebDavClient(cfg, f)), opts);
   }
 }
 

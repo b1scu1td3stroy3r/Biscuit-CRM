@@ -1,0 +1,176 @@
+// packages/storage/src/sync/signedFileStore.ts
+//
+// Team sync over plain files (a folder or network drive, a WebDAV server),
+// with signatures standing in for the authorship Google Drive and SharePoint
+// record themselves.
+//
+// In each space:
+//   keys/<device>.json       the device's public key, written once, never overwritten
+//   <device>.<seq>.json      a change file, signed by that device's key
+//   rejected/…               files that failed the check, moved aside
+//
+// Rules:
+// - A device's first published key is its key for good (files are never
+//   overwritten). The sync engine also pins each device to the first key it
+//   sees, so a replaced key file can't take over a device a colleague knows.
+// - A change file is listed only if its signature matches its device's key.
+//   Forged, edited or unsigned files are never listed or applied.
+// - A forged file planted under a device's next number, to block it, is moved
+//   to rejected/ when that device comes to write the real one.
+
+import { fail, ok, Result } from '../contract/types';
+import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { deviceSigner, KeyFile, makeKeyFile, openSigned, readKeyFile, signPayload, Signer } from './signing';
+
+/** The few file operations a backend must offer. Paths use / and are relative to the storage root. */
+export interface FileBackend {
+  /** Folder and file names directly inside a folder, or null if it doesn't exist. `version` changes when a file does. */
+  list(path: string): Promise<{ name: string; folder: boolean; version?: string }[] | null>;
+  read(path: string): Promise<string>;
+  /** Writes a new file; returns false, and changes nothing, if one already exists. */
+  writeNew(path: string, body: string): Promise<boolean>;
+  /** Moves a file to another name (used to set aside rejected files). */
+  move(from: string, to: string): Promise<void>;
+  mkdirs(path: string): Promise<void>;
+  removeFolder(path: string): Promise<void>;
+  /** Turns a thrown error into a sync result. */
+  fail(e: unknown, what: string): Result<never>;
+}
+
+const BATCH = /^([A-Za-z0-9_-]{1,64})\.(\d{1,9})\.json$/;
+const KEY = /^([A-Za-z0-9_-]{1,64})\.json$/;
+export const safeSpaceName = (s: string) => /^[A-Za-z0-9 _.,()'&-]{1,80}$/.test(s) && !s.startsWith('.');
+const safeDevice = (s: string) => /^[A-Za-z0-9_-]{1,64}$/.test(s);
+const author = (k: Pick<KeyFile, 'fp'>) => `key:${k.fp}`;
+
+export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
+
+export class SignedFileStore implements ChangeLogStore {
+  private readonly keys = new Map<string, Map<string, KeyFile>>(); // space → device → key
+  private readonly verified = new Map<string, boolean>(); // space/name@version → valid
+  private readonly signer: Signer;
+  private readonly actor?: string;
+
+  constructor(private readonly fs: FileBackend, opts: { signer?: Signer; actor?: string } = {}) {
+    this.signer = opts.signer ?? deviceSigner;
+    this.actor = opts.actor;
+  }
+
+  private team = 'Biscuit/Team';
+  private dir(space: string) { return `${this.team}/${space}`; }
+
+  async listSpaces(): Promise<Result<SpaceInfo[]>> {
+    try {
+      const items = (await this.fs.list(this.team)) || [];
+      return ok(items.filter(i => i.folder && safeSpaceName(i.name)).map(i => ({ id: i.name, name: i.name, access: 'write' as const })).sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (e) { return this.fs.fail(e, 'Listing spaces'); }
+  }
+
+  async createSpace(name: string): Promise<Result<SpaceInfo>> {
+    const clean = name.trim();
+    if (!safeSpaceName(clean)) return fail('invalid', 'Use letters, numbers and spaces for the space name.');
+    try { await this.fs.mkdirs(`${this.dir(clean)}/keys`); return ok({ id: clean, name: clean, access: 'write' }); }
+    catch (e) { return this.fs.fail(e, 'Creating a space'); }
+  }
+
+  async removeSpace(spaceId: string): Promise<Result<void>> {
+    if (!safeSpaceName(spaceId)) return fail('invalid', 'Unknown space.');
+    try { await this.fs.removeFolder(this.dir(spaceId)); this.keys.delete(spaceId); return ok(undefined); }
+    catch (e) { return this.fs.fail(e, 'Removing a space'); }
+  }
+
+  /** Every device's published key in a space (first valid one wins), for showing who writes there. */
+  private async loadKeys(spaceId: string): Promise<Map<string, KeyFile>> {
+    const known = this.keys.get(spaceId) ?? new Map<string, KeyFile>();
+    this.keys.set(spaceId, known);
+    const items = (await this.fs.list(`${this.dir(spaceId)}/keys`)) || [];
+    for (const i of items) {
+      const m = !i.folder ? KEY.exec(i.name) : null;
+      if (!m || known.has(m[1])) continue;
+      const k = await readKeyFile(await this.fs.read(`${this.dir(spaceId)}/keys/${i.name}`), m[1]);
+      if (k) known.set(m[1], k);
+    }
+    return known;
+  }
+
+  async devices(spaceId: string): Promise<Result<SpaceDevice[]>> {
+    if (!safeSpaceName(spaceId)) return fail('not_found', 'Unknown space.');
+    try { return ok([...(await this.loadKeys(spaceId)).values()].map(k => ({ deviceId: k.deviceId, fp: k.fp, actor: k.actor, createdAt: k.createdAt }))); }
+    catch (e) { return this.fs.fail(e, 'Listing devices'); }
+  }
+
+  private async check(spaceId: string, name: string, text: string, key: KeyFile, deviceId: string, seq: number): Promise<ChangeBatch | null> {
+    const payload = await openSigned(text, key);
+    if (!payload) return null;
+    try {
+      const b = JSON.parse(payload) as ChangeBatch;
+      return b?.deviceId === deviceId && b.seq === seq ? b : null;
+    } catch { return null; }
+  }
+
+  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
+    if (!safeSpaceName(spaceId)) return fail('not_found', 'Unknown space.');
+    try {
+      const items = await this.fs.list(this.dir(spaceId));
+      if (!items) return fail('not_found', 'That space no longer exists.');
+      const keys = await this.loadKeys(spaceId);
+      const refs: BatchRef[] = [];
+      for (const i of items) {
+        const m = !i.folder ? BATCH.exec(i.name) : null;
+        if (!m || Number(m[2]) < 1) continue;
+        const key = keys.get(m[1]);
+        if (!key) continue; // no published key: unsigned or from an unknown device
+        const cacheKey = `${spaceId}/${i.name}@${i.version ?? ''}`;
+        let valid = i.version ? this.verified.get(cacheKey) : undefined;
+        if (valid === undefined) {
+          valid = !!(await this.check(spaceId, i.name, await this.fs.read(`${this.dir(spaceId)}/${i.name}`), key, m[1], Number(m[2])));
+          if (i.version) this.verified.set(cacheKey, valid);
+          if (!valid) console.warn(`Biscuit: ${spaceId}/${i.name} isn't signed by its device's key, so it was ignored.`);
+        }
+        if (valid) refs.push({ deviceId: m[1], seq: Number(m[2]), author: author(key) });
+      }
+      return ok(refs);
+    } catch (e) { return this.fs.fail(e, 'Listing change files'); }
+  }
+
+  async readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>> {
+    try {
+      const key = (await this.loadKeys(spaceId)).get(ref.deviceId);
+      const name = `${ref.deviceId}.${ref.seq}.json`;
+      const batch = key && ref.author === author(key) ? await this.check(spaceId, name, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
+      // Changed since it was listed: try again on the next sync rather than skip it.
+      if (!batch) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
+      return ok(batch);
+    } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
+  }
+
+  async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
+    if (!safeSpaceName(spaceId) || !safeDevice(batch.deviceId) || !Number.isInteger(batch.seq) || batch.seq < 1) return fail('invalid', 'Unsafe space, device ID or number.');
+    const dir = this.dir(spaceId);
+    try {
+      // Publish this device's key the first time it writes here.
+      const me = await this.signer();
+      let mine = (await this.loadKeys(spaceId)).get(batch.deviceId);
+      if (!mine) {
+        await this.fs.mkdirs(`${dir}/keys`);
+        await this.fs.writeNew(`${dir}/keys/${batch.deviceId}.json`, JSON.stringify(await makeKeyFile(batch.deviceId, this.signer, this.actor)));
+        this.keys.get(spaceId)?.delete(batch.deviceId);
+        mine = (await this.loadKeys(spaceId)).get(batch.deviceId);
+      }
+      if (!mine || mine.fp !== me.fp) return fail('conflict', 'Another device has already published a key under this device ID. Turn team sync off and on again to start a new device.');
+
+      const name = `${batch.deviceId}.${batch.seq}.json`;
+      const body = await signPayload(JSON.stringify(batch), this.signer);
+      if (await this.fs.writeNew(`${dir}/${name}`, body)) return ok({ deviceId: batch.deviceId, seq: batch.seq, author: author(mine) });
+
+      // A file is already there. Ours (from before a crash) is a genuine conflict;
+      // anything else is a forgery planted to block this number, so set it aside.
+      const existing = await this.fs.read(`${dir}/${name}`);
+      if (await this.check(spaceId, name, existing, mine, batch.deviceId, batch.seq)) return fail('conflict', 'A batch with this number already exists.');
+      await this.fs.mkdirs(`${dir}/rejected`);
+      await this.fs.move(`${dir}/${name}`, `${dir}/rejected/${name}.${Date.now()}`);
+      if (!(await this.fs.writeNew(`${dir}/${name}`, body))) return fail('conflict', 'A batch with this number already exists.');
+      return ok({ deviceId: batch.deviceId, seq: batch.seq, author: author(mine) });
+    } catch (e) { return this.fs.fail(e, 'Writing a change file'); }
+  }
+}
