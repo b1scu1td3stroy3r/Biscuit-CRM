@@ -43,6 +43,9 @@ import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
+import { canTakeOrder } from '../packages/storage/src/invoicing';
+import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
@@ -310,6 +313,17 @@ export default function Dashboard() {
     if (!salesOrderContact) return;
 
     const totalVal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
+
+    // Credit holds: orders on account are blocked for customers on hold or over
+    // their limit. Paying by card up front is always allowed.
+    if (soPaymentRoute === 'Invoice Terms') {
+      const [allInvoices, invSettings] = await Promise.all([db.invoices.toArray(), loadInvoiceSettings()]);
+      const check = canTakeOrder(salesOrderContact, allInvoices, invSettings.credit, new Date().toISOString().slice(0, 10), totalVal * 1.2);
+      if (!check.ok) {
+        alert(`${salesOrderContact.company || salesOrderContact.name} is on credit hold, so this order can't go on account:\n\n• ${check.reasons.join('\n• ')}\n\nTake payment by card, or ask Finance to release the hold in Credit Control.`);
+        return;
+      }
+    }
     const orderNum = randomRef('ORD');
 
     try {
@@ -388,6 +402,7 @@ export default function Dashboard() {
     setIdentityState(next);
     saveIdentity(next);
   }, []);
+  const startedDeptRef = useRef(false);
   // Staff start in their own department; nobody gets MD by default.
   const [department, setDepartment] = useState<DepartmentRole>('Sales');
   const [token, setToken] = useState<string | null>(null);
@@ -509,7 +524,9 @@ export default function Dashboard() {
     const who = loadIdentity();
     const savedDept = localStorage.getItem('biscuit_crm_user_department') as DepartmentRole;
     const startDept = who?.role === 'MD' && savedDept && DEPARTMENT_CONFIG[savedDept] ? savedDept : who?.role;
-    if (startDept && DEPARTMENT_CONFIG[startDept]) {
+    // Only on the first load: later reloads (after any save) must not move people off their screen.
+    if (!startedDeptRef.current && startDept && DEPARTMENT_CONFIG[startDept]) {
+      startedDeptRef.current = true;
       setDepartment(startDept);
       setViewMode(DEPARTMENT_CONFIG[startDept].defaultTab);
     }
@@ -636,6 +653,16 @@ export default function Dashboard() {
     }
     return () => { cancelled = true; };
   }, [setIdentity]);
+
+  // Payment reminders go out by themselves (when turned on) while someone in
+  // Finance or the MD has Biscuit open.
+  useEffect(() => {
+    if (identity?.role !== 'MD' && identity?.role !== 'Finance') return;
+    const run = () => sendDueReminders().then(r => { if (r.sent) console.info(`Sent ${r.sent} payment reminder(s).`); }).catch(() => {});
+    const first = setTimeout(run, 15_000);
+    const hourly = setInterval(run, 60 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(hourly); };
+  }, [identity?.role]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;

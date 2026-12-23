@@ -7,6 +7,8 @@
 export interface GoogleSession {
   accessToken: string;
   expiresAt: number;
+  /** Gmail send permission granted. */
+  mail?: boolean;
 }
 
 export const GOOGLE_CONNECTED_FLAG = 'biscuit_google_connected';
@@ -40,9 +42,9 @@ export async function ensureGoogleSession(): Promise<GoogleSession | null> {
         if (res.status === 401) globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
         return null;
       }
-      const { access_token, expires_in } = await res.json();
+      const { access_token, expires_in, mail } = await res.json();
       if (!access_token) return null;
-      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000 };
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, mail: !!mail };
       globalThis.localStorage?.setItem(GOOGLE_CONNECTED_FLAG, '1');
       return session;
     } catch {
@@ -63,6 +65,11 @@ export async function getGoogleAccessToken(): Promise<string> {
 /** Sends the browser to Google sign-in (PKCE and state are handled by the server). */
 export function connectGoogle() {
   window.location.href = '/api/auth/google/start';
+}
+
+/** Signs in again, this time also allowing Biscuit to send email as the person. */
+export function connectGoogleMail() {
+  window.location.href = '/api/auth/google/start?mail=1';
 }
 
 export async function disconnectGoogle() {

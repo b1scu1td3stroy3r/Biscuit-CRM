@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { RT_COOKIES, refreshCookieOptions } from '../../../../lib/authCookies';
+import { MAIL_COOKIES } from '../../../../lib/mailScope';
 import { HMRC_AT_COOKIE, HMRC_RT_COOKIE } from '../../../../lib/hmrcAuth';
 
 export const runtime = 'nodejs';
@@ -14,6 +15,9 @@ export async function POST(req: Request) {
   for (const name of names) {
     response.cookies.set(name, '', refreshCookieOptions(0));
   }
+  // The email-sending permission goes with the sign-in it belongs to.
+  const mail = provider && MAIL_COOKIES[provider as keyof typeof MAIL_COOKIES] ? [MAIL_COOKIES[provider as keyof typeof MAIL_COOKIES]] : provider ? [] : Object.values(MAIL_COOKIES);
+  for (const name of mail) response.cookies.set(name, '', refreshCookieOptions(0));
   // Full sign-out also forgets HMRC's authority in this browser.
   if (!provider || provider === ('hmrc' as string)) {
     for (const name of [HMRC_RT_COOKIE, HMRC_AT_COOKIE]) response.cookies.set(name, '', refreshCookieOptions(0));

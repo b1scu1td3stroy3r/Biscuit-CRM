@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { googleHasMail } from '../../../../../lib/mailScope';
 import { GOOGLE_TOKEN } from '../../../../../lib/googleAuth';
 
 export const runtime = 'nodejs';
@@ -47,7 +48,7 @@ export async function POST() {
 
     // Google rarely rotates the refresh token, but honour it if one comes back.
     const { refresh_token: rotated } = data;
-    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in });
+    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in, mail: googleHasMail(data.scope) });
     if (rotated) {
       response.cookies.set(RT_COOKIES.google, rotated, refreshCookieOptions(RT_MAX_AGE));
     }
