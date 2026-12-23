@@ -40,7 +40,9 @@ import {
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
-import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
+import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
+import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
+import SplashPage from '../components/SplashPage';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
@@ -378,7 +380,16 @@ export default function Dashboard() {
     setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: 'Bay 1 - Rack A' }]);
     alert(`✅ Sales Order ${orderNum} confirmed! Stock lines have entered 'Reserved' status and Operations has been notified for picking.`);
   };
-  const [department, setDepartment] = useState<DepartmentRole>('MD');
+  // Who signed in. Nothing but the splash page shows until this has a role.
+  const [identity, setIdentityState] = useState<Identity | null>(null);
+  const [identityPending, setIdentityPending] = useState(true);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const setIdentity = useCallback((next: Identity | null) => {
+    setIdentityState(next);
+    saveIdentity(next);
+  }, []);
+  // Staff start in their own department; nobody gets MD by default.
+  const [department, setDepartment] = useState<DepartmentRole>('Sales');
   const [token, setToken] = useState<string | null>(null);
   const [folderId, setFolderId] = useState<string>('');
   const [workspaceConfig, setWorkspaceConfig] = useState<UserWorkspaceConfig | null>(null);
@@ -493,12 +504,14 @@ export default function Dashboard() {
     }
     if (activeUser) setCurrentProfile(activeUser);
 
+    // The department comes from who signed in. An MD can also look at another
+    // department's screens, so their last choice is kept.
+    const who = loadIdentity();
     const savedDept = localStorage.getItem('biscuit_crm_user_department') as DepartmentRole;
-    if (roster.length <= 1) {
-      setDepartment('MD');
-    } else if (savedDept && DEPARTMENT_CONFIG[savedDept]) {
-      setDepartment(savedDept);
-      setViewMode(DEPARTMENT_CONFIG[savedDept].defaultTab);
+    const startDept = who?.role === 'MD' && savedDept && DEPARTMENT_CONFIG[savedDept] ? savedDept : who?.role;
+    if (startDept && DEPARTMENT_CONFIG[startDept]) {
+      setDepartment(startDept);
+      setViewMode(DEPARTMENT_CONFIG[startDept].defaultTab);
     }
 
     const savedSender = localStorage.getItem('biscuit_crm_sender_name');
@@ -543,15 +556,28 @@ export default function Dashboard() {
       localStorage.setItem('biscuit_crm_is_personal', String(ws.isPersonalAccount));
       localStorage.setItem('biscuit_crm_sender_name', ws.userName);
 
-      const roster = await db.employees.toArray();
-      if (ws.isPersonalAccount || roster.length <= 1) {
-        setDepartment('MD');
-        localStorage.setItem('biscuit_crm_user_department', 'MD');
+      const prev = loadIdentity();
+      // Someone signed in with Microsoft who also connects Google Drive stays who they are.
+      const next = prev?.provider === 'microsoft' ? prev : googleIdentity(ws.userEmail, ws.userName);
+      // Keep a role the person already chose with this same account.
+      if (!next.role && prev?.provider === 'google' && prev.email === next.email && prev.role) {
+        next.role = prev.role;
+        next.roleSource = prev.roleSource;
+      }
+      setIdentity(next);
+      if (next.role) {
+        setDepartment(next.role);
+        localStorage.setItem('biscuit_crm_user_department', next.role);
+        setViewMode(DEPARTMENT_CONFIG[next.role].defaultTab);
       }
     } catch (wsErr) {
       console.warn('Workspace provisioning fallback:', wsErr);
+      provisionedRef.current = false;
+      setSignInError('Signed in with Google, but Biscuit could not set up your workspace. Try again.');
+    } finally {
+      setIdentityPending(false);
     }
-  }, []);
+  }, [setIdentity]);
 
   // Google access token from the server (the refresh token stays in an HttpOnly
   // cookie). Interactive calls send the browser to Google sign-in if needed.
@@ -568,6 +594,24 @@ export default function Dashboard() {
     }
     throw new Error('Google is not connected.');
   }, [token, onGoogleConnected]);
+
+  const handleChooseRole = (role: DepartmentRole) => {
+    if (!identity) return;
+    setIdentity({ ...identity, role, roleSource: 'chosen' });
+    setDepartment(role);
+    localStorage.setItem('biscuit_crm_user_department', role);
+    setViewMode(DEPARTMENT_CONFIG[role].defaultTab);
+  };
+
+  const handleSignOut = async () => {
+    setIdentity(null);
+    localStorage.removeItem('biscuit_crm_user_department');
+    disconnectGoogle();
+    await disconnectMicrosoft().catch(() => {});
+    provisionedRef.current = false;
+    setToken(null);
+    setDepartment('Sales');
+  };
 
   const handleDisconnectGoogle = () => {
     disconnectGoogle();
@@ -654,14 +698,57 @@ export default function Dashboard() {
     setTimeout(() => alert(messages[result] || messages.error), 0);
   }, []);
 
-  // Reconnect Google on start-up. Must stay after the effect above, which sets
-  // the connected flag when the browser has just come back from Google.
+  // Start-up checks. These must stay after the effect above, which sets the
+  // connected flags when the browser has just come back from signing in.
   useEffect(() => {
     purgeLegacyGoogleTokens();
     if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
-      authenticateToken(false).catch(() => {});
+      authenticateToken(false).catch(() => {
+        // Show the sign-in buttons again, unless a Microsoft sign-in is still being checked.
+        const checkingMicrosoft = localStorage.getItem('biscuit_ms_connected') === '1' && loadIdentity()?.provider !== 'google';
+        if (!checkingMicrosoft) setIdentityPending(false);
+      });
     }
   }, [authenticateToken]);
+
+  // Signing in: restore who it was, then confirm the cloud session still works.
+  // Microsoft also says who signed in and their job title.
+  useEffect(() => {
+    let cancelled = false;
+    const saved = loadIdentity();
+    const googleFlag = localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || !!localStorage.getItem('biscuit_crm_drive_folder_id');
+    const msFlag = localStorage.getItem('biscuit_ms_connected') === '1' || new URLSearchParams(window.location.search).get('microsoft') === 'connected';
+    if (saved) setIdentityState(saved);
+    if (msFlag && (!saved || saved.provider === 'microsoft')) {
+      (async () => {
+        try {
+          const accessToken = await getMicrosoftAccessToken();
+          if (!accessToken) throw new Error('Microsoft is not connected.');
+          const next = await fetchMicrosoftIdentity(accessToken);
+          if (!next.role && saved?.provider === 'microsoft' && saved.email === next.email && saved.role) {
+            next.role = saved.role;
+            next.roleSource = saved.roleSource;
+          }
+          if (cancelled) return;
+          setIdentity(next);
+          if (next.role) {
+            const keep = next.role === 'MD' ? (localStorage.getItem('biscuit_crm_user_department') as DepartmentRole) : null;
+            const dept = keep && DEPARTMENT_CONFIG[keep] ? keep : next.role;
+            setDepartment(dept);
+            setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
+          }
+        } catch (err) {
+          console.warn('Microsoft identity:', err);
+          if (!cancelled && !saved) setSignInError('Microsoft sign-in did not finish. Try again.');
+        } finally {
+          if (!cancelled) setIdentityPending(false);
+        }
+      })();
+    } else if (!googleFlag) {
+      setIdentityPending(false);
+    }
+    return () => { cancelled = true; };
+  }, [setIdentity]);
 
   // Business data that used to live in localStorage is loaded from IndexedDB
   // (and moved there on first run) before any screen reads it.
@@ -1101,6 +1188,20 @@ export default function Dashboard() {
   const prog = computeProgression(userTier, userXP);
   const progressPercent = Math.min(100, Math.max(0, ((userXP - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
+  if (!identity?.role) {
+    return (
+      <SplashPage
+        onGoogle={() => { setSignInError(null); connectGoogle(); }}
+        onMicrosoft={() => { setSignInError(null); connectMicrosoft(); }}
+        pending={identityPending && !identity}
+        identity={identity}
+        onChooseRole={handleChooseRole}
+        onSignOut={handleSignOut}
+        error={signInError}
+      />
+    );
+  }
+
   if (!localDocsReady) {
     return (
       <main className="max-w-[1540px] mx-auto px-6 py-8 text-sm text-slate-400">Loading your workspace...</main>
@@ -1163,12 +1264,19 @@ export default function Dashboard() {
             </div>
         ) : (
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSelectDepartment('MD')}
-              className="text-[11px] text-slate-500 hover:text-amber-400 transition flex items-center gap-1"
-            >
-              <Crown className="w-3 h-3" /> Unlock MD Mode
-            </button>
+            {identity?.role === 'MD' ? (
+              <button
+                onClick={() => handleSelectDepartment('MD')}
+                className="text-[11px] text-slate-500 hover:text-amber-400 transition flex items-center gap-1"
+              >
+                <Crown className="w-3 h-3" /> Back to MD view
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-500" title={identity?.jobTitle ? `Job title: ${identity.jobTitle}` : undefined}>
+                {identity?.roleSource === 'job_title' ? 'Role from your job title' : 'Your role'}: {DEPARTMENT_CONFIG[department]?.label || department}
+              </span>
+            )}
+            <button onClick={handleSignOut} className="text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
           </div>
         )}
 
