@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
 import { grantedExtras } from '../../../../../lib/extraScopes';
 import { GOOGLE_TOKEN } from '../../../../../lib/googleAuth';
+import { isConfigError, logTokenFailure } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
 
@@ -38,9 +39,16 @@ export async function POST() {
     if (!res.ok) {
       // Only a revoked or expired refresh token (invalid_grant) signs the user out.
       const revoked = data.error === 'invalid_grant';
+      const misconfigured = isConfigError(data);
+      if (!revoked) logTokenFailure('google', 'refresh', res.status, data);
+      const message = revoked
+        ? 'Google sign-in has expired. Connect again.'
+        : misconfigured
+          ? 'Google sign-in is not set up correctly on this server.'
+          : 'Google is not responding. Try again shortly.';
       const failed = NextResponse.json(
-        { error: revoked ? 'Google sign-in has expired. Connect again.' : 'Google is not responding. Try again shortly.' },
-        { status: revoked ? 401 : 502 }
+        { error: message },
+        { status: revoked ? 401 : misconfigured ? 500 : 502 }
       );
       if (revoked) failed.cookies.set(RT_COOKIES.google, '', refreshCookieOptions(0));
       return failed;

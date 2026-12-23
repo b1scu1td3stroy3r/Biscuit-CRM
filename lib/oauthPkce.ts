@@ -39,3 +39,18 @@ export function oauthCookieOptions(path: string, maxAge: number) {
     maxAge,
   };
 }
+
+/** Provider errors that mean this server's own settings are wrong, not the user's sign-in. */
+const CONFIG_ERRORS = new Set(['invalid_client', 'unauthorized_client', 'redirect_uri_mismatch']);
+export const isConfigError = (body: unknown) => CONFIG_ERRORS.has(String((body as any)?.error));
+
+/**
+ * Log why a provider refused a token request. Only the error code is logged:
+ * never tokens, codes, secrets or the free-text description.
+ */
+export function logTokenFailure(provider: 'google' | 'microsoft', step: 'sign-in' | 'refresh', status: number | null, body?: unknown) {
+  const b = (body ?? {}) as { error?: unknown; error_codes?: unknown };
+  const code = typeof b.error === 'string' && /^[a-z_]{1,64}$/.test(b.error) ? b.error : 'unknown';
+  const codes = Array.isArray(b.error_codes) ? b.error_codes.filter((c) => Number.isInteger(c)).map((c) => `AADSTS${c}`) : [];
+  console.error(`[auth] ${provider} ${step} failed: ${[status ?? 'no response', code, ...codes].join(' ')}`);
+}

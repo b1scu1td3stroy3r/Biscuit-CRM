@@ -50,7 +50,7 @@ import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/sto
 import { liveQuery } from 'dexie';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
-import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
+import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -573,7 +573,8 @@ export default function Dashboard() {
       localStorage.setItem('biscuit_crm_sender_name', ws.userName);
 
       const prev = loadIdentity();
-      const next = googleIdentity(ws.userEmail, ws.userName);
+      // Someone signed in with Microsoft who also connects Google Drive stays who they are.
+      const next = prev?.provider === 'microsoft' ? prev : googleIdentity(ws.userEmail, ws.userName);
       // Keep a role the person already chose with this same account.
       if (!next.role && prev?.provider === 'google' && prev.email === next.email && prev.role) {
         next.role = prev.role;
@@ -603,55 +604,12 @@ export default function Dashboard() {
       await onGoogleConnected(s.accessToken);
       return s.accessToken;
     }
-    if (interactive) connectGoogle();
+    if (interactive) {
+      connectGoogle();
+      throw new GoogleSignInRedirect();
+    }
     throw new Error('Google is not connected.');
   }, [token, onGoogleConnected]);
-
-  useEffect(() => {
-    purgeLegacyGoogleTokens();
-    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
-      authenticateToken(false).catch(() => setIdentityPending(p => (loadIdentity()?.provider === 'google' ? false : p)));
-    }
-  }, [authenticateToken]);
-
-  // Signing in: restore who it was, then confirm the cloud session still works.
-  // Microsoft also says who signed in and their job title.
-  useEffect(() => {
-    let cancelled = false;
-    const saved = loadIdentity();
-    const googleFlag = localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || !!localStorage.getItem('biscuit_crm_drive_folder_id');
-    const msFlag = localStorage.getItem('biscuit_ms_connected') === '1' || new URLSearchParams(window.location.search).get('microsoft') === 'connected';
-    if (saved) setIdentityState(saved);
-    if (msFlag && (!saved || saved.provider === 'microsoft')) {
-      (async () => {
-        try {
-          const accessToken = await getMicrosoftAccessToken();
-          if (!accessToken) throw new Error('Microsoft is not connected.');
-          const next = await fetchMicrosoftIdentity(accessToken);
-          if (!next.role && saved?.provider === 'microsoft' && saved.email === next.email && saved.role) {
-            next.role = saved.role;
-            next.roleSource = saved.roleSource;
-          }
-          if (cancelled) return;
-          setIdentity(next);
-          if (next.role) {
-            const keep = next.role === 'MD' ? (localStorage.getItem('biscuit_crm_user_department') as DepartmentRole) : null;
-            const dept = keep && DEPARTMENT_CONFIG[keep] ? keep : next.role;
-            setDepartment(dept);
-            setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
-          }
-        } catch (err) {
-          console.warn('Microsoft identity:', err);
-          if (!cancelled && !saved) setSignInError('Microsoft sign-in did not finish. Try again.');
-        } finally {
-          if (!cancelled) setIdentityPending(false);
-        }
-      })();
-    } else if (!googleFlag) {
-      setIdentityPending(false);
-    }
-    return () => { cancelled = true; };
-  }, [setIdentity]);
 
   // Payment reminders go out by themselves (when turned on) while someone in
   // Finance or the MD has Biscuit open.
@@ -710,7 +668,7 @@ export default function Dashboard() {
       });
     } catch (err: any) {
       console.warn('Background sync deferred:', err);
-      if (!silent) alert(`Sync failed: ${err.message || err}`);
+      if (!silent && !(err instanceof GoogleSignInRedirect)) alert(`Sync failed: ${err.message || err}`);
     } finally {
       setIsSyncing(false);
     }
@@ -765,6 +723,58 @@ export default function Dashboard() {
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
     setTimeout(() => alert(messages[result] || messages.error), 0);
   }, []);
+
+  // Start-up checks. These must stay after the effect above, which sets the
+  // connected flags when the browser has just come back from signing in.
+  useEffect(() => {
+    purgeLegacyGoogleTokens();
+    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
+      authenticateToken(false).catch(() => {
+        // Show the sign-in buttons again, unless a Microsoft sign-in is still being checked.
+        const checkingMicrosoft = localStorage.getItem('biscuit_ms_connected') === '1' && loadIdentity()?.provider !== 'google';
+        if (!checkingMicrosoft) setIdentityPending(false);
+      });
+    }
+  }, [authenticateToken]);
+
+  // Signing in: restore who it was, then confirm the cloud session still works.
+  // Microsoft also says who signed in and their job title.
+  useEffect(() => {
+    let cancelled = false;
+    const saved = loadIdentity();
+    const googleFlag = localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || !!localStorage.getItem('biscuit_crm_drive_folder_id');
+    const msFlag = localStorage.getItem('biscuit_ms_connected') === '1' || new URLSearchParams(window.location.search).get('microsoft') === 'connected';
+    if (saved) setIdentityState(saved);
+    if (msFlag && (!saved || saved.provider === 'microsoft')) {
+      (async () => {
+        try {
+          const accessToken = await getMicrosoftAccessToken();
+          if (!accessToken) throw new Error('Microsoft is not connected.');
+          const next = await fetchMicrosoftIdentity(accessToken);
+          if (!next.role && saved?.provider === 'microsoft' && saved.email === next.email && saved.role) {
+            next.role = saved.role;
+            next.roleSource = saved.roleSource;
+          }
+          if (cancelled) return;
+          setIdentity(next);
+          if (next.role) {
+            const keep = next.role === 'MD' ? (localStorage.getItem('biscuit_crm_user_department') as DepartmentRole) : null;
+            const dept = keep && DEPARTMENT_CONFIG[keep] ? keep : next.role;
+            setDepartment(dept);
+            setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
+          }
+        } catch (err) {
+          console.warn('Microsoft identity:', err);
+          if (!cancelled && !saved) setSignInError('Microsoft sign-in did not finish. Try again.');
+        } finally {
+          if (!cancelled) setIdentityPending(false);
+        }
+      })();
+    } else if (!googleFlag) {
+      setIdentityPending(false);
+    }
+    return () => { cancelled = true; };
+  }, [setIdentity]);
 
   // Business data that used to live in localStorage is loaded from IndexedDB
   // (and moved there on first run) before any screen reads it.
@@ -1286,6 +1296,7 @@ export default function Dashboard() {
                 <option value="Marketing">📢 Marketing & Outreach</option>
                 <option value="IT">💻 IT & Systems</option>
               </select>
+              <button onClick={handleSignOut} className="text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
             </div>
         ) : (
           <div className="flex items-center gap-2">

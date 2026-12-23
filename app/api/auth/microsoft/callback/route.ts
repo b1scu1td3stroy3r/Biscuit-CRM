@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
 import { EXTRAS, Extra, extraCookie, extraCookieOptions, grantedExtras, scopeWith } from '../../../../../lib/extraScopes';
 import { MS_OAUTH_COOKIE, MS_SCOPE, MS_TOKEN, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/microsoftAuth';
+import { logTokenFailure } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
 
@@ -45,9 +46,11 @@ export async function GET(req: NextRequest) {
     }).toString(),
   }).catch(() => null);
 
-  if (!tokenRes || !tokenRes.ok) return back('error');
-  const data = await tokenRes.json().catch(() => ({}));
-  if (!data.refresh_token) return back('error');
+  const data = (await tokenRes?.json().catch(() => null)) ?? {};
+  if (!tokenRes?.ok || !data.refresh_token) {
+    logTokenFailure('microsoft', 'sign-in', tokenRes?.status ?? null, tokenRes?.ok ? { error: 'no_refresh_token' } : data);
+    return back('error');
+  }
 
   const res = back('connected');
   res.cookies.set(RT_COOKIES.microsoft, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
