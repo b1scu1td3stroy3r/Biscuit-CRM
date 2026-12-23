@@ -5,7 +5,7 @@
 // closed tab, and carry on later without sending anyone a second copy.
 
 import { db } from './db';
-import { Campaign, MergeContext, renderCampaignEmail, unsubscribeUrl } from './marketing';
+import { Campaign, MergeContext, Recipient, renderCampaignEmail, unsubscribeUrl } from './marketing';
 import { mailStatus, sendMail } from './mailer';
 import { loadRelaySettings } from './relayClient';
 import { loadIdentity, isPersonalEmail } from './identity';
@@ -39,6 +39,22 @@ export interface SendProgress {
   stoppedBecause?: string;
 }
 
+/**
+ * The contact behind a recipient, and whether anyone matching has opted out.
+ * A shared campaign may be carried on by a colleague, whose local contact
+ * numbers are different, so the number alone is never trusted: it could be
+ * another customer entirely.
+ */
+export async function contactForRecipient(r: Recipient): Promise<{ contact: { name: string; email: string }; optedOut: boolean }> {
+  const all = (await db.contacts.toArray()).filter((c) => !(c as any).isDeleted);
+  const email = r.email.trim().toLowerCase();
+  const shared = r.contactSyncId ? all.find((c) => (c as any).syncId === r.contactSyncId) : undefined;
+  const numbered = !r.contactSyncId && r.contactId ? all.find((c) => c.id === r.contactId && c.name === r.name) : undefined;
+  const sameEmail = all.filter((c) => (c.email || '').trim().toLowerCase() === email);
+  const matches = [shared, numbered, ...sameEmail].filter(Boolean) as typeof all;
+  return { contact: matches[0] || { name: r.name, email: r.email }, optedOut: matches.some((c) => (c as any).marketingConsent === 'opted_out') };
+}
+
 export async function sendCampaign(
   campaignId: string,
   ctx: Omit<MergeContext, 'unsubscribeUrl' | 'unsubscribeMailto'>,
@@ -70,8 +86,8 @@ export async function sendCampaign(
       await db.campaigns.put({ ...campaign, updatedAt: new Date().toISOString() });
       continue;
     }
-    const contact = (r.contactId && (await db.contacts.get(r.contactId))) || { name: r.name, email: r.email };
-    if ((contact as any).marketingConsent === 'opted_out') {
+    const { contact, optedOut } = await contactForRecipient(r);
+    if (optedOut) {
       campaign.recipients[i] = { ...r, status: 'skipped', error: 'Unsubscribed' };
       await db.campaigns.put({ ...campaign, updatedAt: new Date().toISOString() });
       continue;

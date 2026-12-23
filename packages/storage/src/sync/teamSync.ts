@@ -38,7 +38,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'creditNote', table: 'creditNotes', key: 'text' },
   { entityType: 'transaction', table: 'financialTransactions', key: 'text' },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
-  { entityType: 'invoice', table: 'invoices', key: 'text' },
+  { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
   { entityType: 'suppression', table: 'marketingSuppressions', key: 'text' },
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
@@ -147,6 +147,31 @@ function dexieTable(name: string): LocalTable {
   };
 }
 
+// ---- which customer an invoice is for ----
+//
+// contactId is a number that differs on every device, so it is never shared.
+// contactSyncId is the same for everyone, and each device works out its own
+// contactId from it.
+
+/** Gives invoices raised before sync was switched on their customer's shared ID. Run after contacts have theirs. */
+export async function shareInvoiceCustomers(): Promise<void> {
+  for (const inv of await db.invoices.toArray()) {
+    if (inv.contactSyncId || inv.contactId == null) continue;
+    const syncId = ((await db.contacts.get(inv.contactId)) as any)?.syncId;
+    if (syncId) await db.invoices.update(inv.id, { contactSyncId: syncId });
+  }
+}
+
+/** Points each shared invoice at this device's own copy of its customer. */
+export async function linkInvoiceCustomers(): Promise<void> {
+  const local = new Map((await db.contacts.toArray()).filter((c: any) => c.syncId).map((c: any) => [c.syncId, c.id]));
+  for (const inv of await db.invoices.toArray()) {
+    if (!inv.contactSyncId) continue;
+    const id = local.get(inv.contactSyncId);
+    if (inv.contactId !== id) await db.invoices.update(inv.id, { contactId: id });
+  }
+}
+
 // ---- status ----
 
 export interface TeamSyncStatus {
@@ -196,7 +221,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const saved = await loadSaved(s);
       const engine = new SyncEngine(storeFor(s), saved.engine);
       let recorded = 0;
-      for (const spec of SYNCED_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+      for (const spec of SYNCED_TABLES) {
+        if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
+        recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+      }
       const report = await engine.sync(s.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
@@ -205,6 +233,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         applied.updated += a.updated;
         applied.removed += a.removed;
       }
+      await linkInvoiceCustomers();
       const conflicts = conflictsFor(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta });
       const errors = Object.values(report.errors);
