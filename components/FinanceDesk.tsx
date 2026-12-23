@@ -361,16 +361,8 @@ export default function FinanceDesk({
   // Supplier Invoices & Payables State
   const [payingTransaction, setPayingTransaction] = useState<FinancialTransaction | null>(null);
   const [payMethod, setPayMethod] = useState<'Bank Transfer' | 'Corporate Card'>('Bank Transfer');
-  const [cardDetails, setCardDetails] = useState({
-    cardLast4: '4192',
-    cardHolder: '',
-    authCode: ''
-  });
-  const [bankDetails, setBankDetails] = useState({
-    sortCode: '20-45-77',
-    accountNumber: '88392019',
-    remittanceRef: ''
-  });
+  const [cardDetails, setCardDetails] = useState({ authCode: '' });
+  const [bankDetails, setBankDetails] = useState({ remittanceRef: '' });
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
   const [newInvoiceForm, setNewInvoiceForm] = useState({
     vendorName: '',
@@ -752,7 +744,7 @@ export default function FinanceDesk({
     try {
       await db.newsFeed.add({
         title: `INVOICE PAID: ${payingTransaction.counterparty}`,
-        content: `Finance disbursed £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
+        content: `Finance recorded a payment of £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
         category: 'Invoice Settlement',
         department: 'Finance',
         actor: currentUser,
@@ -1643,8 +1635,6 @@ export default function FinanceDesk({
                               setPayingTransaction(tx);
                               setPayMethod('Bank Transfer');
                               setBankDetails({
-                                sortCode: '20-45-77',
-                                accountNumber: '88392019',
                                 remittanceRef: `BACS-${tx.reference.substring(0, 12)}`
                               });
                             }}
@@ -2514,30 +2504,10 @@ export default function FinanceDesk({
                 </div>
               </div>
 
+              <p className="text-[11px] text-slate-400">Biscuit doesn&apos;t send money. Pay the supplier from your bank or card first, then record it here.</p>
+
               {payMethod === 'Bank Transfer' ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier Sort Code</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankDetails.sortCode}
-                        onChange={(e) => setBankDetails({ ...bankDetails, sortCode: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Account Number</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankDetails.accountNumber}
-                        onChange={(e) => setBankDetails({ ...bankDetails, accountNumber: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
-                      />
-                    </div>
-                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
                     <input
@@ -2551,25 +2521,6 @@ export default function FinanceDesk({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Corporate Cardholder</label>
-                    <input
-                      type="text"
-                      disabled
-                      value={cardDetails.cardHolder}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono cursor-not-allowed"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Card Ending In</label>
-                      <input
-                        type="text"
-                        disabled
-                        value={`•••• •••• •••• ${cardDetails.cardLast4}`}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono cursor-not-allowed"
-                      />
-                    </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-300 mb-1">Bank Auth Code (Optional)</label>
                       <input
@@ -2580,7 +2531,6 @@ export default function FinanceDesk({
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                       />
                     </div>
-                  </div>
                 </div>
               )}
 
@@ -2596,7 +2546,7 @@ export default function FinanceDesk({
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Authorize & Clear £{payingTransaction.grossAmount.toFixed(2)}
+                  <CheckCircle2 className="w-4 h-4" /> Mark £{payingTransaction.grossAmount.toFixed(2)} as paid
                 </button>
               </div>
             </form>
