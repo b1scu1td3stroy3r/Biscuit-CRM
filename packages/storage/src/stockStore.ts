@@ -1,0 +1,177 @@
+// packages/storage/src/stockStore.ts
+//
+// The one place stock counts change. Each change updates the item and writes
+// a movement in the same transaction, so counts and history always agree.
+
+import { db, InventoryItem } from './db';
+import { localDocs } from './localDocs';
+import { withoutOldSampleStock } from './sampleData';
+import { newRecordId } from './contract/ids';
+import {
+  MovementType, OrderLine, POLike, POReceipt, SupplierInvoice, allocateBackorders, available, normaliseSku, planReservation,
+  poLines, poReceiptStatus, receive, skuFromName, stockStatus, threeWayMatch,
+} from './stock';
+import { postingsForPurchaseInvoice, splitNet } from './vat';
+
+const now = () => new Date().toISOString();
+
+function withStatus(i: InventoryItem): InventoryItem {
+  const level = { sku: i.sku, name: i.name, onHand: Number(i.onHand) || 0, reserved: Number(i.reserved) || 0, reorderPoint: i.reorderPoint, reorderQty: i.reorderQty };
+  return { ...i, onHand: level.onHand, reserved: level.reserved, availableToSell: available(level), status: stockStatus(level), updatedAt: now() };
+}
+
+export async function findItem(sku: string): Promise<InventoryItem | undefined> {
+  const k = normaliseSku(sku);
+  return (await db.inventory.where('sku').equals(k).first()) || (await db.inventory.filter(i => normaliseSku(i.sku) === k).first());
+}
+
+/** Moves stock and records why. Creates the item on goods in if it doesn't exist yet. */
+export async function moveStock(p: { sku: string; type: MovementType; onHandDelta: number; reservedDelta: number; ref?: string; note?: string; by?: string; name?: string; location?: string }) {
+  const sku = normaliseSku(p.sku);
+  await db.transaction('rw', db.inventory, db.stockMovements, async () => {
+    let item = await findItem(sku);
+    if (!item) {
+      if (p.type !== 'goods_in' && p.type !== 'opening' && p.type !== 'adjust') throw new Error(`No stock item with SKU ${sku}.`);
+      const id = await db.inventory.add(withStatus({ sku, name: p.name || sku, category: 'General', binLocation: p.location || '', onHand: 0, reserved: 0, availableToSell: 0, status: 'Critical', updatedAt: now() }));
+      item = await db.inventory.get(id);
+    }
+    const next = withStatus({ ...item!, onHand: (Number(item!.onHand) || 0) + p.onHandDelta, reserved: Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta), binLocation: p.location || item!.binLocation });
+    if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
+    await db.inventory.update(item!.id!, next);
+    await db.stockMovements.add({ id: newRecordId(), sku, type: p.type, onHandDelta: p.onHandDelta, reservedDelta: p.reservedDelta, ref: p.ref, note: p.note, by: p.by, at: now() });
+  });
+}
+
+/** A stock count: sets on-hand to what was counted, with the difference as an adjustment. */
+export async function countStock(sku: string, counted: number, reason: string, by?: string) {
+  const item = await findItem(sku);
+  if (!item) throw new Error('Item not found.');
+  const delta = Math.round(counted) - (Number(item.onHand) || 0);
+  if (delta === 0) return;
+  if (counted < (Number(item.reserved) || 0)) throw new Error(`${item.reserved} are reserved for orders: release those first, or count again.`);
+  await moveStock({ sku, type: 'adjust', onHandDelta: delta, reservedDelta: 0, note: reason, by });
+}
+
+/** One-off: moves stock kept by older versions (a JSON block) into the stock table. */
+export async function migrateLegacyStock(): Promise<number> {
+  let rows: any[] = [];
+  try { rows = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]'); } catch { rows = []; }
+  if (!Array.isArray(rows) || !rows.length) return 0;
+  rows = withoutOldSampleStock(rows); // never carry over the made-up demo stock older versions seeded
+  let moved = 0;
+  for (const r of rows) {
+    const sku = normaliseSku(r.sku || skuFromName(r.item || r.name || ''));
+    if (await findItem(sku)) continue;
+    await db.inventory.add(withStatus({ sku, name: r.item || r.name || sku, category: r.category || 'General', binLocation: r.location || r.binLocation || '', onHand: Number(r.onHand) || 0, reserved: Number(r.reserved) || 0, availableToSell: 0, reorderPoint: Number(r.reorderLevel ?? r.reorderPoint) || undefined, status: 'Healthy', updatedAt: now() }));
+    await db.stockMovements.add({ id: newRecordId(), sku, type: 'opening', onHandDelta: Number(r.onHand) || 0, reservedDelta: Number(r.reserved) || 0, note: 'Moved from the old stock list', at: now() });
+    moved++;
+  }
+  localDocs.setItem('biscuit_crm_inventory', '[]');
+  return moved;
+}
+
+// ---------------------------------------------------------------- sales orders
+
+export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine, 'reservedQty' | 'status'>[], by?: string) {
+  const stock = (await db.inventory.toArray()).map(i => ({ sku: normaliseSku(i.sku), name: i.name, onHand: i.onHand, reserved: i.reserved }));
+  const plan = planReservation(lines, stock);
+  for (const m of plan.moves) await moveStock({ sku: m.sku, type: 'reserve', onHandDelta: 0, reservedDelta: m.qty, ref: orderNumber, by });
+  return plan;
+}
+
+export async function dispatchOrder(orderId: string, by?: string) {
+  const order: any = await db.table('dispatchOrders').get(orderId);
+  if (!order) throw new Error('Order not found.');
+  if (order.status === 'Dispatched') return order;
+  for (const l of order.items as OrderLine[]) {
+    if (!l.sku || !(l.reservedQty! > 0)) continue;
+    await moveStock({ sku: l.sku, type: 'dispatch', onHandDelta: -l.reservedQty!, reservedDelta: -l.reservedQty!, ref: order.orderNumber, by });
+  }
+  const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
+  await db.table('dispatchOrders').put(done);
+  return done;
+}
+
+export async function cancelOrder(orderId: string, by?: string) {
+  const order: any = await db.table('dispatchOrders').get(orderId);
+  if (!order || order.status === 'Dispatched') throw new Error('Dispatched orders can’t be cancelled: record a return instead.');
+  for (const l of order.items as OrderLine[]) {
+    if (l.sku && l.reservedQty! > 0) await moveStock({ sku: l.sku, type: 'release', onHandDelta: 0, reservedDelta: -l.reservedQty!, ref: order.orderNumber, note: 'Order cancelled', by });
+  }
+  await db.table('dispatchOrders').put({ ...order, status: 'Cancelled', cancelledAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, reservedQty: 0 })) });
+}
+
+// ---------------------------------------------------------------- purchase orders
+
+export async function receiveGoods(poId: string, delivered: { index: number; qty: number }[], opts: { deliveryNote?: string; location?: string; by?: string }) {
+  const po: any = await db.table('purchaseOrders').get(poId);
+  if (!po) throw new Error('Purchase order not found.');
+  if (po.status === 'Cancelled') throw new Error('This purchase order was cancelled.');
+  const lines = poLines(po);
+  const { lines: after, warnings } = receive(lines, delivered);
+  const receipt: POReceipt = { id: newRecordId(), at: now(), deliveryNote: opts.deliveryNote, by: opts.by, lines: [] };
+  for (const d of delivered) {
+    const l = lines[d.index];
+    if (!l || !(d.qty > 0)) continue;
+    const sku = normaliseSku(l.sku || skuFromName(l.name));
+    after[d.index].sku = sku;
+    receipt.lines.push({ sku, name: l.name, qty: d.qty });
+    await moveStock({ sku, name: l.name, location: opts.location, type: 'goods_in', onHandDelta: d.qty, reservedDelta: 0, ref: po.poNumber, note: opts.deliveryNote ? `Delivery note ${opts.deliveryNote}` : undefined, by: opts.by });
+    const item = await findItem(sku);
+    if (item && l.unitCost > 0) await db.inventory.update(item.id!, { unitCost: l.unitCost, preferredVendor: item.preferredVendor || po.vendorName });
+    await fillBackorders(sku, opts.by);
+  }
+  if (!receipt.lines.length) throw new Error('Enter how many arrived.');
+  const status = poReceiptStatus(after);
+  await db.table('purchaseOrders').put({ ...po, lines: after, receipts: [...(po.receipts || []), receipt], status: status === 'Received' ? 'Received' : 'Part received', receivedAt: status === 'Received' ? now() : po.receivedAt });
+  return { warnings, status };
+}
+
+/** New stock goes to orders waiting for it, oldest first. */
+export async function fillBackorders(sku: string, by?: string) {
+  const item = await findItem(sku);
+  if (!item) return;
+  const free = available({ onHand: item.onHand, reserved: item.reserved });
+  if (free <= 0) return;
+  const orders: any[] = await db.table('dispatchOrders').toArray();
+  const plan = allocateBackorders(orders, sku, free);
+  for (const a of plan) {
+    const o = orders.find(x => x.id === a.orderId);
+    await moveStock({ sku, type: 'reserve', onHandDelta: 0, reservedDelta: a.qty, ref: o.orderNumber, note: 'Back order filled', by });
+    o.items = o.items.map((l: OrderLine) => {
+      if (l.id !== a.lineId) return l;
+      const reservedQty = (l.reservedQty || 0) + a.qty;
+      return { ...l, reservedQty, status: reservedQty >= l.quantity ? 'Reserved' : 'Backordered' };
+    });
+    await db.table('dispatchOrders').put(o);
+  }
+}
+
+export async function recordSupplierInvoice(poId: string, inv: Omit<SupplierInvoice, 'match' | 'approvedAt' | 'approvedBy'>) {
+  const po: any = await db.table('purchaseOrders').get(poId);
+  if (!po) throw new Error('Purchase order not found.');
+  if (po.supplierInvoice?.approvedAt) throw new Error('An invoice for this order is already approved for payment.');
+  const match = threeWayMatch(po as POLike, inv);
+  const saved: SupplierInvoice = { ...inv, match };
+  await db.table('purchaseOrders').put({ ...po, supplierInvoice: saved });
+  return match;
+}
+
+/** Approves a checked invoice for payment: it goes to Finance's payables and, on invoice basis, the ledger. */
+export async function approveSupplierInvoice(poId: string, by: string, overrideNote: string | undefined, vatBasis: 'invoice' | 'cash') {
+  const po: any = await db.table('purchaseOrders').get(poId);
+  const inv: SupplierInvoice | undefined = po?.supplierInvoice;
+  if (!inv?.match) throw new Error('Check the invoice first.');
+  if (inv.approvedAt) return;
+  if (!inv.match.ok && !overrideNote?.trim()) throw new Error('This invoice doesn’t match: write why it should be paid anyway.');
+  const net = inv.match.invoiceNet;
+  const vat = Math.round((Number(inv.vat) || 0) * 100) / 100;
+  const gross = Math.round((net + vat) * 100) / 100;
+  const ref = `${inv.number} [PO: ${po.poNumber}]`;
+  if (vatBasis === 'invoice') {
+    const rateGuess = net > 0 && Math.abs(vat - splitNet(net, 'standard').vat) < 0.05 ? 'standard' : vat === 0 ? 'zero' : 'standard';
+    await db.journalEntries.bulkAdd(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, code: rateGuess as any }) as any);
+  }
+  await db.table('financialTransactions').put({ id: newRecordId(), type: 'outgoing', category: 'Supplier Payable', reference: ref, counterparty: po.vendorName, grossAmount: gross, vatAmount: vat, netAmount: net, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: now(), recordedAt: now() } as any);
+  await db.table('purchaseOrders').put({ ...po, supplierInvoice: { ...inv, approvedAt: now(), approvedBy: by, overrideNote: overrideNote?.trim() || undefined } });
+}
