@@ -165,28 +165,20 @@ export default function EnterpriseFinanceOperationsDesk() {
 
     // Auto-post adjusting entry to double-entry ledger (DR 7000 Depreciation / CR 0020 Acc Dep)
     if ((db as any)?.journalEntries) {
-      const entryDebit = {
-        id: `JRN-DEP-${Date.now()}-DR`,
-        date: new Date().toISOString().split('T')[0],
-        description: 'MONTHLY DEPRECIATION EXPENSE (FIXED ASSETS REGISTER)',
-        debit: parseFloat(totalDepreciation.toFixed(2)),
-        credit: 0,
-        accountCode: '7000', // Depreciation Expense
+      // One double-entry posting in the ledger's normal shape. Depreciation is
+      // not a purchase, so it is outside the scope of VAT and stays out of Box 7.
+      await (db as any).journalEntries.add({
+        entryDate: new Date().toISOString().split('T')[0],
+        reference: 'SYS-DEP-RUN',
+        memo: 'Monthly depreciation (fixed asset register)',
+        debitAccount: '7000 Depreciation Expense',
+        creditAccount: '0020 Accumulated Depreciation',
+        amount: parseFloat(totalDepreciation.toFixed(2)),
         reconciled: true,
-        reference: 'SYS-DEP-RUN'
-      };
-      const entryCredit = {
-        id: `JRN-DEP-${Date.now()}-CR`,
-        date: new Date().toISOString().split('T')[0],
-        description: 'ACCUMULATED DEPRECIATION ALLOWANCE',
-        debit: 0,
-        credit: parseFloat(totalDepreciation.toFixed(2)),
-        accountCode: '0020', // Accumulated Depreciation Contra-Asset
-        reconciled: true,
-        reference: 'SYS-DEP-RUN'
-      };
-      await (db as any).journalEntries.put(entryDebit);
-      await (db as any).journalEntries.put(entryCredit);
+        createdAt: new Date().toISOString(),
+        vatCode: 'outside_scope',
+        vatRate: 0,
+      });
     }
 
     setAssets(updatedAssets);

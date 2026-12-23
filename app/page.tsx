@@ -39,6 +39,8 @@ import {
   OrgStructureType
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
+import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
+import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -633,6 +635,10 @@ export default function Dashboard() {
       const res = await syncOutboxToGoogleSheets(activeToken, targetFolder);
       if (res.sheetId) setLastSyncedSheetId(res.sheetId);
       await loadData();
+      // Full verified backup to Drive, at most every ten minutes. Never blocks sync.
+      maybeAutoBackup(activeToken, targetFolder).then((verified) => {
+        if (verified) window.dispatchEvent(new CustomEvent('biscuit:backup-verified'));
+      });
     } catch (err: any) {
       console.warn('Background sync deferred:', err);
       if (!silent) alert(`Sync failed: ${err.message || err}`);
@@ -647,6 +653,25 @@ export default function Dashboard() {
       handleSyncToSheets(true);
     }, 2500);
   }, [handleSyncToSheets]);
+
+  // Result of Microsoft sign-in, passed back by /api/auth/microsoft/callback.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('microsoft');
+    if (!result) return;
+    const messages: Record<string, string> = {
+      connected: 'Microsoft 365 is connected. OneDrive backups will now run every ten minutes.',
+      cancelled: 'Microsoft sign-in was cancelled.',
+      invalid_state: 'Microsoft sign-in could not be verified. Please try again.',
+      not_configured: 'Microsoft sign-in is not set up on this server yet.',
+      error: 'Microsoft sign-in failed. Please try again.',
+    };
+    if (result === 'connected') localStorage.setItem('biscuit_ms_connected', '1');
+    params.delete('microsoft');
+    const query = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
+    setTimeout(() => alert(messages[result] || messages.error), 0);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -1674,6 +1699,7 @@ export default function Dashboard() {
       {viewMode === 'hub' && (isMD || allowedTabs.includes('hub')) && (
         <EmployeeHub
           currentRepName={senderName}
+          onAuthenticateMicrosoft={getMicrosoftAccessToken}
           contacts={contacts}
           onRepNameChange={handleUpdateSenderName}
           onAdvanceContactStage={advanceStage}

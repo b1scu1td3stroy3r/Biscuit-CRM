@@ -77,7 +77,7 @@ export async function discoverGoogleVault(accessToken: string): Promise<VaultDis
 }
 
 /**
- * Scan Microsoft OneDrive for Biscuit CRM database or customer export files
+ * Find Biscuit's OneDrive app folder and any existing biscuit_data.json in it
  */
 export async function discoverMicrosoftVault(accessToken: string): Promise<VaultDiscoveryResult> {
   const MS_GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
@@ -86,31 +86,14 @@ export async function discoverMicrosoftVault(accessToken: string): Promise<Vault
   let foundDb = false;
 
   try {
-    // 1. Check or create Biscuit CRM Vault in OneDrive root
-    const checkRes = await fetch(`${MS_GRAPH_BASE}/me/drive/root:/Biscuit_CRM_Vault`, {
+    // 1. Biscuit's own app folder (Apps/<app name>). Created on first request, and
+    // the only place the Files.ReadWrite.AppFolder permission can reach.
+    const rootRes = await fetch(`${MS_GRAPH_BASE}/me/drive/special/approot`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-
-    if (checkRes.ok) {
-      const data = await checkRes.json();
+    if (rootRes.ok) {
+      const data = await rootRes.json();
       folderId = data.id;
-    } else {
-      const createRes = await fetch(`${MS_GRAPH_BASE}/me/drive/root/children`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: 'Biscuit_CRM_Vault',
-          folder: {},
-          '@microsoft.graph.conflictBehavior': 'rename'
-        })
-      });
-      if (createRes.ok) {
-        const createData = await createRes.json();
-        folderId = createData.id;
-      }
     }
 
     // 2. Check for existing biscuit_data.json
@@ -132,7 +115,7 @@ export async function discoverMicrosoftVault(accessToken: string): Promise<Vault
   return {
     provider: 'microsoft',
     vaultId: folderId || 'ms-vault',
-    vaultName: 'Biscuit CRM Vault (Microsoft OneDrive)',
+    vaultName: 'Biscuit app folder (Microsoft OneDrive)',
     foundExistingDatabase: foundDb,
     contactsDiscovered: contacts
   };

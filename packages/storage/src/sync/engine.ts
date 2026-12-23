@@ -1,0 +1,359 @@
+// packages/storage/src/sync/engine.ts
+//
+// The provider-neutral sync engine (docs/architecture.md, section 5).
+//
+// Guarantees, each covered by tests/syncEngine.test.ts:
+//   - Local edits are applied at once and kept in an outbox until a provider
+//     write succeeds. Nothing is marked synced before that.
+//   - Replayed changes (after a crash or retry) are applied once.
+//   - Concurrent edits are detected, never silently overwritten: both versions
+//     are kept, and every device shows the same winner whatever order changes
+//     arrive in, so all devices converge.
+//   - Deletions are tombstones and sync like edits.
+//   - A device's read position advances only after a batch has been applied.
+//   - Spaces the provider refuses are never read, and writes to them are
+//     reported as permission_denied and kept locally.
+//   - State is plain JSON, so it can be saved and resumed after a reload.
+
+import { newRecordId } from '../contract/ids';
+import type { StorageError } from '../contract/types';
+import type { BatchRef, ChangeBatch, ChangeLogStore, RecordChange, RecordStatus, SpaceInfo, SyncedRecord } from './types';
+
+const MAX_BATCH_CHANGES = 5_000;
+const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export interface SyncState {
+  deviceId: string;
+  /** The signed-in account, as the provider names it (used as updatedBy for this device's own edits). */
+  actor?: string;
+  /** Next batch number this device will write, per space. Numbers are unbroken within a space. */
+  nextSeq: Record<string, number>;
+  /** The account that first wrote each device's files, per space. Later files from another account are rejected. */
+  deviceAuthors: Record<string, Record<string, string>>;
+  clock: { ms: number; counter: number };
+  records: Record<string, SyncedRecord>;
+  /** Local changes not yet written to the provider, per space. */
+  outbox: Record<string, RecordChange[]>;
+  /** Highest batch applied, per space and device. */
+  cursors: Record<string, Record<string, number>>;
+  appliedMutations: Record<string, true>;
+  /** Per record: versions that a later version was built on, or that were resolved. */
+  superseded: Record<string, Record<string, true>>;
+  /** Last error per space, e.g. permission_denied. */
+  spaceErrors: Record<string, StorageError['kind']>;
+}
+
+export function newSyncState(deviceId: string = newRecordId(), actor?: string): SyncState {
+  return { deviceId, actor, nextSeq: {}, deviceAuthors: {}, clock: { ms: 0, counter: 0 }, records: {}, outbox: {}, cursors: {}, appliedMutations: {}, superseded: {}, spaceErrors: {} };
+}
+
+const pad = (n: number, w: number) => String(n).padStart(w, '0');
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+/** Parse the millisecond and counter parts of a version stamp. */
+function parseVersion(v: string): { ms: number; counter: number } | null {
+  const m = /^(\d{15})-(\d{6})-/.exec(v);
+  return m ? { ms: Number(m[1]), counter: Number(m[2]) } : null;
+}
+
+function hasDangerousKeys(v: unknown, depth = 0): boolean {
+  if (depth > 32) return true;
+  if (Array.isArray(v)) return v.some((x) => hasDangerousKeys(x, depth + 1));
+  if (v && typeof v === 'object') {
+    return Object.keys(v).some((k) => DANGEROUS.has(k) || hasDangerousKeys((v as any)[k], depth + 1));
+  }
+  return false;
+}
+
+/** Validate a batch read from the provider. Returns null if it must be rejected. */
+export function validateBatch(raw: unknown, ref: BatchRef): ChangeBatch | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const b = raw as Partial<ChangeBatch>;
+  if (b.format !== 'biscuit-changes' || b.formatVersion !== 1) return null;
+  // The file must be where it says it is: a batch cannot claim another device's identity.
+  if (b.deviceId !== ref.deviceId || b.seq !== ref.seq) return null;
+  if (!Array.isArray(b.changes) || b.changes.length > MAX_BATCH_CHANGES) return null;
+  if (hasDangerousKeys(b.changes)) return null;
+  for (const c of b.changes as RecordChange[]) {
+    if (!c || typeof c !== 'object') return null;
+    if (typeof c.mutationId !== 'string' || typeof c.id !== 'string' || typeof c.entityType !== 'string') return null;
+    if (c.op !== 'put' && c.op !== 'delete') return null;
+    if (typeof c.version !== 'string' || !parseVersion(c.version) || !c.version.endsWith(`-${ref.deviceId}`)) return null;
+    if (c.baseVersion !== null && typeof c.baseVersion !== 'string') return null;
+    if (c.op === 'put' && (!c.data || typeof c.data !== 'object' || Array.isArray(c.data))) return null;
+    if (c.resolves !== undefined && (!Array.isArray(c.resolves) || c.resolves.some((r) => typeof r !== 'string'))) return null;
+  }
+  return b as ChangeBatch;
+}
+
+export interface SyncReport {
+  pushed: Record<string, number>;
+  pulled: Record<string, number>;
+  rejectedBatches: { spaceId: string; deviceId: string; seq: number; reason: string }[];
+  errors: Record<string, StorageError>;
+  spaces: SpaceInfo[];
+}
+
+export class SyncEngine {
+  private state: SyncState;
+
+  constructor(private readonly store: ChangeLogStore, state: SyncState = newSyncState(), private readonly now: () => number = Date.now) {
+    this.state = clone(state);
+  }
+
+  /** Plain JSON, for saving to IndexedDB and resuming later. */
+  exportState(): SyncState {
+    return clone(this.state);
+  }
+
+  get deviceId(): string {
+    return this.state.deviceId;
+  }
+
+  // Hybrid logical clock: never goes backwards, and moves past any version seen.
+  private tick(seen?: string): string {
+    const c = this.state.clock;
+    const wall = this.now();
+    const other = seen ? parseVersion(seen) : null;
+    const ms = Math.max(wall, c.ms, other?.ms ?? 0);
+    let counter = ms === c.ms ? c.counter + 1 : 0;
+    if (other && ms === other.ms) counter = Math.max(counter, other.counter + 1);
+    this.state.clock = { ms, counter };
+    return `${pad(ms, 15)}-${pad(counter, 6)}-${this.state.deviceId}`;
+  }
+
+  private observe(version: string) {
+    const v = parseVersion(version);
+    const c = this.state.clock;
+    if (v && (v.ms > c.ms || (v.ms === c.ms && v.counter > c.counter))) this.state.clock = { ...v };
+  }
+
+  // ---- reading ----
+
+  get(id: string): SyncedRecord | undefined {
+    const r = this.state.records[id];
+    return r ? clone(r) : undefined;
+  }
+
+  list(entityType?: string, opts: { includeDeleted?: boolean } = {}): SyncedRecord[] {
+    return Object.values(this.state.records)
+      .filter((r) => (!entityType || r.entityType === entityType) && (opts.includeDeleted || !r.deleted))
+      .map(clone);
+  }
+
+  conflicts(): SyncedRecord[] {
+    return Object.values(this.state.records).filter((r) => r.conflicts.length).map(clone);
+  }
+
+  status(id: string): RecordStatus {
+    const r = this.state.records[id];
+    if (!r) return 'local_only';
+    const pending = (this.state.outbox[r.spaceId] ?? []).some((c) => c.id === id);
+    if (pending) {
+      const err = this.state.spaceErrors[r.spaceId];
+      if (err === 'permission_denied') return 'permission_denied';
+      return err ? 'error' : 'pending';
+    }
+    if (r.conflicts.length) return 'conflict';
+    return 'synced';
+  }
+
+  // ---- local edits ----
+
+  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[] } = {}): SyncedRecord {
+    const current = this.state.records[id];
+    const change: RecordChange = {
+      mutationId: newRecordId(),
+      entityType,
+      id,
+      op: 'put',
+      baseVersion: current?.version ?? null,
+      version: this.tick(),
+      data: clone(data),
+      ...(opts.resolves?.length ? { resolves: [...opts.resolves] } : {}),
+    };
+    this.applyChange(spaceId, change, this.state.actor);
+    (this.state.outbox[spaceId] ??= []).push(change);
+    return this.get(id)!;
+  }
+
+  remove(spaceId: string, entityType: string, id: string): void {
+    const current = this.state.records[id];
+    const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick() };
+    this.applyChange(spaceId, change, this.state.actor);
+    (this.state.outbox[spaceId] ??= []).push(change);
+  }
+
+  /** Keep one version of a conflicted record and mark the others resolved. */
+  resolve(id: string, keepVersion: string): SyncedRecord {
+    const r = this.state.records[id];
+    if (!r) throw new Error('No such record.');
+    const all = [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
+    const keep = all.find((v) => v.version === keepVersion);
+    if (!keep) throw new Error('That version is not one of the conflicting versions.');
+    const resolves = all.map((v) => v.version);
+    if (keep.deleted) {
+      const change: RecordChange = { mutationId: newRecordId(), entityType: r.entityType, id, op: 'delete', baseVersion: r.version, version: this.tick(), resolves };
+      this.applyChange(r.spaceId, change, this.state.actor);
+      (this.state.outbox[r.spaceId] ??= []).push(change);
+      return this.get(id)!;
+    }
+    return this.put(r.spaceId, r.entityType, id, keep.data, { resolves });
+  }
+
+  // ---- merge ----
+
+  /**
+   * Merge one change. Each record keeps its "heads": versions nobody has built
+   * on yet. A change supersedes the version it was based on (and any versions
+   * it resolves). The highest head is shown; the other heads are conflicts.
+   * Because this only adds to sets, devices end up identical whatever order
+   * changes arrive in.
+   */
+  private applyChange(spaceId: string, c: RecordChange, author: string | undefined): void {
+    if (this.state.appliedMutations[c.mutationId]) return;
+    this.state.appliedMutations[c.mutationId] = true;
+    this.observe(c.version);
+
+    const current = this.state.records[c.id];
+    // A record cannot move between spaces through sync: that would let a writer
+    // in one department change another department's data.
+    if (current && current.spaceId !== spaceId) return;
+
+    const superseded = (this.state.superseded[c.id] ??= {});
+    if (c.baseVersion) superseded[c.baseVersion] = true;
+    for (const v of c.resolves ?? []) superseded[v] = true;
+
+    type Head = SyncedRecord['conflicts'][number];
+    const head = (v: Head): Head => ({ version: v.version, deleted: v.deleted, data: v.data, updatedBy: v.updatedBy });
+    const incoming: Head = { version: c.version, deleted: c.op === 'delete', data: c.op === 'put' ? clone(c.data ?? {}) : {}, updatedBy: author };
+
+    const heads = (current ? [head(current), ...current.conflicts.map(head)] : []).filter(
+      (h) => !superseded[h.version] && h.version !== c.version
+    );
+    if (!superseded[c.version]) heads.push(incoming);
+    if (!heads.length) return; // everything here has been built on already
+
+    heads.sort((x, y) => y.version.localeCompare(x.version));
+    const [winner, ...rest] = heads;
+    this.state.records[c.id] = {
+      id: c.id,
+      spaceId,
+      entityType: current?.entityType ?? c.entityType,
+      version: winner.version,
+      deleted: winner.deleted,
+      data: winner.data,
+      updatedBy: winner.updatedBy,
+      conflicts: rest.sort((x, y) => x.version.localeCompare(y.version)),
+    };
+  }
+
+  // ---- talking to the provider ----
+
+  async push(): Promise<Pick<SyncReport, 'pushed' | 'errors'>> {
+    const pushed: Record<string, number> = {};
+    const errors: Record<string, StorageError> = {};
+    for (const [spaceId, changes] of Object.entries(this.state.outbox)) {
+      if (!changes.length) continue;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const batch: ChangeBatch = {
+          format: 'biscuit-changes',
+          formatVersion: 1,
+          deviceId: this.state.deviceId,
+          seq: this.state.nextSeq[spaceId] ?? 1,
+          createdAt: new Date(this.now()).toISOString(),
+          changes: clone(changes),
+        };
+        const res = await this.store.appendBatch(spaceId, batch);
+        if (res.ok) {
+          // Acknowledged only after the provider confirmed the write.
+          this.state.nextSeq[spaceId] = batch.seq + 1;
+          (this.state.cursors[spaceId] ??= {})[this.state.deviceId] = batch.seq;
+          this.state.outbox[spaceId] = this.state.outbox[spaceId].slice(changes.length);
+          delete this.state.spaceErrors[spaceId];
+          pushed[spaceId] = changes.length;
+          break;
+        }
+        if (res.error.kind === 'conflict') {
+          // That number was used, e.g. by a write that succeeded before a crash. Use the next one.
+          this.state.nextSeq[spaceId] = batch.seq + 1;
+          continue;
+        }
+        this.state.spaceErrors[spaceId] = res.error.kind;
+        errors[spaceId] = res.error;
+        break;
+      }
+    }
+    return { pushed, errors };
+  }
+
+  async pull(): Promise<Omit<SyncReport, 'pushed'>> {
+    const pulled: Record<string, number> = {};
+    const errors: Record<string, StorageError> = {};
+    const rejectedBatches: SyncReport['rejectedBatches'] = [];
+
+    const spacesRes = await this.store.listSpaces();
+    if (!spacesRes.ok) return { pulled, errors: { '*': spacesRes.error }, rejectedBatches, spaces: [] };
+    const spaces = spacesRes.value;
+
+    for (const space of spaces) {
+      const listed = await this.store.listBatches(space.id);
+      if (!listed.ok) {
+        errors[space.id] = listed.error;
+        this.state.spaceErrors[space.id] = listed.error.kind;
+        continue;
+      }
+      const cursor = (this.state.cursors[space.id] ??= {});
+      const todo = listed.value
+        .filter((b) => b.deviceId !== this.state.deviceId && b.seq > (cursor[b.deviceId] ?? 0))
+        .sort((a, b) => (a.deviceId === b.deviceId ? a.seq - b.seq : a.deviceId.localeCompare(b.deviceId)));
+
+      // Our own batches written before a crash: make sure we never reuse their numbers.
+      for (const own of listed.value.filter((b) => b.deviceId === this.state.deviceId)) {
+        if (own.seq >= (this.state.nextSeq[space.id] ?? 1)) this.state.nextSeq[space.id] = own.seq + 1;
+      }
+
+      const authors = (this.state.deviceAuthors[space.id] ??= {});
+      const stopped = new Set<string>();
+      for (const ref of todo) {
+        if (stopped.has(ref.deviceId)) continue;
+        // Apply each device's batches in unbroken order. A missing number means
+        // the file is not visible yet, so wait rather than skip it for ever.
+        if (ref.seq !== (cursor[ref.deviceId] ?? 0) + 1) {
+          stopped.add(ref.deviceId);
+          continue;
+        }
+        if (authors[ref.deviceId] && authors[ref.deviceId] !== ref.author) {
+          // Skip it permanently (and report it) so the real device's later files still apply.
+          rejectedBatches.push({ spaceId: space.id, deviceId: ref.deviceId, seq: ref.seq, reason: `written by ${ref.author}, but this device belongs to ${authors[ref.deviceId]}` });
+          cursor[ref.deviceId] = ref.seq;
+          continue;
+        }
+        const raw = await this.store.readBatch(space.id, ref.deviceId, ref.seq);
+        if (!raw.ok) {
+          // Stop this device here and retry next time, so nothing is skipped.
+          errors[space.id] = raw.error;
+          stopped.add(ref.deviceId);
+          continue;
+        }
+        const batch = validateBatch(raw.value, ref);
+        if (batch) authors[ref.deviceId] ??= ref.author;
+        if (!batch) {
+          rejectedBatches.push({ spaceId: space.id, deviceId: ref.deviceId, seq: ref.seq, reason: 'invalid or forged batch' });
+        } else {
+          for (const change of batch.changes) this.applyChange(space.id, change, ref.author);
+          pulled[space.id] = (pulled[space.id] ?? 0) + batch.changes.length;
+        }
+        // Advance only after the batch was applied (or permanently rejected).
+        cursor[ref.deviceId] = ref.seq;
+      }
+    }
+    return { pulled, errors, rejectedBatches, spaces };
+  }
+
+  async sync(): Promise<SyncReport> {
+    const p = await this.push();
+    const q = await this.pull();
+    return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces };
+  }
+}

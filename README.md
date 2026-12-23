@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
 
-> **Status: in active development.** Biscuit is not ready to be a business's only system of record. Most data currently lives in one browser, so export a snapshot regularly. See [Where your data lives](#where-your-data-lives).
+> **Status: in active development.** Biscuit is not ready to be a business's only system of record. Most data lives in one browser, so turn on Google Drive or OneDrive backups. See [Where your data lives](#where-your-data-lives).
 
 ## The idea
 
@@ -20,12 +20,14 @@ Businesses often pay for storage several times over: once for Google Workspace o
 - **Templates:** sales templates with automatic variable substitution.
 - **Calls and email:** click-to-dial through your own phone app, call logging, and drafts opened in your email app.
 - **Import and export:** CSV import, including exports from other systems, CSV export, and full JSON snapshots.
+- **Backups to your own Google Drive or OneDrive:** a full copy of every table, checked by reading it back, with one-click restore. Google Drive backs up after each sync and OneDrive every ten minutes while connected; each keeps the newest five.
 
 ### Integrations
 
 | Service | What it does now | Needs |
 | :--- | :--- | :--- |
 | Google Sheets | Saves contacts and an audit log of pipeline changes (one-way) | Google OAuth client |
+| Microsoft 365 | Sign-in, OneDrive backups in Biscuit's own app folder, and approved leave in Outlook | Entra ID app (see `.env.example`) |
 | Stripe | Card payments | Stripe keys |
 | Mailchimp | Sends contacts to an audience | Mailchimp API key, entered in the app |
 | Companies House | Company lookup (disabled until a key is set) | `COMPANIES_HOUSE_API_KEY` in `.env.local` |
@@ -37,16 +39,18 @@ Businesses often pay for storage several times over: once for Google Workspace o
 | Contacts | This browser, with a copy of the main fields in Google Sheets |
 | Everything else, including finance, stock, staff, projects and tickets | This browser only (IndexedDB) |
 
-- Clearing your browser data deletes anything you have not exported.
+- Clearing your browser data deletes anything not in a cloud backup or an exported file. The backup panel shows when the last verified backup ran.
 - Data does not sync back from Google Sheets to the app, or between colleagues' devices.
 - Roles and permissions are checked in the browser. They tidy the interface, but they are not yet a security boundary.
 
 ## Roadmap
 
+The plan is in [docs/architecture.md](docs/architecture.md), with progress in [docs/inventory.md](docs/inventory.md) and [docs/migration.md](docs/migration.md).
+
 None of these work yet:
 
 - [ ] Two-way sync of all data through Google Drive
-- [ ] Microsoft 365: sign-in, OneDrive storage and Outlook Calendar
+- [ ] Microsoft 365: two-way OneDrive storage, and staff import from the directory
 - [ ] Permissions enforced by Google or Microsoft folder access
 - [ ] VAT handling in the ledger, then VAT submission to HMRC
 - [ ] Xero and QuickBooks connections

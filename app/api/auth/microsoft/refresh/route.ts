@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { MS_SCOPE, MS_TOKEN } from '../../../../../lib/microsoftAuth';
 
 export const runtime = 'nodejs';
-
-const MS_SCOPE = 'offline_access User.Read Files.ReadWrite.AppFolder Calendars.ReadWrite Mail.Send';
 
 export async function POST() {
   try {
@@ -26,7 +25,7 @@ export async function POST() {
       scope: MS_SCOPE,
     });
 
-    const res = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+    const res = await fetch(MS_TOKEN, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
@@ -34,15 +33,20 @@ export async function POST() {
 
     const data = await res.json();
     if (!res.ok) {
-      return NextResponse.json(
-        { error: data.error_description || data.error || 'Failed to refresh access token' },
-        { status: res.status }
+      // Only a revoked or expired refresh token (invalid_grant) signs the user out.
+      // Outages and other errors keep the cookie so a later retry can work.
+      const revoked = data.error === 'invalid_grant';
+      const failed = NextResponse.json(
+        { error: revoked ? 'Microsoft sign-in has expired. Connect again.' : 'Microsoft is not responding. Try again shortly.' },
+        { status: revoked ? 401 : 502 }
       );
+      if (revoked) failed.cookies.set(RT_COOKIES.microsoft, '', refreshCookieOptions(0));
+      return failed;
     }
 
     // Microsoft DOES rotate refresh tokens — persist the new one in the cookie.
-    const { refresh_token: rotated, ...safe } = data;
-    const response = NextResponse.json(safe);
+    const { refresh_token: rotated } = data;
+    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in });
     if (rotated) {
       response.cookies.set(RT_COOKIES.microsoft, rotated, refreshCookieOptions(RT_MAX_AGE));
     }

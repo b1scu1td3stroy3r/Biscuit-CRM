@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { db } from '../packages/storage/src/db';
+import { computeVatReturn } from '../packages/storage/src/vat';
+import { sha256Hex } from '../packages/storage/src/driveBackup';
 import { Landmark, Download, X } from 'lucide-react';
 
 interface HMRCComplianceBridgeModalProps {
@@ -23,6 +25,8 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
   const [box4InputVAT, setBox4InputVAT] = useState(0);
   const [box6NetSales, setBox6NetSales] = useState(0);
   const [box7NetPurchases, setBox7NetPurchases] = useState(0);
+  const [vatWarnings, setVatWarnings] = useState<string[]>([]);
+  const [ledgerHash, setLedgerHash] = useState('');
 
   useEffect(() => {
     async function loadLedgerAndSettings() {
@@ -37,26 +41,14 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
 
         if ((db as any)?.journalEntries) {
           const entries = await (db as any).journalEntries.toArray();
-          let outVat = 0;
-          let inVat = 0;
-          let sales = 0;
-          let purchases = 0;
-
-          entries.forEach((e: any) => {
-            // Output VAT Account 2200
-            if (e.creditAccount === '2200') outVat += Number(e.amount || e.credit || 0);
-            // Input VAT Account 2201
-            if (e.debitAccount === '2201') inVat += Number(e.amount || e.debit || 0);
-            // Revenue Accounts 4000-4999
-            if (e.creditAccount && e.creditAccount.startsWith('4')) sales += Number(e.amount || e.credit || 0);
-            // Purchase/Direct Cost Accounts 5000-5999
-            if (e.debitAccount && e.debitAccount.startsWith('5')) purchases += Number(e.amount || e.debit || 0);
-          });
-
-          setBox1OutputVAT(outVat);
-          setBox4InputVAT(inVat);
-          setBox6NetSales(Math.round(sales));
-          setBox7NetPurchases(Math.round(purchases));
+          const r = computeVatReturn(entries);
+          setBox1OutputVAT(r.box1);
+          setBox4InputVAT(r.box4);
+          setBox6NetSales(r.box6);
+          setBox7NetPurchases(r.box7);
+          setVatWarnings(r.warnings);
+          // A real fingerprint of the ledger entries behind these figures.
+          setLedgerHash(await sha256Hex(JSON.stringify(entries)));
         }
       } catch {}
     }
@@ -75,13 +67,13 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
       vatDueAcquisitions: 0.00,
       totalVatDue: Number(box1OutputVAT.toFixed(2)),
       vatReclaimedCurrPeriod: Number(box4InputVAT.toFixed(2)),
-      netVatDue: Number((box1OutputVAT - box4InputVAT).toFixed(2)),
+      netVatDue: Number(Math.abs(box1OutputVAT - box4InputVAT).toFixed(2)),
       totalValueSalesExVAT: box6NetSales,
       totalValuePurchasesExVAT: box7NetPurchases,
       totalValueGoodsSuppliedExVAT: 0,
       totalAcquisitionsExVAT: 0,
-      finalised: true,
-      digitalLinksAuditToken: `SHA256-${Date.now().toString(36).toUpperCase()}`
+      finalised: false,
+      ledgerSha256: ledgerHash
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -136,7 +128,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Statutory HMRC Gateway &amp; Bridging Engine</h2>
-              <p className="text-[11px] text-slate-400 font-mono">Real-Time Dexie Ledger Aggregation • Zero Synthetic Data</p>
+              <p className="text-[11px] text-slate-400 font-mono">Figures from the ledger (cash basis) • Not submitted to HMRC</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200">
@@ -204,6 +196,13 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
                 <span>Box 6 Net Sales: £{box6NetSales.toLocaleString('en-GB')} | Box 7 Net Costs: £{box7NetPurchases.toLocaleString('en-GB')}</span>
               </div>
             </div>
+
+            {vatWarnings.map((w) => (
+              <p key={w} className="text-[11px] text-amber-400">{w}</p>
+            ))}
+            <p className="text-[11px] text-slate-500">
+              This file is for your records or your accountant. Biscuit does not submit returns to HMRC yet.
+            </p>
 
             <div className="flex justify-end pt-1">
               <button
