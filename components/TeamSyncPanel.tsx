@@ -16,6 +16,8 @@ import {
   TeamSyncSettings,
   teamSyncStatus,
   TeamSyncStatus,
+  ENTITY_LABELS,
+  SYNCED_TABLES,
 } from '../packages/storage/src/sync/teamSync';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
 
@@ -32,7 +34,9 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt'].includes(k));
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
-  const title = String(record.data?.name || versions.find((v) => v.data?.name)?.data?.name || 'Contact');
+  const pick = (d: Record<string, unknown> | undefined) => d && (d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
+  const label = ENTITY_LABELS[record.entityType] || 'Record';
+  const title = `${label}: ${String(pick(record.data) || versions.map((v) => pick(v.data)).find(Boolean) || 'untitled')}`;
   return (
     <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2">
       <p className="text-xs font-bold text-white">{title}</p>
@@ -41,7 +45,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
           <div key={v.version} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
             <p className="text-[10px] text-slate-400">{describeVersion(v.version, v.updatedBy)}</p>
             {v.deleted ? (
-              <p className="text-xs text-rose-300">Deleted this contact</p>
+              <p className="text-xs text-rose-300">Deleted it</p>
             ) : (
               <dl className="text-[11px] space-y-0.5">
                 {(differing.length ? differing : ['name']).map((k) => (
@@ -108,14 +112,14 @@ export default function TeamSyncPanel() {
       const r = await storeFor({ provider, siteId }).createSpace(newSpace.trim());
       if (!r.ok) throw new Error(r.error.message);
       setSpaces((list) => [...(list || []), r.value]);
-      setMessage({ kind: 'ok', text: `Created “${r.value.name}”. Share it with your team in ${provider === 'google' ? 'Google Drive (Editor to write, Viewer to read)' : 'SharePoint'}; that sharing decides who sees these contacts.` });
+      setMessage({ kind: 'ok', text: `Created “${r.value.name}”. Share it with your team in ${provider === 'google' ? 'Google Drive (Editor to write, Viewer to read)' : 'SharePoint'}; that sharing decides who sees these records.` });
     });
 
   const choose = (space: SpaceInfo) => {
     const next: TeamSyncSettings = { enabled: false, provider, siteId: provider === 'microsoft' ? siteId : undefined, spaceId: space.id, spaceName: space.name, actor: actor.trim() || undefined };
     saveTeamSyncSettings(next);
     setSettings(next);
-    setMessage({ kind: 'ok', text: `Contacts will sync through “${space.name}” once you switch sync on.` });
+    setMessage({ kind: 'ok', text: `Records will sync through “${space.name}” once you switch sync on.` });
   };
 
   const toggle = (enabled: boolean) => {
@@ -140,7 +144,8 @@ export default function TeamSyncPanel() {
             <Users className="w-4 h-4 text-emerald-400" /> Team sync
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
-          <p className="text-xs text-slate-400 mt-0.5">Shares contacts with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with. Starting with contacts; more records follow.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries, bank lines and staff follow later.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -155,7 +160,7 @@ export default function TeamSyncPanel() {
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
-            Syncing contacts through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : 'SharePoint'}.{' '}
+            Syncing through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : 'SharePoint'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {settings.enabled && (
@@ -208,7 +213,7 @@ export default function TeamSyncPanel() {
 
       {status.conflicts.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {status.conflicts.length} contact{status.conflicts.length === 1 ? ' was' : 's were'} changed by two people at once. Choose which version to keep:</p>
+          <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {status.conflicts.length} record{status.conflicts.length === 1 ? ' was' : 's were'} changed by two people at once. Choose which version to keep:</p>
           {status.conflicts.map((r) => (
             <ConflictCard key={r.id} record={r} busy={busy} onKeep={(v) => keep(r, v)} />
           ))}

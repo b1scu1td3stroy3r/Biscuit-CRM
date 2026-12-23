@@ -5,9 +5,12 @@
 // until it has been tested on real two-person Google Workspace and Microsoft
 // 365 accounts (docs/sync-and-access.md).
 //
-// Contacts are synced first; other tables follow once this has proven itself.
+// Shared tables are listed in SYNCED_TABLES. Tables whose records point at
+// other records by a local auto-number (journal entries and bank lines,
+// employees and their managers, call logs) wait for the ID migration
+// (docs/migration.md), because those numbers differ on every device.
 
-import { db, Contact } from '../db';
+import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
@@ -16,7 +19,39 @@ import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
 import type { Result } from '../contract/types';
-import { BridgeMeta, ContactSyncResult, LocalContacts, runContactSync } from './contactBridge';
+import { BridgeMeta } from './contactBridge';
+import { CONTACT_SPEC } from './contactBridge';
+import { Applied, applyRemoteChanges, conflictsFor, LocalTable, recordLocalChanges, TableSpec } from './tableBridge';
+import type { SyncReport } from './engine';
+
+/** What team sync shares, in the order it is applied. */
+export const SYNCED_TABLES: TableSpec[] = [
+  CONTACT_SPEC,
+  { entityType: 'project', table: 'projects', key: 'auto' },
+  { entityType: 'template', table: 'templates', key: 'auto' },
+  { entityType: 'stockItem', table: 'inventory', key: 'auto' },
+  { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
+  { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
+  { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
+  { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
+  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text' },
+  { entityType: 'creditNote', table: 'creditNotes', key: 'text' },
+  { entityType: 'transaction', table: 'financialTransactions', key: 'text' },
+  { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
+];
+
+export const ENTITY_LABELS: Record<string, string> = {
+  contact: 'Contact', project: 'Project', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
+  vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
+  creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost',
+};
+
+export interface TeamSyncResult {
+  report: SyncReport;
+  recorded: number;
+  applied: Applied;
+  conflicts: SyncedRecord[];
+}
 
 export interface TeamSyncSettings {
   enabled: boolean;
@@ -94,16 +129,19 @@ async function save(s: TeamSyncSettings, saved: Saved) {
   await db.syncState.put({ key: stateKey(s), value: saved, updatedAt: new Date().toISOString() });
 }
 
-const dexieContacts: LocalContacts = {
-  all: () => db.contacts.toArray(),
-  add: (c: Contact) => db.contacts.add(c) as Promise<number>,
-  update: async (id, changes) => {
-    await db.contacts.update(id, changes);
-  },
-  remove: async (id) => {
-    await db.contacts.delete(id);
-  },
-};
+function dexieTable(name: string): LocalTable {
+  const t = db.table(name);
+  return {
+    all: () => t.toArray(),
+    add: (row) => t.add(row),
+    update: async (key, changes) => {
+      await t.update(key as any, changes);
+    },
+    remove: async (key) => {
+      await t.delete(key as any);
+    },
+  };
+}
 
 // ---- status ----
 
@@ -137,7 +175,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export function runTeamSyncNow(): Promise<ContactSyncResult | null> {
+export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled) return null;
@@ -145,18 +183,28 @@ export function runTeamSyncNow(): Promise<ContactSyncResult | null> {
     try {
       const saved = await loadSaved(s);
       const engine = new SyncEngine(storeFor(s), saved.engine);
-      const result = await runContactSync(engine, dexieContacts, s.spaceId, saved.meta);
+      let recorded = 0;
+      for (const spec of SYNCED_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+      const report = await engine.sync();
+      const applied: Applied = { added: 0, updated: 0, removed: 0 };
+      for (const spec of SYNCED_TABLES) {
+        const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+        applied.added += a.added;
+        applied.updated += a.updated;
+        applied.removed += a.removed;
+      }
+      const conflicts = conflictsFor(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta });
-      const errors = Object.values(result.report.errors);
+      const errors = Object.values(report.errors);
       emit({
         running: false,
         lastRunAt: new Date().toISOString(),
-        lastResult: { recorded: result.recorded, ...result.applied, pushed: Object.values(result.report.pushed).reduce((a, b) => a + b, 0) },
+        lastResult: { recorded, ...applied, pushed: Object.values(report.pushed).reduce((a, b) => a + b, 0) },
         error: errors.length ? errors.map((e) => e.message).join(' ') : null,
-        conflicts: result.conflicts,
+        conflicts,
       });
-      globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
-      return result;
+      if (applied.added + applied.updated + applied.removed) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      return { report, recorded, applied, conflicts };
     } catch (err) {
       emit({ running: false, lastRunAt: new Date().toISOString(), error: err instanceof Error ? err.message : 'Sync failed.' });
       return null;
@@ -164,7 +212,7 @@ export function runTeamSyncNow(): Promise<ContactSyncResult | null> {
   });
 }
 
-/** Keep one version of a conflicted contact, then sync so everyone gets the decision. */
+/** Keep one version of a conflicted record, then sync so everyone gets the decision. */
 export function resolveConflict(recordId: string, keepVersion: string): Promise<void> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
