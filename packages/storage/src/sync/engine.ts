@@ -50,6 +50,17 @@ export function newSyncState(deviceId: string = newRecordId(), actor?: string): 
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** The same data whatever order its keys are in. */
+function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameData(x, b[i]));
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return (a ?? null) === (b ?? null);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => sameData((a as any)[k], (b as any)[k]));
+}
+type Version = { deleted: boolean; data: Record<string, unknown> };
+/** Two people arriving at the same result, e.g. both devices combining the same payments, is agreement, not a conflict. */
+const agree = (a: Version, b: Version) => a.deleted === b.deleted && (a.deleted || sameData(a.data, b.data));
+
 /** Parse the millisecond and counter parts of a version stamp. */
 function parseVersion(v: string): { ms: number; counter: number } | null {
   const m = /^(\d{15})-(\d{6})-/.exec(v);
@@ -142,7 +153,7 @@ export class SyncEngine {
   }
 
   conflicts(): SyncedRecord[] {
-    return Object.values(this.state.records).filter((r) => r.conflicts.length).map(clone);
+    return Object.values(this.state.records).filter((r) => r.conflicts.some((c) => !agree(c, r))).map(clone);
   }
 
   status(id: string): RecordStatus {
@@ -154,23 +165,26 @@ export class SyncEngine {
       if (err === 'permission_denied') return 'permission_denied';
       return err ? 'error' : 'pending';
     }
-    if (r.conflicts.length) return 'conflict';
+    if (r.conflicts.some((c) => !agree(c, r))) return 'conflict';
     return 'synced';
   }
 
   // ---- local edits ----
 
-  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[] } = {}): SyncedRecord {
+  put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string } = {}): SyncedRecord {
     const current = this.state.records[id];
+    // Building on a version also settles any others that say exactly the same.
+    const settled = [...(opts.resolves ?? []), ...(current && !opts.basedOn ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
     const change: RecordChange = {
       mutationId: newRecordId(),
       entityType,
       id,
       op: 'put',
-      baseVersion: current?.version ?? null,
+      // basedOn: what the person was looking at, if a colleague's change has arrived since.
+      baseVersion: opts.basedOn ?? current?.version ?? null,
       version: this.tick(),
       data: clone(data),
-      ...(opts.resolves?.length ? { resolves: [...opts.resolves] } : {}),
+      ...(settled.length ? { resolves: settled } : {}),
     };
     this.applyChange(spaceId, change, this.state.actor);
     (this.state.outbox[spaceId] ??= []).push(change);

@@ -1,3 +1,4 @@
+import { workspaceIsCurrent } from './workspace';
 import { db } from './db';
 import { randomRef } from './refs';
 
@@ -117,7 +118,7 @@ export async function syncOutboxToGoogleSheets(accessToken: string, folderId?: s
   const pendingMutations = await db.outbox.toArray();
   const contacts = await db.contacts.toArray();
 
-  if (contacts.length === 0) {
+  if (contacts.length === 0 || !workspaceIsCurrent()) {
     return { syncedCount: 0, sheetId: null };
   }
 

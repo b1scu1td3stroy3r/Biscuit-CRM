@@ -534,7 +534,7 @@ export default function DealDetailDrawer({
                               <p className="text-[11px] text-slate-400">{step.desc}</p>
                               {isDone && (
                                 <p className="text-[10px] text-emerald-400/80 font-mono mt-1">
-                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString()}` : ''}
+                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString('en-GB')}` : ''}
                                 </p>
                               )}
                             </div>

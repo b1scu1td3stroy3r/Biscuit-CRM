@@ -41,7 +41,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
       targetUrl: targetUrl.trim(),
       eventTrigger,
       status: 'Saved',
-      createdDate: new Date().toLocaleDateString()
+      createdDate: new Date().toLocaleDateString('en-GB')
     };
 
     saveConnectors([...connectors, newConnector]);

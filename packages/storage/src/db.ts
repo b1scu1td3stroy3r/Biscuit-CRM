@@ -140,6 +140,10 @@ export interface InventoryItem {
   unitCost?: number;
   preferredVendor?: string;
   updatedAt: string;
+  /** Team sync's ID for this item, the same on every device. */
+  syncId?: string;
+  /** Stock from before movement history began. Shared, so every device works out the same count (sync/stockCounts.ts). */
+  countStart?: { onHand: number; reserved: number };
 }
 
 
@@ -201,6 +205,7 @@ export interface BankStatementLine {
   matchedTo?: { kind: 'invoice' | 'payable' | 'posted'; id?: string; label: string };
   importedAt?: string;
 }
+import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
 export type CloudProvider = 'google' | 'microsoft' | 'local';
@@ -615,7 +620,7 @@ export class BiscuitDB extends Dexie {
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
 
   constructor() {
-    super('biscuit_crm_db');
+    super(loadedDatabaseName());
     this.version(4).stores({
       contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
       projects: '++id, title, companyName, startDate, endDate',

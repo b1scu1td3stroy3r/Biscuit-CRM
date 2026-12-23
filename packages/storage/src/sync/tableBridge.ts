@@ -46,7 +46,7 @@ export interface BridgeMeta {
   known: Record<string, true>;
 }
 
-const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt'];
+const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt'];
 
 export function syncableData(spec: TableSpec, row: Row): Row {
   const skip = new Set([...ALWAYS_LOCAL, ...(spec.localOnly || []), ...(spec.key === 'auto' ? ['id'] : [])]);
@@ -105,8 +105,13 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
     const data = syncableData(spec, row);
     const hash = fingerprint(data);
     if (hash !== row.syncHash) {
-      engine.put(spaceId, spec.entityType, syncId, data);
-      await local.update(keyOf(row), { syncHash: hash });
+      // An edit made while a sync was running was made without seeing what that sync
+      // brought in. Say which version it was based on, so it shows as a conflict
+      // instead of silently replacing a colleague's change.
+      const now = engine.get(syncId);
+      const missed = now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
+      const saved = engine.put(spaceId, spec.entityType, syncId, data, missed ? { basedOn: row.syncVersion } : {});
+      await local.update(keyOf(row), { syncHash: hash, syncVersion: saved.version });
       recorded++;
     }
     meta.known[syncId] = true;
@@ -139,6 +144,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     const mine = bySyncId.get(r.id);
     if (r.deleted) {
       if (mine && keyOf(mine) != null) {
+        if (mine.syncHash && fingerprint(syncableData(spec, mine)) !== mine.syncHash) continue; // unrecorded local edit: next run
         await local.remove(keyOf(mine));
         applied.removed++;
       }
@@ -149,7 +155,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     const data = syncableData(spec, r.data);
     const hash = fingerprint(data);
     if (!mine) {
-      const incoming: Row = { ...data, syncId: r.id, syncHash: hash, synced: true };
+      const incoming: Row = { ...data, syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true };
       if (spec.key === 'text') {
         // A different local record already uses this ID: give the incoming one its own.
         if (incoming.id == null || usedKeys.has(incoming.id)) incoming.id = newRecordId();
@@ -162,9 +168,12 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       applied.added++;
       continue;
     }
-    if (mine.syncHash === hash) continue;
+    if (mine.syncHash === hash) {
+      if (mine.syncVersion !== r.version) await local.update(keyOf(mine), { syncVersion: r.version });
+      continue;
+    }
     if (fingerprint(syncableData(spec, mine)) !== mine.syncHash) continue; // unrecorded local edit: next run
-    const changes: Row = { ...data, syncHash: hash, synced: true };
+    const changes: Row = { ...data, syncHash: hash, syncVersion: r.version, synced: true };
     if (spec.key === 'text') delete changes.id; // the local key stays as it is
     for (const k of Object.keys(syncableData(spec, mine))) if (!(k in data) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
     await local.update(keyOf(mine), changes);

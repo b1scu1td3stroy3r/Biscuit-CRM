@@ -5,6 +5,7 @@
 // closed tab, and carry on later without sending anyone a second copy.
 
 import { db } from './db';
+import { workspaceIsCurrent } from './workspace';
 import { Campaign, MergeContext, Recipient, renderCampaignEmail, unsubscribeUrl } from './marketing';
 import { mailStatus, sendMail } from './mailer';
 import { loadRelaySettings } from './relayClient';
@@ -77,7 +78,7 @@ export async function sendCampaign(
   for (let i = 0; i < campaign.recipients.length; i++) {
     const r = campaign.recipients[i];
     if (r.status !== 'queued') continue;
-    if (shouldStop()) return pause('Paused.');
+    if (shouldStop() || !workspaceIsCurrent()) return pause('Paused.');
     if (sentToday() >= limit) return pause(`Stopped at today's sending limit for your mailbox (${limit}). Carry on tomorrow.`);
 
     // Re-check the suppression list right before each send.
