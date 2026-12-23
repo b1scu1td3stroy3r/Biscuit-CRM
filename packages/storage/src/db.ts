@@ -563,6 +563,8 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  peopleChecklists!: Table<import('./peopleOps').PeopleChecklist, string>;
+  complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
@@ -659,6 +661,11 @@ export class BiscuitDB extends Dexie {
     // Bank lines kept between visits, with a fingerprint so a statement can be imported twice safely.
     this.version(19).stores({
       bankLines: '++id, date, status, type, matchedJournalId, fingerprint'
+    });
+    // Starter/leaver checklists and expiring compliance records (peopleOps.ts).
+    this.version(20).stores({
+      peopleChecklists: 'id, employeeId, kind, status, date',
+      complianceRecords: 'id, employeeId, kind, expiresOn'
     });
   }
 }
