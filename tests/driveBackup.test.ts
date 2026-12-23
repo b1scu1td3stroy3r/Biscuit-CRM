@@ -6,7 +6,10 @@ import {
   buildSnapshot,
   fetchLatestBackup,
   getLastVerifiedBackup,
+  backupTo,
+  fetchLatestFrom,
   LAST_VERIFIED_KEY,
+  oneDriveTarget,
   parseSnapshot,
   restoreSnapshot,
 } from '../packages/storage/src/driveBackup';
@@ -166,5 +169,77 @@ describe('parseSnapshot rejects untrusted shapes', () => {
   it('rejects prototype keys anywhere in the data', () => {
     const text = JSON.stringify(base).replace('"contacts":[]', '"contacts":[{"name":"x","nested":{"__proto__":{"admin":true}}}]');
     expect(() => parseSnapshot(text)).toThrow(/forbidden key/);
+  });
+});
+
+// A minimal OneDrive app folder covering the Graph calls oneDriveTarget makes.
+function fakeOneDrive() {
+  const items = new Map<string, { name: string; body: string; createdDateTime: string; deleted: boolean }>();
+  let n = 0;
+  const fetchImpl = vi.fn(async (url: string, init: any = {}) => {
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+    const put = /\/me\/drive\/special\/approot:\/(.+):\/content/.exec(url);
+    if (put && init.method === 'PUT') {
+      const name = decodeURIComponent(put[1]);
+      if ([...items.values()].some((i) => i.name === name && !i.deleted)) return json({ error: { message: 'nameAlreadyExists' } }, 409);
+      const id = `od${++n}`;
+      items.set(id, { name, body: init.body, createdDateTime: new Date(2026, 0, 1, 0, n).toISOString(), deleted: false });
+      return json({ id, name });
+    }
+    const content = /\/me\/drive\/items\/([^/]+)\/content$/.exec(url);
+    if (content) {
+      const i = items.get(decodeURIComponent(content[1]));
+      return i && !i.deleted ? new Response(i.body) : json({}, 404);
+    }
+    if (url.includes('/me/drive/special/approot/children')) {
+      const value = [...items.entries()].filter(([, i]) => !i.deleted).map(([id, i]) => ({ id, name: i.name, createdDateTime: i.createdDateTime, file: {} }));
+      value.push({ id: 'other', name: 'notes.txt', createdDateTime: '2026-01-01T00:00:00Z', file: {} });
+      return json({ value });
+    }
+    const del = /\/me\/drive\/items\/([^/?]+)$/.exec(url);
+    if (del && init.method === 'DELETE') {
+      items.get(decodeURIComponent(del[1]))!.deleted = true;
+      return new Response(null, { status: 204 });
+    }
+    return json({ error: { message: `unhandled ${url}` } }, 500);
+  });
+  return { items, fetchImpl: fetchImpl as unknown as typeof fetch };
+}
+
+describe('OneDrive backups', () => {
+  it('backs up to the app folder with the checksum in the name, and restores into a wiped browser', async () => {
+    const { contactId, empId } = await seed();
+    const od = fakeOneDrive();
+    const target = oneDriveTarget('ms-token', od.fetchImpl);
+    const v = await backupTo(target);
+    expect(v.provider).toBe('microsoft');
+    expect(od.items.get(v.fileId)!.name).toMatch(new RegExp(`_${v.sha256}\\.json$`));
+    expect(getLastVerifiedBackup('microsoft')?.fileId).toBe(v.fileId);
+    expect(getLastVerifiedBackup('google')).toBeNull();
+
+    await Promise.all(db.tables.map((t) => t.clear()));
+    const { snapshot } = await fetchLatestFrom(target);
+    await restoreSnapshot(snapshot);
+    expect((await db.contacts.get(contactId))?.ownerId).toBe(empId);
+  });
+
+  it('ignores files in the folder that are not Biscuit backups, and bins old ones', async () => {
+    await seed();
+    const od = fakeOneDrive();
+    const target = oneDriveTarget('ms-token', od.fetchImpl);
+    for (let i = 0; i < 3; i++) await backupTo(target, { keep: 2 });
+    const live = (await target.list()).map((f) => f.name);
+    expect(live).toHaveLength(2);
+    expect(live.some((n) => n === 'notes.txt')).toBe(false);
+    expect([...od.items.values()].filter((i) => i.deleted)).toHaveLength(1);
+  });
+
+  it('refuses a OneDrive backup that was changed after it was written', async () => {
+    await seed();
+    const od = fakeOneDrive();
+    const target = oneDriveTarget('ms-token', od.fetchImpl);
+    const v = await backupTo(target);
+    od.items.get(v.fileId)!.body = od.items.get(v.fileId)!.body.replace('Acme', 'Evil');
+    await expect(fetchLatestFrom(target)).rejects.toMatchObject({ kind: 'verification_failed' });
   });
 });

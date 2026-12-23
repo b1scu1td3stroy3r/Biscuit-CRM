@@ -1,7 +1,7 @@
 // packages/storage/src/driveBackup.ts
 //
-// Verified backups of the whole local workspace to the customer's own Google
-// Drive.
+// Verified backups of the whole local workspace to the customer's own cloud:
+// Google Drive or Microsoft OneDrive (Biscuit's app folder).
 //
 // This is a stopgap until the provider-neutral sync described in
 // docs/architecture.md exists. It does not sync anything between devices; it
@@ -20,10 +20,13 @@ export const BACKUP_FORMAT = 'biscuit-backup';
 export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_FILE_PREFIX = 'biscuit_backup_';
 export const DEFAULT_BACKUPS_KEPT = 5;
+export type BackupProvider = 'google' | 'microsoft';
 export const LAST_VERIFIED_KEY = 'biscuit_last_verified_backup';
+const lastVerifiedKey = (p: BackupProvider) => (p === 'google' ? LAST_VERIFIED_KEY : `${LAST_VERIFIED_KEY}_microsoft`);
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const GRAPH = 'https://graph.microsoft.com/v1.0';
 const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 const MAX_DEPTH = 32;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -65,6 +68,7 @@ export interface BackupSnapshot {
 }
 
 export interface VerifiedBackup {
+  provider?: BackupProvider;
   fileId: string;
   fileName: string;
   sha256: string;
@@ -238,30 +242,122 @@ async function driveJson(res: Response, what: string) {
   return res.json();
 }
 
-async function downloadText(token: string, fileId: string, f: FetchLike): Promise<string> {
-  const res = await f(`${DRIVE}/files/${encodeURIComponent(fileId)}?alt=media`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new BackupError('drive_error', `Reading the backup back from Drive failed (${res.status}).`);
-  return res.text();
+/** One cloud destination for backups. Each provider stores the checksum its own way. */
+export interface BackupTarget {
+  provider: BackupProvider;
+  label: string;
+  upload(fileName: string, body: string, sha256: string): Promise<{ id: string }>;
+  download(id: string): Promise<string>;
+  /** Backups this app wrote, newest first. */
+  list(): Promise<DriveBackupFile[]>;
+  /** Move to the provider's bin rather than deleting outright. */
+  bin(id: string): Promise<void>;
 }
 
-/** Backups this app has written to the folder, newest first. */
+/** Google Drive: the checksum is stored in the file's appProperties. */
+export function googleDriveTarget(token: string, folderId: string, f: FetchLike = fetch): BackupTarget {
+  const auth = { Authorization: `Bearer ${token}` };
+  return {
+    provider: 'google',
+    label: 'Google Drive',
+    async upload(fileName, body, sha256) {
+      const boundary = `biscuit-${sha256.slice(0, 16)}`;
+      const metadata = JSON.stringify({
+        name: fileName,
+        parents: [folderId],
+        mimeType: 'application/json',
+        appProperties: { biscuitBackup: '1', sha256, formatVersion: String(BACKUP_FORMAT_VERSION) },
+      });
+      const multipart =
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+      return driveJson(
+        await f(`${DRIVE_UPLOAD}/files?uploadType=multipart&fields=id`, {
+          method: 'POST',
+          headers: { ...auth, 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body: multipart,
+        }),
+        'Uploading the backup'
+      );
+    },
+    async download(id) {
+      const res = await f(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`, { headers: auth });
+      if (!res.ok) throw new BackupError('drive_error', `Reading the backup back from Drive failed (${res.status}).`);
+      return res.text();
+    },
+    async list() {
+      const q = `'${folderId.replace(/'/g, "\\'")}' in parents and trashed = false and appProperties has { key='biscuitBackup' and value='1' }`;
+      const url = `${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=createdTime desc&fields=files(id,name,createdTime,appProperties)&pageSize=100`;
+      const data = await driveJson(await f(url, { headers: auth }), 'Listing backups');
+      return (data.files || []).map((x: any) => ({ id: x.id, name: x.name, createdTime: x.createdTime, sha256: x.appProperties?.sha256 }));
+    },
+    async bin(id) {
+      await f(`${DRIVE}/files/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true }),
+      });
+    },
+  };
+}
+
+const ONEDRIVE_NAME = /^biscuit_backup_.+_([0-9a-f]{64})\.json$/;
+
+/**
+ * Microsoft OneDrive, in Biscuit's app folder (Apps/<app name>), the only place
+ * the Files.ReadWrite.AppFolder permission reaches. OneDrive has no custom file
+ * properties, so the checksum is part of the file name.
+ */
+export function oneDriveTarget(token: string, f: FetchLike = fetch): BackupTarget {
+  const auth = { Authorization: `Bearer ${token}` };
+  return {
+    provider: 'microsoft',
+    label: 'OneDrive',
+    async upload(fileName, body, sha256) {
+      const name = fileName.replace(/\.json$/, `_${sha256}.json`);
+      // Simple upload handles up to 250 MB; backups are capped at 200 MB.
+      return driveJson(
+        await f(`${GRAPH}/me/drive/special/approot:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=fail`, {
+          method: 'PUT',
+          headers: { ...auth, 'Content-Type': 'application/json' },
+          body,
+        }),
+        'Uploading the backup to OneDrive'
+      );
+    },
+    async download(id) {
+      const res = await f(`${GRAPH}/me/drive/items/${encodeURIComponent(id)}/content`, { headers: auth });
+      if (!res.ok) throw new BackupError('drive_error', `Reading the backup back from OneDrive failed (${res.status}).`);
+      return res.text();
+    },
+    async list() {
+      const files: DriveBackupFile[] = [];
+      let url: string | undefined = `${GRAPH}/me/drive/special/approot/children?$select=id,name,createdDateTime,file&$top=200`;
+      while (url) {
+        const data: any = await driveJson(await f(url, { headers: auth }), 'Listing OneDrive backups');
+        for (const x of data.value || []) {
+          const m = ONEDRIVE_NAME.exec(x.name || '');
+          if (m && x.file) files.push({ id: x.id, name: x.name, createdTime: x.createdDateTime, sha256: m[1] });
+        }
+        url = data['@odata.nextLink'];
+      }
+      return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
+    },
+    async bin(id) {
+      // Deleted OneDrive items go to the recycle bin.
+      await f(`${GRAPH}/me/drive/items/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth });
+    },
+  };
+}
+
+/** Backups this app has written to the Google Drive folder, newest first. */
 export async function listDriveBackups(token: string, folderId: string, f: FetchLike = fetch): Promise<DriveBackupFile[]> {
-  const q = `'${folderId.replace(/'/g, "\\'")}' in parents and trashed = false and appProperties has { key='biscuitBackup' and value='1' }`;
-  const url = `${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=createdTime desc&fields=files(id,name,createdTime,appProperties)&pageSize=100`;
-  const data = await driveJson(await f(url, { headers: { Authorization: `Bearer ${token}` } }), 'Listing backups');
-  return (data.files || []).map((x: any) => ({
-    id: x.id,
-    name: x.name,
-    createdTime: x.createdTime,
-    sha256: x.appProperties?.sha256,
-  }));
+  return googleDriveTarget(token, folderId, f).list();
 }
 
-export function getLastVerifiedBackup(): VerifiedBackup | null {
+export function getLastVerifiedBackup(provider: BackupProvider = 'google'): VerifiedBackup | null {
   try {
-    const raw = globalThis.localStorage?.getItem(LAST_VERIFIED_KEY);
+    const raw = globalThis.localStorage?.getItem(lastVerifiedKey(provider));
     return raw ? (JSON.parse(raw) as VerifiedBackup) : null;
   } catch {
     return null;
@@ -269,106 +365,91 @@ export function getLastVerifiedBackup(): VerifiedBackup | null {
 }
 
 /**
- * Write a full snapshot to Drive, read it back, and only then record it as the
- * last verified backup. Older backups beyond `keep` are moved to Drive's bin
- * (not deleted), and only after the new one has been verified.
+ * Write a full snapshot, read it back, and only then record it as the last
+ * verified backup. Older backups beyond `keep` go to the provider's bin, and
+ * only after the new one has been verified.
  */
-export async function backupToDrive(
-  token: string,
-  folderId: string,
-  opts: { keep?: number; fetchImpl?: FetchLike; snapshot?: BackupSnapshot } = {}
+export async function backupTo(
+  target: BackupTarget,
+  opts: { keep?: number; snapshot?: BackupSnapshot } = {}
 ): Promise<VerifiedBackup> {
-  const f = opts.fetchImpl ?? fetch;
   const keep = Math.max(1, opts.keep ?? DEFAULT_BACKUPS_KEPT);
   const snapshot = opts.snapshot ?? (await buildSnapshot());
   const body = JSON.stringify(snapshot);
   const sha256 = await sha256Hex(body);
   const fileName = `${BACKUP_FILE_PREFIX}${snapshot.createdAt.replace(/[:.]/g, '-')}.json`;
 
-  const boundary = `biscuit-${sha256.slice(0, 16)}`;
-  const metadata = JSON.stringify({
-    name: fileName,
-    parents: [folderId],
-    mimeType: 'application/json',
-    appProperties: { biscuitBackup: '1', sha256, formatVersion: String(BACKUP_FORMAT_VERSION) },
-  });
-  const multipart =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-    `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
-
-  const created = await driveJson(
-    await f(`${DRIVE_UPLOAD}/files?uploadType=multipart&fields=id`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body: multipart,
-    }),
-    'Uploading the backup'
-  );
-
-  const readBack = await downloadText(token, created.id, f);
+  const created = await target.upload(fileName, body, sha256);
+  const readBack = await target.download(created.id);
   if ((await sha256Hex(readBack)) !== sha256) {
-    throw new BackupError('verification_failed', 'The backup read back from Drive did not match what was written. It has not been counted as a backup.');
+    throw new BackupError('verification_failed', `The backup read back from ${target.label} did not match what was written. It has not been counted as a backup.`);
   }
 
   const verified: VerifiedBackup = {
+    provider: target.provider,
     fileId: created.id,
     fileName,
     sha256,
     bytes: new TextEncoder().encode(body).length,
     verifiedAt: new Date().toISOString(),
   };
-  globalThis.localStorage?.setItem(LAST_VERIFIED_KEY, JSON.stringify(verified));
+  globalThis.localStorage?.setItem(lastVerifiedKey(target.provider), JSON.stringify(verified));
 
-  // Prune only after verification, and only files this app created.
   try {
-    const existing = await listDriveBackups(token, folderId, f);
-    for (const old of existing.filter((x) => x.id !== created.id).slice(keep - 1)) {
-      await f(`${DRIVE}/files/${encodeURIComponent(old.id)}`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trashed: true }),
-      });
-    }
+    const existing = await target.list();
+    for (const old of existing.filter((x) => x.id !== created.id).slice(keep - 1)) await target.bin(old.id);
   } catch (err) {
     console.warn('Old backups could not be tidied up:', err);
   }
-
   return verified;
 }
 
-/** Download the newest backup, check it against its recorded hash, and validate it. */
-export async function fetchLatestBackup(
+/** Google Drive backup (kept for existing callers). */
+export function backupToDrive(
   token: string,
   folderId: string,
-  f: FetchLike = fetch
-): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
-  const [latest] = await listDriveBackups(token, folderId, f);
-  if (!latest) throw new BackupError('not_found', 'No Biscuit backups were found in your Drive folder.');
-  const text = await downloadText(token, latest.id, f);
+  opts: { keep?: number; fetchImpl?: FetchLike; snapshot?: BackupSnapshot } = {}
+): Promise<VerifiedBackup> {
+  return backupTo(googleDriveTarget(token, folderId, opts.fetchImpl), opts);
+}
+
+/** Download the newest backup, check it against its recorded checksum, and validate it. */
+export async function fetchLatestFrom(target: BackupTarget): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
+  const [latest] = await target.list();
+  if (!latest) throw new BackupError('not_found', `No Biscuit backups were found in ${target.label}.`);
+  const text = await target.download(latest.id);
   if (!latest.sha256 || (await sha256Hex(text)) !== latest.sha256) {
     throw new BackupError('verification_failed', 'The newest backup does not match its recorded checksum, so it will not be restored.');
   }
   return { file: latest, snapshot: parseSnapshot(text) };
 }
 
+export function fetchLatestBackup(token: string, folderId: string, f: FetchLike = fetch) {
+  return fetchLatestFrom(googleDriveTarget(token, folderId, f));
+}
+
 const AUTO_BACKUP_INTERVAL_MS = 10 * 60 * 1000;
 const AUTO_BACKUP_RETRY_MS = 2 * 60 * 1000;
-let lastAutoAttempt = 0;
+const lastAutoAttempt: Record<BackupProvider, number> = { google: 0, microsoft: 0 };
 
 /**
- * Back up at most every ten minutes, and wait two minutes after a failed
- * attempt so a broken connection does not trigger an upload on every sync.
- * Never throws; returns null when skipped or failed.
+ * Back up at most every ten minutes per provider, and wait two minutes after a
+ * failed attempt so a broken connection does not trigger an upload on every
+ * sync. Never throws; returns null when skipped or failed.
  */
-export async function maybeAutoBackup(token: string, folderId: string): Promise<VerifiedBackup | null> {
-  const last = getLastVerifiedBackup();
+export async function maybeAutoBackupTo(target: BackupTarget): Promise<VerifiedBackup | null> {
+  const last = getLastVerifiedBackup(target.provider);
   if (last && Date.now() - Date.parse(last.verifiedAt) < AUTO_BACKUP_INTERVAL_MS) return null;
-  if (Date.now() - lastAutoAttempt < AUTO_BACKUP_RETRY_MS) return null;
-  lastAutoAttempt = Date.now();
+  if (Date.now() - lastAutoAttempt[target.provider] < AUTO_BACKUP_RETRY_MS) return null;
+  lastAutoAttempt[target.provider] = Date.now();
   try {
-    return await backupToDrive(token, folderId);
+    return await backupTo(target);
   } catch (err) {
-    console.warn('Automatic Drive backup failed:', err);
+    console.warn(`Automatic ${target.label} backup failed:`, err);
     return null;
   }
+}
+
+export function maybeAutoBackup(token: string, folderId: string): Promise<VerifiedBackup | null> {
+  return maybeAutoBackupTo(googleDriveTarget(token, folderId));
 }

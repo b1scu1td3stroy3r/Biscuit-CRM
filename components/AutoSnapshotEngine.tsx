@@ -4,12 +4,20 @@ import React, { useEffect, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
 import {
-  backupToDrive,
-  fetchLatestBackup,
+  backupTo,
+  BackupProvider,
+  BackupTarget,
+  fetchLatestFrom,
   getLastVerifiedBackup,
+  googleDriveTarget,
+  maybeAutoBackupTo,
+  oneDriveTarget,
   restoreSnapshot,
   VerifiedBackup,
 } from '../packages/storage/src/driveBackup';
+import { connectMicrosoft, disconnectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
+
+const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
 
 /** The signed-in Google session, if it is still valid. */
 function getDriveSession(): { token: string; folderId: string } | null {
@@ -25,29 +33,64 @@ export default function AutoSnapshotEngine() {
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [cloudTab, setCloudTab] = useState(false);
-  const [lastVerified, setLastVerified] = useState<VerifiedBackup | null>(null);
-  const [driveBusy, setDriveBusy] = useState<'backup' | 'restore' | null>(null);
+  const [lastVerified, setLastVerified] = useState<Record<BackupProvider, VerifiedBackup | null>>({ google: null, microsoft: null });
+  const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
+  const [msConnected, setMsConnected] = useState(false);
+
+  const refreshVerified = () =>
+    setLastVerified({ google: getLastVerifiedBackup('google'), microsoft: getLastVerifiedBackup('microsoft') });
 
   useEffect(() => {
-    setLastVerified(getLastVerifiedBackup());
-    const onVerified = () => setLastVerified(getLastVerifiedBackup());
-    window.addEventListener('biscuit:backup-verified', onVerified);
-    return () => window.removeEventListener('biscuit:backup-verified', onVerified);
+    refreshVerified();
+    window.addEventListener('biscuit:backup-verified', refreshVerified);
+
+    // Microsoft: check the session only if this browser has connected before,
+    // then back up automatically every ten minutes while connected.
+    let timer: ReturnType<typeof setInterval> | undefined;
+    if (localStorage.getItem(MS_CONNECTED_FLAG) === '1') {
+      ensureMicrosoftSession().then((s) => {
+        setMsConnected(!!s);
+        if (!s) {
+          localStorage.removeItem(MS_CONNECTED_FLAG);
+          return;
+        }
+        const tick = async () => {
+          const live = await ensureMicrosoftSession();
+          if (!live) return setMsConnected(false);
+          if (await maybeAutoBackupTo(oneDriveTarget(live.accessToken))) refreshVerified();
+        };
+        tick();
+        timer = setInterval(tick, 10 * 60 * 1000);
+      });
+    }
+    return () => {
+      window.removeEventListener('biscuit:backup-verified', refreshVerified);
+      if (timer) clearInterval(timer);
+    };
   }, []);
 
-  const handleDriveBackup = async () => {
-    const session = getDriveSession();
-    if (!session) {
-      setDriveMessage('Sign in with Google first (use Sync), then try again.');
-      return;
+  const getTarget = async (provider: BackupProvider): Promise<BackupTarget | null> => {
+    if (provider === 'google') {
+      const g = getDriveSession();
+      return g ? googleDriveTarget(g.token, g.folderId) : null;
     }
-    setDriveBusy('backup');
+    const m = await ensureMicrosoftSession();
+    return m ? oneDriveTarget(m.accessToken) : null;
+  };
+
+  const signInHint = (provider: BackupProvider) =>
+    provider === 'google' ? 'Sign in with Google first (use Sync), then try again.' : 'Connect Microsoft 365 first, then try again.';
+
+  const handleDriveBackup = async (provider: BackupProvider) => {
+    setDriveBusy(`backup-${provider}`);
     setDriveMessage(null);
     try {
-      const verified = await backupToDrive(session.token, session.folderId);
-      setLastVerified(verified);
-      setDriveMessage(`Backed up and verified: ${verified.fileName}`);
+      const target = await getTarget(provider);
+      if (!target) return setDriveMessage(signInHint(provider));
+      const verified = await backupTo(target);
+      refreshVerified();
+      setDriveMessage(`Backed up to ${target.label} and verified: ${verified.fileName}`);
     } catch (err: any) {
       setDriveMessage(err?.message || 'Backup failed.');
     } finally {
@@ -55,19 +98,16 @@ export default function AutoSnapshotEngine() {
     }
   };
 
-  const handleDriveRestore = async () => {
-    const session = getDriveSession();
-    if (!session) {
-      setDriveMessage('Sign in with Google first (use Sync), then try again.');
-      return;
-    }
-    setDriveBusy('restore');
+  const handleDriveRestore = async (provider: BackupProvider) => {
+    setDriveBusy(`restore-${provider}`);
     setDriveMessage(null);
     try {
-      const { file, snapshot } = await fetchLatestBackup(session.token, session.folderId);
+      const target = await getTarget(provider);
+      if (!target) return setDriveMessage(signInHint(provider));
+      const { file, snapshot } = await fetchLatestFrom(target);
       const when = new Date(file.createdTime).toLocaleString();
       const ok = window.confirm(
-        `Restore the backup from ${when}?\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
+        `Restore the ${target.label} backup from ${when}?\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
       );
       if (!ok) return;
       await triggerDatabaseExport();
@@ -79,6 +119,12 @@ export default function AutoSnapshotEngine() {
     } finally {
       setDriveBusy(null);
     }
+  };
+
+  const handleDisconnectMicrosoft = async () => {
+    await disconnectMicrosoft();
+    localStorage.removeItem(MS_CONNECTED_FLAG);
+    setMsConnected(false);
   };
 
   // BYO S3 / R2 Configuration
@@ -242,39 +288,65 @@ export default function AutoSnapshotEngine() {
                 </div>
 
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive, or export a file, so you can recover them.
+                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive or OneDrive, or export a file, so you can recover them.
                 </p>
 
-                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2 text-xs">
-                  <div className="flex justify-between font-mono text-slate-300">
-                    <span>Last verified Drive backup:</span>
-                    <span className={lastVerified ? 'text-emerald-400' : 'text-amber-400'}>
-                      {lastVerified ? new Date(lastVerified.verifiedAt).toLocaleString() : 'Never'}
-                    </span>
-                  </div>
+                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3 text-xs">
+                  {(['google', 'microsoft'] as BackupProvider[]).map((provider) => {
+                    const label = provider === 'google' ? 'Google Drive' : 'OneDrive';
+                    const last = lastVerified[provider];
+                    const needsConnect = provider === 'microsoft' && !msConnected;
+                    return (
+                      <div key={provider} className="space-y-1.5">
+                        <div className="flex justify-between font-mono text-slate-300">
+                          <span>Last verified {label} backup:</span>
+                          <span className={last ? 'text-emerald-400' : 'text-amber-400'}>
+                            {last ? new Date(last.verifiedAt).toLocaleString() : 'Never'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          {needsConnect ? (
+                            <button
+                              type="button"
+                              onClick={connectMicrosoft}
+                              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold"
+                            >
+                              Connect Microsoft 365
+                            </button>
+                          ) : (
+                            <>
+                              {provider === 'microsoft' && (
+                                <button type="button" onClick={handleDisconnectMicrosoft} className="px-2 py-1.5 text-slate-500 hover:text-slate-300">
+                                  Disconnect
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={driveBusy !== null}
+                                onClick={() => handleDriveRestore(provider)}
+                                className="px-3 py-1.5 text-slate-300 hover:text-white border border-slate-700 rounded-xl font-semibold disabled:opacity-50"
+                              >
+                                {driveBusy === `restore-${provider}` ? 'Restoring...' : 'Restore latest'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={driveBusy !== null}
+                                onClick={() => handleDriveBackup(provider)}
+                                className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold disabled:opacity-50"
+                              >
+                                <RefreshCw className={`w-3.5 h-3.5 ${driveBusy === `backup-${provider}` ? 'animate-spin' : ''}`} />
+                                {driveBusy === `backup-${provider}` ? 'Backing up...' : 'Back up now'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                   <p className="text-[11px] text-slate-500">
-                    A backup only counts once it has been read back from Drive and checked. Backups run automatically after a sync, at most every ten minutes, and the newest five are kept.
+                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five. OneDrive backups go in Biscuit's own app folder.
                   </p>
                   {driveMessage && <p className="text-[11px] text-slate-300">{driveMessage}</p>}
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      disabled={driveBusy !== null}
-                      onClick={handleDriveRestore}
-                      className="px-3 py-1.5 text-slate-300 hover:text-white border border-slate-700 rounded-xl font-semibold disabled:opacity-50"
-                    >
-                      {driveBusy === 'restore' ? 'Restoring...' : 'Restore latest'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={driveBusy !== null}
-                      onClick={handleDriveBackup}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${driveBusy === 'backup' ? 'animate-spin' : ''}`} />
-                      {driveBusy === 'backup' ? 'Backing up...' : 'Back up to Drive now'}
-                    </button>
-                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
@@ -291,7 +363,7 @@ export default function AutoSnapshotEngine() {
             ) : (
               <form onSubmit={saveCloudConfig} className="space-y-3">
                 <p className="text-xs text-slate-400">
-                  Preview: saving a bucket here does not upload anything yet. Use the Google Drive backup on the other tab.
+                  Preview: saving a bucket here does not upload anything yet. Use the Google Drive or OneDrive backup on the other tab.
                 </p>
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-0.5">S3-Compatible Endpoint URL</label>
