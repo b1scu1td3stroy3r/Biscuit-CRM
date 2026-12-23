@@ -1,0 +1,37 @@
+// packages/storage/src/leaveSettings.ts
+// Leave settings and the bank holiday list, kept in the local database so
+// day counts still work offline once they've been fetched.
+
+import { db } from './db';
+import { DEFAULT_LEAVE_SETTINGS, LeaveSettings, parseBankHolidays } from './leave';
+
+const KEY = 'biscuit_leave_settings';
+const BH_KEY = 'biscuit_bank_holidays';
+
+export async function loadLeaveSettings(): Promise<LeaveSettings> {
+  const v: any = (await db.settings.get(KEY).catch(() => null))?.value;
+  return { ...DEFAULT_LEAVE_SETTINGS, ...(v || {}) };
+}
+
+export async function saveLeaveSettings(s: LeaveSettings) {
+  await db.settings.put({ key: KEY, value: s, updatedAt: new Date().toISOString() } as any);
+}
+
+/** Bank holidays for the region: fresh from gov.uk when online (at most daily), otherwise the saved copy. */
+export async function loadBankHolidays(region: LeaveSettings['region']): Promise<{ dates: Set<string>; fetchedAt?: string; error?: string }> {
+  const saved: any = (await db.settings.get(BH_KEY).catch(() => null))?.value;
+  const fresh = saved?.fetchedAt && Date.now() - Date.parse(saved.fetchedAt) < 86_400_000;
+  if (!fresh && typeof navigator !== 'undefined' && navigator.onLine) {
+    try {
+      const res = await fetch('/api/bank-holidays');
+      if (res.ok) {
+        const json = await res.json();
+        const value = { fetchedAt: new Date().toISOString(), json };
+        await db.settings.put({ key: BH_KEY, value, updatedAt: value.fetchedAt } as any);
+        return { dates: new Set(parseBankHolidays(json, region)), fetchedAt: value.fetchedAt };
+      }
+    } catch {}
+  }
+  if (saved?.json) return { dates: new Set(parseBankHolidays(saved.json, region)), fetchedAt: saved.fetchedAt };
+  return { dates: new Set(), error: 'Bank holidays not loaded yet: day counts include them until Biscuit is online.' };
+}

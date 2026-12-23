@@ -111,28 +111,28 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Briefcase, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'templates']
+    allowedTabs: ['kanban', 'telephony', 'templates', 'hub']
   },
   Operations: {
     label: 'Operations & Dispatch',
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'table', 'gantt']
+    allowedTabs: ['operations', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'table', 'gantt']
+    allowedTabs: ['procurement', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
     icon: Headphones,
     color: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'customer-services', 'table']
+    allowedTabs: ['kanban', 'telephony', 'customer-services', 'table', 'hub']
   },
   HR: { 
     label: 'People & HR', 
@@ -146,7 +146,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Megaphone, 
     color: 'text-purple-400 bg-purple-500/10 border-purple-500/20', 
     defaultTab: 'mailchimp',
-    allowedTabs: ['mailchimp', 'telephony', 'templates']
+    allowedTabs: ['mailchimp', 'telephony', 'templates', 'hub']
   },
   IT: { 
     label: 'IT & Infrastructure', 
@@ -160,7 +160,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: PoundSterling, 
     color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20', 
     defaultTab: 'finance',
-    allowedTabs: ['finance', 'table']
+    allowedTabs: ['finance', 'table', 'hub']
   },
 };
 
@@ -1842,6 +1842,7 @@ export default function Dashboard() {
           onRepNameChange={handleUpdateSenderName}
           onAdvanceContactStage={advanceStage}
           onAuthenticateGoogle={authenticateToken}
+          canManageLeave={isMD || department === 'HR'}
         />
       )}
 
