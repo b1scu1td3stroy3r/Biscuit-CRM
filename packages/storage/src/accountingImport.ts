@@ -7,6 +7,7 @@
 //   balances (a trial balance, or an account list with balances).
 // Pure functions: parsing, detection and mapping. Saving lives in the screen.
 
+import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
 import { ACCOUNTS, type VatCode } from './vat';
 import { normaliseSku, skuFromName } from './stock';
@@ -17,6 +18,10 @@ export type ImportSource = 'xero' | 'quickbooks' | 'spreadsheet';
 /** CSV with quotes, commas and line breaks inside quotes, and a byte-order mark. */
 export function parseCsv(text: string): string[][] {
   const s = String(text || '').replace(/^\uFEFF/, '');
+  // Some banks and European Excel use semicolons or tabs between columns.
+  const start = s.slice(0, 2000).replace(/"[^"]*"/g, '');
+  const count = (d: string) => start.split(d).length;
+  const comma = [',', ';', '\t'].reduce((best, d) => (count(d) > count(best) ? d : best));
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -28,7 +33,7 @@ export function parseCsv(text: string): string[][] {
       else if (c === '"') q = false;
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === comma) { row.push(cell); cell = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++;
       row.push(cell); cell = '';
@@ -122,8 +127,8 @@ export function isoDate(s: string, preferUS = false): string {
     if (month > 12 || day > 31) return '';
     return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
-  const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  // "23 Jun 2026" and the like. Never through new Date(): in British Summer Time that comes out a day early.
+  return toIsoDate(t);
 }
 
 /** Xero/QuickBooks tax names → Biscuit VAT codes. */

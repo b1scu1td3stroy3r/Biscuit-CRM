@@ -256,9 +256,9 @@ export default function FinanceDesk({
   const [isNewGiftAidModalOpen, setIsNewGiftAidModalOpen] = useState(false);
   const [newDonation, setNewDonation] = useState({
     donorName: '',
-    donorAddress: '14 Orchard Way, Oxford',
-    donorPostcode: 'OX2 6NN',
-    donationAmount: 200,
+    donorAddress: '',
+    donorPostcode: '',
+    donationAmount: 0,
     donationDate: new Date().toISOString().slice(0, 10),
     declarationConfirmed: true
   });

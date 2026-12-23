@@ -2,7 +2,7 @@
 // servers that mimic Drive and Graph, including their sharing rules. This proves
 // the adapters' logic; it is not a substitute for testing on live accounts.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
@@ -239,3 +239,22 @@ for (const p of providers) {
     });
   });
 }
+
+describe('in a browser', () => {
+  // window.fetch refuses to be called as a method of anything but window.
+  it.each(['google', 'microsoft'])('the %s store calls fetch the way browsers allow', async (provider) => {
+    const calls: unknown[] = [];
+    vi.stubGlobal('fetch', function (this: unknown, url: string) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      calls.push(url);
+      return Promise.resolve(json({ files: [], value: [] }));
+    });
+    try {
+      const store = provider === 'google' ? new GoogleDriveStore(async () => 't') : new SharePointStore('site', async () => 't');
+      await store.listSpaces();
+      expect(calls.length).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
