@@ -3,6 +3,7 @@
 import { parseBankCSV, ParsedTransaction } from '../packages/storage/src/bankParser';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
+import { computeVatReturn, postingsForBankLine, VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -387,6 +388,10 @@ const statutoryMetrics = useMemo(() => {
   const [bankFileLoading, setBankFileLoading] = useState(false);
   const [parsedTransactions, setParsedTransactions] = useState<ParsedTransaction[]>([]);
   const [reconciledCount, setReconciledCount] = useState(0);
+  // VAT code picked for each unreconciled bank line, keyed by its contents.
+  const [lineVatCodes, setLineVatCodes] = useState<Record<string, VatCode>>({});
+  const lineKey = (tx: ParsedTransaction) => `${tx.date}|${tx.description}|${tx.amount}|${tx.type}`;
+  const vatCodeFor = (tx: ParsedTransaction): VatCode => lineVatCodes[lineKey(tx)] ?? 'standard';
 
   const handleBankFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -416,16 +421,10 @@ const statutoryMetrics = useMemo(() => {
         type: tx.type,
         status: 'RECONCILED'
       });
-      await db.journalEntries.add({
-        entryDate: tx.date,
-        reference: `RECON-${Date.now().toString().slice(-6)}`,
-        memo: tx.description,
-        debitAccount: tx.type === 'CREDIT' ? '1200 Bank Current Account' : '5000 Cost of Sales / Expense',
-        creditAccount: tx.type === 'CREDIT' ? '4000 Sales Revenue' : '1200 Bank Current Account',
-        amount: tx.amount,
-        reconciled: true,
-        createdAt: new Date().toISOString()
-      });
+      // Split net and VAT using the code chosen for this line (standard 20% by default).
+      const entries = postingsForBankLine(tx, vatCodeFor(tx), `RECON-${Date.now().toString().slice(-6)}`);
+      await db.journalEntries.bulkAdd(entries);
+      setLiveLedger(prev => [...prev, ...entries]);
       setReconciledCount(prev => prev + 1);
       setParsedTransactions(prev => prev.filter((_, i) => i !== idx));
     } catch (err) {
@@ -1987,6 +1986,14 @@ const statutoryMetrics = useMemo(() => {
                       <span className={`font-mono font-bold ${tx.type === 'CREDIT' ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {tx.type === 'CREDIT' ? '+' : '-'}£{tx.amount.toFixed(2)}
                       </span>
+                      <select
+                        value={vatCodeFor(tx)}
+                        onChange={(e) => setLineVatCodes(prev => ({ ...prev, [lineKey(tx)]: e.target.value as VatCode }))}
+                        aria-label="VAT treatment"
+                        className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none"
+                      >
+                        {VAT_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+                      </select>
                       <button
                         onClick={() => handleReconcileLine(tx, idx)}
                         className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-[11px] font-semibold transition flex items-center gap-1"
@@ -2085,30 +2092,12 @@ const statutoryMetrics = useMemo(() => {
 
       {/* VIEW 6: TAX, VAT & HMRC COMPLIANCE SUITE */}
       {activeTab === 'tax_hmrc' && (() => {
-        // Compute 9-Box MTD VAT Return
-        const outputSales = contacts.filter(c => c.invoiceStatus === 'Paid');
-        const box6_netSales = outputSales.reduce((s, c) => s + (Number(c.dealValue) || 0), 0);
-        const box1_vatDue = box6_netSales * 0.2;
-        const box2_acquisitions = 0;
-        const box3_totalVatDue = box1_vatDue + box2_acquisitions;
-
-        // Reclaimable input VAT from purchases (shipping fees, supplier bills)
-        const relevantPurchases = transactions.filter(t => t.type === 'outgoing' && t.category !== 'Payroll');
-        const box7_netPurchases = relevantPurchases.reduce((s, t) => s + t.netAmount, 0) + (metrics.shippingCosts * 0.8);
-        const box4_vatReclaimed = (relevantPurchases.reduce((s, t) => s + t.vatAmount, 0)) + (metrics.shippingCosts * 0.2);
-        const box5_netVatPayable = box3_totalVatDue - box4_vatReclaimed;
-
-        const boxValues = {
-          box1: box1_vatDue,
-          box2: box2_acquisitions,
-          box3: box3_totalVatDue,
-          box4: box4_vatReclaimed,
-          box5: box5_netVatPayable,
-          box6: box6_netSales,
-          box7: box7_netPurchases,
-          box8: 0,
-          box9: 0
-        };
+        // 9-box return from the ledger for the chosen quarter (cash basis: reconciled bank lines).
+        const vatYear = new Date().getFullYear();
+        const quarterDates = { Q1: ['01-01', '03-31'], Q2: ['04-01', '06-30'], Q3: ['07-01', '09-30'], Q4: ['10-01', '12-31'] }[taxQuarter];
+        const vatReturn = computeVatReturn(liveLedger, { from: `${vatYear}-${quarterDates[0]}`, to: `${vatYear}-${quarterDates[1]}` });
+        const box5_netVatPayable = vatReturn.payable ? vatReturn.box5 : -vatReturn.box5;
+        const boxValues = vatReturn;
 
         // PAYE & NIC Calculations
         const payrollTransactions = transactions.filter(t => t.category === 'Payroll');
@@ -2196,6 +2185,15 @@ const statutoryMetrics = useMemo(() => {
                   </select>
                 </div>
               </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+              <p>
+                VAT for {taxQuarter} {vatYear}, worked out from reconciled bank lines in the ledger (cash basis), using the VAT code chosen for each line. Invoice-basis VAT is not supported yet. Check the figures with your accountant before filing.
+              </p>
+              {vatReturn.warnings.map((w) => (
+                <p key={w} className="text-amber-400">{w}</p>
+              ))}
             </div>
 
             {/* Statutory Overview KPI Cards */}
