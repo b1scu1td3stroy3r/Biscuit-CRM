@@ -6,6 +6,7 @@
 // a screen's copy may be out of date, and writing it back would undo whatever
 // happened in between (such as a payment recorded while an email was sending).
 
+import { randomRef } from './refs';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -49,10 +50,8 @@ export function invoiceSeries(prefix: string): string {
   if (!loadTeamSyncSettings()?.enabled) return prefix;
   let code = globalThis.localStorage?.getItem(SERIES_KEY) || '';
   if (!/^[A-Z][A-Z0-9]{2}$/.test(code)) {
-    // 16 letters then 32 characters, so whole bits pick each one evenly. No I or O, which look like 1 and 0.
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const [a, b, c] = globalThis.crypto.getRandomValues(new Uint8Array(3));
-    code = chars[a & 15] + chars[b & 31] + chars[c & 31];
+    // Starts with a letter, so the code can't be mistaken for part of the number.
+    do code = randomRef('', 3); while (!/^[A-Z]/.test(code));
     globalThis.localStorage?.setItem(SERIES_KEY, code);
   }
   return `${prefix}-${code}`;
