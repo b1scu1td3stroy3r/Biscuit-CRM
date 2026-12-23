@@ -12,22 +12,21 @@ self.onmessage = function (e) {
     const entries = payload.entries || [];
     let debitSum = 0;
     let creditSum = 0;
-    const accountBalances = {};
+    const balances = new Map();
 
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i];
-      const debit = Number(entry.debit || 0);
-      const credit = Number(entry.credit || 0);
-      debitSum += debit;
-      creditSum += credit;
-
+    // Each entry is one amount, moved from its credit account to its debit account.
+    for (const entry of entries) {
+      const amount = Number(entry.amount) || 0;
       if (entry.debitAccount) {
-        accountBalances[entry.debitAccount] = (accountBalances[entry.debitAccount] || 0) + debit;
+        debitSum += amount;
+        balances.set(entry.debitAccount, (balances.get(entry.debitAccount) || 0) + amount);
       }
       if (entry.creditAccount) {
-        accountBalances[entry.creditAccount] = (accountBalances[entry.creditAccount] || 0) - credit;
+        creditSum += amount;
+        balances.set(entry.creditAccount, (balances.get(entry.creditAccount) || 0) - amount);
       }
     }
+    const accountBalances = Object.fromEntries(balances);
 
     const durationMs = (performance.now() - startTime).toFixed(2);
     self.postMessage({

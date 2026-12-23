@@ -3,6 +3,8 @@
  * Parses OFX and standard UK/International Bank CSV exports directly in-memory.
  */
 
+import { toIsoDate } from './dates';
+
 export interface ParsedTransaction {
   date: string;
   description: string;
@@ -59,7 +61,8 @@ export function parseBankCSV(csvText: string): ParsedTransaction[] {
 
     if (amount > 0) {
       results.push({
-        date: dateVal,
+        // Stored as YYYY-MM-DD so VAT periods can be compared; left as it was if it can't be read.
+        date: toIsoDate(dateVal) || dateVal,
         description: descVal,
         amount,
         type,

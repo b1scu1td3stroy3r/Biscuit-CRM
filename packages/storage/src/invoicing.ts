@@ -11,13 +11,16 @@
 // - the ledger is kept in GBP; differences between the rate at issue and the
 //   amount that actually lands in the bank go to an exchange gains/losses account
 
-import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSalesInvoice, rateFor } from './vat';
+import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from './vat';
 import type { JournalEntry } from './db';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 export type Currency = string;
 
 export const FX_ACCOUNT = '7900 Exchange Rate Gains and Losses';
+
+/** A credit note taken off an invoice: it lowers what is owed, but no money moved. */
+export const CREDIT_METHOD = 'Credit note';
 
 export interface InvoiceLine {
   description: string;
@@ -118,7 +121,7 @@ export function invoiceTotals(inv: Pick<Invoice, 'lines' | 'payments' | 'fxRate'
 
 /** Next number in the gap-free sequence, e.g. INV-0007. Drafts don't use up numbers. */
 export function nextInvoiceNumber(existing: Pick<Invoice, 'number' | 'status'>[], prefix = 'INV'): string {
-  const re = new RegExp(`^${prefix.replace(/[^A-Za-z0-9]/g, '')}-(\\d+)$`);
+  const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`);
   let max = 0;
   for (const i of existing) {
     if (i.status === 'draft') continue;
@@ -189,11 +192,33 @@ export function draftFromDeal(contact: { id?: number; syncId?: string; name: str
   });
 }
 
+/**
+ * Whether a customer's deal already has an invoice, counting ones issued before
+ * invoices had their own records (only the customer's status shows those).
+ */
+export function isAlreadyInvoiced(contact: { id?: number; syncId?: string; invoiceStatus?: string; invoiceNumber?: string }, invoices: Invoice[]): boolean {
+  const mine = invoices.filter(i => belongsTo(i, contact));
+  if (mine.some(i => i.status !== 'void')) return true;
+  if (mine.some(i => i.number === contact.invoiceNumber)) return false; // the one it points at was voided
+  return ['Issued', 'Sent', 'Overdue', 'Paid'].includes(contact.invoiceStatus || '');
+}
+
+/** Numbers used by more than one invoice, which HMRC doesn't allow. */
+export function duplicateNumbers(invoices: Pick<Invoice, 'number' | 'status'>[]): string[] {
+  const seen = new Set<string>(), twice = new Set<string>();
+  for (const i of invoices) {
+    if (i.status === 'draft' || !i.number) continue;
+    if (seen.has(i.number)) twice.add(i.number);
+    seen.add(i.number);
+  }
+  return [...twice].sort();
+}
+
 /** Problems that stop an invoice being issued. */
-export function invoiceProblems(inv: Invoice): string[] {
+export function invoiceProblems(inv: Invoice, opts: { emailOptional?: boolean } = {}): string[] {
   const out: string[] = [];
   if (!inv.customerName?.trim()) out.push('Add the customer name.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inv.customerEmail || '')) out.push('Add a valid customer email.');
+  if (!(opts.emailOptional && !inv.customerEmail) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inv.customerEmail || '')) out.push('Add a valid customer email.');
   if (!inv.lines.length || inv.lines.some(l => !l.description.trim())) out.push('Every line needs a description.');
   if (invoiceTotals(inv).gross <= 0) out.push('The invoice total must be more than zero.');
   if (inv.currency !== 'GBP' && !(inv.fxRate > 0)) out.push(`Enter the ${inv.currency} to GBP rate.`);
@@ -201,9 +226,9 @@ export function invoiceProblems(inv: Invoice): string[] {
 }
 
 /** Issues a draft: fixes number, dates and rate. */
-export function issue(inv: Invoice, all: Invoice[], today: string, prefix = 'INV'): Invoice {
+export function issue(inv: Invoice, all: Invoice[], today: string, prefix = 'INV', opts: { emailOptional?: boolean } = {}): Invoice {
   if (inv.status !== 'draft') return inv;
-  const problems = invoiceProblems(inv);
+  const problems = invoiceProblems(inv, opts);
   if (problems.length) throw new Error(problems.join(' '));
   return {
     ...inv,
@@ -216,34 +241,55 @@ export function issue(inv: Invoice, all: Invoice[], today: string, prefix = 'INV
   };
 }
 
-/** Ledger entries for issuing (invoice basis), in GBP. */
+/** Ledger entries for issuing (invoice basis), in GBP. They add up to the invoice's own sterling totals. */
 export function postingsForIssue(inv: Invoice): Omit<JournalEntry, 'id'>[] {
-  const t = invoiceTotals(inv);
-  return t.byVat.flatMap(g =>
-    postingsForSalesInvoice({ date: inv.issueDate!, reference: inv.number, memo: `Invoice ${inv.number} to ${inv.customerName}${inv.currency !== 'GBP' ? ` (${inv.currency})` : ''}`, net: money(pence(g.net * inv.fxRate)), code: g.code })
-  ) as any;
+  return invoiceTotals(inv).byVat.flatMap(g =>
+    postingsForSale({ date: inv.issueDate!, reference: inv.number, memo: `Invoice ${inv.number} to ${inv.customerName}${inv.currency !== 'GBP' ? ` (${inv.currency})` : ''}`, net: money(pence(g.net * inv.fxRate)), vat: money(pence(g.vat * inv.fxRate)), code: g.code })
+  );
 }
 
 /**
- * Ledger entries for a payment. Invoice basis: bank against debtors, with any
- * exchange difference. Cash basis: the sale and its VAT are recognised now.
+ * Ledger entries for a payment. Invoice basis: bank against debtors. Cash
+ * basis: the sale and its VAT are recognised now, in proportion to what was
+ * paid. On both, the debt cleared is worth its sterling value at the invoice
+ * rate, and any difference from what reached the bank is an exchange gain or loss.
+ *
+ * Each share is worked out from the running total paid, so pennies lost to
+ * rounding on one part payment are made up on the next and the last one leaves nothing over.
  */
 export function postingsForPayment(inv: Invoice, p: InvoicePayment, basis: VatBasis): Omit<JournalEntry, 'id'>[] {
+  if (p.method === CREDIT_METHOD) return [];
   const t = invoiceTotals(inv);
-  const share = t.gross > 0 ? p.amount / t.gross : 0;
-  const base = { entryDate: p.date, reference: inv.number, reconciled: false, createdAt: new Date().toISOString() };
+  const gross = pence(t.gross);
+  if (gross <= 0) return [];
+  const at = inv.payments.findIndex(x => x.id === p.id);
+  const earlier = (at === -1 ? inv.payments : inv.payments.slice(0, at)).filter(x => x.method !== CREDIT_METHOD);
+  const before = earlier.reduce((a, x) => a + pence(x.amount), 0);
+  const after = before + pence(p.amount);
+  const share = (total: number) => Math.round((total * after) / gross) - Math.round((total * before) / gross);
+
+  const groups = t.byVat.map(g => ({ code: g.code, net: pence(g.net * inv.fxRate), vat: pence(g.vat * inv.fxRate) }));
+  const cleared = share(groups.reduce((a, g) => a + g.net + g.vat, 0));
+  const received = inv.currency === 'GBP' ? cleared : pence(p.amountGBP);
+  const createdAt = new Date().toISOString();
+  const base = { entryDate: p.date, reference: inv.number, reconciled: false, createdAt };
+  const out: Omit<JournalEntry, 'id'>[] = [];
+
   if (basis === 'cash') {
-    // VAT when the money arrives, proportional to what was paid.
-    const sale = t.byVat.flatMap(g =>
-      postingsForSalesInvoice({ date: p.date, reference: inv.number, memo: `Payment for ${inv.number} from ${inv.customerName}`, net: money(pence(g.net * share * inv.fxRate)), code: g.code })
-    );
-    return [...sale, { ...base, memo: `Payment received for ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: p.amountGBP }] as any;
+    const parts = groups.map(g => ({ code: g.code, net: share(g.net), vat: share(g.vat) }));
+    // Give any odd penny to the largest line, so the sale equals the debt cleared.
+    const odd = cleared - parts.reduce((a, g) => a + g.net + g.vat, 0);
+    if (odd) parts.reduce((a, b) => (b.net > a.net ? b : a)).net += odd;
+    for (const g of parts) out.push(...postingsForSale({ date: p.date, reference: inv.number, memo: `Payment for ${inv.number} from ${inv.customerName}`, net: money(g.net), vat: money(g.vat), code: g.code, createdAt }));
   }
-  const atIssueRate = money(pence(p.amount * inv.fxRate));
-  const out: any[] = [{ ...base, memo: `Payment received for ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: Math.min(p.amountGBP, atIssueRate) }];
-  const diff = money(pence(p.amountGBP - atIssueRate));
-  if (diff > 0) out.push({ ...base, memo: `Exchange gain on ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: FX_ACCOUNT, amount: diff });
-  if (diff < 0) out.push({ ...base, memo: `Exchange loss on ${inv.number}`, debitAccount: FX_ACCOUNT, creditAccount: ACCOUNTS.debtors, amount: -diff });
+
+  const memo = `Payment received for ${inv.number}`;
+  const settled = Math.min(received, cleared);
+  if (settled > 0) out.push({ ...base, memo, debitAccount: ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: money(settled) });
+  // Exchange differences are outside the scope of VAT, so they stay out of the return.
+  const fx = { ...base, vatCode: 'outside_scope' as const, vatRate: 0 };
+  if (received > cleared) out.push({ ...fx, memo: `Exchange gain on ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: FX_ACCOUNT, amount: money(received - cleared) });
+  if (received < cleared) out.push({ ...fx, memo: `Exchange loss on ${inv.number}`, debitAccount: FX_ACCOUNT, creditAccount: ACCOUNTS.debtors, amount: money(cleared - received) });
   return out;
 }
 

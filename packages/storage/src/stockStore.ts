@@ -169,8 +169,9 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
   const gross = Math.round((net + vat) * 100) / 100;
   const ref = `${inv.number} [PO: ${po.poNumber}]`;
   if (vatBasis === 'invoice') {
-    const rateGuess = net > 0 && Math.abs(vat - splitNet(net, 'standard').vat) < 0.05 ? 'standard' : vat === 0 ? 'zero' : 'standard';
-    await db.journalEntries.bulkAdd(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, code: rateGuess as any }) as any);
+    // The label follows the VAT charged; the amount reclaimed is exactly what's on the invoice, whatever mix of rates it has.
+    const code = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+    await db.journalEntries.bulkAdd(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }) as any);
   }
   await db.table('financialTransactions').put({ id: newRecordId(), type: 'outgoing', category: 'Supplier Payable', reference: ref, counterparty: po.vendorName, grossAmount: gross, vatAmount: vat, netAmount: net, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: now(), recordedAt: now() } as any);
   await db.table('purchaseOrders').put({ ...po, supplierInvoice: { ...inv, approvedAt: now(), approvedBy: by, overrideNote: overrideNote?.trim() || undefined } });
