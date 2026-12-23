@@ -6,11 +6,14 @@ import {
   Trophy, Award, BookOpen, Phone, Search, Globe, GraduationCap, Flame, UserCheck, Calendar, ArrowRightLeft, 
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
-  XCircle, Crown, X, Users
+  XCircle, Crown, X, Users,
+  ClipboardCheck,
 } from 'lucide-react';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
+import PeopleOps from './PeopleOps';
+import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgChart from './OrgChart';
 import { loadIdentity } from '../packages/storage/src/identity';
 
@@ -90,7 +93,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [directorySearch, setDirectorySearch] = useState('');
   const [isMhraEnabled, setIsMhraEnabled] = useState(false);
@@ -267,27 +270,9 @@ export default function EmployeeHub({
 
       const allProfiles = await db.employees.toArray();
       setAllEmployees(allProfiles);
-      const existing = allProfiles.find(p => p.name.toLowerCase() === currentRepName.toLowerCase());
-      if (existing) {
-        setProfile(existing);
-      } else {
-        const who = loadIdentity();
-        const dept = (who?.role || 'Sales') as EmployeeProfile['department'];
-        const initial: EmployeeProfile = {
-          name: currentRepName,
-          email: who?.email,
-          role: who?.jobTitle || (dept === 'MD' ? 'Managing Director' : `${dept} team`),
-          department: dept,
-          tier: dept === 'MD' ? 'Director' : 'Staff',
-          status: 'Active',
-          xp: 0,
-          level: 1,
-          dealsClosed: contacts.filter(c => c.stage === 'Customer Service').length,
-          handoverActive: false,
-        };
-        const id = await db.employees.add(initial);
-        setProfile({ ...initial, id });
-      }
+      const mine = await ensureSelfProfile(currentRepName, contacts.filter(c => c.stage === 'Customer Service').length);
+      setProfile(mine);
+      if (!allProfiles.some(p => p.id === mine.id)) setAllEmployees([...allProfiles, mine]);
     } catch (e) {
       console.warn('Could not load Hub data:', e);
     }
@@ -457,6 +442,7 @@ export default function EmployeeHub({
   };
 
   const isLeader = profile.tier !== 'Staff';
+  const canManagePeople = !!canManageLeave || profile.department === 'HR' || profile.tier !== 'Staff';
   const prog = computeProgression(profile.tier, profile.xp);
   const progressPercent = Math.min(100, Math.max(0, ((profile.xp - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
@@ -609,6 +595,16 @@ export default function EmployeeHub({
         >
           <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
+        {canManagePeople && (
+          <button
+            onClick={() => setActiveTab('people')}
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+              activeTab === 'people' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" /> Starters, leavers & compliance
+          </button>
+        )}
         {isMhraEnabled && (
           <button
             onClick={() => setActiveTab('compliance')}
@@ -797,6 +793,7 @@ export default function EmployeeHub({
 
       {/* Tab: Org chart */}
       {activeTab === 'orgchart' && <OrgChart />}
+      {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} />}
 
       {/* Tab: Support Requests (IT & HR) */}
       {activeTab === 'support' && (
