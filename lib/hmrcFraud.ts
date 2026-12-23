@@ -24,10 +24,10 @@ const CLIENT_HEADERS: Record<string, RegExp> = {
   'gov-client-browser-js-user-agent': /^[\x20-\x7e]{1,512}$/,
   'gov-client-device-id': /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   'gov-client-public-ip-timestamp': /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-  'gov-client-screens': /^width=\d{1,5}&height=\d{1,5}&scaling-factor=[\d.]{1,6}&colour-depth=\d{1,3}(,width=\d{1,5}&height=\d{1,5}&scaling-factor=[\d.]{1,6}&colour-depth=\d{1,3})*$/,
+  'gov-client-screens': /^width=[1-9]\d{0,4}&height=[1-9]\d{0,4}&scaling-factor=[\d.]{1,6}&colour-depth=\d{1,3}(,width=[1-9]\d{0,4}&height=[1-9]\d{0,4}&scaling-factor=[\d.]{1,6}&colour-depth=\d{1,3})*$/,
   'gov-client-timezone': /^UTC[+-]\d{2}:\d{2}$/,
   'gov-client-user-ids': /^[A-Za-z0-9%._~-]{1,64}=[A-Za-z0-9%._~-]{1,256}(&[A-Za-z0-9%._~-]{1,64}=[A-Za-z0-9%._~-]{1,256})*$/,
-  'gov-client-window-size': /^width=\d{1,5}&height=\d{1,5}$/,
+  'gov-client-window-size': /^width=[1-9]\d{0,4}&height=[1-9]\d{0,4}$/,
 };
 
 /** First address in x-forwarded-for, else x-real-ip. Only plain IPv4 or IPv6. */
