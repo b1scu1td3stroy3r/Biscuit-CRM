@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
 
-> **Status: in active development.** Biscuit is not ready to be a business's only system of record. Most data currently lives in one browser, so export a snapshot regularly. See [Where your data lives](#where-your-data-lives).
+> **Status: in active development.** Biscuit is not ready to be a business's only system of record. Most data lives in one browser, so turn on Google Drive backups. See [Where your data lives](#where-your-data-lives).
 
 ## The idea
 
@@ -20,6 +20,7 @@ Businesses often pay for storage several times over: once for Google Workspace o
 - **Templates:** sales templates with automatic variable substitution.
 - **Calls and email:** click-to-dial through your own phone app, call logging, and drafts opened in your email app.
 - **Import and export:** CSV import, including exports from other systems, CSV export, and full JSON snapshots.
+- **Backups to your own Google Drive:** a full copy of every table, checked by reading it back from Drive, with one-click restore. Runs after each sync, at most every ten minutes, and keeps the newest five.
 
 ### Integrations
 
@@ -37,11 +38,13 @@ Businesses often pay for storage several times over: once for Google Workspace o
 | Contacts | This browser, with a copy of the main fields in Google Sheets |
 | Everything else, including finance, stock, staff, projects and tickets | This browser only (IndexedDB) |
 
-- Clearing your browser data deletes anything you have not exported.
+- Clearing your browser data deletes anything not in a Drive backup or an exported file. The backup panel shows when the last verified backup ran.
 - Data does not sync back from Google Sheets to the app, or between colleagues' devices.
 - Roles and permissions are checked in the browser. They tidy the interface, but they are not yet a security boundary.
 
 ## Roadmap
+
+The plan is in [docs/architecture.md](docs/architecture.md), with progress in [docs/inventory.md](docs/inventory.md) and [docs/migration.md](docs/migration.md).
 
 None of these work yet:
 
