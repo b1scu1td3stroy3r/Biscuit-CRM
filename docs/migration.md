@@ -40,8 +40,8 @@ Any failure stops the process and leaves the old database as the system of recor
 
 ## Not done yet
 
-- Steps 5 to 8, which need the database layer to read records through the storage contract.
-- Moving the localStorage business data into IndexedDB first, so it migrates the same way.
+- Steps 5 to 8, which need the database layer to read records through the storage contract. Until then, employees, journal entries, bank lines and call logs can't join team sync, because they point at other records by per-device numbers.
+- (Done in #31: business data that used to sit in localStorage now lives in IndexedDB, so it migrates the same way.)
 - Deciding the links listed under "Not yet mapped" in the inventory: projects, and links by name.
 
 ## Tests
