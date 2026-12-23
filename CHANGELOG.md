@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
+- Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
+- Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+
+**Fixed**
+- No-account sign-in lost on reload; live check folder names rejected by Windows shares (#66).
+- Same-address WebDAV proxy refused; Backups panel only mentioned Google Drive and OneDrive (#68).
+
+**Tested**
+- Own storage against Apache `mod_dav` and WsgiDAV, and in real Chrome for both the server and folder options (#68).
+
 ## 0.2.0 (23 December 2026)
 
 The "trustworthy before bigger" release: the modules a business runs on, then a round of real testing, fixes and security hardening.
