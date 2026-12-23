@@ -27,6 +27,9 @@ import {
   Send
 } from 'lucide-react';
 import { useRecords } from '../packages/storage/src/useRecords';
+import { canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
+import { approvalNeeded } from '../packages/storage/src/businessStructure';
+import { db as approvalDb } from '../packages/storage/src/db';
 import { addRecord } from '../packages/storage/src/recordTables';
 import StockControl from './StockControl';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -216,15 +219,48 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const activeVendorsCount = new Set(filteredPOs.map(p => p.vendorName)).size;
 
   // Handlers
-  const handleCreatePO = (e: React.FormEvent) => {
+  /**
+   * Purchase orders over the business's limit wait as drafts until someone
+   * senior enough approves them (Management → Approvals). Returns true if it can go ahead now.
+   */
+  const needsSignOff = async (id: string, poNumber: string, vendor: string, amount: number): Promise<{ ok: boolean; who?: string }> => {
+    if (!currentEmployee?.id) return { ok: true };
+    const s = await loadStructure();
+    const need = approvalNeeded(s.rules, { poValue: amount });
+    if (!need.rank) return { ok: true };
+    const req = await requestApproval('purchase_order', id, `${poNumber} · ${vendor || 'supplier to confirm'}`, amount, need, currentEmployee);
+    if (!req) return { ok: true };
+    const names = (await approvalDb.employees.bulkGet(req.approverIds)).filter(Boolean).map((p) => p!.name);
+    return { ok: false, who: names.join(' or ') || 'a director' };
+  };
+
+  const approveDraft = async (po: PurchaseOrder, vendorName: string) => {
+    const open = (await approvalDb.approvals.where('ref').equals(po.id).toArray()).find((r) => r.status === 'pending');
+    if (open) {
+      if (!currentEmployee || !canDecideApproval(currentEmployee, open)) return alert(`${po.poNumber} is waiting for approval: ${open.reasons.join('; ')}.`);
+      await decideApproval(open.id, currentEmployee, true);
+    } else {
+      const gate = await needsSignOff(po.id, po.poNumber, vendorName, Number(po.amount) || 0);
+      if (!gate.ok) {
+        setPos(pos.map(p => p.id === po.id ? { ...p, vendorName } : p));
+        return alert(`${po.poNumber} needs approval from ${gate.who}. It's in their Approvals list.`);
+      }
+    }
+    setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, status: 'Approved', approvedBy: currentEmployee?.name || 'Procurement' } : p));
+  };
+
+  const handleCreatePO = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPO.vendorName || !newPO.item) return;
     const poNum = nextPONumber(pos);
     const calculatedAmount = Number(newPO.quantity) * Number(newPO.unitPrice);
     const stocked = inventory.find(i => i.item.toLowerCase() === newPO.item.trim().toLowerCase() || i.sku.toLowerCase() === newPO.item.trim().toLowerCase());
-    const isCard = newPO.paymentType === 'Card Upfront';
+    const poId = `po-${Date.now()}`;
+    const gate = await needsSignOff(poId, poNum, newPO.vendorName, calculatedAmount);
+    // Nothing is paid until it's approved.
+    const isCard = newPO.paymentType === 'Card Upfront' && gate.ok;
     const entry: PurchaseOrder = {
-      id: `po-${Date.now()}`,
+      id: poId,
       poNumber: poNum,
       vendorName: newPO.vendorName,
       item: newPO.item,
@@ -232,9 +268,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       quantity: Number(newPO.quantity) || 1,
       unitPrice: Number(newPO.unitPrice) || 0,
       amount: calculatedAmount,
-      status: 'Approved',
+      status: gate.ok ? 'Approved' : 'Draft',
       createdAt: new Date().toISOString().substring(0, 10),
-      approvedBy: currentEmployee?.name || 'Authorized Procurement Officer',
+      approvedBy: gate.ok ? (currentEmployee?.name || 'Authorized Procurement Officer') : undefined,
       paymentType: newPO.paymentType,
       isPaidUpfront: isCard,
       ...({ sku: stocked?.sku, lines: [{ sku: stocked?.sku, name: stocked?.item || newPO.item, quantity: Number(newPO.quantity) || 1, unitCost: Number(newPO.unitPrice) || 0, receivedQty: 0 }] } as any),
@@ -264,6 +300,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
     setPos([entry, ...pos]);
     setShowPOModal(false);
+    if (!gate.ok) alert(`${poNum} needs approval from ${gate.who} before it can be sent${newPO.paymentType === 'Card Upfront' ? ' or paid' : ''}. It's in their Approvals list.`);
     setNewPO({ vendorName: '', item: '', description: '', quantity: 1, unitPrice: 0, paymentType: 'Finance Invoice' });
   };
 
@@ -290,10 +327,13 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     setNewQuote({ vendorName: '', quoteRef: '', item: '', quantity: 100, unitPrice: 0, leadTimeDays: 3, validUntil: '' });
   };
 
-  const handleConvertQuoteToPO = (quote: VendorQuote) => {
+  const handleConvertQuoteToPO = async (quote: VendorQuote) => {
     const poNum = nextPONumber(pos);
+    const poId = `po-${Date.now()}`;
+    const gate = await needsSignOff(poId, poNum, quote.vendorName, Number(quote.totalAmount) || 0);
+    if (!gate.ok) alert(`${poNum} needs approval from ${gate.who} before it can be sent. It's in their Approvals list.`);
     const newPOEntry: PurchaseOrder = {
-      id: `po-${Date.now()}`,
+      id: poId,
       poNumber: poNum,
       vendorName: quote.vendorName,
       item: quote.item,
@@ -301,9 +341,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       quantity: quote.quantity,
       unitPrice: quote.unitPrice,
       amount: quote.totalAmount,
-      status: 'Approved',
+      status: gate.ok ? 'Approved' : 'Draft',
       createdAt: new Date().toISOString().substring(0, 10),
-      approvedBy: currentEmployee?.name || 'Authorized Procurement Officer'
+      approvedBy: gate.ok ? (currentEmployee?.name || 'Authorized Procurement Officer') : undefined
     };
 
     setPos([newPOEntry, ...pos]);
@@ -754,7 +794,7 @@ Biscuit CRM`;
                             vendorName = (prompt(`Which supplier is ${po.poNumber} for?`) || '').trim();
                             if (!vendorName) return;
                           }
-                          setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, status: 'Approved', approvedBy: currentEmployee?.name || 'Procurement' } : p));
+                          approveDraft(po, vendorName).catch((err) => alert(err?.message || err));
                         }}
                         className="mr-1 px-2.5 py-1 rounded-sm bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition"
                       >

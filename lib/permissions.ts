@@ -1,4 +1,5 @@
 // lib/permissions.ts
+import { rank } from '../packages/storage/src/progression';
 //
 // Central, FAIL-CLOSED authorisation for Biscuit CRM.
 //
@@ -84,7 +85,9 @@ export function canEditTaxInfo(user: unknown): boolean {
 export function canAccessManagerHub(user: unknown): boolean {
   const s = toSubject(user);
   if (!s) return false;
-  return isMD(s) || s.clearanceLevel >= CLEARANCE.TEAM_LEADER;
+  // Team leaders and above by position, or by clearance.
+  const tier = (user as Record<string, unknown>)?.tier;
+  return isMD(s) || s.clearanceLevel >= CLEARANCE.TEAM_LEADER || (typeof tier === 'string' && rank(tier) >= 1);
 }
 
 /**

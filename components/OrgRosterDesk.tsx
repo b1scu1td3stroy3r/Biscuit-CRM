@@ -9,6 +9,8 @@ import {
 import { startChecklist } from '../packages/storage/src/peopleOpsStore';
 import { db, EmployeeProfile, DepartmentRole, OrgStructureType, ClearanceLevel, Contact } from '../packages/storage/src/db';
 import { CLEARANCE_LABELS } from '../packages/storage/src/orgEngine';
+import { ladderFor, normaliseTier, Tier, TIERS } from '../packages/storage/src/progression';
+import { changeTier } from '../packages/storage/src/progressionStore';
 import { canManageUsers } from '../lib/permissions';
 
 interface OrgRosterDeskProps {
@@ -34,7 +36,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     email: '',
     role: 'Commercial Account Executive',
     department: 'Sales' as DepartmentRole,
-    tier: 'Staff' as 'Staff' | 'Director',
+    tier: 'Staff' as Tier,
     clearanceLevel: 1 as ClearanceLevel,
     primaryManagerId: undefined as number | undefined,
   });
@@ -328,6 +330,31 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                 )}
               </div>
 
+              {/* Position: decides the XP ladder and what management tools they get */}
+              <div className="mt-4 space-y-1.5">
+                <label htmlFor="emp-tier" className="text-xs font-semibold text-slate-300 block">Position</label>
+                <select
+                  id="emp-tier"
+                  value={normaliseTier(selectedEmployee.tier)}
+                  disabled={!canManage}
+                  onChange={async (e) => {
+                    if (!canManage || !selectedEmployee.id) return;
+                    const next = e.target.value as Tier;
+                    const was = normaliseTier(selectedEmployee.tier);
+                    if (ladderFor(next).key !== ladderFor(was).key && (selectedEmployee.xp || 0) > 0 &&
+                        !window.confirm(`${selectedEmployee.name} moves to the ${ladderFor(next).name} ladder and starts it at level 1. Their lifetime XP is kept. Carry on?`)) return;
+                    const updated = await changeTier(selectedEmployee.id, next, currentProfile?.name || currentRepName);
+                    setSelectedEmployee(updated as EmployeeProfile);
+                    await loadOrgData();
+                    onDataChanged();
+                  }}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
+                >
+                  {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <p className="text-[11px] text-slate-500">{ladderFor(selectedEmployee.tier).name} ladder: {ladderFor(selectedEmployee.tier).thresholds.length} levels. A promotion goes on the ticker.</p>
+              </div>
+
               {/* Clearance Level Slider */}
               <div className="mt-4 space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
@@ -583,6 +610,13 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                     {(['Sales', 'Operations', 'Procurement', 'Finance', 'HR', 'Marketing', 'IT'] as DepartmentRole[]).map(d => (
                       <option key={d} value={d}>{d}</option>
                     ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="hire-tier" className="text-xs font-semibold text-slate-400 block mb-1">Position</label>
+                  <select id="hire-tier" value={newHire.tier} onChange={(e) => setNewHire({ ...newHire, tier: e.target.value as Tier })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200">
+                    {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>

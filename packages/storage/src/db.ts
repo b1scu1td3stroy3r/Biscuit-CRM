@@ -210,7 +210,7 @@ import Dexie, { Table } from 'dexie';
 
 export type CloudProvider = 'google' | 'microsoft' | 'local';
 export type DepartmentRole = 'Sales' | 'Operations' | 'Procurement' | 'Customer Services' | 'Finance' | 'HR' | 'Marketing' | 'IT' | 'MD';
-export type StaffHierarchyTier = 'Staff' | 'Team Leader' | 'Manager' | 'Director';
+export type StaffHierarchyTier = 'Staff' | 'Team Leader' | 'Assistant Manager' | 'Manager' | 'Director';
 export type OrgStructureType = 'Linear' | 'Hierarchical' | 'Matrix';
 export type ClearanceLevel = 1 | 2 | 3 | 4 | 5; // 1: IC, 2: Team Lead, 3: Dept Head, 4: Director, 5: Executive/MD
 
@@ -239,6 +239,8 @@ export interface EmployeeProfile {
   status: 'Active' | 'On Leave' | 'Dormant';
   xp: number;
   level: number;
+  /** All XP ever earned, across ladders (xp restarts at a promotion). */
+  lifetimeXp?: number;
   dealsClosed: number;
   handoverActive: boolean;
 
@@ -499,6 +501,40 @@ export interface NewsItem {
   badgeColor?: string;
   createdAt: string;
   reactions?: Record<string, number>;
+  /** Team announcements: shown to this manager's reports (and the manager). */
+  teamOf?: number;
+  /** Announcements stay at the front until this date. */
+  pinnedUntil?: string;
+  /** Who it is about (level-ups, wins), for linking to their profile. */
+  subjectId?: number;
+}
+
+/** A card on the project board (Projects screen). */
+export interface BoardTask {
+  id: string;
+  projectId: string;
+  title: string;
+  assignee: string;
+  status: 'Backlog' | 'In Progress' | 'Review' | 'Done';
+  startDate: string;
+  dueDate: string;
+  priority: 'Low' | 'Medium' | 'High' | 'Critical';
+  progress: number;
+  dependencies: string[];
+  durationDays: number;
+}
+
+/** One XP award. `key` stops the same event paying twice (e.g. 'invoice_paid:INV-0042'). */
+export interface XpEvent {
+  id?: number;
+  key: string;
+  employeeId: number;
+  employeeName: string;
+  amount: number;
+  source: import('./progression').XpSource;
+  reason: string;
+  awardedBy?: string;
+  createdAt: string;
 }
 
 export interface CallLog {
@@ -573,6 +609,15 @@ export class BiscuitDB extends Dexie {
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
+  xpEvents!: Table<XpEvent, number>;
+  tasks!: Table<BoardTask, string>;
+  quotes!: Table<import('./quoting').Quote, string>;
+  approvals!: Table<import('./approvals').ApprovalRequest, string>;
+  oneToOnes!: Table<import('./management').OneToOne, string>;
+  goals!: Table<import('./management').Goal, string>;
+  boards!: Table<import('./whiteboard').Board, string>;
+  trainingModules!: Table<import('./training').TrainingModule, string>;
+  trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
 
   constructor() {
     super(loadedDatabaseName());
@@ -613,6 +658,14 @@ export class BiscuitDB extends Dexie {
     });
     this.version(9).stores({
       tasks: 'id, projectId, status, assignee, dueDate'
+    });
+    // Sales quotes, approvals, 1:1s and goals, and whiteboard canvases.
+    this.version(22).stores({
+      quotes: 'id, number, contactId, status, createdById, updatedAt',
+      approvals: 'id, kind, ref, status, requestedById, createdAt',
+      oneToOnes: 'id, employeeId, managerId, date',
+      goals: 'id, employeeId, status, dueOn',
+      boards: 'id, scope, updatedAt'
     });
     this.version(10).stores({
       itTickets: '++id, ticketNumber, category, priority, status, requesterEmail, assignedTechId, createdAt, resolvedAt',
@@ -671,6 +724,22 @@ export class BiscuitDB extends Dexie {
     this.version(20).stores({
       peopleChecklists: 'id, employeeId, kind, status, date',
       complianceRecords: 'id, employeeId, kind, expiresOn'
+    });
+    // XP history (one row per award, deduplicated by key) and the training area.
+    this.version(21).stores({
+      xpEvents: '++id, &key, employeeId, source, createdAt',
+      trainingModules: 'id, status, updatedAt',
+      trainingAssignments: 'id, moduleId, employeeId, status, dueOn',
+      // The project board always read and wrote db.tasks, which never existed, so tasks vanished on reload.
+      tasks: 'id, projectId, status, assignee, dueDate'
+    });
+    // Sales quotes, approvals, 1:1s and goals, and whiteboard canvases.
+    this.version(22).stores({
+      quotes: 'id, number, contactId, status, createdById, updatedAt',
+      approvals: 'id, kind, ref, status, requestedById, createdAt',
+      oneToOnes: 'id, employeeId, managerId, date',
+      goals: 'id, employeeId, status, dueOn',
+      boards: 'id, scope, updatedAt'
     });
   }
 }

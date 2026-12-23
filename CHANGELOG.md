@@ -3,11 +3,20 @@
 ## Unreleased
 
 **New**
+- Levels: staff 10, team leaders and assistant managers 5, managers 5, directors 5 (new Assistant Manager position). XP only from real work, training and manager awards; each item pays once (#71).
+- Ticker rebuilt for announcements (by position: team, department, company), wins, level-ups and promotions, with pinning (#71).
+- Training area in the Employee Hub, linked to compliance reminders (#71).
+- Management tools by position: team overview, 1:1s, goals, XP awards, approvals inbox, announcements, business set-up (#71).
+- Business set-up for any shape of business, with approval rules for quotes and purchase orders and the kinds of order you take (#71).
+- Quotes screen: approval, send, accept, revise, then invoice or sales order (#71).
+- Whiteboard canvas with connectors and drawing, per team, department or company (#71).
+- Card payments through each business's own Stripe account (#64); clearer team sync messages (#65).
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 
 **Fixed**
+- Project board tasks were never saved; everyone was named "Managing Director" instead of their sign-in name; turning on MHRA added made-up certificates; staff import gave away free XP; the quote builder only showed an alert (#71).
 - No-account sign-in lost on reload; live check folder names rejected by Windows shares (#66).
 - Same-address WebDAV proxy refused; Backups panel only mentioned Google Drive and OneDrive (#68).
 
