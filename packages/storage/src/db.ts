@@ -545,6 +545,7 @@ export class BiscuitDB extends Dexie {
   giftAidClaims!: Table<GiftAidClaim, number>;
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
+  invoices!: Table<import('./invoicing').Invoice, string>;
 
   constructor() {
     super('biscuit_crm_db');
@@ -621,6 +622,10 @@ export class BiscuitDB extends Dexie {
       creditNotes: 'id, recordedAt',
       financialTransactions: 'id, recordedAt, status, type',
       shippingCosts: 'id, recordedAt'
+    });
+    // Sales invoices as their own records (invoicing.ts), one or more per customer.
+    this.version(16).stores({
+      invoices: 'id, number, contactId, status, dueDate, updatedAt'
     });
   }
 }

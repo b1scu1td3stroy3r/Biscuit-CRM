@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { MAIL_COOKIES, MS_MAIL_SCOPE, microsoftHasMail } from '../../../../../lib/mailScope';
 import { MS_SCOPE, MS_TOKEN } from '../../../../../lib/microsoftAuth';
 
 export const runtime = 'nodejs';
@@ -17,12 +18,13 @@ export async function POST() {
       return NextResponse.json({ error: 'No active session.' }, { status: 401 });
     }
 
+    const wantsMail = cookieStore.get(MAIL_COOKIES.microsoft)?.value === '1';
     const params = new URLSearchParams({
       client_id: clientId,
       client_secret: clientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
-      scope: MS_SCOPE,
+      scope: wantsMail ? `${MS_SCOPE} ${MS_MAIL_SCOPE}` : MS_SCOPE,
     });
 
     const res = await fetch(MS_TOKEN, {
@@ -46,7 +48,7 @@ export async function POST() {
 
     // Microsoft DOES rotate refresh tokens — persist the new one in the cookie.
     const { refresh_token: rotated } = data;
-    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in });
+    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in, mail: microsoftHasMail(data.scope) });
     if (rotated) {
       response.cookies.set(RT_COOKIES.microsoft, rotated, refreshCookieOptions(RT_MAX_AGE));
     }

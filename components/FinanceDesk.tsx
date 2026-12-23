@@ -46,6 +46,10 @@ import { localDocs } from '../packages/storage/src/localDocs';
 import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
 import HmrcVatPanel from './HmrcVatPanel';
+import InvoicesDesk from './InvoicesDesk';
+import { liveQuery } from 'dexie';
+import { Invoice, agedDebtors, creditStatus, formatMoney } from '../packages/storage/src/invoicing';
+import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -255,32 +259,19 @@ const statutoryMetrics = useMemo(() => {
   const [arAgingFilter, setArAgingFilter] = useState<'all' | 'current' | '30' | '60' | '90'>('all');
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
 
-  // Dynamic AR Aging Calculator from Contacts / Ledger
+  // Real invoices, for credit control balances and holds.
+  const [salesInvoices, setSalesInvoices] = useState<Invoice[]>([]);
+  const [holdAfterDays, setHoldAfterDays] = useState(30);
+  useEffect(() => {
+    const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setSalesInvoices, error: () => {} });
+    loadInvoiceSettings().then(s => setHoldAfterDays(s.credit.holdAfterDaysOverdue)).catch(() => {});
+    return () => sub.unsubscribe();
+  }, []);
+  // Aged debtors from real sales invoices (GBP), bucketed by days past due.
   const arAgingSummary = useMemo(() => {
-    let current = 0;
-    let days30 = 0;
-    let days60 = 0;
-    let days90Plus = 0;
-
-    (contacts || []).forEach((c: any) => {
-      const val = Number(c.dealValue) || 0;
-      if (c.stage === 'Closed Won' || c.stage === 'Invoice Sent' || c.stage === 'Invoiced') {
-        const days = Math.floor((Date.now() - new Date(c.updatedAt || Date.now()).getTime()) / (1000 * 60 * 60 * 24));
-        if (days <= 30) current += val;
-        else if (days <= 60) days30 += val;
-        else if (days <= 90) days60 += val;
-        else days90Plus += val;
-      }
-    });
-
-    return {
-      current,
-      days30,
-      days60,
-      days90Plus,
-      totalReceivables: current + days30 + days60 + days90Plus
-    };
-  }, [contacts]);
+    const a = agedDebtors(salesInvoices, new Date().toISOString().slice(0, 10));
+    return { current: a.current + a.d1_30, days30: a.d31_60, days60: a.d61_90, days90Plus: a.d90plus, totalReceivables: a.total };
+  }, [salesInvoices]);
 
   // Client-Side Invoice Generator (Zero-Server Vector Print/PDF)
   const handlePrintInvoice = (inv: any) => {
@@ -446,7 +437,7 @@ const statutoryMetrics = useMemo(() => {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return 'dashboard';
@@ -1177,7 +1168,7 @@ const statutoryMetrics = useMemo(() => {
                 <FileSpreadsheet className="w-4 h-4 text-sky-400" />
                 Accounts Receivable (AR) Aging Summary
               </h4>
-              <p className="text-xs text-slate-400">Aging debt horizons and client-side vector invoice dispatch</p>
+              <p className="text-xs text-slate-400">Money customers owe you, by how late it is</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">Total Receivables:</span>
@@ -1188,32 +1179,32 @@ const statutoryMetrics = useMemo(() => {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
-              <span className="text-[10px] text-slate-400 uppercase font-mono">Current (0-30 Days)</span>
+              <span className="text-[10px] text-slate-400 uppercase font-mono">Not due, or up to 30 days late</span>
               <p className="text-base font-bold text-slate-200 font-mono mt-1">
                 £{arAgingSummary.current.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
               </p>
-              <span className="text-[10px] text-emerald-400">Within Standard Terms</span>
+              <span className="text-[10px] text-emerald-400">From sales invoices</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
-              <span className="text-[10px] text-slate-400 uppercase font-mono">31-60 Days Overdue</span>
+              <span className="text-[10px] text-slate-400 uppercase font-mono">31–60 days late</span>
               <p className="text-base font-bold text-amber-300 font-mono mt-1">
                 £{arAgingSummary.days30.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
               </p>
-              <span className="text-[10px] text-amber-400">First Remittance Notice</span>
+              <span className="text-[10px] text-amber-400">Reminders due</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
-              <span className="text-[10px] text-slate-400 uppercase font-mono">61-90 Days Overdue</span>
+              <span className="text-[10px] text-slate-400 uppercase font-mono">61–90 days late</span>
               <p className="text-base font-bold text-orange-400 font-mono mt-1">
                 £{arAgingSummary.days60.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
               </p>
-              <span className="text-[10px] text-orange-400">Credit Hold Applied</span>
+              <span className="text-[10px] text-orange-400">Check credit holds</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
-              <span className="text-[10px] text-slate-400 uppercase font-mono">90+ Days (Critical)</span>
+              <span className="text-[10px] text-slate-400 uppercase font-mono">Over 90 days late</span>
               <p className="text-base font-bold text-rose-400 font-mono mt-1">
                 £{arAgingSummary.days90Plus.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
               </p>
-              <span className="text-[10px] text-rose-400">Escalated / Bad Debt Risk</span>
+              <span className="text-[10px] text-rose-400">Bad debt risk</span>
             </div>
           </div>
         </div>
@@ -1311,6 +1302,7 @@ const statutoryMetrics = useMemo(() => {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
           {[
             { id: 'dashboard', label: 'Financial Dashboard', icon: TrendingUp },
+            { id: 'invoices', label: 'Invoices', icon: FileText },
             { id: 'credit_control', label: 'Credit Control & Terms', icon: ShieldCheck },
             { id: 'payments', label: 'Receive Incomings', icon: ArrowDownLeft },
             { id: 'payables', label: 'Received Invoices & Payables', icon: ArrowUpRight },
@@ -1512,6 +1504,10 @@ const statutoryMetrics = useMemo(() => {
       )}
 
       {/* VIEW 2: CREDIT CONTROL & COMPANIES HOUSE STATUS */}
+      {activeTab === 'invoices' && (
+        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit />
+      )}
+
       {activeTab === 'credit_control' && (
         <div className="space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1542,9 +1538,10 @@ const statutoryMetrics = useMemo(() => {
               </thead>
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
                 {filteredContacts.map(contact => {
-                  const dealVal = Number(contact.dealValue) || 0;
+                  const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, new Date().toISOString().slice(0, 10));
+                  const owed = credit.outstandingGBP;
                   const limit = Number(contact.creditLimit) || 0;
-                  const isOverLimit = limit > 0 && dealVal > limit;
+                  const isOverLimit = limit > 0 && owed > limit;
 
                   return (
                     <tr key={contact.id} className="hover:bg-slate-800/40 transition">
@@ -1601,13 +1598,15 @@ const statutoryMetrics = useMemo(() => {
                           <span className="text-[10px] text-slate-400">Limit:</span>
                           <input
                             type="number"
-                            defaultValue={contact.creditLimit || 5000}
+                            defaultValue={contact.creditLimit || ''}
+                            placeholder="None"
+                            min={0}
                             onBlur={(e) => handleUpdateCreditStatus(contact, { creditLimit: parseFloat(e.target.value) || 0 })}
                             className="w-20 bg-slate-950 border border-slate-800 rounded-sm px-1.5 py-0.5 text-xs text-slate-200 font-mono"
                           />
                         </div>
                         <div className={`text-[10px] font-mono mt-0.5 ${isOverLimit ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
-                          Bal: £{dealVal.toLocaleString()} {isOverLimit && '(Exceeds Limit!)'}
+                          Owes {formatMoney(owed, 'GBP')}{credit.oldestDaysOverdue > 0 ? ` · ${credit.oldestDaysOverdue} days late` : ''} {isOverLimit && '(over limit)'}
                         </div>
                       </td>
                       <td className="py-3 px-4 align-middle">
@@ -1622,6 +1621,9 @@ const statutoryMetrics = useMemo(() => {
                           >
                             {contact.creditHold ? 'ON HOLD (Blocked)' : 'Good Standing'}
                           </button>
+                          {!contact.creditHold && credit.onHold && (
+                            <span title={credit.reasons.join('\n')} className="px-2 py-1 rounded text-[10px] font-bold border bg-rose-500/10 text-rose-300 border-rose-500/30">Auto hold</span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 align-middle">
