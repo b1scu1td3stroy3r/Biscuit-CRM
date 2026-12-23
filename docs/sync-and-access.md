@@ -40,7 +40,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 
 ## Other places to sync
 
-A local or network folder, and a business's own WebDAV server, work the same way: see [own-storage.md](own-storage.md). Neither records who wrote a file, so on those, authorship is each device's own claim and access is the folder's or server's permissions.
+A local or network folder, and a business's own WebDAV server, work the same way: see [own-storage.md](own-storage.md). Neither records who wrote a file, so on those every change file is signed by its device's own key instead ([own-storage.md](own-storage.md#who-wrote-what)); access is the folder's or server's permissions.
 
 ## Mapping to each provider
 

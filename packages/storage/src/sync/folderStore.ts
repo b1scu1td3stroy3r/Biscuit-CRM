@@ -12,12 +12,12 @@
 //
 // Who can open the folder is decided by the computer or the network share's
 // permissions, not by Biscuit. A folder has no record of who wrote a file the
-// way Drive and SharePoint do, so authorship here is what each device says
-// about itself: fine on a trusted office network, which is the point of this
-// option. See docs/own-storage.md.
+// way Drive and SharePoint do, so every change file is signed by its device's
+// own key instead (signedFileStore.ts). See docs/own-storage.md.
 
-import { fail, ok, Result } from '../contract/types';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { fail, Result } from '../contract/types';
+import { FileBackend, SignedFileStore } from './signedFileStore';
+import type { Signer } from './signing';
 import type { BackupTarget, DriveBackupFile } from '../driveBackup';
 
 // Minimal shapes of the File System Access API (not in every TypeScript lib).
@@ -57,7 +57,6 @@ export async function folderPermission(dir: DirHandle, ask: boolean): Promise<bo
 }
 
 const isNotFound = (e: any) => e?.name === 'NotFoundError' || e?.name === 'TypeMismatchError';
-const safeName = (s: string) => /^[A-Za-z0-9 _.,()'&-]{1,80}$/.test(s) && !s.startsWith('.');
 
 async function subdir(dir: DirHandle, path: string[], create: boolean): Promise<DirHandle> {
   let d = dir;
@@ -85,71 +84,50 @@ function denied(e: any, what: string): Result<never> {
   return fail('provider_outage', `${what} failed: ${e?.message || e}`, { retryAfterMs: 5000 });
 }
 
-const BATCH = /^([A-Za-z0-9_-]{1,64})\.(\d{1,9})\.json$/;
-
-/** Team sync through a folder. Spaces are subfolders of Biscuit/Team. */
-export class FolderStore implements ChangeLogStore {
-  constructor(private readonly root: DirHandle) {}
-
-  private team(create = false) { return subdir(this.root, ['Biscuit', 'Team'], create); }
-
-  async listSpaces(): Promise<Result<SpaceInfo[]>> {
-    try {
-      const team = await this.team(false);
-      const out: SpaceInfo[] = [];
-      for await (const e of team.values()) if (e.kind === 'directory') out.push({ id: e.name, name: e.name, access: 'write' });
-      return ok(out.sort((a, b) => a.name.localeCompare(b.name)));
-    } catch (e) {
-      return isNotFound(e) ? ok([]) : denied(e, 'Listing spaces');
-    }
-  }
-
-  async createSpace(name: string): Promise<Result<SpaceInfo>> {
-    const clean = name.trim();
-    if (!safeName(clean)) return fail('invalid', 'Use letters, numbers and spaces for the space name.');
-    try {
-      await (await this.team(true)).getDirectoryHandle(clean, { create: true });
-      return ok({ id: clean, name: clean, access: 'write' });
-    } catch (e) { return denied(e, 'Creating a space'); }
-  }
-
-  async removeSpace(spaceId: string): Promise<Result<void>> {
-    try { await (await this.team(false)).removeEntry(spaceId, { recursive: true }); return ok(undefined); }
-    catch (e) { return isNotFound(e) ? ok(undefined) : denied(e, 'Removing a space'); }
-  }
-
-  private async space(spaceId: string) {
-    if (!safeName(spaceId)) throw Object.assign(new Error('Unknown space'), { name: 'NotFoundError' });
-    return (await this.team(false)).getDirectoryHandle(spaceId);
-  }
-
-  async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(batch.deviceId) || !Number.isInteger(batch.seq) || batch.seq < 1) return fail('invalid', 'Unsafe device ID or number.');
-    const name = `${batch.deviceId}.${batch.seq}.json`;
-    try {
-      const dir = await this.space(spaceId);
-      // Only this device ever writes its own numbers, so checking first is enough.
-      if (await exists(dir, name)) return fail('conflict', 'A batch with this number already exists.');
-      await writeText(dir, name, JSON.stringify(batch));
-      return ok({ deviceId: batch.deviceId, seq: batch.seq, author: `device:${batch.deviceId}` });
-    } catch (e) { return denied(e, 'Writing a change file'); }
-  }
-
-  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
-    try {
-      const dir = await this.space(spaceId);
-      const refs: BatchRef[] = [];
-      for await (const e of dir.values()) {
-        const m = e.kind === 'file' ? BATCH.exec(e.name) : null;
-        if (m && Number(m[2]) >= 1) refs.push({ deviceId: m[1], seq: Number(m[2]), author: `device:${m[1]}` });
+/** File operations on a chosen folder, for the signed team-sync store. Paths are relative to the folder. */
+export function folderBackend(root: DirHandle): FileBackend {
+  const parts = (path: string) => path.split('/').filter(Boolean);
+  const parent = async (path: string, create: boolean) => {
+    const p = parts(path);
+    return { dir: await subdir(root, p.slice(0, -1), create), name: p[p.length - 1] };
+  };
+  return {
+    async list(path) {
+      let d: DirHandle;
+      try { d = await subdir(root, parts(path), false); } catch (e) { if (isNotFound(e)) return null; throw e; }
+      const out: { name: string; folder: boolean; version?: string }[] = [];
+      for await (const e of d.values()) {
+        if (e.kind === 'directory') out.push({ name: e.name, folder: true });
+        else out.push({ name: e.name, folder: false, version: String((await e.getFile()).lastModified) });
       }
-      return ok(refs);
-    } catch (e) { return denied(e, 'Listing change files'); }
-  }
+      return out;
+    },
+    async read(path) { const { dir, name } = await parent(path, false); return readText(dir, name); },
+    async writeNew(path, body) {
+      const { dir, name } = await parent(path, true);
+      // Each device only ever writes its own names, so checking first is enough.
+      if (await exists(dir, name)) return false;
+      await writeText(dir, name, body);
+      return true;
+    },
+    async move(from, to) {
+      const a = await parent(from, false), b = await parent(to, true);
+      await writeText(b.dir, b.name, await readText(a.dir, a.name));
+      await a.dir.removeEntry(a.name);
+    },
+    async mkdirs(path) { await subdir(root, parts(path), true); },
+    async removeFolder(path) {
+      const { dir, name } = await parent(path, false);
+      try { await dir.removeEntry(name, { recursive: true }); } catch (e) { if (!isNotFound(e)) throw e; }
+    },
+    fail: (e, what) => denied(e, what),
+  };
+}
 
-  async readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>> {
-    try { return ok(JSON.parse(await readText(await this.space(spaceId), `${ref.deviceId}.${ref.seq}.json`))); }
-    catch (e) { return e instanceof SyntaxError ? fail('invalid', 'A change file is damaged.') : denied(e, 'Reading a change file'); }
+/** Team sync through a folder: spaces are subfolders of Biscuit/Team, every change file signed by its device. */
+export class FolderStore extends SignedFileStore {
+  constructor(root: DirHandle, opts: { signer?: Signer; actor?: string } = {}) {
+    super(folderBackend(root), opts);
   }
 }
 

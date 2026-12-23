@@ -46,7 +46,7 @@ What has actually been proven, and how. Updated for every release.
 - Team sync through Google Drive and SharePoint. Tested with three people on a simulated cloud that enforces sharing; a live check against your real storage is built in (Tools → Team sync). The two-person test on real Google accounts is next; SharePoint at the pilot stage.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
-- A local or network folder (Chrome and Edge) and your own WebDAV server, for backups and team sync. Tested against simulated folders and servers, and in a production build; not yet on a real NAS or Nextcloud.
+- A local or network folder (Chrome and Edge) and your own WebDAV server, for backups and team sync. Changes there are signed by each device, since folders don't record who wrote what. Tested against simulated folders and servers (including forgery attempts), and in a production build; not yet on a real NAS or Nextcloud.
 - Incoming-call pop-ups through a deployed relay, and call recording on a real call.
 
 **Not yet:**

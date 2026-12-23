@@ -25,6 +25,8 @@ import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '.
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { chooseFolder, folderAccessSupported, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
+import { deviceSigner } from '../packages/storage/src/sync/signing';
+import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -68,6 +70,39 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
         ))}
       </div>
       <p className="text-[10px] text-slate-500">The other versions stay in the sync history; nothing is lost.</p>
+    </div>
+  );
+}
+
+/** Who writes to a folder or WebDAV space, by device key, so colleagues can check each other's. */
+function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
+  const [list, setList] = useState<SpaceDevice[] | null>(null);
+  const [mine, setMine] = useState('');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    deviceSigner().then(k => setMine(k.fp)).catch(() => {});
+    const store = storeFor(settings) as any;
+    store.devices?.(settings.spaceId).then((r: any) => setList(r.ok ? r.value : [])).catch(() => setList([]));
+  }, [open, settings]);
+  return (
+    <div className="text-[11px]">
+      <button onClick={() => setOpen(o => !o)} className="underline text-slate-400 hover:text-white">{open ? 'Hide devices' : 'Devices writing here'}</button>
+      {open && (
+        <div className="mt-1.5 p-2 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+          <p className="text-slate-500">Every change is signed by the device that made it. Compare keys with a colleague (read them out) if you need to be sure whose device is whose.</p>
+          {list === null ? <p className="text-slate-500">Loading…</p> : list.length === 0 ? <p className="text-slate-500">No devices yet: yours appears after its first change.</p> : (
+            <ul>
+              {list.map(d => (
+                <li key={d.deviceId} className="flex justify-between gap-3 font-mono">
+                  <span className="text-slate-300">{d.actor || 'Unnamed device'}{d.fp === mine ? ' (this device)' : ''}</span>
+                  <span className="text-slate-500">key {d.fp.slice(0, 4)} {d.fp.slice(4, 8)} {d.fp.slice(8, 12)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -217,6 +252,7 @@ export default function TeamSyncPanel() {
             Syncing through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
+          {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.enabled && (
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}

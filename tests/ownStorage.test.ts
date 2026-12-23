@@ -7,6 +7,8 @@ import { runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { backupTo, backupsToBin, fetchLatestFrom } from '../packages/storage/src/driveBackup';
 import { loadIdentity, localIdentity, saveIdentity } from '../packages/storage/src/identity';
 import type { ChangeBatch } from '../packages/storage/src/sync/types';
+import { memorySigner, signPayload } from '../packages/storage/src/sync/signing';
+import { SyncEngine, newSyncState } from '../packages/storage/src/sync/engine';
 
 // ---- an in-memory folder, shaped like the browser's File System Access API
 type Node = { dir: true; children: Map<string, Node> } | { dir: false; text: string; modified: number };
@@ -77,16 +79,20 @@ describe('folder storage', () => {
   });
   it('two devices on one network folder see each other’s changes, and neither can overwrite', async () => {
     const shared = newFolder();
-    const a = new FolderStore(shared), b = new FolderStore(shared);
+    const a = new FolderStore(shared, { signer: await memorySigner(), actor: 'Terry' });
+    const b = new FolderStore(shared, { signer: await memorySigner(), actor: 'Sam' });
     await a.createSpace('Sales');
     expect((await a.appendBatch('Sales', batch('devA', 1))).ok).toBe(true);
     expect((await b.appendBatch('Sales', batch('devB', 1))).ok).toBe(true);
-    const again = await b.appendBatch('Sales', batch('devB', 1));
-    expect(again.ok).toBe(false);
+    expect((await b.appendBatch('Sales', batch('devB', 1))).ok).toBe(false);
     const list = await a.listBatches('Sales');
     expect(list.ok && list.value.map(r => `${r.deviceId}.${r.seq}`).sort()).toEqual(['devA.1', 'devB.1']);
-    const read = await a.readBatch('Sales', { deviceId: 'devB', seq: 1, author: 'device:devB' });
+    const refB = list.ok && list.value.find(r => r.deviceId === 'devB')!;
+    expect(refB && refB.author).toMatch(/^key:/);
+    const read = await a.readBatch('Sales', refB as any);
     expect(read.ok && (read.value as any).changes[0].data.name).toBe('Acme');
+    const devices = await a.devices('Sales');
+    expect(devices.ok && devices.value.map(d => d.actor).sort()).toEqual(['Sam', 'Terry']);
   });
   it('refuses unsafe names, and an unknown space is not found', async () => {
     const s = new FolderStore(newFolder());
@@ -106,6 +112,105 @@ describe('folder storage', () => {
     // Older one is in Bin (one per day is kept by the daily rule, so it moves only once it's past that rule)
     expect((await t.list()).length).toBeGreaterThanOrEqual(1);
     expect(backupsToBin(await t.list(), 1).length).toBe(0);
+  });
+});
+
+describe('signed change files (folders and WebDAV record no author)', () => {
+  // Helpers to act as an attacker with write access to the shared folder.
+  const raw = async (root: DirHandle, path: string) => {
+    const parts = path.split('/'); let d = root;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+    return { dir: d, name: parts[parts.length - 1] };
+  };
+  const plant = async (root: DirHandle, path: string, body: string) => { const { dir, name } = await raw(root, path); const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(body); await w.close(); };
+  const exists = async (root: DirHandle, path: string) => { try { const { dir, name } = await raw(root, path); await dir.getFileHandle(name); return true; } catch { return false; } };
+
+  async function setup() {
+    const shared = newFolder();
+    const terry = new FolderStore(shared, { signer: await memorySigner(), actor: 'Terry' });
+    const sam = new FolderStore(shared, { signer: await memorySigner(), actor: 'Sam' });
+    await terry.createSpace('Sales');
+    await terry.appendBatch('Sales', batch('terryDev', 1));
+    return { shared, terry, sam };
+  }
+
+  it('ignores an unsigned file, even with a real device ID', async () => {
+    const { shared, sam } = await setup();
+    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', JSON.stringify(batch('terryDev', 2)));
+    const l = await sam.listBatches('Sales');
+    expect(l.ok && l.value.map(r => r.seq)).toEqual([1]);
+  });
+
+  it('ignores a file signed with someone else’s key under Terry’s device', async () => {
+    const { shared, sam } = await setup();
+    const forged = await signPayload(JSON.stringify(batch('terryDev', 2)), await memorySigner());
+    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', forged);
+    const l = await sam.listBatches('Sales');
+    expect(l.ok && l.value.map(r => r.seq)).toEqual([1]);
+  });
+
+  it('notices an existing file being edited afterwards', async () => {
+    const { shared, sam } = await setup();
+    expect((await sam.listBatches('Sales') as any).value).toHaveLength(1);
+    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/terryDev.1.json');
+    const text = await (await (await dir.getFileHandle(name)).getFile()).text();
+    await new Promise(r => setTimeout(r, 5));
+    await plant(shared, 'Biscuit/Team/Sales/terryDev.1.json', text.replace('Acme', 'Evil'));
+    const l = await sam.listBatches('Sales');
+    expect(l.ok && l.value).toEqual([]);
+  });
+
+  it('moves aside a forgery planted to block Terry’s next file, then writes the real one', async () => {
+    const { shared, terry, sam } = await setup();
+    const forged = await signPayload(JSON.stringify(batch('terryDev', 2)), await memorySigner());
+    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', forged);
+    expect((await terry.appendBatch('Sales', batch('terryDev', 2))).ok).toBe(true);
+    const l = await sam.listBatches('Sales');
+    expect(l.ok && l.value.map(r => r.seq).sort()).toEqual([1, 2]);
+    const rejected = await (await raw(shared, 'Biscuit/Team/Sales/rejected/x')).dir;
+    let count = 0; for await (const _ of rejected.values()) count++;
+    expect(count).toBe(1);
+  });
+
+  it('a replaced key file can’t take over a device a colleague already knows', async () => {
+    const shared = newFolder();
+    const terryKey = await memorySigner();
+    const terry = new SyncEngine(new FolderStore(shared, { signer: terryKey, actor: 'Terry' }), newSyncState('terryDev', 'Terry'));
+    await new FolderStore(shared, { signer: terryKey }).createSpace('Sales');
+    terry.put('Sales', 'contact', 'c1', { name: 'Acme' });
+    await terry.sync();
+    // Sam's Biscuit syncs and learns Terry's real key.
+    const sam = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), newSyncState('samDev', 'Sam'));
+    await sam.sync();
+    expect(sam.list('contact').map(r => r.data.name)).toEqual(['Acme']);
+    // An attacker with write access deletes Terry's key file and writes as "Terry's device" with their own key.
+    const { dir } = await raw(shared, 'Biscuit/Team/Sales/keys/x');
+    await dir.removeEntry('terryDev.json');
+    const evil = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), newSyncState('terryDev', 'Terry'));
+    evil.put('Sales', 'contact', 'c1', { name: 'Evil' });
+    await evil.sync(); // overwrites nothing: Terry's file 1 is set aside, the attacker's takes its number
+    evil.put('Sales', 'contact', 'c2', { name: 'Evil 2' });
+    await evil.sync(); // a new number, 2, that Sam hasn't read yet
+    // Same session: Sam's Biscuit already holds Terry's real key, so the attacker's files aren't even listed.
+    await sam.sync();
+    expect(sam.list('contact').map(r => r.data.name)).toEqual(['Acme']);
+    // After a restart Sam's Biscuit reads the keys afresh (it now sees the attacker's), but the
+    // sync engine remembers which key Terry's device used, and rejects the attacker's files.
+    const samAfterRestart = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), sam.exportState());
+    const report = await samAfterRestart.sync();
+    expect(samAfterRestart.list('contact').map(r => r.data.name)).toEqual(['Acme']);
+    expect(report.rejectedBatches.map(r => r.reason).join()).toMatch(/belongs to key:/);
+  });
+
+  it('a damaged key file means the device isn’t trusted at all', async () => {
+    const { shared, sam } = await setup();
+    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/keys/terryDev.json');
+    const k = JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text());
+    await dir.removeEntry(name);
+    await plant(shared, 'Biscuit/Team/Sales/keys/terryDev.json', JSON.stringify({ ...k, actor: 'Someone else' }));
+    const l = await new FolderStore(shared, { signer: await memorySigner() }).listBatches('Sales');
+    expect(l.ok && l.value).toEqual([]);
+    expect(await exists(shared, 'Biscuit/Team/Sales/terryDev.1.json')).toBe(true);
   });
 });
 

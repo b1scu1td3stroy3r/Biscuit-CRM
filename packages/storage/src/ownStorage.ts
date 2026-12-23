@@ -11,6 +11,7 @@ import type { Result } from './contract/types';
 import type { BatchRef, ChangeBatch, SpaceInfo } from './sync/types';
 import { DirHandle, FolderStore, folderAccessSupported, folderBackupTarget, folderPermission, pickFolder } from './sync/folderStore';
 import { loadWebDavConfig, WebDavStore, webDavBackupTarget } from './sync/webdavStore';
+import type { SpaceDevice } from './sync/signedFileStore';
 
 const FOLDER_KEY = 'biscuit_storage_folder';
 export { folderAccessSupported };
@@ -46,8 +47,8 @@ async function needFolder(): Promise<DirHandle> {
 }
 
 /** Team sync through the saved folder, resolved on each call so a re-granted permission takes effect. */
-export function folderSyncStore() {
-  const store = async () => new FolderStore(await needFolder());
+export function folderSyncStore(actor?: string) {
+  const store = async () => new FolderStore(await needFolder(), { actor });
   const wrap = async <T,>(fn: (s: FolderStore) => Promise<Result<T>>): Promise<Result<T>> => {
     try { return fn(await store()); } catch (e: any) { return { ok: false, error: { kind: 'permission_denied', message: e.message } } as Result<T>; }
   };
@@ -58,13 +59,14 @@ export function folderSyncStore() {
     appendBatch: (id: string, b: ChangeBatch) => wrap<BatchRef>(s => s.appendBatch(id, b)),
     listBatches: (id: string) => wrap<BatchRef[]>(s => s.listBatches(id)),
     readBatch: (id: string, r: BatchRef) => wrap<unknown>(s => s.readBatch(id, r)),
+    devices: (id: string) => wrap<SpaceDevice[]>(s => s.devices(id)),
   };
 }
 
-export function webDavSyncStore(): WebDavStore {
+export function webDavSyncStore(actor?: string): WebDavStore {
   const cfg = loadWebDavConfig();
   if (!cfg) throw new Error('Set up your server first (Team sync → Own server).');
-  return new WebDavStore(cfg);
+  return new WebDavStore(cfg, undefined, { actor });
 }
 
 /** Backup targets that don't need a cloud account, for those that are set up and usable now. */
