@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { sealToken } from '../../../../../lib/tokenSeal';
 import { GOOGLE_OAUTH_COOKIE, GOOGLE_TOKEN, googleOauthCookieOptions, googleRedirectUri, safeEqual } from '../../../../../lib/googleAuth';
 import { EXTRAS, extraCookie, extraCookieOptions, grantedExtras } from '../../../../../lib/extraScopes';
 import { appBaseUrl, logTokenFailure } from '../../../../../lib/oauthPkce';
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
   }
 
   const res = back('connected');
-  res.cookies.set(RT_COOKIES.google, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
+  res.cookies.set(RT_COOKIES.google, sealToken('google', data.refresh_token), refreshCookieOptions(RT_MAX_AGE));
   const granted = grantedExtras('google', data.scope);
   for (const e of EXTRAS) if (granted[e]) res.cookies.set(extraCookie(e, 'google'), '1', extraCookieOptions(RT_MAX_AGE));
   return res;

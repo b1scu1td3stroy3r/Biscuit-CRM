@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { openToken, sealToken } from '../../../../../lib/tokenSeal';
 import { grantedExtras, scopeWith, wantedExtras } from '../../../../../lib/extraScopes';
 import { MS_SCOPE, MS_TOKEN } from '../../../../../lib/microsoftAuth';
 import { isConfigError, logTokenFailure } from '../../../../../lib/oauthPkce';
@@ -14,10 +15,14 @@ export async function POST() {
 
     // Read the refresh token from the HttpOnly cookie — never from the client.
     const cookieStore = await cookies();
-    const refreshToken = cookieStore.get(RT_COOKIES.microsoft)?.value;
-    if (!refreshToken) {
-      return NextResponse.json({ error: 'No active session.' }, { status: 401 });
+    const opened = openToken('microsoft', cookieStore.get(RT_COOKIES.microsoft)?.value);
+    if (!opened) {
+      const none = NextResponse.json({ error: 'No active session.' }, { status: 401 });
+      // A cookie that won't decrypt (tampered, or the key changed) is cleared.
+      if (cookieStore.get(RT_COOKIES.microsoft)?.value) none.cookies.set(RT_COOKIES.microsoft, '', refreshCookieOptions(0));
+      return none;
     }
+    const refreshToken = opened.token;
 
     const extras = wantedExtras('microsoft', null, n => cookieStore.get(n)?.value);
     const params = new URLSearchParams({
@@ -57,8 +62,9 @@ export async function POST() {
     // Microsoft DOES rotate refresh tokens — persist the new one in the cookie.
     const { refresh_token: rotated } = data;
     const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in, ...grantedExtras('microsoft', data.scope) });
-    if (rotated) {
-      response.cookies.set(RT_COOKIES.microsoft, rotated, refreshCookieOptions(RT_MAX_AGE));
+    // A new token, or one saved before encryption, is written back encrypted.
+    if (rotated || opened.legacy) {
+      response.cookies.set(RT_COOKIES.microsoft, sealToken('microsoft', rotated || refreshToken), refreshCookieOptions(RT_MAX_AGE));
     }
     return response;
   } catch {

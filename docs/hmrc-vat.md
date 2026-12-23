@@ -69,7 +69,6 @@ fraud prevention headers** on the panel (sandbox only) to run HMRC's validator.
 
 ## Before production
 
-- Pass HMRC's checks on the fraud prevention headers and explain the omissions above.
-- Add a privacy policy URL and terms URL to the Developer Hub application.
-- Request production credentials, then set `HMRC_API_BASE` to production and use the production client ID and secret.
+See [hmrc-production.md](hmrc-production.md) for HMRC's questions, Biscuit's answers, and what is still to do (proof of registration, accessibility check, pen test write-up, ICO checklist).
+
 - Still to build: agents filing for clients.

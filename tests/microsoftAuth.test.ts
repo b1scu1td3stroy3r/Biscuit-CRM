@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { openToken } from '../lib/tokenSeal';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/microsoft/start/route';
@@ -82,7 +83,8 @@ describe('/api/auth/microsoft/callback', () => {
     expect(location).toBe(`${APP}/?microsoft=connected`);
     expect(location).not.toContain('at');
     const rt = res.cookies.get('biscuit_rt_ms')!;
-    expect(rt.value).toBe('rt-secret');
+    expect(rt.value).not.toContain('rt-secret');
+    expect(openToken('microsoft', rt.value)?.token).toBe('rt-secret');
     expect(rt.httpOnly).toBe(true);
     expect(res.cookies.get(MS_OAUTH_COOKIE)!.value).toBe('');
   });

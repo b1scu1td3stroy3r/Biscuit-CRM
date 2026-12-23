@@ -85,6 +85,8 @@ export default function SplashPage({ onGoogle, onMicrosoft, pending, identity, o
           <p className="text-xs text-slate-500">
             Open source and free, permanently. Early release: keep your Drive or OneDrive backups switched on.{' '}
             <a href="https://github.com/b1scu1td3stroy3r/Biscuit-CRM" target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">See the code</a>
+            {' · '}<a href="/privacy" className="underline hover:text-slate-300">Privacy</a>
+            {' · '}<a href="/terms" className="underline hover:text-slate-300">Terms</a>
           </p>
         </section>
 

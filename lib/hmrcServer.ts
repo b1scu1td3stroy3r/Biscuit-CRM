@@ -16,6 +16,7 @@ import {
   tokenCookieOptions,
 } from './hmrcAuth';
 import { appBaseUrl } from './oauthPkce';
+import { openToken, sealToken } from './tokenSeal';
 import { buildFraudHeaders, vendorPublicIp } from './hmrcFraud';
 import pkg from '../package.json';
 
@@ -31,8 +32,9 @@ type CookieUpdate = { name: string; value: string; maxAge: number };
 export function tokenCookies(tokens: TokenSet): CookieUpdate[] {
   const updates: CookieUpdate[] = [];
   const life = Math.max(60, (tokens.expires_in || 14400) - 120);
-  updates.push({ name: HMRC_AT_COOKIE, value: tokens.access_token, maxAge: life });
-  if (tokens.refresh_token) updates.push({ name: HMRC_RT_COOKIE, value: tokens.refresh_token, maxAge: HMRC_RT_MAX_AGE });
+  // Both are encrypted before they go in a cookie (lib/tokenSeal.ts).
+  updates.push({ name: HMRC_AT_COOKIE, value: sealToken('hmrc', tokens.access_token), maxAge: life });
+  if (tokens.refresh_token) updates.push({ name: HMRC_RT_COOKIE, value: sealToken('hmrc', tokens.refresh_token), maxAge: HMRC_RT_MAX_AGE });
   return updates;
 }
 
@@ -61,10 +63,11 @@ export async function exchangeToken(params: Record<string, string>): Promise<Tok
  * `expired` means the business must sign in to HMRC again.
  */
 export async function userAccessToken(req: NextRequest): Promise<{ token?: string; updates: CookieUpdate[]; expired?: boolean }> {
-  const current = req.cookies.get(HMRC_AT_COOKIE)?.value;
-  if (current) return { token: current, updates: [] };
-  const refresh = req.cookies.get(HMRC_RT_COOKIE)?.value;
-  if (!refresh) return { updates: [], expired: true };
+  // Access tokens saved before encryption last at most 4 hours, so they are just read.
+  const current = openToken('hmrc', req.cookies.get(HMRC_AT_COOKIE)?.value);
+  if (current) return { token: current.token, updates: [] };
+  const refresh = openToken('hmrc', req.cookies.get(HMRC_RT_COOKIE)?.value)?.token;
+  if (!refresh) return { updates: req.cookies.get(HMRC_RT_COOKIE)?.value ? [{ name: HMRC_RT_COOKIE, value: '', maxAge: 0 }] : [], expired: true };
   const tokens = await exchangeToken({ grant_type: 'refresh_token', refresh_token: refresh });
   if (!tokens) return { updates: [{ name: HMRC_RT_COOKIE, value: '', maxAge: 0 }], expired: true };
   return { token: tokens.access_token, updates: tokenCookies(tokens) };

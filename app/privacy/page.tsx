@@ -1,0 +1,77 @@
+import LegalPage from '../../components/legal/LegalPage';
+
+export const metadata = { title: 'Privacy notice · Biscuit CRM' };
+
+const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
+
+export default function Privacy() {
+  return (
+    <LegalPage title="Privacy notice" updated="23 December 2026">
+      <p>
+        Biscuit CRM is free, open-source business software. It is built so that your business&apos;s records are not held by
+        Biscuit: they stay in your browser and in the Google Workspace or Microsoft 365 storage your business already uses.
+        This notice explains what that means in practice, what does pass through Biscuit&apos;s servers, and why.
+      </p>
+
+      <h2>Who is responsible for what</h2>
+      <ul>
+        <li><strong>Your business</strong> decides what records to keep in Biscuit (customers, staff, invoices and so on) and is the controller of that data under UK GDPR.</li>
+        <li><strong>The Biscuit CRM project</strong> runs the hosted copy at biscuit-crm-six.vercel.app and is responsible for the small amount of data its servers handle, set out below. Contact: <a href={`${REPO}/security/advisories/new`}>report privately on GitHub</a> or open an issue at <a href={`${REPO}/issues`}>{REPO.replace('https://', '')}/issues</a>.</li>
+        <li>If you run your own copy of Biscuit, you are responsible for that copy instead.</li>
+      </ul>
+
+      <h2>What stays with you</h2>
+      <ul>
+        <li>Business records are stored in your browser (IndexedDB) on your device.</li>
+        <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in. Biscuit&apos;s servers never receive them.</li>
+        <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
+      </ul>
+
+      <h2>What passes through Biscuit&apos;s servers</h2>
+      <ul>
+        <li><strong>Sign-in tokens.</strong> When you sign in with Google, Microsoft or HMRC, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. Short-lived access tokens are given to your browser so it can reach your storage directly.</li>
+        <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size and time zone). Nothing is stored after the request.</li>
+        <li><strong>Lookups.</strong> Companies House searches, exchange rates and UK bank holidays are fetched through the server. Only the search or date is sent.</li>
+        <li><strong>Card payments</strong>, if your business takes them, are handled by Stripe. Card details go to Stripe directly, never to Biscuit.</li>
+        <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time and page, for security and troubleshooting, and keeps them for a short period under its own policy.</li>
+      </ul>
+      <p>There is no Biscuit database of customers, no analytics or advertising trackers, and no list of who uses Biscuit.</p>
+
+      <h2>Optional webhook relay</h2>
+      <p>
+        If your business sets up the optional relay (for incoming call pop-ups, payment events and unsubscribe links), it runs on
+        your own Cloudflare account. Events are signed, encrypted while waiting, and deleted once your Biscuit collects them.
+      </p>
+
+      <h2>Lawful basis</h2>
+      <ul>
+        <li>Signing in and the features you use: necessary to provide the service you asked for (contract).</li>
+        <li>HMRC fraud prevention information: a legal obligation under the Making Tax Digital regulations.</li>
+        <li>Hosting logs: legitimate interests in keeping the service secure.</li>
+      </ul>
+
+      <h2>Where data is processed</h2>
+      <p>
+        Biscuit&apos;s server functions run in London (Vercel, region lhr1). Your own records are wherever your Google or
+        Microsoft storage is located. HMRC is in the UK. Google, Microsoft, Stripe and Vercel may process data outside the UK
+        under their own safeguards.
+      </p>
+
+      <h2>Your rights</h2>
+      <ul>
+        <li>Your records are yours to export, change or delete at any time: from Biscuit, from your own storage, or by clearing your browser.</li>
+        <li>Signing out removes Biscuit&apos;s cookies. You can also remove Biscuit&apos;s access in your Google, Microsoft or HMRC account settings.</li>
+        <li>For anything the project itself holds, contact us as above. You can also complain to the Information Commissioner&apos;s Office (ico.org.uk).</li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>
+        Security problems can be reported privately as described in our <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.
+        If a breach affects personal data, we will tell the people affected and, where required, the ICO within 72 hours.
+      </p>
+
+      <h2>Changes</h2>
+      <p>Changes to this notice are made in the open in the project&apos;s repository, and the date above is updated.</p>
+    </LegalPage>
+  );
+}

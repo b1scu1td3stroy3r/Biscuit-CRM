@@ -97,7 +97,7 @@ These fields store another record's **numeric** ID, so they break when IDs chang
 
 **Microsoft (fixed in the Microsoft 365 pull request: the server now starts sign-in with state and PKCE, handles the callback, keeps the refresh token in an HttpOnly cookie and the access token in memory, and requests the app folder only. What follows describes the code before that change.)** `CloudAccountDesk` redirects to Microsoft's authorise page with **no `state` and no PKCE**, and nothing handles the redirect back. `/api/auth/microsoft/token` and `/refresh` are never called and `setMicrosoftSession` is never called, so Microsoft sign-in cannot complete.
 
-**MD privilege.** `/api/auth/md-verify` checks a scrypt-hashed passcode and returns a signed grant, which the browser keeps in sessionStorage. This is the only server-side authorisation today.
+**MD privilege.** The old passcode route (`/api/auth/md-verify`) was removed in 0.2.0. Who is MD comes from sign-in (#48); server routes are protected by the cross-site check in `proxy.ts`.
 
 ### Scopes against what the code does
 

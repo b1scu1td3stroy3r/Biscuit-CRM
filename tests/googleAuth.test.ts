@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { openToken } from '../lib/tokenSeal';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/google/start/route';
@@ -58,7 +59,10 @@ describe('/api/auth/google/callback', () => {
     const body = new URLSearchParams((fetchMock.mock.calls[0] as any)[1].body);
     expect(body.get('code_verifier')).toBe(saved.verifier);
     expect(res.headers.get('location')).toBe(`${APP}/?google=connected`);
-    expect(res.cookies.get('biscuit_rt_google')).toMatchObject({ value: 'rt', httpOnly: true });
+    expect(res.cookies.get('biscuit_rt_google')).toMatchObject({ httpOnly: true });
+    // Stored encrypted, never as the raw token.
+    expect(res.cookies.get('biscuit_rt_google')!.value).not.toContain('rt');
+    expect(openToken('google', res.cookies.get('biscuit_rt_google')!.value)?.token).toBe('rt');
     expect(res.cookies.get(GOOGLE_OAUTH_COOKIE)!.value).toBe('');
   });
 
