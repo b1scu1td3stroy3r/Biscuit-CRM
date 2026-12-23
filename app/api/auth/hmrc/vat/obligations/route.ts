@@ -1,10 +1,8 @@
 import { NextRequest } from 'next/server';
-import { HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
+import { checkDateRange, HMRC_AT_COOKIE, normaliseVrn } from '../../../../../../lib/hmrcAuth';
 import { hmrcFetch, reply, userAccessToken } from '../../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // VAT periods for a business. Open ones by default; pass from and to (up to a
 // year apart) to include fulfilled periods.
@@ -18,9 +16,11 @@ export async function GET(req: NextRequest) {
   const params = new URLSearchParams();
   const from = q.get('from');
   const to = q.get('to');
-  if (from && to && DATE.test(from) && DATE.test(to)) {
-    params.set('from', from);
-    params.set('to', to);
+  if (from || to) {
+    const rangeProblem = checkDateRange(from, to, new Date(Date.now() + 366 * 86400000));
+    if (rangeProblem) return reply({ code: 'DATE_RANGE_INVALID', message: rangeProblem }, 400);
+    params.set('from', from!);
+    params.set('to', to!);
   } else {
     params.set('status', 'O');
   }
@@ -29,5 +29,6 @@ export async function GET(req: NextRequest) {
   const { status, data } = await hmrcFetch(req, `/organisations/vat/${vrn}/obligations?${params}`, token, { extraHeaders });
   // An access token HMRC no longer accepts is dropped, so the next call refreshes it.
   if (status === 401) updates.push({ name: HMRC_AT_COOKIE, value: '', maxAge: 0 });
+  if (status === 404 && (data as any)?.code === 'MATCHING_RESOURCE_NOT_FOUND') return reply({ obligations: [] }, 200, updates);
   return reply(data, status, updates);
 }
