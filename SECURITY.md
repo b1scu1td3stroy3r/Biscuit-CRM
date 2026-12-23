@@ -30,7 +30,7 @@ These are tracked openly rather than hidden:
 
 | Issue | Severity | Status |
 | :--- | :--- | :--- |
-| Role checks run in the browser and are not yet a security boundary | High | Planned: milestone E, per-department folders enforced by Google and Microsoft |
+| Role checks run in the browser and are not yet a security boundary | High | In progress: the sync engine enforces per-department spaces through the cloud's own sharing ([docs/sync-and-access.md](docs/sync-and-access.md)); the Google and Microsoft adapters are next |
 | Next.js advisory, and postcss through Next.js; the fix is a major upgrade to Next.js 16 | Moderate, high | Planned |
 | The Google access token is kept in localStorage | Medium | Planned: Google sign-in moves to the server flow Microsoft now uses |
 | The Mailchimp API key is kept in localStorage | Medium | Planned |

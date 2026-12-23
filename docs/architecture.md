@@ -1,5 +1,5 @@
 # Biscuit Dual-Cloud Foundation
-**Status:** Adopted engineering specification. Progress: milestone A done ([inventory.md](inventory.md)); milestone B started ([migration.md](migration.md), `packages/storage/src/contract/`).
+**Status:** Adopted engineering specification. Progress: milestone A done ([inventory.md](inventory.md)); milestone B started ([migration.md](migration.md), `packages/storage/src/contract/`); sync engine and cloud-enforced access control designed and built against a simulated cloud ([sync-and-access.md](sync-and-access.md)), with the Google and Microsoft adapters next.
 
 ## 1. Non-negotiable principles
 
