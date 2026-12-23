@@ -145,7 +145,7 @@ export default function TelephonyDesk({
     <div className="space-y-6">
       {/* Live Inbound Call Screen-Pop Toast */}
       {inboundCall && (
-        <div className="p-4 rounded-xl bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-2 border-indigo-500 shadow-2xl flex items-center justify-between animate-pulse">
+        <div className="p-4 rounded-xl bg-linear-to-r from-indigo-950 via-slate-900 to-indigo-950 border-2 border-indigo-500 shadow-2xl flex items-center justify-between animate-pulse">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-full bg-indigo-500 text-white animate-bounce">
               <PhoneIncoming className="w-5 h-5" />
@@ -172,7 +172,7 @@ export default function TelephonyDesk({
             </button>
             <button
               onClick={handleAnswerAndScreenPop}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-sm"
             >
               <PhoneCall className="w-4 h-4" /> Answer & Screen-Pop
             </button>
@@ -222,7 +222,7 @@ export default function TelephonyDesk({
                 placeholder="e.g. Discussed pricing for Q1, follow up via email..."
                 value={callNotes}
                 onChange={(e) => setCallNotes(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400"
               />
             </div>
           </div>
@@ -258,7 +258,7 @@ export default function TelephonyDesk({
                 setCtiProtocol(e.target.value as any);
                 localStorage.setItem('biscuit_crm_cti_protocol', e.target.value);
               }}
-              className="bg-transparent text-sky-400 font-mono font-semibold focus:outline-none"
+              className="bg-transparent text-sky-400 font-mono font-semibold focus:outline-hidden"
             >
               <option value="tel">tel: (Default Softphone / Mobile)</option>
               <option value="callto">callto: (VoIP / Skype / 4Com)</option>
@@ -298,7 +298,7 @@ export default function TelephonyDesk({
                   {c.phone || 'No phone recorded'}
                 </td>
                 <td className="px-5 py-3.5">
-                  <span className="px-2 py-0.5 text-[11px] rounded bg-slate-800 text-slate-300 border border-slate-700">{c.stage}</span>
+                  <span className="px-2 py-0.5 text-[11px] rounded-sm bg-slate-800 text-slate-300 border border-slate-700">{c.stage}</span>
                 </td>
                 <td className="px-5 py-3.5 text-xs text-slate-400 font-mono">
                   {c.lastCallDuration ? `${c.lastCallDuration}s (${c.lastCallTimestamp?.slice(0, 10)})` : 'Never called'}

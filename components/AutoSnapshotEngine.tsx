@@ -236,7 +236,7 @@ export default function AutoSnapshotEngine() {
       </div>
 
       {showPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -371,7 +371,7 @@ export default function AutoSnapshotEngine() {
                     placeholder="https://&lt;accountid&gt;.r2.cloudflarestorage.com"
                     value={s3Endpoint}
                     onChange={(e) => setS3Endpoint(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
                   />
                 </div>
                 <div>
@@ -382,7 +382,7 @@ export default function AutoSnapshotEngine() {
                     placeholder="my-company-biscuit-backups"
                     value={s3Bucket}
                     onChange={(e) => setS3Bucket(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -393,7 +393,7 @@ export default function AutoSnapshotEngine() {
                       required
                       value={s3AccessKey}
                       onChange={(e) => setS3AccessKey(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
                     />
                   </div>
                   <div>
@@ -403,7 +403,7 @@ export default function AutoSnapshotEngine() {
                       required
                       value={s3SecretKey}
                       onChange={(e) => setS3SecretKey(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
                     />
                   </div>
                 </div>

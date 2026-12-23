@@ -26,7 +26,7 @@ export default function SecurityThreatAuditModal({ isOpen, onClose }: SecurityTh
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -48,7 +48,7 @@ export default function SecurityThreatAuditModal({ isOpen, onClose }: SecurityTh
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase text-slate-500">SQL Injection (SQLi)</span>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">IMMUNE</span>
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-sm">IMMUNE</span>
             </div>
             <p className="text-xs text-slate-300">Zero SQL runtime. IndexedDB key-value stores with typed Dexie queries.</p>
           </div>
@@ -56,7 +56,7 @@ export default function SecurityThreatAuditModal({ isOpen, onClose }: SecurityTh
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase text-slate-500">PHP / RCE Exploits</span>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">IMMUNE</span>
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-sm">IMMUNE</span>
             </div>
             <p className="text-xs text-slate-300">Zero PHP engine. Static compiled TypeScript &amp; React client execution.</p>
           </div>
@@ -64,7 +64,7 @@ export default function SecurityThreatAuditModal({ isOpen, onClose }: SecurityTh
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase text-slate-500">Centralized Cloud DDoS</span>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">IMMUNE</span>
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-sm">IMMUNE</span>
             </div>
             <p className="text-xs text-slate-300">Decentralized storage on local NVMe. Zero central single-point-of-failure database.</p>
           </div>
@@ -72,7 +72,7 @@ export default function SecurityThreatAuditModal({ isOpen, onClose }: SecurityTh
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase text-slate-500">Session Cookie Hijack</span>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">IMMUNE</span>
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-sm">IMMUNE</span>
             </div>
             <p className="text-xs text-slate-300">No ambient auth cookies. Cryptographic PKCE in-memory token gating.</p>
           </div>

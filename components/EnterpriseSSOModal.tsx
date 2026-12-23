@@ -44,7 +44,7 @@ export default function EnterpriseSSOModal({ isOpen, onClose }: EnterpriseSSOMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export default function EnterpriseSSOModal({ isOpen, onClose }: EnterpriseSSOMod
             <select
               value={provider}
               onChange={(e) => setProvider(e.target.value as any)}
-              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 focus:outline-none"
+              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 focus:outline-hidden"
             >
               <option value="okta">Okta Workforce Identity</option>
               <option value="azure_ad">Microsoft Entra ID (Azure AD SAML)</option>
@@ -83,7 +83,7 @@ export default function EnterpriseSSOModal({ isOpen, onClose }: EnterpriseSSOMod
               placeholder="https://company.okta.com/oauth2/default"
               value={issuerUrl}
               onChange={(e) => setIssuerUrl(e.target.value)}
-              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none"
+              className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-hidden"
             />
           </div>
 
@@ -95,7 +95,7 @@ export default function EnterpriseSSOModal({ isOpen, onClose }: EnterpriseSSOMod
                 required
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-hidden"
               />
             </div>
             <div>
@@ -105,7 +105,7 @@ export default function EnterpriseSSOModal({ isOpen, onClose }: EnterpriseSSOMod
                 value={tenantId}
                 onChange={(e) => setTenantId(e.target.value)}
                 placeholder="Optional for Okta"
-                className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-hidden"
               />
             </div>
           </div>

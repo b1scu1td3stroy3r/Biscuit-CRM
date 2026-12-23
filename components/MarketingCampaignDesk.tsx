@@ -117,7 +117,7 @@ export default function MarketingCampaignDesk({ contacts = [] }: { contacts?: an
         <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 flex flex-col space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800/60 pb-3">
             <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Active Cadences</h3>
-            <span className="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded text-slate-300">
+            <span className="text-[10px] font-mono bg-slate-800 px-2 py-0.5 rounded-sm text-slate-300">
               {sequences.length} Built
             </span>
           </div>
@@ -171,7 +171,7 @@ export default function MarketingCampaignDesk({ contacts = [] }: { contacts?: an
                 onClick={() => setPreviewStepIndex(idx)}
                 className={`p-3.5 rounded-xl border cursor-pointer transition ${
                   previewStepIndex === idx
-                    ? 'bg-slate-900 border-rose-500/40 shadow-sm'
+                    ? 'bg-slate-900 border-rose-500/40 shadow-xs'
                     : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-700'
                 }`}
               >
@@ -197,7 +197,7 @@ export default function MarketingCampaignDesk({ contacts = [] }: { contacts?: an
               <select
                 value={testContactId}
                 onChange={(e) => setTestContactId(e.target.value)}
-                className="bg-slate-900 border border-slate-800 text-[11px] text-slate-300 rounded px-2 py-0.5"
+                className="bg-slate-900 border border-slate-800 text-[11px] text-slate-300 rounded-sm px-2 py-0.5"
               >
                 {(contacts || []).map(c => (
                   <option key={c.id || c.name} value={c.id || c.name}>

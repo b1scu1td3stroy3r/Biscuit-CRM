@@ -200,7 +200,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="bg-transparent text-xs text-slate-300 font-medium focus:outline-none cursor-pointer"
+              className="bg-transparent text-xs text-slate-300 font-medium focus:outline-hidden cursor-pointer"
             >
               <option value="All" className="bg-slate-900">All Departments</option>
               <option value="Operations" className="bg-slate-900">Operations</option>
@@ -271,7 +271,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                   {laneTasks.map((task) => (
                     <div
                       key={task.id}
-                      className={`p-3.5 bg-slate-900 border rounded-xl hover:border-slate-700 transition shadow-sm space-y-2.5 ${
+                      className={`p-3.5 bg-slate-900 border rounded-xl hover:border-slate-700 transition shadow-xs space-y-2.5 ${
                         criticalPathIds.has(task.id) ? 'border-l-4 border-l-rose-500 border-slate-800' : 'border-slate-800'
                       }`}
                     >
@@ -279,7 +279,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                         <span className="text-[10px] font-mono text-slate-400">{task.id}</span>
                         <div className="flex items-center gap-1">
                           {task.dependencies.length > 0 && (
-                            <span className="p-0.5 bg-slate-800 text-sky-400 rounded text-[9px] flex items-center gap-0.5" title={`Prerequisite: ${task.dependencies.join(', ')}`}>
+                            <span className="p-0.5 bg-slate-800 text-sky-400 rounded-sm text-[9px] flex items-center gap-0.5" title={`Prerequisite: ${task.dependencies.join(', ')}`}>
                               <GitFork className="w-2.5 h-2.5" /> Dep
                             </span>
                           )}
@@ -311,7 +311,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                           <button
                             type="button"
                             onClick={() => handleUpdateStatus(task.id, lane === 'Backlog' ? 'In Progress' : lane === 'In Progress' ? 'Review' : 'Done')}
-                            className="text-[10px] text-sky-400 hover:text-sky-300 font-medium px-2 py-0.5 rounded bg-sky-500/10 transition"
+                            className="text-[10px] text-sky-400 hover:text-sky-300 font-medium px-2 py-0.5 rounded-sm bg-sky-500/10 transition"
                           >
                             Advance →
                           </button>
@@ -373,7 +373,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                     <div className="col-span-8 relative h-7 bg-slate-900/80 rounded-lg overflow-hidden border border-slate-800">
                       {/* Bar Representation */}
                       <div
-                        className={`absolute top-1 bottom-1 rounded-md px-2 flex items-center justify-between text-[10px] font-mono font-bold shadow-sm ${
+                        className={`absolute top-1 bottom-1 rounded-md px-2 flex items-center justify-between text-[10px] font-mono font-bold shadow-xs ${
                           task.status === 'Done' ? 'bg-emerald-600 text-white' :
                           isCritical ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'
                         }`}
@@ -396,7 +396,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
       {/* New Milestone Modal */}
       {showNewTaskModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateTask} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Create Milestone with Dependencies</h3>
 
@@ -408,7 +408,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
                 placeholder="e.g. SOC2 Type II Security Certification"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden focus:border-sky-500"
               />
             </div>
 
@@ -418,7 +418,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                 <select
                   value={newTaskDept}
                   onChange={(e) => setNewTaskDept(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 >
                   <option value="Operations">Operations</option>
                   <option value="Marketing">Marketing</option>
@@ -432,7 +432,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                 <select
                   value={newTaskPriority}
                   onChange={(e) => setNewTaskPriority(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 >
                   <option value="Low">Low</option>
                   <option value="Medium">Medium</option>
@@ -449,7 +449,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                   type="date"
                   value={newTaskStartDate}
                   onChange={(e) => setNewTaskStartDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
 
@@ -459,7 +459,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                   type="date"
                   value={newTaskDueDate}
                   onChange={(e) => setNewTaskDueDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -469,7 +469,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
               <select
                 value={newTaskDep}
                 onChange={(e) => setNewTaskDep(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               >
                 <option value="">None (Standalone)</option>
                 {tasks.map(t => (
