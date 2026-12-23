@@ -1,0 +1,54 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { MS_OAUTH_COOKIE, MS_SCOPE, MS_TOKEN, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/microsoftAuth';
+
+export const runtime = 'nodejs';
+
+// Microsoft redirects here after sign-in. Checks state against the cookie set
+// by /start, exchanges the code with the PKCE verifier, and keeps the refresh
+// token in an HttpOnly cookie. No token is ever put in a URL or sent to the page.
+export async function GET(req: NextRequest) {
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/+$/, '');
+  const back = (result: string) => {
+    const res = NextResponse.redirect(`${appUrl}/?microsoft=${result}`);
+    res.cookies.set(MS_OAUTH_COOKIE, '', oauthCookieOptions(0));
+    return res;
+  };
+
+  const params = req.nextUrl.searchParams;
+  if (params.get('error')) return back(params.get('error') === 'access_denied' ? 'cancelled' : 'error');
+
+  const code = params.get('code');
+  const state = params.get('state');
+  let saved: { state?: string; verifier?: string } = {};
+  try {
+    saved = JSON.parse(req.cookies.get(MS_OAUTH_COOKIE)?.value || '{}');
+  } catch {
+    saved = {};
+  }
+  if (!code || !state || !saved.state || !saved.verifier || !safeEqual(state, saved.state)) {
+    return back('invalid_state');
+  }
+
+  const tokenRes = await fetch(MS_TOKEN, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || '',
+      client_secret: process.env.MICROSOFT_CLIENT_SECRET || '',
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri(req.nextUrl.origin),
+      code_verifier: saved.verifier,
+      scope: MS_SCOPE,
+    }).toString(),
+  }).catch(() => null);
+
+  if (!tokenRes || !tokenRes.ok) return back('error');
+  const data = await tokenRes.json().catch(() => ({}));
+  if (!data.refresh_token) return back('error');
+
+  const res = back('connected');
+  res.cookies.set(RT_COOKIES.microsoft, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
+  return res;
+}
