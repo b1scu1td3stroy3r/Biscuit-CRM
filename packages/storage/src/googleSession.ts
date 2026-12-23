@@ -64,6 +64,14 @@ export async function getGoogleAccessToken(): Promise<string> {
   return s.accessToken;
 }
 
+/** Thrown when the browser is on its way to Google sign-in, so callers do not report a failure. */
+export class GoogleSignInRedirect extends Error {
+  constructor() {
+    super('Redirecting to Google sign-in.');
+    this.name = 'GoogleSignInRedirect';
+  }
+}
+
 /** Sends the browser to Google sign-in (PKCE and state are handled by the server). */
 export function connectGoogle() {
   window.location.href = '/api/auth/google/start';
