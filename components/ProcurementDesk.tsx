@@ -1553,7 +1553,7 @@ Biscuit CRM`;
 
             <div className="flex items-center justify-between pt-2">
               <a
-                href={`mailto:${emailModalPO.vendorEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`}
+                href={`mailto:${encodeURIComponent(String(emailModalPO.vendorEmail || "").trim())}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`}
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition"
               >
                 <Send className="w-3.5 h-3.5 text-sky-400"/> Open in Email App (mailto)
