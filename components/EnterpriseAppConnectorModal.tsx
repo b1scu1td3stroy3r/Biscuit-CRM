@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Share2, Plus, Trash2, X } from 'lucide-react';
+import { localDocs } from '../packages/storage/src/localDocs';
 
 interface EnterpriseAppConnectorModalProps {
   isOpen: boolean;
@@ -17,7 +18,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
   const [eventTrigger, setEventTrigger] = useState('DEAL_CLOSED_WON');
 
   useEffect(() => {
-    const saved = localStorage.getItem('biscuit_app_connectors');
+    const saved = localDocs.getItem('biscuit_app_connectors');
     if (saved) {
       try {
         setConnectors(JSON.parse(saved));
@@ -27,7 +28,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
 
   const saveConnectors = (list: any[]) => {
     setConnectors(list);
-    localStorage.setItem('biscuit_app_connectors', JSON.stringify(list));
+    localDocs.setItem('biscuit_app_connectors', JSON.stringify(list));
   };
 
   const handleAddConnector = (e: React.FormEvent) => {

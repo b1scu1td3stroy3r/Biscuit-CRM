@@ -26,6 +26,7 @@ import {
   Mail,
   Send
 } from 'lucide-react';
+import { localDocs } from '../packages/storage/src/localDocs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -99,7 +100,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [inventory, setInventory] = useState<StockItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_inventory');
+        const saved = localDocs.getItem('biscuit_crm_inventory');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -114,7 +115,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_inventory', JSON.stringify(inventory));
+      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(inventory));
     } catch (e) {
       console.warn(e);
     }
@@ -139,7 +140,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [vendors, setVendors] = useState<Vendor[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_vendors');
+        const saved = localDocs.getItem('biscuit_crm_procurement_vendors');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -151,7 +152,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [pos, setPos] = useState<PurchaseOrder[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_pos');
+        const saved = localDocs.getItem('biscuit_crm_procurement_pos');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -163,7 +164,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [quotes, setQuotes] = useState<VendorQuote[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_quotes');
+        const saved = localDocs.getItem('biscuit_crm_procurement_quotes');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -174,7 +175,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_vendors', JSON.stringify(vendors));
+      localDocs.setItem('biscuit_crm_procurement_vendors', JSON.stringify(vendors));
     } catch (e) {
       console.warn(e);
     }
@@ -182,7 +183,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_pos', JSON.stringify(pos));
+      localDocs.setItem('biscuit_crm_procurement_pos', JSON.stringify(pos));
     } catch (e) {
       console.warn(e);
     }
@@ -190,7 +191,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_quotes', JSON.stringify(quotes));
+      localDocs.setItem('biscuit_crm_procurement_quotes', JSON.stringify(quotes));
     } catch (e) {
       console.warn(e);
     }
@@ -296,7 +297,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // If paid upfront via card, log immediate settled outgoing
     if (isCard) {
       try {
-        const existingTx = JSON.parse(localStorage.getItem('biscuit_crm_financial_transactions') || '[]');
+        const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
         const vat = calculatedAmount * 0.2;
         existingTx.unshift({
           id: `TX-${Date.now()}`,
@@ -311,7 +312,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           paymentMethod: 'Corporate Card',
           timestamp: new Date().toISOString()
         });
-        localStorage.setItem('biscuit_crm_financial_transactions', JSON.stringify(existingTx));
+        localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify(existingTx));
       } catch (err) {
         console.warn(err);
       }
@@ -441,7 +442,7 @@ Biscuit CRM`;
 
     // 2. Queue Pending Supplier Payable in Finance Ledger
     try {
-      const existingTx = JSON.parse(localStorage.getItem('biscuit_crm_financial_transactions') || '[]');
+      const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
       const vat = po.amount * 0.20;
       const gross = po.amount + vat;
       const newPayable = {
@@ -457,7 +458,7 @@ Biscuit CRM`;
         paymentMethod: 'Bank Transfer',
         timestamp: new Date().toISOString()
       };
-      localStorage.setItem('biscuit_crm_financial_transactions', JSON.stringify([newPayable, ...existingTx]));
+      localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify([newPayable, ...existingTx]));
     } catch (err) {
       console.warn('Failed to queue finance payable', err);
     }

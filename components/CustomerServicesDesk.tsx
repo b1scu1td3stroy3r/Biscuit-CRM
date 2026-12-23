@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   DollarSign
 } from "lucide-react";
+import { localDocs } from '../packages/storage/src/localDocs';
 
 export interface ServiceTicket {
   id: string;
@@ -101,7 +102,7 @@ export default function CustomerServicesDesk({
 
   useEffect(() => {
     try {
-      const items = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+      const items = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
       setStockList(items);
     } catch (e) {
       console.warn(e);

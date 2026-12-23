@@ -6,12 +6,16 @@ import {
   ExternalLink, Users, Key, Target, Sparkles
 } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
+import { localDocs } from '../packages/storage/src/localDocs';
 
 interface MailchimpDeskProps {
   contacts: Contact[];
   onDataChanged: () => void;
   onAwardXP: (amount: number, reason: string) => void;
 }
+
+// Held in memory only, so it survives switching tabs inside Biscuit but not a reload.
+let mailchimpKeyThisSession = '';
 
 export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: MailchimpDeskProps) {
   const [apiKey, setApiKey] = useState('');
@@ -22,8 +26,10 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('biscuit_crm_mailchimp_key');
-    const savedList = localStorage.getItem('biscuit_crm_mailchimp_list');
+    // The API key is a secret: kept in memory for this session only, never stored.
+    localStorage.removeItem('biscuit_crm_mailchimp_key');
+    const savedKey = mailchimpKeyThisSession;
+    const savedList = localDocs.getItem('biscuit_crm_mailchimp_list');
     if (savedKey) setApiKey(savedKey);
     if (savedList) setAudienceId(savedList);
     if (savedKey && savedList) setIsConfigured(true);
@@ -31,10 +37,10 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('biscuit_crm_mailchimp_key', apiKey.trim());
-    localStorage.setItem('biscuit_crm_mailchimp_list', audienceId.trim());
+    mailchimpKeyThisSession = apiKey.trim();
+    localDocs.setItem('biscuit_crm_mailchimp_list', audienceId.trim());
     setIsConfigured(true);
-    setStatusMessage('Mailchimp configuration saved locally.');
+    setStatusMessage('Saved. For security, the API key is kept only until you close this tab.');
   };
 
   const handleSyncContact = async (contact: Contact) => {

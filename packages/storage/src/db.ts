@@ -540,6 +540,7 @@ export class BiscuitDB extends Dexie {
   teamKpis!: Table<TeamKPI, number>;
   complianceCertificates!: Table<ComplianceCertificate, number>;
   giftAidClaims!: Table<GiftAidClaim, number>;
+  localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
 
   constructor() {
     super('biscuit_crm_db');
@@ -597,6 +598,10 @@ export class BiscuitDB extends Dexie {
       inventory: '++id, sku, category, status, updatedAt',
       journalEntries: '++id, entryDate, reference, reconciled, createdAt',
       bankLines: '++id, date, status, type, matchedJournalId'
+    });
+    // Business data moved out of localStorage (see localDocs.ts).
+    this.version(13).stores({
+      localDocs: 'key, updatedAt'
     });
   }
 }

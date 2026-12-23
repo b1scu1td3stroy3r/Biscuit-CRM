@@ -39,7 +39,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 
 ### localStorage
 
-These keys hold **business data**, outside IndexedDB and outside every sync path:
+These keys held **business data** outside IndexedDB. **They now live in the IndexedDB `localDocs` table** (moved on first load, removed from localStorage only after the copy verifies), and the Mailchimp API key is kept in memory only. Each key is still one JSON block rather than proper records:
 
 `biscuit_crm_procurement_pos`, `biscuit_crm_procurement_quotes`, `biscuit_crm_procurement_vendors`, `biscuit_crm_dispatch_orders`, `biscuit_crm_daily_shipping_costs`, `biscuit_crm_credit_notes`, `biscuit_crm_financial_transactions`, `biscuit_crm_inventory`, `biscuit_crm_hmrc_settings`, `biscuit_audit_logs`, `biscuit_app_connectors`, `biscuit_dept_ownership`, `biscuit_crm_mailchimp_list`.
 
