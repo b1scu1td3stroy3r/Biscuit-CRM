@@ -612,6 +612,16 @@ export class BiscuitDB extends Dexie {
       contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId, syncId',
       syncState: 'key'
     });
+    // Former localDocs JSON blocks, now one row per record (recordTables.ts).
+    this.version(15).stores({
+      procurementVendors: 'id, recordedAt',
+      purchaseOrders: 'id, recordedAt, status',
+      vendorQuotes: 'id, recordedAt',
+      dispatchOrders: 'id, recordedAt, status',
+      creditNotes: 'id, recordedAt',
+      financialTransactions: 'id, recordedAt, status, type',
+      shippingCosts: 'id, recordedAt'
+    });
   }
 }
 

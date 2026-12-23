@@ -59,6 +59,7 @@ import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOper
 import CryptoSignatureModal from '../components/CryptoSignatureModal';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
+import { addRecord, migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
@@ -329,7 +330,6 @@ export default function Dashboard() {
     }
 
     try {
-      const existingOrders = JSON.parse(localDocs.getItem('biscuit_crm_dispatch_orders') || '[]');
       const newDispatchOrder = {
         id: `DSP-${Date.now()}`,
         orderNumber: orderNum,
@@ -347,7 +347,7 @@ export default function Dashboard() {
           status: 'Reserved'
         }))
       };
-      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify([newDispatchOrder, ...existingOrders]));
+      await addRecord('dispatchOrders', newDispatchOrder);
     } catch (err) {
       console.warn(err);
     }
@@ -663,6 +663,9 @@ export default function Dashboard() {
   const [localDocsReady, setLocalDocsReady] = useState(false);
   useEffect(() => {
     hydrateLocalDocs()
+      // Then move the old JSON blocks into their own tables (once, verified).
+      .then(() => migrateLegacyRecords())
+      .then((r) => { if (r.problems.length) console.warn('Record move:', r.problems); })
       .catch((err) => console.error('Loading local business data failed:', err))
       .finally(() => setLocalDocsReady(true));
   }, []);
