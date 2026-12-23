@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PhoneIncoming, UserPlus, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { pullRelayEvents } from '../packages/storage/src/edgeWorkerRelay';
+import { applyUnsubscribeEvent } from '../packages/storage/src/unsubscribes';
 import { emit, loadRelaySettings, relayStatus } from '../packages/storage/src/relayClient';
 import { findContactByNumber, parseCallEvent, shouldScreenPop } from '../packages/storage/src/telephony';
 import { randomRef } from '../packages/storage/src/refs';
@@ -52,6 +53,8 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
       let lastEventAt = relayStatus().lastEventAt;
       await pullRelayEvents(settings, (event) => {
         lastEventAt = event.receivedAt;
+        // Unsubscribe link clicks from campaign emails come through the same relay.
+        if (event.source === 'unsubscribe') return applyUnsubscribeEvent(event.body, event.receivedAt).then(() => {});
         const call = parseCallEvent(event.body, event.contentType);
         if (!call) return;
         if (call.status === 'ended') {
