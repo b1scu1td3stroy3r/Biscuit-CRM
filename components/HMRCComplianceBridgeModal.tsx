@@ -17,6 +17,9 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
   const [activeTab, setActiveTab] = useState<'vat' | 'payroll'>('vat');
   const [vrn, setVrn] = useState('');
   const [periodKey, setPeriodKey] = useState('26A1');
+  // The VAT period, starting as this calendar quarter.
+  const [from, setFrom] = useState(() => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1)).toISOString().slice(0, 10); });
+  const [to, setTo] = useState(() => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 + 3, 0)).toISOString().slice(0, 10); });
   const [payeRef, setPayeRef] = useState('');
   const [taxMonth, setTaxMonth] = useState('Month 01');
 
@@ -34,14 +37,14 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
         if ((db as any)?.settings) {
           const s = await (db as any).settings.get('company_profile');
           if (s) {
-            if (s.vrn) setVrn(s.vrn);
+            if (s.vrn) setVrn(v => v || s.vrn);
             if (s.payeReference) setPayeRef(s.payeReference);
           }
         }
 
         if ((db as any)?.journalEntries) {
           const entries = await (db as any).journalEntries.toArray();
-          const r = computeVatReturn(entries);
+          const r = computeVatReturn(entries, { from, to });
           setBox1OutputVAT(r.box1);
           setBox4InputVAT(r.box4);
           setBox6NetSales(r.box6);
@@ -53,7 +56,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
       } catch {}
     }
     loadLedgerAndSettings();
-  }, []);
+  }, [from, to]);
 
   const netVatPayable = Math.max(0, box1OutputVAT - box4InputVAT);
   const netVatReclaimable = Math.max(0, box4InputVAT - box1OutputVAT);
@@ -62,7 +65,9 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
     const payload = {
       vrn: vrn.trim() || 'NOT_REGISTERED',
       periodKey: periodKey.trim(),
-      periodDate: new Date().toISOString(),
+      periodStart: from,
+      periodEnd: to,
+      generatedAt: new Date().toISOString(),
       vatDueSales: Number(box1OutputVAT.toFixed(2)),
       vatDueAcquisitions: 0.00,
       totalVatDue: Number(box1OutputVAT.toFixed(2)),
@@ -128,7 +133,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Statutory HMRC Gateway &amp; Bridging Engine</h2>
-              <p className="text-[11px] text-slate-400 font-mono">Figures from the ledger (cash basis) • Not submitted to HMRC</p>
+              <p className="text-[11px] text-slate-400 font-mono">Figures from the ledger • Not submitted to HMRC</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200">
@@ -177,6 +182,15 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-slate-400 block space-y-1">Period from
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden" />
+              </label>
+              <label className="text-slate-400 block space-y-1">Period to
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden" />
+              </label>
+            </div>
+
             <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2 font-mono text-[11px]">
               <div className="flex justify-between text-slate-300">
                 <span>Box 1 (Output VAT from Ledger):</span>
@@ -201,7 +215,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
               <p key={w} className="text-[11px] text-amber-400">{w}</p>
             ))}
             <p className="text-[11px] text-slate-500">
-              This file is for your records or your accountant. Biscuit does not submit returns to HMRC yet.
+              This file is for your records or your accountant. To submit a return, use Finance → Tax &amp; HMRC.
             </p>
 
             <div className="flex justify-end pt-1">

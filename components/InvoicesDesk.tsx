@@ -11,28 +11,20 @@ import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
-  draftFromDeal, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isOpen, issue, lineNet, newDraft, postingsForIssue,
-  postingsForPayment, recordPayment, reminderDue, reminderEmail, ukDate,
+  draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
+  reminderDue, reminderEmail, ukDate,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
 import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
-import { VAT_CODES, VatBasis } from '../packages/storage/src/vat';
-import { localDocs } from '../packages/storage/src/localDocs';
+import { VAT_CODES } from '../packages/storage/src/vat';
+import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-purple-400';
-
-export function vatBasisNow(): VatBasis {
-  try {
-    return JSON.parse(localDocs.getItem('biscuit_crm_hmrc_settings') || '{}').accountingScheme === 'Cash Accounting' ? 'cash' : 'invoice';
-  } catch {
-    return 'invoice';
-  }
-}
 
 function download(bytes: Uint8Array, name: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
@@ -100,29 +92,24 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
     .sort((a, b) => (b.issueDate || b.createdAt).localeCompare(a.issueDate || a.createdAt));
 
   const contactFor = useCallback((inv: Invoice) => contacts.find(c => belongsTo(inv, c as any)), [contacts]);
-  const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !all.some(i => belongsTo(i, c as any) && i.status !== 'void'));
+  const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all));
+  const duplicates = useMemo(() => duplicateNumbers(all), [all]);
 
   const say = (kind: 'ok' | 'error', text: string) => {
     setNotice({ kind, text });
     if (kind === 'ok') setTimeout(() => setNotice(n => (n?.text === text ? null : n)), 6000);
   };
 
-  const save = async (inv: Invoice) => {
+  const saveDraft = async (inv: Invoice) => {
+    const latest = await db.invoices.get(inv.id);
+    if (latest && latest.status !== 'draft') throw new Error(`This invoice has already been issued as ${latest.number}.`);
     await db.invoices.put({ ...inv, updatedAt: new Date().toISOString() });
   };
 
   /** Keep the deal's invoice fields in step, so older screens agree. */
-  const mirrorToContact = async (inv: Invoice) => {
-    const c = contactFor(inv);
-    if (!c?.id) return;
-    const status = inv.status === 'paid' ? 'Paid' : daysOverdue(inv, t) > 0 ? 'Overdue' : inv.status === 'sent' ? 'Sent' : 'Issued';
-    await db.contacts.update(c.id, { invoiceStatus: status as any, invoiceNumber: inv.number, invoiceDate: inv.issueDate, updatedAt: new Date().toISOString() });
+  const mirror = async (inv: Invoice) => {
+    await mirrorToContact(inv, contacts);
     onContactUpdated();
-  };
-
-  const postLedger = async (entries: any[]) => {
-    if (!entries.length) return;
-    await db.journalEntries.bulkAdd(entries);
   };
 
   const handleIssue = async (inv: Invoice): Promise<Invoice | null> => {
@@ -134,13 +121,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
       if (!check.ok && !confirm(`${inv.customerName} is on credit hold:\n\n• ${check.reasons.join('\n• ')}\n\nIssue the invoice anyway?`)) return null;
     }
     try {
-      const done = issue(inv, all, t, settings.prefix || 'INV');
-      if (vatBasisNow() === 'invoice') {
-        const existing = await db.journalEntries.where('reference').equals(done.number).count();
-        if (!existing) await postLedger(postingsForIssue(done));
-      }
-      await save(done);
-      await mirrorToContact(done);
+      const done = await issueInvoice(inv, { prefix: settings.prefix, today: t });
+      await mirror(done);
       say('ok', `Issued ${done.number}.`);
       return done;
     } catch (e: any) {
@@ -173,13 +155,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
       if (!mail.canSend) {
         download(pdf, invoiceFileName(ready, settings.company));
         window.location.href = mailtoLink({ to: [ready.customerEmail], ...email });
-        await save({ ...ready, status: ready.status === 'issued' ? 'sent' : ready.status, sentAt: new Date().toISOString(), sentTo: ready.customerEmail });
+        const opened = await markSent(ready.id, ready.customerEmail);
+        if (opened) await mirror(opened);
         return say('ok', 'The PDF has downloaded and an email has opened in your mail app: attach the PDF and send. Allow email sending to skip this next time.');
       }
       await sendMail({ to: [ready.customerEmail], ...email, attachments: [{ filename: invoiceFileName(ready, settings.company), contentType: 'application/pdf', data: pdf }] });
-      const sent = { ...ready, status: ready.status === 'issued' ? ('sent' as const) : ready.status, sentAt: new Date().toISOString(), sentTo: ready.customerEmail };
-      await save(sent);
-      await mirrorToContact(sent);
+      const sent = await markSent(ready.id, ready.customerEmail);
+      if (sent) await mirror(sent);
       say('ok', `Sent ${ready.number} to ${ready.customerEmail} from ${mail.from}.`);
     } catch (e: any) {
       say('error', e.message);
@@ -188,27 +170,29 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
     }
   };
 
-  const sendReminder = async (inv: Invoice, stage: ReminderStage, quiet = false) => {
-    if (!settings) return false;
-    const email = reminderEmail(inv, stage, settings.company, t);
-    const pdf = await invoicePdf(inv, settings.company);
-    await sendMail({ to: [inv.customerEmail], ...email, attachments: [{ filename: invoiceFileName(inv, settings.company), contentType: 'application/pdf', data: pdf }] });
-    await save({ ...inv, reminders: [...inv.reminders, { stage, sentAt: new Date().toISOString(), to: inv.customerEmail }] });
-    if (!quiet) say('ok', `${STAGE_LABELS[stage]} sent for ${inv.number}.`);
-    return true;
+  /** Sends whichever reminder is due now, or returns false if none is (for example, it has just been paid). */
+  const sendReminder = async (id: string): Promise<{ inv: Invoice; stage: ReminderStage } | null> => {
+    if (!settings) return null;
+    const claim = await claimReminder(id, settings.reminders, t);
+    if (!claim) return null;
+    const { invoice: inv, stage } = claim;
+    try {
+      const email = reminderEmail(inv, stage, settings.company, t);
+      if (!mail.canSend) window.location.href = mailtoLink({ to: [inv.customerEmail], ...email });
+      else await sendMail({ to: [inv.customerEmail], ...email, attachments: [{ filename: invoiceFileName(inv, settings.company), contentType: 'application/pdf', data: await invoicePdf(inv, settings.company) }] });
+    } catch (e) {
+      await releaseReminder(claim);
+      throw e;
+    }
+    return { inv, stage };
   };
 
-  const handleRemind = async (inv: Invoice, stage: ReminderStage) => {
-    if (!settings) return;
-    if (!mail.canSend) {
-      const email = reminderEmail(inv, stage, settings.company, t);
-      window.location.href = mailtoLink({ to: [inv.customerEmail], ...email });
-      await save({ ...inv, reminders: [...inv.reminders, { stage, sentAt: new Date().toISOString(), to: inv.customerEmail }] });
-      return say('ok', 'Your mail app has opened with the reminder. Allow email sending to send reminders straight from Biscuit.');
-    }
+  const handleRemind = async (inv: Invoice) => {
     setBusy(inv.id);
     try {
-      await sendReminder(inv, stage);
+      const done = await sendReminder(inv.id);
+      if (!done) return say('ok', `${inv.number} no longer needs a reminder.`);
+      say('ok', mail.canSend ? `${STAGE_LABELS[done.stage]} sent for ${inv.number}.` : 'Your mail app has opened with the reminder. Allow email sending to send reminders straight from Biscuit.');
     } catch (e: any) {
       say('error', e.message);
     } finally {
@@ -219,9 +203,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
   const handleSendAllReminders = async () => {
     if (!mail.canSend) return say('error', 'Allow email sending first, or send them one at a time from your mail app.');
     let n = 0;
-    for (const { inv, stage } of dueReminders) {
+    for (const { inv } of dueReminders) {
       try {
-        if (await sendReminder(inv, stage, true)) n++;
+        if (await sendReminder(inv.id)) n++;
       } catch (e: any) {
         say('error', `Stopped at ${inv.number}: ${e.message}`);
         return;
@@ -237,12 +221,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
     }
     if (invoiceTotals(inv).paid > 0) return say('error', 'This invoice has payments: raise a credit note instead.');
     if (!confirm(`Void ${inv.number}? The number stays used (HMRC needs an unbroken sequence) and the ledger entries are reversed.`)) return;
-    if (vatBasisNow() === 'invoice') {
-      const orig = postingsForIssue(inv);
-      await postLedger(orig.map((e: any) => ({ ...e, debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${inv.number}`, entryDate: t, createdAt: new Date().toISOString() })));
+    try {
+      const done = await voidInvoice(inv.id, t);
+      await mirror(done);
+      say('ok', `${inv.number} is void.`);
+    } catch (e: any) {
+      say('error', e.message);
     }
-    await save({ ...inv, status: 'void' });
-    say('ok', `${inv.number} is void.`);
   };
 
   if (!settings || invoices === undefined) {
@@ -255,6 +240,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
         <div className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${notice.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
           <span>{notice.text}</span>
           <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
+
+      {duplicates.length > 0 && (
+        <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>Used on more than one invoice: <b className="font-mono">{duplicates.join(', ')}</b>. Invoice numbers must be unique, so void one of each and issue it again.</span>
         </div>
       )}
 
@@ -287,7 +279,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
             {dueReminders.slice(0, 8).map(({ inv, stage }) => (
               <div key={inv.id} className="flex items-center justify-between text-[11px] text-slate-300">
                 <span><b className="font-mono">{inv.number}</b> · {inv.customerName} · {formatMoney(invoiceTotals(inv).balance, inv.currency)} · {STAGE_LABELS[stage]}</span>
-                {canEdit && <button disabled={busy === inv.id} onClick={() => handleRemind(inv, stage)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
+                {canEdit && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
               </div>
             ))}
           </div>
@@ -384,7 +376,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
                         <button disabled={busy === inv.id} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
                       )}
                       {canEdit && isOpen(inv) && <button onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
-                      {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv, next)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
+                      {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
                       {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                     </td>
                   </tr>
@@ -402,9 +394,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
           defaultTerms={settings.termsDays}
           onCancel={() => setEditing(null)}
           onSave={async inv => {
-            await save(inv);
+            try {
+              await saveDraft(inv);
+              say('ok', 'Draft saved.');
+            } catch (e: any) {
+              say('error', e.message);
+            }
             setEditing(null);
-            say('ok', 'Draft saved.');
           }}
         />
       )}
@@ -415,10 +411,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
           onCancel={() => { setPaying(null); setPayError(null); }}
           onSave={async p => {
             try {
-              const after = recordPayment(paying, p);
-              await postLedger(postingsForPayment(after, after.payments[after.payments.length - 1], vatBasisNow()));
-              await save(after);
-              await mirrorToContact(after);
+              const after = await payInvoice(paying.id, p);
+              await mirror(after);
               setPaying(null);
               setPayError(null);
               say('ok', after.status === 'paid' ? `${after.number} is paid in full.` : `Payment recorded. ${formatMoney(invoiceTotals(after).balance, after.currency)} still owed.`);

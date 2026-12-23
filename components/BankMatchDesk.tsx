@@ -7,16 +7,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Landmark, Sparkles, Check, EyeOff } from 'lucide-react';
-import { db, BankStatementLine } from '../packages/storage/src/db';
+import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db';
 import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
-import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched } from '../packages/storage/src/bankMatchStore';
+import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
 import { Invoice } from '../packages/storage/src/invoicing';
+import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 
-export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
+export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payables, setPayables] = useState<Payable[]>([]);
+  const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [notice, setNotice] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -28,12 +30,15 @@ export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
     const a = liveQuery(() => db.bankLines.toArray()).subscribe({ next: setLines, error: () => {} });
     const b = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => {} });
     const c = liveQuery(() => loadPayables()).subscribe({ next: setPayables, error: () => {} });
-    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); };
+    const d = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setJournal, error: () => {} });
+    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); d.unsubscribe(); };
   }, []);
 
   const pending = useMemo(() => lines.filter(l => l.status === 'PENDING').sort((x, y) => x.date.localeCompare(y.date)), [lines]);
   const done = useMemo(() => lines.filter(l => l.status !== 'PENDING').sort((x, y) => y.date.localeCompare(x.date)), [lines]);
-  const plan = useMemo(() => planMatches(pending.map(l => ({ ...l, id: l.id!, fingerprint: l.fingerprint || '' })), invoices, payables), [pending, invoices, payables]);
+  // Money already in the ledger, such as a payment recorded on the Invoices tab.
+  const recorded = useMemo(() => new Map(pending.flatMap(l => { const e = findRecordedBankEntries(l, journal); return e ? [[l.id!, e] as const] : []; })), [pending, journal]);
+  const plan = useMemo(() => planMatches(pending.filter(l => !recorded.has(l.id!)).map(l => ({ ...l, id: l.id!, fingerprint: l.fingerprint || '' })), invoices, payables), [pending, recorded, invoices, payables]);
   const suggestionsFor = (id: number): MatchCandidate[] => {
     const auto = plan.auto.find(a => a.lineId === id);
     return auto ? [auto.match] : plan.suggestions.get(id) || [];
@@ -41,7 +46,7 @@ export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
 
   const run = async (fn: () => Promise<void>) => {
     setError(''); setBusy(true);
-    try { await fn(); } catch (e: any) { setError(e?.message || 'Something went wrong.'); } finally { setBusy(false); }
+    try { await fn(); onMatched?.(); } catch (e: any) { setError(e?.message || 'Something went wrong.'); } finally { setBusy(false); }
   };
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,6 +95,7 @@ export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
           <ul className="divide-y divide-slate-800/60 max-h-[600px] overflow-y-auto">
             {pending.map(l => {
               const sugg = suggestionsFor(l.id!);
+              const already = recorded.get(l.id!);
               const code = codes[l.id!] ?? 'standard';
               return (
                 <li key={l.id} className="p-4 text-xs space-y-3" data-testid="bank-line">
@@ -102,6 +108,18 @@ export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
                       {l.type === 'CREDIT' ? '+' : '−'}£{l.amount.toFixed(2)}
                     </span>
                   </div>
+                  {already && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800">
+                      <div>
+                        <span className="text-slate-200 font-semibold">Already recorded: {already[0].memo || already[0].reference}</span>
+                        <span className="text-slate-500"> · {already[0].entryDate}, same amount</span>
+                      </div>
+                      <button disabled={busy} onClick={() => run(() => tickOffRecorded(l.id!))}
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-[11px] font-semibold flex items-center gap-1">
+                        <Check className="w-3 h-3" /> Tick off
+                      </button>
+                    </div>
+                  )}
                   {sugg.length > 0 && (
                     <div className="space-y-1.5">
                       {sugg.map(s => (
@@ -119,7 +137,7 @@ export default function BankMatchDesk({ vatBasis }: { vatBasis: VatBasis }) {
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-slate-500">{sugg.length ? 'Or no document:' : 'No matching document:'}</span>
+                    <span className="text-slate-500">{already ? 'Or it’s different money:' : sugg.length ? 'Or no document:' : 'No matching document:'}</span>
                     <input value={memos[l.id!] ?? ''} onChange={e => setMemos(m => ({ ...m, [l.id!]: e.target.value }))} placeholder="What was it? (optional)"
                       aria-label="What was it" className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200 w-48" />
                     <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
-import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, postingsForSalesInvoice, splitGross, splitNet, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, splitGross, splitNet, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -48,7 +48,10 @@ import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
 import BankMatchDesk from './BankMatchDesk';
 import { liveQuery } from 'dexie';
-import { Invoice, agedDebtors, creditStatus, formatMoney } from '../packages/storage/src/invoicing';
+import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
+import { creditInvoices, invoiceForContact, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
+import { ledgerStatements } from '../packages/storage/src/ledger';
+import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
@@ -127,66 +130,14 @@ export default function FinanceDesk({
 
     const [liveLedger, setLiveLedger] = useState<any[]>([]);
 
+  // Live, because the Invoices tab and other screens post to the ledger too. The
+  // VAT return and the HMRC submission are worked out from this.
   useEffect(() => {
-    async function loadLedger() {
-      if (db?.journalEntries) {
-        try {
-          const entries = await db.journalEntries.toArray();
-          setLiveLedger(entries || []);
-        } catch {
-          setLiveLedger([]);
-        }
-      }
-    }
-    loadLedger();
+    const sub = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setLiveLedger, error: (err) => console.error('Reading the ledger failed:', err) });
+    return () => sub.unsubscribe();
   }, []);
 
-const statutoryMetrics = useMemo(() => {
-    let revenue = 0;
-    let cogs = 0;
-    let expenses = 0;
-    let assets = 0;
-    let liabilities = 0;
-    let equity = 0;
-
-    // Tally deal values and contacts revenue
-    (contacts || []).forEach((c: any) => {
-      const val = Number(c.dealValue) || 0;
-      if (c.stage === 'Closed Won' || c.stage === 'Invoiced' || c.stage === 'Invoice Sent') {
-        revenue += val;
-      }
-    });
-
-    // Parse general ledger entries if available
-    (liveLedger as any[]).forEach((entry: any) => {
-      const debit = Number(entry.debit) || 0;
-      const credit = Number(entry.credit) || 0;
-      const code = parseInt(entry.accountCode || '0', 10);
-
-      if (code >= 4000 && code <= 4999) revenue += (credit - debit);
-      else if (code >= 5000 && code <= 5999) cogs += (debit - credit);
-      else if (code >= 6000 && code <= 8999) expenses += (debit - credit);
-      else if (code >= 1000 && code <= 1999) assets += (debit - credit);
-      else if (code >= 2000 && code <= 2999) liabilities += (credit - debit);
-      else if (code >= 3000 && code <= 3999) equity += (credit - debit);
-    });
-
-    const grossProfit = revenue - cogs;
-    const netProfit = grossProfit - expenses;
-    const retainedEarnings = equity + netProfit;
-
-    return {
-      revenue,
-      cogs,
-      grossProfit,
-      expenses,
-      netProfit,
-      assets,
-      liabilities,
-      equity,
-      retainedEarnings
-    };
-  }, [contacts, liveLedger]);
+  const statutoryMetrics = useMemo(() => ledgerStatements(liveLedger), [liveLedger]);
 
   const handlePrintStatutoryReport = () => {
     const printWindow = window.open('', '_blank');
@@ -239,13 +190,14 @@ const statutoryMetrics = useMemo(() => {
                   </thead>
                   <tbody>
                     <tr class="section-row"><td colspan="2">Assets</td></tr>
-                    <tr><td>Current & Fixed Tangible Assets (Bank + Stock + AR)</td><td style="text-align: right;">£${(statutoryMetrics.assets + statutoryMetrics.revenue).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Current & Fixed Tangible Assets (Bank + Stock + AR)</td><td style="text-align: right;">£${statutoryMetrics.assets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
                     <tr class="section-row"><td colspan="2">Liabilities</td></tr>
-                    <tr><td>Current Liabilities & Trade Creditors</td><td style="text-align: right;">(£${(statutoryMetrics.liabilities + statutoryMetrics.expenses).toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
-                    <tr class="total-row"><td>Net Assets</td><td style="text-align: right;">£${(statutoryMetrics.assets + statutoryMetrics.revenue - (statutoryMetrics.liabilities + statutoryMetrics.expenses)).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Current Liabilities & Trade Creditors</td><td style="text-align: right;">(£${statutoryMetrics.liabilities.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
+                    <tr class="total-row"><td>Net Assets</td><td style="text-align: right;">£${statutoryMetrics.netAssets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
                     <tr class="section-row"><td colspan="2">Capital & Reserves</td></tr>
                     <tr><td>Retained Earnings / Current Period Net Earnings</td><td style="text-align: right;">£${statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
-                    <tr class="total-row"><td>Total Shareholders' Equity</td><td style="text-align: right;">£${statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Capital & Opening Balances</td><td style="text-align: right;">£${statutoryMetrics.equity.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr class="total-row"><td>Total Shareholders' Equity</td><td style="text-align: right;">£${statutoryMetrics.shareholdersFunds.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
                   </tbody>
                 </table>`
           }
@@ -273,97 +225,6 @@ const statutoryMetrics = useMemo(() => {
     return { current: a.current + a.d1_30, days30: a.d31_60, days60: a.d61_90, days90Plus: a.d90plus, totalReceivables: a.total };
   }, [salesInvoices]);
 
-  // Client-Side Invoice Generator (Zero-Server Vector Print/PDF)
-  const handlePrintInvoice = (inv: any) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const invNum = inv.invoiceNumber || `INV-${inv.accountNumber || inv.id}`;
-    const total = Number(inv.dealValue) || 0;
-    const { vat, gross } = splitNet(total, 'standard');
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Invoice - ${invNum}</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #0f172a; }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; }
-            .badge { background: #0284c7; color: white; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; }
-            .details { margin: 30px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-            th { background: #f8fafc; text-align: left; padding: 10px; border-bottom: 1px solid #cbd5e1; font-size: 13px; }
-            td { padding: 12px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-            .total-box { margin-top: 30px; text-align: right; }
-            .total-row { font-size: 14px; margin-bottom: 5px; }
-            .grand-total { font-size: 18px; font-weight: bold; color: #0284c7; }
-            .bank-box { margin-top: 40px; padding: 15px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <div>
-              <h1 style="margin: 0; font-size: 24px;">TAX INVOICE</h1>
-              <p style="margin: 5px 0 0; color: #64748b; font-size: 13px;">Biscuit Zero-Knowledge CRM</p>
-            </div>
-            <div style="text-align: right;">
-              <span class="badge">OFFICIAL INVOICE</span>
-              <p style="margin: 8px 0 0; font-weight: bold;">${invNum}</p>
-              <p style="margin: 2px 0 0; color: #64748b; font-size: 12px;">Date: ${new Date().toLocaleDateString('en-GB')}</p>
-            </div>
-          </div>
-          <div class="details">
-            <div>
-              <h4 style="margin: 0 0 5px; font-size: 11px; text-transform: uppercase; color: #64748b;">Billed To:</h4>
-              <p style="margin: 0; font-weight: bold;">${inv.company || inv.name || 'Valued Client'}</p>
-              <p style="margin: 2px 0; color: #64748b;">${inv.email || ''}</p>
-              <p style="margin: 2px 0; color: #64748b;">${inv.billingAddress || 'Standard Terms (30 Days)'}</p>
-            </div>
-            <div style="text-align: right;">
-              <h4 style="margin: 0 0 5px; font-size: 11px; text-transform: uppercase; color: #64748b;">Remittance Account:</h4>
-              <p style="margin: 0; font-weight: 500;">${operatingBank.bankName || 'Corporate Operating Bank'}</p>
-              <p style="margin: 2px 0; color: #64748b; font-family: monospace;">Sort: ${operatingBank.sortCode || '00-00-00'}</p>
-              <p style="margin: 2px 0; color: #64748b; font-family: monospace;">Acc: ${operatingBank.accountNumber || '00000000'}</p>
-            </div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Item Description</th>
-                <th style="text-align: right;">Qty</th>
-                <th style="text-align: right;">Unit Net</th>
-                <th style="text-align: right;">VAT Rate</th>
-                <th style="text-align: right;">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Enterprise Professional Deliverables / Contract Execution</td>
-                <td style="text-align: right;">1</td>
-                <td style="text-align: right;">£${total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td>
-                <td style="text-align: right;">20.00%</td>
-                <td style="text-align: right;">£${total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="total-box">
-            <div class="total-row">Net Amount: £${total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</div>
-            <div class="total-row">Standard VAT (20%): £${vat.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</div>
-            <div class="grand-total">Total Due: £${gross.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</div>
-          </div>
-          <div class="bank-box">
-            <strong style="color: #0f172a;">Settlement Details (BACS / Automated Clearing):</strong><br/>
-            Please quote invoice reference <b>${invNum}</b> on all payments. Remit funds to <b>${operatingBank.bankName || 'Company Bank'}</b>, Sort Code: <b>${operatingBank.sortCode || '00-00-00'}</b>, Account: <b>${operatingBank.accountNumber || '00000000'}</b>.
-          </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-  };
-
   const handleSaveOperatingBank = async () => {
     if (db?.settings) {
       await db.settings.put({
@@ -378,11 +239,10 @@ const statutoryMetrics = useMemo(() => {
   };
 
   // Navigation & View Filters
-  /** Post entries to the ledger and show them at once. */
+  /** Post entries to the ledger. The screen follows it live. */
   const postToLedger = async (entries: any[]) => {
     if (!entries.length) return;
     await db.journalEntries.bulkAdd(entries);
-    setLiveLedger(prev => [...prev, ...entries]);
   };
 
   const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
@@ -406,7 +266,7 @@ const statutoryMetrics = useMemo(() => {
   const [searchTerm, setSearchTerm] = useState('');
 
   // HMRC & Tax Compliance State
-  const [taxQuarter, setTaxQuarter] = useState<'Q1' | 'Q2' | 'Q3' | 'Q4'>('Q1');
+  const [taxQuarter, setTaxQuarter] = useState<'Q1' | 'Q2' | 'Q3' | 'Q4'>(() => `Q${Math.floor(new Date().getMonth() / 3) + 1}` as 'Q1' | 'Q2' | 'Q3' | 'Q4');
   const [hmrcSettings, setHmrcSettings] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -501,16 +361,8 @@ const statutoryMetrics = useMemo(() => {
   // Supplier Invoices & Payables State
   const [payingTransaction, setPayingTransaction] = useState<FinancialTransaction | null>(null);
   const [payMethod, setPayMethod] = useState<'Bank Transfer' | 'Corporate Card'>('Bank Transfer');
-  const [cardDetails, setCardDetails] = useState({
-    cardLast4: '4192',
-    cardHolder: '',
-    authCode: ''
-  });
-  const [bankDetails, setBankDetails] = useState({
-    sortCode: '20-45-77',
-    accountNumber: '88392019',
-    remittanceRef: ''
-  });
+  const [cardDetails, setCardDetails] = useState({ authCode: '' });
+  const [bankDetails, setBankDetails] = useState({ remittanceRef: '' });
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
   const [newInvoiceForm, setNewInvoiceForm] = useState({
     vendorName: '',
@@ -756,6 +608,10 @@ const statutoryMetrics = useMemo(() => {
       await postToLedger(postingsForCreditNote({ date: new Date().toISOString().split('T')[0], reference: crnNumber, memo: `Credit note: ${creditNoteReason}`, net: amt, code: 'standard' }));
     }
 
+    // Take it off what they owe, so they aren't chased for money you've credited.
+    const { changed } = await creditInvoices(creditNoteContact, splitNet(amt, 'standard').gross, crnNumber);
+    for (const inv of changed) await mirrorToContact(inv, [creditNoteContact]);
+
     // Deduct amount from dealValue or record as credit adjustment
     const updatedValue = Math.max(0, (Number(creditNoteContact.dealValue) || 0) - amt);
     await db.contacts.update(creditNoteContact.id, {
@@ -877,25 +733,18 @@ const statutoryMetrics = useMemo(() => {
       ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
       : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
 
-    // Update transaction to Settled
-    setTransactions(prev => prev.map(t => {
-      if (t.id === payingTransaction.id) {
-        return {
-          ...t,
-          status: 'Settled',
-          paymentMethod: methodUsed as any,
-          reference: `${t.reference} (${refCode})`,
-          timestamp: new Date().toISOString()
-        };
-      }
-      return t;
-    }));
+    try {
+      const paidAt = new Date().toISOString();
+      await settleSupplierBill(payingTransaction.id, paidAt.slice(0, 10), vatBasis, { paymentMethod: methodUsed, reference: `${payingTransaction.reference} (${refCode})`, timestamp: paidAt });
+    } catch (err) {
+      return alert(`This payment wasn't recorded: ${err instanceof Error ? err.message : err}`);
+    }
 
     // Post to Newsfeed
     try {
       await db.newsFeed.add({
         title: `INVOICE PAID: ${payingTransaction.counterparty}`,
-        content: `Finance disbursed £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
+        content: `Finance recorded a payment of £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
         category: 'Invoice Settlement',
         department: 'Finance',
         actor: currentUser,
@@ -951,33 +800,37 @@ const statutoryMetrics = useMemo(() => {
     alert('✅ Supplier invoice received and queued for payment.');
   };
 
-  /**
-   * Issue a sales invoice: give it a fixed number and date, and on invoice
-   * basis post the sale and its output VAT. Posts once only.
-   */
-  const issueInvoice = async (contact: Contact): Promise<Contact> => {
-    if (!contact.id || contact.invoiceStatus === 'Issued' || contact.invoiceStatus === 'Sent' || contact.invoiceStatus === 'Paid') return contact;
-    const today = new Date().toISOString().split('T')[0];
-    const invoiceNumber = contact.invoiceNumber || `INV-${contact.accountNumber || contact.id}-${today.replace(/-/g, '')}`;
-    const net = Number(contact.dealValue) || 0;
-    if (vatBasis === 'invoice' && net > 0 && !liveLedger.some((e: any) => e.reference === invoiceNumber)) {
-      await postToLedger(postingsForSalesInvoice({ date: today, reference: invoiceNumber, memo: `Invoice to ${contact.company || contact.name}`, net, code: 'standard' }));
-    }
-    const updates = { invoiceStatus: 'Issued' as const, invoiceNumber, invoiceDate: today, updatedAt: new Date().toISOString() };
-    await db.contacts.update(contact.id, updates);
-    return { ...contact, ...updates };
+  /** The customer's invoice, issued if it hasn't been. Null if it was issued before invoices had their own records. */
+  const issueFor = async (contact: Contact) => {
+    const { prefix, termsDays } = await loadInvoiceSettings();
+    return invoiceForContact(contact, { prefix, termsDays });
   };
 
   const handleIssueInvoice = async (contact: Contact) => {
-    await issueInvoice(contact);
+    try {
+      await issueFor(contact);
+    } catch (err) {
+      alert(`This invoice wasn't issued: ${err instanceof Error ? err.message : err}`);
+    }
     onContactUpdated();
   };
 
   const handleMarkDirectSettled = async (contact: Contact) => {
     if (!contact.id) return;
     // Paying an invoice that was never issued makes the payment the tax point,
-    // so issue it first. The bank line itself is posted at reconciliation.
-    contact = await issueInvoice(contact);
+    // so issue it first. Reconciling the bank line later ticks this payment off.
+    try {
+      const inv = await issueFor(contact);
+      if (inv && isOpen(inv)) {
+        const owed = invoiceTotals(inv).balance;
+        const paid = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
+        await mirrorToContact(paid, [contact]);
+      }
+      contact = (await db.contacts.get(contact.id!)) ?? contact;
+    } catch (err) {
+      alert(`This wasn't marked as paid: ${err instanceof Error ? err.message : err}`);
+      return;
+    }
     const amt = Number(contact.dealValue) || 0;
     const money = splitNet(amt, 'standard');
 
@@ -1235,6 +1088,12 @@ const statutoryMetrics = useMemo(() => {
 
         <div className="flex items-center gap-3 w-full md:w-auto">
 
+          <button
+            onClick={() => setShowStatutoryModal(true)}
+            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" /> Profit &amp; Loss and Balance Sheet
+          </button>
           <button
             onClick={handleGenerateAuditReport}
             className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
@@ -1776,8 +1635,6 @@ const statutoryMetrics = useMemo(() => {
                               setPayingTransaction(tx);
                               setPayMethod('Bank Transfer');
                               setBankDetails({
-                                sortCode: '20-45-77',
-                                accountNumber: '88392019',
                                 remittanceRef: `BACS-${tx.reference.substring(0, 12)}`
                               });
                             }}
@@ -1914,7 +1771,7 @@ const statutoryMetrics = useMemo(() => {
       )}
 
       {/* VIEW 5: GRANULAR AUDIT LEDGER */}
-      {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} />}
+      {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} onMatched={onContactUpdated} />}
 
       {activeTab === 'ledger' && (
         <div className="space-y-4">
@@ -2647,30 +2504,10 @@ const statutoryMetrics = useMemo(() => {
                 </div>
               </div>
 
+              <p className="text-[11px] text-slate-400">Biscuit doesn&apos;t send money. Pay the supplier from your bank or card first, then record it here.</p>
+
               {payMethod === 'Bank Transfer' ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier Sort Code</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankDetails.sortCode}
-                        onChange={(e) => setBankDetails({ ...bankDetails, sortCode: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Account Number</label>
-                      <input
-                        type="text"
-                        required
-                        value={bankDetails.accountNumber}
-                        onChange={(e) => setBankDetails({ ...bankDetails, accountNumber: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
-                      />
-                    </div>
-                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
                     <input
@@ -2684,25 +2521,6 @@ const statutoryMetrics = useMemo(() => {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Corporate Cardholder</label>
-                    <input
-                      type="text"
-                      disabled
-                      value={cardDetails.cardHolder}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono cursor-not-allowed"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Card Ending In</label>
-                      <input
-                        type="text"
-                        disabled
-                        value={`•••• •••• •••• ${cardDetails.cardLast4}`}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono cursor-not-allowed"
-                      />
-                    </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-300 mb-1">Bank Auth Code (Optional)</label>
                       <input
@@ -2713,7 +2531,6 @@ const statutoryMetrics = useMemo(() => {
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                       />
                     </div>
-                  </div>
                 </div>
               )}
 
@@ -2729,7 +2546,7 @@ const statutoryMetrics = useMemo(() => {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Authorize & Clear £{payingTransaction.grossAmount.toFixed(2)}
+                  <CheckCircle2 className="w-4 h-4" /> Mark £{payingTransaction.grossAmount.toFixed(2)} as paid
                 </button>
               </div>
             </form>
@@ -3132,9 +2949,22 @@ const statutoryMetrics = useMemo(() => {
               onClose={() => setPhonePaymentContact(null)}
               onPaid={async (amount) => {
                 // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
-                await issueInvoice(phonePaymentContact);
+                // The card has been charged by now, so a problem here must not hide the payment.
+                let settled = true;
+                try {
+                  const inv = await issueFor(phonePaymentContact);
+                  if (inv && isOpen(inv) && inv.currency === 'GBP') {
+                    const take = Math.min(amount, invoiceTotals(inv).balance);
+                    const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card' });
+                    await mirrorToContact(after, [phonePaymentContact]);
+                    settled = !isOpen(after);
+                    if (amount > take) alert(`The card was charged £${amount.toFixed(2)}, but only £${take.toFixed(2)} was owed on ${inv.number}. Refund the difference or raise another invoice for it.`);
+                  }
+                } catch (err) {
+                  alert(`The card payment went through, but it couldn't be put against an invoice: ${err instanceof Error ? err.message : err} Record it on the Invoices tab.`);
+                }
                 await db.contacts.update(phonePaymentContact.id!, {
-                  invoiceStatus: 'Paid',
+                  ...(settled ? { invoiceStatus: 'Paid' as const } : {}),
                   paymentMethod: 'Stripe Card',
                   updatedAt: new Date().toISOString(),
                 });
@@ -3238,19 +3068,19 @@ const statutoryMetrics = useMemo(() => {
                 <div>
                   <div className="flex justify-between py-2 border-b border-slate-800 font-bold text-slate-100">
                     <span>CURRENT & FIXED ASSETS</span>
-                    <span>£{(statutoryMetrics.assets + statutoryMetrics.revenue).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>£{statutoryMetrics.assets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400">
                     <span>CURRENT LIABILITIES & CREDITORS</span>
-                    <span>(£{(statutoryMetrics.liabilities + statutoryMetrics.expenses).toLocaleString('en-GB', { minimumFractionDigits: 2 })})</span>
+                    <span>(£{statutoryMetrics.liabilities.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-700 font-bold text-emerald-400">
                     <span>TOTAL NET ASSETS</span>
-                    <span>£{(statutoryMetrics.assets + statutoryMetrics.revenue - (statutoryMetrics.liabilities + statutoryMetrics.expenses)).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>£{statutoryMetrics.netAssets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-3 border-t-2 border-slate-600 font-bold text-sm text-sky-400 mt-4">
                     <span>SHAREHOLDERS' FUNDS & RESERVES</span>
-                    <span>£{statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>£{statutoryMetrics.shareholdersFunds.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               )}

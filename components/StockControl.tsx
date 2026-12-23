@@ -10,7 +10,7 @@ import { db, InventoryItem } from '../packages/storage/src/db';
 import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, poLines, suggestedOrderQty, threeWayMatch } from '../packages/storage/src/stock';
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { newRecordId } from '../packages/storage/src/contract/ids';
-import { vatBasisNow } from './InvoicesDesk';
+import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
@@ -325,7 +325,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
     try {
       await recordSupplierInvoice(po.id, { number: number.trim(), date, lines: inv, vat });
       if (approve) {
-        await approveSupplierInvoice(po.id, by, match.ok ? undefined : override, vatBasisNow());
+        await approveSupplierInvoice(po.id, by, match.ok ? undefined : override, await currentVatBasis());
         onSaved(`Invoice ${number} approved: it's in Finance → Received Invoices & Payables, ready to pay.`);
       } else onSaved(match.ok ? 'Saved: the invoice matches.' : 'Saved and on hold: it doesn’t match yet.');
     } catch (e: any) { setErr(e.message); }

@@ -6,7 +6,8 @@
 // with finance access has Biscuit open, at most once an hour.
 
 import { db } from './db';
-import { reminderDue, reminderEmail } from './invoicing';
+import { reminderEmail } from './invoicing';
+import { claimReminder, releaseReminder } from './invoiceStore';
 import { invoiceFileName, invoicePdf } from './invoicePdf';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { mailStatus, sendMail } from './mailer';
@@ -24,21 +25,21 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent: number
 
   const today = now.toISOString().slice(0, 10);
   let sent = 0, failed = 0;
-  for (const inv of await db.invoices.toArray()) {
-    const stage = reminderDue(inv, settings.reminders, today);
-    if (!stage) continue;
-    // Claim it first, so a second open tab doesn't send it too.
-    const claimed = { ...inv, reminders: [...inv.reminders, { stage, sentAt: now.toISOString(), to: inv.customerEmail }], updatedAt: now.toISOString() };
-    await db.invoices.put(claimed);
+  for (const { id } of await db.invoices.toArray()) {
+    // Checked again just before each email: someone may have paid since the run started.
+    const claim = await claimReminder(id, settings.reminders, today);
+    if (!claim) continue;
+    const { invoice: inv, stage } = claim;
     try {
       const pdf = await invoicePdf(inv, settings.company);
       await sendMail({ to: [inv.customerEmail], ...reminderEmail(inv, stage, settings.company, today), attachments: [{ filename: invoiceFileName(inv, settings.company), contentType: 'application/pdf', data: pdf }] });
-      sent++;
-      await db.auditLogs.add({ timestamp: now.toISOString(), actor: 'Biscuit (automatic)', action: 'INVOICE_REMINDER_SENT', entityId: inv.number, details: `${stage} for ${inv.number} to ${inv.customerEmail}`, synced: false } as any).catch(() => {});
     } catch {
-      await db.invoices.put(inv); // un-claim so it's tried again
+      await releaseReminder(claim);
       failed++;
+      continue;
     }
+    sent++;
+    await db.auditLogs.add({ timestamp: now.toISOString(), actor: 'Biscuit (automatic)', action: 'INVOICE_REMINDER_SENT', entityId: inv.number, details: `${stage} for ${inv.number} to ${inv.customerEmail}`, synced: false } as any).catch(() => {});
   }
   return { sent, failed };
 }

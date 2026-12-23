@@ -13,6 +13,7 @@ Finance → **Bank Reconciliation**. Export a statement from your online banking
 
 ## Posting
 
+- **Already recorded** (on the Invoices or Payables tab): ticked off, never posted again. This is automatic if the line quotes the reference; otherwise Biscuit asks.
 - **Invoice payment**: recorded on the invoice (part paid or paid), posted with the same entries as recording a payment on the invoice. Invoice basis: Bank / Trade Debtors. Cash basis: the sales and VAT are counted at that point.
 - **Supplier bill**: marked settled. Invoice basis: Trade Creditors / Bank. Cash basis: the cost and input VAT are counted now, then cleared.
 - **No document** (card spends, bank fees): pick a VAT code, add a note, and post it.

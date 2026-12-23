@@ -9,6 +9,7 @@
 
 import { parseCsv, findHeader, norm, money, isoDate } from './accountingImport';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
+import { mentions } from './ledger';
 
 export interface BankLine {
   date: string;
@@ -133,8 +134,9 @@ export function nameScore(name: string, description: string): number {
 export function refInText(ref: string, description: string): boolean {
   const r = compact(ref);
   if (r.length < 3) return false;
-  const d = compact(description);
-  if (d.includes(r)) return true;
+  if (mentions(description, ref)) return true;
+  // With a device code (INV-K7Q-0012), "12" alone could just as well be INV-0012.
+  if (/-[A-Z][A-Z0-9]{2}-\d+$/.test(ref)) return false;
   // "INV-0042" often arrives as "INV42" or "0042".
   const digits = /(\d{2,})$/.exec(r)?.[1];
   if (!digits) return false;

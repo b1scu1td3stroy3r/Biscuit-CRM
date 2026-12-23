@@ -12,6 +12,7 @@
 // Money is handled in whole pence to avoid floating-point drift.
 
 import type { JournalEntry } from './db';
+import { toIsoDate } from './dates';
 
 export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'outside_scope';
 export type VatBasis = 'invoice' | 'cash';
@@ -73,8 +74,8 @@ interface DocPosting {
   createdAt?: string;
 }
 
-function docEntries(d: DocPosting, lines: { dr: string; cr: string; amount: number }[]): JournalEntry[] {
-  const { gross } = splitNet(d.net, d.code);
+function docEntries(d: DocPosting & { gross?: number }, lines: { dr: string; cr: string; amount: number }[]): JournalEntry[] {
+  const gross = d.gross ?? splitNet(d.net, d.code).gross;
   const base = {
     entryDate: d.date,
     reference: d.reference,
@@ -98,6 +99,15 @@ export function postingsForSalesInvoice(d: DocPosting): JournalEntry[] {
   ]);
 }
 
+/** A sale where the VAT is already known, such as a share of an invoice or one in another currency. */
+export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[] {
+  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
+  return docEntries({ ...d, gross: toPounds(toPence(d.net) + toPence(d.vat)) }, [
+    { dr: ACCOUNTS.debtors, cr: income, amount: d.net },
+    { dr: ACCOUNTS.debtors, cr: ACCOUNTS.outputVat, amount: d.vat },
+  ]);
+}
+
 /** Invoice basis: a sales credit note. Reverses part of a sale, including its VAT. */
 export function postingsForCreditNote(d: DocPosting): JournalEntry[] {
   const { net, vat } = splitNet(d.net, d.code);
@@ -109,10 +119,12 @@ export function postingsForCreditNote(d: DocPosting): JournalEntry[] {
 }
 
 /** Invoice basis: a supplier invoice received. We owe the gross; the cost and input VAT are recognised now. */
-export function postingsForPurchaseInvoice(d: DocPosting): JournalEntry[] {
-  const { net, vat } = splitNet(d.net, d.code);
+export function postingsForPurchaseInvoice(d: DocPosting & { vat?: number }): JournalEntry[] {
+  // Reclaim the VAT the supplier actually charged when it's known, not what the rate implies.
+  const { net } = splitNet(d.net, d.code);
+  const vat = d.vat ?? splitNet(d.net, d.code).vat;
   const cost = d.code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases;
-  return docEntries(d, [
+  return docEntries({ ...d, gross: toPounds(toPence(net) + toPence(vat)) }, [
     { dr: cost, cr: ACCOUNTS.creditors, amount: net },
     { dr: ACCOUNTS.inputVat, cr: ACCOUNTS.creditors, amount: vat },
   ]);
@@ -200,9 +212,12 @@ const inPeriod = (date: string | undefined, from?: string, to?: string) =>
  * Boxes 1 to 5 are in pounds and pence; boxes 6 to 9 are whole pounds, as HMRC requires.
  */
 export function computeVatReturn(entries: Partial<JournalEntry>[], period: { from?: string; to?: string } = {}): VatReturn {
-  let box1 = 0, box4 = 0, box6 = 0, box7 = 0, used = 0, unclassified = 0;
+  let box1 = 0, box4 = 0, box6 = 0, box7 = 0, used = 0, unclassified = 0, undated = 0;
   for (const e of entries) {
-    if (!inPeriod(e.entryDate, period.from, period.to)) continue;
+    // Bank lines saved by older versions can hold the bank's own date format, e.g. 23/12/2026.
+    const entryDate = toIsoDate(e.entryDate);
+    if (!entryDate && (e.debitAccount || e.creditAccount)) undated++;
+    if ((period.from || period.to) && !inPeriod(entryDate, period.from, period.to)) continue;
     const amount = toPence(Number(e.amount) || 0);
     const cr = accountCode(e.creditAccount);
     const dr = accountCode(e.debitAccount);
@@ -231,6 +246,7 @@ export function computeVatReturn(entries: Partial<JournalEntry>[], period: { fro
   if (unclassified) {
     warnings.push(`${unclassified} ledger ${unclassified === 1 ? 'entry has' : 'entries have'} no VAT code, so ${unclassified === 1 ? 'its' : 'their'} VAT may be missing. Check them before filing.`);
   }
+  if (undated) warnings.push(`${undated} ledger ${undated === 1 ? 'entry has' : 'entries have'} a date Biscuit can't read, so ${undated === 1 ? 'it is' : 'they are'} left out. Check ${undated === 1 ? 'it' : 'them'} before filing.`);
   return {
     box1: toPounds(box1),
     box2: 0,

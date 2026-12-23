@@ -13,7 +13,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
   if (!isOpen) return null;
 
   const [step, setStep] = useState<'upload' | 'mapping' | 'complete'>('upload');
-  const [targetTable, setTargetTable] = useState<'contacts' | 'inventory' | 'journalEntries'>('contacts');
+  const [targetTable, setTargetTable] = useState<'contacts' | 'inventory'>('contacts');
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [csvRows, setCsvRows] = useState<string[][]>([]);
   const [columnMap, setColumnMap] = useState<Record<string, string>>({});
@@ -21,8 +21,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
 
   const tableFields = {
     contacts: ['name', 'email', 'phone', 'company', 'status', 'value'],
-    inventory: ['sku', 'name', 'onHand', 'unitCost', 'location'],
-    journalEntries: ['accountCode', 'description', 'debit', 'credit', 'reference']
+    inventory: ['sku', 'name', 'onHand', 'unitCost', 'location']
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -69,7 +68,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
           if (mappedHeader) {
             const colIdx = csvHeaders.indexOf(mappedHeader);
             let val: any = row[colIdx] || '';
-            if (['value', 'onHand', 'unitCost', 'debit', 'credit'].includes(field)) {
+            if (['value', 'onHand', 'unitCost'].includes(field)) {
               val = parseFloat(val) || 0;
             }
             record[field] = val;
@@ -117,7 +116,6 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
               >
                 <option value="contacts">CRM Customer Pipeline & Accounts (Salesforce / HubSpot)</option>
                 <option value="inventory">WMS Warehouse Stock Catalog (SAP / NetSuite)</option>
-                <option value="journalEntries">General Ledger Opening Balances (QuickBooks / Xero)</option>
               </select>
             </div>
 
