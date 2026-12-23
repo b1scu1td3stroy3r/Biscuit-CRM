@@ -200,6 +200,9 @@ export function onTeamSyncStatus(l: (s: TeamSyncStatus) => void): () => void {
 
 /** What a sync error means for the person looking at it, instead of the provider's own wording. */
 export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provider' | 'spaceName'>): string {
+  if (s.provider === 'folder' || s.provider === 'webdav') {
+    return e.kind === 'not_found' ? `Biscuit can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
+  }
   const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
   if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
   if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;

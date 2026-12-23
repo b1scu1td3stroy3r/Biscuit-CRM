@@ -49,6 +49,11 @@ describe('sync errors in plain English', () => {
     expect(syncErrorText({ kind: 'permission_denied', message: 'Writing a batch: Insufficient permissions for the specified parent. (403)' }, s)).toMatch(/view “Sales” but not change it/);
     expect(syncErrorText({ kind: 'not_found', message: 'File not found: abc (404)' }, s)).toMatch(/no longer open “Sales”/);
   });
+  it('own storage never tells people to ask in SharePoint', () => {
+    const own = { provider: 'webdav' as const, spaceName: 'Sales' };
+    expect(syncErrorText({ kind: 'not_found', message: 'x' }, own)).toMatch(/folder or server is connected/);
+    expect(syncErrorText({ kind: 'permission_denied', message: 'the username or app password was refused.' }, own)).toMatch(/app password was refused/);
+  });
   it('an expired sign-in is not described as view only', () => {
     expect(syncErrorText({ kind: 'permission_denied', message: 'Listing batches: Invalid Credentials (401)' }, s)).toMatch(/Invalid Credentials/);
   });

@@ -54,6 +54,7 @@ export function folderSyncStore(actor?: string) {
   };
   return {
     listSpaces: () => wrap<SpaceInfo[]>(s => s.listSpaces()),
+    getSpace: (id: string) => wrap<SpaceInfo>(s => s.getSpace(id)),
     createSpace: (name: string) => wrap<SpaceInfo>(s => s.createSpace(name)),
     removeSpace: (id: string) => wrap<void>(s => s.removeSpace(id)),
     appendBatch: (id: string, b: ChangeBatch) => wrap<BatchRef>(s => s.appendBatch(id, b)),

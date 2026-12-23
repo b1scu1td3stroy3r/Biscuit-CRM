@@ -144,6 +144,14 @@ export class SignedFileStore implements ChangeLogStore {
     } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
   }
 
+  /** These folders are listed directly, with no search index to wait for, so the list is enough. */
+  async getSpace(spaceId: string): Promise<Result<SpaceInfo>> {
+    const all = await this.listSpaces();
+    if (!all.ok) return all as Result<never>;
+    const space = all.value.find((x) => x.id === spaceId);
+    return space ? ok(space) : fail('not_found', 'This shared space is no longer there.');
+  }
+
   async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
     if (!safeSpaceName(spaceId) || !safeDevice(batch.deviceId) || !Number.isInteger(batch.seq) || batch.seq < 1) return fail('invalid', 'Unsafe space, device ID or number.');
     const dir = this.dir(spaceId);
