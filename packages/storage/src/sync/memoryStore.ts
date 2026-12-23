@@ -51,6 +51,11 @@ export class MemoryLogStore implements ChangeLogStore {
     return ok(out);
   }
 
+  async getSpace(spaceId: string): Promise<Result<SpaceInfo>> {
+    const access = this.access(spaceId);
+    return access ? ok({ id: spaceId, name: this.cloud.spaces.get(spaceId)!.name, access }) : fail('not_found', 'You do not have access to this space.');
+  }
+
   async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
     const a = this.access(spaceId);
     if (!a) return fail('permission_denied', 'You do not have access to this space.');

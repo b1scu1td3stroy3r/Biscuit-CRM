@@ -18,7 +18,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
-import type { Result } from '../contract/types';
+import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { Applied, applyRemoteChanges, conflictsFor, LocalTable, recordLocalChanges, TableSpec } from './tableBridge';
@@ -169,6 +169,14 @@ export function onTeamSyncStatus(l: (s: TeamSyncStatus) => void): () => void {
   return () => listeners.delete(l);
 }
 
+/** What a sync error means for the person looking at it, instead of the provider's own wording. */
+export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provider' | 'spaceName'>): string {
+  const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
+  if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
+  if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;
+  return e.message;
+}
+
 // ---- running ----
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -189,7 +197,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const engine = new SyncEngine(storeFor(s), saved.engine);
       let recorded = 0;
       for (const spec of SYNCED_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
-      const report = await engine.sync();
+      const report = await engine.sync(s.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
@@ -204,7 +212,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         running: false,
         lastRunAt: new Date().toISOString(),
         lastResult: { recorded, ...applied, pushed: Object.values(report.pushed).reduce((a, b) => a + b, 0) },
-        error: errors.length ? errors.map((e) => e.message).join(' ') : null,
+        error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         conflicts,
       });
       if (applied.added + applied.updated + applied.removed) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));

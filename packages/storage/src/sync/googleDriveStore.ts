@@ -1,6 +1,7 @@
 // packages/storage/src/sync/googleDriveStore.ts
 //
-// ChangeLogStore over Google Drive. NOT YET VERIFIED AGAINST A LIVE WORKSPACE:
+// ChangeLogStore over Google Drive. Checked between two real personal accounts
+// (December 2026), but NOT YET ON A LIVE WORKSPACE OR SHARED DRIVE:
 // see the open questions in docs/sync-and-access.md before relying on it.
 //
 // - A space is a Drive folder marked with appProperties { biscuitSpace: '1' },
@@ -48,6 +49,14 @@ export class GoogleDriveStore implements ChangeLogStore {
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);
     return ok(spaces);
+  }
+
+  async getSpace(spaceId: string): Promise<Result<SpaceInfo>> {
+    const res = await this.get(`${DRIVE}/files/${encodeURIComponent(spaceId)}?fields=id,name,trashed,capabilities(canAddChildren)&supportsAllDrives=true`);
+    if (!res.ok) return httpError(res, 'Opening the space');
+    const x: any = await res.json();
+    if (x.trashed) return fail('not_found', 'The shared folder is in the bin.');
+    return ok({ id: x.id, name: x.name, access: x.capabilities?.canAddChildren ? 'write' : 'read' });
   }
 
   /**

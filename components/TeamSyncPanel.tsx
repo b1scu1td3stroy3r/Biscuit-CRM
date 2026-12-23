@@ -116,7 +116,9 @@ export default function TeamSyncPanel() {
       const r = await storeFor({ provider, siteId: id }).listSpaces();
       if (!r.ok) throw new Error(r.error.message);
       setSpaces(r.value);
-      if (!r.value.length) setMessage({ kind: 'ok', text: 'No shared spaces yet. Create one below, then share it with your team.' });
+      if (!r.value.length) setMessage({ kind: 'ok', text: provider === 'google'
+        ? 'No shared spaces found. If a colleague has just shared one with you, Google can take a few minutes to show it, so try again shortly. Otherwise create one below and share it with your team.'
+        : 'No shared spaces yet. Create one below, then share it with your team.' });
     });
 
   const [checkSteps, setCheckSteps] = useState<CheckStep[] | null>(null);

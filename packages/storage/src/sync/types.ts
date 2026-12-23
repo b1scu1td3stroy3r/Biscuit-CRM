@@ -57,6 +57,12 @@ export interface BatchRef {
 export interface ChangeLogStore {
   /** Spaces this user can open. Spaces they cannot open are simply absent. */
   listSpaces(): Promise<Result<SpaceInfo[]>>;
+  /**
+   * One space, looked up by ID. Fails with not_found if this user cannot open
+   * it. Unlike listSpaces this never waits for the provider's search index,
+   * which on Google Drive can take minutes to show a newly shared folder.
+   */
+  getSpace(spaceId: string): Promise<Result<SpaceInfo>>;
   /** Write a new batch file. Fails with conflict if that device and seq already exist; never overwrites. */
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>>;
   /** All batch files in a space. Cheap enough to call on every sync; providers may use change cursors to speed it up. */
