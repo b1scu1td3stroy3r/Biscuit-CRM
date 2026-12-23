@@ -19,7 +19,7 @@ export default function HealthWizard({ isOpen, onClose, folderId, currentUserRol
     oauthClientId: boolean;
     latencyMs: number | null;
   }>({
-    indexedDb: true,
+    indexedDb: typeof indexedDB !== 'undefined',
     driveConfig: !!folderId,
     oauthClientId: !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
     latencyMs: null,
@@ -31,14 +31,19 @@ export default function HealthWizard({ isOpen, onClose, folderId, currentUserRol
     setRunning(true);
     const start = performance.now();
 
-    // 1. Verify IndexedDB storage readiness
-    const count = await db.contacts.count();
+    // 1. Verify IndexedDB storage readiness: an actual read, not an assumption
+    let indexedDbOk = true;
+    try {
+      await db.contacts.count();
+    } catch {
+      indexedDbOk = false;
+    }
 
     // 2. Compute local system latency
     const duration = Math.round(performance.now() - start);
 
     setResults({
-      indexedDb: true,
+      indexedDb: indexedDbOk,
       driveConfig: !!folderId,
       oauthClientId: !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
       latencyMs: duration,
@@ -66,7 +71,7 @@ export default function HealthWizard({ isOpen, onClose, folderId, currentUserRol
               <Database className="w-4 h-4 text-indigo-400" />
               <div>
                 <div className="text-xs font-semibold text-slate-200">Dexie IndexedDB Engine</div>
-                <div className="text-[10px] text-slate-400">Zero-storage local cache</div>
+                <div className="text-[10px] text-slate-400">Local database in this browser</div>
               </div>
             </div>
             {results.indexedDb ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <XCircle className="w-4 h-4 text-rose-400" />}

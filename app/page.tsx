@@ -62,7 +62,6 @@ import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
-import EnterpriseFleetHubModal from '../components/EnterpriseFleetHubModal';
 import HMRCComplianceBridgeModal from '../components/HMRCComplianceBridgeModal';
 import EnterpriseSSOModal from '../components/EnterpriseSSOModal';
 import SecurityThreatAuditModal from '../components/SecurityThreatAuditModal';
@@ -70,12 +69,10 @@ import EnterpriseCompliancePackModal from '../components/EnterpriseCompliancePac
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import SAPBOMDesk from '../components/SAPBOMDesk';
-import WorkdayHeadcountDesk from '../components/WorkdayHeadcountDesk';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import CPQModal from '../components/CPQModal';
 import OpenBankingSyncModal from '../components/OpenBankingSyncModal';
 import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
-import BiscuitAICopilotDrawer from '../components/BiscuitAICopilotDrawer';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
@@ -255,11 +252,10 @@ export default function Dashboard() {
   const [showCPQModal, setShowCPQModal] = useState(false);
   const [showOpenBankingModal, setShowOpenBankingModal] = useState(false);
   const [showAuditDrawer, setShowAuditDrawer] = useState(false);
-  const [showAICopilotDrawer, setShowAICopilotDrawer] = useState(false);
   const [showCryptoSignModal, setShowCryptoSignModal] = useState(false);
   const [showCSVModal, setShowCSVModal] = useState(false);
   const [showSyncModal, setShowSyncModal] = useState(false);
-  const [showFleetModal, setShowFleetModal] = useState(false);
+
   const [showHMRCModal, setShowHMRCModal] = useState(false);
   const [showSSOModal, setShowSSOModal] = useState(false);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
@@ -712,8 +708,8 @@ export default function Dashboard() {
           department: department,
           tier: department === 'MD' ? 'Director' : 'Staff',
           status: 'Active',
-          xp: 200,
-          level: 2,
+          xp: 0,
+          level: 1,
           dealsClosed: 0,
           handoverActive: false,
         };
@@ -766,30 +762,7 @@ export default function Dashboard() {
   };
 
 
-  // Live stock allocation state for Sales -> Operations pipeline automation
-  const [warehouseStock, setWarehouseStock] = useState({
-    onHand: 450,
-    reserved: 80,
-    sku: 'BOX-EXP-01'
-  });
 
-  const handleStageTransitionStockHook = (contactId: string | number, fromStage: string, toStage: string) => {
-    // 1. Moving to Active Sales reserves stock units
-    if (toStage === 'Sales' && fromStage !== 'Sales') {
-      setWarehouseStock(prev => ({
-        ...prev,
-        reserved: prev.reserved + 25
-      }));
-    }
-    // 2. Moving to Logistics (Dispatched) deducts physical inventory
-    if (toStage === 'Logistics') {
-      setWarehouseStock(prev => ({
-        ...prev,
-        onHand: Math.max(0, prev.onHand - 25),
-        reserved: Math.max(0, prev.reserved - 25)
-      }));
-    }
-  };
 
   const handleCreateCSTicket = (ticketData: {
     customerName: string;
@@ -917,7 +890,6 @@ export default function Dashboard() {
     if (currentIndex >= PIPELINE_STAGES.length - 1) return;
 
     const nextStage = PIPELINE_STAGES[currentIndex + 1].key;
-    handleStageTransitionStockHook(contact.id, contact.stage, nextStage);
     const now = new Date().toISOString();
 
     await db.contacts.update(contact.id!, {
@@ -948,6 +920,15 @@ export default function Dashboard() {
         createdAt: now,
       });
     }
+
+    // Local audit trail too (achievements and history read it), not only Drive.
+    db.auditLogs.add({
+      timestamp: now,
+      actor: senderName,
+      action: 'UPDATE_STAGE',
+      entityId: `Contact_${contact.id}`,
+      details: `Advanced stage to "${nextStage}" for ${contact.name} [${contact.accountNumber}]`,
+    }).catch(console.warn);
 
     authenticateToken(false).then(async (t) => {
       const activeFolder = folderId || localStorage.getItem('biscuit_crm_drive_folder_id');
@@ -1108,7 +1089,7 @@ export default function Dashboard() {
   ];
 
   const userTier = currentProfile?.tier || (isMD ? 'Director' : 'Staff');
-  const userXP = currentProfile?.xp || 200;
+  const userXP = currentProfile?.xp ?? 0;
   const prog = computeProgression(userTier, userXP);
   const progressPercent = Math.min(100, Math.max(0, ((userXP - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
@@ -1209,10 +1190,11 @@ export default function Dashboard() {
           </button>
           <button
             onClick={() => setIsHealthOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${isOnline ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-300 border-amber-500/20'}`}
+            title="Run a system check"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            System Live
+            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+            {isOnline ? 'Online' : 'Offline: changes saved here'}
           </button>
         </div>
       </header>
@@ -2474,12 +2456,10 @@ export default function Dashboard() {
           <CPQModal isOpen={showCPQModal} onClose={() => setShowCPQModal(false)} />
       <OpenBankingSyncModal isOpen={showOpenBankingModal} onClose={() => setShowOpenBankingModal(false)} />
       <TimeMachineAuditDrawer isOpen={showAuditDrawer} onClose={() => setShowAuditDrawer(false)} />
-      <BiscuitAICopilotDrawer isOpen={showAICopilotDrawer} onClose={() => setShowAICopilotDrawer(false)} />
 
           <CryptoSignatureModal isOpen={showCryptoSignModal} onClose={() => setShowCryptoSignModal(false)} />
           <UniversalCSVOnboardingModal isOpen={showCSVModal} onClose={() => setShowCSVModal(false)} />
       <SyncDiagnosticsModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
-      <EnterpriseFleetHubModal isOpen={showFleetModal} onClose={() => setShowFleetModal(false)} />
       <HMRCComplianceBridgeModal isOpen={showHMRCModal} onClose={() => setShowHMRCModal(false)} />
       <EnterpriseSSOModal isOpen={showSSOModal} onClose={() => setShowSSOModal(false)} />
       <SecurityThreatAuditModal isOpen={showSecurityModal} onClose={() => setShowSecurityModal(false)} />
