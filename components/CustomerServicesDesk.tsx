@@ -111,10 +111,11 @@ export default function CustomerServicesDesk({
   }, [showStockModal]);
 
 
-  // Inbound Call Simulator State
-  const [incomingCall, setIncomingCall] = useState<boolean>(true);
+  // Call console state. Nothing rings until a call actually comes in (or the
+  // demo-only simulate button is used); real calls pop up via the relay.
+  const [incomingCall, setIncomingCall] = useState<boolean>(false);
   const [activeCallTimer, setActiveCallTimer] = useState<number>(0);
-  const [ringTimeSeconds, setRingTimeSeconds] = useState<number>(4);
+  const [ringTimeSeconds, setRingTimeSeconds] = useState<number>(0);
   const [isCallConnected, setIsCallConnected] = useState<boolean>(false);
   const [callNotes, setCallNotes] = useState<string>("");
   const [ticketPriority, setTicketPriority] = useState<"Urgent" | "High" | "Normal">("Normal");
@@ -282,8 +283,8 @@ export default function CustomerServicesDesk({
               <span>Avg Call Wait Time</span>
               <Clock className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-xl font-bold font-mono text-white">22s</div>
-            <div className="text-[10px] text-emerald-400 font-medium">Telecom SLA: &lt; 30s Target</div>
+            <div className="text-xl font-bold font-mono text-slate-500">—</div>
+            <div className="text-[10px] text-slate-500 font-medium">Needs wait times from your phone system · target &lt; 30s</div>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold">
@@ -293,9 +294,11 @@ export default function CustomerServicesDesk({
               <div className="text-[10px] uppercase font-bold text-slate-400">Answer Speed SLA</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
                 Target: &le; {csKpis.maxAnswerSec}s
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-sm font-semibold ${ringTimeSeconds <= csKpis.maxAnswerSec ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
-                  {ringTimeSeconds <= csKpis.maxAnswerSec ? 'Compliant' : 'Breached'}
-                </span>
+                {incomingCall && (
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-sm font-semibold ${ringTimeSeconds <= csKpis.maxAnswerSec ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
+                    {ringTimeSeconds <= csKpis.maxAnswerSec ? 'Compliant' : 'Breached'}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -434,12 +437,13 @@ export default function CustomerServicesDesk({
             <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-lg text-xs space-y-2">
               <div className="flex justify-between text-slate-400">
                 <span>Avg Answer Speed:</span>
-                <span className="font-bold text-emerald-400 font-mono">4.2s (Target &lt;10s)</span>
+                <span className="font-mono text-slate-500">— (target &lt;{csKpis.maxAnswerSec}s)</span>
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>First Contact Resolution:</span>
-                <span className="font-bold text-indigo-400 font-mono">92.4%</span>
+                <span className="font-mono text-slate-500">—</span>
               </div>
+              <p className="text-[10px] text-slate-500">These fill in once calls are logged; Biscuit doesn’t estimate them.</p>
             </div>
           </div>
 

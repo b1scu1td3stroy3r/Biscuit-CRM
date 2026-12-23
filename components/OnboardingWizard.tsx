@@ -237,7 +237,7 @@ export default function OnboardingWizard({ isOpen, onClose, onComplete }: Onboar
                   <p className="text-xs text-slate-400">
                     {vaultInfo?.foundExistingDatabase 
                       ? 'Existing customer database discovered and ready for pipeline sync.' 
-                      : 'Vault initialized. Ready to sync customer pipeline with zero server persistence.'}
+                      : 'Vault initialized. Your data is stored in this browser and your own cloud, not on a Biscuit server.'}
                   </p>
                 </div>
               </div>

@@ -69,7 +69,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     await db.employees.add({
       ...newHire,
       status: 'Active',
-      xp: 100,
+      xp: 0,
       level: 1,
       dealsClosed: 0,
       handoverActive: false,

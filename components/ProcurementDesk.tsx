@@ -26,6 +26,7 @@ import {
   Mail,
   Send
 } from 'lucide-react';
+import { withoutOldSampleStock } from '../packages/storage/src/sampleData';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { randomRef } from '../packages/storage/src/refs';
 
@@ -102,16 +103,13 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     if (typeof window !== 'undefined') {
       try {
         const saved = localDocs.getItem('biscuit_crm_inventory');
-        if (saved) return JSON.parse(saved);
+        if (saved) return withoutOldSampleStock(JSON.parse(saved));
       } catch (e) {
         console.warn(e);
       }
     }
-    return [
-      { id: 'stk-1', sku: 'BOX-EXP-500', item: 'Corrugated Boxes', category: 'Packaging', onHand: 450, reserved: 50, available: 400, reorderLevel: 100, location: 'Bay 2 - Rack B', lastRestocked: '2026-11-02' },
-      { id: 'stk-2', sku: 'STRP-HD-100', item: 'Reinforced Strapping Bands', category: 'Consumables', onHand: 800, reserved: 120, available: 680, reorderLevel: 200, location: 'Bay 1 - Shelf 4', lastRestocked: '2026-11-04' },
-      { id: 'stk-3', sku: 'CRTE-WTR-200', item: 'Heavy Duty Weatherproof Crates', category: 'Storage', onHand: 60, reserved: 15, available: 45, reorderLevel: 25, location: 'Bay 3 - Pallet Rack 1', lastRestocked: '2026-10-28' },
-    ];
+    // Start empty: stock comes from goods-in, imports or manual entry, never made up.
+    return [];
   });
 
   useEffect(() => {
@@ -640,9 +638,7 @@ Biscuit CRM`;
           <div>
             <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
               Procurement, Vendor Management & Inventory POs
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                Audit Active
-              </span>
+
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
               Multi-timeframe PO expenditure audits, received quote tenders, unit-price comparisons & supplier governance.

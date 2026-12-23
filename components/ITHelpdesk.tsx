@@ -681,8 +681,8 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
       {activeTab === 'schema' && (
         <div className="space-y-6">
           <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl">
-            <h3 className="text-sm font-bold text-white mb-1">Salesforce-Grade Custom Schema Engine</h3>
-            <p className="text-xs text-slate-400 mb-4">Define custom fields at runtime. Zero-knowledge local persistence ensures fields render across Deal Drawers without hardcoded schemas.</p>
+            <h3 className="text-sm font-bold text-white mb-1">Custom fields</h3>
+            <p className="text-xs text-slate-400 mb-4">Define custom fields at runtime. Add your own fields to customer records. They appear on every deal and are saved with your data.</p>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="text"

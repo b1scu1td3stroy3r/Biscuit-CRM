@@ -157,7 +157,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             department: item.department || 'Sales',
             tier: item.tier || 'Staff',
             status: 'Active',
-            xp: item.xp || 200,
+            xp: Number(item.xp) || 0,
             level: item.level || 2,
             dealsClosed: 0,
             handoverActive: false,
@@ -193,7 +193,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             <h2 className="font-bold text-slate-100 text-base">New Business Onboarding & CRM Migration Desk</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Migrate from HubSpot, Salesforce, Pipedrive, or Excel. 100% Client-Side Ingestion &bull; Zero Server Storage &bull; Instant Drive Sync
+            Migrate from HubSpot, Salesforce, Pipedrive, or Excel. Files are read in your browser and never uploaded to a Biscuit server.
           </p>
         </div>
 

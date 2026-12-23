@@ -9,6 +9,7 @@ import {
   XCircle, Crown, X
 } from 'lucide-react';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
+import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
 import { syncLeaveToGoogleCalendar, deleteCalendarEvent, syncLeaveToMicrosoftCalendar, deleteMicrosoftCalendarEvent } from '../packages/storage/src/calendarSync';
 
 interface EmployeeHubProps {
@@ -106,13 +107,13 @@ export default function EmployeeHub({
   
   const [profile, setProfile] = useState<EmployeeProfile>({
     name: currentRepName || 'Team Member',
-    role: 'Sales Lead',
+    role: 'Team member',
     department: 'Sales',
-    tier: 'Team Leader',
+    tier: 'Staff',
     status: 'Active',
-    xp: 685,
-    level: 3,
-    dealsClosed: 4,
+    xp: 0,
+    level: 1,
+    dealsClosed: 0,
     handoverActive: false,
   });
 
@@ -134,6 +135,27 @@ export default function EmployeeHub({
   }, [profile?.department, profile?.id]);
 
   const [notes, setNotes] = useState<WhiteboardNote[]>([]);
+  // Achievements from real activity, not hard-coded.
+  const [speedDemon, setSpeedDemon] = useState(false);
+  const [backupFresh, setBackupFresh] = useState(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const logs = await db.auditLogs.where('action').equals('UPDATE_STAGE').toArray().catch(async () => (await db.auditLogs.toArray()).filter((l: any) => l.action === 'UPDATE_STAGE'));
+        const perDay = new Map<string, number>();
+        for (const l of logs as any[]) {
+          if (String(l.actor || '').toLowerCase() !== String(currentRepName || '').toLowerCase()) continue;
+          const day = String(l.timestamp || '').slice(0, 10);
+          perDay.set(day, (perDay.get(day) || 0) + 1);
+        }
+        setSpeedDemon([...perDay.values()].some((n) => n >= 3));
+      } catch {
+        setSpeedDemon(false);
+      }
+      const latest = [getLastVerifiedBackup('google'), getLastVerifiedBackup('microsoft')].filter(Boolean).map((b) => Date.parse(b!.verifiedAt)).sort((a, b) => b - a)[0];
+      setBackupFresh(!!latest && Date.now() - latest < 24 * 60 * 60 * 1000);
+    })();
+  }, [currentRepName]);
   const [newNoteText, setNewNoteText] = useState('');
   const [newNoteTitle, setNewNoteTitle] = useState('');
   const [selectedColor, setSelectedColor] = useState<'amber' | 'sky' | 'emerald' | 'purple' | 'rose'>('amber');
@@ -258,8 +280,8 @@ export default function EmployeeHub({
           department: 'Sales',
           tier: 'Staff',
           status: 'Active',
-          xp: 450,
-          level: 3,
+          xp: 0,
+          level: 1,
           dealsClosed: contacts.filter(c => c.stage === 'Customer Service').length,
           handoverActive: false,
         };
@@ -1360,14 +1382,14 @@ export default function EmployeeHub({
                   <div className="text-xs font-semibold text-slate-100">Speed Demon</div>
                   <div className="text-[10px] text-slate-400">Advance 3 deals in a single business day</div>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">Unlocked</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-sm border ${speedDemon ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-slate-500 bg-slate-800/40 border-slate-700'}`}>{speedDemon ? 'Unlocked' : 'Locked'}</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-semibold text-slate-100">Zero-Storage Master</div>
-                  <div className="text-[10px] text-slate-400">Maintain 100% sync integrity on Google Drive</div>
+                  <div className="text-xs font-semibold text-slate-100">Backed Up</div>
+                  <div className="text-[10px] text-slate-400">A verified backup to Google Drive or OneDrive in the last 24 hours</div>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">Active</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-sm border ${backupFresh ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-slate-500 bg-slate-800/40 border-slate-700'}`}>{backupFresh ? 'Active' : 'Not yet'}</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
                 <div>

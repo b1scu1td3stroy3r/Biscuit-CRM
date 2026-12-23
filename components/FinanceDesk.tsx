@@ -523,8 +523,8 @@ const statutoryMetrics = useMemo(() => {
   };
 
   // Stripe Configuration
-  const [stripeKey, setStripeKey] = useState('');
-  const [isKeySaved, setIsKeySaved] = useState(false);
+  // Stripe's secret key lives only on the server; the browser can see only the publishable key.
+  const stripeMode = (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '').startsWith('pk_live_') ? 'live' : (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '').startsWith('pk_test_') ? 'test' : null;
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
@@ -624,10 +624,6 @@ const statutoryMetrics = useMemo(() => {
 
   // Load Stripe Key & Courier Shipping Costs
   useEffect(() => {
-    // The Stripe secret key is configured server-side (STRIPE_SECRET_KEY) and is
-    // never read from or stored in the browser. Flag as configured for the UI.
-    setIsKeySaved(true);
-
     // Pull shipping costs from Operations Desk if not yet synchronized
     try {
       const shippingDeductions = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || '[]');
@@ -661,16 +657,7 @@ const statutoryMetrics = useMemo(() => {
     }
   }, []);
 
-  const handleSaveKey = (e: React.FormEvent) => {
-    e.preventDefault();
-    // The Stripe secret key now lives only in server env (STRIPE_SECRET_KEY).
-    // Never persist a secret key in the browser (localStorage is readable by any
-    // script running on the page, e.g. via XSS). This handler is retained only so
-    // the legacy form does not error; the key-entry field is vestigial and should
-    // be removed in a follow-up.
-    setIsKeySaved(true);
-    alert('Stripe is configured on the server. No secret key is stored in the browser.');
-  };
+
 
   // Helper to record a transaction in ledger
   const recordTransaction = (tx: Omit<FinancialTransaction, 'id'>) => {
@@ -1344,9 +1331,9 @@ const statutoryMetrics = useMemo(() => {
           <div>
             <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
               Financial Operations, Credit Control & Treasury Desk
-              {isKeySaved && (
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Stripe Live
+              {stripeMode && (
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1 border ${stripeMode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
+                  <CheckCircle2 className="w-3 h-3" /> {stripeMode === 'live' ? 'Stripe live' : 'Stripe test mode'}
                 </span>
               )}
             </h3>
@@ -1357,21 +1344,6 @@ const statutoryMetrics = useMemo(() => {
         </div>
 
         <div className="flex items-center gap-3 w-full md:w-auto">
-          <form onSubmit={handleSaveKey} className="flex items-center gap-2">
-            <input
-              type="password"
-              placeholder="Stripe Secret Key (sk_live_...)"
-              value={stripeKey}
-              onChange={(e) => setStripeKey(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 font-mono w-56 focus:outline-hidden focus:border-purple-400"
-            />
-            <button
-              type="submit"
-              className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition"
-            >
-              Save Key
-            </button>
-          </form>
 
           <button
             onClick={handleGenerateAuditReport}
