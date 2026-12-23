@@ -3,12 +3,83 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
+import {
+  backupToDrive,
+  fetchLatestBackup,
+  getLastVerifiedBackup,
+  restoreSnapshot,
+  VerifiedBackup,
+} from '../packages/storage/src/driveBackup';
+
+/** The signed-in Google session, if it is still valid. */
+function getDriveSession(): { token: string; folderId: string } | null {
+  const token = localStorage.getItem('biscuit_crm_google_token');
+  const exp = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
+  const folderId = localStorage.getItem('biscuit_crm_drive_folder_id');
+  if (!token || !folderId || Date.now() > exp - 60000) return null;
+  return { token, folderId };
+}
 
 export default function AutoSnapshotEngine() {
   const [isPersisted, setIsPersisted] = useState<boolean | null>(null);
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [cloudTab, setCloudTab] = useState(false);
+  const [lastVerified, setLastVerified] = useState<VerifiedBackup | null>(null);
+  const [driveBusy, setDriveBusy] = useState<'backup' | 'restore' | null>(null);
+  const [driveMessage, setDriveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLastVerified(getLastVerifiedBackup());
+    const onVerified = () => setLastVerified(getLastVerifiedBackup());
+    window.addEventListener('biscuit:backup-verified', onVerified);
+    return () => window.removeEventListener('biscuit:backup-verified', onVerified);
+  }, []);
+
+  const handleDriveBackup = async () => {
+    const session = getDriveSession();
+    if (!session) {
+      setDriveMessage('Sign in with Google first (use Sync), then try again.');
+      return;
+    }
+    setDriveBusy('backup');
+    setDriveMessage(null);
+    try {
+      const verified = await backupToDrive(session.token, session.folderId);
+      setLastVerified(verified);
+      setDriveMessage(`Backed up and verified: ${verified.fileName}`);
+    } catch (err: any) {
+      setDriveMessage(err?.message || 'Backup failed.');
+    } finally {
+      setDriveBusy(null);
+    }
+  };
+
+  const handleDriveRestore = async () => {
+    const session = getDriveSession();
+    if (!session) {
+      setDriveMessage('Sign in with Google first (use Sync), then try again.');
+      return;
+    }
+    setDriveBusy('restore');
+    setDriveMessage(null);
+    try {
+      const { file, snapshot } = await fetchLatestBackup(session.token, session.folderId);
+      const when = new Date(file.createdTime).toLocaleString();
+      const ok = window.confirm(
+        `Restore the backup from ${when}?\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
+      );
+      if (!ok) return;
+      await triggerDatabaseExport();
+      const result = await restoreSnapshot(snapshot);
+      alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.`);
+      window.location.reload();
+    } catch (err: any) {
+      setDriveMessage(err?.message || 'Restore failed.');
+    } finally {
+      setDriveBusy(null);
+    }
+  };
 
   // BYO S3 / R2 Configuration
   const [s3Endpoint, setS3Endpoint] = useState('');
@@ -161,7 +232,7 @@ export default function AutoSnapshotEngine() {
                   <div className="flex justify-between text-slate-300">
                     <span>Browser Storage Status:</span>
                     <span className={isPersisted ? 'text-emerald-400 font-bold' : 'text-amber-400'}>
-                      {isPersisted ? 'Persistent (Eviction Immune)' : 'Standard'}
+                      {isPersisted ? 'Persistent (less likely to be cleared)' : 'Standard (may be cleared)'}
                     </span>
                   </div>
                   <div className="flex justify-between text-slate-300">
@@ -171,8 +242,40 @@ export default function AutoSnapshotEngine() {
                 </div>
 
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Because Biscuit CRM stores all company records in your browser with zero central servers, regular exports ensure safe disaster recovery even across browser cache clears.
+                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive, or export a file, so you can recover them.
                 </p>
+
+                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2 text-xs">
+                  <div className="flex justify-between font-mono text-slate-300">
+                    <span>Last verified Drive backup:</span>
+                    <span className={lastVerified ? 'text-emerald-400' : 'text-amber-400'}>
+                      {lastVerified ? new Date(lastVerified.verifiedAt).toLocaleString() : 'Never'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    A backup only counts once it has been read back from Drive and checked. Backups run automatically after a sync, at most every ten minutes, and the newest five are kept.
+                  </p>
+                  {driveMessage && <p className="text-[11px] text-slate-300">{driveMessage}</p>}
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={driveBusy !== null}
+                      onClick={handleDriveRestore}
+                      className="px-3 py-1.5 text-slate-300 hover:text-white border border-slate-700 rounded-xl font-semibold disabled:opacity-50"
+                    >
+                      {driveBusy === 'restore' ? 'Restoring...' : 'Restore latest'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={driveBusy !== null}
+                      onClick={handleDriveBackup}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl font-bold disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${driveBusy === 'backup' ? 'animate-spin' : ''}`} />
+                      {driveBusy === 'backup' ? 'Backing up...' : 'Back up to Drive now'}
+                    </button>
+                  </div>
+                </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
@@ -188,7 +291,7 @@ export default function AutoSnapshotEngine() {
             ) : (
               <form onSubmit={saveCloudConfig} className="space-y-3">
                 <p className="text-xs text-slate-400">
-                  Configure direct client-side sync to your private Cloudflare R2, AWS S3, or Backblaze bucket. Credentials never leave your local device.
+                  Preview: saving a bucket here does not upload anything yet. Use the Google Drive backup on the other tab.
                 </p>
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-0.5">S3-Compatible Endpoint URL</label>

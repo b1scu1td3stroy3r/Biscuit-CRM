@@ -39,6 +39,7 @@ import {
   OrgStructureType
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
+import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -633,6 +634,10 @@ export default function Dashboard() {
       const res = await syncOutboxToGoogleSheets(activeToken, targetFolder);
       if (res.sheetId) setLastSyncedSheetId(res.sheetId);
       await loadData();
+      // Full verified backup to Drive, at most every ten minutes. Never blocks sync.
+      maybeAutoBackup(activeToken, targetFolder).then((verified) => {
+        if (verified) window.dispatchEvent(new CustomEvent('biscuit:backup-verified'));
+      });
     } catch (err: any) {
       console.warn('Background sync deferred:', err);
       if (!silent) alert(`Sync failed: ${err.message || err}`);
