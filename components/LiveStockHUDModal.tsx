@@ -123,7 +123,7 @@ export default function LiveStockHUDModal({ currentUserRole,
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-slate-950 border border-slate-800 rounded-2xl w-full max-w-5xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="p-5 border-b border-slate-800/80 flex items-center justify-between gap-4 bg-slate-900/60">
@@ -134,7 +134,7 @@ export default function LiveStockHUDModal({ currentUserRole,
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">Live Central Stock & Warehouse HUD</h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Local-First IndexedDB
                 </span>
               </div>
@@ -145,7 +145,7 @@ export default function LiveStockHUDModal({ currentUserRole,
           </div>
           <div className="flex items-center gap-2">
             {canImportStock && (
-              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition shadow-sm">
+              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition shadow-xs">
                 <Upload className="w-3.5 h-3.5 text-indigo-400" />
                 <span>{isImporting ? 'Importing...' : 'Import Stock CSV'}</span>
                 <input type="file" accept=".csv" onChange={handleCSVUpload} className="hidden" />
@@ -169,7 +169,7 @@ export default function LiveStockHUDModal({ currentUserRole,
               placeholder="Search SKU, item name, or bin location..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
             />
           </div>
           <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
@@ -203,7 +203,7 @@ export default function LiveStockHUDModal({ currentUserRole,
             </div>
           ) : (
             <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-900/80 text-[11px] uppercase font-semibold text-slate-400 border-b border-slate-800 sticky top-0 backdrop-blur-sm">
+              <thead className="bg-slate-900/80 text-[11px] uppercase font-semibold text-slate-400 border-b border-slate-800 sticky top-0 backdrop-blur-xs">
                 <tr>
                   <th className="py-3 px-4">SKU / Item</th>
                   <th className="py-3 px-4">Category</th>

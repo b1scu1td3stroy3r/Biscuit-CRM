@@ -116,7 +116,7 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
   return (
     <section className="space-y-6">
       {/* Configuration Box */}
-      <div className="p-6 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-sm space-y-4">
+      <div className="p-6 rounded-2xl bg-linear-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
@@ -179,7 +179,7 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
       </div>
 
       {/* Sync Table & Action Bar */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden shadow-sm">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden shadow-xs">
         <div className="px-6 py-4 border-b border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
           <div>
             <h4 className="font-semibold text-slate-100 text-sm">Prospects & Leads Ready for Campaign Sync</h4>
@@ -189,7 +189,7 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
           <button
             onClick={handleBatchSyncAllProspects}
             disabled={!isConfigured || batchSyncing}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold transition shadow"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold transition shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${batchSyncing ? 'animate-spin' : ''}`} /> Batch Sync All Unsynced Prospects
           </button>
@@ -215,7 +215,7 @@ export default function MailchimpDesk({ contacts, onDataChanged, onAwardXP }: Ma
                 <td className="px-5 py-3.5 text-xs text-slate-400">{c.company || '—'}</td>
                 <td className="px-5 py-3.5 text-xs text-slate-300">{c.email}</td>
                 <td className="px-5 py-3.5">
-                  <span className="px-2 py-0.5 text-[11px] rounded bg-slate-800 text-slate-300 border border-slate-700">{c.stage}</span>
+                  <span className="px-2 py-0.5 text-[11px] rounded-sm bg-slate-800 text-slate-300 border border-slate-700">{c.stage}</span>
                 </td>
                 <td className="px-5 py-3.5">
                   <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${

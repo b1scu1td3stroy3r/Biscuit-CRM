@@ -181,7 +181,7 @@ export default function DealDetailDrawer({
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       <div 
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
       />
 
@@ -190,7 +190,7 @@ export default function DealDetailDrawer({
           <div>
             <div className="p-6 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded-sm">
                   {contact.accountNumber}
                 </span>
                 <h2 className="text-lg font-bold text-slate-100 mt-2">{contact.name}</h2>
@@ -331,7 +331,7 @@ export default function DealDetailDrawer({
                           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                             Companies House CRN
                           </span>
-                          <span className="text-xs font-mono text-slate-300 bg-slate-950 px-2 py-1 rounded border border-slate-800">
+                          <span className="text-xs font-mono text-slate-300 bg-slate-950 px-2 py-1 rounded-sm border border-slate-800">
                             #{contact.crn}
                           </span>
                         </div>
@@ -474,7 +474,7 @@ export default function DealDetailDrawer({
                       placeholder="Type a new update, call note, or objection..."
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                     />
                     <button
                       type="submit"

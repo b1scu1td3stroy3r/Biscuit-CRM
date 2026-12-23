@@ -364,13 +364,13 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
   const getPriorityBadge = (pri: ITTicketPriority) => {
     switch (pri) {
       case 'P1-Critical':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> P1 Critical</span>;
+        return <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> P1 Critical</span>;
       case 'P2-High':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">P2 High</span>;
+        return <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">P2 High</span>;
       case 'P3-Medium':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">P3 Medium</span>;
+        return <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">P3 Medium</span>;
       case 'P4-Low':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">P4 Low</span>;
+        return <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">P4 Low</span>;
     }
   };
 
@@ -392,19 +392,19 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
           <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
             <button
               onClick={() => setActiveTab('kanban')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'kanban' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'kanban' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               <LifeBuoy className="w-3.5 h-3.5" /> Technician Pipeline
             </button>
             <button
               onClick={() => setActiveTab('audits')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'audits' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'audits' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               <BarChart3 className="w-3.5 h-3.5" /> Multi-Horizon Audits
             </button>
             <button
               onClick={() => setActiveTab('governance')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'governance' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'governance' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               <ShieldCheck className="w-3.5 h-3.5" /> Statutory Governance
             </button>
@@ -431,14 +431,14 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 placeholder="Search ticket #, issue description, requester, technician..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
               />
             </div>
 
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
+              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-indigo-500"
             >
               <option value="all">All Categories</option>
               <option value="Hardware">Hardware</option>
@@ -452,7 +452,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
             <select
               value={selectedPriority}
               onChange={(e) => setSelectedPriority(e.target.value)}
-              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
+              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-indigo-500"
             >
               <option value="all">All Priorities</option>
               <option value="P1-Critical">P1 Critical</option>
@@ -514,7 +514,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
 
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
                           <span className="truncate">{t.requesterName}</span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-800 font-mono">
+                          <span className="px-1.5 py-0.5 rounded-sm text-[10px] bg-slate-900 border border-slate-800 font-mono">
                             {t.category}
                           </span>
                         </div>
@@ -529,7 +529,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                           {!t.assignedTechName && (
                             <button
                               onClick={(e) => { e.stopPropagation(); handleClaimTicket(t); }}
-                              className="px-2 py-0.5 rounded bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white font-semibold transition"
+                              className="px-2 py-0.5 rounded-sm bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white font-semibold transition"
                             >
                               Claim
                             </button>
@@ -561,7 +561,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 <button
                   key={hz}
                   onClick={() => setAuditHorizon(hz)}
-                  className={`px-3 py-1.5 rounded-lg capitalize font-semibold transition ${auditHorizon === hz ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
+                  className={`px-3 py-1.5 rounded-lg capitalize font-semibold transition ${auditHorizon === hz ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
                 >
                   {hz === 'ytd' ? 'Year to Date' : hz}
                 </button>
@@ -571,7 +571,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
             <div className="flex items-center gap-2">
               <button
                 onClick={exportAuditCSV}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition border border-slate-700 shadow"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition border border-slate-700 shadow-sm"
               >
                 <Download className="w-3.5 h-3.5" /> Export Audit CSV
               </button>
@@ -644,11 +644,11 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                       <td className="py-3 px-4 text-slate-400">{t.resolvedAt ? t.resolvedAt.slice(0, 16).replace('T', ' ') : '—'}</td>
                       <td className="py-3 px-4 text-center">
                         {t.slaBreached ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
                             BREACHED
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                             IN SLA
                           </span>
                         )}
@@ -656,7 +656,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                       <td className="py-3 px-4 text-right font-sans">
                         <button
                           onClick={() => setSelectedTicket(t)}
-                          className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] transition"
+                          className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] transition"
                         >
                           Inspect
                         </button>
@@ -689,12 +689,12 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 placeholder="Field Label (e.g. VAT Exempt Number, Region Code)"
                 value={newFieldName}
                 onChange={(e) => setNewFieldName(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 flex-1 min-w-[200px]"
+                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-500 flex-1 min-w-[200px]"
               />
               <select
                 value={newFieldType}
                 onChange={(e) => setNewFieldType(e.target.value as any)}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-hidden focus:border-indigo-500"
               >
                 <option value="text">Text String</option>
                 <option value="number">Numeric Value</option>
@@ -722,7 +722,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                       <span className="text-xs font-bold text-white block">{field.name}</span>
                       <span className="text-[10px] text-slate-400 font-mono">key: {field.key} | type: {field.fieldType}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Active</span>
+                    <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Active</span>
                   </div>
                 ))}
               </div>
@@ -742,12 +742,12 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 placeholder="Rule Name (e.g. Release WMS Picking when Deal Closes)"
                 value={newRuleName}
                 onChange={(e) => setNewRuleName(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 flex-1 min-w-[200px]"
+                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-500 flex-1 min-w-[200px]"
               />
               <select
                 value={newRuleTrigger}
                 onChange={(e) => setNewRuleTrigger(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-hidden focus:border-indigo-500"
               >
                 <option value="DEAL_STAGE_CHANGED">When Deal Stage Advances</option>
                 <option value="PAYMENT_RECEIVED">When Bank Payment Received</option>
@@ -756,7 +756,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
               <select
                 value={newRuleAction}
                 onChange={(e) => setNewRuleAction(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-hidden focus:border-indigo-500"
               >
                 <option value="CREATE_WMS_PICKING">Generate WMS Picking Manifest</option>
                 <option value="CREATE_FINANCE_DRAFT">Draft VAT Remittance in Finance</option>
@@ -785,7 +785,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                         <span className="text-indigo-400 font-mono">WHEN</span> {rule.triggerEvent} <span className="text-emerald-400 font-mono">THEN</span> {rule.actionType}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Running</span>
+                    <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Running</span>
                   </div>
                 ))}
               </div>
@@ -840,7 +840,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 <select
                   value={industryConfig.industry}
                   onChange={(e) => setIndustryConfig({ ...industryConfig, industry: e.target.value as any })}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 >
                   <option value="general">Standard Commercial B2B / General Enterprise</option>
                   <option value="construction">Construction & Building Contracting (CIS Regulated)</option>
@@ -888,7 +888,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={!!industryConfig.enableCisTax}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableCisTax: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -904,7 +904,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={!!industryConfig.enableVeterinaryRecords}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableVeterinaryRecords: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -920,7 +920,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={!!industryConfig.enableInsuranceSchedules}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableInsuranceSchedules: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -936,7 +936,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={!!industryConfig.enableSportsMuseumMemberships}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableSportsMuseumMemberships: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -952,7 +952,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={industryConfig.enableMhraCompliance}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableMhraCompliance: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -968,7 +968,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={industryConfig.enableGiftAid}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableGiftAid: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -984,7 +984,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={industryConfig.enableCreativeSignoffs}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableCreativeSignoffs: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
 
@@ -1000,7 +1000,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     type="checkbox"
                     checked={industryConfig.enableFcaCompliance}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableFcaCompliance: e.target.checked })}
-                    className="w-4 h-4 rounded text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
                   />
                 </div>
               </div>
@@ -1011,7 +1011,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
 
       {/* Ticket Details & Resolution Drawer */}
       {selectedTicket && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-end p-0">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-end p-0">
           <div className="bg-slate-900 border-l border-slate-800 h-full w-full max-w-xl p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -1068,7 +1068,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     placeholder="Document root cause, diagnostic tests, hardware swaps, or fix deployed..."
                     value={resolutionNotes}
                     onChange={(e) => setResolutionNotes(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               )}
@@ -1106,7 +1106,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 {selectedTicket.status === 'Triage' && (
                   <button
                     onClick={() => handleUpdateStatus(selectedTicket, 'In Progress')}
-                    className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow"
+                    className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                   >
                     Start Investigation <ArrowRight className="w-3.5 h-3.5" />
                   </button>
@@ -1116,13 +1116,13 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   <>
                     <button
                       onClick={() => handleUpdateStatus(selectedTicket, 'Waiting on User')}
-                      className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow"
+                      className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-sm"
                     >
                       Wait on User/Vendor
                     </button>
                     <button
                       onClick={() => handleUpdateStatus(selectedTicket, 'Resolved')}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow"
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Mark Resolved
                     </button>
@@ -1132,7 +1132,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 {selectedTicket.status === 'Waiting on User' && (
                   <button
                     onClick={() => handleUpdateStatus(selectedTicket, 'In Progress')}
-                    className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow"
+                    className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm"
                   >
                     Resume Investigation
                   </button>
@@ -1141,7 +1141,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 {selectedTicket.status === 'Resolved' && (
                   <button
                     onClick={() => handleUpdateStatus(selectedTicket, 'Closed')}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs shadow"
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs shadow-sm"
                   >
                     Archive & Close
                   </button>
@@ -1154,7 +1154,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
 
       {/* New Ticket Modal */}
       {isNewTicketModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
               <LifeBuoy className="w-4 h-4 text-emerald-400" /> Log Incident / IT Work Order
@@ -1169,7 +1169,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   placeholder="e.g. Dual monitor HDMI docking failure or VPN handshake timeout"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                 />
               </div>
 
@@ -1179,7 +1179,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   <select
                     value={newCat}
                     onChange={(e) => setNewCat(e.target.value as ITTicketCategory)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                   >
                     <option value="Hardware">Hardware</option>
                     <option value="Software">Software</option>
@@ -1195,7 +1195,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   <select
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value as ITTicketPriority)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                   >
                     <option value="P1-Critical">P1 Critical (4h SLA)</option>
                     <option value="P2-High">P2 High (12h SLA)</option>
@@ -1213,7 +1213,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     placeholder="Staff Name"
                     value={newReqName}
                     onChange={(e) => setNewReqName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1223,7 +1223,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                     placeholder="user@corp.internal"
                     value={newReqEmail}
                     onChange={(e) => setNewReqEmail(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1231,7 +1231,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   <select
                     value={newReqDept}
                     onChange={(e) => setNewReqDept(e.target.value as DepartmentRole)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                   >
                     <option value="Sales">Sales</option>
                     <option value="Finance">Finance</option>
@@ -1252,7 +1252,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                   placeholder="Detail error codes, machine asset tags, network SSID, or software version..."
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
                 />
               </div>
 
@@ -1266,7 +1266,7 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition"
                 >
                   Dispatch to IT Pipeline
                 </button>

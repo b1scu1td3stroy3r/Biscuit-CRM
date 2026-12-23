@@ -1205,7 +1205,7 @@ const statutoryMetrics = useMemo(() => {
               Corporate Operating Bank Account (BACS / Direct Routing)
             </h4>
             {canEditTax && (
-              <button type="button" onClick={handleSaveOperatingBank} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-medium transition">
+              <button type="button" onClick={handleSaveOperatingBank} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-sm text-xs font-medium transition">
                 Save Credentials
               </button>
             )}
@@ -1253,7 +1253,7 @@ const statutoryMetrics = useMemo(() => {
         </div>
 
       {/* Top Banner & Stripe Key Bar */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
             <PoundSterling className="w-5 h-5" />
@@ -1280,7 +1280,7 @@ const statutoryMetrics = useMemo(() => {
               placeholder="Stripe Secret Key (sk_live_...)"
               value={stripeKey}
               onChange={(e) => setStripeKey(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 font-mono w-56 focus:outline-none focus:border-purple-400"
+              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 font-mono w-56 focus:outline-hidden focus:border-purple-400"
             />
             <button
               type="submit"
@@ -1292,7 +1292,7 @@ const statutoryMetrics = useMemo(() => {
 
           <button
             onClick={handleGenerateAuditReport}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow transition"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
           >
             <Download className="w-3.5 h-3.5 text-indigo-400" /> Export Audit Report
           </button>
@@ -1516,7 +1516,7 @@ const statutoryMetrics = useMemo(() => {
                 placeholder="Search company, account ref, or contact..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-purple-400"
               />
             </div>
           </div>
@@ -1582,7 +1582,7 @@ const statutoryMetrics = useMemo(() => {
                         <select
                           value={contact.creditTerms || 'Net 30'}
                           onChange={(e) => handleUpdateCreditStatus(contact, { creditTerms: e.target.value as any })}
-                          className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-400"
+                          className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
                         >
                           <option value="Upfront / Pro-Forma Only">Upfront / Pro-Forma</option>
                           <option value="Net 14">Net 14 Days</option>
@@ -1597,7 +1597,7 @@ const statutoryMetrics = useMemo(() => {
                             type="number"
                             defaultValue={contact.creditLimit || 5000}
                             onBlur={(e) => handleUpdateCreditStatus(contact, { creditLimit: parseFloat(e.target.value) || 0 })}
-                            className="w-20 bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-xs text-slate-200 font-mono"
+                            className="w-20 bg-slate-950 border border-slate-800 rounded-sm px-1.5 py-0.5 text-xs text-slate-200 font-mono"
                           />
                         </div>
                         <div className={`text-[10px] font-mono mt-0.5 ${isOverLimit ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
@@ -1734,7 +1734,7 @@ const statutoryMetrics = useMemo(() => {
               </div>
               <button
                 onClick={() => setIsNewInvoiceModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow transition"
+                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
               >
                 <Plus className="w-4 h-4" /> Log Received Supplier Invoice
               </button>
@@ -1800,7 +1800,7 @@ const statutoryMetrics = useMemo(() => {
                         <td className="py-3 px-4 text-right text-slate-400">£{tx.vatAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right font-black text-rose-400">£{tx.grossAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-center font-sans">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-500/20 text-amber-300 border-amber-500/30">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold border bg-amber-500/20 text-amber-300 border-amber-500/30">
                             Awaiting Payment
                           </span>
                         </td>
@@ -1816,7 +1816,7 @@ const statutoryMetrics = useMemo(() => {
                                 remittanceRef: `BACS-${tx.reference.substring(0, 12)}`
                               });
                             }}
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow transition"
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm transition"
                           >
                             <Building2 className="w-3 h-3" /> Pay Invoice
                           </button>
@@ -1862,7 +1862,7 @@ const statutoryMetrics = useMemo(() => {
                         <td className="py-3 px-4 font-sans text-slate-300">{tx.paymentMethod}</td>
                         <td className="py-3 px-4 text-right font-bold text-emerald-400">£{tx.grossAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-center font-sans">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
                             Paid & Reconciled
                           </span>
                         </td>
@@ -1928,7 +1928,7 @@ const statutoryMetrics = useMemo(() => {
                           setPayrollModalEmployee(emp);
                           setPayrollAmount('2500.00');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow transition"
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
                       >
                         <PoundSterling className="w-3.5 h-3.5" /> Disburse Payment
                       </button>
@@ -1991,7 +1991,7 @@ const statutoryMetrics = useMemo(() => {
                         value={vatCodeFor(tx)}
                         onChange={(e) => setLineVatCodes(prev => ({ ...prev, [lineKey(tx)]: e.target.value as VatCode }))}
                         aria-label="VAT treatment"
-                        className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none"
+                        className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-hidden"
                       >
                         {VAT_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                       </select>
@@ -2130,7 +2130,7 @@ const statutoryMetrics = useMemo(() => {
                   <select
                     value={taxQuarter}
                     onChange={(e) => setTaxQuarter(e.target.value as any)}
-                    className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-bold focus:outline-none focus:border-purple-400"
+                    className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-bold focus:outline-hidden focus:border-purple-400"
                   >
                     <option value="Q1">VAT Quarter 1 (Jan - Mar)</option>
                     <option value="Q2">VAT Quarter 2 (Apr - Jun)</option>
@@ -2139,7 +2139,7 @@ const statutoryMetrics = useMemo(() => {
                   </select>
                   <button
                     onClick={() => handleExportMtdReturn(boxValues)}
-                    className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow transition"
+                    className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
                   >
                     <Download className="w-3.5 h-3.5" /> Export MTD 9-Box Return (CSV)
                   </button>
@@ -2153,7 +2153,7 @@ const statutoryMetrics = useMemo(() => {
                     type="text"
                     value={hmrcSettings.vrn}
                     onChange={(e) => handleSaveHmrcSettings({ vrn: e.target.value })}
-                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-none ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
+                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-hidden ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
                   />
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
@@ -2162,7 +2162,7 @@ const statutoryMetrics = useMemo(() => {
                     type="text"
                     value={hmrcSettings.payeRef}
                     onChange={(e) => handleSaveHmrcSettings({ payeRef: e.target.value })}
-                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-none ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
+                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-hidden ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
                   />
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
@@ -2171,7 +2171,7 @@ const statutoryMetrics = useMemo(() => {
                     type="text"
                     value={hmrcSettings.utr}
                     onChange={(e) => handleSaveHmrcSettings({ utr: e.target.value })}
-                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-none ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
+                    disabled={!canEditTax} className={`mt-1 bg-transparent text-xs font-mono font-bold text-white w-full focus:outline-hidden ${!canEditTax ? "cursor-not-allowed opacity-60" : ""}`}
                   />
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
@@ -2179,7 +2179,7 @@ const statutoryMetrics = useMemo(() => {
                   <select
                     value={hmrcSettings.accountingScheme}
                     onChange={(e) => handleSaveHmrcSettings({ accountingScheme: e.target.value as any })}
-                    className="mt-1 bg-transparent text-xs font-semibold text-white w-full focus:outline-none cursor-pointer"
+                    className="mt-1 bg-transparent text-xs font-semibold text-white w-full focus:outline-hidden cursor-pointer"
                   >
                     <option value="Standard Accrual" className="bg-slate-900">Standard Accrual</option>
                     <option value="Cash Accounting" className="bg-slate-900">Cash Accounting Scheme</option>
@@ -2462,7 +2462,7 @@ const statutoryMetrics = useMemo(() => {
                 <button
                   type="button"
                   onClick={() => setIsNewGiftAidModalOpen(true)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center gap-2 transition shadow"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center gap-2 transition shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" /> Log Donor Gift
                 </button>
@@ -2552,7 +2552,7 @@ const statutoryMetrics = useMemo(() => {
 
             {/* Modal: Log New Donor Gift */}
             {isNewGiftAidModalOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                     <h4 className="font-bold text-white text-sm flex items-center gap-2">
@@ -2621,7 +2621,7 @@ const statutoryMetrics = useMemo(() => {
                           type="checkbox"
                           checked={newDonation.declarationConfirmed}
                           onChange={(e) => setNewDonation({ ...newDonation, declarationConfirmed: e.target.checked })}
-                          className="mt-0.5 w-4 h-4 rounded border-slate-700 text-amber-500 focus:ring-amber-500"
+                          className="mt-0.5 w-4 h-4 rounded-sm border-slate-700 text-amber-500 focus:ring-amber-500"
                         />
                         <span>Donor has confirmed they are a UK taxpayer paying sufficient Income/Capital Gains Tax.</span>
                       </label>
@@ -2656,7 +2656,7 @@ const statutoryMetrics = useMemo(() => {
                         setGiftAidClaims(updated);
                         setIsNewGiftAidModalOpen(false);
                       }}
-                      className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow"
+                      className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
                     >
                       Save Donor Gift
                     </button>
@@ -2670,7 +2670,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL: PAY SUPPLIER INVOICE (CARD OR BANK TRANSFER) */}
       {payingTransaction && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -2747,7 +2747,7 @@ const statutoryMetrics = useMemo(() => {
                         required
                         value={bankDetails.sortCode}
                         onChange={(e) => setBankDetails({ ...bankDetails, sortCode: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400 text-center"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
                       />
                     </div>
                     <div>
@@ -2757,7 +2757,7 @@ const statutoryMetrics = useMemo(() => {
                         required
                         value={bankDetails.accountNumber}
                         onChange={(e) => setBankDetails({ ...bankDetails, accountNumber: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400 text-center"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400 text-center"
                       />
                     </div>
                   </div>
@@ -2768,7 +2768,7 @@ const statutoryMetrics = useMemo(() => {
                       placeholder="e.g. BACS-PO-2026-003"
                       value={bankDetails.remittanceRef}
                       onChange={(e) => setBankDetails({ ...bankDetails, remittanceRef: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                     />
                   </div>
                 </div>
@@ -2800,7 +2800,7 @@ const statutoryMetrics = useMemo(() => {
                         placeholder="AUTH-9281"
                         value={cardDetails.authCode}
                         onChange={(e) => setCardDetails({ ...cardDetails, authCode: e.target.value })}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                       />
                     </div>
                   </div>
@@ -2817,7 +2817,7 @@ const statutoryMetrics = useMemo(() => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                 >
                   <CheckCircle2 className="w-4 h-4" /> Authorize & Clear £{payingTransaction.grossAmount.toFixed(2)}
                 </button>
@@ -2829,7 +2829,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL: LOG RECEIVED SUPPLIER INVOICE */}
       {isNewInvoiceModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -2854,7 +2854,7 @@ const statutoryMetrics = useMemo(() => {
                   placeholder="e.g. Supplier Name Ltd"
                   value={newInvoiceForm.vendorName}
                   onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, vendorName: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -2867,7 +2867,7 @@ const statutoryMetrics = useMemo(() => {
                     placeholder="INV-94812"
                     value={newInvoiceForm.invoiceNumber}
                     onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, invoiceNumber: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                   />
                 </div>
                 <div>
@@ -2877,7 +2877,7 @@ const statutoryMetrics = useMemo(() => {
                     placeholder="PO-2026-003"
                     value={newInvoiceForm.poReference}
                     onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, poReference: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-purple-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-purple-400"
                   />
                 </div>
               </div>
@@ -2892,7 +2892,7 @@ const statutoryMetrics = useMemo(() => {
                   placeholder="e.g. 1400.00"
                   value={newInvoiceForm.netAmount}
                   onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, netAmount: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -2913,7 +2913,7 @@ const statutoryMetrics = useMemo(() => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-sm"
                 >
                   Queue for Payment
                 </button>
@@ -2925,7 +2925,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL 1: COMPANIES HOUSE LOOKUP & INSOLVENCY CHECK */}
       {chSelectedContact && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -2951,7 +2951,7 @@ const statutoryMetrics = useMemo(() => {
                 placeholder="Search registered company name..."
                 value={chQuery}
                 onChange={(e) => setChQuery(e.target.value)}
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-400"
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
               />
               <button
                 onClick={() => handleSearchCompaniesHouse(chQuery)}
@@ -2992,7 +2992,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL 2: ISSUE CREDIT NOTE */}
       {creditNoteContact && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -3019,7 +3019,7 @@ const statutoryMetrics = useMemo(() => {
                   placeholder="e.g. 150.00"
                   value={creditNoteAmount}
                   onChange={(e) => setCreditNoteAmount(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -3028,7 +3028,7 @@ const statutoryMetrics = useMemo(() => {
                 <select
                   value={creditNoteReason}
                   onChange={(e) => setCreditNoteReason(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 >
                   <option value="Goodwill / Damaged packaging">Goodwill / Damaged packaging</option>
                   <option value="Pricing / Tariff dispute">Pricing / Tariff dispute</option>
@@ -3059,7 +3059,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL 3: STAFF PAYROLL RUN */}
       {payrollModalEmployee && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -3081,7 +3081,7 @@ const statutoryMetrics = useMemo(() => {
                 <select
                   value={payrollType}
                   onChange={(e) => setPayrollType(e.target.value as any)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 >
                   <option value="Monthly Salary">Monthly Salary</option>
                   <option value="Commission Bonus">Commission Bonus</option>
@@ -3098,7 +3098,7 @@ const statutoryMetrics = useMemo(() => {
                   required
                   value={payrollAmount}
                   onChange={(e) => setPayrollAmount(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -3124,7 +3124,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL 4: RECORD OUTGOING BILL */}
       {isOutgoingModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -3149,7 +3149,7 @@ const statutoryMetrics = useMemo(() => {
                   placeholder="e.g. Packaging Supply Co."
                   value={outgoingForm.payee}
                   onChange={(e) => setOutgoingForm({ ...outgoingForm, payee: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -3162,7 +3162,7 @@ const statutoryMetrics = useMemo(() => {
                   placeholder="e.g. 450.00"
                   value={outgoingForm.amount}
                   onChange={(e) => setOutgoingForm({ ...outgoingForm, amount: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
                 />
               </div>
 
@@ -3171,7 +3171,7 @@ const statutoryMetrics = useMemo(() => {
                 <select
                   value={outgoingForm.method}
                   onChange={(e) => setOutgoingForm({ ...outgoingForm, method: e.target.value as any })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 >
                   <option value="Bank Transfer">Bank Transfer</option>
                   <option value="BACS / Direct Debit">BACS Direct Debit</option>
@@ -3200,7 +3200,7 @@ const statutoryMetrics = useMemo(() => {
 
       {/* MODAL 5: MOTO VIRTUAL PHONE TERMINAL */}
       {phonePaymentContact && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -3250,7 +3250,7 @@ const statutoryMetrics = useMemo(() => {
     
       {/* Statutory Reports Modal (P&L & Balance Sheet) */}
       {showStatutoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-slate-800">
               <div className="flex items-center gap-3">

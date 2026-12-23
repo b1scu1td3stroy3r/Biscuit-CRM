@@ -389,7 +389,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                     ) : order.status === "Packaged" ? (
                       <button
                         onClick={() => openFulfillmentModal(order, "dispatch")}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow transition"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
                       >
                         Confirm Dispatch (+30 XP) <CheckCircle2 className="w-3 h-3 text-emerald-200" />
                       </button>
@@ -408,7 +408,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
 
       {/* Mandatory Address Verification & Shipping Cost Entry Modal */}
       {activeModalOrder && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -444,7 +444,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                   value={confirmedAddress}
                   onChange={(e) => setConfirmedAddress(e.target.value)}
                   rows={2}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400 resize-none font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-purple-400 resize-none font-mono"
                   required
                 />
               </div>
@@ -474,7 +474,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                       placeholder="e.g. 14.50"
                       value={shippingCostInput}
                       onChange={(e) => setShippingCostInput(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-400 font-mono font-bold"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 focus:outline-hidden focus:border-purple-400 font-mono font-bold"
                       required
                     />
                   </div>
@@ -491,7 +491,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow transition flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-sm transition flex items-center gap-1.5"
                 >
                   {modalMode === "dispatch" ? (
                     <>

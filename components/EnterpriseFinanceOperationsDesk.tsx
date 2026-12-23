@@ -473,7 +473,7 @@ export default function EnterpriseFinanceOperationsDesk() {
 
       {/* Modal: Register Fixed Asset */}
       {showAssetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateAsset} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Register Capitalized Fixed Asset</h3>
             <div>
@@ -484,7 +484,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                 value={assetName}
                 onChange={(e) => setAssetName(e.target.value)}
                 placeholder="e.g. Dell PowerEdge Enterprise Rack Server"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -493,7 +493,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                 <select
                   value={assetCategory}
                   onChange={(e) => setAssetCategory(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 >
                   <option value="Computers & IT">Computers & IT</option>
                   <option value="Equipment">Equipment</option>
@@ -511,7 +511,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   value={assetCost}
                   onChange={(e) => setAssetCost(e.target.value)}
                   placeholder="e.g. 4500.00"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -524,7 +524,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   max="50"
                   value={assetLife}
                   onChange={(e) => setAssetLife(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -534,7 +534,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   step="0.01"
                   value={assetSalvage}
                   onChange={(e) => setAssetSalvage(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -559,7 +559,7 @@ export default function EnterpriseFinanceOperationsDesk() {
 
       {/* Modal: Three-Way Match Audit */}
       {showMatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateMatch} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Perform Three-Way Match Reconcile</h3>
             <div>
@@ -570,7 +570,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                 value={matchSupplier}
                 onChange={(e) => setMatchSupplier(e.target.value)}
                 placeholder="e.g. British Telecom PLC"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div>
@@ -581,7 +581,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                 value={matchPoRef}
                 onChange={(e) => setMatchPoRef(e.target.value)}
                 placeholder="e.g. PO-8842"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -593,7 +593,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   required
                   value={matchPoAmt}
                   onChange={(e) => setMatchPoAmt(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -604,7 +604,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   required
                   value={matchGrnAmt}
                   onChange={(e) => setMatchGrnAmt(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -615,7 +615,7 @@ export default function EnterpriseFinanceOperationsDesk() {
                   required
                   value={matchBillAmt}
                   onChange={(e) => setMatchBillAmt(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>

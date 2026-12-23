@@ -105,7 +105,7 @@ export default function WorkdayHeadcountDesk() {
               value={role}
               onChange={(e) => setRole(e.target.value)}
               placeholder="e.g. Senior Full-Stack Engineer"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -114,7 +114,7 @@ export default function WorkdayHeadcountDesk() {
               <select
                 value={dept}
                 onChange={(e) => setDept(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               >
                 <option value="Engineering">Engineering</option>
                 <option value="Sales">Sales</option>
@@ -130,7 +130,7 @@ export default function WorkdayHeadcountDesk() {
                 required
                 value={count}
                 onChange={(e) => setCount(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function WorkdayHeadcountDesk() {
               value={salary}
               onChange={(e) => setSalary(e.target.value)}
               placeholder="e.g. 65000"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
             />
           </div>
           <button

@@ -99,7 +99,7 @@ export default function BiscuitAICopilotDrawer({ isOpen, onClose }: { isOpen: bo
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="sk-ant-... or sk-proj-... (browser memory only)"
-            className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none font-mono"
+            className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden font-mono"
           />
         </div>
       )}
@@ -134,7 +134,7 @@ export default function BiscuitAICopilotDrawer({ isOpen, onClose }: { isOpen: bo
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
           placeholder="Ask anything (e.g. 'Summarize overdue deals', 'Inspect stock')..."
-          className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+          className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
         />
         <button
           type="button"
