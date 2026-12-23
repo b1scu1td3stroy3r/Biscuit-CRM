@@ -279,7 +279,7 @@ export default function AutoSnapshotEngine() {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-white">Backups and restore</h3>
-                  <p className="text-xs text-slate-400">Copies of your data in your own Google Drive or OneDrive</p>
+                  <p className="text-xs text-slate-400">Copies of your data in your own Google Drive, OneDrive, folder or server</p>
                 </div>
               </div>
               <button type="button" onClick={() => setShowPrompt(false)} className="text-slate-400 hover:text-slate-200">
@@ -303,7 +303,7 @@ export default function AutoSnapshotEngine() {
                 </div>
 
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive or OneDrive, or export a file, so you can recover them.
+                  Biscuit keeps your records in this browser, which can be cleared. Back up to your own Google Drive, OneDrive, a folder or network drive, or your own server, or export a file, so you can recover them.
                 </p>
 
                 {offers.map((o) => (
@@ -390,7 +390,7 @@ export default function AutoSnapshotEngine() {
                     );
                   })}
                   <p className="text-[11px] text-slate-500">
-                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder.
+                    A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder. A chosen folder or your own server is backed up every ten minutes while Biscuit is open, into Biscuit/Backups, each with a checksum file beside it.
                   </p>
                   {driveMessage && <p className="text-[11px] text-slate-300">{driveMessage}</p>}
                 </div>

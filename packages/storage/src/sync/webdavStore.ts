@@ -43,11 +43,13 @@ export function allowedServerOrigins(extra = process.env.NEXT_PUBLIC_CSP_CONNECT
 }
 
 /** Checks the address before anything is sent, with an explanation if this copy can't reach it. */
-export function checkWebDavUrl(url: string, extra?: string): string {
+export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string): string {
   let u: URL;
   try { u = new URL(url.trim()); } catch { throw new Error('Enter the full address of the folder, starting https://'); }
   if (u.protocol !== 'https:') throw new Error('The server must use https.');
-  if (!allowedServerOrigins(extra).includes(u.origin)) {
+  // Served from Biscuit's own address (a reverse proxy, the recommended set-up): always allowed.
+  const own = ownOrigin ?? (typeof window !== 'undefined' ? window.location.origin : '');
+  if (u.origin !== own && !allowedServerOrigins(extra).includes(u.origin)) {
     throw new Error(`This copy of Biscuit isn't set up to reach ${u.origin}. Your own server works with a copy of Biscuit you run yourself, with ${u.origin} in NEXT_PUBLIC_CSP_CONNECT_EXTRA. See docs/own-storage.md.`);
   }
   return u.toString().replace(/\/?$/, '/');
