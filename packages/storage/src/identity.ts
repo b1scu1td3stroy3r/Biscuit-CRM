@@ -16,7 +16,8 @@
 import type { DepartmentRole } from './db';
 
 export interface Identity {
-  provider: 'google' | 'microsoft';
+  /** 'local': no cloud account; data stays on this device or in a chosen folder or server. */
+  provider: 'google' | 'microsoft' | 'local';
   email: string;
   name: string;
   jobTitle?: string;
@@ -81,7 +82,8 @@ const KEY = 'biscuit_identity';
 export function loadIdentity(): Identity | null {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null');
-    return v && v.email && v.provider ? v : null;
+    // A cloud sign-in always has an email; someone without an account has a name instead.
+    return v && v.provider && (v.provider === 'local' ? v.name : v.email) ? v : null;
   } catch {
     return null;
   }
@@ -108,6 +110,11 @@ export async function fetchMicrosoftIdentity(accessToken: string, fetchImpl: typ
 }
 
 /** Google: who signed in. Job titles are not available (see the top of this file). */
+/** Someone using Biscuit without a Google or Microsoft account. */
+export function localIdentity(name: string, role: DepartmentRole, soleTrader: boolean): Identity {
+  return { provider: 'local', email: '', name: name.trim() || 'Me', personal: soleTrader, role: soleTrader ? 'MD' : role, roleSource: soleTrader ? 'personal' : 'chosen' };
+}
+
 export function googleIdentity(email: string, name: string): Identity {
   const decided = decideRole({ email });
   return { provider: 'google', email: email.toLowerCase(), name: name || email.split('@')[0], ...decided };

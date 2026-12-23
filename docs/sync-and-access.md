@@ -38,6 +38,10 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, quotes, dispatch orders, credit notes, transactions and shipping costs. Conflict screen; Tools → Team sync | **Built, off by default.** Not yet run on real two-person accounts. Journal entries, bank lines, employees and call logs wait for the ID migration, because they point at other records by local auto-numbers. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
+## Other places to sync
+
+A local or network folder, and a business's own WebDAV server, work the same way: see [own-storage.md](own-storage.md). Neither records who wrote a file, so on those every change file is signed by its device's own key instead ([own-storage.md](own-storage.md#who-wrote-what)); access is the folder's or server's permissions.
+
 ## Mapping to each provider
 
 | Need | Google | Microsoft |

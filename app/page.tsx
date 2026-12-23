@@ -43,7 +43,7 @@ import {
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
-import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
+import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
 import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
@@ -574,7 +574,8 @@ export default function Dashboard() {
 
       const prev = loadIdentity();
       // Someone signed in with Microsoft who also connects Google Drive stays who they are.
-      const next = prev?.provider === 'microsoft' ? prev : googleIdentity(ws.userEmail, ws.userName);
+      // Someone signed in another way (Microsoft, or no account) who connects Google Drive stays who they are.
+      const next = prev && prev.provider !== 'google' ? prev : googleIdentity(ws.userEmail, ws.userName);
       // Keep a role the person already chose with this same account.
       if (!next.role && prev?.provider === 'google' && prev.email === next.email && prev.role) {
         next.role = prev.role;
@@ -1238,6 +1239,7 @@ export default function Dashboard() {
       <SplashPage
         onGoogle={() => { setSignInError(null); connectGoogle(); }}
         onMicrosoft={() => { setSignInError(null); connectMicrosoft(); }}
+        onLocal={(name, role, soleTrader) => { const who = localIdentity(name, role, soleTrader); setIdentity(who); setDepartment(who.role!); setViewMode(DEPARTMENT_CONFIG[who.role!].defaultTab); }}
         pending={identityPending && !identity}
         identity={identity}
         onChooseRole={handleChooseRole}
