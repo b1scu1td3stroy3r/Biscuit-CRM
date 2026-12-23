@@ -79,6 +79,8 @@ import BiscuitAICopilotDrawer from '../components/BiscuitAICopilotDrawer';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
+import { startTeamSync } from '../packages/storage/src/sync/teamSync';
+import TeamSyncConflictBanner from '../components/TeamSyncConflictBanner';
 import MailchimpDesk from '../components/MailchimpDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
@@ -452,6 +454,16 @@ export default function Dashboard() {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+
+  // Team sync (off until switched on in Sync settings) and other background
+  // writers announce contact changes so the screen reloads them.
+  useEffect(() => {
+    startTeamSync();
+    const reload = () => { loadData(); };
+    window.addEventListener('biscuit-contacts-changed', reload);
+    return () => window.removeEventListener('biscuit-contacts-changed', reload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const loadData = async () => {
     const rawContacts = await db.contacts.toArray();
@@ -1403,6 +1415,12 @@ export default function Dashboard() {
                     <Send className="w-3.5 h-3.5 text-slate-400" /> Mailchimp Connector
                   </button>
                 )}
+                <button
+                  onClick={() => { setShowSyncModal(true); setToolsMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition text-slate-300"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-400" /> Team sync
+                </button>
               </div>
             )}
           </div>
@@ -1596,6 +1614,9 @@ export default function Dashboard() {
           }}
         />
       )}
+
+      {/* Team sync conflicts need a person's decision: say so on every screen */}
+      <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
       <InboundCallWatcher contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />

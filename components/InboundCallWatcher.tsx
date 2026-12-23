@@ -123,6 +123,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
       } as Contact;
       const id = await db.contacts.add(fresh);
       contact = { ...fresh, id: id as number };
+      window.dispatchEvent(new Event('biscuit-contacts-changed'));
     }
     await logInbound(pop, contact);
     onOpenContact(contact);

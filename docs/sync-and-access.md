@@ -35,7 +35,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Simulated shared cloud that enforces sharing | `packages/storage/src/sync/memoryStore.ts` | Built; used by the tests |
 | Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API. **Not yet verified on a live Workspace** |
 | Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant**, and needs a permission Biscuit does not request yet |
-| Wiring into the app | Records read and written through the engine | **Not built:** needs migration steps 5 to 8 in [migration.md](migration.md) |
+| Wiring into the app | Contacts synced through the engine (`sync/contactBridge.ts`, `sync/teamSync.ts`), conflict screen, Tools → Team sync | **Built, off by default.** Contacts only so far; other tables follow. Not yet run on real two-person accounts. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
 ## Mapping to each provider

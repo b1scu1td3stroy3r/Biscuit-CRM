@@ -1,0 +1,219 @@
+'use client';
+
+// Team sync settings and status, plus the conflict screen. Sync is off until
+// someone switches it on, picks a provider and a shared space.
+
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
+import {
+  loadTeamSyncSettings,
+  onTeamSyncStatus,
+  resolveConflict,
+  resolveSharePointSite,
+  runTeamSyncNow,
+  saveTeamSyncSettings,
+  storeFor,
+  TeamSyncSettings,
+  teamSyncStatus,
+  TeamSyncStatus,
+} from '../packages/storage/src/sync/teamSync';
+import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
+
+/** Who changed it and when, from the version stamp (time-counter-device). */
+function describeVersion(version: string, updatedBy?: string) {
+  const ms = Number(version.split('-')[0]);
+  const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString('en-GB') : 'unknown time';
+  return `${updatedBy || 'Someone'} · ${when}`;
+}
+
+const FIELD_LABELS: Record<string, string> = { name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
+
+function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string) => void; busy: boolean }) {
+  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
+  const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt'].includes(k));
+  const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
+  const title = String(record.data?.name || versions.find((v) => v.data?.name)?.data?.name || 'Contact');
+  return (
+    <div className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2">
+      <p className="text-xs font-bold text-white">{title}</p>
+      <div className={`grid gap-2 ${versions.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+        {versions.map((v) => (
+          <div key={v.version} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <p className="text-[10px] text-slate-400">{describeVersion(v.version, v.updatedBy)}</p>
+            {v.deleted ? (
+              <p className="text-xs text-rose-300">Deleted this contact</p>
+            ) : (
+              <dl className="text-[11px] space-y-0.5">
+                {(differing.length ? differing : ['name']).map((k) => (
+                  <div key={k} className="flex gap-2">
+                    <dt className="text-slate-500 w-24 shrink-0">{FIELD_LABELS[k] || k}</dt>
+                    <dd className="text-slate-100 break-words min-w-0">{v.data?.[k] == null || v.data?.[k] === '' ? <span className="text-slate-600">empty</span> : String(v.data[k])}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <button onClick={() => onKeep(v.version)} disabled={busy} className="mt-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-bold">
+              Keep this version
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="text-[10px] text-slate-500">The other versions stay in the sync history; nothing is lost.</p>
+    </div>
+  );
+}
+
+export default function TeamSyncPanel() {
+  const [settings, setSettings] = useState<TeamSyncSettings | null>(() => loadTeamSyncSettings());
+  const [status, setStatus] = useState<TeamSyncStatus>(teamSyncStatus());
+  const [provider, setProvider] = useState<'google' | 'microsoft'>(settings?.provider || 'google');
+  const [siteUrl, setSiteUrl] = useState('');
+  const [siteId, setSiteId] = useState(settings?.siteId || '');
+  const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
+  const [newSpace, setNewSpace] = useState('Sales');
+  const [actor, setActor] = useState(settings?.actor || '');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  useEffect(() => onTeamSyncStatus(setStatus), []);
+
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await fn();
+    } catch (err) {
+      setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const findSpaces = () =>
+    act(async () => {
+      let id = siteId;
+      if (provider === 'microsoft') {
+        const site = await resolveSharePointSite(siteUrl);
+        id = site.id;
+        setSiteId(site.id);
+      }
+      const r = await storeFor({ provider, siteId: id }).listSpaces();
+      if (!r.ok) throw new Error(r.error.message);
+      setSpaces(r.value);
+      if (!r.value.length) setMessage({ kind: 'ok', text: 'No shared spaces yet. Create one below, then share it with your team.' });
+    });
+
+  const createSpace = () =>
+    act(async () => {
+      const r = await storeFor({ provider, siteId }).createSpace(newSpace.trim());
+      if (!r.ok) throw new Error(r.error.message);
+      setSpaces((list) => [...(list || []), r.value]);
+      setMessage({ kind: 'ok', text: `Created “${r.value.name}”. Share it with your team in ${provider === 'google' ? 'Google Drive (Editor to write, Viewer to read)' : 'SharePoint'}; that sharing decides who sees these contacts.` });
+    });
+
+  const choose = (space: SpaceInfo) => {
+    const next: TeamSyncSettings = { enabled: false, provider, siteId: provider === 'microsoft' ? siteId : undefined, spaceId: space.id, spaceName: space.name, actor: actor.trim() || undefined };
+    saveTeamSyncSettings(next);
+    setSettings(next);
+    setMessage({ kind: 'ok', text: `Contacts will sync through “${space.name}” once you switch sync on.` });
+  };
+
+  const toggle = (enabled: boolean) => {
+    if (!settings) return;
+    const next = { ...settings, enabled };
+    saveTeamSyncSettings(next);
+    setSettings(next);
+    if (enabled) runTeamSyncNow();
+  };
+
+  const keep = (record: SyncedRecord, version: string) =>
+    act(async () => {
+      await resolveConflict(record.id, version);
+      setMessage({ kind: 'ok', text: 'Conflict resolved and shared with the team.' });
+    });
+
+  return (
+    <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <Users className="w-4 h-4 text-emerald-400" /> Team sync
+            <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
+          </h4>
+          <p className="text-xs text-slate-400 mt-0.5">Shares contacts with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with. Starting with contacts; more records follow.</p>
+        </div>
+        {settings && (
+          <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
+            <input type="checkbox" checked={settings.enabled} onChange={(e) => toggle(e.target.checked)} />
+            {settings.enabled ? 'On' : 'Off'}
+          </label>
+        )}
+      </div>
+
+      {message && <p className={`text-xs ${message.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{message.text}</p>}
+
+      {settings && (
+        <div className="text-[11px] text-slate-400 space-y-1">
+          <p>
+            Syncing contacts through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : 'SharePoint'}.{' '}
+            <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
+          </p>
+          {settings.enabled && (
+            <p className="flex items-center gap-2">
+              {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
+              {status.running
+                ? 'Syncing…'
+                : status.error
+                  ? <span className="text-amber-300">{status.error}</span>
+                  : status.lastRunAt
+                    ? `Last synced ${new Date(status.lastRunAt).toLocaleTimeString('en-GB')}${status.lastResult ? `: ${status.lastResult.pushed} sent, ${status.lastResult.added + status.lastResult.updated + status.lastResult.removed} received` : ''}.`
+                    : 'Waiting for the first sync.'}
+              <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
+            </p>
+          )}
+        </div>
+      )}
+
+      {!settings && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>
+            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'microsoft'} onChange={() => { setProvider('microsoft'); setSpaces(null); }} /> SharePoint</label>
+          </div>
+          {provider === 'microsoft' && (
+            <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+          )}
+          <input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+          <button onClick={findSpaces} disabled={busy || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
+            {busy ? 'Looking…' : 'Find shared spaces'}
+          </button>
+          {spaces && (
+            <div className="space-y-1.5">
+              {spaces.map((sp) => (
+                <div key={sp.id} className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+                  <span className="text-slate-200">{sp.name} <span className="text-slate-500">({sp.access === 'write' ? 'can edit' : 'view only'})</span></span>
+                  <button onClick={() => choose(sp)} className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Use this</button>
+                </div>
+              ))}
+              <div className="flex items-center gap-2">
+                <input value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+                <button onClick={createSpace} disabled={busy || !newSpace.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-50 text-xs font-bold">
+                  <FolderPlus className="w-3.5 h-3.5" /> Create space
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status.conflicts.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {status.conflicts.length} contact{status.conflicts.length === 1 ? ' was' : 's were'} changed by two people at once. Choose which version to keep:</p>
+          {status.conflicts.map((r) => (
+            <ConflictCard key={r.id} record={r} busy={busy} onKeep={(v) => keep(r, v)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
