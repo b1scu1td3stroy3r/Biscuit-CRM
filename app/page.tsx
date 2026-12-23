@@ -623,6 +623,16 @@ export default function Dashboard() {
       window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
       if (googleResult !== 'connected') setTimeout(() => alert(googleMessages[googleResult] || googleMessages.error), 0);
     }
+    // HMRC sign-in result: open Finance on the Tax & HMRC tab, where the
+    // HMRC panel reads and shows the result.
+    const hmrcResult = params.get('hmrc');
+    if (hmrcResult) {
+      try { sessionStorage.setItem('biscuit_hmrc_result', hmrcResult); } catch {}
+      params.delete('hmrc');
+      const q = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
+      setViewMode('finance');
+    }
     const result = params.get('microsoft');
     if (!result) return;
     const messages: Record<string, string> = {

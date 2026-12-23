@@ -44,6 +44,7 @@ import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } fro
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { randomRef } from '../packages/storage/src/refs';
+import HmrcVatPanel from './HmrcVatPanel';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -444,7 +445,11 @@ const statutoryMetrics = useMemo(() => {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
+    // Back from HMRC sign-in: open the Tax & HMRC tab.
+    try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
+    return 'dashboard';
+  });
   const [isGiftAidEnabled, setIsGiftAidEnabled] = useState(false);
   const [giftAidClaims, setGiftAidClaims] = useState<GiftAidClaim[]>([]);
   const [isNewGiftAidModalOpen, setIsNewGiftAidModalOpen] = useState(false);
@@ -2285,6 +2290,14 @@ const statutoryMetrics = useMemo(() => {
                 <p key={w} className="text-amber-400">{w}</p>
               ))}
             </div>
+
+            <HmrcVatPanel
+              vrn={hmrcSettings.vrn || ''}
+              onVrnChange={(v) => handleSaveHmrcSettings({ vrn: v })}
+              computeReturn={(from, to) => computeVatReturn(liveLedger, { from, to })}
+              currentUser={typeof currentUser === 'string' ? currentUser : String((currentUser as any)?.name || '')}
+              canSubmit={canEditTax}
+            />
 
             {/* Statutory Overview KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
