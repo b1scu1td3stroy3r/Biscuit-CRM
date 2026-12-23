@@ -72,7 +72,7 @@ export class MemoryLogStore implements ChangeLogStore {
     return ok(refs);
   }
 
-  async readBatch(spaceId: string, deviceId: string, seq: number): Promise<Result<unknown>> {
+  async readBatch(spaceId: string, { deviceId, seq }: BatchRef): Promise<Result<unknown>> {
     if (!this.access(spaceId)) return fail('permission_denied', 'You do not have access to this space.');
     if (this.cloud.failReads > 0) {
       this.cloud.failReads--;

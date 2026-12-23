@@ -33,8 +33,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Sync engine (merge, outbox, cursors, conflicts, statuses) | `packages/storage/src/sync/engine.ts` | Built and tested |
 | What a provider must offer | `packages/storage/src/sync/types.ts` (`ChangeLogStore`) | Built |
 | Simulated shared cloud that enforces sharing | `packages/storage/src/sync/memoryStore.ts` | Built; used by the tests |
-| Google adapter | `ChangeLogStore` over Drive | **Not built:** needs the answers below |
-| Microsoft adapter | `ChangeLogStore` over SharePoint | **Not built:** needs the answers below |
+| Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API. **Not yet verified on a live Workspace** |
+| Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant**, and needs a permission Biscuit does not request yet |
 | Wiring into the app | Records read and written through the engine | **Not built:** needs migration steps 5 to 8 in [migration.md](migration.md) |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
@@ -45,7 +45,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 | A space | A shared folder, or a shared drive (Workspace) | A SharePoint site's document library or folder |
 | Who can open it | Folder or shared-drive sharing, ideally with Google Groups | Site or library permissions, ideally with Microsoft 365 groups |
 | List spaces the user can open | Folders shared with the user that hold a Biscuit marker file | Libraries on the Biscuit site the user can open |
-| Write a new file, never overwrite | Create a file; refuse if the name exists | `PUT` with `@microsoft.graph.conflictBehavior=fail` |
+| Write a new file, never overwrite | Drive allows duplicate names, so the adapter checks first; safe because only one device writes its own numbers. If a colleague plants a duplicate, the engine prefers the file from the device's known author | `PUT` with `@microsoft.graph.conflictBehavior=fail` |
 | Who wrote a file | `lastModifyingUser` | `lastModifiedBy` |
 | Find new files quickly | Changes API | Delta query |
 
