@@ -49,10 +49,10 @@ export function invoiceSeries(prefix: string): string {
   if (!loadTeamSyncSettings()?.enabled) return prefix;
   let code = globalThis.localStorage?.getItem(SERIES_KEY) || '';
   if (!/^[A-Z][A-Z0-9]{2}$/.test(code)) {
-    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const chars = `${letters}23456789`;
-    const r = globalThis.crypto.getRandomValues(new Uint8Array(3));
-    code = letters[r[0] % letters.length] + chars[r[1] % chars.length] + chars[r[2] % chars.length];
+    // 16 letters then 32 characters, so whole bits pick each one evenly. No I or O, which look like 1 and 0.
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const [a, b, c] = globalThis.crypto.getRandomValues(new Uint8Array(3));
+    code = chars[a & 15] + chars[b & 31] + chars[c & 31];
     globalThis.localStorage?.setItem(SERIES_KEY, code);
   }
   return `${prefix}-${code}`;
