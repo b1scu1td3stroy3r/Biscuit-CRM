@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { RT_COOKIES, refreshCookieOptions } from '../../../../lib/authCookies';
 import { EXTRAS, Provider, extraCookie } from '../../../../lib/extraScopes';
 import { HMRC_AT_COOKIE, HMRC_RT_COOKIE } from '../../../../lib/hmrcAuth';
+import { clearAccount } from '../../../../lib/stripeAccount';
 
 export const runtime = 'nodejs';
 
@@ -22,5 +23,7 @@ export async function POST(req: Request) {
   if (!provider || provider === ('hmrc' as string)) {
     for (const name of [HMRC_RT_COOKIE, HMRC_AT_COOKIE]) response.cookies.set(name, '', refreshCookieOptions(0));
   }
+  // And the business's Stripe key, so the next person here can't take payments with it.
+  if (!provider) clearAccount(response);
   return response;
 }
