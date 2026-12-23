@@ -9,6 +9,8 @@ export interface GoogleSession {
   expiresAt: number;
   /** Gmail send permission granted. */
   mail?: boolean;
+  /** Team sync permission granted (full Drive / Sites.Selected). */
+  team?: boolean;
 }
 
 export const GOOGLE_CONNECTED_FLAG = 'biscuit_google_connected';
@@ -42,9 +44,9 @@ export async function ensureGoogleSession(): Promise<GoogleSession | null> {
         if (res.status === 401) globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
         return null;
       }
-      const { access_token, expires_in, mail } = await res.json();
+      const { access_token, expires_in, mail, team } = await res.json();
       if (!access_token) return null;
-      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, mail: !!mail };
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, mail: !!mail, team: !!team };
       globalThis.localStorage?.setItem(GOOGLE_CONNECTED_FLAG, '1');
       return session;
     } catch {
@@ -78,6 +80,16 @@ export function connectGoogle() {
 /** Signs in again, this time also allowing Biscuit to send email as the person. */
 export function connectGoogleMail() {
   window.location.href = '/api/auth/google/start?mail=1';
+}
+
+/** Signs in again, also allowing team sync to read colleagues' files in shared folders. */
+export function connectGoogleTeam() {
+  window.location.href = '/api/auth/google/start?team=1';
+}
+
+/** Whether the current Google session can do team sync. */
+export async function googleHasTeamAccess(): Promise<boolean> {
+  return !!(await ensureGoogleSession())?.team;
 }
 
 export async function disconnectGoogle() {

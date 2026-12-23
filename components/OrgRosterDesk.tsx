@@ -6,6 +6,7 @@ import {
   Megaphone, Wrench, PoundSterling, Shuffle, ArrowRight, CheckCircle2,
   AlertTriangle, GitFork, Network, Layers, ChevronRight, Check
 } from 'lucide-react';
+import { startChecklist } from '../packages/storage/src/peopleOpsStore';
 import { db, EmployeeProfile, DepartmentRole, OrgStructureType, ClearanceLevel, Contact } from '../packages/storage/src/db';
 import { CLEARANCE_LABELS } from '../packages/storage/src/orgEngine';
 import { canManageUsers } from '../lib/permissions';
@@ -37,6 +38,10 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     clearanceLevel: 1 as ClearanceLevel,
     primaryManagerId: undefined as number | undefined,
   });
+  // Start date for the new starter's onboarding checklist ('' = existing staff, no checklist).
+  const [hireStart, setHireStart] = useState(() => new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
+  const [leaveDate, setLeaveDate] = useState(() => new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10));
+  const [lifecycleNote, setLifecycleNote] = useState('');
 
   const loadOrgData = async () => {
     const list = await db.employees.toArray();
@@ -66,7 +71,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     e.preventDefault();
     if (!newHire.name.trim()) return;
 
-    await db.employees.add({
+    const newId = await db.employees.add({
       ...newHire,
       status: 'Active',
       xp: 0,
@@ -75,6 +80,11 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
       handoverActive: false,
       matrixManagerIds: [],
     });
+    if (hireStart) {
+      const created = await db.employees.get(newId);
+      if (created) await startChecklist('onboarding', created, hireStart);
+      setLifecycleNote(`${newHire.name} added. Their starter checklist is in Employee Hub → Starters, leavers & compliance.`);
+    }
 
     setIsNewModalOpen(false);
     setNewHire({
@@ -108,20 +118,15 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     await handleUpdateEmployee({ ...emp, status });
   };
 
-  // Offboard: deactivate the account but RETAIN the record (referential
-  // integrity for contacts, audit logs, KPIs). handoverActive flags their
-  // accounts for reallocation.
+  // Offboard: start a leaver checklist (handover is flagged at once; the
+  // account goes dormant when the checklist is finished). Records are kept.
   const handleOffboard = async (emp: EmployeeProfile) => {
     if (!canManage || !emp.id) return;
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `Offboard ${emp.name}? Their account is deactivated and sign-in revoked, but their records are kept for audit and reporting.`
-      )
-    ) {
-      return;
-    }
-    await handleUpdateEmployee({ ...emp, status: 'Dormant', handoverActive: true });
+    await startChecklist('offboarding', emp, leaveDate);
+    await loadOrgData();
+    setSelectedEmployee((await db.employees.get(emp.id)) || emp);
+    setLifecycleNote(`Leaver checklist started for ${emp.name}. Find it in Employee Hub → Starters, leavers & compliance.`);
+    onDataChanged();
   };
 
   const statusBadgeClass = (status?: EmployeeProfile['status']) => {
@@ -203,6 +208,8 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
           </button>
         )}
       </div>
+
+      {lifecycleNote && !selectedEmployee && <p role="status" className="text-xs text-emerald-300">{lifecycleNote}</p>}
 
       {/* Main Roster Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -298,14 +305,23 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         Suspend
                       </button>
                     )}
+                  </div>
+                ) : null}
+                {canManage && selectedEmployee.status !== 'Dormant' ? (
+                  <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px]">
+                    <label className="text-slate-400">Last working day
+                      <input type="date" value={leaveDate} onChange={(e) => setLeaveDate(e.target.value)} className="ml-2 bg-slate-950 border border-slate-700 rounded-md px-2 py-0.5 text-slate-200" />
+                    </label>
                     <button
                       onClick={() => handleOffboard(selectedEmployee)}
                       className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold text-[11px] transition"
                     >
-                      Offboard
+                      Start leaver checklist
                     </button>
                   </div>
-                ) : (
+                ) : null}
+                {lifecycleNote && <p role="status" className="text-[11px] text-emerald-300 mt-2">{lifecycleNote}</p>}
+                {!canManage && (
                   <p className="text-[11px] text-slate-500 mt-1">
                     You don&apos;t have permission to change account status.
                   </p>
@@ -607,6 +623,17 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                     <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-400 block mb-1">Start date</label>
+                <input
+                  type="date"
+                  value={hireStart}
+                  onChange={(e) => setHireStart(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">Starts a new-starter checklist (right to work, contract, payroll, accounts). Clear it for someone already working here.</p>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">

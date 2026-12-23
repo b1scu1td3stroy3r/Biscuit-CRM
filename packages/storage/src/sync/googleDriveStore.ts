@@ -71,6 +71,17 @@ export class GoogleDriveStore implements ChangeLogStore {
     return ok({ id: f.id, name: f.name, access: 'write' });
   }
 
+  /** Moves a space to the bin (recoverable for 30 days). Used to clean up after the live check. */
+  async removeSpace(spaceId: string): Promise<Result<void>> {
+    const res = await this.f(`${DRIVE}/files/${encodeURIComponent(spaceId)}?supportsAllDrives=true`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true }),
+    });
+    if (!res.ok) return httpError(res, 'Removing a space');
+    return ok(undefined);
+  }
+
   private batchQuery(spaceId: string, extra = '') {
     return `'${q(spaceId)}' in parents and trashed = false and appProperties has { key='biscuitBatch' and value='1' }${extra}`;
   }

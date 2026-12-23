@@ -9,6 +9,8 @@ export interface MicrosoftSession {
   displayName: string;
   /** Mail.Send granted. */
   mail?: boolean;
+  /** Team sync permission granted (full Drive / Sites.Selected). */
+  team?: boolean;
 }
 
 // The access token lives in memory only (docs/architecture.md, section 7). The
@@ -44,7 +46,7 @@ export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null>
         session = null;
         return null;
       }
-      const { access_token, expires_in, mail } = await res.json();
+      const { access_token, expires_in, mail, team } = await res.json();
       if (!access_token) return null;
       let userEmail = '';
       let displayName = '';
@@ -58,7 +60,7 @@ export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null>
           displayName = p.displayName || '';
         }
       } catch {}
-      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, userEmail, displayName, mail: !!mail };
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, userEmail, displayName, mail: !!mail, team: !!team };
       return session;
     } catch {
       return null;
@@ -81,9 +83,19 @@ export function connectMicrosoft() {
   window.location.href = '/api/auth/microsoft/start';
 }
 
+/** Signs in again, also asking for Sites.Selected (team sync on the site an admin granted). */
+export function connectMicrosoftTeam() {
+  window.location.href = '/api/auth/microsoft/start?team=1';
+}
+
 /** Signs in again, also allowing Biscuit to send email as the person (Mail.Send). */
 export function connectMicrosoftMail() {
   window.location.href = '/api/auth/microsoft/start?mail=1';
+}
+
+/** Whether the current Microsoft session can do team sync. */
+export async function microsoftHasTeamAccess(): Promise<boolean> {
+  return !!(await ensureMicrosoftSession())?.team;
 }
 
 export async function disconnectMicrosoft() {
