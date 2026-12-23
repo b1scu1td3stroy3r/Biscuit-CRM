@@ -9,7 +9,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const apiKey = process.env.COMPANIES_HOUSE_API_KEY || '';
+    // Trim and drop stray quotes: keys pasted into a dashboard often pick up a space or line break.
+    const apiKey = (process.env.COMPANIES_HOUSE_API_KEY || '').trim().replace(/^["']|["']$/g, '');
     if (!apiKey) {
       // Never invent results: a made-up "active" company could pass a credit check.
       return NextResponse.json(
@@ -24,7 +25,16 @@ export async function GET(request: Request) {
       },
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `Companies House returned an error (${res.status}).` }, { status: 502 });
+      const detail = await res.text().catch(() => '');
+      let message = '';
+      try {
+        const body = JSON.parse(detail);
+        message = body?.error || body?.errors?.[0]?.error || '';
+      } catch {
+        message = '';
+      }
+      const hint = res.status === 401 || res.status === 400 ? ' Check that COMPANIES_HOUSE_API_KEY is a live REST key.' : '';
+      return NextResponse.json({ error: `Companies House returned an error (${res.status})${message ? `: ${String(message).slice(0, 200)}` : ''}.${hint}` }, { status: 502 });
     }
     const data = await res.json();
     return NextResponse.json(data);
