@@ -14,6 +14,10 @@ deploys its own copy on its own Cloudflare account; the free tier covers
   Timestamps older than 5 minutes, repeated signatures and bodies over 64 KB
   are refused. Accepted events are encrypted (AES-GCM) before being stored, and
   expire after 7 days if Biscuit never collects them.
+- **POST `/in/<source>/<INBOUND_TOKEN>`**: for phone systems and other
+  senders that can't sign requests (most can't). Only works if
+  `INBOUND_TOKEN` is set (32+ characters); treat the whole URL as a secret and
+  change the token if it leaks. Use `/in/phone/<token>` for incoming calls.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -25,6 +29,7 @@ deploys its own copy on its own Cloudflare account; the free tier covers
 | `SIGNING_SECRET` | Shared with the sender. For Stripe, the endpoint's `whsec_...` secret. |
 | `PULL_TOKEN` | A long random string Biscuit uses to collect events. |
 | `STORAGE_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Biscuit needs the same key to read events. |
+| `INBOUND_TOKEN` | Optional. 32+ random characters (`openssl rand -hex 24`), for senders that can't sign. |
 
 Keep `PULL_TOKEN` and `STORAGE_KEY` out of chat and email; enter them once in
 Biscuit's settings.

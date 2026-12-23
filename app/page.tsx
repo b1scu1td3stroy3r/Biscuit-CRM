@@ -78,6 +78,7 @@ import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import BiscuitAICopilotDrawer from '../components/BiscuitAICopilotDrawer';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import InboundCallWatcher from '../components/InboundCallWatcher';
 import MailchimpDesk from '../components/MailchimpDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
@@ -1595,6 +1596,9 @@ export default function Dashboard() {
           }}
         />
       )}
+
+      {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
+      <InboundCallWatcher contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
       {/* Screen: Telephony & CTI */}
       {viewMode === 'telephony' && (isMD || allowedTabs.includes('telephony')) && (

@@ -1,11 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Phone, PhoneCall, PhoneIncoming, PhoneOff, Clock, User, 
-  Building2, CheckCircle2, AlertCircle, Play, Square, ExternalLink, Zap
-} from 'lucide-react';
+// Telephony: click-to-dial through the computer's dialler or softphone, the
+// live call console (timer, outcome, notes, recording), and the connection to
+// the business's own phone system for incoming-call screen pops.
+
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, Square } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
+import { CALL_LOG_OUTCOME, dialUrl, DialProtocol, toE164 } from '../packages/storage/src/telephony';
+import { ActiveRecording, recordingFileName, recordingSupported, SavedRecording, saveRecordingToGoogleDrive, saveRecordingToOneDrive, startCallRecording } from '../packages/storage/src/callRecorder';
+import { dispatchTestScreenPop, loadRelaySettings, onRelayStatus, relayStatus, RelayStatus, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
+import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/googleSession';
+import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 
 interface TelephonyDeskProps {
   contacts: Contact[];
@@ -14,306 +20,369 @@ interface TelephonyDeskProps {
   currentUser: string;
 }
 
-export default function TelephonyDesk({
-  contacts,
-  onOpenContact,
-  onAwardXP,
-  currentUser,
-}: TelephonyDeskProps) {
-  const [ctiProtocol, setCtiProtocol] = useState<'tel' | 'callto' | 'sip'>('tel');
-  const [activeCallContact, setActiveCallContact] = useState<Contact | null>(null);
-  const [isCalling, setIsCalling] = useState(false);
-  const [callDuration, setCallDuration] = useState<number>(0);
-  const [callOutcome, setCallOutcome] = useState<'Connected' | 'Voicemail' | 'Busy / No Answer' | 'Gatekeeper'>('Connected');
-  const [callNotes, setCallNotes] = useState('');
-  
-  const [inboundCall, setInboundCall] = useState<{
-    callerNumber: string;
-    contact?: Contact;
-  } | null>(null);
+type Outcome = keyof typeof CALL_LOG_OUTCOME;
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
+
+export default function TelephonyDesk({ contacts, onOpenContact, onAwardXP, currentUser }: TelephonyDeskProps) {
+  const [protocol, setProtocol] = useState<DialProtocol>('tel');
+  const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [outcome, setOutcome] = useState<Outcome>('Connected');
+  const [notes, setNotes] = useState('');
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [search, setSearch] = useState('');
+
+  // Recording
+  const [consent, setConsent] = useState(false);
+  const [includeComputerSound, setIncludeComputerSound] = useState(true);
+  const recording = useRef<ActiveRecording | null>(null);
+  const [recState, setRecState] = useState<'idle' | 'starting' | 'recording' | 'saving'>('idle');
+  const [bothSides, setBothSides] = useState(false);
+  const [saved, setSaved] = useState<SavedRecording | null>(null);
+
+  // Relay
+  const [relay, setRelay] = useState(() => loadRelaySettings() || { url: '', pullToken: '', storageKey: '' });
+  const [status, setStatus] = useState<RelayStatus>(relayStatus());
+  const [relayBusy, setRelayBusy] = useState(false);
 
   useEffect(() => {
-    const savedProto = localStorage.getItem('biscuit_crm_cti_protocol') as any;
-    if (savedProto) setCtiProtocol(savedProto);
+    const saved = localStorage.getItem(PROTOCOL_KEY) as DialProtocol | null;
+    if (saved === 'tel' || saved === 'callto' || saved === 'sip') setProtocol(saved);
+    return onRelayStatus(setStatus);
   }, []);
 
   useEffect(() => {
-    if (isCalling) {
-      timerRef.current = setInterval(() => {
-        setCallDuration((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isCalling]);
+    if (!active) return;
+    const t = setInterval(() => setSeconds(Math.floor((Date.now() - active.startedAt) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [active]);
 
-  const handleStartOutboundCall = (contact: Contact) => {
-    setActiveCallContact(contact);
-    setCallDuration(0);
-    setCallNotes('');
-    setIsCalling(true);
+  // Don't leave a microphone open if the screen closes mid-call.
+  useEffect(() => () => recording.current?.cancel(), []);
 
-    const sanitizedPhone = contact.phone.replace(/[^0-9+]/g, '');
-    window.location.href = `${ctiProtocol}:${sanitizedPhone}`;
+  const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound') => {
+    setActive({ contact, direction, startedAt: Date.now() });
+    setSeconds(0);
+    setNotes('');
+    setOutcome('Connected');
+    setConsent(false);
+    setSaved(null);
+    setNotice(null);
   };
 
-  const handleEndCall = async () => {
-    if (!activeCallContact || !activeCallContact.id) {
-      setIsCalling(false);
+  const dial = (contact: Contact) => {
+    const url = contact.phone ? dialUrl(protocol, contact.phone) : null;
+    if (!url) {
+      setNotice({ kind: 'error', text: `${contact.name}'s number doesn't look valid. Edit it on their record.` });
       return;
     }
+    startCall(contact, 'Outbound');
+    // An anchor click hands tel:/callto:/sip: links to the dialler without leaving Biscuit.
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    a.click();
+  };
 
-    setIsCalling(false);
-    const dateStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    const noteEntry = `\n[CTI CALL ${dateStr} - ${callDuration}s]: Outcome: ${callOutcome} (Dialer: ${currentUser}). Nuances: ${callNotes || 'No extra notes'}`;
-    const updatedNotes = `${activeCallContact.internalNotes || ''}${noteEntry}`;
+  const startRecording = async () => {
+    setRecState('starting');
+    setNotice(null);
+    try {
+      const r = await startCallRecording(includeComputerSound);
+      recording.current = r;
+      setBothSides(r.bothSides);
+      setRecState('recording');
+      if (includeComputerSound && !r.bothSides) {
+        setNotice({ kind: 'error', text: 'Recording your microphone only: the computer’s sound wasn’t shared, so the other person won’t be on the recording. Stop and try again, ticking “Share system audio” (or “Share tab audio”).' });
+      }
+    } catch (err) {
+      setRecState('idle');
+      setNotice({ kind: 'error', text: err instanceof Error && err.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it in the browser’s address bar, then try again.' : err instanceof Error ? err.message : 'Recording could not start.' });
+    }
+  };
 
-    await db.contacts.update(activeCallContact.id, {
-      internalNotes: updatedNotes,
-      lastCallDuration: callDuration,
-      lastCallTimestamp: new Date().toISOString(),
-      synced: false,
-      updatedAt: new Date().toISOString(),
+  /** Stops recording and saves to the business's own cloud. Returns what was saved. */
+  const stopRecording = async (): Promise<SavedRecording | null> => {
+    const r = recording.current;
+    if (!r || !active) return null;
+    recording.current = null;
+    setRecState('saving');
+    const blob = await r.stop();
+    const name = recordingFileName(active.contact.name, r.startedAt, r.mimeType);
+    try {
+      let result: SavedRecording | null = null;
+      const google = getGoogleSession() || (await ensureGoogleSession().catch(() => null));
+      if (google) {
+        result = await saveRecordingToGoogleDrive(google.accessToken, blob, name);
+      } else {
+        const ms = await ensureMicrosoftSession().catch(() => null);
+        if (ms) result = await saveRecordingToOneDrive(ms.accessToken, blob, name);
+      }
+      if (!result) {
+        // No cloud connected: give the file to the person rather than lose it.
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+        setNotice({ kind: 'error', text: 'Google Drive or OneDrive isn’t connected, so the recording was downloaded to this computer instead.' });
+      } else {
+        setSaved(result);
+        setNotice({ kind: 'ok', text: `Recording saved to ${result.provider === 'google' ? 'Google Drive (Biscuit Call Recordings)' : 'OneDrive (Biscuit app folder, Recordings)'}.` });
+      }
+      setRecState('idle');
+      return result;
+    } catch (err) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      setRecState('idle');
+      setNotice({ kind: 'error', text: `${err instanceof Error ? err.message : 'Upload failed.'} The recording was downloaded to this computer so it isn’t lost.` });
+      return null;
+    }
+  };
+
+  const endCall = async () => {
+    if (!active) return;
+    const rec = recState === 'recording' ? await stopRecording() : saved;
+    const { contact, direction } = active;
+    const duration = Math.floor((Date.now() - active.startedAt) / 1000);
+    setActive(null);
+    if (!contact.id) return;
+
+    const recNote = rec ? ` Recording: ${rec.webUrl || rec.name}.` : '';
+    const now = new Date().toISOString();
+    const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${notes || 'No notes.'}${recNote}`;
+    const internalNotes = `${contact.internalNotes || ''}${entry}`;
+
+    await db.callLogs.add({
+      contactId: contact.id,
+      contactName: contact.name,
+      companyName: contact.company,
+      phoneNumber: contact.phone || '',
+      callerName: currentUser,
+      direction,
+      durationSeconds: duration,
+      outcome: CALL_LOG_OUTCOME[outcome],
+      notes: `${notes}${recNote}`.trim(),
+      timestamp: now,
     });
-
+    await db.contacts.update(contact.id, { internalNotes, lastCallDuration: duration, lastCallTimestamp: now, synced: false, updatedAt: now });
     await db.outbox.add({
       type: 'UPDATE',
       table: 'contacts',
-      payload: {
-        id: activeCallContact.id,
-        internalNotes: updatedNotes,
-        lastCallDuration: callDuration,
-        lastCallTimestamp: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
+      payload: { id: contact.id, internalNotes, lastCallDuration: duration, lastCallTimestamp: now, updatedAt: now },
       timestamp: Date.now(),
     });
-
-    onAwardXP(25, `Completed CTI call with ${activeCallContact.name}`);
-    setActiveCallContact(null);
+    onAwardXP(25, `Completed call with ${contact.name}`);
+    setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s).` });
   };
 
-  const handleSimulateInboundCall = () => {
-    if (contacts.length > 0) {
-      const target = contacts[Math.floor(Math.random() * contacts.length)];
-      setInboundCall({
-        callerNumber: target.phone || '+44 20 7946 0912',
-        contact: target,
-      });
-    } else {
-      const fallbackTarget: Contact = {
-        accountNumber: 'ACC-SIMULATED',
-        name: 'Inbound Test Caller',
-        company: 'Apex Telecom',
-        crn: '12849501',
-        email: 'inbound@test.com',
-        phone: '+44 20 7946 0912',
-        stage: 'Lead',
-        synced: true,
-        updatedAt: new Date().toISOString(),
-      };
-      setInboundCall({
-        callerNumber: fallbackTarget.phone,
-        contact: fallbackTarget,
-      });
+  const saveRelay = async () => {
+    setRelayBusy(true);
+    const s = { url: relay.url.trim(), pullToken: relay.pullToken.trim(), storageKey: relay.storageKey.trim() };
+    const problem = await testRelay(s);
+    setRelayBusy(false);
+    if (problem) {
+      setNotice({ kind: 'error', text: problem });
+      return;
     }
+    saveRelaySettings(s);
+    setNotice({ kind: 'ok', text: 'Connected to your relay. Incoming calls will pop up on any screen while Biscuit is open.' });
   };
 
-  const handleAnswerAndScreenPop = () => {
-    if (inboundCall?.contact) {
-      onOpenContact(inboundCall.contact);
-      setActiveCallContact(inboundCall.contact);
-      setIsCalling(true);
-      setCallDuration(0);
-      onAwardXP(20, `Answered CTI inbound call from ${inboundCall.contact.name}`);
-    }
-    setInboundCall(null);
-  };
-
-  const formatTimer = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remainder = secs % 60;
-    return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
-  };
+  const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const shown = contacts.filter((c) => !search || `${c.name} ${c.company || ''} ${c.phone || ''}`.toLowerCase().includes(search.toLowerCase()));
+  const relayBase = relay.url.trim().replace(/\/+$/, '') || 'https://your-relay.workers.dev';
 
   return (
     <div className="space-y-6">
-      {/* Live Inbound Call Screen-Pop Toast */}
-      {inboundCall && (
-        <div className="p-4 rounded-xl bg-linear-to-r from-indigo-950 via-slate-900 to-indigo-950 border-2 border-indigo-500 shadow-2xl flex items-center justify-between animate-pulse">
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-full bg-indigo-500 text-white animate-bounce">
-              <PhoneIncoming className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest">
-                Incoming CTI Screen-Pop &bull; 4Com / VoIP Ringing...
-              </span>
-              <h4 className="text-base font-bold text-white">
-                {inboundCall.contact?.name || 'Inbound Caller'} ({inboundCall.contact?.company || 'Direct'})
-              </h4>
-              <p className="text-xs text-slate-300 font-mono">
-                {inboundCall.callerNumber} &bull; Account: {inboundCall.contact?.accountNumber}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              onClick={() => setInboundCall(null)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white bg-slate-800"
-            >
-              Ignore
-            </button>
-            <button
-              onClick={handleAnswerAndScreenPop}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-sm"
-            >
-              <PhoneCall className="w-4 h-4" /> Answer & Screen-Pop
-            </button>
-          </div>
-        </div>
+      {notice && (
+        <p className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
       )}
 
-      {/* Active Call Console */}
-      {isCalling && activeCallContact && (
+      {/* Live call console */}
+      {active && (
         <div className="p-5 rounded-2xl bg-slate-900 border border-emerald-500/40 shadow-xl space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <PhoneCall className="w-5 h-5 animate-pulse" />
+                {active.direction === 'Inbound' ? <PhoneIncoming className="w-5 h-5" /> : <PhoneCall className="w-5 h-5" />}
               </div>
               <div>
-                <span className="text-[10px] font-mono text-emerald-400 uppercase font-semibold">Active Call Connected</span>
-                <h3 className="text-sm font-bold text-slate-100">{activeCallContact.name} ({activeCallContact.company || 'Retail'})</h3>
-                <p className="text-xs text-slate-400 font-mono">{activeCallContact.phone}</p>
+                <span className="text-[10px] font-mono text-emerald-400 uppercase font-semibold">{active.direction} call</span>
+                <h3 className="text-sm font-bold text-slate-100">{active.contact.name}{active.contact.company ? ` (${active.contact.company})` : ''}</h3>
+                <p className="text-xs text-slate-400 font-mono">{toE164(active.contact.phone || '') || active.contact.phone}</p>
               </div>
             </div>
-
             <div className="text-right">
-              <div className="text-xl font-mono font-extrabold text-emerald-400">{formatTimer(callDuration)}</div>
-              <span className="text-[10px] text-slate-500 font-mono">Call Timer</span>
+              <div className="text-xl font-mono font-extrabold text-emerald-400">{fmt(seconds)}</div>
+              {recState === 'recording' && (
+                <span className="text-[11px] text-rose-400 font-semibold inline-flex items-center gap-1"><Circle className="w-2.5 h-2.5 fill-rose-500 animate-pulse" /> Recording {bothSides ? 'both sides' : 'your side only'}</span>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Call Disposition / Outcome</label>
-              <select
-                value={callOutcome}
-                onChange={(e) => setCallOutcome(e.target.value as any)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200"
-              >
-                <option value="Connected">Connected & Spoke with Decision Maker</option>
-                <option value="Voicemail">Left Voicemail</option>
-                <option value="Gatekeeper">Stopped at Gatekeeper / Reception</option>
-                <option value="Busy / No Answer">Busy / No Answer</option>
+            <label className="text-[11px] font-semibold text-slate-400">
+              Outcome
+              <select value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
+                <option value="Connected">Spoke with the decision maker</option>
+                <option value="Voicemail">Left voicemail</option>
+                <option value="Gatekeeper">Stopped at reception</option>
+                <option value="Busy / No Answer">Busy or no answer</option>
               </select>
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Key Discussion Notes</label>
-              <input
-                type="text"
-                placeholder="e.g. Discussed pricing for Q1, follow up via email..."
-                value={callNotes}
-                onChange={(e) => setCallNotes(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400"
-              />
-            </div>
+            </label>
+            <label className="text-[11px] font-semibold text-slate-400">
+              Notes
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, follow up by email" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
+            </label>
           </div>
 
+          {recordingSupported() && (
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              {recState === 'idle' && !saved && (
+                <>
+                  <label className="flex items-start gap-2 text-xs text-slate-300">
+                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
+                    <span>I’ve told the other person this call is being recorded and why.</span>
+                  </label>
+                  <label className="flex items-start gap-2 text-xs text-slate-400">
+                    <input type="checkbox" checked={includeComputerSound} onChange={(e) => setIncludeComputerSound(e.target.checked)} className="mt-0.5" />
+                    <span>The call is on this computer (softphone, Teams, headset). Record the computer’s sound too, so both sides are captured. Your browser will ask you to share and tick “Share system audio”.</span>
+                  </label>
+                  <button onClick={startRecording} disabled={!consent} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold">
+                    <Mic className="w-3.5 h-3.5" /> Record call
+                  </button>
+                </>
+              )}
+              {recState === 'starting' && <p className="text-xs text-slate-400 inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Starting… allow the microphone and choose what to share.</p>}
+              {recState === 'recording' && (
+                <button onClick={() => stopRecording()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs font-bold">
+                  <Square className="w-3.5 h-3.5" /> Stop and save recording
+                </button>
+              )}
+              {recState === 'saving' && <p className="text-xs text-slate-400 inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving to your cloud…</p>}
+              {saved && recState === 'idle' && (
+                <p className="text-xs text-emerald-400 inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Saved: {saved.webUrl ? <a href={saved.webUrl} target="_blank" rel="noopener noreferrer" className="underline">{saved.name}</a> : saved.name}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-            <button
-              onClick={handleEndCall}
-              className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-semibold px-4 py-2 rounded-lg text-xs transition"
-            >
-              <PhoneOff className="w-3.5 h-3.5" /> End Call & Stamp Notes (+25 XP)
+            <button onClick={endCall} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
+              <PhoneOff className="w-3.5 h-3.5" /> End call and log it
             </button>
           </div>
         </div>
       )}
 
-      {/* CTI Dialing Configuration */}
-      <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-            <Phone className="w-4 h-4 text-sky-400" /> CTI Telephony & Click-to-Dial Integrations
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Works natively with 4Com HiHi CTI, Jiminny, Teams, and standard VoIP softphone protocols
-          </p>
+      {/* Dialling and phone system */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
+          <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2"><Phone className="w-4 h-4 text-sky-400" /> Click to dial</h3>
+          <p className="text-xs text-slate-400">Biscuit hands the number, in international format, to your computer’s dialler or softphone, then times and logs the call.</p>
+          <label className="text-xs text-slate-300 flex items-center gap-2">
+            Open numbers with
+            <select
+              value={protocol}
+              onChange={(e) => {
+                setProtocol(e.target.value as DialProtocol);
+                localStorage.setItem(PROTOCOL_KEY, e.target.value);
+              }}
+              className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-sky-300 font-mono"
+            >
+              <option value="tel">tel: (phone, Teams, most softphones)</option>
+              <option value="callto">callto: (Skype and some VoIP apps)</option>
+              <option value="sip">sip: (SIP softphones, desk phone apps)</option>
+            </select>
+          </label>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300">
-            <span>Protocol:</span>
-            <select
-              value={ctiProtocol}
-              onChange={(e) => {
-                setCtiProtocol(e.target.value as any);
-                localStorage.setItem('biscuit_crm_cti_protocol', e.target.value);
-              }}
-              className="bg-transparent text-sky-400 font-mono font-semibold focus:outline-hidden"
-            >
-              <option value="tel">tel: (Default Softphone / Mobile)</option>
-              <option value="callto">callto: (VoIP / Skype / 4Com)</option>
-              <option value="sip">sip: (Direct PBX / Jiminny CTI)</option>
-            </select>
+        <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
+          <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2"><Radio className="w-4 h-4 text-indigo-400" /> Incoming call pop-ups</h3>
+          <p className="text-xs text-slate-400">
+            Your phone system sends each incoming call to your Biscuit webhook relay; Biscuit matches the number to a contact and pops their record. Set up the relay with <span className="font-mono">workers/webhook-relay</span>, then in your phone system add a webhook for incoming calls to:
+          </p>
+          <p className="text-[11px] font-mono text-indigo-300 break-all bg-slate-950 border border-slate-800 rounded-lg p-2">{relayBase}/in/phone/&lt;your INBOUND_TOKEN&gt;</p>
+          <div className="grid grid-cols-1 gap-2">
+            <input value={relay.url} onChange={(e) => setRelay({ ...relay, url: e.target.value })} placeholder="Relay URL, e.g. https://biscuit-webhook-relay.you.workers.dev" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input value={relay.pullToken} onChange={(e) => setRelay({ ...relay, pullToken: e.target.value })} type="password" autoComplete="off" placeholder="PULL_TOKEN" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input value={relay.storageKey} onChange={(e) => setRelay({ ...relay, storageKey: e.target.value })} type="password" autoComplete="off" placeholder="STORAGE_KEY" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
           </div>
-
-          
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={saveRelay} disabled={relayBusy || !relay.url || !relay.pullToken || !relay.storageKey} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold">
+              {relayBusy ? 'Checking…' : status.configured ? 'Update relay' : 'Connect relay'}
+            </button>
+            {status.configured && (
+              <button onClick={() => { saveRelaySettings(null); setRelay({ url: '', pullToken: '', storageKey: '' }); }} className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-bold">
+                Disconnect
+              </button>
+            )}
+            <button onClick={() => { const c = contacts.find((x) => x.phone); dispatchTestScreenPop(c?.phone || '+447700900123', c ? undefined : 'Test caller'); }} className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-bold">
+              Show a test pop-up
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            {status.configured
+              ? status.error
+                ? <span className="text-amber-400">Relay problem: {status.error}</span>
+                : `Connected. Last checked ${status.lastPollAt ? new Date(status.lastPollAt).toLocaleTimeString('en-GB') : 'just now'}${status.lastEventAt ? `; last call event ${new Date(status.lastEventAt).toLocaleString('en-GB')}` : ''}.`
+              : 'Not connected yet.'}
+          </p>
         </div>
       </div>
 
-      {/* Directory with 1-Click Dialing */}
+      {/* Directory */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-800 flex justify-between items-center">
-          <h4 className="font-semibold text-slate-200 text-sm">Direct Click-to-Dial Directory</h4>
-          <span className="text-xs text-slate-400">{contacts.length} Reachable Accounts</span>
+        <div className="px-5 py-3 border-b border-slate-800 flex flex-wrap gap-3 justify-between items-center">
+          <h4 className="font-semibold text-slate-200 text-sm">Contacts</h4>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company or number" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 w-64" />
         </div>
-
         <table className="w-full text-left text-sm text-slate-300">
           <thead className="bg-slate-900/80 text-xs uppercase text-slate-400 border-b border-slate-800">
             <tr>
-              <th className="px-5 py-3">Customer Account</th>
-              <th className="px-5 py-3">Phone Number</th>
-              <th className="px-5 py-3">Stage</th>
-              <th className="px-5 py-3">Last Call Log</th>
-              <th className="px-5 py-3 text-right">Action</th>
+              <th className="px-5 py-3">Contact</th>
+              <th className="px-5 py-3">Number</th>
+              <th className="px-5 py-3">Last call</th>
+              <th className="px-5 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800">
-            {contacts.map((c) => (
-              <tr key={c.id} className="hover:bg-slate-800/30 transition">
-                <td className="px-5 py-3.5">
-                  <div className="font-semibold text-slate-100">{c.name}</div>
-                  <div className="text-[11px] text-slate-400">{c.company || 'Private'} &bull; <span className="font-mono text-emerald-400">{c.accountNumber}</span></div>
-                </td>
-                <td className="px-5 py-3.5 font-mono text-xs text-sky-400">
-                  {c.phone || 'No phone recorded'}
-                </td>
-                <td className="px-5 py-3.5">
-                  <span className="px-2 py-0.5 text-[11px] rounded-sm bg-slate-800 text-slate-300 border border-slate-700">{c.stage}</span>
-                </td>
-                <td className="px-5 py-3.5 text-xs text-slate-400 font-mono">
-                  {c.lastCallDuration ? `${c.lastCallDuration}s (${c.lastCallTimestamp?.slice(0, 10)})` : 'Never called'}
-                </td>
-                <td className="px-5 py-3.5 text-right">
-                  <button
-                    onClick={() => handleStartOutboundCall(c)}
-                    disabled={!c.phone}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs transition"
-                  >
-                    <Phone className="w-3.5 h-3.5" /> Click to Dial
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {shown.length === 0 ? (
+              <tr><td colSpan={4} className="px-5 py-8 text-center text-xs text-slate-500">{contacts.length ? 'No contacts match.' : 'No contacts yet.'}</td></tr>
+            ) : (
+              shown.map((c) => {
+                const valid = !!(c.phone && toE164(c.phone));
+                return (
+                  <tr key={c.id} className="hover:bg-slate-800/30">
+                    <td className="px-5 py-3">
+                      <button onClick={() => onOpenContact(c)} className="font-semibold text-slate-100 hover:underline text-left">{c.name}</button>
+                      <div className="text-[11px] text-slate-400">{c.company || 'Private'} · <span className="font-mono text-emerald-400">{c.accountNumber}</span></div>
+                    </td>
+                    <td className="px-5 py-3 font-mono text-xs">
+                      {c.phone ? <span className={valid ? 'text-sky-400' : 'text-amber-400'}>{valid ? toE164(c.phone) : `${c.phone} (check number)`}</span> : <span className="text-slate-500">No number</span>}
+                    </td>
+                    <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString('en-GB')}` : 'Never'}</td>
+                    <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
+                      <button onClick={() => startCall(c, 'Inbound')} disabled={!!active} className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-40 text-xs" title="Log an incoming call from this contact">
+                        Log incoming
+                      </button>
+                      <button onClick={() => dial(c)} disabled={!valid || !!active} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs">
+                        <Phone className="w-3.5 h-3.5" /> Call
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

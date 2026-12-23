@@ -93,6 +93,8 @@ export interface RelayEvent {
   source: string;
   receivedAt: string;
   body: string;
+  /** The sender's Content-Type, so form-encoded webhooks can be read. */
+  contentType?: string;
 }
 
 export interface SealedEvent {
@@ -133,6 +135,12 @@ export interface RelayEnv {
   PULL_TOKEN: string;
   /** 32 random bytes, base64. Biscuit needs the same key to read events. */
   STORAGE_KEY: string;
+  /**
+   * Optional. For phone systems and other senders that cannot sign requests:
+   * they post to /in/<source>/<INBOUND_TOKEN> instead. Use a long random value
+   * (32+ characters) and treat the full URL as a secret.
+   */
+  INBOUND_TOKEN?: string;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -157,7 +165,7 @@ export async function handleRelayRequest(request: Request, env: RelayEnv, nowSec
   const url = new URL(request.url);
 
   // Inbound: POST /in/<source>
-  const inbound = url.pathname.match(/^\/in\/([a-z0-9-]{1,32})$/);
+  const inbound = url.pathname.match(/^\/in\/([a-z0-9-]{1,32})(?:\/([A-Za-z0-9_-]{32,128}))?$/);
   if (inbound) {
     if (request.method !== 'POST') return json({ error: 'POST required.' }, 405);
     const declared = Number(request.headers.get('content-length') || 0);
@@ -166,16 +174,25 @@ export async function handleRelayRequest(request: Request, env: RelayEnv, nowSec
     if (raw.byteLength > MAX_BODY_BYTES) return json({ error: 'Too large.' }, 413);
     const body = dec.decode(raw);
 
-    const header = request.headers.get('biscuit-signature') || request.headers.get('stripe-signature');
-    const check = await verifySignature(env.SIGNING_SECRET, body, header, nowSeconds);
-    // The same answer for every failure, so senders can't probe which check failed.
-    if (!check.ok) return json({ error: 'Invalid signature.' }, 401);
+    const urlToken = inbound[2];
+    if (urlToken) {
+      // Secret-link mode, for senders that cannot sign. Off unless INBOUND_TOKEN is set.
+      if (!env.INBOUND_TOKEN || env.INBOUND_TOKEN.length < 32 || !timingSafeEqualStr(urlToken, env.INBOUND_TOKEN)) {
+        return json({ error: 'Invalid signature.' }, 401);
+      }
+    } else {
+      const header = request.headers.get('biscuit-signature') || request.headers.get('stripe-signature');
+      const check = await verifySignature(env.SIGNING_SECRET, body, header, nowSeconds);
+      // The same answer for every failure, so senders can't probe which check failed.
+      if (!check.ok) return json({ error: 'Invalid signature.' }, 401);
 
-    const seenKey = `seen:${check.signature}`;
-    if (await env.RELAY_KV.get(seenKey)) return json({ error: 'Already received.' }, 409);
-    await env.RELAY_KV.put(seenKey, '1', { expirationTtl: SIGNATURE_TOLERANCE_SECONDS * 2 + 60 });
+      const seenKey = `seen:${check.signature}`;
+      if (await env.RELAY_KV.get(seenKey)) return json({ error: 'Already received.' }, 409);
+      await env.RELAY_KV.put(seenKey, '1', { expirationTtl: SIGNATURE_TOLERANCE_SECONDS * 2 + 60 });
+    }
 
-    const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: inbound[1], receivedAt: new Date(nowSeconds * 1000).toISOString(), body };
+    const contentType = (request.headers.get('content-type') || '').slice(0, 100);
+    const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: inbound[1], receivedAt: new Date(nowSeconds * 1000).toISOString(), body, contentType };
     await env.RELAY_KV.put(`ev:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
     return json({ received: true }, 202);
   }
