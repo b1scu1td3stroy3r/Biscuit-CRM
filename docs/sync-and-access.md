@@ -14,6 +14,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 
 - An edit made on top of the latest version replaces it.
 - Two edits made from the same starting point are a **conflict**. Both versions are kept. Every device shows the same one (the newer, by a hybrid logical clock), and the person resolves it by choosing. Nothing is silently overwritten.
+- Two things are combined instead of asked about. **Stock counts** aren't shared: every movement is, and each device adds them up. **Payments** on the same invoice are all kept, unless they could be one payment entered twice (the same amount within a week) or come to more than the invoice; then a person decides.
+- The ledger isn't shared yet, so a colleague's payment shows on the invoice but is only in the ledger of the device that recorded it.
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 

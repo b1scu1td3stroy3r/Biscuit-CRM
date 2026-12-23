@@ -22,6 +22,8 @@ import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
+import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
+import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, conflictsFor, LocalTable, recordLocalChanges, TableSpec } from './tableBridge';
 import type { SyncReport } from './engine';
 
@@ -30,7 +32,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   CONTACT_SPEC,
   { entityType: 'project', table: 'projects', key: 'auto' },
   { entityType: 'template', table: 'templates', key: 'auto' },
-  { entityType: 'stockItem', table: 'inventory', key: 'auto' },
+  { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
   { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
   { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
@@ -228,11 +230,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const saved = await loadSaved(s);
       const engine = new SyncEngine(storeFor(s), saved.engine);
       let recorded = 0;
+      await prepareStock();
       for (const spec of SYNCED_TABLES) {
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
       }
       const report = await engine.sync(s.spaceId);
+      await combinePayments(engine, s.spaceId, report);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
@@ -241,6 +245,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         applied.removed += a.removed;
       }
       await linkInvoiceCustomers();
+      const recounted = await recountStock();
       const conflicts = conflictsFor(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta });
       const errors = Object.values(report.errors);
@@ -251,7 +256,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         conflicts,
       });
-      if (applied.added + applied.updated + applied.removed) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      if (applied.added + applied.updated + applied.removed + recounted) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
     } catch (err) {
       emit({ running: false, lastRunAt: new Date().toISOString(), error: err instanceof Error ? err.message : 'Sync failed.' });
@@ -260,14 +265,45 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   });
 }
 
-/** Keep one version of a conflicted record, then sync so everyone gets the decision. */
-export function resolveConflict(recordId: string, keepVersion: string): Promise<void> {
+const versionsOf = (r: SyncedRecord) => [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
+
+/** Invoices where two people each recorded a payment: keep both, without asking. Skipped for people who can only view. */
+export async function combinePayments(engine: SyncEngine, spaceId: string, report: SyncReport): Promise<void> {
+  if (report.errors[spaceId] || report.spaces.find((x) => x.id === spaceId)?.access !== 'write') return;
+  let merged = 0;
+  for (const r of conflictsFor(engine, spaceId, ['invoice'])) {
+    const versions = versionsOf(r);
+    const data = autoMerge(versions);
+    if (!data) continue;
+    engine.put(spaceId, 'invoice', r.id, data, { resolves: versions.map((v) => v.version) });
+    merged++;
+  }
+  if (!merged) return;
+  const sent = await engine.push();
+  for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+  Object.assign(report.errors, sent.errors);
+}
+
+/**
+ * Keep one version of a conflicted record, then sync so everyone gets the decision.
+ * On an invoice, payments only the other version has are kept too, unless they
+ * may be the same payment twice. bothPayments says they are both real.
+ */
+export function resolveConflict(recordId: string, keepVersion: string, bothPayments = false): Promise<void> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s) throw new Error('Team sync is not set up.');
     const saved = await loadSaved(s);
     const engine = new SyncEngine(storeFor(s), saved.engine);
-    engine.resolve(recordId, keepVersion);
+    const r = engine.get(recordId);
+    const versions = r ? versionsOf(r) : [];
+    const keep = versions.find((v) => v.version === keepVersion);
+    const clash = r?.entityType === 'invoice' ? paymentClash(versions) : 'none';
+    if (r && keep && (clash === 'add' || (clash === 'ask' && bothPayments))) {
+      engine.put(r.spaceId, r.entityType, r.id, withAllPayments(keep, versions), { resolves: versions.map((v) => v.version) });
+    } else {
+      engine.resolve(recordId, keepVersion);
+    }
     await save(s, { engine: engine.exportState(), meta: saved.meta });
   }).then(() => runTeamSyncNow().then(() => undefined));
 }

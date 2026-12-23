@@ -11,6 +11,8 @@
 - No-account sign-in lost on reload; live check folder names rejected by Windows shares (#66).
 - Same-address WebDAV proxy refused; Backups panel only mentioned Google Drive and OneDrive (#68).
 
+- Team sync: two people moving the same stock, or recording payments on the same invoice, no longer lose one of the changes. An edit saved while a sync is running shows as a conflict instead of replacing a colleague's change.
+
 **Tested**
 - Own storage against Apache `mod_dav` and WsgiDAV, and in real Chrome for both the server and folder options (#68).
 

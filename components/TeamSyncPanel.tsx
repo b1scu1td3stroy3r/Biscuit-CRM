@@ -20,6 +20,7 @@ import {
   SYNCED_TABLES,
 } from '../packages/storage/src/sync/teamSync';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
+import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/invoiceMerge';
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
@@ -35,11 +36,21 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'Someone'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
+const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
 
-function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string) => void; busy: boolean }) {
+/** A field's value as a person would say it. */
+function describeValue(key: string, value: unknown): string {
+  if (key === 'payments' && Array.isArray(value)) {
+    return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
+  }
+  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
+  return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
   const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
-  const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt'].includes(k));
+  const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
+  const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
   const pick = (d: Record<string, unknown> | undefined) => d && (d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
   const label = ENTITY_LABELS[record.entityType] || 'Record';
@@ -58,7 +69,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
                 {(differing.length ? differing : ['name']).map((k) => (
                   <div key={k} className="flex gap-2">
                     <dt className="text-slate-500 w-24 shrink-0">{FIELD_LABELS[k] || k}</dt>
-                    <dd className="text-slate-100 break-words min-w-0">{v.data?.[k] == null || v.data?.[k] === '' ? <span className="text-slate-600">empty</span> : String(v.data[k])}</dd>
+                    <dd className="text-slate-100 break-words min-w-0">{v.data?.[k] == null || v.data?.[k] === '' ? <span className="text-slate-600">empty</span> : describeValue(k, v.data[k])}</dd>
                   </div>
                 ))}
               </dl>
@@ -69,6 +80,18 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
           </div>
         ))}
       </div>
+      {clash === 'ask' && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-amber-200">
+          <span>These could be one payment entered twice. If so, keep one version.</span>
+          {onlyActivityDiffers(versions) && (
+            <button onClick={() => onKeep(record.version, true)} disabled={busy} className="px-2.5 py-1 rounded-md border border-amber-500/40 hover:bg-amber-500/10 disabled:opacity-50 font-bold">
+              They’re different payments: keep both
+            </button>
+          )}
+        </div>
+      )}
+      {clash === 'too_much' && <p className="text-[11px] text-amber-200">Together these payments come to more than the invoice, so one is probably a repeat. Keep the version that’s right.</p>}
+      {clash === 'add' && <p className="text-[11px] text-slate-300">Payments from every version are kept, whichever you choose.</p>}
       <p className="text-[10px] text-slate-500">The other versions stay in the sync history; nothing is lost.</p>
     </div>
   );
@@ -221,9 +244,9 @@ export default function TeamSyncPanel() {
     if (enabled) runTeamSyncNow();
   };
 
-  const keep = (record: SyncedRecord, version: string) =>
+  const keep = (record: SyncedRecord, version: string, bothPayments?: boolean) =>
     act(async () => {
-      await resolveConflict(record.id, version);
+      await resolveConflict(record.id, version, bothPayments);
       setMessage({ kind: 'ok', text: 'Conflict resolved and shared with the team.' });
     });
 
@@ -375,7 +398,7 @@ export default function TeamSyncPanel() {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-amber-300 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {status.conflicts.length} record{status.conflicts.length === 1 ? ' was' : 's were'} changed by two people at once. Choose which version to keep:</p>
           {status.conflicts.map((r) => (
-            <ConflictCard key={r.id} record={r} busy={busy} onKeep={(v) => keep(r, v)} />
+            <ConflictCard key={r.id} record={r} busy={busy} onKeep={(v, both) => keep(r, v, both)} />
           ))}
         </div>
       )}

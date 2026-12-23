@@ -15,7 +15,7 @@ import { postingsForPurchaseInvoice, splitNet } from './vat';
 
 const now = () => new Date().toISOString();
 
-function withStatus(i: InventoryItem): InventoryItem {
+export function withStatus(i: InventoryItem): InventoryItem {
   const level = { sku: i.sku, name: i.name, onHand: Number(i.onHand) || 0, reserved: Number(i.reserved) || 0, reorderPoint: i.reorderPoint, reorderQty: i.reorderQty };
   return { ...i, onHand: level.onHand, reserved: level.reserved, availableToSell: available(level), status: stockStatus(level), updatedAt: now() };
 }
@@ -38,7 +38,9 @@ export async function moveStock(p: { sku: string; type: MovementType; onHandDelt
     const next = withStatus({ ...item!, onHand: (Number(item!.onHand) || 0) + p.onHandDelta, reserved: Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta), binLocation: p.location || item!.binLocation });
     if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
     await db.inventory.update(item!.id!, next);
-    await db.stockMovements.add({ id: newRecordId(), sku, type: p.type, onHandDelta: p.onHandDelta, reservedDelta: p.reservedDelta, ref: p.ref, note: p.note, by: p.by, at: now() });
+    await db.stockMovements.add({ id: newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
+      // What actually changed: reserved never goes below zero, and history must add up to the count.
+      reservedDelta: next.reserved - (Number(item!.reserved) || 0), ref: p.ref, note: p.note, by: p.by, at: now() });
   });
 }
 

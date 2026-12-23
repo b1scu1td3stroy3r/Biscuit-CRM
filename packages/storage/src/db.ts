@@ -140,6 +140,10 @@ export interface InventoryItem {
   unitCost?: number;
   preferredVendor?: string;
   updatedAt: string;
+  /** Team sync's ID for this item, the same on every device. */
+  syncId?: string;
+  /** Stock from before movement history began. Shared, so every device works out the same count (sync/stockCounts.ts). */
+  countStart?: { onHand: number; reserved: number };
 }
 
 
