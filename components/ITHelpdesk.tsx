@@ -1,6 +1,7 @@
 // Jira Service Management ITIL CMDB Fixed Asset Linking Enabled
 'use client';
 
+import type { WorkSource } from '../packages/storage/src/progression';
 import React, { useState, useEffect, useMemo } from 'react';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { 
@@ -37,12 +38,12 @@ import {
 
 interface ITHelpdeskProps {
   currentProfile: EmployeeProfile | null;
-  onAwardXP?: (amount: number, reason: string) => void;
+  onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }
 
 type AuditHorizon = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'ytd';
 
-export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProps) {
+export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) {
   const [activeTab, setActiveTab] = useState<'kanban' | 'audits' | 'governance' | 'schema' | 'automations'>('kanban');
     // Dynamic Schema & Automation State
   const [customFields, setCustomFields] = useState<any[]>([]);
@@ -173,7 +174,6 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
     };
 
     await db.itTickets.put(updated);
-    if (onAwardXP) onAwardXP(15, `Claimed IT Ticket #${ticket.ticketNumber}`);
     await loadData();
     if (selectedTicket?.id === ticket.id) setSelectedTicket(updated);
   };
@@ -210,8 +210,8 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
     };
 
     await db.itTickets.put(updated);
-    if (isResolving && onAwardXP) {
-      onAwardXP(30, `Resolved IT Ticket #${ticket.ticketNumber}`);
+    if (isResolving && ticket.status !== 'Resolved' && ticket.status !== 'Closed') {
+      onWork?.('ticket_resolved', `it:${ticket.id}`, `IT ticket #${ticket.ticketNumber}`);
     }
     setResolutionNotes('');
     await loadData();
@@ -258,7 +258,6 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
     };
 
     await db.itTickets.add(newTicket);
-    if (onAwardXP) onAwardXP(20, `Logged IT Incident ${ticketNumber}`);
 
     // Reset Form
     setNewTitle('');

@@ -26,12 +26,10 @@ import {
 
 interface ManagementHubProps {
   currentProfile: EmployeeProfile | null;
-  onAwardXP?: (amount: number, reason: string) => void;
 }
 
 export default function ManagementHub({
   currentProfile,
-  onAwardXP
 }: ManagementHubProps) {
   const isMD = currentProfile?.clearanceLevel === 5 || (currentProfile?.role && currentProfile.role.toLowerCase().includes('director')) || (currentProfile?.department === 'MD');
   const [selectedDept, setSelectedDept] = useState<string>(currentProfile?.department || 'Sales');
@@ -123,7 +121,6 @@ export default function ManagementHub({
     };
 
     await db.teamKpis.add(newKpi);
-    if (onAwardXP) onAwardXP(25, `Established ${activeHorizon} KPI for ${targetScope}`);
 
     setTitle('');
     setIsModalOpen(false);

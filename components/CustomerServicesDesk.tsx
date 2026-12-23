@@ -1,5 +1,6 @@
 // Zendesk SLA Parity Engine Enabled
 "use client";
+import type { WorkSource } from '../packages/storage/src/progression';
 import { Contact, db } from "../packages/storage/src/db";
 import { DEMO_MODE } from "../lib/demoMode";
 
@@ -61,13 +62,13 @@ export default function CustomerServicesDesk({
   currentEmployee,
   contacts = [],
   onOpenContact,
-  onAwardXp,
+  onWork,
   onCreateTicket
 }: {
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
-  onAwardXp?: (amount: number, reason: string) => void;
+  onWork?: (source: WorkSource, itemKey: string, what: string) => void;
   onCreateTicket?: (ticket: {
     customerName: string;
     company: string;
@@ -207,11 +208,6 @@ export default function CustomerServicesDesk({
     setIncomingCall(false);
 
     // Gamification: Speed to answer reward
-    if (ringTimeSeconds <= 8 && onAwardXp) {
-      onAwardXp(35, "⚡ Lightning Fast Call Answer (< 8s SLA target)");
-    } else if (onAwardXp) {
-      onAwardXp(15, "Inbound Call Answered");
-    }
   };
 
   const handleEndCall = async () => {
@@ -237,20 +233,14 @@ export default function CustomerServicesDesk({
       console.warn("Could not save to db.callLogs:", err);
     }
 
-    if (onAwardXp && callNotes.trim().length > 10) {
-      onAwardXp(25, "Inbound CTI Call & Screen-Pop Resolved (+25 XP)");
-    } else if (onAwardXp) {
-      onAwardXp(10, "Inbound Call Completed");
-    }
 
     setCallNotes("");
   };
 
   const handleResolveTicket = (ticketId: string) => {
     setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: "Resolved" } : t));
-    if (onAwardXp) {
-      onAwardXp(25, "Customer Service Ticket Resolved");
-    }
+    const t = tickets.find(x => x.id === ticketId);
+    if (t && t.status !== "Resolved") onWork?.('ticket_resolved', `cs:${ticketId}`, `Customer ticket ${ticketId}`);
   };
 
   return (
@@ -538,7 +528,7 @@ export default function CustomerServicesDesk({
                         assignedTo: currentEmployee?.name || "Customer Support Lead"
                       };
                       setTickets([newTkt, ...tickets]);
-                      if (onAwardXp) onAwardXp(30, "Support Case Logged to CS Pipeline (+30 XP)");
+                      
                       alert("Ticket pushed directly to 1. New Tickets on the Customer Services Pipeline!");
                       setCallNotes("");
                     }}
@@ -550,7 +540,7 @@ export default function CustomerServicesDesk({
                     onClick={() => {
                       if (callNotes.trim()) {
                         alert(`Sent confirmation summary to ${activeAccount.email}`);
-                        if (onAwardXp) onAwardXp(15, "Customer Email Summary Dispatched");
+                        
                       }
                     }}
                     className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition"

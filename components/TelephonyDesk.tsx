@@ -16,7 +16,6 @@ import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 interface TelephonyDeskProps {
   contacts: Contact[];
   onOpenContact: (contact: Contact) => void;
-  onAwardXP: (amount: number, reason: string) => void;
   currentUser: string;
 }
 
@@ -24,7 +23,7 @@ type Outcome = keyof typeof CALL_LOG_OUTCOME;
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
 
-export default function TelephonyDesk({ contacts, onOpenContact, onAwardXP, currentUser }: TelephonyDeskProps) {
+export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol>('tel');
   const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -178,7 +177,6 @@ export default function TelephonyDesk({ contacts, onOpenContact, onAwardXP, curr
       payload: { id: contact.id, internalNotes, lastCallDuration: duration, lastCallTimestamp: now, updatedAt: now },
       timestamp: Date.now(),
     });
-    onAwardXP(25, `Completed call with ${contact.name}`);
     setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s).` });
   };
 

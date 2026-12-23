@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { db } from '../packages/storage/src/db';
+import { db, BoardTask } from '../packages/storage/src/db';
+import { findSelf } from '../packages/storage/src/selfProfile';
+import { recordWork } from '../packages/storage/src/progressionStore';
 import { 
   CheckCircle2, Clock, Plus, Filter, Layers, 
   User, Calendar, GitFork, AlertCircle, BarChart3, LayoutGrid
@@ -11,19 +13,7 @@ interface ProjectBoardProps {
   currentUser?: any;
 }
 
-interface TaskItem {
-  id: string;
-  projectId: string;
-  title: string;
-  assignee: string;
-  status: 'Backlog' | 'In Progress' | 'Review' | 'Done';
-  startDate: string;
-  dueDate: string;
-  priority: 'Low' | 'Medium' | 'High' | 'Critical';
-  progress: number;
-  dependencies: string[]; // IDs of prerequisite tasks
-  durationDays: number;
-}
+type TaskItem = BoardTask;
 
 export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -42,8 +32,8 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
   const loadTasks = async () => {
     try {
-      if ((db as any)?.tasks) {
-        const loaded = await (db as any).tasks.toArray();
+      if (db.tasks) {
+        const loaded = await db.tasks.toArray();
         if (loaded && loaded.length > 0) {
           setTasks(loaded.map((t: any) => ({
             ...t,
@@ -88,8 +78,8 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
       durationDays: diffDays
     };
 
-    if ((db as any)?.tasks) {
-      await (db as any).tasks.put(task as any);
+    if (db.tasks) {
+      await db.tasks.put(task as any);
     }
     setTasks(prev => [...prev, task]);
     setNewTaskTitle('');
@@ -99,16 +89,23 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   };
 
   const handleUpdateStatus = async (taskId: string, newStatus: any) => {
+    const before = tasks.find(t => t.id === taskId);
+    if (before && before.status !== 'Done' && newStatus === 'Done') {
+      // XP to whoever the task is assigned to, or to the person finishing it.
+      const roster = await db.employees.toArray();
+      const doer = (before.assignee && findSelf(roster, before.assignee)) || (currentUser?.id != null ? currentUser : undefined);
+      recordWork(doer?.id, 'task_done', taskId, before.title).catch(console.warn);
+    }
     const updated = tasks.map(t => t.id === taskId ? { 
       ...t, 
       status: newStatus,
       progress: newStatus === 'Done' ? 100 : newStatus === 'Backlog' ? 0 : 50
     } : t);
     setTasks(updated);
-    if ((db as any)?.tasks) {
-      const existing = await (db as any).tasks.get(taskId);
+    if (db.tasks) {
+      const existing = await db.tasks.get(taskId);
       if (existing) {
-        await (db as any).tasks.put({ 
+        await db.tasks.put({ 
           ...existing, 
           status: newStatus,
           progress: newStatus === 'Done' ? 100 : 50

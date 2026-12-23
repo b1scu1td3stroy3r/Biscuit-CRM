@@ -37,7 +37,14 @@ async function makeSelf(name: string, dealsClosed: number): Promise<EmployeeProf
   const roster = await db.employees.toArray();
   const placeholder = roster.find(isPlaceholder);
   const found = findSelf(roster.filter((p) => p !== placeholder), name, who.email);
-  if (found) return found;
+  if (found) {
+    // Earlier versions named everyone "Managing Director"; take the real name from the sign-in.
+    if (found.name === 'Managing Director' && name.trim() && name !== found.name && found.id != null) {
+      await db.employees.update(found.id, { name: name.trim() });
+      return { ...found, name: name.trim() };
+    }
+    return found;
+  }
   const dept = who.role as EmployeeProfile['department'];
   const mine = {
     name,
