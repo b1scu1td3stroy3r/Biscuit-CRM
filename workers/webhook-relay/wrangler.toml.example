@@ -3,6 +3,7 @@
 #   npx wrangler secret put SIGNING_SECRET
 #   npx wrangler secret put PULL_TOKEN
 #   npx wrangler secret put STORAGE_KEY
+#   npx wrangler secret put INBOUND_TOKEN   (optional, for phone systems)
 #   npx wrangler deploy
 name = "biscuit-webhook-relay"
 main = "src/index.ts"

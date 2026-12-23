@@ -1,0 +1,72 @@
+// packages/storage/src/relayClient.ts
+//
+// The browser's connection to the business's webhook relay: where its
+// settings live, and a small status store the telephony screen can show.
+//
+// The pull token and storage key are kept in this browser's localStorage,
+// like other per-device sign-in state. They let this browser read the relay's
+// queue, nothing more; the relay never holds Biscuit data beyond 7 days.
+
+import type { RelaySettings } from './edgeWorkerRelay';
+
+const KEY = 'biscuit_relay_settings';
+
+export function loadRelaySettings(): RelaySettings | null {
+  try {
+    const s = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null');
+    return s && s.url && s.pullToken && s.storageKey ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRelaySettings(s: RelaySettings | null) {
+  if (s) globalThis.localStorage?.setItem(KEY, JSON.stringify(s));
+  else globalThis.localStorage?.removeItem(KEY);
+  emit({ ...status, configured: !!s, error: null });
+  globalThis.dispatchEvent?.(new Event('biscuit-relay-settings'));
+}
+
+export interface RelayStatus {
+  configured: boolean;
+  lastPollAt: string | null;
+  lastEventAt: string | null;
+  error: string | null;
+}
+
+let status: RelayStatus = { configured: false, lastPollAt: null, lastEventAt: null, error: null };
+const listeners = new Set<(s: RelayStatus) => void>();
+
+export function relayStatus(): RelayStatus {
+  return status;
+}
+
+export function emit(next: RelayStatus) {
+  status = next;
+  listeners.forEach((l) => l(status));
+}
+
+export function onRelayStatus(listener: (s: RelayStatus) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Checks the URL and pull token without collecting any events. */
+export async function testRelay(s: RelaySettings, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  const base = s.url.replace(/\/+$/, '');
+  if (!/^https:\/\//.test(base)) return 'The relay URL must start with https://';
+  try {
+    const res = await fetchImpl(`${base}/events?probe=1`, { headers: { Authorization: `Bearer ${s.pullToken}` } });
+    if (res.status === 401) return 'The relay refused the pull token.';
+    if (res.status === 503) return 'The relay is missing one of its secrets.';
+    if (!res.ok) return `The relay returned ${res.status}.`;
+    return null;
+  } catch {
+    return 'Could not reach the relay. Check the URL.';
+  }
+}
+
+/** Lets the telephony screen show a test pop without a real call. */
+export function dispatchTestScreenPop(phone: string, callerName?: string) {
+  globalThis.dispatchEvent?.(new CustomEvent('biscuit-test-screen-pop', { detail: { phone, callerName } }));
+}

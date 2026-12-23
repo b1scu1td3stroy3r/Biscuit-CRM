@@ -107,6 +107,21 @@ describe('relay worker', () => {
     expect(get.status).toBe(405);
   });
 
+  it('accepts a secret link from senders that cannot sign, only when configured', async () => {
+    const token = 'T'.repeat(40);
+    const off = env();
+    expect((await post(off, '{"from":"07700900123"}', null, 'x', `/in/phone/${token}`)).status).toBe(401);
+    const on = { ...env(), INBOUND_TOKEN: token };
+    expect((await post(on, '{"from":"07700900123"}', null, 'x', `/in/phone/${'U'.repeat(40)}`)).status).toBe(401);
+    const res = await handleRelayRequest(new Request(`https://relay.test/in/phone/${token}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'From=%2B447700900123' }), on, NOW);
+    expect(res.status).toBe(202);
+    const [key] = [...on.RELAY_KV.store.keys()].filter((k) => k.startsWith('ev:'));
+    const event = await openEvent(on.STORAGE_KEY, JSON.parse(on.RELAY_KV.store.get(key)!));
+    expect(event).toMatchObject({ source: 'phone', body: 'From=%2B447700900123', contentType: 'application/x-www-form-urlencoded' });
+    const short = { ...env(), INBOUND_TOKEN: 'short' };
+    expect((await post(short, '{}', null, 'x', '/in/phone/short')).status).toBe(404);
+  });
+
   it('refuses to run without its secrets', async () => {
     const e = { ...env(), SIGNING_SECRET: '' };
     expect((await post(e, '{}', await signPayload(SECRET, '{}', NOW))).status).toBe(503);
