@@ -304,7 +304,16 @@ export class SyncEngine {
         continue;
       }
       const cursor = (this.state.cursors[space.id] ??= {});
-      const todo = listed.value
+      const knownAuthors = (this.state.deviceAuthors[space.id] ??= {});
+      // Some providers (Google Drive) allow two files with the same name. If a
+      // device and number appear twice, prefer the file from that device's known author.
+      const byKey = new Map<string, BatchRef>();
+      for (const ref of listed.value) {
+        const key = `${ref.deviceId}/${ref.seq}`;
+        const seen = byKey.get(key);
+        if (!seen || (seen.author !== knownAuthors[ref.deviceId] && ref.author === knownAuthors[ref.deviceId])) byKey.set(key, ref);
+      }
+      const todo = [...byKey.values()]
         .filter((b) => b.deviceId !== this.state.deviceId && b.seq > (cursor[b.deviceId] ?? 0))
         .sort((a, b) => (a.deviceId === b.deviceId ? a.seq - b.seq : a.deviceId.localeCompare(b.deviceId)));
 
@@ -329,7 +338,7 @@ export class SyncEngine {
           cursor[ref.deviceId] = ref.seq;
           continue;
         }
-        const raw = await this.store.readBatch(space.id, ref.deviceId, ref.seq);
+        const raw = await this.store.readBatch(space.id, ref);
         if (!raw.ok) {
           // Stop this device here and retry next time, so nothing is skipped.
           errors[space.id] = raw.error;
