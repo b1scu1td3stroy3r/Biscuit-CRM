@@ -5,7 +5,7 @@ import OperationsDesk from '../components/OperationsDesk';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
-import OnboardingWizard from '../components/OnboardingWizard';
+import GettingStarted from '../components/GettingStarted';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
 import { canAccessManagerHub } from '../lib/permissions';
@@ -1326,6 +1326,8 @@ export default function Dashboard() {
             <Search className="w-3.5 h-3.5" />
             <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
+          {/* Backups and restore (Google Drive / OneDrive) */}
+          <AutoSnapshotEngine />
           <button
             onClick={() => setIsHealthOpen(true)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${isOnline ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-300 border-amber-500/20'}`}
@@ -1336,6 +1338,9 @@ export default function Dashboard() {
           </button>
         </div>
       </header>
+
+      {/* First sign-in: the setup checklist, for the owner / MD */}
+      {identity?.role === 'MD' && <GettingStarted onOpen={(v) => setViewMode(v)} />}
 
       {/* DASHBOARD EXPERIENCE (XP) BAR & LEVEL PROGRESSION */}
       <div className="p-4 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
