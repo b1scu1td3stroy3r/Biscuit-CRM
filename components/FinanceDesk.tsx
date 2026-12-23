@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
+import StripeConnection, { useStripeAccount } from './StripeConnection';
 import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, splitGross, splitNet, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
@@ -319,9 +320,9 @@ export default function FinanceDesk({
     handleSaveHmrcSettings({ accountingScheme: basis === 'cash' ? 'Cash Accounting' : 'Standard Accrual' });
   };
 
-  // Stripe Configuration
-  // Stripe's secret key lives only on the server; the browser can see only the publishable key.
-  const stripeMode = (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '').startsWith('pk_live_') ? 'live' : (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '').startsWith('pk_test_') ? 'test' : null;
+  // The business's own Stripe account, connected in this browser.
+  const [stripeAccount] = useStripeAccount();
+  const [stripeOpen, setStripeOpen] = useState(false);
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
@@ -1057,10 +1058,10 @@ export default function FinanceDesk({
           <div>
             <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
               Financial Operations, Credit Control & Treasury Desk
-              {stripeMode && (
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1 border ${stripeMode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
-                  <CheckCircle2 className="w-3 h-3" /> {stripeMode === 'live' ? 'Stripe live' : 'Stripe test mode'}
-                </span>
+              {stripeAccount && (
+                <button type="button" onClick={() => setStripeOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1 border ${!stripeAccount.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : stripeAccount.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
+                  <CreditCard className="w-3 h-3" /> {!stripeAccount.connected ? 'Connect Stripe' : stripeAccount.mode === 'live' ? 'Stripe live' : 'Stripe test mode'}
+                </button>
               )}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -2901,6 +2902,18 @@ export default function FinanceDesk({
         </div>
       )}
 
+      {stripeOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Card payments">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2"><CreditCard className="w-5 h-5 text-purple-400" /> Card payments</h3>
+              <button onClick={() => setStripeOpen(false)} aria-label="Close" className="text-slate-400 hover:text-white p-1"><X className="w-5 h-5" /></button>
+            </div>
+            <StripeConnection status={stripeAccount} canManage={canEditTax} />
+          </div>
+        </div>
+      )}
+
       {/* MODAL 5: MOTO VIRTUAL PHONE TERMINAL */}
       {phonePaymentContact && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2921,6 +2934,7 @@ export default function FinanceDesk({
 
             <MotoPaymentForm
               contact={phonePaymentContact}
+              canManage={canEditTax}
               initialAmount={motoInitialAmount}
               onClose={() => setPhonePaymentContact(null)}
               onPaid={async (amount) => {

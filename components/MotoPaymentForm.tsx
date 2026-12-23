@@ -1,18 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
-import { loadStripe } from '@stripe/stripe-js';
+import React, { useMemo, useRef, useState } from 'react';
+// "pure" loads Stripe's script only when a payment form opens, not for everyone who visits Biscuit.
+import { loadStripe } from '@stripe/stripe-js/pure';
 import {
   Elements,
   CardElement,
   useStripe,
   useElements,
 } from '@stripe/react-stripe-js';
-
-// Publishable key is safe to expose to the browser. The SECRET key stays on the
-// server (STRIPE_SECRET_KEY) and is used only by /api/stripe/payment-intent.
-const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
+import StripeConnection, { useStripeAccount } from './StripeConnection';
 
 export interface MotoContact {
   id?: number;
@@ -27,15 +24,26 @@ export interface MotoPaymentFormProps {
   onPaid: (amount: number) => void | Promise<void>;
   onClose: () => void;
   initialAmount?: string;
+  /** May connect or disconnect the business's Stripe account. */
+  canManage?: boolean;
 }
 
-function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormProps) {
+/** One payment being tried. Kept until Stripe gives a clear answer, so pressing the button again can't charge twice. */
+interface Attempt {
+  id: string;
+  amount: number;
+  clientSecret?: string;
+  paymentMethod?: string;
+}
+
+function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: MotoPaymentFormProps & { moto: boolean; testMode: boolean }) {
   const stripe = useStripe();
   const elements = useElements();
   const [amount, setAmount] = useState(initialAmount || '');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const attempt = useRef<Attempt | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,47 +64,62 @@ function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormP
       return;
     }
 
+    if (attempt.current?.amount !== amountNumber) attempt.current = { id: crypto.randomUUID(), amount: amountNumber };
+    const now = attempt.current;
     setProcessing(true);
     try {
-      // 1. Create the PaymentIntent server-side. The secret key never leaves the
-      //    server; the browser only receives a single-use client_secret.
-      const res = await fetch('/api/stripe/payment-intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amountNumber, contact }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.clientSecret) {
-        throw new Error(data.error || 'Could not start the payment.');
+      // Phone payments: Stripe turns the card into a one-off reference, and the server confirms it.
+      if (moto && !now.paymentMethod) {
+        const made = await stripe.createPaymentMethod({ type: 'card', card });
+        if (made.error) throw new Error(made.error.message || 'Check the card details.');
+        now.paymentMethod = made.paymentMethod.id;
       }
-
-      // 2. Confirm the card payment from the browser. The card number and CVC go
-      //    straight from Stripe's iframe to Stripe — they never touch our server,
-      //    which keeps the app in PCI-DSS SAQ-A scope.
-      const result = await stripe.confirmCardPayment(data.clientSecret, {
-        payment_method: { card },
-      });
-
-      if (result.error) {
-        throw new Error(result.error.message || 'Payment declined.');
+      let status: string | undefined;
+      if (moto || !now.clientSecret) {
+        // The business's Stripe key stays on the server; the browser gets a secret for this one payment.
+        const res = await fetch('/api/stripe/payment-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: amountNumber, contact, attempt: now.id, paymentMethod: now.paymentMethod }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.clientSecret) {
+          if (data.code !== 'RETRY') attempt.current = null;
+          throw new Error(data.error || 'Could not start the payment.');
+        }
+        now.clientSecret = data.clientSecret;
+        status = data.status;
       }
-      if (result.paymentIntent?.status !== 'succeeded') {
-        throw new Error(
-          `Payment ${result.paymentIntent?.status || 'was not completed'}.`
-        );
+      if (!moto) {
+        // The card number goes from Stripe's own field straight to Stripe, never to Biscuit's server.
+        const result = await stripe.confirmCardPayment(now.clientSecret!, { payment_method: { card } });
+        // If an earlier try went through but the answer got lost, Stripe says so here instead of charging again.
+        status = result.paymentIntent?.status ?? result.error?.payment_intent?.status;
+        if (status !== 'succeeded' && result.error) throw new Error(result.error.message || 'Payment declined.');
       }
-
-      setSuccess(true);
+      if (status !== 'succeeded') throw new Error(`Payment ${status || 'was not completed'}.`);
+    } catch (err: any) {
+      setError(err instanceof TypeError ? 'The connection dropped. Press the button again: it won’t charge twice.' : err?.message || 'Payment failed.');
+      setProcessing(false);
+      return;
+    }
+    // The card has been charged. Nothing after this may look like a failed payment, or it would be taken again.
+    setSuccess(true);
+    setProcessing(false);
+    try {
       await onPaid(amountNumber);
     } catch (err: any) {
-      setError(err?.message || 'Payment failed.');
-    } finally {
-      setProcessing(false);
+      alert(`The card payment went through, but Biscuit couldn't record it: ${err?.message || err} Record it on the Invoices tab.`);
     }
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {testMode && (
+        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
+          Stripe test mode: no real money moves, but Biscuit will still mark the invoice as paid.
+        </div>
+      )}
       {error && (
         <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
           {error}
@@ -104,7 +127,7 @@ function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormP
       )}
       {success && (
         <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
-          Payment successfully authorized and captured.
+          Payment taken.
         </div>
       )}
 
@@ -156,10 +179,10 @@ function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormP
         </button>
         <button
           type="submit"
-          disabled={processing || !stripe}
+          disabled={processing || success || !stripe}
           className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs disabled:opacity-50"
         >
-          {processing ? 'Authorizing...' : 'Process MOTO Payment'}
+          {processing ? 'Taking payment…' : success ? 'Paid' : 'Take payment'}
         </button>
       </div>
     </form>
@@ -167,17 +190,13 @@ function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormP
 }
 
 export function MotoPaymentForm(props: MotoPaymentFormProps) {
-  if (!stripePromise) {
-    return (
-      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
-        Stripe publishable key is not configured. Set{' '}
-        <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> to enable card payments.
-      </div>
-    );
-  }
+  const [account] = useStripeAccount();
+  const publishableKey = account?.connected ? account.publishableKey : '';
+  const stripePromise = useMemo(() => (publishableKey ? loadStripe(publishableKey) : null), [publishableKey]);
+  if (!account?.connected) return <StripeConnection status={account} canManage={!!props.canManage} />;
   return (
-    <Elements stripe={stripePromise}>
-      <InnerForm {...props} />
+    <Elements key={publishableKey} stripe={stripePromise}>
+      <InnerForm {...props} moto={account.moto} testMode={account.mode === 'test'} />
     </Elements>
   );
 }
