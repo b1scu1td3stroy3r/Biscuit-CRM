@@ -43,6 +43,7 @@ import {
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -633,7 +634,7 @@ const statutoryMetrics = useMemo(() => {
             const ref = `SHIP-${item.orderNumber}`;
             if (!existingRefs.has(ref)) {
               newEntries.push({
-                id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+                id: randomRef('TX', 10),
                 type: 'outgoing',
                 category: 'Shipping Courier',
                 reference: ref,
@@ -670,7 +671,7 @@ const statutoryMetrics = useMemo(() => {
   const recordTransaction = (tx: Omit<FinancialTransaction, 'id'>) => {
     const newTx: FinancialTransaction = {
       ...tx,
-      id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`
+      id: randomRef('TX', 10)
     };
     setTransactions(prev => [newTx, ...prev]);
   };
@@ -852,7 +853,7 @@ const statutoryMetrics = useMemo(() => {
       return;
     }
 
-    const crnNumber = `CRN-${Math.floor(1000 + Math.random() * 9000)}`;
+    const crnNumber = randomRef('CRN');
     const newCreditNote: CreditNote = {
       id: `CRN-${Date.now()}`,
       creditNoteNumber: crnNumber,
@@ -961,7 +962,7 @@ const statutoryMetrics = useMemo(() => {
     recordTransaction({
       type: 'outgoing',
       category: outgoingForm.category,
-      reference: outgoingForm.reference || `OUT-${Math.floor(1000 + Math.random() * 9000)}`,
+      reference: outgoingForm.reference || randomRef('OUT'),
       counterparty: outgoingForm.payee,
       // The amount typed in is what was paid, VAT included.
       grossAmount: splitGross(amt, 'standard').gross,
@@ -991,7 +992,7 @@ const statutoryMetrics = useMemo(() => {
 
     const methodUsed = payMethod === 'Corporate Card' ? 'Corporate Card' : 'Bank Transfer';
     const refCode = payMethod === 'Corporate Card' 
-      ? `CARD-${cardDetails.authCode || Math.floor(1000 + Math.random() * 9000)}` 
+      ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
       : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
 
     // Update transaction to Settled
@@ -1037,7 +1038,7 @@ const statutoryMetrics = useMemo(() => {
     }
 
     const { vat, gross } = splitNet(net, 'standard');
-    const invRef = newInvoiceForm.invoiceNumber || `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+    const invRef = newInvoiceForm.invoiceNumber || randomRef('INV');
 
     // Invoice basis: input VAT is reclaimable when the supplier invoice arrives.
     if (vatBasis === 'invoice') {
@@ -2600,7 +2601,7 @@ const statutoryMetrics = useMemo(() => {
                           <button
                             type="button"
                             onClick={async () => {
-                              const batchRef = `HMRC-GA-${new Date().getFullYear()}-B0${Math.floor(Math.random() * 80 + 10)}`;
+                              const batchRef = randomRef(`HMRC-GA-${new Date().getFullYear()}`, 4);
                               await db.giftAidClaims.update(claim.id!, {
                                 status: 'Submitted to HMRC',
                                 hmrcBatchReference: batchRef
