@@ -137,7 +137,9 @@ describe('restore', () => {
     expect(contact?.ownerId).toBe(empId);
     expect((await db.callLogs.toArray())[0].contactId).toBe(contactId);
     expect(await db.journalEntries.count()).toBe(1);
-    expect((await db.localDocs.get('biscuit_crm_procurement_pos'))?.value).toBe('[{"id":"PO-1"}]');
+    // The old JSON block is moved into its own table on restore.
+    expect((await db.table('purchaseOrders').get('PO-1'))?.id).toBe('PO-1');
+    expect(await db.localDocs.get('biscuit_crm_procurement_pos')).toBeUndefined();
   });
 
   it('refuses a backup that does not match its recorded checksum', async () => {
@@ -260,7 +262,8 @@ describe('older backups', () => {
       tables: { contacts: [] }, local: { biscuit_crm_credit_notes: '[{"id":"CN-1"}]' },
     }));
     await restoreSnapshot(snapshot);
-    expect((await db.localDocs.get('biscuit_crm_credit_notes'))?.value).toBe('[{"id":"CN-1"}]');
+    expect((await db.table('creditNotes').get('CN-1'))?.id).toBe('CN-1');
+    expect(await db.localDocs.get('biscuit_crm_credit_notes')).toBeUndefined();
     expect(store.has('biscuit_crm_credit_notes')).toBe(false);
   });
 });

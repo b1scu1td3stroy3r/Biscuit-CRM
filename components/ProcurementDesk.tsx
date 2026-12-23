@@ -27,6 +27,8 @@ import {
   Send
 } from 'lucide-react';
 import { withoutOldSampleStock } from '../packages/storage/src/sampleData';
+import { useRecords } from '../packages/storage/src/useRecords';
+import { addRecord } from '../packages/storage/src/recordTables';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { randomRef } from '../packages/storage/src/refs';
 
@@ -135,66 +137,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
 
-  // Initial local state / persistent storage
-  const [vendors, setVendors] = useState<Vendor[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_procurement_vendors');
-        if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    return [];
-  });
-
-  const [pos, setPos] = useState<PurchaseOrder[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_procurement_pos');
-        if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    return [];
-  });
-
-  const [quotes, setQuotes] = useState<VendorQuote[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_procurement_quotes');
-        if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_procurement_vendors', JSON.stringify(vendors));
-    } catch (e) {
-      console.warn(e);
-    }
-  }, [vendors]);
-
-  useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_procurement_pos', JSON.stringify(pos));
-    } catch (e) {
-      console.warn(e);
-    }
-  }, [pos]);
-
-  useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_procurement_quotes', JSON.stringify(quotes));
-    } catch (e) {
-      console.warn(e);
-    }
-  }, [quotes]);
+  // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
+  // shared live with every other screen.
+  const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
+  const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
+  const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
 
   // Form states
   const [newVendor, setNewVendor] = useState({ name: '', contact: '', email: '', vatNumber: '', paymentTerms: 'Net 30' });
@@ -296,10 +243,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // If paid upfront via card, log immediate settled outgoing
     if (isCard) {
       try {
-        const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
         const vat = calculatedAmount * 0.2;
-        existingTx.unshift({
-          id: `TX-${Date.now()}`,
+        addRecord('financialTransactions', {
+          id: randomRef('TX', 10),
           type: 'outgoing',
           category: 'Supplier Payable',
           reference: `${poNum} (Corporate Card Upfront)`,
@@ -310,8 +256,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           status: 'Settled',
           paymentMethod: 'Corporate Card',
           timestamp: new Date().toISOString()
-        });
-        localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify(existingTx));
+        }).catch(console.warn);
       } catch (err) {
         console.warn(err);
       }
@@ -441,7 +386,6 @@ Biscuit CRM`;
 
     // 2. Queue Pending Supplier Payable in Finance Ledger
     try {
-      const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
       const vat = po.amount * 0.20;
       const gross = po.amount + vat;
       const newPayable = {
@@ -457,7 +401,7 @@ Biscuit CRM`;
         paymentMethod: 'Bank Transfer',
         timestamp: new Date().toISOString()
       };
-      localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify([newPayable, ...existingTx]));
+      addRecord('financialTransactions', newPayable).catch(console.warn);
     } catch (err) {
       console.warn('Failed to queue finance payable', err);
     }

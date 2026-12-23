@@ -14,6 +14,8 @@
 //   - A backup read back from Drive is untrusted input and is validated before
 //     anything is restored from it.
 
+import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
+import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
 
 export const BACKUP_FORMAT = 'biscuit-backup';
@@ -46,19 +48,13 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
 export const BACKED_UP_LOCAL_KEYS = [
   'biscuit_audit_logs',
   'biscuit_app_connectors',
-  'biscuit_crm_credit_notes',
-  'biscuit_crm_daily_shipping_costs',
-  'biscuit_crm_dispatch_orders',
-  'biscuit_crm_financial_transactions',
   'biscuit_crm_hmrc_settings',
   'biscuit_crm_inventory',
   'biscuit_crm_mailchimp_list',
-  'biscuit_crm_procurement_pos',
-  'biscuit_crm_procurement_quotes',
-  'biscuit_crm_procurement_vendors',
   'biscuit_dept_ownership',
 ] as const;
-const LOCAL_KEY_SET = new Set<string>(BACKED_UP_LOCAL_KEYS);
+// Older backups also carry record lists that now have their own tables; restoring moves them in.
+const LOCAL_KEY_SET = new Set<string>([...BACKED_UP_LOCAL_KEYS, ...Object.values(RECORD_TABLES)]);
 
 export interface BackupSnapshot {
   format: typeof BACKUP_FORMAT;
@@ -236,6 +232,9 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
       await db.localDocs.put({ key, value, updatedAt: snapshot.createdAt || new Date().toISOString() });
     }
   }
+  // Older backups hold some records as JSON blocks; move them into their tables.
+  await reloadLocalDocs();
+  await migrateLegacyRecords();
   return { tables: targets.length, rows };
 }
 

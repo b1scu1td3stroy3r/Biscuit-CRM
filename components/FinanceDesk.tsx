@@ -44,6 +44,7 @@ import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } fro
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { randomRef } from '../packages/storage/src/refs';
+import { useRecords } from '../packages/storage/src/useRecords';
 import HmrcVatPanel from './HmrcVatPanel';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
@@ -580,82 +581,38 @@ const statutoryMetrics = useMemo(() => {
     paymentTerms: 'Net 30'
   });
 
-  // Local Storage Ledger & Credit Notes
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_financial_transactions');
-        if (saved) return JSON.parse(saved);
-      } catch (err) {
-        console.warn('Failed to load transactions', err);
-      }
-    }
-    return [];
-  });
+  // Ledger transactions, credit notes and shipping costs live in their own
+  // tables (recordTables.ts), shared live with Procurement and Operations.
+  const [transactions, setTransactions, transactionsLoaded] = useRecords<FinancialTransaction>('financialTransactions');
+  const [creditNotes, setCreditNotes] = useRecords<CreditNote>('creditNotes');
+  const [shippingDeductions] = useRecords<{ id: string; orderNumber: string; customer?: string; carrier: string; amount: number; timestamp: string }>('shippingCosts');
 
-  const [creditNotes, setCreditNotes] = useState<CreditNote[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_credit_notes');
-        if (saved) return JSON.parse(saved);
-      } catch (err) {
-        console.warn('Failed to load credit notes', err);
-      }
-    }
-    return [];
-  });
-
-  // Sync state to localStorage
+  // Courier costs from Operations become settled ledger outgoings, once each.
   useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify(transactions));
-    } catch (err) {
-      console.warn('Failed to persist transactions', err);
+    if (!transactionsLoaded || !shippingDeductions.length) return;
+    const existingRefs = new Set(transactions.map((t) => t.reference));
+    const newEntries: FinancialTransaction[] = [];
+    for (const item of shippingDeductions) {
+      const ref = `SHIP-${item.orderNumber}`;
+      if (existingRefs.has(ref)) continue;
+      const split = splitGross(Number(item.amount) || 0, 'standard');
+      newEntries.push({
+        id: randomRef('TX', 10),
+        type: 'outgoing',
+        category: 'Shipping Courier',
+        reference: ref,
+        counterparty: `${item.carrier} (${item.customer || 'Dispatch'})`,
+        grossAmount: split.gross,
+        vatAmount: split.vat,
+        netAmount: split.net,
+        status: 'Settled',
+        paymentMethod: 'Bank Transfer',
+        timestamp: item.timestamp || new Date().toISOString(),
+      } as FinancialTransaction);
     }
-  }, [transactions]);
-
-  useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_credit_notes', JSON.stringify(creditNotes));
-    } catch (err) {
-      console.warn('Failed to persist credit notes', err);
-    }
-  }, [creditNotes]);
-
-  // Load Stripe Key & Courier Shipping Costs
-  useEffect(() => {
-    // Pull shipping costs from Operations Desk if not yet synchronized
-    try {
-      const shippingDeductions = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || '[]');
-      if (shippingDeductions.length > 0) {
-        setTransactions(prev => {
-          const existingRefs = new Set(prev.map(t => t.reference));
-          const newEntries: FinancialTransaction[] = [];
-          for (const item of shippingDeductions) {
-            const ref = `SHIP-${item.orderNumber}`;
-            if (!existingRefs.has(ref)) {
-              newEntries.push({
-                id: randomRef('TX', 10),
-                type: 'outgoing',
-                category: 'Shipping Courier',
-                reference: ref,
-                counterparty: `${item.carrier} (${item.customer || 'Dispatch'})`,
-                grossAmount: splitGross(Number(item.amount) || 0, 'standard').gross,
-                vatAmount: splitGross(Number(item.amount) || 0, 'standard').vat,
-                netAmount: splitGross(Number(item.amount) || 0, 'standard').net,
-                status: 'Settled',
-                paymentMethod: 'Bank Transfer',
-                timestamp: item.timestamp || new Date().toISOString()
-              });
-            }
-          }
-          return newEntries.length > 0 ? [...prev, ...newEntries] : prev;
-        });
-      }
-    } catch (err) {
-      console.warn('Failed to sync shipping deductions', err);
-    }
-  }, []);
+    if (newEntries.length) setTransactions((prev) => [...prev, ...newEntries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transactionsLoaded, shippingDeductions]);
 
 
 
@@ -733,15 +690,9 @@ const statutoryMetrics = useMemo(() => {
       .reduce((sum, t) => sum + t.grossAmount, 0);
 
     // 4. Shipping deductions logged directly
-    let shippingCosts = 0;
-    try {
-      const shippingDeductions = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || '[]');
-      shippingCosts = shippingDeductions
-        .filter((s: any) => isWithinTimeframe(s.timestamp, timeframe))
-        .reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0);
-    } catch {
-      shippingCosts = 0;
-    }
+    const shippingCosts = shippingDeductions
+      .filter((d) => isWithinTimeframe(d.timestamp, timeframe))
+      .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
 
     const totalOutgoings = ledgerOutgoings;
     const netRevenue = Math.max(0, totalIntake - shippingCosts);
@@ -754,7 +705,7 @@ const statutoryMetrics = useMemo(() => {
       operatingProfit,
       shippingCosts
     };
-  }, [contacts, transactions, timeframe]);
+  }, [contacts, transactions, timeframe, shippingDeductions]);
 
   // Credit Control: Update Terms, Limits, and Holds
   const handleUpdateCreditStatus = async (

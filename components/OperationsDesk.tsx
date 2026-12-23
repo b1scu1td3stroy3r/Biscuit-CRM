@@ -20,6 +20,8 @@ import {
   X
 } from "lucide-react";
 import { localDocs } from '../packages/storage/src/localDocs';
+import { useRecords } from '../packages/storage/src/useRecords';
+import { addRecord } from '../packages/storage/src/recordTables';
 
 export interface OrderItem {
   id: string;
@@ -49,28 +51,9 @@ export default function OperationsDesk({
   onAwardXp?: (amount: number, reason: string) => void;
   onDispatchOrder?: (orderId: string) => void;
 }) {
-  const DEFAULT_DISPATCH_ORDERS: DispatchOrder[] = [];
-
-  const [orders, setOrders] = useState<DispatchOrder[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_dispatch_orders');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            // Check if stored data uses the legacy string format for items
-            const isLegacy = parsed.some(ord => typeof ord.items === "string" || !Array.isArray(ord.items));
-            if (!isLegacy) {
-              return parsed;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Failed to read dispatch orders from localStorage", err);
-      }
-    }
-    return DEFAULT_DISPATCH_ORDERS;
-  });
+  // Dispatch orders live in their own table (recordTables.ts), shared live with
+  // the sales order screen that creates them.
+  const [orders, setOrders] = useRecords<DispatchOrder>('dispatchOrders');
 
   // Modal State for Address Verification & Shipping Cost
   const [activeModalOrder, setActiveModalOrder] = useState<DispatchOrder | null>(null);
@@ -78,13 +61,6 @@ export default function OperationsDesk({
   const [confirmedAddress, setConfirmedAddress] = useState("");
   const [shippingCostInput, setShippingCostInput] = useState("");
 
-  useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify(orders));
-    } catch (err) {
-      console.warn("Failed to persist dispatch orders to localStorage", err);
-    }
-  }, [orders]);
 
   // Toggle item picking status
   const handleToggleItemPick = (orderId: string, itemId: string) => {
@@ -125,15 +101,13 @@ export default function OperationsDesk({
 
     // Deduct shipping fee from daily revenue record in localStorage
     try {
-      const existingCosts = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || "[]");
-      existingCosts.push({
+      addRecord('shippingCosts', {
         orderNumber: activeModalOrder.orderNumber,
         customer: activeModalOrder.customer,
         carrier: activeModalOrder.carrier,
         amount: parsedCost,
         timestamp: new Date().toISOString()
-      });
-      localDocs.setItem('biscuit_crm_daily_shipping_costs', JSON.stringify(existingCosts));
+      }).catch((err) => console.warn('Saving the shipping cost failed', err));
       window.dispatchEvent(new Event("shipping_fee_updated"));
     } catch (err) {
       console.warn("Failed to deduct shipping cost from daily revenue", err);
