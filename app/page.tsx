@@ -82,6 +82,7 @@ import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import CPQModal from '../components/CPQModal';
 import OpenBankingSyncModal from '../components/OpenBankingSyncModal';
 import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
+import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
@@ -510,11 +511,12 @@ export default function Dashboard() {
     if (orgSetting?.value) setOrgStructure(orgSetting.value as OrgStructureType);
     setAuditLogs(storedAudits);
 
-    let activeUser = roster.find(p => p.name.toLowerCase() === senderName.toLowerCase());
-    if (!activeUser && roster.length > 0) {
-      activeUser = roster[0];
+    // Your own roster entry, made from your sign-in if you're new. Never someone else's.
+    const activeUser = await ensureSelfProfile(senderName, contactList.filter(c => c.stage === 'Customer Service').length).catch(() => null);
+    if (activeUser) {
+      setCurrentProfile(activeUser);
+      if (!roster.some(r => r.id === activeUser.id)) setRoster([...roster, activeUser]);
     }
-    if (activeUser) setCurrentProfile(activeUser);
 
     // The department comes from who signed in. An MD can also look at another
     // department's screens, so their last choice is kept.
