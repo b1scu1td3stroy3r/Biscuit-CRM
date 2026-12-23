@@ -49,7 +49,7 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -128,7 +128,7 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
               placeholder="turn:turn.yourcompany.com:3478 (or Cloudflare Calls / Twilio)"
               value={turnServer}
               onChange={(e) => setTurnServer(e.target.value)}
-              className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-none"
+              className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-hidden"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -136,14 +136,14 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
                 placeholder="TURN Username"
                 value={turnUsername}
                 onChange={(e) => setTurnUsername(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-hidden"
               />
               <input
                 type="password"
                 placeholder="TURN Credential / Token"
                 value={turnCredential}
                 onChange={(e) => setTurnCredential(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono focus:outline-hidden"
               />
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
             placeholder="Paste partner device handshake code..."
             value={peerAnswer}
             onChange={(e) => setPeerAnswer(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+            className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
           />
         </div>
 

@@ -77,7 +77,7 @@ export default function CPQModal({ isOpen, onClose }: { isOpen: boolean; onClose
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -139,7 +139,7 @@ export default function CPQModal({ isOpen, onClose }: { isOpen: boolean; onClose
                           const v = parseInt(e.target.value) || 1;
                           setItems(items.map(i => i.id === item.id ? { ...i, qty: v } : i));
                         }}
-                        className="w-16 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white focus:outline-none"
+                        className="w-16 bg-slate-950 border border-slate-800 rounded-sm px-2 py-1 text-white focus:outline-hidden"
                       />
                     </td>
                     <td className="py-3">
@@ -152,7 +152,7 @@ export default function CPQModal({ isOpen, onClose }: { isOpen: boolean; onClose
                           const v = parseFloat(e.target.value) || 0;
                           setItems(items.map(i => i.id === item.id ? { ...i, discountPct: v } : i));
                         }}
-                        className="w-16 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white focus:outline-none"
+                        className="w-16 bg-slate-950 border border-slate-800 rounded-sm px-2 py-1 text-white focus:outline-hidden"
                       />
                     </td>
                     <td className="py-3 text-right font-bold text-white">

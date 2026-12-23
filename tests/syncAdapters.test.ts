@@ -1,0 +1,241 @@
+// Both provider adapters, run through the same scenarios against fake HTTP
+// servers that mimic Drive and Graph, including their sharing rules. This proves
+// the adapters' logic; it is not a substitute for testing on live accounts.
+
+import { describe, expect, it } from 'vitest';
+import { newRecordId } from '../packages/storage/src/contract/ids';
+import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
+import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
+import { batchFileName } from '../packages/storage/src/sync/http';
+import { SharePointStore } from '../packages/storage/src/sync/sharePointStore';
+import type { ChangeLogStore } from '../packages/storage/src/sync/types';
+
+type Role = 'write' | 'read';
+interface Folder { id: string; name: string; members: Map<string, Role> }
+interface File { id: string; parent: string; name: string; appProperties: Record<string, string>; body: string; author: string }
+
+/** One fake cloud: folders with sharing, files, users identified by token. */
+class FakeCloud {
+  folders = new Map<string, Folder>();
+  files = new Map<string, File>();
+  next: { status: number; headers?: Record<string, string>; body?: unknown }[] = [];
+  private n = 0;
+  id() { return `id${++this.n}`; }
+  space(name: string, members: Record<string, Role>) {
+    const f = { id: this.id(), name, members: new Map(Object.entries(members)) };
+    this.folders.set(f.id, f);
+    return f.id;
+  }
+  role(user: string, folderId: string) { return this.folders.get(folderId)?.members.get(user); }
+  plant(parent: string, name: string, appProperties: Record<string, string>, body: unknown, author: string) {
+    const id = this.id();
+    this.files.set(id, { id, parent, name, appProperties, body: JSON.stringify(body), author });
+  }
+  /** If a failure is queued, return it. */
+  injected(): Response | null {
+    const x = this.next.shift();
+    return x ? new Response(JSON.stringify(x.body ?? { error: { message: 'injected' } }), { status: x.status, headers: x.headers }) : null;
+  }
+}
+
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+const userOf = (init: any) => String(init?.headers?.Authorization ?? '').replace('Bearer ', '');
+
+/** Mimics the Drive v3 calls the Google adapter makes. */
+function fakeDrive(cloud: FakeCloud): typeof fetch {
+  return (async (url: string, init: any = {}) => {
+    const fail = cloud.injected();
+    if (fail) return fail;
+    const user = userOf(init);
+    const u = new URL(url);
+    if (u.pathname === '/upload/drive/v3/files' && init.method === 'POST') {
+      const boundary = /boundary=(.+)$/.exec(init.headers['Content-Type'])![1];
+      const parts = (init.body as string).split(`--${boundary}`);
+      const meta = JSON.parse(parts[1].split('\r\n\r\n')[1]);
+      const body = parts[2].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '');
+      const parent = meta.parents[0];
+      if (cloud.role(user, parent) !== 'write') return json({ error: { message: 'The user does not have sufficient permissions for this file.' } }, 403);
+      const id = cloud.id();
+      cloud.files.set(id, { id, parent, name: meta.name, appProperties: meta.appProperties, body, author: user });
+      return json({ id, lastModifyingUser: { emailAddress: user } });
+    }
+    if (u.pathname === '/drive/v3/files') {
+      const q = u.searchParams.get('q')!;
+      if (q.includes("application/vnd.google-apps.folder")) {
+        const files = [...cloud.folders.values()].filter((f) => cloud.role(user, f.id)).map((f) => ({ id: f.id, name: f.name, capabilities: { canAddChildren: cloud.role(user, f.id) === 'write' } }));
+        return json({ files });
+      }
+      const parent = /'((?:[^'\\]|\\.)*)' in parents/.exec(q)![1];
+      if (!cloud.role(user, parent)) return json({ files: [] }); // Drive just shows nothing
+      const dev = /key='deviceId' and value='([^']*)'/.exec(q)?.[1];
+      const seq = /key='seq' and value='([^']*)'/.exec(q)?.[1];
+      const files = [...cloud.files.values()]
+        .filter((f) => f.parent === parent && f.appProperties?.biscuitBatch === '1' && (!dev || f.appProperties.deviceId === dev) && (!seq || f.appProperties.seq === seq))
+        .map((f) => ({ id: f.id, appProperties: f.appProperties, lastModifyingUser: { emailAddress: f.author } }));
+      return json({ files });
+    }
+    const media = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
+    if (media && u.searchParams.get('alt') === 'media') {
+      const f = cloud.files.get(decodeURIComponent(media[1]));
+      if (!f || !cloud.role(user, f.parent)) return json({ error: { message: 'File not found' } }, 404);
+      return new Response(f.body);
+    }
+    return json({ error: { message: `unhandled ${url}` } }, 500);
+  }) as unknown as typeof fetch;
+}
+
+/** Mimics the Graph calls the SharePoint adapter makes. */
+function fakeGraph(cloud: FakeCloud): typeof fetch {
+  return (async (url: string, init: any = {}) => {
+    const fail = cloud.injected();
+    if (fail) return fail;
+    const user = userOf(init);
+    const path = decodeURIComponent(new URL(url).pathname).replace('/v1.0/sites/site-1/drive', '');
+    if (path === '/root:/Biscuit:/children') {
+      return json({ value: [...cloud.folders.values()].filter((f) => cloud.role(user, f.id)).map((f) => ({ id: f.id, name: f.name, folder: {} })) });
+    }
+    const put = /^\/items\/([^/:]+):\/(.+):\/content$/.exec(path);
+    if (put && init.method === 'PUT') {
+      const [, parent, name] = put;
+      if (cloud.role(user, parent) !== 'write') return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
+      if ([...cloud.files.values()].some((f) => f.parent === parent && f.name === name)) return json({ error: { code: 'nameAlreadyExists', message: 'exists' } }, 409);
+      const id = cloud.id();
+      cloud.files.set(id, { id, parent, name, appProperties: {}, body: init.body, author: user });
+      return json({ id, name, lastModifiedBy: { user: { email: user } } });
+    }
+    const kids = /^\/items\/([^/]+)\/children$/.exec(path);
+    if (kids) {
+      if (!cloud.role(user, kids[1])) return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
+      return json({ value: [...cloud.files.values()].filter((f) => f.parent === kids[1]).map((f) => ({ id: f.id, name: f.name, file: {}, lastModifiedBy: { user: { email: f.author } } })) });
+    }
+    const content = /^\/items\/([^/]+)\/content$/.exec(path);
+    if (content) {
+      const f = cloud.files.get(content[1]);
+      if (!f || !cloud.role(user, f.parent)) return json({ error: { message: 'not found' } }, 404);
+      return new Response(f.body);
+    }
+    return json({ error: { message: `unhandled ${url}` } }, 500);
+  }) as unknown as typeof fetch;
+}
+
+const providers: { name: string; store: (cloud: FakeCloud, user: string) => ChangeLogStore; plantBatch: (cloud: FakeCloud, space: string, deviceId: string, seq: number, batch: unknown, author: string) => void }[] = [
+  {
+    name: 'Google Drive',
+    store: (cloud, user) => new GoogleDriveStore(async () => user, fakeDrive(cloud)),
+    plantBatch: (cloud, space, deviceId, seq, batch, author) => cloud.plant(space, batchFileName(deviceId, seq), { biscuitBatch: '1', deviceId, seq: String(seq) }, batch, author),
+  },
+  {
+    name: 'SharePoint',
+    store: (cloud, user) => new SharePointStore('site-1', async () => user, fakeGraph(cloud)),
+    plantBatch: (cloud, space, deviceId, seq, batch, author) => cloud.plant(space, batchFileName(deviceId, seq), {}, batch, author),
+  },
+];
+
+for (const p of providers) {
+  describe(`${p.name} adapter`, () => {
+    const setup = () => {
+      const cloud = new FakeCloud();
+      const sales = cloud.space('Sales', { 'priya@acme.test': 'write', 'sam@acme.test': 'write', 'mo@acme.test': 'read' });
+      const finance = cloud.space('Finance', { 'fay@acme.test': 'write' });
+      let t = 1_800_000_000_000;
+      const dev = (user: string, id: string) => new SyncEngine(p.store(cloud, user), newSyncState(id, user), () => (t += 1000));
+      return { cloud, sales, finance, dev };
+    };
+
+    it('lists only the spaces the provider shares with the user, with the right access', async () => {
+      const { cloud, sales } = setup();
+      const spaces = await p.store(cloud, 'mo@acme.test').listSpaces();
+      expect(spaces.ok && spaces.value.map((s) => s.id)).toEqual([sales]);
+      if (p.name === 'Google Drive') expect(spaces.ok && spaces.value[0].access).toBe('read');
+    });
+
+    it('syncs two colleagues’ offline edits, with authors from the provider', async () => {
+      const { sales, dev } = setup();
+      const priya = dev('priya@acme.test', 'dev-priya');
+      const sam = dev('sam@acme.test', 'dev-sam');
+      const a = newRecordId(), b = newRecordId();
+      priya.put(sales, 'contact', a, { name: 'Acme' });
+      sam.put(sales, 'contact', b, { name: 'Bolt' });
+      await priya.sync();
+      await sam.sync();
+      await priya.sync();
+      expect(priya.list()).toHaveLength(2);
+      expect(priya.get(b)?.updatedBy).toBe('sam@acme.test');
+      expect(sam.get(a)?.updatedBy).toBe('priya@acme.test');
+    });
+
+    it('keeps both versions of a concurrent edit', async () => {
+      const { sales, dev } = setup();
+      const priya = dev('priya@acme.test', 'dev-priya');
+      const sam = dev('sam@acme.test', 'dev-sam');
+      const id = newRecordId();
+      priya.put(sales, 'contact', id, { phone: '1' });
+      await priya.sync();
+      await sam.sync();
+      priya.put(sales, 'contact', id, { phone: '2' });
+      sam.put(sales, 'contact', id, { phone: '3' });
+      await priya.sync();
+      await sam.sync();
+      await priya.sync();
+      expect(priya.get(id)?.version).toBe(sam.get(id)?.version);
+      expect(priya.status(id)).toBe('conflict');
+    });
+
+    it('refuses to overwrite an existing batch', async () => {
+      const { cloud, sales } = setup();
+      const store = p.store(cloud, 'priya@acme.test');
+      const batch = { format: 'biscuit-changes' as const, formatVersion: 1 as const, deviceId: 'dev-priya', seq: 1, createdAt: '', changes: [] };
+      expect((await store.appendBatch(sales, batch)).ok).toBe(true);
+      const again = await store.appendBatch(sales, batch);
+      expect(again.ok || again.error.kind).toBe('conflict');
+    });
+
+    it('reports permission_denied for a read-only member and for a space never shared', async () => {
+      const { finance, sales, dev } = setup();
+      const mo = dev('mo@acme.test', 'dev-mo');
+      const id = newRecordId();
+      mo.put(sales, 'contact', id, { name: 'x' });
+      expect((await mo.sync()).errors[sales]?.kind).toBe('permission_denied');
+      expect(mo.status(id)).toBe('permission_denied');
+      mo.put(finance, 'journalEntry', newRecordId(), { amount: 1 });
+      expect((await mo.sync()).errors[finance]?.kind).toBe('permission_denied');
+    });
+
+    it('never delivers Finance records to someone outside Finance', async () => {
+      const { finance, dev } = setup();
+      const fay = dev('fay@acme.test', 'dev-fay');
+      const priya = dev('priya@acme.test', 'dev-priya');
+      fay.put(finance, 'journalEntry', newRecordId(), { amount: 100 });
+      await fay.sync();
+      await priya.sync();
+      expect(priya.list()).toEqual([]);
+    });
+
+    it('ignores a forged file planted under another person’s device', async () => {
+      const { cloud, sales, dev } = setup();
+      const priya = dev('priya@acme.test', 'dev-priya');
+      const mo = dev('mo@acme.test', 'dev-mo');
+      const id = newRecordId();
+      priya.put(sales, 'contact', id, { name: 'Acme' });
+      await priya.sync();
+      await mo.sync();
+      p.plantBatch(cloud, sales, 'dev-priya', 2, { format: 'biscuit-changes', formatVersion: 1, deviceId: 'dev-priya', seq: 2, createdAt: '', changes: [
+        { mutationId: 'forged', entityType: 'contact', id, op: 'put', baseVersion: priya.get(id)!.version, version: '009999999999999-000000-dev-priya', data: { name: 'Hacked' } },
+      ] }, 'sam@acme.test');
+      const report = await mo.sync();
+      expect(report.rejectedBatches).toHaveLength(1);
+      expect(mo.get(id)?.data.name).toBe('Acme');
+    });
+
+    it('turns throttling and outages into typed, retryable errors', async () => {
+      const { cloud, sales } = setup();
+      const store = p.store(cloud, 'priya@acme.test');
+      cloud.next.push({ status: 429, headers: { 'Retry-After': '7' } });
+      const throttled = await store.listBatches(sales);
+      expect(throttled.ok || throttled.error).toMatchObject({ kind: 'quota', retryAfterMs: 7000 });
+      cloud.next.push({ status: 503 });
+      const down = await store.listBatches(sales);
+      expect(down.ok || down.error.kind).toBe('provider_outage');
+    });
+  });
+}

@@ -39,7 +39,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 
 ### localStorage
 
-These keys hold **business data**, outside IndexedDB and outside every sync path:
+These keys held **business data** outside IndexedDB. **They now live in the IndexedDB `localDocs` table** (moved on first load, removed from localStorage only after the copy verifies), and the Mailchimp API key is kept in memory only. Each key is still one JSON block rather than proper records:
 
 `biscuit_crm_procurement_pos`, `biscuit_crm_procurement_quotes`, `biscuit_crm_procurement_vendors`, `biscuit_crm_dispatch_orders`, `biscuit_crm_daily_shipping_costs`, `biscuit_crm_credit_notes`, `biscuit_crm_financial_transactions`, `biscuit_crm_inventory`, `biscuit_crm_hmrc_settings`, `biscuit_audit_logs`, `biscuit_app_connectors`, `biscuit_dept_ownership`, `biscuit_crm_mailchimp_list`.
 
@@ -93,7 +93,7 @@ These fields store another record's **numeric** ID, so they break when IDs chang
 
 ## 4. Authentication and tokens
 
-**Google.** The browser uses Google Identity Services' token client directly, and stores the access token in localStorage. The server routes `/api/auth/google/token` and `/refresh`, which keep a refresh token in an HttpOnly cookie, exist but are **never called**.
+**Google (fixed: now the same server flow as Microsoft, with state and PKCE, a refresh token in an HttpOnly cookie, the access token in memory, and the broad spreadsheets scope dropped. What follows describes the code before that change.)** The browser uses Google Identity Services' token client directly, and stores the access token in localStorage. The server routes `/api/auth/google/token` and `/refresh`, which keep a refresh token in an HttpOnly cookie, exist but are **never called**.
 
 **Microsoft (fixed in the Microsoft 365 pull request: the server now starts sign-in with state and PKCE, handles the callback, keeps the refresh token in an HttpOnly cookie and the access token in memory, and requests the app folder only. What follows describes the code before that change.)** `CloudAccountDesk` redirects to Microsoft's authorise page with **no `state` and no PKCE**, and nothing handles the redirect back. `/api/auth/microsoft/token` and `/refresh` are never called and `setMicrosoftSession` is never called, so Microsoft sign-in cannot complete.
 

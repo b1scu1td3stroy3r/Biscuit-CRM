@@ -71,12 +71,12 @@ export default function CloudAccountDesk({ contacts, onDataRefreshed }: CloudAcc
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Google Workspace Card */}
         <div className={`p-4 rounded-xl border transition ${
-          activeProvider === 'google' ? 'bg-slate-950 border-amber-500/50 shadow-sm' : 'bg-slate-950/40 border-slate-800'
+          activeProvider === 'google' ? 'bg-slate-950 border-amber-500/50 shadow-xs' : 'bg-slate-950/40 border-slate-800'
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="font-semibold text-slate-200 text-sm">Google Workspace</span>
             {activeProvider === 'google' && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/30">
                 Active Provider
               </span>
             )}
@@ -99,12 +99,12 @@ export default function CloudAccountDesk({ contacts, onDataRefreshed }: CloudAcc
 
         {/* Microsoft 365 Card */}
         <div className={`p-4 rounded-xl border transition ${
-          activeProvider === 'microsoft' ? 'bg-slate-950 border-sky-500/50 shadow-sm' : 'bg-slate-950/40 border-slate-800'
+          activeProvider === 'microsoft' ? 'bg-slate-950 border-sky-500/50 shadow-xs' : 'bg-slate-950/40 border-slate-800'
         }`}>
           <div className="flex items-center justify-between mb-3">
             <span className="font-semibold text-slate-200 text-sm">Microsoft 365 / Entra</span>
             {activeProvider === 'microsoft' && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/30">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-sm border border-sky-500/30">
                 Active Provider
               </span>
             )}

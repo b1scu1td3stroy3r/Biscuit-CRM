@@ -1,9 +1,10 @@
 // components/it/DepartmentStudio.tsx
 import React, { useState } from 'react';
+import { localDocs } from '../../packages/storage/src/localDocs';
 
 export function DepartmentStudio() {
   const [departmentOwnership, setDepartmentOwnership] = useState(() => {
-    const saved = localStorage.getItem('biscuit_dept_ownership');
+    const saved = localDocs.getItem('biscuit_dept_ownership');
     return saved ? JSON.parse(saved) : {
       payroll: 'Finance',
       statutoryFiling: 'Finance',
@@ -15,7 +16,7 @@ export function DepartmentStudio() {
     const newOwner = currentOwner === 'Finance' ? 'HR' : 'Finance';
     const updated = { ...departmentOwnership, [module]: newOwner };
     setDepartmentOwnership(updated);
-    localStorage.setItem('biscuit_dept_ownership', JSON.stringify(updated));
+    localDocs.setItem('biscuit_dept_ownership', JSON.stringify(updated));
   };
 
   return (

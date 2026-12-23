@@ -28,6 +28,8 @@ import {
   ShieldCheck,
   DollarSign
 } from "lucide-react";
+import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export interface ServiceTicket {
   id: string;
@@ -101,7 +103,7 @@ export default function CustomerServicesDesk({
 
   useEffect(() => {
     try {
-      const items = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+      const items = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
       setStockList(items);
     } catch (e) {
       console.warn(e);
@@ -291,7 +293,7 @@ export default function CustomerServicesDesk({
               <div className="text-[10px] uppercase font-bold text-slate-400">Answer Speed SLA</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
                 Target: &le; {csKpis.maxAnswerSec}s
-                <span className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${ringTimeSeconds <= csKpis.maxAnswerSec ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-sm font-semibold ${ringTimeSeconds <= csKpis.maxAnswerSec ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
                   {ringTimeSeconds <= csKpis.maxAnswerSec ? 'Compliant' : 'Breached'}
                 </span>
               </div>
@@ -306,7 +308,7 @@ export default function CustomerServicesDesk({
               <div className="text-[10px] uppercase font-bold text-slate-400">Ticket Turnaround SLA</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
                 Target: &le; {csKpis.maxTicketMins}m
-                <span className="text-[10px] px-1.5 py-0.2 rounded font-semibold bg-indigo-500/20 text-indigo-300">
+                <span className="text-[10px] px-1.5 py-0.2 rounded-sm font-semibold bg-indigo-500/20 text-indigo-300">
                   {tickets.filter(t => t.status !== 'Resolved').length} Open
                 </span>
               </div>
@@ -401,7 +403,7 @@ export default function CustomerServicesDesk({
                 <div className="flex gap-2">
                   <button
                     onClick={handleScreenPopDrawer}
-                    className="flex-1 py-2 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow"
+                    className="flex-1 py-2 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm"
                   >
                     <Layers className="w-3.5 h-3.5" /> Screen-Pop Account
                   </button>
@@ -445,7 +447,7 @@ export default function CustomerServicesDesk({
           <div className="lg:col-span-2 bg-slate-950/80 border border-slate-800 rounded-xl p-5 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <span className="text-[10px] font-mono uppercase bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded font-bold">
+                <span className="text-[10px] font-mono uppercase bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-sm font-bold">
                   Screen-Pop Active Account
                 </span>
                 <h3 className="text-lg font-bold text-white mt-1 flex items-center gap-2">
@@ -482,14 +484,14 @@ export default function CustomerServicesDesk({
                 onChange={(e) => setCallNotes(e.target.value)}
                 rows={3}
                 placeholder="Enter customer inquiry notes, dispatch status given, complaint details, or promised follow-up actions..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
               />
               <div className="flex justify-end gap-2">
                 <div className="flex items-center gap-2">
                   <select 
                     value={ticketPriority} 
                     onChange={(e) => setTicketPriority(e.target.value as any)}
-                    className="bg-slate-900 border border-slate-800 text-slate-300 rounded px-2 py-1 text-[11px]"
+                    className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
                   >
                     <option value="Normal">Normal Priority</option>
                     <option value="High">High Priority</option>
@@ -498,7 +500,7 @@ export default function CustomerServicesDesk({
                   <select 
                     value={ticketCategory} 
                     onChange={(e) => setTicketCategory(e.target.value)}
-                    className="bg-slate-900 border border-slate-800 text-slate-300 rounded px-2 py-1 text-[11px]"
+                    className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
                   >
                     <option value="Complaint">Complaint</option>
                     <option value="Delivery Delay">Delivery Delay</option>
@@ -524,8 +526,7 @@ export default function CustomerServicesDesk({
                         });
                       }
                       const newTkt: ServiceTicket = {
-                        id: `TKT-${Math.floor(100 + Math.random() * 900)}`,
-                        ticketNumber: `TKT-${Math.floor(100 + Math.random() * 900)}`,
+                        ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
                         customerName: activeAccount.name,
                         company: activeAccount.company,
                         accountRef: activeAccount.accountRef,
@@ -541,7 +542,7 @@ export default function CustomerServicesDesk({
                       alert("Ticket pushed directly to 1. New Tickets on the Customer Services Pipeline!");
                       setCallNotes("");
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow"
+                    className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
                   >
                     <Plus className="w-3.5 h-3.5" /> Push to CS Pipeline (+30 XP)
                   </button>
@@ -573,8 +574,7 @@ export default function CustomerServicesDesk({
             <button
               onClick={() => {
                 const newTkt: ServiceTicket = {
-                  id: `TKT-${Math.floor(100 + Math.random() * 900)}`,
-                  ticketNumber: `TKT-${Math.floor(100 + Math.random() * 900)}`,
+                  ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
                   customerName: selectedContact ? (selectedContact.contactName || selectedContact.companyName || "Valued Customer") : "Inbound Client",
                   company: selectedContact ? (selectedContact.companyName || "Direct Account") : "General Enquiries",
                   accountRef: selectedContact ? (selectedContact.accountNumber || `ACC-${selectedContact.id || "000"}`) : "ACC-GEN",
@@ -639,7 +639,7 @@ export default function CustomerServicesDesk({
                       {ticket.status !== "Resolved" ? (
                         <button
                           onClick={() => handleResolveTicket(ticket.id)}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition shadow"
+                          className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition shadow-sm"
                         >
                           <CheckCircle2 className="w-3 h-3" /> Resolve (+25 XP)
                         </button>
@@ -707,7 +707,7 @@ export default function CustomerServicesDesk({
       )}
       {/* MODAL: LIVE STOCK INSPECTION FOR CS */}
       {showStockModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>

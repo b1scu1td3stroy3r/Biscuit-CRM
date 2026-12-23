@@ -1,4 +1,5 @@
 import { db } from './db';
+import { randomRef } from './refs';
 
 const STORAGE_KEY_SHEET_ID = 'biscuit_crm_pipeline_sheet_id';
 
@@ -56,7 +57,7 @@ export async function pullContactsFromGoogleSheet(accessToken: string, folderId:
 
   for (const r of rows) {
     if (!r[1]) continue;
-    const accountNumber = r[0] || `ACC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const accountNumber = r[0] || randomRef('ACC');
     const name = r[1];
     const company = r[2] || '';
     const crn = r[3] || '';

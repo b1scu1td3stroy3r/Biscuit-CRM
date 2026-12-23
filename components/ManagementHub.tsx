@@ -160,7 +160,7 @@ export default function ManagementHub({
               <button
                 key={hz}
                 onClick={() => setActiveHorizon(hz)}
-                className={`px-3.5 py-1.5 rounded-lg transition ${activeHorizon === hz ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'}`}
+                className={`px-3.5 py-1.5 rounded-lg transition ${activeHorizon === hz ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
               >
                 {hz} Targets
               </button>
@@ -187,7 +187,7 @@ export default function ManagementHub({
             <div key={kpi.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-300 uppercase tracking-wide">
+                  <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-300 uppercase tracking-wide">
                     {kpi.targetScope}: {kpi.targetScope === 'Individual' ? kpi.targetEmployeeName : kpi.department}
                   </span>
                   <button onClick={() => handleDeleteKPI(kpi.id)} className="text-slate-500 hover:text-rose-400 transition">
@@ -233,7 +233,7 @@ export default function ManagementHub({
 
       {/* KPI Creation Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
               <Target className="w-4 h-4 text-amber-400" /> Define {activeHorizon} KPI Target
@@ -248,7 +248,7 @@ export default function ManagementHub({
                   placeholder="e.g. Daily Outbound Deal Conversions"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                 />
               </div>
 
@@ -260,7 +260,7 @@ export default function ManagementHub({
                     <select
                       value={selectedDept}
                       onChange={(e) => setSelectedDept(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                     >
                       <option value="Sales">Sales & Commercial</option>
                       <option value="Operations">Operations & Logistics</option>
@@ -284,7 +284,7 @@ export default function ManagementHub({
                   <select
                     value={targetTeam}
                     onChange={(e) => setTargetTeam(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                   >
                     <option value="All Teams">All Squads</option>
                     <option value="Inbound Squad">Inbound / Triage</option>
@@ -298,7 +298,7 @@ export default function ManagementHub({
                   <select
                     value={targetScope}
                     onChange={(e) => setTargetScope(e.target.value as any)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                   >
                     <option value="Team">Team / Department</option>
                     <option value="Individual">Direct Report</option>
@@ -312,7 +312,7 @@ export default function ManagementHub({
                   <select
                     value={targetEmployeeId}
                     onChange={(e) => setTargetEmployeeId(Number(e.target.value))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                   >
                     <option value="">Select Colleague</option>
                     {directReports.map(emp => (
@@ -328,7 +328,7 @@ export default function ManagementHub({
                   <select
                     value={metric}
                     onChange={(e) => setMetric(e.target.value as KPIMetric)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                   >
                     <option value="deals_closed">Deals Closed</option>
                     <option value="calls_logged">Phone Calls Logged</option>
@@ -345,7 +345,7 @@ export default function ManagementHub({
                     required
                     value={targetValue}
                     onChange={(e) => setTargetValue(Number(e.target.value))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 font-mono text-center focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 font-mono text-center focus:outline-hidden focus:border-amber-400"
                   />
                 </div>
               </div>
@@ -357,7 +357,7 @@ export default function ManagementHub({
                   placeholder="Provide context, encouragement, or specific focus areas..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
                 />
               </div>
 
@@ -371,7 +371,7 @@ export default function ManagementHub({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition"
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-sm transition"
                 >
                   Lock Target
                 </button>

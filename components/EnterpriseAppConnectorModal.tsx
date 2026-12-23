@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Share2, Plus, Trash2, X } from 'lucide-react';
+import { localDocs } from '../packages/storage/src/localDocs';
 
 interface EnterpriseAppConnectorModalProps {
   isOpen: boolean;
@@ -17,7 +18,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
   const [eventTrigger, setEventTrigger] = useState('DEAL_CLOSED_WON');
 
   useEffect(() => {
-    const saved = localStorage.getItem('biscuit_app_connectors');
+    const saved = localDocs.getItem('biscuit_app_connectors');
     if (saved) {
       try {
         setConnectors(JSON.parse(saved));
@@ -27,7 +28,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
 
   const saveConnectors = (list: any[]) => {
     setConnectors(list);
-    localStorage.setItem('biscuit_app_connectors', JSON.stringify(list));
+    localDocs.setItem('biscuit_app_connectors', JSON.stringify(list));
   };
 
   const handleAddConnector = (e: React.FormEvent) => {
@@ -53,7 +54,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -80,7 +81,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
                 placeholder="e.g. Slack Deal Alerts / Shopify Sync"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-200 focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-200 focus:outline-hidden"
               />
             </div>
             <div>
@@ -88,7 +89,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
               <select
                 value={eventTrigger}
                 onChange={(e) => setEventTrigger(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-200 focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-200 focus:outline-hidden"
               >
                 <option value="DEAL_CLOSED_WON">On Deal Closed Won</option>
                 <option value="INVOICE_PAID">On Invoice Paid</option>
@@ -103,7 +104,7 @@ export default function EnterpriseAppConnectorModal({ isOpen, onClose }: Enterpr
                 placeholder="https://hooks.slack.com/..."
                 value={targetUrl}
                 onChange={(e) => setTargetUrl(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden"
               />
             </div>
           </div>

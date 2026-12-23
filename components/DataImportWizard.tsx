@@ -184,7 +184,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
   return (
     <section className="space-y-6 mb-8">
       {/* Top Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-6 rounded-2xl bg-linear-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
@@ -215,7 +215,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             setFileName('');
           }}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition ${
-            activeTrack === 'contacts' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTrack === 'contacts' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" /> 1. Upload Customers & Leads (Pipeline Data)
@@ -228,7 +228,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             setFileName('');
           }}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition ${
-            activeTrack === 'staff' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTrack === 'staff' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Users className="w-4 h-4" /> 2. Upload Staff Roster & Hierarchy (Org Structure)
@@ -247,7 +247,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           <p className="text-xs text-slate-500 mt-0.5">UTF-8 Encoded CSV or export file from any external CRM</p>
         </div>
 
-        <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition shadow">
+        <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition shadow-sm">
           <span>Select CSV File</span>
           <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
         </label>
@@ -275,7 +275,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
 
       {/* Preview Table: Customers */}
       {activeTrack === 'contacts' && parsedContacts.length > 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm space-y-4 p-5">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-xs space-y-4 p-5">
           <div className="flex items-center justify-between">
             <div>
               <h4 className="font-bold text-slate-100 text-sm">Preview: {parsedContacts.length} Customer Records Detected</h4>
@@ -284,7 +284,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             <button
               onClick={handleCommitImport}
               disabled={isProcessing}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-sm"
             >
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               Commit & Ingest {parsedContacts.length} Accounts
@@ -311,7 +311,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
                     <td className="px-4 py-2 text-slate-400">{c.email}</td>
                     <td className="px-4 py-2 font-mono text-sky-400">{c.phone || '—'}</td>
                     <td className="px-4 py-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-amber-300 border border-slate-700">
+                      <span className="px-2 py-0.5 rounded-sm text-[10px] bg-slate-800 text-amber-300 border border-slate-700">
                         {c.stage}
                       </span>
                     </td>
@@ -329,7 +329,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
 
       {/* Preview Table: Staff Roster */}
       {activeTrack === 'staff' && parsedStaff.length > 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm space-y-4 p-5">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-xs space-y-4 p-5">
           <div className="flex items-center justify-between">
             <div>
               <h4 className="font-bold text-slate-100 text-sm">Preview: {parsedStaff.length} Staff Profiles Detected</h4>
@@ -338,7 +338,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             <button
               onClick={handleCommitImport}
               disabled={isProcessing}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-sm"
             >
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               Enroll {parsedStaff.length} Team Members
@@ -363,7 +363,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
                     <td className="px-4 py-2 text-slate-300">{s.role}</td>
                     <td className="px-4 py-2 font-medium text-indigo-400">{s.department}</td>
                     <td className="px-4 py-2">
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
+                      <span className="px-2 py-0.5 rounded-sm text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
                         {s.tier}
                       </span>
                     </td>

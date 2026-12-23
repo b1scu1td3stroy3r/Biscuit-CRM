@@ -228,8 +228,12 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
       rows += data.length;
     }
   });
-  for (const [key, value] of Object.entries(snapshot.local)) {
-    globalThis.localStorage?.setItem(key, value);
+  // Older backups carry these in a separate section from when they lived in
+  // localStorage; they now belong in the localDocs table.
+  if (!snapshot.tables.localDocs) {
+    for (const [key, value] of Object.entries(snapshot.local)) {
+      await db.localDocs.put({ key, value, updatedAt: snapshot.createdAt || new Date().toISOString() });
+    }
   }
   return { tables: targets.length, rows };
 }

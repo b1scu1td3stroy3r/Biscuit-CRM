@@ -142,11 +142,11 @@ export default function SAPBOMDesk() {
                   <td className="p-3.5">{m.leadTimeDays} Days</td>
                   <td className="p-3.5 text-center">
                     {m.isShortage ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
                         <AlertTriangle className="w-3 h-3" /> Shortage ({m.shortageUnits} units required)
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="w-3 h-3" /> Fully Provisioned
                       </span>
                     )}
@@ -159,7 +159,7 @@ export default function SAPBOMDesk() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateBOM} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Define Bill of Materials (BOM) Recipe</h3>
             <div>
@@ -170,7 +170,7 @@ export default function SAPBOMDesk() {
                 value={parentSku}
                 onChange={(e) => setParentSku(e.target.value)}
                 placeholder="e.g. FIN-RACK-01"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div>
@@ -181,7 +181,7 @@ export default function SAPBOMDesk() {
                 value={componentSku}
                 onChange={(e) => setComponentSku(e.target.value)}
                 placeholder="e.g. COMP-BOLT-M8"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -193,7 +193,7 @@ export default function SAPBOMDesk() {
                   required
                   value={qtyRequired}
                   onChange={(e) => setQtyRequired(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -204,7 +204,7 @@ export default function SAPBOMDesk() {
                   required
                   value={leadTimeDays}
                   onChange={(e) => setLeadTimeDays(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>

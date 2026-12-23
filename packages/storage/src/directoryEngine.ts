@@ -1,4 +1,5 @@
 import { DepartmentRole } from './db';
+import { randomRef } from './refs';
 
 export interface EnterpriseStaffMember {
   id: string;
@@ -128,7 +129,7 @@ export async function fetchMicrosoftDirectory(msAccessToken: string): Promise<En
       const email = u.mail || u.userPrincipalName || '';
       const { role, tier, clearanceLevel, customPrivileges } = classifyStaffRole(u.jobTitle || '', u.department || '');
       return {
-        id: u.id || `ms-${Math.random().toString(36).substring(2, 9)}`,
+        id: u.id || randomRef('ms'),
         name: u.displayName || email.split('@')[0],
         email,
         jobTitle: u.jobTitle || 'Business User',
@@ -193,7 +194,7 @@ export async function fetchGoogleDirectory(googleAccessToken: string): Promise<E
       const dept = u.organizations?.[0]?.department || '';
       const { role, tier, clearanceLevel, customPrivileges } = classifyStaffRole(title, dept);
       return {
-        id: u.id || `g-${Math.random().toString(36).substring(2, 9)}`,
+        id: u.id || randomRef('g'),
         name: u.name?.fullName || email.split('@')[0],
         email,
         jobTitle: title || 'Team Member',

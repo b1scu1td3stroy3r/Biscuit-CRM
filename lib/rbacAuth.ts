@@ -8,6 +8,8 @@
 // short-lived, HMAC-signed grant instead of a bare boolean, so the decision is
 // made server-side with the secret never reaching the client.
 
+import { localDocs } from '../packages/storage/src/localDocs';
+
 export interface MDVerifyResult {
   ok: boolean;
   grant?: string;
@@ -38,7 +40,7 @@ export async function verifyMDPasscode(pin: string): Promise<boolean> {
       // edit localStorage, so this cannot be relied on for compliance.
       try {
         const auditLog = JSON.parse(
-          localStorage.getItem('biscuit_audit_logs') || '[]'
+          localDocs.getItem('biscuit_audit_logs') || '[]'
         );
         auditLog.unshift({
           timestamp: new Date().toISOString(),
@@ -46,7 +48,7 @@ export async function verifyMDPasscode(pin: string): Promise<boolean> {
           status: 'SUCCESS',
           actor: 'Authorized Executive',
         });
-        localStorage.setItem('biscuit_audit_logs', JSON.stringify(auditLog));
+        localDocs.setItem('biscuit_audit_logs', JSON.stringify(auditLog));
       } catch {
         /* non-fatal */
       }

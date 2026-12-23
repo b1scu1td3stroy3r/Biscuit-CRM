@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   X
 } from "lucide-react";
+import { localDocs } from '../packages/storage/src/localDocs';
 
 export interface OrderItem {
   id: string;
@@ -53,7 +54,7 @@ export default function OperationsDesk({
   const [orders, setOrders] = useState<DispatchOrder[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("biscuit_crm_dispatch_orders");
+        const saved = localDocs.getItem('biscuit_crm_dispatch_orders');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -79,7 +80,7 @@ export default function OperationsDesk({
 
   useEffect(() => {
     try {
-      localStorage.setItem("biscuit_crm_dispatch_orders", JSON.stringify(orders));
+      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify(orders));
     } catch (err) {
       console.warn("Failed to persist dispatch orders to localStorage", err);
     }
@@ -124,7 +125,7 @@ export default function OperationsDesk({
 
     // Deduct shipping fee from daily revenue record in localStorage
     try {
-      const existingCosts = JSON.parse(localStorage.getItem("biscuit_crm_daily_shipping_costs") || "[]");
+      const existingCosts = JSON.parse(localDocs.getItem('biscuit_crm_daily_shipping_costs') || "[]");
       existingCosts.push({
         orderNumber: activeModalOrder.orderNumber,
         customer: activeModalOrder.customer,
@@ -132,7 +133,7 @@ export default function OperationsDesk({
         amount: parsedCost,
         timestamp: new Date().toISOString()
       });
-      localStorage.setItem("biscuit_crm_daily_shipping_costs", JSON.stringify(existingCosts));
+      localDocs.setItem('biscuit_crm_daily_shipping_costs', JSON.stringify(existingCosts));
       window.dispatchEvent(new Event("shipping_fee_updated"));
     } catch (err) {
       console.warn("Failed to deduct shipping cost from daily revenue", err);
@@ -388,7 +389,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                     ) : order.status === "Packaged" ? (
                       <button
                         onClick={() => openFulfillmentModal(order, "dispatch")}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow transition"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
                       >
                         Confirm Dispatch (+30 XP) <CheckCircle2 className="w-3 h-3 text-emerald-200" />
                       </button>
@@ -407,7 +408,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
 
       {/* Mandatory Address Verification & Shipping Cost Entry Modal */}
       {activeModalOrder && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -443,7 +444,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                   value={confirmedAddress}
                   onChange={(e) => setConfirmedAddress(e.target.value)}
                   rows={2}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-purple-400 resize-none font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-purple-400 resize-none font-mono"
                   required
                 />
               </div>
@@ -473,7 +474,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                       placeholder="e.g. 14.50"
                       value={shippingCostInput}
                       onChange={(e) => setShippingCostInput(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-400 font-mono font-bold"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 focus:outline-hidden focus:border-purple-400 font-mono font-bold"
                       required
                     />
                   </div>
@@ -490,7 +491,7 @@ Shipping Cost: £${parsedCost.toFixed(2)} (Deducted from daily revenue)`);
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow transition flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-sm transition flex items-center gap-1.5"
                 >
                   {modalMode === "dispatch" ? (
                     <>

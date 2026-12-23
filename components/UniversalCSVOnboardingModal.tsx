@@ -89,7 +89,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -113,7 +113,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
               <select
                 value={targetTable}
                 onChange={(e) => setTargetTable(e.target.value as any)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               >
                 <option value="contacts">CRM Customer Pipeline & Accounts (Salesforce / HubSpot)</option>
                 <option value="inventory">WMS Warehouse Stock Catalog (SAP / NetSuite)</option>
@@ -151,7 +151,7 @@ export default function UniversalCSVOnboardingModal({ isOpen, onClose }: Univers
                     <select
                       value={columnMap[field] || ''}
                       onChange={(e) => setColumnMap({ ...columnMap, [field]: e.target.value })}
-                      className="px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none"
+                      className="px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-hidden"
                     >
                       <option value="">-- Ignore Field --</option>
                       {csvHeaders.map(header => (

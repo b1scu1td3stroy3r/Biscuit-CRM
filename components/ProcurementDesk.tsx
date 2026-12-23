@@ -26,6 +26,8 @@ import {
   Mail,
   Send
 } from 'lucide-react';
+import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -99,7 +101,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [inventory, setInventory] = useState<StockItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_inventory');
+        const saved = localDocs.getItem('biscuit_crm_inventory');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -114,7 +116,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_inventory', JSON.stringify(inventory));
+      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(inventory));
     } catch (e) {
       console.warn(e);
     }
@@ -139,7 +141,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [vendors, setVendors] = useState<Vendor[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_vendors');
+        const saved = localDocs.getItem('biscuit_crm_procurement_vendors');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -151,7 +153,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [pos, setPos] = useState<PurchaseOrder[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_pos');
+        const saved = localDocs.getItem('biscuit_crm_procurement_pos');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -163,7 +165,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [quotes, setQuotes] = useState<VendorQuote[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('biscuit_crm_procurement_quotes');
+        const saved = localDocs.getItem('biscuit_crm_procurement_quotes');
         if (saved) return JSON.parse(saved);
       } catch (e) {
         console.warn(e);
@@ -174,7 +176,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_vendors', JSON.stringify(vendors));
+      localDocs.setItem('biscuit_crm_procurement_vendors', JSON.stringify(vendors));
     } catch (e) {
       console.warn(e);
     }
@@ -182,7 +184,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_pos', JSON.stringify(pos));
+      localDocs.setItem('biscuit_crm_procurement_pos', JSON.stringify(pos));
     } catch (e) {
       console.warn(e);
     }
@@ -190,7 +192,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
   useEffect(() => {
     try {
-      localStorage.setItem('biscuit_crm_procurement_quotes', JSON.stringify(quotes));
+      localDocs.setItem('biscuit_crm_procurement_quotes', JSON.stringify(quotes));
     } catch (e) {
       console.warn(e);
     }
@@ -296,7 +298,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // If paid upfront via card, log immediate settled outgoing
     if (isCard) {
       try {
-        const existingTx = JSON.parse(localStorage.getItem('biscuit_crm_financial_transactions') || '[]');
+        const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
         const vat = calculatedAmount * 0.2;
         existingTx.unshift({
           id: `TX-${Date.now()}`,
@@ -311,7 +313,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           paymentMethod: 'Corporate Card',
           timestamp: new Date().toISOString()
         });
-        localStorage.setItem('biscuit_crm_financial_transactions', JSON.stringify(existingTx));
+        localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify(existingTx));
       } catch (err) {
         console.warn(err);
       }
@@ -325,7 +327,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const handleCreateQuote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newQuote.vendorName || !newQuote.item) return;
-    const ref = newQuote.quoteRef || `Q-${Math.floor(1000 + Math.random() * 9000)}`;
+    const ref = newQuote.quoteRef || randomRef('Q');
     const total = Number(newQuote.quantity) * Number(newQuote.unitPrice);
     const entry: VendorQuote = {
       id: `q-${Date.now()}`,
@@ -441,11 +443,11 @@ Biscuit CRM`;
 
     // 2. Queue Pending Supplier Payable in Finance Ledger
     try {
-      const existingTx = JSON.parse(localStorage.getItem('biscuit_crm_financial_transactions') || '[]');
+      const existingTx = JSON.parse(localDocs.getItem('biscuit_crm_financial_transactions') || '[]');
       const vat = po.amount * 0.20;
       const gross = po.amount + vat;
       const newPayable = {
-        id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        id: randomRef('TX', 10),
         type: 'outgoing',
         category: 'Supplier Payable',
         reference: po.poNumber,
@@ -457,7 +459,7 @@ Biscuit CRM`;
         paymentMethod: 'Bank Transfer',
         timestamp: new Date().toISOString()
       };
-      localStorage.setItem('biscuit_crm_financial_transactions', JSON.stringify([newPayable, ...existingTx]));
+      localDocs.setItem('biscuit_crm_financial_transactions', JSON.stringify([newPayable, ...existingTx]));
     } catch (err) {
       console.warn('Failed to queue finance payable', err);
     }
@@ -510,7 +512,7 @@ Biscuit CRM`;
           location: targetBay
         } : item);
       } else {
-        assignedSku = `SKU-${receivingPO.item.substring(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+        assignedSku = randomRef(`SKU-${receivingPO.item.substring(0, 3).toUpperCase()}`, 6);
         const newStock: StockItem = {
           id: `stk-${Date.now()}`,
           sku: assignedSku,
@@ -630,7 +632,7 @@ Biscuit CRM`;
   return (
     <div className="space-y-6">
       {/* Top Banner & Audit Actions */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
             <Building2 className="w-5 h-5"/>
@@ -651,13 +653,13 @@ Biscuit CRM`;
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             onClick={handleExportProcurementReport}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow transition"
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
           >
             <Download className="w-3.5 h-3.5 text-indigo-400"/> Export Audit Report
           </button>
           <button
             onClick={() => setShowQuoteModal(true)}
-            className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow"
+            className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5"/> Log Received Quote
           </button>
@@ -669,7 +671,7 @@ Biscuit CRM`;
           </button>
           <button
             onClick={() => setShowPOModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow transition"
+            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
           >
             <Plus className="w-3.5 h-3.5"/> Raise Purchase Order
           </button>
@@ -722,7 +724,7 @@ Biscuit CRM`;
               onClick={() => setTimeframe(tf.id as TimeframeFilter)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
                 timeframe === tf.id
-                  ? 'bg-purple-600 text-white shadow'
+                  ? 'bg-purple-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
               }`}
             >
@@ -794,7 +796,7 @@ Biscuit CRM`;
               placeholder="Filter by item, spec or description..."
               value={itemSearchTerm}
               onChange={(e) => setItemSearchTerm(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500 font-mono"
             />
           </div>
 
@@ -804,7 +806,7 @@ Biscuit CRM`;
             <select
               value={selectedVendorFilter}
               onChange={(e) => setSelectedVendorFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500"
             >
               <option value="all">All Vendors ({vendors.length})</option>
               {vendors.map(v => (
@@ -818,7 +820,7 @@ Biscuit CRM`;
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500"
             >
               <option value="all">All Statuses</option>
               <option value="Approved">Approved</option>
@@ -881,7 +883,7 @@ Biscuit CRM`;
                           setPos(pos.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
                           alert(`Marked ${po.poNumber} as Sent to ${po.vendorName}`);
                         }}
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition"
+                        className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition"
                       >
                         Transmit &rarr;
                       </button>
@@ -892,7 +894,7 @@ Biscuit CRM`;
                           setReceivingPO(po);
                           setReceivedQty(po.quantity);
                         }}
-                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition inline-flex items-center gap-1 shadow"
+                        className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition inline-flex items-center gap-1 shadow-sm"
                       >
                         <Check className="w-3 h-3"/> Receive Goods
                       </button>
@@ -954,7 +956,7 @@ Biscuit CRM`;
                     {q.status === 'Received' && (
                       <button
                         onClick={() => handleConvertQuoteToPO(q)}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow transition"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm transition"
                       >
                         <Check className="w-3 h-3"/> Convert to PO
                       </button>
@@ -1097,7 +1099,7 @@ Biscuit CRM`;
                   <div>
                     <div className="font-bold text-white flex items-center gap-2">
                       {p.poNumber} &bull; {p.vendorName}
-                      <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded font-mono">
+                      <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded-sm font-mono">
                         {p.status}
                       </span>
                     </div>
@@ -1118,7 +1120,7 @@ Biscuit CRM`;
 
       {/* MODAL 1: RAISE PURCHASE ORDER */}
       {showPOModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -1139,7 +1141,7 @@ Biscuit CRM`;
                   required
                   value={newPO.vendorName}
                   onChange={(e) => setNewPO({ ...newPO, vendorName: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 >
                   <option value="">-- Choose Vendor --</option>
                   {vendors.map(v => (
@@ -1156,7 +1158,7 @@ Biscuit CRM`;
                   placeholder="e.g. Export Shipping Cartons"
                   value={newPO.item}
                   onChange={(e) => setNewPO({ ...newPO, item: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 />
               </div>
 
@@ -1169,7 +1171,7 @@ Biscuit CRM`;
                     required
                     value={newPO.quantity}
                     onChange={(e) => setNewPO({ ...newPO, quantity: parseInt(e.target.value) || 1 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1181,7 +1183,7 @@ Biscuit CRM`;
                     required
                     value={newPO.unitPrice}
                     onChange={(e) => setNewPO({ ...newPO, unitPrice: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -1223,7 +1225,7 @@ Biscuit CRM`;
                   placeholder="Optional specifications or delivery bay instructions"
                   value={newPO.description}
                   onChange={(e) => setNewPO({ ...newPO, description: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 />
               </div>
 
@@ -1254,7 +1256,7 @@ Biscuit CRM`;
 
       {/* MODAL 2: LOG RECEIVED QUOTE */}
       {showQuoteModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -1275,7 +1277,7 @@ Biscuit CRM`;
                   required
                   value={newQuote.vendorName}
                   onChange={(e) => setNewQuote({ ...newQuote, vendorName: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 >
                   <option value="">-- Choose Vendor --</option>
                   {vendors.map(v => (
@@ -1292,7 +1294,7 @@ Biscuit CRM`;
                     placeholder="e.g. Q-9481"
                     value={newQuote.quoteRef}
                     onChange={(e) => setNewQuote({ ...newQuote, quoteRef: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1303,7 +1305,7 @@ Biscuit CRM`;
                     placeholder="e.g. Wooden Pallets"
                     value={newQuote.item}
                     onChange={(e) => setNewQuote({ ...newQuote, item: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -1317,7 +1319,7 @@ Biscuit CRM`;
                     required
                     value={newQuote.quantity}
                     onChange={(e) => setNewQuote({ ...newQuote, quantity: parseInt(e.target.value) || 1 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1329,7 +1331,7 @@ Biscuit CRM`;
                     required
                     value={newQuote.unitPrice}
                     onChange={(e) => setNewQuote({ ...newQuote, unitPrice: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -1342,7 +1344,7 @@ Biscuit CRM`;
                     min="1"
                     value={newQuote.leadTimeDays}
                     onChange={(e) => setNewQuote({ ...newQuote, leadTimeDays: parseInt(e.target.value) || 1 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1351,7 +1353,7 @@ Biscuit CRM`;
                     type="date"
                     value={newQuote.validUntil}
                     onChange={(e) => setNewQuote({ ...newQuote, validUntil: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -1383,7 +1385,7 @@ Biscuit CRM`;
 
       {/* MODAL 3: REGISTER VENDOR */}
       {showVendorModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -1406,7 +1408,7 @@ Biscuit CRM`;
                   placeholder="e.g. Northern Pallets Ltd"
                   value={newVendor.name}
                   onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                 />
               </div>
 
@@ -1418,7 +1420,7 @@ Biscuit CRM`;
                     placeholder="e.g. David Brown"
                     value={newVendor.contact}
                     onChange={(e) => setNewVendor({ ...newVendor, contact: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1428,7 +1430,7 @@ Biscuit CRM`;
                     placeholder="orders@vendor.co.uk"
                     value={newVendor.email}
                     onChange={(e) => setNewVendor({ ...newVendor, email: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -1441,7 +1443,7 @@ Biscuit CRM`;
                     placeholder="GB 998 1029 44"
                     value={newVendor.vatNumber}
                     onChange={(e) => setNewVendor({ ...newVendor, vatNumber: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div>
@@ -1449,7 +1451,7 @@ Biscuit CRM`;
                   <select
                     value={newVendor.paymentTerms}
                     onChange={(e) => setNewVendor({ ...newVendor, paymentTerms: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
                   >
                     <option value="Pre-payment">Pre-payment</option>
                     <option value="Net 14">Net 14 Days</option>
@@ -1481,7 +1483,7 @@ Biscuit CRM`;
 
       {/* MODAL 4: PURCHASE ORDER EMAIL POPUP & AUDIT ARCHIVE */}
       {emailModalPO && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -1525,7 +1527,7 @@ Biscuit CRM`;
                   type="text"
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500 font-mono"
                 />
               </div>
 
@@ -1535,7 +1537,7 @@ Biscuit CRM`;
                   rows={9}
                   value={emailBody}
                   onChange={(e) => setEmailBody(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500 font-mono leading-relaxed"
                 />
               </div>
 
@@ -1568,7 +1570,7 @@ Biscuit CRM`;
                 <button
                   type="button"
                   onClick={handleTransmitAndArchivePO}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow transition"
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
                 >
                   <CheckCircle2 className="w-4 h-4"/> Transmit & Archive for Audit
                 </button>
@@ -1579,7 +1581,7 @@ Biscuit CRM`;
       )}
       {/* MODAL 5: GOODS INWARDS RECEIVING & STOCK INCREMENT */}
       {receivingPO && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
@@ -1648,7 +1650,7 @@ Biscuit CRM`;
                     required
                     value={receivedQty}
                     onChange={(e) => setReceivedQty(parseInt(e.target.value) || 0)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold focus:outline-hidden focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -1658,7 +1660,7 @@ Biscuit CRM`;
                 <select
                   value={stockLocation}
                   onChange={(e) => setStockLocation(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-emerald-500"
                 >
                   <option value="Bay 1 - Rack A">Bay 1 - Rack A (Fast Picking)</option>
                   <option value="Bay 2 - Rack B">Bay 2 - Rack B (Export Packaging)</option>
@@ -1682,7 +1684,7 @@ Biscuit CRM`;
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow transition"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
                 >
                   <CheckCircle2 className="w-4 h-4"/> Confirm Stock Ingest & Increment
                 </button>

@@ -212,7 +212,7 @@ export default function MultiEntityConsolidationDesk() {
                       £{el.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="p-3.5 text-center">
-                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">
                         <CheckCircle2 className="w-3 h-3" /> Eliminated
                       </span>
                     </td>
@@ -226,7 +226,7 @@ export default function MultiEntityConsolidationDesk() {
 
       {/* Modal: Register Entity */}
       {showEntityModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateEntity} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Register Group Legal Entity</h3>
             <div>
@@ -237,7 +237,7 @@ export default function MultiEntityConsolidationDesk() {
                 value={entityName}
                 onChange={(e) => setEntityName(e.target.value)}
                 placeholder="e.g. Biscuit Group Holdings Ltd"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -246,7 +246,7 @@ export default function MultiEntityConsolidationDesk() {
                 <select
                   value={entityCurrency}
                   onChange={(e) => setEntityCurrency(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 >
                   <option value="GBP">GBP (£)</option>
                   <option value="EUR">EUR (€)</option>
@@ -260,7 +260,7 @@ export default function MultiEntityConsolidationDesk() {
                   required
                   value={entityCountry}
                   onChange={(e) => setEntityCountry(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -270,7 +270,7 @@ export default function MultiEntityConsolidationDesk() {
                 id="isParentCheck"
                 checked={isParent}
                 onChange={(e) => setIsParent(e.target.checked)}
-                className="rounded border-slate-800 text-indigo-600 focus:ring-0"
+                className="rounded-sm border-slate-800 text-indigo-600 focus:ring-0"
               />
               <label htmlFor="isParentCheck" className="text-xs text-slate-300">Designate as Ultimate Parent / Consolidating Entity</label>
             </div>
@@ -295,7 +295,7 @@ export default function MultiEntityConsolidationDesk() {
 
       {/* Modal: Intercompany Elimination */}
       {showElimModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateElimination} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <h3 className="text-sm font-bold text-white">Post Intercompany Balance Elimination</h3>
             <div className="grid grid-cols-2 gap-3">
@@ -307,7 +307,7 @@ export default function MultiEntityConsolidationDesk() {
                   value={entityA}
                   onChange={(e) => setEntityA(e.target.value)}
                   placeholder="Entity ID / Name"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -318,7 +318,7 @@ export default function MultiEntityConsolidationDesk() {
                   value={entityB}
                   onChange={(e) => setEntityB(e.target.value)}
                   placeholder="Entity ID / Name"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -330,7 +330,7 @@ export default function MultiEntityConsolidationDesk() {
                 value={elimDesc}
                 onChange={(e) => setElimDesc(e.target.value)}
                 placeholder="e.g. Elimination of internal software licensing fee"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div>
@@ -342,7 +342,7 @@ export default function MultiEntityConsolidationDesk() {
                 value={elimAmount}
                 onChange={(e) => setElimAmount(e.target.value)}
                 placeholder="e.g. 15000.00"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               />
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">

@@ -3,6 +3,8 @@
  * Uses WebRTC DataChannels for browser-to-browser sync with no central CRM cloud.
  */
 
+import { randomRef } from './refs';
+
 export interface PeerMessage {
   type: 'SYNC_UPDATE' | 'CURSOR_PRESENCE' | 'BROADCAST_NOTIFICATION';
   payload: any;
@@ -17,7 +19,7 @@ export class P2PClientSync {
   public peerId: string;
 
   constructor() {
-    this.peerId = 'peer_' + Math.random().toString(36).substring(2, 9);
+    this.peerId = randomRef('peer');
   }
 
   public initAsHost(onOfferCreated: (offerSDP: string) => void) {

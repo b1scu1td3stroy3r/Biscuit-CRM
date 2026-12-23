@@ -72,7 +72,7 @@ async function seed() {
   await db.settings.put({ key: 'company_profile', name: 'Acme' } as any);
   await db.settings.put({ key: 'openBankingCredentials', clientId: 'x', clientSecret: 'hush' } as any);
   await (db as any).cloudBackupConfig.put({ id: 'c', provider: 's3', secretAccessKey: 'hush' });
-  store.set('biscuit_crm_procurement_pos', '[{"id":"PO-1"}]');
+  await db.localDocs.put({ key: 'biscuit_crm_procurement_pos', value: '[{"id":"PO-1"}]', updatedAt: 't' });
   store.set('biscuit_crm_mailchimp_key', 'secret-mailchimp');
   store.set('biscuit_crm_google_token', 'secret-token');
   return { empId, contactId };
@@ -84,7 +84,7 @@ describe('buildSnapshot', () => {
     const snap = await buildSnapshot();
     const text = JSON.stringify(snap);
     expect(snap.tables.contacts).toHaveLength(1);
-    expect(snap.local.biscuit_crm_procurement_pos).toBe('[{"id":"PO-1"}]');
+    expect(snap.tables.localDocs).toEqual([{ key: 'biscuit_crm_procurement_pos', value: '[{"id":"PO-1"}]', updatedAt: 't' }]);
     expect(snap.tables.cloudBackupConfig).toBeUndefined();
     expect(snap.tables.settings.map((s: any) => s.key)).toEqual(['company_profile']);
     expect(text).not.toContain('hush');
@@ -137,7 +137,7 @@ describe('restore', () => {
     expect(contact?.ownerId).toBe(empId);
     expect((await db.callLogs.toArray())[0].contactId).toBe(contactId);
     expect(await db.journalEntries.count()).toBe(1);
-    expect(store.get('biscuit_crm_procurement_pos')).toBe('[{"id":"PO-1"}]');
+    expect((await db.localDocs.get('biscuit_crm_procurement_pos'))?.value).toBe('[{"id":"PO-1"}]');
   });
 
   it('refuses a backup that does not match its recorded checksum', async () => {
@@ -250,5 +250,17 @@ describe('escapeDriveQuery', () => {
     expect(escapeDriveQuery("a'b")).toBe("a\\'b");
     expect(escapeDriveQuery('a\\b')).toBe('a\\\\b');
     expect(escapeDriveQuery("x\\' or name contains '")).toBe("x\\\\\\' or name contains \\'");
+  });
+});
+
+describe('older backups', () => {
+  it('restores the old localStorage section into IndexedDB', async () => {
+    const snapshot = parseSnapshot(JSON.stringify({
+      format: 'biscuit-backup', formatVersion: 1, createdAt: '2026-12-01T00:00:00.000Z',
+      tables: { contacts: [] }, local: { biscuit_crm_credit_notes: '[{"id":"CN-1"}]' },
+    }));
+    await restoreSnapshot(snapshot);
+    expect((await db.localDocs.get('biscuit_crm_credit_notes'))?.value).toBe('[{"id":"CN-1"}]');
+    expect(store.has('biscuit_crm_credit_notes')).toBe(false);
   });
 });

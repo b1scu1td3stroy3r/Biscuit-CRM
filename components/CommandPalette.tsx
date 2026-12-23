@@ -155,7 +155,7 @@ export default function CommandPalette({
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
       onClick={onClose}
     >
       <div 
@@ -172,10 +172,10 @@ export default function CommandPalette({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            className="w-full bg-transparent py-3.5 text-sm text-slate-100 focus:outline-none placeholder:text-slate-500"
+            className="w-full bg-transparent py-3.5 text-sm text-slate-100 focus:outline-hidden placeholder:text-slate-500"
             autoFocus
           />
-          <kbd className="hidden sm:inline-block text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded border border-slate-700">ESC</kbd>
+          <kbd className="hidden sm:inline-block text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-sm border border-slate-700">ESC</kbd>
         </div>
 
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
