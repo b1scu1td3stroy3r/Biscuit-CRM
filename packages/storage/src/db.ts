@@ -205,6 +205,7 @@ export interface BankStatementLine {
   matchedTo?: { kind: 'invoice' | 'payable' | 'posted'; id?: string; label: string };
   importedAt?: string;
 }
+import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
 export type CloudProvider = 'google' | 'microsoft' | 'local';
@@ -574,7 +575,7 @@ export class BiscuitDB extends Dexie {
   stockMovements!: Table<import('./stock').StockMovement, string>;
 
   constructor() {
-    super('biscuit_crm_db');
+    super(loadedDatabaseName());
     this.version(4).stores({
       contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId',
       projects: '++id, title, companyName, startDate, endDate',

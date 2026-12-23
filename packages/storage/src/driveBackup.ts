@@ -14,6 +14,7 @@
 //   - A backup read back from Drive is untrusted input and is validated before
 //     anything is restored from it.
 
+import { workspaceIsCurrent } from './workspace';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
@@ -412,11 +413,15 @@ export async function backupTo(
   opts: { keep?: number; snapshot?: BackupSnapshot } = {}
 ): Promise<VerifiedBackup> {
   const keep = Math.max(1, opts.keep ?? DEFAULT_BACKUPS_KEPT);
+  // Another tab may have signed someone else in: this page's data must not go to their cloud.
+  const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit in this browser. Reload the page.'); };
+  stillOurs();
   const snapshot = opts.snapshot ?? (await buildSnapshot());
   const body = JSON.stringify(snapshot);
   const sha256 = await sha256Hex(body);
   const fileName = `${BACKUP_FILE_PREFIX}${snapshot.createdAt.replace(/[:.]/g, '-')}.json`;
 
+  stillOurs();
   const created = await target.upload(fileName, body, sha256);
   const readBack = await target.download(created.id);
   if ((await sha256Hex(readBack)) !== sha256) {

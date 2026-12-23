@@ -43,6 +43,7 @@ import {
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
+import WorkspaceGate from '../components/WorkspaceGate';
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
@@ -257,7 +258,11 @@ const stageMatchesCol = (cStage: string, colId: string | number) => {
   return false;
 };
 
-export default function Dashboard() {
+export default function Page() {
+  return <WorkspaceGate><Dashboard /></WorkspaceGate>;
+}
+
+function Dashboard() {
   const [showIndustryWizard, setShowIndustryWizard] = useState(false);
   const [showCPQModal, setShowCPQModal] = useState(false);
   const [showOpenBankingModal, setShowOpenBankingModal] = useState(false);
@@ -575,7 +580,7 @@ export default function Dashboard() {
       const prev = loadIdentity();
       // Someone signed in with Microsoft who also connects Google Drive stays who they are.
       // Someone signed in another way (Microsoft, or no account) who connects Google Drive stays who they are.
-      const next = prev && prev.provider !== 'google' ? prev : googleIdentity(ws.userEmail, ws.userName);
+      const next = prev && prev.provider !== 'google' ? prev : googleIdentity(ws.userEmail, ws.userName, ws.accountId);
       // Keep a role the person already chose with this same account.
       if (!next.role && prev?.provider === 'google' && prev.email === next.email && prev.role) {
         next.role = prev.role;
@@ -638,9 +643,8 @@ export default function Dashboard() {
     await Promise.all([disconnectGoogle(), disconnectMicrosoft()]).catch(() => {});
     // Then everything else tied to the person: the HMRC connection and the Stripe key.
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    provisionedRef.current = false;
-    setToken(null);
-    setDepartment('Sales');
+    // Start again from nothing: no records left in this page's memory.
+    window.location.replace('/');
   };
 
   const handleDisconnectGoogle = () => {

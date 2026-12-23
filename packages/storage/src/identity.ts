@@ -19,6 +19,8 @@ export interface Identity {
   /** 'local': no cloud account; data stays on this device or in a chosen folder or server. */
   provider: 'google' | 'microsoft' | 'local';
   email: string;
+  /** Google's or Microsoft's permanent ID for the account. Emails can change or be faked; this can't. */
+  accountId?: string;
   name: string;
   jobTitle?: string;
   personal: boolean;
@@ -97,7 +99,7 @@ export function saveIdentity(identity: Identity | null) {
 
 /** Microsoft: who signed in and their job title, from Graph. */
 export async function fetchMicrosoftIdentity(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<Identity> {
-  const res = await fetchImpl('https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName,jobTitle', {
+  const res = await fetchImpl('https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName,jobTitle', {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) throw new Error(`Microsoft would not say who signed in (${res.status}).`);
@@ -106,7 +108,7 @@ export async function fetchMicrosoftIdentity(accessToken: string, fetchImpl: typ
   // Personal Microsoft accounts' tokens carry the consumer tenant; Graph's
   // userPrincipalName for them is their own address, which the domain list catches.
   const decided = decideRole({ email, jobTitle: me.jobTitle });
-  return { provider: 'microsoft', email, name: me.displayName || email.split('@')[0], jobTitle: me.jobTitle || undefined, ...decided };
+  return { provider: 'microsoft', email, ...(me.id ? { accountId: String(me.id) } : {}), name: me.displayName || email.split('@')[0], jobTitle: me.jobTitle || undefined, ...decided };
 }
 
 /** Google: who signed in. Job titles are not available (see the top of this file). */
@@ -115,7 +117,7 @@ export function localIdentity(name: string, role: DepartmentRole, soleTrader: bo
   return { provider: 'local', email: '', name: name.trim() || 'Me', personal: soleTrader, role: soleTrader ? 'MD' : role, roleSource: soleTrader ? 'personal' : 'chosen' };
 }
 
-export function googleIdentity(email: string, name: string): Identity {
+export function googleIdentity(email: string, name: string, accountId?: string): Identity {
   const decided = decideRole({ email });
-  return { provider: 'google', email: email.toLowerCase(), name: name || email.split('@')[0], ...decided };
+  return { provider: 'google', email: email.toLowerCase(), ...(accountId ? { accountId } : {}), name: name || email.split('@')[0], ...decided };
 }

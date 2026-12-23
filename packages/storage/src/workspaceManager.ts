@@ -5,6 +5,8 @@
 
 export interface UserWorkspaceConfig {
   userEmail: string;
+  /** Google's permanent ID for the account. */
+  accountId?: string;
   userName: string;
   domain: string;
   isPersonalAccount: boolean;
@@ -23,6 +25,7 @@ export async function resolveUserWorkspace(token: string): Promise<UserWorkspace
 
   const userInfo = await userRes.json();
   const userEmail: string = userInfo.email || '';
+  const accountId: string | undefined = userInfo.sub || undefined;
   const userName: string = userInfo.name || userEmail.split('@')[0];
   const domain = userEmail.split('@')[1] || '';
   const isPersonalAccount = domain === 'gmail.com' || domain === 'googlemail.com';
@@ -33,6 +36,7 @@ export async function resolveUserWorkspace(token: string): Promise<UserWorkspace
   if (cachedFolder) {
     return {
       userEmail,
+      accountId,
       userName,
       domain,
       isPersonalAccount,
@@ -80,6 +84,7 @@ export async function resolveUserWorkspace(token: string): Promise<UserWorkspace
 
   return {
     userEmail,
+    accountId,
     userName,
     domain,
     isPersonalAccount,

@@ -192,7 +192,7 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
                     {item.title}
                   </span>
                   <span className="text-[10px] text-slate-500 font-mono">
-                    {new Date(item.timestamp).toLocaleDateString()}
+                    {new Date(item.timestamp).toLocaleDateString('en-GB')}
                   </span>
                 </div>
 

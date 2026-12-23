@@ -8,6 +8,7 @@ import {
   BackupOffer,
   backupOffers,
   backupTo,
+  buildSnapshot,
   BackupProvider,
   BackupTarget,
   businessRecords,
@@ -25,6 +26,9 @@ import { connectMicrosoft, disconnectMicrosoft, ensureMicrosoftSession } from '.
 import { ensureGoogleSession } from '../packages/storage/src/googleSession';
 import { chooseFolder, folderAccessSupported, ownBackupTargets, savedFolder, usableFolder } from '../packages/storage/src/ownStorage';
 import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
+import { loadTeamSyncSettings, runTeamSyncNow } from '../packages/storage/src/sync/teamSync';
+import { saveIdentity } from '../packages/storage/src/identity';
+import { forgetWorkspace } from '../packages/storage/src/workspace';
 import { loadWebDavConfig, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
@@ -124,6 +128,42 @@ export default function AutoSnapshotEngine() {
     }
     const m = await ensureMicrosoftSession();
     return m ? oneDriveTarget(m.accessToken) : null;
+  };
+
+  /** Shared computer: back up, check the backup, then delete everything of yours from this browser. */
+  const handleRemoveMyData = async () => {
+    setDriveBusy('remove');
+    setDriveMessage(null);
+    try {
+      const sync = loadTeamSyncSettings();
+      if (sync?.enabled) {
+        const r = await runTeamSyncNow();
+        if (!r || Object.keys(r.report.errors).length || r.conflicts.length) throw new Error('Team sync has changes that haven’t been sent or settled yet. Sort those out first, so nothing is lost.');
+      }
+      const snapshot = await buildSnapshot();
+      let kept = '';
+      if (businessRecords(snapshot) > 0) {
+        const waiting = backupOffers()[0];
+        if (waiting) throw new Error(`${waiting.label} has a backup that isn't in this browser. Restore it, or press Back up now, first.`);
+        const target = (await getDriveSession().then((g) => g && googleDriveTarget(g.token, g.folderId)).catch(() => null))
+          || (await ensureMicrosoftSession().then((m) => m && oneDriveTarget(m.accessToken)).catch(() => null))
+          || (await ownBackupTargets(false))[0];
+        if (!target) throw new Error('Set up a backup first (Google Drive, OneDrive, a folder or your own server). Biscuit won’t delete the only copy of your data.');
+        const v = await backupTo(target, { snapshot });
+        kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.\n\n`;
+      }
+      if (!window.confirm(`${kept}Remove your Biscuit data from this browser and sign out?\n\nTo get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
+      await db.delete();
+      forgetWorkspace();
+      saveIdentity(null);
+      for (const k of ['biscuit_google_connected', MS_CONNECTED_FLAG]) localStorage.removeItem(k);
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      window.location.replace('/');
+    } catch (err: any) {
+      setDriveMessage(err?.message || 'Nothing was removed.');
+    } finally {
+      setDriveBusy(null);
+    }
   };
 
   const signInHint = (provider: BackupProvider) =>
@@ -246,7 +286,7 @@ export default function AutoSnapshotEngine() {
       link.click();
       URL.revokeObjectURL(url);
 
-      const now = new Date().toLocaleString();
+      const now = new Date().toLocaleString('en-GB');
       localStorage.setItem('biscuit_last_snapshot', now);
       setLastSnapshot(now);
       setShowPrompt(false);
@@ -331,7 +371,7 @@ export default function AutoSnapshotEngine() {
                         <div className="flex justify-between font-mono text-slate-300">
                           <span>Last verified {label} backup:</span>
                           <span className={last ? 'text-emerald-400' : 'text-amber-400'}>
-                            {last ? new Date(last.verifiedAt).toLocaleString() : 'Never'}
+                            {last ? new Date(last.verifiedAt).toLocaleString('en-GB') : 'Never'}
                           </span>
                         </div>
                         <div className="flex items-center justify-end gap-2">
@@ -392,7 +432,14 @@ export default function AutoSnapshotEngine() {
                   <p className="text-[11px] text-slate-500">
                     A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder. A chosen folder or your own server is backed up every ten minutes while Biscuit is open, into Biscuit/Backups, each with a checksum file beside it.
                   </p>
-                  {driveMessage && <p className="text-[11px] text-slate-300">{driveMessage}</p>}
+                  {driveMessage && <p className="text-[11px] text-slate-300" role="status">{driveMessage}</p>}
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-slate-400 max-w-sm"><strong className="text-slate-200">Shared computer?</strong> Signing out hides your records from other accounts, but they stay in this browser. This backs them up, checks the backup, then deletes them here.</p>
+                  <button type="button" onClick={handleRemoveMyData} disabled={driveBusy !== null} className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 disabled:opacity-50 text-[11px] font-bold">
+                    {driveBusy === 'remove' ? 'Backing up first…' : 'Remove my data from this computer'}
+                  </button>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
