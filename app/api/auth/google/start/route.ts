@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GOOGLE_MAIL_SCOPE } from '../../../../../lib/mailScope';
+import { scopeWith, wantedExtras } from '../../../../../lib/extraScopes';
 import { GOOGLE_AUTHORIZE, GOOGLE_OAUTH_COOKIE, GOOGLE_OAUTH_MAX_AGE, GOOGLE_SCOPE, googleOauthCookieOptions, googleRedirectUri, newPkce } from '../../../../../lib/googleAuth';
 
 export const runtime = 'nodejs';
@@ -11,15 +11,15 @@ export async function GET(req: NextRequest) {
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) {
     return NextResponse.redirect(new URL('/?google=not_configured', req.nextUrl.origin));
   }
-  // ?mail=1 adds permission to send email as the signed-in person (invoices, reminders, campaigns).
-  const mail = req.nextUrl.searchParams.get('mail') === '1';
+  // ?mail=1 adds sending email as the person; ?team=1 adds team sync (lib/extraScopes.ts).
+  const extras = wantedExtras('google', req.nextUrl.searchParams, n => req.cookies.get(n)?.value);
   const { state, verifier, challenge } = newPkce();
   const url = new URL(GOOGLE_AUTHORIZE);
   url.search = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
     redirect_uri: googleRedirectUri(req.nextUrl.origin),
-    scope: mail ? `${GOOGLE_SCOPE} ${GOOGLE_MAIL_SCOPE}` : GOOGLE_SCOPE,
+    scope: scopeWith(GOOGLE_SCOPE, 'google', extras),
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -30,6 +30,6 @@ export async function GET(req: NextRequest) {
   }).toString();
 
   const res = NextResponse.redirect(url.toString());
-  res.cookies.set(GOOGLE_OAUTH_COOKIE, JSON.stringify({ state, verifier, mail }), googleOauthCookieOptions(GOOGLE_OAUTH_MAX_AGE));
+  res.cookies.set(GOOGLE_OAUTH_COOKIE, JSON.stringify({ state, verifier, extras }), googleOauthCookieOptions(GOOGLE_OAUTH_MAX_AGE));
   return res;
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
-import { MAIL_COOKIES, MS_MAIL_SCOPE, mailCookieOptions, microsoftHasMail } from '../../../../../lib/mailScope';
+import { EXTRAS, Extra, extraCookie, extraCookieOptions, grantedExtras, scopeWith } from '../../../../../lib/extraScopes';
 import { MS_OAUTH_COOKIE, MS_SCOPE, MS_TOKEN, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/microsoftAuth';
 
 export const runtime = 'nodejs';
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   const code = params.get('code');
   const state = params.get('state');
-  let saved: { state?: string; verifier?: string; mail?: boolean } = {};
+  let saved: { state?: string; verifier?: string; mail?: boolean; extras?: string[] } = {};
   try {
     saved = JSON.parse(req.cookies.get(MS_OAUTH_COOKIE)?.value || '{}');
   } catch {
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       code,
       redirect_uri: redirectUri(req.nextUrl.origin),
       code_verifier: saved.verifier,
-      scope: saved.mail ? `${MS_SCOPE} ${MS_MAIL_SCOPE}` : MS_SCOPE,
+      scope: scopeWith(MS_SCOPE, 'microsoft', (saved.extras || (saved.mail ? ['mail'] : [])).filter((e): e is Extra => EXTRAS.includes(e as Extra))),
     }).toString(),
   }).catch(() => null);
 
@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
 
   const res = back('connected');
   res.cookies.set(RT_COOKIES.microsoft, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
-  if (microsoftHasMail(data.scope)) res.cookies.set(MAIL_COOKIES.microsoft, '1', mailCookieOptions(RT_MAX_AGE));
+  const granted = grantedExtras('microsoft', data.scope);
+  for (const e of EXTRAS) if (granted[e]) res.cookies.set(extraCookie(e, 'microsoft'), '1', extraCookieOptions(RT_MAX_AGE));
   return res;
 }
