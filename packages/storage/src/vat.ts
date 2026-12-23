@@ -3,13 +3,18 @@
 // UK VAT for the ledger: splitting gross amounts, posting journal entries, and
 // the 9-box return. One calculation, used by every screen that shows VAT.
 //
-// Basis: the ledger is filled from reconciled bank lines, so the return is on
-// a cash basis (money actually received and paid). It is not an invoice-basis
-// return. Money is handled in whole pence to avoid floating-point drift.
+// Two VAT accounting bases are supported, and each event posts to the ledger once:
+//   - Invoice basis (HMRC's standard): VAT is posted when a sales or supplier
+//     invoice is issued or received. The bank payment that follows only clears
+//     the customer's or supplier's balance, with no VAT.
+//   - Cash basis (the cash accounting scheme): VAT is posted when the bank line
+//     is reconciled, i.e. when money actually moves.
+// Money is handled in whole pence to avoid floating-point drift.
 
 import type { JournalEntry } from './db';
 
 export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'outside_scope';
+export type VatBasis = 'invoice' | 'cash';
 
 export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
   { code: 'standard', label: 'Standard 20%', rate: 20 },
@@ -22,7 +27,9 @@ export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
 export const rateFor = (code: VatCode): number => VAT_CODES.find((c) => c.code === code)?.rate ?? 0;
 
 export const ACCOUNTS = {
+  debtors: '1100 Trade Debtors',
   bank: '1200 Bank Current Account',
+  creditors: '2100 Trade Creditors',
   outputVat: '2200 VAT on Sales (Output)',
   inputVat: '2201 VAT on Purchases (Input)',
   sales: '4000 Sales Revenue',
@@ -48,6 +55,94 @@ export function splitGross(gross: number, code: VatCode): { gross: number; net: 
   const rate = rateFor(code);
   const vat = rate ? Math.round((g * rate) / (100 + rate)) : 0;
   return { gross: toPounds(g), net: toPounds(g - vat), vat: toPounds(vat) };
+}
+
+/** Add VAT to a net amount, rounded to the nearest penny. */
+export function splitNet(net: number, code: VatCode): { gross: number; net: number; vat: number } {
+  const n = toPence(net);
+  const vat = Math.round((n * rateFor(code)) / 100);
+  return { gross: toPounds(n + vat), net: toPounds(n), vat: toPounds(vat) };
+}
+
+interface DocPosting {
+  date: string;
+  reference: string;
+  memo: string;
+  net: number;
+  code: VatCode;
+  createdAt?: string;
+}
+
+function docEntries(d: DocPosting, lines: { dr: string; cr: string; amount: number }[]): JournalEntry[] {
+  const { gross } = splitNet(d.net, d.code);
+  const base = {
+    entryDate: d.date,
+    reference: d.reference,
+    memo: d.memo,
+    reconciled: false,
+    createdAt: d.createdAt ?? new Date().toISOString(),
+    vatCode: d.code,
+    vatRate: rateFor(d.code),
+    grossAmount: gross,
+  };
+  return lines.filter((l) => l.amount > 0).map((l) => ({ ...base, debitAccount: l.dr, creditAccount: l.cr, amount: l.amount }));
+}
+
+/** Invoice basis: a sales invoice issued. The customer owes the gross; sales and output VAT are recognised now. */
+export function postingsForSalesInvoice(d: DocPosting): JournalEntry[] {
+  const { net, vat } = splitNet(d.net, d.code);
+  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
+  return docEntries(d, [
+    { dr: ACCOUNTS.debtors, cr: income, amount: net },
+    { dr: ACCOUNTS.debtors, cr: ACCOUNTS.outputVat, amount: vat },
+  ]);
+}
+
+/** Invoice basis: a sales credit note. Reverses part of a sale, including its VAT. */
+export function postingsForCreditNote(d: DocPosting): JournalEntry[] {
+  const { net, vat } = splitNet(d.net, d.code);
+  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
+  return docEntries(d, [
+    { dr: income, cr: ACCOUNTS.debtors, amount: net },
+    { dr: ACCOUNTS.outputVat, cr: ACCOUNTS.debtors, amount: vat },
+  ]);
+}
+
+/** Invoice basis: a supplier invoice received. We owe the gross; the cost and input VAT are recognised now. */
+export function postingsForPurchaseInvoice(d: DocPosting): JournalEntry[] {
+  const { net, vat } = splitNet(d.net, d.code);
+  const cost = d.code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases;
+  return docEntries(d, [
+    { dr: cost, cr: ACCOUNTS.creditors, amount: net },
+    { dr: ACCOUNTS.inputVat, cr: ACCOUNTS.creditors, amount: vat },
+  ]);
+}
+
+/**
+ * Invoice basis: a bank line that pays an invoice already in the ledger. Only
+ * clears the balance; the VAT was counted when the invoice was posted.
+ */
+export function postingsForSettlement(
+  tx: { date: string; description: string; amount: number; type: 'DEBIT' | 'CREDIT' },
+  reference: string,
+  createdAt: string = new Date().toISOString()
+): JournalEntry[] {
+  const amount = toPounds(toPence(Math.abs(tx.amount)));
+  const base = { entryDate: tx.date, reference, memo: tx.description, reconciled: true, createdAt, amount };
+  return [
+    tx.type === 'CREDIT'
+      ? { ...base, debitAccount: ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors }
+      : { ...base, debitAccount: ACCOUNTS.creditors, creditAccount: ACCOUNTS.bank },
+  ];
+}
+
+/**
+ * The basis to use when none has been chosen: invoice basis (HMRC's default)
+ * for a new ledger, cash basis if the ledger already holds cash-basis entries.
+ */
+export function defaultVatBasis(entries: Partial<JournalEntry>[]): VatBasis {
+  const cashBasis = entries.some((e) => e.reconciled && e.vatCode && accountCode(e.debitAccount) === '1200' && accountCode(e.creditAccount).startsWith('4'));
+  return cashBasis ? 'cash' : 'invoice';
 }
 
 /**
@@ -115,11 +210,20 @@ export function computeVatReturn(entries: Partial<JournalEntry>[], period: { fro
     const isPurchase = /^[5-8]/.test(dr);
     if ((isSale || isPurchase) && !e.vatCode) unclassified++;
 
+    // Credits and debits net off, so credit notes and refunds reduce the boxes.
+    const isSaleReversal = dr.startsWith('4');
+    const isPurchaseReversal = /^[5-8]/.test(cr);
+    const inScope = e.vatCode !== 'outside_scope';
     let counted = false;
     if (cr === '2200') { box1 += amount; counted = true; }
+    if (dr === '2200') { box1 -= amount; counted = true; }
     if (dr === '2201') { box4 += amount; counted = true; }
-    if (isSale && e.vatCode !== 'outside_scope') { box6 += amount; counted = true; }
-    if (isPurchase && e.vatCode !== 'outside_scope') { box7 += amount; counted = true; }
+    if (cr === '2201') { box4 -= amount; counted = true; }
+    if (isSale && inScope) { box6 += amount; counted = true; }
+    if (isSaleReversal && inScope) { box6 -= amount; counted = true; }
+    if (isPurchase && inScope) { box7 += amount; counted = true; }
+    if (isPurchaseReversal && inScope) { box7 -= amount; counted = true; }
+    if ((isSaleReversal || isPurchaseReversal) && !e.vatCode) unclassified++;
     if (counted) used++;
   }
   const box3 = box1;
