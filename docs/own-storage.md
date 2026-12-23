@@ -92,3 +92,22 @@ What signing can't do: someone who can delete files in the shared folder can sti
 ## How it fits
 
 Both options implement the same storage contract as Google Drive and SharePoint (`packages/storage/src/sync/folderStore.ts`, `webdavStore.ts`), pass the same live check, and use the same verified backup routine. Signing: `sync/signing.ts` and `sync/signedFileStore.ts`. Tests: `tests/ownStorage.test.ts`, including forged, unsigned, edited and blocking files, and a replaced key.
+
+## What it has been tested against
+
+Beyond the in-memory tests in `tests/ownStorage.test.ts`, the WebDAV and folder options were run against real software (23 December 2026):
+
+| Set-up | What was checked | Result |
+| --- | --- | --- |
+| Apache 2.4 `mod_dav` (the WebDAV engine used by Synology's WebDAV Server package), basic auth | Refuses requests without a password; refuses a second upload to the same name (`If-None-Match: *` → 412); live check; backup, verify and restore of 502 records; two devices syncing; a forged change file ignored and moved to `rejected/` | All passed |
+| WsgiDAV 4 | Same as above | All passed |
+| Apache on HTTPS serving `/dav` and proxying Biscuit on the same address (the reverse-proxy set-up above), driven in real Chrome | No-account sign-in, saving the server, live check in the browser, creating a space, **Back up now**, then restoring that backup into a fresh browser profile | All passed, no CSP or console errors |
+| Real Chrome, folder option (Chrome's private file system standing in for the folder picker; same File System Access API) | Live check, creating a space, a signed change file and key file written to disk with no private key in it, **Devices writing here**, **Back up now**, and the same signing key still present after Chrome was restarted | All passed |
+
+This was server software, not NAS hardware. To repeat it on your own NAS, enable its WebDAV service, create a share and an app-specific user, then run:
+
+```
+REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=app-password npx vitest run tests/realServer.test.ts
+```
+
+Use HTTPS: the app password travels with every request.

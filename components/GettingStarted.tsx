@@ -81,7 +81,7 @@ export default function GettingStarted({ onOpen }: Props) {
     {
       id: 'backup',
       title: 'Turn on backups',
-      text: 'Your data lives in this browser. A backup in your own Google Drive or OneDrive means you can always get it back.',
+      text: 'Your data lives in this browser. A backup in your own Google Drive, OneDrive, folder or server means you can always get it back.',
       done: backedUp,
       action: <button onClick={() => window.dispatchEvent(new Event('biscuit:open-backups'))} className="text-amber-300 underline">Back up now</button>,
     },

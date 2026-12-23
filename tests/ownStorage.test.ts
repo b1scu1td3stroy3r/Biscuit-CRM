@@ -239,6 +239,8 @@ describe('own server (WebDAV)', () => {
     expect(() => checkWebDavUrl('https://cloud.example.co.uk/dav', '')).toThrow(/run yourself/);
     expect(() => checkWebDavUrl('http://cloud.example.co.uk/dav', 'https://cloud.example.co.uk')).toThrow(/https/);
     expect(checkWebDavUrl('https://cloud.example.co.uk/dav', 'https://cloud.example.co.uk')).toBe('https://cloud.example.co.uk/dav/');
+    // The recommended set-up: the server proxied under Biscuit's own address, with no settings.
+    expect(checkWebDavUrl('https://biscuit.example.co.uk/dav/', '', 'https://biscuit.example.co.uk')).toBe('https://biscuit.example.co.uk/dav/');
   });
   it('reads PROPFIND replies from Nextcloud, Apache and Synology styles', () => {
     const nextcloud = `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/Sales%20Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>`;
