@@ -41,6 +41,7 @@ import {
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
+import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -447,15 +448,7 @@ export default function Dashboard() {
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const tokenClientRef = useRef<any>(null);
 
-  const SCOPES = [
-    'https://www.googleapis.com/auth/userinfo.email',
-    'https://www.googleapis.com/auth/userinfo.profile',
-    'https://www.googleapis.com/auth/drive.file',
-    'https://www.googleapis.com/auth/spreadsheets',
-    'https://www.googleapis.com/auth/calendar.events',
-  ].join(' ');
 
   const loadData = async () => {
     const rawContacts = await db.contacts.toArray();
@@ -522,99 +515,56 @@ export default function Dashboard() {
     }
   };
 
-  const authenticateToken = useCallback((interactive = true): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      if (token) return resolve(token);
+  // Workspace set-up runs once per page, the first time a Google token is available.
+  const provisionedRef = useRef(false);
+  const onGoogleConnected = useCallback(async (accessToken: string) => {
+    if (provisionedRef.current) return;
+    provisionedRef.current = true;
+    try {
+      const ws = await resolveUserWorkspace(accessToken);
+      setWorkspaceConfig(ws);
+      setFolderId(ws.driveFolderId);
+      setSenderName(ws.userName);
 
-      const cachedToken = localStorage.getItem('biscuit_crm_google_token');
-      const tokenExpiresAt = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
+      localStorage.setItem('biscuit_crm_drive_folder_id', ws.driveFolderId);
+      localStorage.setItem('biscuit_crm_user_email', ws.userEmail);
+      localStorage.setItem('biscuit_crm_user_domain', ws.domain);
+      localStorage.setItem('biscuit_crm_is_personal', String(ws.isPersonalAccount));
+      localStorage.setItem('biscuit_crm_sender_name', ws.userName);
 
-      if (cachedToken && Date.now() < tokenExpiresAt - 60000) {
-        setToken(cachedToken);
-        return resolve(cachedToken);
+      const roster = await db.employees.toArray();
+      if (ws.isPersonalAccount || roster.length <= 1) {
+        setDepartment('MD');
+        localStorage.setItem('biscuit_crm_user_department', 'MD');
       }
+    } catch (wsErr) {
+      console.warn('Workspace provisioning fallback:', wsErr);
+    }
+  }, []);
 
-      if (!window.google) return reject(new Error('Google library not loaded'));
-
-      if (!tokenClientRef.current) {
-        tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: SCOPES,
-          callback: async (response: any) => {
-            if (response.error) {
-              return reject(response);
-            }
-
-            const accessToken = response.access_token;
-            const expiresIn = Number(response.expires_in || 3600);
-            const expTime = Date.now() + expiresIn * 1000;
-
-            localStorage.setItem('biscuit_crm_google_token', accessToken);
-            localStorage.setItem('biscuit_crm_google_token_exp', String(expTime));
-            setToken(accessToken);
-
-            try {
-              const ws = await resolveUserWorkspace(accessToken);
-              setWorkspaceConfig(ws);
-              setFolderId(ws.driveFolderId);
-              setSenderName(ws.userName);
-
-              localStorage.setItem('biscuit_crm_drive_folder_id', ws.driveFolderId);
-              localStorage.setItem('biscuit_crm_user_email', ws.userEmail);
-              localStorage.setItem('biscuit_crm_user_domain', ws.domain);
-              localStorage.setItem('biscuit_crm_is_personal', String(ws.isPersonalAccount));
-              localStorage.setItem('biscuit_crm_sender_name', ws.userName);
-
-              const roster = await db.employees.toArray();
-              if (ws.isPersonalAccount || roster.length <= 1) {
-                setDepartment('MD');
-                localStorage.setItem('biscuit_crm_user_department', 'MD');
-              }
-            } catch (wsErr) {
-              console.warn('Workspace provisioning fallback:', wsErr);
-            }
-
-            resolve(accessToken);
-          },
-        });
-      }
-
-      const storedEmail = localStorage.getItem('biscuit_crm_user_email');
-      if (!interactive) {
-        tokenClientRef.current.requestAccessToken({ prompt: '', hint: storedEmail || undefined });
-      } else {
-        tokenClientRef.current.requestAccessToken();
-      }
-    });
-  }, [clientId, token, SCOPES]);
+  // Google access token from the server (the refresh token stays in an HttpOnly
+  // cookie). Interactive calls send the browser to Google sign-in if needed.
+  const authenticateToken = useCallback(async (interactive = true): Promise<string> => {
+    const s = await ensureGoogleSession();
+    if (s) {
+      if (s.accessToken !== token) setToken(s.accessToken);
+      await onGoogleConnected(s.accessToken);
+      return s.accessToken;
+    }
+    if (interactive) connectGoogle();
+    throw new Error('Google is not connected.');
+  }, [token, onGoogleConnected]);
 
   useEffect(() => {
-    const attemptSilentLogin = async () => {
-      const cachedToken = localStorage.getItem('biscuit_crm_google_token');
-      const tokenExpiresAt = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
-
-      if (cachedToken && Date.now() < tokenExpiresAt - 60000) {
-        setToken(cachedToken);
-      } else if (localStorage.getItem('biscuit_crm_drive_folder_id')) {
-        const checkGapi = setInterval(() => {
-          if (window.google?.accounts?.oauth2) {
-            clearInterval(checkGapi);
-            authenticateToken(false).catch(() => {});
-          }
-        }, 500);
-        setTimeout(() => clearInterval(checkGapi), 5000);
-      }
-    };
-
-    attemptSilentLogin();
+    purgeLegacyGoogleTokens();
+    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
+      authenticateToken(false).catch(() => {});
+    }
   }, [authenticateToken]);
 
   const handleDisconnectGoogle = () => {
-    localStorage.removeItem('biscuit_crm_google_token');
-    localStorage.removeItem('biscuit_crm_google_token_exp');
-    localStorage.removeItem('biscuit_crm_google_refresh_token');
-    // Also clear the server-side HttpOnly refresh cookies (JS can't touch them).
-    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    disconnectGoogle();
+    provisionedRef.current = false;
     setToken(null);
   };
 
@@ -657,6 +607,20 @@ export default function Dashboard() {
   // Result of Microsoft sign-in, passed back by /api/auth/microsoft/callback.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const googleResult = params.get('google');
+    if (googleResult) {
+      const googleMessages: Record<string, string> = {
+        cancelled: 'Google sign-in was cancelled.',
+        invalid_state: 'Google sign-in could not be verified. Please try again.',
+        not_configured: 'Google sign-in is not set up on this server yet.',
+        error: 'Google sign-in failed. Please try again.',
+      };
+      if (googleResult === 'connected') localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
+      params.delete('google');
+      const q = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
+      if (googleResult !== 'connected') setTimeout(() => alert(googleMessages[googleResult] || googleMessages.error), 0);
+    }
     const result = params.get('microsoft');
     if (!result) return;
     const messages: Record<string, string> = {

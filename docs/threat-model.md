@@ -24,8 +24,8 @@ How Biscuit could be attacked, what protects it today, and what is still open. U
 | Threat | Protection today | Gap |
 | :--- | :--- | :--- |
 | Stolen refresh token | Kept in HttpOnly, Secure, SameSite cookies scoped to `/api/auth`; never sent to page script | None known |
-| Microsoft sign-in hijack (code injection, CSRF on the callback) | State and PKCE (S256) generated server-side, state compared in constant time, short-lived cookie | None known |
-| Stolen access token through XSS | Microsoft token kept in memory only | Google token is in localStorage; no Content Security Policy yet |
+| Sign-in hijack (code injection, CSRF on the callback) | Google and Microsoft both use state and PKCE (S256) generated server-side, state compared in constant time, short-lived cookie | None known |
+| Stolen access token through XSS | Google and Microsoft access tokens kept in memory only | No Content Security Policy yet |
 | Tampered or malicious backup file | SHA-256 checked against the value recorded at upload; strict validation of tables, keys and shapes; prototype keys rejected | None known |
 | A backup that silently failed | A backup counts only after it is read back and its hash matches | None known |
 | Secrets leaking into backups | Allowlist of backed-up keys; tokens, API keys and credential settings excluded; tested | None known |

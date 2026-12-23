@@ -16,18 +16,16 @@ import {
   VerifiedBackup,
 } from '../packages/storage/src/driveBackup';
 import { connectMicrosoft, disconnectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
+import { ensureGoogleSession } from '../packages/storage/src/googleSession';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
 
-/** The signed-in Google session, if it is still valid. */
-function getDriveSession(): { token: string; folderId: string } | null {
-  const token = localStorage.getItem('biscuit_crm_google_token');
-  const exp = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
+/** The signed-in Google session and workspace folder, refreshed through the server if needed. */
+async function getDriveSession(): Promise<{ token: string; folderId: string } | null> {
+  const session = await ensureGoogleSession();
   const folderId = localStorage.getItem('biscuit_crm_drive_folder_id');
-  if (!token || !folderId || Date.now() > exp - 60000) return null;
-  return { token, folderId };
+  return session && folderId ? { token: session.accessToken, folderId } : null;
 }
-
 export default function AutoSnapshotEngine() {
   const [isPersisted, setIsPersisted] = useState<boolean | null>(null);
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
@@ -72,7 +70,7 @@ export default function AutoSnapshotEngine() {
 
   const getTarget = async (provider: BackupProvider): Promise<BackupTarget | null> => {
     if (provider === 'google') {
-      const g = getDriveSession();
+      const g = await getDriveSession();
       return g ? googleDriveTarget(g.token, g.folderId) : null;
     }
     const m = await ensureMicrosoftSession();

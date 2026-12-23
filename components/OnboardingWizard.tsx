@@ -25,6 +25,7 @@ import {
   VaultDiscoveryResult 
 } from "../packages/storage/src/vaultEngine";
 import { getMicrosoftAccessToken } from "../packages/storage/src/microsoftSync";
+import { getGoogleAccessToken } from "../packages/storage/src/googleSession";
 
 interface OnboardingWizardProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export default function OnboardingWizard({ isOpen, onClose, onComplete }: Onboar
     try {
       const token =
         selectedProvider === 'google'
-          ? localStorage.getItem('biscuit_crm_google_token') || ''
+          ? await getGoogleAccessToken()
           : await getMicrosoftAccessToken();
 
       // Track A: staff directory. Needs admin permissions Biscuit does not request

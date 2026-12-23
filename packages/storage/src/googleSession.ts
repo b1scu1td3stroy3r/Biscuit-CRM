@@ -1,0 +1,73 @@
+// packages/storage/src/googleSession.ts
+//
+// The browser side of Google sign-in. The access token lives in memory only;
+// the refresh token stays in an HttpOnly cookie that only /api/auth can read,
+// so after a reload the page asks the server for a fresh access token.
+
+export interface GoogleSession {
+  accessToken: string;
+  expiresAt: number;
+}
+
+export const GOOGLE_CONNECTED_FLAG = 'biscuit_google_connected';
+const LEGACY_KEYS = ['biscuit_crm_google_token', 'biscuit_crm_google_token_exp', 'biscuit_crm_google_refresh_token'];
+
+let session: GoogleSession | null = null;
+let pending: Promise<GoogleSession | null> | null = null;
+
+/** Remove tokens that older versions kept in localStorage. */
+export function purgeLegacyGoogleTokens() {
+  try {
+    for (const k of LEGACY_KEYS) globalThis.localStorage?.removeItem(k);
+  } catch {}
+}
+
+export function getGoogleSession(): GoogleSession | null {
+  return session && Date.now() < session.expiresAt - 60_000 ? session : null;
+}
+
+/** A valid session, refreshed through the server when needed, or null if Google is not connected. */
+export async function ensureGoogleSession(): Promise<GoogleSession | null> {
+  purgeLegacyGoogleTokens();
+  const current = getGoogleSession();
+  if (current) return current;
+  if (pending) return pending;
+  pending = (async () => {
+    try {
+      const res = await fetch('/api/auth/google/refresh', { method: 'POST', credentials: 'same-origin' });
+      if (!res.ok) {
+        session = null;
+        if (res.status === 401) globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
+        return null;
+      }
+      const { access_token, expires_in } = await res.json();
+      if (!access_token) return null;
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000 };
+      globalThis.localStorage?.setItem(GOOGLE_CONNECTED_FLAG, '1');
+      return session;
+    } catch {
+      return null;
+    } finally {
+      pending = null;
+    }
+  })();
+  return pending;
+}
+
+export async function getGoogleAccessToken(): Promise<string> {
+  const s = await ensureGoogleSession();
+  if (!s) throw new Error('Google is not connected. Sign in with Google first.');
+  return s.accessToken;
+}
+
+/** Sends the browser to Google sign-in (PKCE and state are handled by the server). */
+export function connectGoogle() {
+  window.location.href = '/api/auth/google/start';
+}
+
+export async function disconnectGoogle() {
+  session = null;
+  purgeLegacyGoogleTokens();
+  globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
+  await fetch('/api/auth/logout?provider=google', { method: 'POST' }).catch(() => {});
+}
