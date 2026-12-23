@@ -1,0 +1,140 @@
+// packages/storage/src/bankMatchStore.ts
+// Keeps imported bank lines and applies matches: invoice payments, supplier
+// payments, or a plain posting with a VAT code when nothing matches.
+
+import { db, BankStatementLine, JournalEntry } from './db';
+import { BankLine, MatchCandidate, Payable, planMatches } from './bankMatch';
+import { mirrorToContact, payInvoice } from './invoiceStore';
+import { findRecordedBankEntries, mentions } from './ledger';
+import { ACCOUNTS, postingsForBankLine, postingsForPurchaseInvoice, postingsForSettlement, splitNet, VatBasis, VatCode } from './vat';
+
+export interface SupplierBill {
+  reference?: string;
+  counterparty?: string;
+  netAmount?: number;
+  vatAmount?: number;
+  grossAmount?: number;
+}
+
+const now = () => new Date().toISOString();
+
+export async function importBankLines(lines: BankLine[]): Promise<{ added: number; skipped: number }> {
+  return db.transaction('rw', db.bankLines, async () => {
+    let added = 0, skipped = 0;
+    for (const l of lines) {
+      if (await db.bankLines.where('fingerprint').equals(l.fingerprint).count()) { skipped++; continue; }
+      await db.bankLines.add({ date: l.date, description: l.description, amount: l.amount, type: l.type, status: 'PENDING', fingerprint: l.fingerprint, importedAt: now() });
+      added++;
+    }
+    return { added, skipped };
+  });
+}
+
+export async function loadPayables(): Promise<Payable[]> {
+  const rows: any[] = await db.table('financialTransactions').toArray();
+  return rows.filter(r => r.type === 'outgoing' && r.status === 'Pending').map(r => ({ id: r.id, reference: r.reference || '', counterparty: r.counterparty || '', grossAmount: Number(r.grossAmount) || 0, status: r.status }));
+}
+
+async function markLine(id: number, matchedTo: BankStatementLine['matchedTo']) {
+  await db.bankLines.update(id, { status: 'RECONCILED', matchedTo });
+}
+
+async function pendingLine(id: number): Promise<BankStatementLine> {
+  const line = await db.bankLines.get(id);
+  if (!line || line.status !== 'PENDING') throw new Error('This bank line is already dealt with.');
+  return line;
+}
+
+/** Entries for paying a supplier bill, whether from the Payables tab or a bank line. */
+export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean): Promise<JournalEntry[]> {
+  const ref = String(tx.reference || 'PAYMENT').split(/[\s[]/)[0];
+  const net = Number(tx.netAmount) || Number(tx.grossAmount) || 0;
+  const vat = Number(tx.vatAmount) || 0;
+  const entries: JournalEntry[] = [];
+  if (basis === 'cash') {
+    // The cost and its VAT count when the money goes out, unless they were
+    // already counted when the bill arrived (the VAT scheme has changed since).
+    const memo = `Supplier invoice from ${tx.counterparty}`;
+    const counted = (await db.journalEntries.where('reference').equals(ref).toArray()).some((e) => e.creditAccount === ACCOUNTS.creditors && e.memo?.startsWith(memo));
+    const code: VatCode = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+    if (!counted) entries.push(...postingsForPurchaseInvoice({ date, reference: ref, memo: `Paid ${tx.counterparty}`, net, vat, code }));
+  }
+  entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
+  return entries;
+}
+
+/** Pays a waiting supplier bill from the Payables tab: the bill and the ledger change together, once. */
+export async function settleSupplierBill(id: string, date: string, basis: VatBasis, changes: Record<string, unknown> = {}) {
+  const bills = db.table('financialTransactions');
+  await db.transaction('rw', bills, db.journalEntries, async () => {
+    const tx: any = await bills.get(id);
+    if (!tx || tx.status !== 'Pending') throw new Error('That bill is already paid.');
+    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, date, basis, false));
+    await bills.put({ ...tx, ...changes, status: 'Settled', settledAt: date, updatedAt: now() });
+  });
+}
+
+export async function applyMatch(lineId: number, m: MatchCandidate, basis: VatBasis) {
+  if (m.kind === 'invoice') {
+    const after = await db.transaction('rw', db.bankLines, db.invoices, db.journalEntries, async () => {
+      const line = await pendingLine(lineId);
+      const inv = await payInvoice(m.id, { date: line.date, amount: m.amount, amountGBP: line.amount, method: 'Bank transfer', reference: line.description.slice(0, 80) }, { reconciled: true });
+      await markLine(lineId, { kind: 'invoice', id: inv.id, label: `${inv.number} · ${inv.customerName}${inv.status === 'paid' ? '' : ' (part payment)'}` });
+      return inv;
+    });
+    await mirrorToContact(after);
+    return;
+  }
+  const bills = db.table('financialTransactions');
+  await db.transaction('rw', db.bankLines, bills, db.journalEntries, async () => {
+    const line = await pendingLine(lineId);
+    const tx: any = await bills.get(m.id);
+    if (!tx || tx.status !== 'Pending') throw new Error('That supplier payment is no longer waiting.');
+    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, line.date, basis, true));
+    await bills.put({ ...tx, status: 'Settled', paymentMethod: 'Bank transfer', settledAt: line.date, updatedAt: now() });
+    await markLine(lineId, { kind: 'payable', id: tx.id, label: `${tx.reference} · ${tx.counterparty}` });
+  });
+}
+
+/** The payment is already in the ledger (say, recorded on the Invoices tab): tick it off rather than post it twice. */
+export async function tickOffRecorded(lineId: number) {
+  await db.transaction('rw', db.bankLines, db.journalEntries, async () => {
+    const recorded = findRecordedBankEntries(await pendingLine(lineId), await db.journalEntries.toArray());
+    if (!recorded) throw new Error('That payment has already been ticked off against another bank line.');
+    for (const e of recorded) await db.journalEntries.update(e.id!, { reconciled: true });
+    await markLine(lineId, { kind: 'posted', label: `Already recorded: ${recorded[0].memo || recorded[0].reference}` });
+  });
+}
+
+/** No document to match: post it straight to income or costs with a VAT code. */
+export async function postUnmatched(lineId: number, code: VatCode, memo?: string) {
+  await db.transaction('rw', db.bankLines, db.journalEntries, async () => {
+    const line = await pendingLine(lineId);
+    await db.journalEntries.bulkAdd(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${lineId}`));
+    await markLine(lineId, { kind: 'posted', label: memo ? `Posted: ${memo}` : 'Posted without a document' });
+  });
+}
+
+export async function ignoreLine(lineId: number) {
+  await pendingLine(lineId);
+  await db.bankLines.update(lineId, { status: 'IGNORED', matchedTo: { kind: 'posted', label: 'Ignored (e.g. a transfer between your own accounts)' } });
+}
+
+/** Applies every confident match. Returns what it did. */
+export async function autoMatch(basis: VatBasis): Promise<{ matched: number; suggested: number }> {
+  const pending = (await db.bankLines.where('status').equals('PENDING').toArray()).filter(l => l.id != null) as any[];
+  const lines: any[] = [];
+  let matched = 0, recordedOnly = 0;
+  for (const l of pending) {
+    // Money already in the ledger never settles anything else. Tick it off if the line quotes its reference; otherwise ask.
+    const recorded = findRecordedBankEntries(l, await db.journalEntries.toArray());
+    if (!recorded) lines.push(l);
+    else if (mentions(l.description, recorded[0].reference)) { await tickOffRecorded(l.id); matched++; }
+    else recordedOnly++;
+  }
+  const plan = planMatches(lines.map(l => ({ ...l, fingerprint: l.fingerprint || '' })), await db.invoices.toArray(), await loadPayables());
+  for (const a of plan.auto) {
+    try { await applyMatch(a.lineId, a.match, basis); matched++; } catch {}
+  }
+  return { matched, suggested: plan.suggestions.size + recordedOnly };
+}

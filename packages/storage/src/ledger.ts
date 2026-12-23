@@ -5,7 +5,6 @@
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { ACCOUNTS, accountCode } from './vat';
-import { Invoice, invoiceTotals, isOpen } from './invoicing';
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 
@@ -92,7 +91,7 @@ export function findRecordedBankEntries(line: BankLine, entries: JournalEntry[])
 const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Whether a bank description quotes a reference, e.g. "BGC INV 0012" for INV-0012, but not INV-00123. */
-function mentions(description: string, reference: string): boolean {
+export function mentions(description: string, reference: string): boolean {
   const ref = squash(reference);
   if (ref.length < 4) return false;
   const text = squash(description);
@@ -100,14 +99,4 @@ function mentions(description: string, reference: string): boolean {
     if (!/\d/.test(text[i + ref.length] ?? '')) return true;
   }
   return false;
-}
-
-/** The open GBP invoice a receipt pays: the one it quotes, or the only one owing exactly that much. */
-export function findInvoiceForReceipt(line: BankLine, invoices: Invoice[]): Invoice | null {
-  if (line.type !== 'CREDIT') return null;
-  const open = invoices.filter((i) => isOpen(i) && i.currency === 'GBP');
-  const quoted = open.filter((i) => mentions(line.description, i.number) && pence(line.amount) <= pence(invoiceTotals(i).balance));
-  if (quoted.length === 1) return quoted[0];
-  const exact = open.filter((i) => pence(invoiceTotals(i).balance) === pence(line.amount));
-  return exact.length === 1 ? exact[0] : null;
 }

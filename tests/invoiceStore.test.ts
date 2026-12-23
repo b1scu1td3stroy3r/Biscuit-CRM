@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { toIsoDate } from '../packages/storage/src/dates';
-import { parseBankCSV } from '../packages/storage/src/bankParser';
+import { parseBankCsv } from '../packages/storage/src/bankMatch';
 import {
   CREDIT_METHOD, duplicateNumbers, FX_ACCOUNT, Invoice, invoiceTotals, isAlreadyInvoiced, isOpen, issue, newDraft, nextInvoiceNumber,
   postingsForIssue, postingsForPayment, recordPayment, DEFAULT_REMINDERS,
 } from '../packages/storage/src/invoicing';
 import { claimReminder, creditInvoices, invoiceForContact, invoiceSeries, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
-import { findInvoiceForReceipt, findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
+import { findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { ACCOUNTS, computeVatReturn, postingsForBankLine, postingsForPurchaseInvoice } from '../packages/storage/src/vat';
 
@@ -219,7 +219,7 @@ describe('bank lines', () => {
     ['31/02/2026', ''], ['12/23/2026', ''], ['tomorrow', ''], ['', ''],
   ])('reads the date %s', (given, iso) => expect(toIsoDate(given)).toBe(iso));
   it('with UK dates are counted in the VAT period, including ones already saved', () => {
-    expect(parseBankCSV('Date,Description,Amount\n23/12/2026,ACME,120.00')[0].date).toBe('2026-12-23');
+    expect(parseBankCsv('Date,Description,Amount\n23/12/2026,ACME,120.00')[0].date).toBe('2026-12-23');
     const saved = postingsForBankLine({ date: '23/12/2026', description: 'x', amount: 120, type: 'CREDIT' }, 'standard', 'R');
     expect(computeVatReturn(saved, q4).box1).toBe(20);
     expect(computeVatReturn(saved, { from: '2026-07-01', to: '2026-09-30' }).box1).toBe(0);
@@ -236,16 +236,6 @@ describe('bank lines', () => {
     expect(findRecordedBankEntries({ ...line, amount: 999 }, await ledger())).toBeNull();
     expect(findRecordedBankEntries({ ...line, date: '2027-02-01' }, await ledger())).toBeNull();
     expect(findRecordedBankEntries({ ...line, type: 'DEBIT' }, await ledger())).toBeNull();
-  });
-  it('are matched to the open invoice they pay', () => {
-    const a = issue(draft(), [], '2026-12-01');
-    const b = issue(draft({}, 500), [a], '2026-12-01');
-    const line = (description: string, amount: number) => ({ date: '2026-12-10', description, amount, type: 'CREDIT' as const });
-    expect(findInvoiceForReceipt(line('BGC ACME INV 0002', 100), [a, b])?.id).toBe(b.id);
-    expect(findInvoiceForReceipt(line('ACME', 1200), [a, b])?.id).toBe(a.id);
-    expect(findInvoiceForReceipt(line('ACME INV00012', 77), [a, b])).toBeNull();
-    expect(findInvoiceForReceipt(line('ACME', 1200), [a, { ...a, id: 'other' }])).toBeNull();
-    expect(isOpen(a)).toBe(true);
   });
 });
 

@@ -1,9 +1,8 @@
 'use client';
 
-import { parseBankCSV, ParsedTransaction } from '../packages/storage/src/bankParser';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
-import { computeVatReturn, defaultVatBasis, postingsForBankLine, postingsForCreditNote, postingsForPurchaseInvoice, postingsForSettlement, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, splitGross, splitNet, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -23,6 +22,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Building2,
+  Landmark,
   HeartHandshake,
   Search,
   Filter,
@@ -38,7 +38,6 @@ import {
   Ban,
   FileText,
   X,
-  Landmark,
 } from 'lucide-react';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { canEditTaxInfo } from '../lib/permissions';
@@ -47,11 +46,12 @@ import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
+import BankMatchDesk from './BankMatchDesk';
 import { liveQuery } from 'dexie';
 import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
 import { creditInvoices, invoiceForContact, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
-import { findInvoiceForReceipt, findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
-import { toIsoDate } from '../packages/storage/src/dates';
+import { ledgerStatements } from '../packages/storage/src/ledger';
+import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
@@ -239,73 +239,10 @@ export default function FinanceDesk({
   };
 
   // Navigation & View Filters
-    // Zero-Knowledge Bank Feed & Reconciliation State
-  const [bankFileLoading, setBankFileLoading] = useState(false);
-  const [parsedTransactions, setParsedTransactions] = useState<ParsedTransaction[]>([]);
-  const [reconciledCount, setReconciledCount] = useState(0);
-  // VAT code picked for each unreconciled bank line, keyed by its contents.
-  // 'settle' = the bank line pays an invoice already in the ledger (invoice basis): no VAT.
-  type ReconCode = VatCode | 'settle';
-  const [lineVatCodes, setLineVatCodes] = useState<Record<string, ReconCode>>({});
-  const lineKey = (tx: ParsedTransaction) => `${tx.date}|${tx.description}|${tx.amount}|${tx.type}`;
-
-  const vatCodeFor = (tx: ParsedTransaction): ReconCode => lineVatCodes[lineKey(tx)] ?? (vatBasis === 'invoice' ? 'settle' : 'standard');
-
   /** Post entries to the ledger. The screen follows it live. */
   const postToLedger = async (entries: any[]) => {
     if (!entries.length) return;
     await db.journalEntries.bulkAdd(entries);
-  };
-
-  const handleBankFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setBankFileLoading(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string;
-        const parsed = parseBankCSV(text);
-        setParsedTransactions(parsed);
-      } catch (err) {
-        console.error("Failed to parse bank file:", err);
-      } finally {
-        setBankFileLoading(false);
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const handleReconcileLine = async (tx: ParsedTransaction, idx: number) => {
-    try {
-      const date = toIsoDate(tx.date);
-      if (!date) return alert(`Biscuit can't read the date "${tx.date}" on this line, so it can't go in a VAT period. Fix it in the statement file and upload it again.`);
-      const line = { ...tx, date };
-      let matchedJournalId: number | undefined;
-
-      // Already recorded (for example on the Invoices tab): tick it off rather than post it twice.
-      const recorded = findRecordedBankEntries(line, await db.journalEntries.toArray());
-      const invoice = recorded ? null : findInvoiceForReceipt(line, await db.invoices.toArray());
-      if (recorded && window.confirm(`£${tx.amount.toFixed(2)} is already in the ledger: ${recorded[0].memo} (${recorded[0].entryDate}).\n\nOK: it's the same money, so just tick it off.\nCancel: it's different, so post it as well.`)) {
-        await db.journalEntries.bulkUpdate(recorded.map(e => ({ key: e.id!, changes: { reconciled: true } })));
-        matchedJournalId = recorded[0].id;
-      } else if (invoice && window.confirm(`This looks like payment from ${invoice.customerName} for ${invoice.number}.\n\nOK: record it against that invoice.\nCancel: post it to the ledger on its own.`)) {
-        await mirrorToContact(await payInvoice(invoice.id, { date, amount: tx.amount, amountGBP: tx.amount, method: 'Bank transfer', reference: tx.description }, { reconciled: true }));
-        onContactUpdated();
-      } else {
-        // Invoice basis: a payment against an invoice only clears the balance.
-        // Otherwise split net and VAT using the code chosen for this line.
-        const code = vatCodeFor(tx);
-        const ref = randomRef('RECON');
-        await postToLedger(code === 'settle' ? postingsForSettlement(line, ref) : postingsForBankLine(line, code, ref));
-      }
-      await db.bankLines.add({ date, description: tx.description, amount: tx.amount, type: tx.type, status: 'RECONCILED', matchedJournalId });
-      setReconciledCount(prev => prev + 1);
-      setParsedTransactions(prev => prev.filter((_, i) => i !== idx));
-    } catch (err) {
-      console.error("Reconciliation commit error:", err);
-      alert(`This line wasn't posted: ${err instanceof Error ? err.message : err}`);
-    }
   };
 
   const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
@@ -804,19 +741,12 @@ export default function FinanceDesk({
       ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
       : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
 
-    // Update transaction to Settled
-    setTransactions(prev => prev.map(t => {
-      if (t.id === payingTransaction.id) {
-        return {
-          ...t,
-          status: 'Settled',
-          paymentMethod: methodUsed as any,
-          reference: `${t.reference} (${refCode})`,
-          timestamp: new Date().toISOString()
-        };
-      }
-      return t;
-    }));
+    try {
+      const paidAt = new Date().toISOString();
+      await settleSupplierBill(payingTransaction.id, paidAt.slice(0, 10), vatBasis, { paymentMethod: methodUsed, reference: `${payingTransaction.reference} (${refCode})`, timestamp: paidAt });
+    } catch (err) {
+      return alert(`This payment wasn't recorded: ${err instanceof Error ? err.message : err}`);
+    }
 
     // Post to Newsfeed
     try {
@@ -1851,73 +1781,7 @@ export default function FinanceDesk({
       )}
 
       {/* VIEW 5: GRANULAR AUDIT LEDGER */}
-      {activeTab === 'reconciliation' && (
-        <div className="space-y-6">
-          <div className="p-6 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono text-xs">BYOD Zero-Knowledge</span>
-                <h3 className="text-sm font-bold text-white">Client-Side Bank Feed & Reconciliation Desk</h3>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">
-                Upload your bank statement (.csv or .ofx). Transactions parse strictly in browser memory without sending data to an external server.
-              </p>
-            </div>
-            <label className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg cursor-pointer transition flex items-center gap-2 shadow-lg shadow-emerald-950/40">
-              <Landmark className="w-4 h-4" />
-              <span>{bankFileLoading ? 'Parsing in Memory...' : 'Upload Bank Statement'}</span>
-              <input type="file" accept=".csv,.ofx,.qif,.txt" onChange={handleBankFileUpload} className="hidden" />
-            </label>
-          </div>
-
-          {parsedTransactions.length > 0 ? (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-              <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-200">
-                  Unmatched In-Memory Transactions ({parsedTransactions.length})
-                </span>
-                <span className="text-xs text-emerald-400 font-medium">Reconciled in this session: {reconciledCount}</span>
-              </div>
-              <div className="divide-y divide-slate-800/60 max-h-[500px] overflow-y-auto">
-                {parsedTransactions.map((tx, idx) => (
-                  <div key={idx} className="p-4 flex items-center justify-between hover:bg-slate-800/30 transition text-xs">
-                    <div className="space-y-1">
-                      <div className="font-semibold text-white">{tx.description}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">{tx.date}</div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className={`font-mono font-bold ${tx.type === 'CREDIT' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {tx.type === 'CREDIT' ? '+' : '-'}£{tx.amount.toFixed(2)}
-                      </span>
-                      <select
-                        value={vatCodeFor(tx)}
-                        onChange={(e) => setLineVatCodes(prev => ({ ...prev, [lineKey(tx)]: e.target.value as ReconCode }))}
-                        aria-label="VAT treatment"
-                        className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-hidden"
-                      >
-                        {vatBasis === 'invoice' && <option value="settle">Pays an invoice (no VAT)</option>}
-                        {VAT_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
-                      </select>
-                      <button
-                        onClick={() => handleReconcileLine(tx, idx)}
-                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-[11px] font-semibold transition flex items-center gap-1"
-                      >
-                        Match & Post Ledger
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="p-12 text-center border-2 border-dashed border-slate-800 rounded-2xl">
-              <Landmark className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-              <p className="text-xs text-slate-400">No active bank statement loaded.</p>
-              <p className="text-[11px] text-slate-600 mt-0.5">Upload a bank statement export to reconcile debits and credits.</p>
-            </div>
-          )}
-        </div>
-      )}
+      {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} onMatched={onContactUpdated} />}
 
       {activeTab === 'ledger' && (
         <div className="space-y-4">
