@@ -544,6 +544,7 @@ export class BiscuitDB extends Dexie {
   complianceCertificates!: Table<ComplianceCertificate, number>;
   giftAidClaims!: Table<GiftAidClaim, number>;
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
+  syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
 
   constructor() {
     super('biscuit_crm_db');
@@ -605,6 +606,11 @@ export class BiscuitDB extends Dexie {
     // Business data moved out of localStorage (see localDocs.ts).
     this.version(13).stores({
       localDocs: 'key, updatedAt'
+    });
+    // Team sync: a stable sync ID on contacts, and the sync engine's saved state.
+    this.version(14).stores({
+      contacts: '++id, accountNumber, email, stage, synced, updatedAt, ownerId, syncId',
+      syncState: 'key'
     });
   }
 }

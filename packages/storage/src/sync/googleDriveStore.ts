@@ -50,6 +50,27 @@ export class GoogleDriveStore implements ChangeLogStore {
     return ok(spaces);
   }
 
+  /**
+   * Creates a space: a Drive folder Biscuit recognises. Share it in Drive with
+   * the people who should see it (Editor to write, Viewer to read); Drive's
+   * sharing is the access control. Put it in a shared drive for a team.
+   */
+  async createSpace(name: string, parentId?: string): Promise<Result<SpaceInfo>> {
+    const res = await this.f(`${DRIVE}/files?fields=id,name&supportsAllDrives=true`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        mimeType: 'application/vnd.google-apps.folder',
+        appProperties: { biscuitSpace: '1' },
+        ...(parentId ? { parents: [parentId] } : {}),
+      }),
+    });
+    if (!res.ok) return httpError(res, 'Creating a space');
+    const f: any = await res.json();
+    return ok({ id: f.id, name: f.name, access: 'write' });
+  }
+
   private batchQuery(spaceId: string, extra = '') {
     return `'${q(spaceId)}' in parents and trashed = false and appProperties has { key='biscuitBatch' and value='1' }${extra}`;
   }

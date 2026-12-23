@@ -32,7 +32,8 @@ const MAX_DEPTH = 32;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Tables that hold secrets and must never leave the browser in a backup. */
-export const EXCLUDED_TABLES = new Set(['cloudBackupConfig']);
+// syncState is this device's sync identity and position; restoring it elsewhere would clash.
+export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState']);
 
 /** settings rows whose key looks like a credential are left out too. */
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;

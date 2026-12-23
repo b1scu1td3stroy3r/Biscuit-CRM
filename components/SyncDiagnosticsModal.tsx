@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Network, CheckCircle2, AlertTriangle, RefreshCw, X, Shield, Key, Server } from 'lucide-react';
+import TeamSyncPanel from './TeamSyncPanel';
 
 interface SyncDiagnosticsModalProps {
   isOpen: boolean;
@@ -9,8 +10,6 @@ interface SyncDiagnosticsModalProps {
 }
 
 export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnosticsModalProps) {
-  if (!isOpen) return null;
-
   const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success'>('idle');
   const [turnServer, setTurnServer] = useState('');
   const [turnUsername, setTurnUsername] = useState('');
@@ -48,23 +47,28 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
     }, 1200);
   };
 
+  // Hooks above must run on every render, so the early return comes after them.
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <span className="p-1.5 bg-purple-500/10 text-purple-400 rounded-lg border border-purple-500/20">
               <Network className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-white">P2P Sync Mesh & Enterprise Firewall Traversal</h2>
-              <p className="text-[11px] text-slate-400 font-mono">Encrypted WebRTC + Dedicated TURN Relay</p>
+              <h2 className="text-sm font-bold text-white">Sync settings</h2>
+              <p className="text-[11px] text-slate-400">Team sync through your own cloud, and direct device-to-device options</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200">
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        <TeamSyncPanel />
 
         <div className="grid grid-cols-2 gap-3">
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">

@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
+import { SharePointStore } from '../packages/storage/src/sync/sharePointStore';
+import { resolveSharePointSite } from '../packages/storage/src/sync/teamSync';
+import { EXCLUDED_TABLES } from '../packages/storage/src/driveBackup';
+
+describe('creating spaces', () => {
+  it('Google: a folder Biscuit recognises, which listSpaces then finds', async () => {
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toContain('/drive/v3/files');
+      const body = JSON.parse(String(init!.body));
+      expect(body).toEqual({ name: 'Sales', mimeType: 'application/vnd.google-apps.folder', appProperties: { biscuitSpace: '1' } });
+      return Response.json({ id: 'fold1', name: 'Sales' });
+    });
+    const r = await new GoogleDriveStore(async () => 'tok', f as unknown as typeof fetch).createSpace('Sales');
+    expect(r).toEqual({ ok: true, value: { id: 'fold1', name: 'Sales', access: 'write' } });
+  });
+
+  it('SharePoint: makes the Biscuit folder if needed, then the space inside it', async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.endsWith('/root/children')) return Response.json({ error: 'exists' }, { status: 409 });
+      return Response.json({ id: 'item1', name: 'Sales' }, { status: 201 });
+    });
+    const r = await new SharePointStore('site-1', async () => 'tok', f as unknown as typeof fetch).createSpace('Sales');
+    expect(r.ok && r.value.id).toBe('item1');
+    expect(urls[1]).toContain('/root:/Biscuit:/children');
+  });
+});
+
+describe('SharePoint site lookup', () => {
+  it('refuses anything that is not a SharePoint https address, before calling Graph', async () => {
+    await expect(resolveSharePointSite('not a url')).rejects.toThrow('full site address');
+    await expect(resolveSharePointSite('https://evil.test/sites/x')).rejects.toThrow('not a SharePoint');
+    await expect(resolveSharePointSite('http://contoso.sharepoint.com/sites/x')).rejects.toThrow('not a SharePoint');
+  });
+});
+
+describe('backups', () => {
+  it('never copy a device’s sync identity', () => {
+    expect(EXCLUDED_TABLES.has('syncState')).toBe(true);
+  });
+});

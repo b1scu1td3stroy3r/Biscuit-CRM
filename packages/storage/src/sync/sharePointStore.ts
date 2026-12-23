@@ -60,6 +60,25 @@ export class SharePointStore implements ChangeLogStore {
     return ok(r.value.filter((x) => x.folder).map((x) => ({ id: x.id, name: x.name, access: 'write' as const })));
   }
 
+  /** Creates a space: a folder under the site's Biscuit folder. SharePoint permissions on it are the access control. */
+  async createSpace(name: string): Promise<Result<SpaceInfo>> {
+    const headers = { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' };
+    const root = await this.f(`${this.drive()}/root/children`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: this.rootFolder, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
+    });
+    if (!root.ok && root.status !== 409) return httpError(root, 'Creating the Biscuit folder');
+    const res = await this.f(`${this.drive()}/root:/${encodeURIComponent(this.rootFolder)}:/children`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
+    });
+    if (!res.ok) return httpError(res, 'Creating a space');
+    const item: any = await res.json();
+    return ok({ id: item.id, name: item.name, access: 'write' });
+  }
+
   async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
     if (!safeDeviceId(batch.deviceId)) return fail('invalid', 'Unsafe device ID.');
     const name = batchFileName(batch.deviceId, batch.seq);
