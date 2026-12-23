@@ -1,0 +1,128 @@
+// packages/storage/src/quoting.ts
+// Sales quotes: lines, discounts, VAT, margin, validity, versions, approval and
+// what a quote becomes once accepted (an invoice or a sales order). Pure rules.
+
+import type { InvoiceLine } from './invoicing';
+import { rateFor, VatCode } from './vat';
+import { ApprovalNeed, approvalNeeded, ApprovalRule, OrderType } from './businessStructure';
+
+export interface QuoteLine {
+  description: string;
+  sku?: string;
+  quantity: number;
+  unitPrice: number; // before VAT and discount
+  discountPct: number;
+  vatCode: VatCode;
+  /** Unit cost, for margin. Optional. */
+  unitCost?: number;
+}
+
+export type QuoteStatus = 'draft' | 'awaiting_approval' | 'approved' | 'sent' | 'accepted' | 'declined' | 'superseded' | 'converted';
+
+export interface Quote {
+  id: string;
+  /** Q-0001; revisions keep the number and bump the version. */
+  number: string;
+  version: number;
+  contactId?: number;
+  customerName: string;
+  customerEmail: string;
+  lines: QuoteLine[];
+  validUntil: string;
+  depositPct: number;
+  orderType: OrderType;
+  notes?: string;
+  terms?: string;
+  status: QuoteStatus;
+  createdBy: string;
+  createdById?: number;
+  approval?: { rank: number; reasons: string[]; requestedAt: string; decidedBy?: string; decidedAt?: string; note?: string; approved?: boolean };
+  sentAt?: string;
+  decidedOn?: string;
+  convertedTo?: { kind: 'invoice' | 'order'; ref: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export function lineTotals(l: QuoteLine) {
+  const gross = l.quantity * l.unitPrice;
+  const net = r2(gross * (1 - (l.discountPct || 0) / 100));
+  const vat = r2(net * rateFor(l.vatCode) / 100);
+  const cost = l.unitCost != null ? r2(l.unitCost * l.quantity) : null;
+  return { list: r2(gross), net, vat, cost };
+}
+
+export interface QuoteTotals { list: number; discount: number; net: number; vat: number; total: number; discountPct: number; cost: number | null; marginPct: number | null; deposit: number }
+
+export function quoteTotals(q: Pick<Quote, 'lines' | 'depositPct'>): QuoteTotals {
+  let list = 0, net = 0, vat = 0, cost = 0, costKnown = q.lines.length > 0;
+  for (const l of q.lines) {
+    const t = lineTotals(l);
+    list += t.list; net += t.net; vat += t.vat;
+    if (t.cost == null) costKnown = false; else cost += t.cost;
+  }
+  const total = r2(net + vat);
+  const discount = r2(list - net);
+  return {
+    list: r2(list), discount, net: r2(net), vat: r2(vat), total,
+    discountPct: list > 0 ? Math.round((discount / list) * 1000) / 10 : 0,
+    cost: costKnown ? r2(cost) : null,
+    marginPct: costKnown && net > 0 ? Math.round(((net - cost) / net) * 1000) / 10 : null,
+    deposit: r2(total * (q.depositPct || 0) / 100),
+  };
+}
+
+export function quoteProblems(q: Quote): string[] {
+  const errs: string[] = [];
+  if (!q.customerName.trim()) errs.push('Choose the customer.');
+  if (!q.lines.length) errs.push('Add at least one line.');
+  q.lines.forEach((l, i) => {
+    if (!l.description.trim()) errs.push(`Line ${i + 1} needs a description.`);
+    if (!(l.quantity > 0)) errs.push(`Line ${i + 1}: quantity must be more than 0.`);
+    if (!(l.unitPrice >= 0)) errs.push(`Line ${i + 1}: price can't be negative.`);
+    if (!(l.discountPct >= 0 && l.discountPct <= 100)) errs.push(`Line ${i + 1}: discount must be 0 to 100%.`);
+  });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(q.validUntil)) errs.push('Set a valid-until date.');
+  return errs;
+}
+
+export function approvalFor(q: Quote, rules: ApprovalRule[]): ApprovalNeed {
+  const t = quoteTotals(q);
+  return approvalNeeded(rules, { discountPct: t.discountPct, value: t.net, marginPct: t.marginPct });
+}
+
+export function isExpired(q: Pick<Quote, 'validUntil' | 'status'>, today: string) {
+  return ['draft', 'awaiting_approval', 'approved', 'sent'].includes(q.status) && q.validUntil < today;
+}
+
+/** What can happen next. Expired quotes can only be revised. */
+export function allowedActions(q: Quote, today: string): ('edit' | 'submit' | 'send' | 'accept' | 'decline' | 'revise' | 'convert')[] {
+  if (isExpired(q, today)) return ['revise'];
+  switch (q.status) {
+    case 'draft': return ['edit', 'submit'];
+    case 'awaiting_approval': return [];
+    case 'approved': return ['send', 'revise'];
+    case 'sent': return ['accept', 'decline', 'revise'];
+    case 'accepted': return ['convert'];
+    case 'declined': return ['revise'];
+    default: return [];
+  }
+}
+
+export function nextQuoteNumber(existing: Pick<Quote, 'number'>[], prefix = 'Q'): string {
+  const re = new RegExp(`^${prefix.replace(/[^A-Za-z0-9-]/g, '')}-(\\d+)$`);
+  const max = existing.reduce((m, q) => { const x = re.exec(q.number); return x ? Math.max(m, Number(x[1])) : m; }, 0);
+  return `${prefix}-${String(max + 1).padStart(4, '0')}`;
+}
+
+/** Lines for an invoice: the discount is folded into the unit price so VAT is worked on what's charged. */
+export function toInvoiceLines(q: Quote): InvoiceLine[] {
+  return q.lines.map((l) => ({
+    description: l.discountPct ? `${l.description} (${l.discountPct}% discount)` : l.description,
+    quantity: l.quantity,
+    unitPrice: Math.round(l.unitPrice * (1 - l.discountPct / 100) * 100) / 100,
+    vatCode: l.vatCode,
+  }));
+}

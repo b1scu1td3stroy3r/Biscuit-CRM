@@ -40,7 +40,8 @@ describe('own profile', () => {
     const id = await db.employees.add(ghost);
     signInAs({});
     const me = await ensureSelfProfile(name);
-    expect(me).toMatchObject({ id, name, email: 'boss@outlook.com', department: 'MD', clearanceLevel: 5, xp: 20 });
+    // The placeholder screen name is never used: the entry takes the signed-in name.
+    expect(me).toMatchObject({ id, name: 'Bo Boss', email: 'boss@outlook.com', department: 'MD', clearanceLevel: 5, xp: 20 });
     expect(canManageUsers(await db.employees.get(id))).toBe(true);
     expect(await db.employees.count()).toBe(1);
   });

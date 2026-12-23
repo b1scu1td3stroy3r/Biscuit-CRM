@@ -606,6 +606,11 @@ export class BiscuitDB extends Dexie {
   stockMovements!: Table<import('./stock').StockMovement, string>;
   xpEvents!: Table<XpEvent, number>;
   tasks!: Table<BoardTask, string>;
+  quotes!: Table<import('./quoting').Quote, string>;
+  approvals!: Table<import('./approvals').ApprovalRequest, string>;
+  oneToOnes!: Table<import('./management').OneToOne, string>;
+  goals!: Table<import('./management').Goal, string>;
+  boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
 
@@ -648,6 +653,14 @@ export class BiscuitDB extends Dexie {
     });
     this.version(9).stores({
       tasks: 'id, projectId, status, assignee, dueDate'
+    });
+    // Sales quotes, approvals, 1:1s and goals, and whiteboard canvases.
+    this.version(22).stores({
+      quotes: 'id, number, contactId, status, createdById, updatedAt',
+      approvals: 'id, kind, ref, status, requestedById, createdAt',
+      oneToOnes: 'id, employeeId, managerId, date',
+      goals: 'id, employeeId, status, dueOn',
+      boards: 'id, scope, updatedAt'
     });
     this.version(10).stores({
       itTickets: '++id, ticketNumber, category, priority, status, requesterEmail, assignedTechId, createdAt, resolvedAt',
@@ -714,6 +727,14 @@ export class BiscuitDB extends Dexie {
       trainingAssignments: 'id, moduleId, employeeId, status, dueOn',
       // The project board always read and wrote db.tasks, which never existed, so tasks vanished on reload.
       tasks: 'id, projectId, status, assignee, dueDate'
+    });
+    // Sales quotes, approvals, 1:1s and goals, and whiteboard canvases.
+    this.version(22).stores({
+      quotes: 'id, number, contactId, status, createdById, updatedAt',
+      approvals: 'id, kind, ref, status, requestedById, createdAt',
+      oneToOnes: 'id, employeeId, managerId, date',
+      goals: 'id, employeeId, status, dueOn',
+      boards: 'id, scope, updatedAt'
     });
   }
 }

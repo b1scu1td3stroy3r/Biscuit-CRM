@@ -14,13 +14,18 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 ## What it does
 
 - **Sales and customers:** pipeline from lead to customer service, Companies House lookup, sales templates, projects (Kanban and Gantt).
+  - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
 - **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes, supplier bills and Bacs payment files.
   - **Bank reconciliation:** import CSV or OFX statements from UK banks; payments that clearly match an invoice or supplier bill settle themselves, the rest are one-click suggestions.
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; three-way match before paying suppliers.
-- **People:** leave requests and approvals with real balances and UK bank holidays, org chart, starter and leaver checklists, compliance and training expiry reminders.
+- **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
+  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
+  - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
+  - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
+- **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
 - **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
@@ -40,6 +45,7 @@ What has actually been proven, and how. Updated for every release.
 - Xero and QuickBooks import from their export files.
 - Security: cross-site requests refused, Content-Security-Policy enforced, tokens encrypted, no high-risk findings in a pen test (see [Security](#security)).
 - HMRC VAT submission against HMRC's **sandbox**.
+- Levels, XP, the ticker, training, management tools, quotes and approvals, and the whiteboard: automated tests plus a run in Chrome on a production build (quote to sales order, approvals, 1:1s, goals, awards, training quiz, whiteboard with connectors).
 - Your own storage: backups and team sync through your own WebDAV server and through a local or network folder (Chrome and Edge), with every change signed by the device that wrote it. Run against real server software (Apache `mod_dav`, the engine Synology uses, and WsgiDAV) and in real Chrome, including restore into a fresh browser and forged files being refused. See [How it's been tested](#how-its-been-tested).
 - Using Biscuit with no Google or Microsoft account.
 
@@ -64,7 +70,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 509 tests across 44 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 574 tests across 47 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in with Google and Microsoft; backup and restore into a wiped browser on both, with totals matching | Done by hand on the live site |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |
@@ -112,13 +118,13 @@ All setup values are listed in [`.env.example`](.env.example).
 
 - Every state-changing request to Biscuit's server must come from Biscuit's own pages; a strict Content-Security-Policy means only Biscuit's own scripts run.
 - Sign-in uses PKCE and state for Google, Microsoft and HMRC; long-lived tokens are encrypted and never readable by page script.
-- Every pull request runs the tests (509), a type check, a build, CodeQL and `npm audit`; Dependabot keeps dependencies current.
+- Every pull request runs the tests (574), a type check, a build, CodeQL and `npm audit`; Dependabot keeps dependencies current.
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The design and open gaps are in [docs/threat-model.md](docs/threat-model.md).
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md)
+[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 

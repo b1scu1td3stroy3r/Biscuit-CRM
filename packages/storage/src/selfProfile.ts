@@ -14,6 +14,9 @@ const inFlight = new Map<string, Promise<EmployeeProfile>>();
 
 /** Safe to call from several screens at once: only one entry is ever made. */
 export function ensureSelfProfile(name: string, dealsClosed = 0): Promise<EmployeeProfile> {
+  // The screen starts with a placeholder name until the sign-in loads; never make an entry under it.
+  const signedIn = loadIdentity()?.name?.trim();
+  if (name === 'Managing Director' && signedIn) name = signedIn;
   const key = name.trim().toLowerCase();
   let p = inFlight.get(key);
   if (!p) {

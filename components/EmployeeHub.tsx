@@ -12,6 +12,7 @@ import {
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
+import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
@@ -460,7 +461,7 @@ export default function EmployeeHub({
             activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <StickyNote className="w-4 h-4" /> Team Whiteboard ({notes.length})
+          <StickyNote className="w-4 h-4" /> Whiteboard
         </button>
         <button
           onClick={() => setActiveTab('handover')}
@@ -787,83 +788,7 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Whiteboard */}
-      {activeTab === 'whiteboard' && (
-        <div className="space-y-6">
-          <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/60 flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-amber-400" /> Operational Whiteboard & Ideas Canvas
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Leave announcements, sales objection tips, or strategy brainstorms for colleagues
-              </p>
-            </div>
-
-            <form onSubmit={handleCreateNote} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-              <input
-                type="text"
-                placeholder="Sticky Title..."
-                value={newNoteTitle}
-                onChange={(e) => setNewNoteTitle(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 w-36"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Note content / tip..."
-                value={newNoteText}
-                onChange={(e) => setNewNoteText(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 flex-1 md:w-64"
-                required
-              />
-              <select
-                value={selectedColor}
-                onChange={(e) => setSelectedColor(e.target.value as any)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300 focus:outline-hidden"
-              >
-                <option value="amber">Amber</option>
-                <option value="sky">Sky Blue</option>
-                <option value="emerald">Emerald</option>
-                <option value="purple">Purple</option>
-                <option value="rose">Rose</option>
-              </select>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"
-              >
-                <Plus className="w-3.5 h-3.5" /> Post Sticky (+20 XP)
-              </button>
-            </form>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {notes.map((note) => (
-              <div 
-                key={note.id} 
-                className={`p-4 rounded-xl border transition shadow-lg flex flex-col justify-between min-h-[160px] ${NOTE_COLORS[note.color] || NOTE_COLORS.amber}`}
-              >
-                <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10 mb-2">
-                    <h4 className="font-bold text-xs uppercase tracking-wide">{note.title}</h4>
-                    <button
-                      onClick={() => handleDeleteNote(note.id)}
-                      className="opacity-60 hover:opacity-100 transition text-slate-300 hover:text-red-400"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-white/10 text-[10px] opacity-75 font-mono">
-                  <span>By {note.author}</span>
-                  <span>{note.createdAt?.slice(0, 10)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeTab === 'whiteboard' && profile.id != null && <WhiteboardCanvas me={profile} />}
 
       {/* Tab: Handover */}
       {activeTab === 'handover' && (

@@ -81,7 +81,8 @@ import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import SAPBOMDesk from '../components/SAPBOMDesk';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
-import CPQModal from '../components/CPQModal';
+import ManagementTools from '../components/ManagementTools';
+import QuotesDesk from '../components/QuotesDesk';
 import OpenBankingSyncModal from '../components/OpenBankingSyncModal';
 import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
@@ -103,7 +104,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management';
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes';
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -111,14 +112,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Crown, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/30', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'table', 'gantt', 'templates', 'hub', 'finance', 'roster', 'telephony', 'mailchimp', 'import', 'it_helpdesk', 'management']
+    allowedTabs: ['kanban', 'quotes', 'table', 'gantt', 'templates', 'hub', 'finance', 'roster', 'telephony', 'mailchimp', 'import', 'it_helpdesk', 'management']
   },
   Sales: { 
     label: 'Sales & Commercial', 
     icon: Briefcase, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'templates', 'hub']
+    allowedTabs: ['kanban', 'quotes', 'telephony', 'templates', 'hub']
   },
   Operations: {
     label: 'Operations & Dispatch',
@@ -139,7 +140,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Headphones,
     color: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'customer-services', 'table', 'hub']
+    allowedTabs: ['kanban', 'quotes', 'telephony', 'customer-services', 'table', 'hub']
   },
   HR: { 
     label: 'People & HR', 
@@ -261,7 +262,6 @@ const stageMatchesCol = (cStage: string, colId: string | number) => {
 
 export default function Dashboard() {
   const [showIndustryWizard, setShowIndustryWizard] = useState(false);
-  const [showCPQModal, setShowCPQModal] = useState(false);
   const [showOpenBankingModal, setShowOpenBankingModal] = useState(false);
   const [showAuditDrawer, setShowAuditDrawer] = useState(false);
   const [showCryptoSignModal, setShowCryptoSignModal] = useState(false);
@@ -1604,6 +1604,15 @@ export default function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('quotes')) && (
+          <button
+            onClick={() => setViewMode('quotes')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'quotes' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <FileText className="w-3.5 h-3.5 text-amber-400" /> Quotes
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('finance')) && (
             <>
               <button
@@ -1677,7 +1686,7 @@ export default function Dashboard() {
               viewMode === 'management' ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5" /> Management Hub & KPIs
+            <Trophy className="w-3.5 h-3.5" /> Management
           </button>
         )}
 
@@ -1820,9 +1829,16 @@ export default function Dashboard() {
 
       {/* Screen: Management Hub — gated again at render for defence in depth */}
       {viewMode === 'management' && canAccessManagerHub(currentProfile) && (
-        <ManagementHub
-          currentProfile={currentProfile}
+        <ManagementTools
+          me={currentProfile}
+          onOpenLeave={() => setViewMode('hub')}
+          kpis={<ManagementHub currentProfile={currentProfile} />}
         />
+      )}
+
+      {/* Screen: Quotes */}
+      {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
+        <QuotesDesk me={currentProfile} contacts={contacts} />
       )}
 
       {/* Screen: Employee Hub */}
@@ -2609,7 +2625,6 @@ export default function Dashboard() {
         }}
       />
 
-          <CPQModal isOpen={showCPQModal} onClose={() => setShowCPQModal(false)} />
       <OpenBankingSyncModal isOpen={showOpenBankingModal} onClose={() => setShowOpenBankingModal(false)} />
       <TimeMachineAuditDrawer isOpen={showAuditDrawer} onClose={() => setShowAuditDrawer(false)} />
 
