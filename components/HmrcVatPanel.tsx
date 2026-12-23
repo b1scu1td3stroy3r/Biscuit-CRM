@@ -1,0 +1,313 @@
+'use client';
+
+// HMRC Making Tax Digital for VAT: connect, see open VAT periods, check the
+// 9 boxes Biscuit calculated for a period, and submit them with the
+// business's declaration. In the sandbox it can also create a test business.
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Landmark, Loader2, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
+import { hmrc, HmrcError, HmrcObligation, HmrcReceipt, HmrcStatus } from '../packages/storage/src/hmrcClient';
+import { checkHmrcReturnBody, toHmrcReturnBody } from '../packages/storage/src/hmrcVat';
+import { localDocs } from '../packages/storage/src/localDocs';
+import type { VatReturn } from '../packages/storage/src/vat';
+
+const RECEIPTS_KEY = 'biscuit_crm_hmrc_receipts';
+
+interface SavedReceipt extends HmrcReceipt {
+  vrn: string;
+  periodKey: string;
+  periodStart: string;
+  periodEnd: string;
+  submittedBy: string;
+  sandbox: boolean;
+}
+
+interface Props {
+  vrn: string;
+  onVrnChange: (vrn: string) => void;
+  /** Biscuit's 9 boxes for a date range (inclusive, YYYY-MM-DD). */
+  computeReturn: (from: string, to: string) => VatReturn;
+  currentUser: string;
+  canSubmit: boolean;
+}
+
+const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const whole = (n: number) => `£${n.toLocaleString('en-GB')}`;
+const ukDate = (iso: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+function loadReceipts(): SavedReceipt[] {
+  try {
+    return JSON.parse(localDocs.getItem(RECEIPTS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentUser, canSubmit }: Props) {
+  const [status, setStatus] = useState<HmrcStatus | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [obligations, setObligations] = useState<HmrcObligation[] | null>(null);
+  const [selected, setSelected] = useState<HmrcObligation | null>(null);
+  const [declared, setDeclared] = useState(false);
+  const [testBusiness, setTestBusiness] = useState<{ userId: string; password: string; vrn: string } | null>(null);
+  const [headerCheck, setHeaderCheck] = useState<any>(null);
+  const [receipts, setReceipts] = useState<SavedReceipt[]>(() => loadReceipts());
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      setStatus(await hmrc.status());
+    } catch {
+      setStatus({ configured: false, connected: false, sandbox: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshStatus();
+    // Result of the HMRC sign-in redirect.
+    let result: string | null = null;
+    try {
+      result = sessionStorage.getItem('biscuit_hmrc_result');
+      sessionStorage.removeItem('biscuit_hmrc_result');
+    } catch {}
+    if (result) {
+      const text: Record<string, [string, 'ok' | 'error']> = {
+        connected: ['Connected to HMRC.', 'ok'],
+        cancelled: ['HMRC sign-in was cancelled.', 'error'],
+        invalid_state: ['HMRC sign-in could not be checked. Please try again.', 'error'],
+        not_configured: ['HMRC is not set up on the server yet.', 'error'],
+        error: ['HMRC sign-in failed. Please try again.', 'error'],
+      };
+      const [msg, kind] = text[result] || text.error;
+      setNotice({ kind, text: msg });
+    }
+  }, [refreshStatus]);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(label);
+    setNotice(null);
+    try {
+      await fn();
+    } catch (err) {
+      if (err instanceof HmrcError && err.code === 'HMRC_SIGN_IN_REQUIRED') {
+        setStatus((s) => (s ? { ...s, connected: false } : s));
+        setNotice({ kind: 'error', text: 'Your HMRC authority has expired. Connect to HMRC again.' });
+      } else {
+        setNotice({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong.' });
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const loadObligations = () =>
+    run('obligations', async () => {
+      const list = await hmrc.obligations(currentUser, vrn);
+      setObligations(list);
+      setSelected(list.find((o) => o.status === 'O') || null);
+      setDeclared(false);
+      if (!list.length) setNotice({ kind: 'ok', text: 'HMRC has no open VAT periods for this VRN.' });
+    });
+
+  const vatReturn = selected ? computeReturn(selected.start, selected.end) : null;
+  const body = selected && vatReturn ? toHmrcReturnBody(vatReturn, selected.periodKey, declared) : null;
+  const problems = body ? checkHmrcReturnBody(body) : [];
+
+  const submit = () =>
+    run('submit', async () => {
+      if (!selected || !body) return;
+      const receipt = await hmrc.submitReturn(currentUser, vrn, body);
+      const saved: SavedReceipt = {
+        ...receipt,
+        vrn,
+        periodKey: selected.periodKey,
+        periodStart: selected.start,
+        periodEnd: selected.end,
+        submittedBy: currentUser,
+        sandbox: Boolean(status?.sandbox),
+      };
+      const next = [saved, ...receipts];
+      setReceipts(next);
+      localDocs.setItem(RECEIPTS_KEY, JSON.stringify(next));
+      setObligations((list) => (list || []).filter((o) => o.periodKey !== selected.periodKey));
+      setSelected(null);
+      setDeclared(false);
+      setNotice({ kind: 'ok', text: `Return for ${ukDate(saved.periodStart)} to ${ukDate(saved.periodEnd)} received by HMRC. Reference ${receipt.formBundleNumber}.` });
+    });
+
+  const vrnOk = /^\d{9}$/.test(vrn.replace(/\s+/g, '').replace(/^GB/i, ''));
+
+  return (
+    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-emerald-400" /> Submit to HMRC (Making Tax Digital)
+            {status?.sandbox && <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Sandbox</span>}
+          </h4>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {status?.sandbox
+              ? 'Connected to HMRC’s test service. Nothing sent here is a real tax return.'
+              : 'Sends your VAT return straight to HMRC. Check the figures with your accountant first.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {status?.connected ? (
+            <>
+              <span className="text-xs text-emerald-400 font-semibold inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Connected</span>
+              <button
+                onClick={() => run('disconnect', async () => { await hmrc.disconnect(currentUser); setObligations(null); setSelected(null); await refreshStatus(); })}
+                className="px-3 py-1.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Unplug className="w-3.5 h-3.5" /> Disconnect
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => hmrc.connect()}
+              disabled={!status?.configured}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold"
+            >
+              Connect to HMRC
+            </button>
+          )}
+        </div>
+      </div>
+
+      {status && !status.configured && (
+        <p className="text-xs text-amber-400">HMRC isn’t set up on the server yet: HMRC_CLIENT_ID and HMRC_CLIENT_SECRET are missing.</p>
+      )}
+
+      {notice && <p className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
+
+      {status?.sandbox && status.configured && (
+        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => run('test', async () => { const t = await hmrc.createTestBusiness(currentUser); setTestBusiness(t); onVrnChange(t.vrn); })}
+              disabled={busy !== null}
+              className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs font-bold"
+            >
+              {busy === 'test' ? 'Creating…' : 'Create a test business'}
+            </button>
+            <button
+              onClick={() => run('headers', async () => setHeaderCheck(await hmrc.validateHeaders(currentUser)))}
+              disabled={busy !== null}
+              className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" /> {busy === 'headers' ? 'Checking…' : 'Check fraud prevention headers'}
+            </button>
+          </div>
+          {testBusiness && (
+            <div className="text-[11px] text-slate-300 font-mono space-y-0.5">
+              <p className="font-sans text-slate-400">Sign in to HMRC with these test details. They only work in the sandbox. The VRN has been filled in for you.</p>
+              <p>User ID: {testBusiness.userId}</p>
+              <p>Password: {testBusiness.password}</p>
+              <p>VRN: {testBusiness.vrn}</p>
+            </div>
+          )}
+          {headerCheck && (
+            <div className="text-[11px] space-y-1">
+              <p className={headerCheck.code === 'VALID_HEADERS' ? 'text-emerald-400' : 'text-amber-300'}>{headerCheck.message || headerCheck.code}</p>
+              {[...(headerCheck.errors || []), ...(headerCheck.warnings || [])].map((e: any, i: number) => (
+                <p key={i} className="text-slate-400"><span className="font-mono">{(e.headers || []).join(', ')}</span>: {e.message}</p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {status?.connected && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-[10px] uppercase font-bold text-slate-500">
+              VAT registration number
+              <input
+                value={vrn}
+                onChange={(e) => onVrnChange(e.target.value)}
+                placeholder="123456789"
+                className="block mt-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white w-40 focus:outline-hidden focus:border-emerald-500"
+              />
+            </label>
+            <button
+              onClick={loadObligations}
+              disabled={!vrnOk || busy !== null}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              {busy === 'obligations' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Get open VAT periods
+            </button>
+          </div>
+
+          {obligations && obligations.length > 0 && (
+            <div className="space-y-1.5">
+              {obligations.map((o) => (
+                <label key={o.periodKey} className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer text-xs ${selected?.periodKey === o.periodKey ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-slate-800 bg-slate-950'}`}>
+                  <input type="radio" name="hmrc-period" checked={selected?.periodKey === o.periodKey} onChange={() => { setSelected(o); setDeclared(false); }} />
+                  <span className="text-white font-semibold">{ukDate(o.start)} to {ukDate(o.end)}</span>
+                  <span className="text-slate-400">due {ukDate(o.due)}</span>
+                  <span className="ml-auto font-mono text-slate-500">{o.periodKey}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {selected && body && vatReturn && (
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <p className="text-xs text-slate-300">What Biscuit will send for {ukDate(selected.start)} to {ukDate(selected.end)}, worked out from your ledger:</p>
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-slate-800">
+                  {[
+                    ['1', 'VAT due on sales', money(body.vatDueSales)],
+                    ['2', 'VAT due on EU acquisitions (Northern Ireland)', money(body.vatDueAcquisitions)],
+                    ['3', 'Total VAT due', money(body.totalVatDue)],
+                    ['4', 'VAT reclaimed on purchases', money(body.vatReclaimedCurrPeriod)],
+                    ['5', vatReturn.payable ? 'Net VAT to pay HMRC' : 'Net VAT HMRC owes you', money(body.netVatDue)],
+                    ['6', 'Sales excluding VAT', whole(body.totalValueSalesExVAT)],
+                    ['7', 'Purchases excluding VAT', whole(body.totalValuePurchasesExVAT)],
+                    ['8', 'Goods supplied to the EU (Northern Ireland)', whole(body.totalValueGoodsSuppliedExVAT)],
+                    ['9', 'Goods acquired from the EU (Northern Ireland)', whole(body.totalAcquisitionsExVAT)],
+                  ].map(([box, label, value]) => (
+                    <tr key={box}>
+                      <td className="py-1.5 pr-2 text-slate-500 font-mono">Box {box}</td>
+                      <td className="py-1.5 text-slate-300">{label}</td>
+                      <td className="py-1.5 text-right font-mono text-white">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {vatReturn.warnings.map((w) => <p key={w} className="text-[11px] text-amber-400">{w}</p>)}
+              {problems.filter((p) => !p.includes('declaration')).map((p) => <p key={p} className="text-[11px] text-rose-400">{p}</p>)}
+              <label className="flex items-start gap-2 text-xs text-slate-300">
+                <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5" disabled={!canSubmit} />
+                <span>When you submit this VAT information you are making a legal declaration that the information is true and complete. A false declaration can result in prosecution.</span>
+              </label>
+              <button
+                onClick={submit}
+                disabled={!canSubmit || !declared || problems.length > 0 || busy !== null}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold"
+              >
+                {busy === 'submit' ? 'Submitting…' : 'Submit VAT return to HMRC'}
+              </button>
+              {!canSubmit && <p className="text-[11px] text-slate-500">Only people who can edit tax information can submit returns.</p>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {receipts.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[10px] uppercase font-bold text-slate-500">Submitted returns</p>
+          {receipts.slice(0, 8).map((r) => (
+            <div key={`${r.formBundleNumber}-${r.periodKey}`} className="flex flex-wrap gap-x-3 text-[11px] text-slate-400">
+              <span className="text-slate-200">{ukDate(r.periodStart)} to {ukDate(r.periodEnd)}</span>
+              <span>received {new Date(r.processingDate).toLocaleString('en-GB')}</span>
+              <span className="font-mono">ref {r.formBundleNumber}</span>
+              {r.chargeRefNumber && <span className="font-mono">charge {r.chargeRefNumber}</span>}
+              {r.sandbox && <span className="text-amber-300">sandbox</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

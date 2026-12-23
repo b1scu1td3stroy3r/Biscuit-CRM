@@ -22,6 +22,7 @@ export const LOCAL_DOC_KEYS = [
   'biscuit_crm_daily_shipping_costs',
   'biscuit_crm_dispatch_orders',
   'biscuit_crm_financial_transactions',
+  'biscuit_crm_hmrc_receipts',
   'biscuit_crm_hmrc_settings',
   'biscuit_crm_inventory',
   'biscuit_crm_mailchimp_list',
