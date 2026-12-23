@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
 import { GOOGLE_OAUTH_COOKIE, GOOGLE_TOKEN, googleOauthCookieOptions, googleRedirectUri, safeEqual } from '../../../../../lib/googleAuth';
-import { appBaseUrl } from '../../../../../lib/oauthPkce';
+import { appBaseUrl, logTokenFailure } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
 
@@ -43,9 +43,11 @@ export async function GET(req: NextRequest) {
     }).toString(),
   }).catch(() => null);
 
-  if (!tokenRes || !tokenRes.ok) return back('error');
-  const data = await tokenRes.json().catch(() => ({}));
-  if (!data.refresh_token) return back('error');
+  const data = (await tokenRes?.json().catch(() => null)) ?? {};
+  if (!tokenRes?.ok || !data.refresh_token) {
+    logTokenFailure('google', 'sign-in', tokenRes?.status ?? null, tokenRes?.ok ? { error: 'no_refresh_token' } : data);
+    return back('error');
+  }
 
   const res = back('connected');
   res.cookies.set(RT_COOKIES.google, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));

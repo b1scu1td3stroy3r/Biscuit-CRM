@@ -41,7 +41,7 @@ import {
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
-import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
+import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -562,7 +562,10 @@ export default function Dashboard() {
       await onGoogleConnected(s.accessToken);
       return s.accessToken;
     }
-    if (interactive) connectGoogle();
+    if (interactive) {
+      connectGoogle();
+      throw new GoogleSignInRedirect();
+    }
     throw new Error('Google is not connected.');
   }, [token, onGoogleConnected]);
 
@@ -602,7 +605,7 @@ export default function Dashboard() {
       });
     } catch (err: any) {
       console.warn('Background sync deferred:', err);
-      if (!silent) alert(`Sync failed: ${err.message || err}`);
+      if (!silent && !(err instanceof GoogleSignInRedirect)) alert(`Sync failed: ${err.message || err}`);
     } finally {
       setIsSyncing(false);
     }
@@ -626,7 +629,11 @@ export default function Dashboard() {
         not_configured: 'Google sign-in is not set up on this server yet.',
         error: 'Google sign-in failed. Please try again.',
       };
-      if (googleResult === 'connected') localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
+      if (googleResult === 'connected') {
+        // The start-up check above ran before this flag existed, so connect now.
+        localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
+        authenticateToken(false).catch(() => {});
+      }
       params.delete('google');
       const q = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
@@ -1409,6 +1416,7 @@ export default function Dashboard() {
               </div>
             )}
           </div>
+          {(isMD || department === "IT") && <AutoSnapshotEngine />}
           {(isMD || department === "IT") && (!token ? (
             <button
               onClick={() => handleSyncToSheets(false)}
