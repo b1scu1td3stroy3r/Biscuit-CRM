@@ -3,7 +3,7 @@
 import { parseBankCSV, ParsedTransaction } from '../packages/storage/src/bankParser';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
-import { computeVatReturn, postingsForBankLine, VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForBankLine, postingsForCreditNote, postingsForPurchaseInvoice, postingsForSalesInvoice, postingsForSettlement, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -43,6 +43,7 @@ import {
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
+import { randomRef } from '../packages/storage/src/refs';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -283,10 +284,9 @@ const statutoryMetrics = useMemo(() => {
   const handlePrintInvoice = (inv: any) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
-    const invNum = inv.accountNumber || `INV-${Math.floor(100000 + Math.random() * 900000)}`;
+    const invNum = inv.invoiceNumber || `INV-${inv.accountNumber || inv.id}`;
     const total = Number(inv.dealValue) || 0;
-    const vat = total * 0.20;
-    const gross = total + vat;
+    const { vat, gross } = splitNet(total, 'standard');
 
     printWindow.document.write(`
       <!DOCTYPE html>
@@ -390,9 +390,19 @@ const statutoryMetrics = useMemo(() => {
   const [parsedTransactions, setParsedTransactions] = useState<ParsedTransaction[]>([]);
   const [reconciledCount, setReconciledCount] = useState(0);
   // VAT code picked for each unreconciled bank line, keyed by its contents.
-  const [lineVatCodes, setLineVatCodes] = useState<Record<string, VatCode>>({});
+  // 'settle' = the bank line pays an invoice already in the ledger (invoice basis): no VAT.
+  type ReconCode = VatCode | 'settle';
+  const [lineVatCodes, setLineVatCodes] = useState<Record<string, ReconCode>>({});
   const lineKey = (tx: ParsedTransaction) => `${tx.date}|${tx.description}|${tx.amount}|${tx.type}`;
-  const vatCodeFor = (tx: ParsedTransaction): VatCode => lineVatCodes[lineKey(tx)] ?? 'standard';
+
+  const vatCodeFor = (tx: ParsedTransaction): ReconCode => lineVatCodes[lineKey(tx)] ?? (vatBasis === 'invoice' ? 'settle' : 'standard');
+
+  /** Post entries to the ledger and show them at once. */
+  const postToLedger = async (entries: any[]) => {
+    if (!entries.length) return;
+    await db.journalEntries.bulkAdd(entries);
+    setLiveLedger(prev => [...prev, ...entries]);
+  };
 
   const handleBankFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -422,10 +432,11 @@ const statutoryMetrics = useMemo(() => {
         type: tx.type,
         status: 'RECONCILED'
       });
-      // Split net and VAT using the code chosen for this line (standard 20% by default).
-      const entries = postingsForBankLine(tx, vatCodeFor(tx), `RECON-${Date.now().toString().slice(-6)}`);
-      await db.journalEntries.bulkAdd(entries);
-      setLiveLedger(prev => [...prev, ...entries]);
+      // Invoice basis: a payment against an invoice only clears the balance.
+      // Otherwise split net and VAT using the code chosen for this line.
+      const code = vatCodeFor(tx);
+      const ref = `RECON-${Date.now().toString().slice(-6)}`;
+      await postToLedger(code === 'settle' ? postingsForSettlement(tx, ref) : postingsForBankLine(tx, code, ref));
       setReconciledCount(prev => prev + 1);
       setParsedTransactions(prev => prev.filter((_, i) => i !== idx));
     } catch (err) {
@@ -481,6 +492,29 @@ const statutoryMetrics = useMemo(() => {
     const next = { ...hmrcSettings, ...updates };
     setHmrcSettings(next);
     localDocs.setItem('biscuit_crm_hmrc_settings', JSON.stringify(next));
+  };
+
+  // VAT accounting basis comes from the "VAT scheme" HMRC setting: Standard
+  // Accrual is invoice basis, Cash Accounting is cash basis. If it has never
+  // been set, a new ledger uses invoice basis (HMRC's default) and a ledger
+  // that already holds cash-basis entries stays on cash basis.
+  const schemeSaved = (() => {
+    try {
+      return Boolean(JSON.parse(localDocs.getItem('biscuit_crm_hmrc_settings') || 'null')?.accountingScheme);
+    } catch {
+      return false;
+    }
+  })();
+  const vatBasis: VatBasis = schemeSaved
+    ? hmrcSettings.accountingScheme === 'Cash Accounting' ? 'cash' : 'invoice'
+    : defaultVatBasis(liveLedger);
+  const changeVatBasis = (basis: VatBasis) => {
+    if (basis === vatBasis && schemeSaved) return;
+    const ok = window.confirm(
+      `Use ${basis === 'invoice' ? 'Standard Accrual (invoice basis: VAT when invoices are issued)' : 'the Cash Accounting Scheme (cash basis: VAT when money moves)'}?\n\nEntries already in the ledger are not changed. Only switch at the start of a VAT period, and check with your accountant: the cash accounting scheme has eligibility rules.`
+    );
+    if (!ok) return;
+    handleSaveHmrcSettings({ accountingScheme: basis === 'cash' ? 'Cash Accounting' : 'Standard Accrual' });
   };
 
   // Stripe Configuration
@@ -600,14 +634,14 @@ const statutoryMetrics = useMemo(() => {
             const ref = `SHIP-${item.orderNumber}`;
             if (!existingRefs.has(ref)) {
               newEntries.push({
-                id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+                id: randomRef('TX', 10),
                 type: 'outgoing',
                 category: 'Shipping Courier',
                 reference: ref,
                 counterparty: `${item.carrier} (${item.customer || 'Dispatch'})`,
-                grossAmount: Number(item.amount) || 0,
-                vatAmount: (Number(item.amount) || 0) * 0.2,
-                netAmount: (Number(item.amount) || 0) * 0.8,
+                grossAmount: splitGross(Number(item.amount) || 0, 'standard').gross,
+                vatAmount: splitGross(Number(item.amount) || 0, 'standard').vat,
+                netAmount: splitGross(Number(item.amount) || 0, 'standard').net,
                 status: 'Settled',
                 paymentMethod: 'Bank Transfer',
                 timestamp: item.timestamp || new Date().toISOString()
@@ -637,7 +671,7 @@ const statutoryMetrics = useMemo(() => {
   const recordTransaction = (tx: Omit<FinancialTransaction, 'id'>) => {
     const newTx: FinancialTransaction = {
       ...tx,
-      id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`
+      id: randomRef('TX', 10)
     };
     setTransactions(prev => [newTx, ...prev]);
   };
@@ -685,7 +719,14 @@ const statutoryMetrics = useMemo(() => {
       return isWithinTimeframe(refDate, timeframe);
     });
 
-    const contactIntake = paidContacts.reduce((sum, c) => sum + (Number(c.dealValue) || 0), 0);
+    // Paid invoices normally have a settlement transaction too; only count a paid
+    // contact here when it has none, so the same money is not counted twice.
+    const settledParties = new Set(
+      transactions.filter(t => t.type === 'incoming' && t.category === 'Customer Settlement').map(t => t.counterparty)
+    );
+    const contactIntake = paidContacts
+      .filter(c => !settledParties.has(c.company || c.name))
+      .reduce((sum, c) => sum + (Number(c.dealValue) || 0), 0);
 
     // 2. Extra Incomings from ledger
     const ledgerIncomings = transactions
@@ -812,7 +853,7 @@ const statutoryMetrics = useMemo(() => {
       return;
     }
 
-    const crnNumber = `CRN-${Math.floor(1000 + Math.random() * 9000)}`;
+    const crnNumber = randomRef('CRN');
     const newCreditNote: CreditNote = {
       id: `CRN-${Date.now()}`,
       creditNoteNumber: crnNumber,
@@ -827,6 +868,12 @@ const statutoryMetrics = useMemo(() => {
 
     setCreditNotes(prev => [newCreditNote, ...prev]);
 
+    // Invoice basis: reverse that part of the sale and its output VAT now.
+    // (Cash basis: the refund is posted when it leaves the bank.)
+    if (vatBasis === 'invoice') {
+      await postToLedger(postingsForCreditNote({ date: new Date().toISOString().split('T')[0], reference: crnNumber, memo: `Credit note: ${creditNoteReason}`, net: amt, code: 'standard' }));
+    }
+
     // Deduct amount from dealValue or record as credit adjustment
     const updatedValue = Math.max(0, (Number(creditNoteContact.dealValue) || 0) - amt);
     await db.contacts.update(creditNoteContact.id, {
@@ -840,9 +887,9 @@ const statutoryMetrics = useMemo(() => {
       category: 'Credit Note Adjustment',
       reference: crnNumber,
       counterparty: creditNoteContact.company || creditNoteContact.name,
-      grossAmount: amt,
-      vatAmount: amt * 0.2,
-      netAmount: amt * 0.8,
+      grossAmount: splitNet(amt, 'standard').gross,
+      vatAmount: splitNet(amt, 'standard').vat,
+      netAmount: amt,
       status: 'Settled',
       paymentMethod: 'Credit Offset',
       timestamp: new Date().toISOString()
@@ -915,11 +962,12 @@ const statutoryMetrics = useMemo(() => {
     recordTransaction({
       type: 'outgoing',
       category: outgoingForm.category,
-      reference: outgoingForm.reference || `OUT-${Math.floor(1000 + Math.random() * 9000)}`,
+      reference: outgoingForm.reference || randomRef('OUT'),
       counterparty: outgoingForm.payee,
-      grossAmount: amt,
-      vatAmount: amt * 0.2,
-      netAmount: amt * 0.8,
+      // The amount typed in is what was paid, VAT included.
+      grossAmount: splitGross(amt, 'standard').gross,
+      vatAmount: splitGross(amt, 'standard').vat,
+      netAmount: splitGross(amt, 'standard').net,
       status: 'Settled',
       paymentMethod: outgoingForm.method,
       timestamp: new Date().toISOString()
@@ -944,7 +992,7 @@ const statutoryMetrics = useMemo(() => {
 
     const methodUsed = payMethod === 'Corporate Card' ? 'Corporate Card' : 'Bank Transfer';
     const refCode = payMethod === 'Corporate Card' 
-      ? `CARD-${cardDetails.authCode || Math.floor(1000 + Math.random() * 9000)}` 
+      ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
       : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
 
     // Update transaction to Settled
@@ -989,9 +1037,13 @@ const statutoryMetrics = useMemo(() => {
       return;
     }
 
-    const vat = net * 0.20;
-    const gross = net + vat;
-    const invRef = newInvoiceForm.invoiceNumber || `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+    const { vat, gross } = splitNet(net, 'standard');
+    const invRef = newInvoiceForm.invoiceNumber || randomRef('INV');
+
+    // Invoice basis: input VAT is reclaimable when the supplier invoice arrives.
+    if (vatBasis === 'invoice') {
+      postToLedger(postingsForPurchaseInvoice({ date: new Date().toISOString().split('T')[0], reference: invRef, memo: `Supplier invoice from ${newInvoiceForm.vendorName}`, net, code: 'standard' }));
+    }
 
     recordTransaction({
       type: 'outgoing',
@@ -1017,9 +1069,35 @@ const statutoryMetrics = useMemo(() => {
     alert('✅ Supplier invoice received and queued for payment.');
   };
 
+  /**
+   * Issue a sales invoice: give it a fixed number and date, and on invoice
+   * basis post the sale and its output VAT. Posts once only.
+   */
+  const issueInvoice = async (contact: Contact): Promise<Contact> => {
+    if (!contact.id || contact.invoiceStatus === 'Issued' || contact.invoiceStatus === 'Sent' || contact.invoiceStatus === 'Paid') return contact;
+    const today = new Date().toISOString().split('T')[0];
+    const invoiceNumber = contact.invoiceNumber || `INV-${contact.accountNumber || contact.id}-${today.replace(/-/g, '')}`;
+    const net = Number(contact.dealValue) || 0;
+    if (vatBasis === 'invoice' && net > 0 && !liveLedger.some((e: any) => e.reference === invoiceNumber)) {
+      await postToLedger(postingsForSalesInvoice({ date: today, reference: invoiceNumber, memo: `Invoice to ${contact.company || contact.name}`, net, code: 'standard' }));
+    }
+    const updates = { invoiceStatus: 'Issued' as const, invoiceNumber, invoiceDate: today, updatedAt: new Date().toISOString() };
+    await db.contacts.update(contact.id, updates);
+    return { ...contact, ...updates };
+  };
+
+  const handleIssueInvoice = async (contact: Contact) => {
+    await issueInvoice(contact);
+    onContactUpdated();
+  };
+
   const handleMarkDirectSettled = async (contact: Contact) => {
     if (!contact.id) return;
+    // Paying an invoice that was never issued makes the payment the tax point,
+    // so issue it first. The bank line itself is posted at reconciliation.
+    contact = await issueInvoice(contact);
     const amt = Number(contact.dealValue) || 0;
+    const money = splitNet(amt, 'standard');
 
     await db.contacts.update(contact.id, {
       invoiceStatus: 'Paid',
@@ -1032,9 +1110,9 @@ const statutoryMetrics = useMemo(() => {
       category: 'Customer Settlement',
       reference: contact.invoiceNumber || `INV-${contact.accountNumber}`,
       counterparty: contact.company || contact.name,
-      grossAmount: amt,
-      vatAmount: amt * 0.2,
-      netAmount: amt * 0.8,
+      grossAmount: money.gross,
+      vatAmount: money.vat,
+      netAmount: money.net,
       status: 'Settled',
       paymentMethod: 'BACS / Direct Debit',
       timestamp: new Date().toISOString()
@@ -1655,8 +1733,7 @@ const statutoryMetrics = useMemo(() => {
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
                 {filteredContacts.map(contact => {
                   const dealVal = Number(contact.dealValue) || 0;
-                  const vat = dealVal * 0.2;
-                  const gross = dealVal + vat;
+                  const { vat, gross } = splitNet(dealVal, 'standard');
 
                   return (
                     <tr key={contact.id} className="hover:bg-slate-800/40 transition">
@@ -1684,6 +1761,15 @@ const statutoryMetrics = useMemo(() => {
                       <td className="py-3 px-4 text-right space-x-2">
                         {contact.invoiceStatus !== 'Paid' ? (
                           <>
+                            {contact.invoiceStatus !== 'Issued' && contact.invoiceStatus !== 'Sent' && (
+                              <button
+                                onClick={() => handleIssueInvoice(contact)}
+                                title={vatBasis === 'invoice' ? 'Fix the invoice number and date, and record the VAT' : 'Fix the invoice number and date'}
+                                className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
+                              >
+                                <FileText className="w-3.5 h-3.5" /> Issue
+                              </button>
+                            )}
                             <button
                               onClick={() => handleMarkDirectSettled(contact)}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
@@ -1989,10 +2075,11 @@ const statutoryMetrics = useMemo(() => {
                       </span>
                       <select
                         value={vatCodeFor(tx)}
-                        onChange={(e) => setLineVatCodes(prev => ({ ...prev, [lineKey(tx)]: e.target.value as VatCode }))}
+                        onChange={(e) => setLineVatCodes(prev => ({ ...prev, [lineKey(tx)]: e.target.value as ReconCode }))}
                         aria-label="VAT treatment"
                         className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-[11px] text-slate-200 focus:outline-hidden"
                       >
+                        {vatBasis === 'invoice' && <option value="settle">Pays an invoice (no VAT)</option>}
                         {VAT_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                       </select>
                       <button
@@ -2105,7 +2192,7 @@ const statutoryMetrics = useMemo(() => {
         const totalGrossPayroll = payrollTransactions.reduce((s, t) => s + t.grossAmount, 0);
         const payeIncomeTaxEstimate = totalGrossPayroll * 0.20; // 20% basic rate
         const employeeNic = totalGrossPayroll * 0.08;          // 8% Class 1 primary
-        const employerNic = totalGrossPayroll * 0.138;         // 13.8% Class 1 secondary
+        const employerNic = totalGrossPayroll * 0.15;          // 15% Class 1 secondary since April 2025 (estimate: ignores the £5,000 threshold and Employment Allowance)
         const totalP30DueToHmrc = payeIncomeTaxEstimate + employeeNic + employerNic;
 
         // Corporation Tax Forecaster
@@ -2177,11 +2264,11 @@ const statutoryMetrics = useMemo(() => {
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                   <label className="text-[10px] uppercase font-bold text-slate-500 block">VAT Scheme</label>
                   <select
-                    value={hmrcSettings.accountingScheme}
-                    onChange={(e) => handleSaveHmrcSettings({ accountingScheme: e.target.value as any })}
+                    value={vatBasis === 'cash' ? 'Cash Accounting' : 'Standard Accrual'}
+                    onChange={(e) => changeVatBasis(e.target.value === 'Cash Accounting' ? 'cash' : 'invoice')}
                     className="mt-1 bg-transparent text-xs font-semibold text-white w-full focus:outline-hidden cursor-pointer"
                   >
-                    <option value="Standard Accrual" className="bg-slate-900">Standard Accrual</option>
+                    <option value="Standard Accrual" className="bg-slate-900">Standard Accrual (invoice basis)</option>
                     <option value="Cash Accounting" className="bg-slate-900">Cash Accounting Scheme</option>
                   </select>
                 </div>
@@ -2190,7 +2277,9 @@ const statutoryMetrics = useMemo(() => {
 
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
               <p>
-                VAT for {taxQuarter} {vatYear}, worked out from reconciled bank lines in the ledger (cash basis), using the VAT code chosen for each line. Invoice-basis VAT is not supported yet. Check the figures with your accountant before filing.
+                VAT for {taxQuarter} {vatYear} on {vatBasis === 'invoice' ? 'invoice basis: sales count when invoices are issued, purchases when supplier invoices arrive, and credit notes reduce them' : 'cash basis: from reconciled bank lines, when money actually moves'}. Check the figures with your accountant before filing.
+              </p>
+              <p>Change this with the VAT Scheme setting above.
               </p>
               {vatReturn.warnings.map((w) => (
                 <p key={w} className="text-amber-400">{w}</p>
@@ -2337,7 +2426,7 @@ const statutoryMetrics = useMemo(() => {
                     <span className="font-mono text-indigo-300 font-bold">£{employeeNic.toFixed(2)}</span>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span>Employer Class 1 Secondary NIC (13.8%)</span>
+                    <span>Employer Class 1 Secondary NIC (15%, estimate)</span>
                     <span className="font-mono text-amber-300 font-bold">£{employerNic.toFixed(2)}</span>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-950/20 border border-purple-500/30">
@@ -2512,7 +2601,7 @@ const statutoryMetrics = useMemo(() => {
                           <button
                             type="button"
                             onClick={async () => {
-                              const batchRef = `HMRC-GA-${new Date().getFullYear()}-B0${Math.floor(Math.random() * 80 + 10)}`;
+                              const batchRef = randomRef(`HMRC-GA-${new Date().getFullYear()}`, 4);
                               await db.giftAidClaims.update(claim.id!, {
                                 status: 'Submitted to HMRC',
                                 hmrcBatchReference: batchRef
@@ -3221,6 +3310,8 @@ const statutoryMetrics = useMemo(() => {
               initialAmount={motoInitialAmount}
               onClose={() => setPhonePaymentContact(null)}
               onPaid={async (amount) => {
+                // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
+                await issueInvoice(phonePaymentContact);
                 await db.contacts.update(phonePaymentContact.id!, {
                   invoiceStatus: 'Paid',
                   paymentMethod: 'Stripe Card',
@@ -3231,9 +3322,10 @@ const statutoryMetrics = useMemo(() => {
                   category: 'Customer Settlement',
                   reference: `MOTO-${phonePaymentContact.accountNumber}`,
                   counterparty: phonePaymentContact.company || phonePaymentContact.name,
-                  grossAmount: amount,
-                  vatAmount: amount * 0.2,
-                  netAmount: amount * 0.8,
+                  // The card charge is the gross amount, VAT included.
+                  grossAmount: splitGross(amount, 'standard').gross,
+                  vatAmount: splitGross(amount, 'standard').vat,
+                  netAmount: splitGross(amount, 'standard').net,
                   status: 'Settled',
                   paymentMethod: 'Stripe Card',
                   timestamp: new Date().toISOString(),
