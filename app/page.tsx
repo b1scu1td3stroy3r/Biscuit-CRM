@@ -36,7 +36,8 @@ import {
   StoredTemplate,
   AuditRecord,
   EmployeeProfile,
-  OrgStructureType
+  OrgStructureType,
+  InventoryItem,
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
@@ -44,6 +45,8 @@ import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '
 import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
+import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
+import { liveQuery } from 'dexie';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
@@ -302,7 +305,7 @@ export default function Dashboard() {
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
   const [soItems, setSoItems] = useState<{ itemId: string; name: string; quantity: number; unitPrice: number; location: string }[]>([
-    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: 'Bay 1 - Rack A' }
+    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }
   ]);
   const [soPaymentRoute, setSoPaymentRoute] = useState<'Invoice Terms' | 'Immediate Card'>('Invoice Terms');
 
@@ -325,46 +328,28 @@ export default function Dashboard() {
     }
     const orderNum = randomRef('ORD');
 
+    // Reserve stock through the stock engine: what's available is reserved,
+    // anything short goes on back order and fills when goods arrive.
+    let shortfalls: { name: string; short: number }[] = [];
     try {
-      const inv = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
-      const updatedInv = inv.map((invItem: any) => {
-        const matchingSOItem = soItems.find(si => si.name.toLowerCase() === invItem.item.toLowerCase() || invItem.id === si.itemId);
-        if (matchingSOItem) {
-          const newReserved = (invItem.reserved || 0) + matchingSOItem.quantity;
-          return {
-            ...invItem,
-            reserved: newReserved,
-            available: Math.max(0, invItem.onHand - newReserved)
-          };
-        }
-        return invItem;
-      });
-      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
-    } catch (err) {
-      console.warn(err);
-    }
-
-    try {
-      const newDispatchOrder = {
+      const plan = await reserveForOrder(orderNum, soItems.filter(si => si.quantity > 0).map((si, idx) => ({ id: `line-${idx + 1}`, sku: si.itemId || undefined, name: si.name, quantity: si.quantity, location: si.location })), senderName);
+      shortfalls = plan.shortfalls;
+      await addRecord('dispatchOrders', {
         id: `DSP-${Date.now()}`,
         orderNumber: orderNum,
         customer: salesOrderContact.company || salesOrderContact.name,
-        destination: salesOrderContact.address || 'Standard Delivery Hub, UK',
-        weightKg: 15.0,
-        carrier: 'DPD Express',
-        trackingCode: 'Not booked',
+        contactId: salesOrderContact.id,
+        destination: salesOrderContact.shippingAddress || salesOrderContact.billingAddress || '',
+        carrier: '',
+        trackingCode: '',
         status: 'Ready for Picking',
-        items: soItems.map((si, idx) => ({
-          id: `item-${Date.now()}-${idx}`,
-          name: si.name,
-          quantity: si.quantity,
-          location: si.location || 'Bay 1 - Rack A',
-          status: 'Reserved'
-        }))
-      };
-      await addRecord('dispatchOrders', newDispatchOrder);
+        paymentRoute: soPaymentRoute,
+        lineValues: soItems.map(si => ({ name: si.name, quantity: si.quantity, unitPrice: si.unitPrice })),
+        items: plan.lines.map(l => ({ ...l, location: l.location || '' })),
+      });
     } catch (err) {
-      console.warn(err);
+      alert(`The order couldn't be saved: ${err instanceof Error ? err.message : err}`);
+      return;
     }
 
     // Move Contact to Active Sales / Closed Deals stage
@@ -390,8 +375,10 @@ export default function Dashboard() {
     }
 
     setSalesOrderContact(null);
-    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: 'Bay 1 - Rack A' }]);
-    alert(`✅ Sales Order ${orderNum} confirmed! Stock lines have entered 'Reserved' status and Operations has been notified for picking.`);
+    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }]);
+    alert(shortfalls.length
+      ? `Sales order ${orderNum} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
+      : `Sales order ${orderNum} saved. Stock is reserved and the order is with Operations for picking.`);
   };
   // Who signed in. Nothing but the splash page shows until this has a role.
   const [identity, setIdentityState] = useState<Identity | null>(null);
@@ -473,6 +460,12 @@ export default function Dashboard() {
     leadSource: '',
     marketingConsent: 'unknown' as 'opted_in' | 'unknown',
   });
+  // Live stock list (stock engine), for sales order lines.
+  const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.inventory.toArray()).subscribe({ next: setStockItems, error: () => {} });
+    return () => sub.unsubscribe();
+  }, []);
   // Campaign codes, offered as lead sources when adding a contact.
   const [campaignCodes, setCampaignCodes] = useState<{ id: string; code: string }[]>([]);
 
@@ -778,6 +771,7 @@ export default function Dashboard() {
       // Then move the old JSON blocks into their own tables (once, verified).
       .then(() => migrateLegacyRecords())
       .then((r) => { if (r.problems.length) console.warn('Record move:', r.problems); })
+      .then(() => migrateLegacyStock())
       .catch((err) => console.error('Loading local business data failed:', err))
       .finally(() => setLocalDocsReady(true));
   }, []);
@@ -2437,10 +2431,7 @@ export default function Dashboard() {
 
       {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}
       {salesOrderContact && (() => {
-        let availableInventory: any[] = [];
-        try {
-          availableInventory = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
-        } catch (e) {}
+        const availableInventory = stockItems.map(i => ({ id: i.sku, item: i.name, available: i.availableToSell, location: i.binLocation, unitPrice: i.unitPrice }));
 
         const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
 
@@ -2500,8 +2491,8 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        const defaultItem = availableInventory[0] || { id: '', item: 'Custom Item', location: 'Bay 1' };
-                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: 20.0, location: defaultItem.location }]);
+                        const defaultItem = availableInventory[0] || { id: '', item: 'Service', location: '', unitPrice: 0 };
+                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: defaultItem.unitPrice || 0, location: defaultItem.location }]);
                       }}
                       className="text-xs text-sky-400 hover:text-sky-300 font-bold"
                     >
@@ -2523,15 +2514,17 @@ export default function Dashboard() {
                                 ...updated[idx],
                                 name: e.target.value,
                                 itemId: match?.id || '',
-                                location: match?.location || 'Bay 1 - Rack A'
+                                location: match?.location || '',
+                                unitPrice: updated[idx].unitPrice || match?.unitPrice || 0
                               };
                               setSoItems(updated);
                             }}
                             className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white"
                           >
+                            {!availableInventory.some(i => i.item === item.name) && <option value={item.name}>{item.name || 'Choose…'}</option>}
                             {availableInventory.map(invItem => (
                               <option key={invItem.id} value={invItem.item}>
-                                {invItem.item} (Avail: {invItem.available})
+                                {invItem.item} ({invItem.available} available)
                               </option>
                             ))}
                           </select>

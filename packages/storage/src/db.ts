@@ -132,8 +132,13 @@ export interface InventoryItem {
   reserved: number;
   availableToSell: number;
   reorderPoint?: number;
+  /** How many to order when it runs low. */
+  reorderQty?: number;
   status: 'Healthy' | 'Low Stock' | 'Critical';
   unitPrice?: number;
+  /** What it costs to buy (for purchase orders and stock value). */
+  unitCost?: number;
+  preferredVendor?: string;
   updatedAt: string;
 }
 
@@ -555,6 +560,7 @@ export class BiscuitDB extends Dexie {
   invoices!: Table<import('./invoicing').Invoice, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  stockMovements!: Table<import('./stock').StockMovement, string>;
 
   constructor() {
     super('biscuit_crm_db');
@@ -640,6 +646,10 @@ export class BiscuitDB extends Dexie {
     this.version(17).stores({
       campaigns: 'id, status, updatedAt',
       marketingSuppressions: 'id, at'
+    });
+    // Stock movement history (stock.ts): every change to a count, with its reason.
+    this.version(18).stores({
+      stockMovements: 'id, sku, type, at'
     });
   }
 }

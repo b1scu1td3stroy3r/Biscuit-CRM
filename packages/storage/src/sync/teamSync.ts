@@ -41,12 +41,13 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'invoice', table: 'invoices', key: 'text' },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
   { entityType: 'suppression', table: 'marketingSuppressions', key: 'text' },
+  { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
 ];
 
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe',
+  creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', stockMovement: 'Stock movement',
 };
 
 export interface TeamSyncResult {

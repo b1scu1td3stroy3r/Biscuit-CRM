@@ -26,11 +26,21 @@ import {
   Mail,
   Send
 } from 'lucide-react';
-import { withoutOldSampleStock } from '../packages/storage/src/sampleData';
 import { useRecords } from '../packages/storage/src/useRecords';
 import { addRecord } from '../packages/storage/src/recordTables';
-import { localDocs } from '../packages/storage/src/localDocs';
+import StockControl from './StockControl';
+import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
+
+function nextPONumber(existing: { poNumber?: string }[]): string {
+  const year = new Date().getFullYear();
+  let max = 0;
+  for (const p of existing) {
+    const m = new RegExp(`^PO-${year}-(\\d+)$`).exec(p.poNumber || '');
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `PO-${year}-${String(max + 1).padStart(4, '0')}`;
+}
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -53,7 +63,7 @@ export interface PurchaseOrder {
   quantity: number;
   unitPrice: number;
   amount: number;
-  status: 'Draft' | 'Approved' | 'Sent' | 'Received' | 'Cancelled';
+  status: 'Draft' | 'Approved' | 'Sent' | 'Part received' | 'Received' | 'Cancelled';
   createdAt: string;
   approvedBy?: string;
   paymentType?: 'Finance Invoice' | 'Card Upfront';
@@ -97,30 +107,17 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   // Live Stock & Goods Inwards State
-  const [receivingPO, setReceivingPO] = useState<PurchaseOrder | null>(null);
-  const [receivedQty, setReceivedQty] = useState<number>(0);
-  const [stockLocation, setStockLocation] = useState<string>('Bay 1 - Rack A');
 
-  const [inventory, setInventory] = useState<StockItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localDocs.getItem('biscuit_crm_inventory');
-        if (saved) return withoutOldSampleStock(JSON.parse(saved));
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    // Start empty: stock comes from goods-in, imports or manual entry, never made up.
-    return [];
-  });
-
+  // Stock comes from the stock engine's table (stockStore.ts), shared live with every screen.
+  const [inventory, setInventory] = useState<StockItem[]>([]);
+  const [receivePoId, setReceivePoId] = useState<string | null>(null);
   useEffect(() => {
-    try {
-      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(inventory));
-    } catch (e) {
-      console.warn(e);
-    }
-  }, [inventory]);
+    const sub = liveQuery(() => db.inventory.toArray()).subscribe({
+      next: rows => setInventory(rows.map(r => ({ id: String(r.id), sku: r.sku, item: r.name, category: r.category, onHand: r.onHand, reserved: r.reserved, available: r.availableToSell, reorderLevel: r.reorderPoint ?? 0, location: r.binLocation, lastRestocked: r.updatedAt?.slice(0, 10) || '' }))),
+      error: () => {},
+    });
+    return () => sub.unsubscribe();
+  }, []);
 
   // Modals
   const [showPOModal, setShowPOModal] = useState(false);
@@ -221,8 +218,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const handleCreatePO = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPO.vendorName || !newPO.item) return;
-    const poNum = `PO-2026-00${pos.length + 1}`;
+    const poNum = nextPONumber(pos);
     const calculatedAmount = Number(newPO.quantity) * Number(newPO.unitPrice);
+    const stocked = inventory.find(i => i.item.toLowerCase() === newPO.item.trim().toLowerCase() || i.sku.toLowerCase() === newPO.item.trim().toLowerCase());
     const isCard = newPO.paymentType === 'Card Upfront';
     const entry: PurchaseOrder = {
       id: `po-${Date.now()}`,
@@ -237,7 +235,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       createdAt: new Date().toISOString().substring(0, 10),
       approvedBy: currentEmployee?.name || 'Authorized Procurement Officer',
       paymentType: newPO.paymentType,
-      isPaidUpfront: isCard
+      isPaidUpfront: isCard,
+      ...({ sku: stocked?.sku, lines: [{ sku: stocked?.sku, name: stocked?.item || newPO.item, quantity: Number(newPO.quantity) || 1, unitCost: Number(newPO.unitPrice) || 0, receivedQty: 0 }] } as any),
     };
 
     // If paid upfront via card, log immediate settled outgoing
@@ -291,7 +290,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   };
 
   const handleConvertQuoteToPO = (quote: VendorQuote) => {
-    const poNum = `PO-2026-00${pos.length + 1}`;
+    const poNum = nextPONumber(pos);
     const newPOEntry: PurchaseOrder = {
       id: `po-${Date.now()}`,
       poNumber: poNum,
@@ -424,70 +423,6 @@ Biscuit CRM`;
     setEmailModalPO(null);
     setActiveTab('audit');
     alert(`✅ Purchase Order ${po.poNumber} transmitted and queued as a pending action for the Finance team.`);
-  };
-
-  const handleConfirmGoodsIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!receivingPO) return;
-
-    // 1. Update PO Status to Received
-    setPos(pos.map(p => p.id === receivingPO.id ? { ...p, status: 'Received' } : p));
-
-    const existingMatch = inventory.find(
-      i => i.item.toLowerCase() === receivingPO.item.toLowerCase() ||
-           receivingPO.item.toLowerCase().includes(i.item.toLowerCase())
-    );
-
-    // 2. Update or Create Stock Item
-    let assignedSku = '';
-    let targetBay = stockLocation;
-
-    setInventory(prev => {
-      if (existingMatch) {
-        assignedSku = existingMatch.sku;
-        targetBay = stockLocation || existingMatch.location;
-        return prev.map(item => item.id === existingMatch.id ? {
-          ...item,
-          onHand: item.onHand + receivedQty,
-          available: item.available + receivedQty,
-          lastRestocked: new Date().toISOString().substring(0, 10),
-          location: targetBay
-        } : item);
-      } else {
-        assignedSku = randomRef(`SKU-${receivingPO.item.substring(0, 3).toUpperCase()}`, 6);
-        const newStock: StockItem = {
-          id: `stk-${Date.now()}`,
-          sku: assignedSku,
-          item: receivingPO.item,
-          category: 'Warehouse Stock',
-          onHand: receivedQty,
-          reserved: 0,
-          available: receivedQty,
-          reorderLevel: 25,
-          location: targetBay || 'Bay 1 - Rack A',
-          lastRestocked: new Date().toISOString().substring(0, 10)
-        };
-        return [newStock, ...prev];
-      }
-    });
-
-    // 3. Audit in Newsfeed for Sales and CS visibility
-    try {
-      await db.newsFeed.add({
-        title: `GOODS RECEIVED: +${receivedQty} units of ${receivingPO.item}`,
-        content: `Warehouse Goods In completed receipt of PO ${receivingPO.poNumber} from ${receivingPO.vendorName}. Available stock incremented in ${stockLocation}. Sales and CS pipelines updated.`,
-        category: 'Goods In',
-        department: 'Operations',
-        actor: currentEmployee?.name || 'Authorized Procurement Officer',
-        badgeColor: 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10',
-        createdAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.warn(err);
-    }
-
-    setReceivingPO(null);
-    alert(`✅ Goods In recorded: +${receivedQty} units added to live stock.`);
   };
 
   const handleRegisterVendor = (e: React.FormEvent) => {
@@ -817,6 +752,21 @@ Biscuit CRM`;
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-400">{po.createdAt}</td>
                   <td className="py-3 px-4 text-right">
+                    {po.status === 'Draft' && (
+                      <button
+                        onClick={() => {
+                          let vendorName = po.vendorName;
+                          if (!vendorName) {
+                            vendorName = (prompt(`Which supplier is ${po.poNumber} for?`) || '').trim();
+                            if (!vendorName) return;
+                          }
+                          setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, status: 'Approved', approvedBy: currentEmployee?.name || 'Procurement' } : p));
+                        }}
+                        className="mr-1 px-2.5 py-1 rounded-sm bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition"
+                      >
+                        Approve
+                      </button>
+                    )}
                     {po.status === 'Approved' && (
                       <button
                         onClick={() => {
@@ -828,11 +778,11 @@ Biscuit CRM`;
                         Transmit &rarr;
                       </button>
                     )}
-                    {po.status === 'Sent' && (
+                    {(po.status === 'Sent' || po.status === 'Approved' || (po.status as string) === 'Part received') && (
                       <button
                         onClick={() => {
-                          setReceivingPO(po);
-                          setReceivedQty(po.quantity);
+                          setReceivePoId(po.id);
+                          setActiveTab('stock');
                         }}
                         className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition inline-flex items-center gap-1 shadow-sm"
                       >
@@ -956,65 +906,7 @@ Biscuit CRM`;
 
             {/* VIEW: LIVE STOCK LEVELS & GOODS IN AUDIT */}
       {activeTab === 'stock' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-400"/> Centralized Warehouse Stock & Inventory Ledger
-              </h4>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Real-time stock levels synchronized across Procurement, Sales quotes, and Customer Services support cases.
-              </p>
-            </div>
-            <span className="text-xs font-mono text-slate-400">
-              Total Units On Hand: {inventory.reduce((s, i) => s + i.onHand, 0).toLocaleString()}
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">SKU Code</th>
-                  <th className="py-3 px-4">Item & Description</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Location Bay</th>
-                  <th className="py-3 px-4 text-right">Physical On Hand</th>
-                  <th className="py-3 px-4 text-right">Reserved (Sales)</th>
-                  <th className="py-3 px-4 text-right">Available to Sell</th>
-                  <th className="py-3 px-4 text-center">Stock Health</th>
-                  <th className="py-3 px-4 text-right">Last Restocked</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60 font-mono">
-                {inventory.map(item => {
-                  const isLow = item.available <= item.reorderLevel;
-                  return (
-                    <tr key={item.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 text-indigo-400 font-bold">{item.sku}</td>
-                      <td className="py-3 px-4 font-sans font-bold text-white">{item.item}</td>
-                      <td className="py-3 px-4 font-sans text-slate-400">{item.category}</td>
-                      <td className="py-3 px-4 text-slate-300">{item.location}</td>
-                      <td className="py-3 px-4 text-right text-slate-200 font-bold">{item.onHand.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right text-amber-400">{item.reserved.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-right text-emerald-400 font-black text-sm">{item.available.toLocaleString()}</td>
-                      <td className="py-3 px-4 text-center">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          isLow
-                            ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                            : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                        }`}>
-                          {isLow ? 'LOW STOCK' : 'IN STOCK'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right text-slate-500 font-sans">{item.lastRestocked}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <StockControl currentUser={currentEmployee?.name || 'Procurement'} openReceivePoId={receivePoId} onDone={() => setReceivePoId(null)} />
       )}
 
       {/* VIEW 4: SPEND AUDIT TRAIL */}
@@ -1516,120 +1408,6 @@ Biscuit CRM`;
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-      {/* MODAL 5: GOODS INWARDS RECEIVING & STOCK INCREMENT */}
-      {receivingPO && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400"/> Goods Inwards Receiving Dock
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Receiving stock against <span className="text-indigo-400 font-mono font-bold">{receivingPO.poNumber}</span> from {receivingPO.vendorName}.
-                </p>
-              </div>
-              <button onClick={() => setReceivingPO(null)} className="text-slate-400 hover:text-white p-1">
-                <X className="w-5 h-5"/>
-              </button>
-            </div>
-
-            {(() => {
-              const match = inventory.find(i => 
-                receivingPO && (i.item.toLowerCase() === receivingPO.item.toLowerCase() || 
-                receivingPO.item.toLowerCase().includes(i.item.toLowerCase()))
-              );
-              return (
-                <div className={`p-3 rounded-xl border text-xs mb-2 ${
-                  match 
-                    ? 'bg-sky-950/40 border-sky-500/40 text-sky-200' 
-                    : 'bg-purple-950/40 border-purple-500/40 text-purple-200'
-                }`}>
-                  {match ? (
-                    <div>
-                      <span className="font-bold">📦 Existing Stock Type Found:</span> SKU <span className="font-mono font-bold">{match.sku}</span> is currently stored in <span className="font-bold underline">{match.location}</span>. Storing here will increment active count from {match.onHand} to {match.onHand + receivedQty}.
-                    </div>
-                  ) : (
-                    <div>
-                      <span className="font-bold">✨ Brand New Stock Type:</span> System will generate a new SKU ID and create an active warehouse record. Assign an initial bay below.
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            <form onSubmit={handleConfirmGoodsIn} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Item Title</label>
-                <input
-                  type="text"
-                  disabled
-                  value={receivingPO.item}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-bold cursor-not-allowed"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Ordered Quantity</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={`${receivingPO.quantity} units`}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-400 font-mono cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Accepted Inwards Qty</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={receivedQty}
-                    onChange={(e) => setReceivedQty(parseInt(e.target.value) || 0)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Assign Warehouse Bin / Bay Location</label>
-                <select
-                  value={stockLocation}
-                  onChange={(e) => setStockLocation(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-emerald-500"
-                >
-                  <option value="Bay 1 - Rack A">Bay 1 - Rack A (Fast Picking)</option>
-                  <option value="Bay 2 - Rack B">Bay 2 - Rack B (Export Packaging)</option>
-                  <option value="Bay 3 - Pallet Rack 1">Bay 3 - Pallet Rack 1 (Heavy Bulk)</option>
-                  <option value="Bay 4 - Quarantine / Inspec">Bay 4 - Quarantine / Inspection</option>
-                </select>
-              </div>
-
-              <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between text-xs font-mono">
-                <span className="text-emerald-300">New Physical Addition:</span>
-                <span className="text-emerald-400 font-black">+{receivedQty} Units into Live Stock</span>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setReceivingPO(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
-                >
-                  <CheckCircle2 className="w-4 h-4"/> Confirm Stock Ingest & Increment
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
