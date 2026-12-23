@@ -7,6 +7,18 @@ import {
 } from 'lucide-react';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
 import { parseContactsCSV, parseStaffCSV } from '../packages/storage/src/importUtils';
+import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppliersCSV, QuoteImport, SupplierRow } from '../packages/storage/src/importRecords';
+import { quoteTotals } from '../packages/storage/src/quoting';
+import { findSelf } from '../packages/storage/src/selfProfile';
+
+type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
+const TEMPLATES: Record<'suppliers' | 'quotes', { file: string; csv: string }> = {
+  suppliers: { file: 'biscuit_suppliers_template.csv', csv: `Supplier,Contact,Email,Phone,VAT Number,Payment Terms,Address,Status
+"Example Supplies Ltd","Sam Example","orders@example-supplies.test","01632 960000","GB000000000","Net 30","1 Example Road, Leeds","Approved"` },
+  quotes: { file: 'biscuit_quotes_template.csv', csv: `Quote Number,Customer,Customer Email,Status,Valid Until,Deposit %,Notes,Description,Quantity,Unit Price,Discount %,VAT,Unit Cost
+"Q-0001","Example Enterprise Ltd","billing@example.com","Sent","31/01/2027","0","","Widget",10,100,5,"Standard",60
+"Q-0001","Example Enterprise Ltd","billing@example.com","Sent","31/01/2027","0","","Installation",1,250,0,"Standard",` },
+};
 
 interface DataImportWizardProps {
   onImportComplete: () => void;
@@ -36,7 +48,9 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
     URL.revokeObjectURL(url);
   };
 
-  const [activeTrack, setActiveTrack] = useState<'contacts' | 'staff'>('contacts');
+  const [activeTrack, setActiveTrack] = useState<Track>('contacts');
+  const [parsedSuppliers, setParsedSuppliers] = useState<SupplierRow[]>([]);
+  const [parsedQuotes, setParsedQuotes] = useState<QuoteImport[]>([]);
   const [fileContent, setFileContent] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [parsedContacts, setParsedContacts] = useState<Partial<Contact>[]>([]);
@@ -62,6 +76,14 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         const res = parseContactsCSV(text);
         setParsedContacts(res.valid);
         setParseErrors(res.errors);
+      } else if (activeTrack === 'suppliers') {
+        const res = parseSuppliersCSV(text);
+        setParsedSuppliers(res.valid);
+        setParseErrors(res.errors);
+      } else if (activeTrack === 'quotes') {
+        const res = parseQuotesCSV(text);
+        setParsedQuotes(res.valid);
+        setParseErrors(res.errors);
       } else {
         const res = parseStaffCSV(text);
         setParsedStaff(res.valid);
@@ -72,6 +94,12 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
   };
 
   const handleDownloadTemplate = () => {
+    if (activeTrack === 'suppliers' || activeTrack === 'quotes') {
+      const t = TEMPLATES[activeTrack];
+      const url = URL.createObjectURL(new Blob([t.csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a'); a.href = url; a.download = t.file; a.click();
+      return;
+    }
     if (activeTrack === 'contacts') {
       const sampleCSV = 
 `Contact Name,Company,Email,Phone,Pipeline Stage,CRN,Deal Value,Account Manager,Billing Address
@@ -87,12 +115,11 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
       a.click();
     } else {
       const sampleCSV = 
-`Full Name,Job Title,Department,Hierarchy Tier
-"Alex Smith","Commercial Executive","Sales","Staff"
-"Team Leader","Commercial Lead","Sales","Team Leader"
-"Liam Hughes","Fulfillment Director","Operations","Manager"
-"Elena Rostova","Head of Accounts","Finance","Staff"
-"Mark Thompson","IT Support Engineer","IT","Staff"`;
+`Full Name,Job Title,Department,Position,Email,Manager
+"Jo Director","Managing Director","MD","Director","jo@example.com",""
+"Liam Hughes","Operations Manager","Operations","Manager","liam@example.com","Jo Director"
+"Priya Shah","Warehouse Team Leader","Operations","Team Leader","priya@example.com","Liam Hughes"
+"Alex Smith","Warehouse Operative","Operations","Staff","alex@example.com","Priya Shah"`;
 
       const blob = new Blob([sampleCSV], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -111,10 +138,18 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
       if (activeTrack === 'contacts') {
         let importedCount = 0;
         const currentCount = await db.contacts.count();
+        const [existingContacts, roster] = await Promise.all([db.contacts.toArray(), db.employees.toArray()]);
+        const seen = new Set(existingContacts.map((c) => `${(c.company || '').toLowerCase()}|${(c.email || '').toLowerCase()}`));
+        let duplicates = 0;
 
         for (let i = 0; i < parsedContacts.length; i++) {
           const item = parsedContacts[i];
-          const accNumber = `ACC-${10001 + currentCount + i}`;
+          const dupKey = `${(item.company || '').toLowerCase()}|${(item.email || '').toLowerCase()}`;
+          if (seen.has(dupKey)) { duplicates++; continue; }
+          seen.add(dupKey);
+          const accNumber = `ACC-${10001 + currentCount + importedCount}`;
+          // The account manager becomes the account owner (they get XP when its invoices are paid).
+          const owner = item.accountManager ? findSelf(roster, item.accountManager) : undefined;
 
           const contactPayload: Contact = {
             accountNumber: accNumber,
@@ -126,6 +161,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             stage: item.stage || 'Lead',
             dealValue: item.dealValue || 0,
             accountManager: item.accountManager || currentUser,
+            ownerId: owner?.id,
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
             internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
@@ -145,29 +181,20 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           importedCount++;
         }
 
-        setImportSummary(`Successfully imported ${importedCount} customer/lead accounts into the pipeline.`);
+        setImportSummary(`Imported ${importedCount} customers.${duplicates ? ` ${duplicates} already there, skipped.` : ''}`);
         setParsedContacts([]);
+      } else if (activeTrack === 'suppliers') {
+        const r = await importSuppliers(parsedSuppliers);
+        setImportSummary(`Imported ${r.added} suppliers.${r.skipped.length ? ` Already there, skipped: ${r.skipped.join(', ')}.` : ''}`);
+        setParsedSuppliers([]);
+      } else if (activeTrack === 'quotes') {
+        const me = findSelf(await db.employees.toArray(), currentUser);
+        const r = await importQuotes(parsedQuotes, { id: me?.id, name: me?.name || currentUser });
+        setImportSummary(`Imported ${r.added} quotes.${r.skipped.length ? ` Already there, skipped: ${r.skipped.join(', ')}.` : ''}${r.unmatched.length ? ` No matching customer (import customers first, or check the spelling): ${r.unmatched.join(', ')}.` : ''}`);
+        setParsedQuotes([]);
       } else {
-        let importedStaffCount = 0;
-
-        for (const item of parsedStaff) {
-          const staffPayload: EmployeeProfile = {
-            name: item.name || 'Staff Member',
-            role: item.role || 'Specialist',
-            department: item.department || 'Sales',
-            tier: item.tier || 'Staff',
-            status: 'Active',
-            xp: Number(item.xp) || 0,
-            level: item.level || 2,
-            dealsClosed: 0,
-            handoverActive: false,
-          };
-
-          await db.employees.add(staffPayload);
-          importedStaffCount++;
-        }
-
-        setImportSummary(`Successfully enrolled ${importedStaffCount} personnel into the organization directory.`);
+        const r = await importStaff(parsedStaff as any);
+        setImportSummary(`Added ${r.added} staff, ${r.managersLinked} linked to their manager.${r.skipped.length ? ` Already on the roster, skipped: ${r.skipped.join(', ')}.` : ''}${r.managersMissing.length ? ` Manager not found: ${r.managersMissing.join('; ')}.` : ''}`);
         setParsedStaff([]);
       }
 
@@ -233,6 +260,12 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         >
           <Users className="w-4 h-4" /> 2. Upload Staff Roster & Hierarchy (Org Structure)
         </button>
+        {(['suppliers', 'quotes'] as const).map((t, k) => (
+          <button key={t} onClick={() => { setActiveTrack(t); setParsedContacts([]); setParsedStaff([]); setParsedSuppliers([]); setParsedQuotes([]); setFileName(''); setParseErrors([]); }}
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition ${activeTrack === t ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}>
+            <FileSpreadsheet className="w-4 h-4" /> {k + 3}. {t === 'suppliers' ? 'Suppliers' : 'Quotes (import customers first)'}
+          </button>
+        ))}
       </div>
 
       {/* Drag & Drop File Upload Area */}
@@ -242,7 +275,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         </div>
         <div>
           <h4 className="font-semibold text-slate-200 text-sm">
-            {fileName ? `Loaded: ${fileName}` : `Choose your ${activeTrack === 'contacts' ? 'Customer / Lead' : 'Staff Roster'} CSV`}
+            {fileName ? `Loaded: ${fileName}` : `Choose your ${({ contacts: 'customers', staff: 'staff', suppliers: 'suppliers', quotes: 'quotes' } as const)[activeTrack]} CSV`}
           </h4>
           <p className="text-xs text-slate-500 mt-0.5">UTF-8 Encoded CSV or export file from any external CRM</p>
         </div>
@@ -352,8 +385,8 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
                   <th className="px-4 py-2">Staff Member</th>
                   <th className="px-4 py-2">Job Title</th>
                   <th className="px-4 py-2">Department</th>
-                  <th className="px-4 py-2">Tier</th>
-                  <th className="px-4 py-2">Initial Rank</th>
+                  <th className="px-4 py-2">Position</th>
+                  <th className="px-4 py-2">Email and manager</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
@@ -368,7 +401,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
                       </span>
                     </td>
                     <td className="px-4 py-2 font-mono text-amber-400 font-bold">
-                      Lv.{s.level} ({s.tier === 'Staff' ? '10-Lvl System' : '5-Lvl System'})
+                      {s.email || ''}{(s as any).managerName ? ` · reports to ${(s as any).managerName}` : ''}
                     </td>
                   </tr>
                 ))}
@@ -377,6 +410,31 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           </div>
         </div>
       )}
+
+      {(activeTrack === 'suppliers' && parsedSuppliers.length > 0) || (activeTrack === 'quotes' && parsedQuotes.length > 0) ? (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="font-bold text-slate-100 text-sm">Preview: {activeTrack === 'suppliers' ? `${parsedSuppliers.length} suppliers` : `${parsedQuotes.length} quotes (${parsedQuotes.reduce((n, q) => n + q.lines.length, 0)} lines)`}</h4>
+            <button onClick={handleCommitImport} disabled={isProcessing} className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+              {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Import
+            </button>
+          </div>
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-800">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-950 text-slate-400">
+                {activeTrack === 'suppliers'
+                  ? <tr><th className="px-4 py-2">Supplier</th><th className="px-4 py-2">Contact</th><th className="px-4 py-2">Email</th><th className="px-4 py-2">Terms</th><th className="px-4 py-2">Status</th></tr>
+                  : <tr><th className="px-4 py-2">Quote</th><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Lines</th><th className="px-4 py-2">Total</th><th className="px-4 py-2">Status</th></tr>}
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {activeTrack === 'suppliers'
+                  ? parsedSuppliers.map((v, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{v.name}</td><td className="px-4 py-2">{v.contact}</td><td className="px-4 py-2">{v.email}</td><td className="px-4 py-2">{v.paymentTerms}</td><td className="px-4 py-2">{v.status}</td></tr>)
+                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">£{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

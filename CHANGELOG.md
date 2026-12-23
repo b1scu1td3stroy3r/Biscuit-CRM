@@ -10,6 +10,7 @@
 - Business set-up for any shape of business, with approval rules for quotes and purchase orders and the kinds of order you take (#71).
 - Quotes screen: approval, send, accept, revise, then invoice or sales order (#71).
 - Whiteboard canvas with connectors and drawing, per team, department or company (#71).
+- Import suppliers and quotes from CSV; staff import now keeps emails, managers and positions, and puts Procurement and Customer Services staff in the right department; re-importing skips duplicates.
 - Card payments through each business's own Stripe account (#64); clearer team sync messages (#65).
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
