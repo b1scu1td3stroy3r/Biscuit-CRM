@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { downloadCsv } from '../packages/storage/src/csv';
 import { 
   db, 
   ITTicket, 
@@ -338,27 +339,20 @@ export default function ITHelpdesk({ currentProfile, onAwardXP }: ITHelpdeskProp
   const exportAuditCSV = () => {
     const headers = ['Ticket Number', 'Title', 'Category', 'Priority', 'Status', 'Requester', 'Dept', 'Technician', 'Created At', 'Resolved At', 'SLA Breached'];
     const rows = auditedTickets.map(t => [
-      `"${t.ticketNumber}"`,
-      `"${t.title.replace(/"/g, '""')}"`,
-      `"${t.category}"`,
-      `"${t.priority}"`,
-      `"${t.status}"`,
-      `"${t.requesterName}"`,
-      `"${t.requesterDepartment}"`,
-      `"${t.assignedTechName || 'Unassigned'}"`,
-      `"${t.createdAt}"`,
-      `"${t.resolvedAt || '—'}"`,
-      `"${t.slaBreached ? 'YES' : 'NO'}"`
+      t.ticketNumber,
+      t.title,
+      t.category,
+      t.priority,
+      t.status,
+      t.requesterName,
+      t.requesterDepartment,
+      t.assignedTechName || 'Unassigned',
+      t.createdAt,
+      t.resolvedAt || '—',
+      t.slaBreached ? 'YES' : 'NO'
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `IT_Audit_Report_${auditHorizon.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv([headers, ...rows], `IT_Audit_Report_${auditHorizon.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`);
   };
 
   const getPriorityBadge = (pri: ITTicketPriority) => {

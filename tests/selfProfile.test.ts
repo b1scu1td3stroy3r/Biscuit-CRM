@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 const store = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), clear: () => store.clear() };
 (globalThis as any).window ??= globalThis;
+import { canManageUsers } from '../lib/permissions';
 import { db } from '../packages/storage/src/db';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 
@@ -25,5 +26,22 @@ describe('own profile', () => {
     expect(me.name).toBe('Sam');
     expect(me.department).toBe('Sales');
     expect(me.clearanceLevel).toBe(1);
+  });
+  const ghost = { name: 'Managing Director', role: 'Sales team', department: 'Sales', tier: 'Staff', clearanceLevel: 1, status: 'Active', xp: 20, level: 1, dealsClosed: 0, handoverActive: false } as any;
+  const signInAs = (o: object) => localStorage.setItem('biscuit_identity', JSON.stringify({ provider: 'microsoft', email: 'boss@outlook.com', name: 'Bo Boss', personal: true, role: 'MD', roleSource: 'personal', ...o }));
+
+  it('is not made before anyone has signed in or chosen a role', async () => {
+    await expect(ensureSelfProfile('Managing Director')).rejects.toThrow('signed in');
+    signInAs({ role: null });
+    await expect(ensureSelfProfile('Bo Boss')).rejects.toThrow('signed in');
+    expect(await db.employees.count()).toBe(0);
+  });
+  it.each(['Bo Boss', 'Managing Director'])('takes over the entry older versions made before sign-in (shown as %s)', async (name) => {
+    const id = await db.employees.add(ghost);
+    signInAs({});
+    const me = await ensureSelfProfile(name);
+    expect(me).toMatchObject({ id, name, email: 'boss@outlook.com', department: 'MD', clearanceLevel: 5, xp: 20 });
+    expect(canManageUsers(await db.employees.get(id))).toBe(true);
+    expect(await db.employees.count()).toBe(1);
   });
 });

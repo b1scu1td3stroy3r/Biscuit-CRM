@@ -15,7 +15,9 @@
 // - Leavers get a final payslip with any untaken holiday paid, and a P45.
 // Biscuit records that these were done; it doesn't give legal advice.
 
+import type { LeaveRequest } from './db';
 import { addDays, daysBetween, ukDate } from './invoicing';
+import { leaveBalance, LeaveEmployee, LeaveSettings } from './leave';
 
 export type PeopleOwner = 'HR' | 'Manager' | 'IT' | 'Finance' | 'Employee';
 export type ChecklistKind = 'onboarding' | 'offboarding';
@@ -208,4 +210,14 @@ export function holidayOwedOnLeaving(entitlementDays: number, leaveYearStart: st
   const worked = Math.min(yearDays, Math.max(0, daysBetween(from, leavingDate) + 1));
   const accrued = (entitlementDays * worked) / yearDays;
   return Math.round((accrued - takenDays) * 10) / 10; // negative = taken more than accrued
+}
+
+/** Holiday to pay a leaver, from the leave records. Everything approved up to their last day counts as taken; leave booked after it won't happen. */
+export function leaverHoliday(e: LeaveEmployee, leave: LeaveRequest[], s: LeaveSettings, bankHolidays: Set<string>, lastDay: string, startedOn?: string): number {
+  const upToLastDay = leave
+    .filter((r) => r.startDate <= lastDay)
+    .map((r) => (r.endDate > lastDay ? { ...r, endDate: lastDay, days: undefined } : r)) as LeaveRequest[];
+  // The leave year is the one their last day falls in, even when that's the year's final day.
+  const b = leaveBalance(e, upToLastDay, s, bankHolidays, lastDay);
+  return holidayOwedOnLeaving(b.available, b.year.from, lastDay, b.taken + b.booked, startedOn);
 }

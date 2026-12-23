@@ -29,6 +29,7 @@ import {
 import { useRecords } from '../packages/storage/src/useRecords';
 import { addRecord } from '../packages/storage/src/recordTables';
 import StockControl from './StockControl';
+import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
 
@@ -465,8 +466,8 @@ Biscuit CRM`;
       reportData.push([
         p.createdAt,
         p.poNumber,
-        `"${p.vendorName.replace(/"/g, '""')}"`,
-        `"${p.item.replace(/"/g, '""')}"`,
+        p.vendorName,
+        p.item,
         p.quantity,
         p.unitPrice.toFixed(2),
         net.toFixed(2),
@@ -485,8 +486,8 @@ Biscuit CRM`;
       reportData.push([
         q.createdAt,
         q.quoteRef,
-        `"${q.vendorName.replace(/"/g, '""')}"`,
-        `"${q.item.replace(/"/g, '""')}"`,
+        q.vendorName,
+        q.item,
         q.quantity,
         q.unitPrice.toFixed(2),
         q.totalAmount.toFixed(2),
@@ -496,14 +497,7 @@ Biscuit CRM`;
       ]);
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + reportData.map(e => e.join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `BiscuitCRM_Procurement_Audit_${timeframe}_${new Date().toISOString().substring(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(reportData, `BiscuitCRM_Procurement_Audit_${timeframe}_${new Date().toISOString().substring(0, 10)}.csv`);
   };
 
   return (

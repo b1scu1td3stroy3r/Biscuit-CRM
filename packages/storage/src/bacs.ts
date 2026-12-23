@@ -18,6 +18,7 @@
 // Vocalink's modulus check, which needs a licensed weights table; the bank
 // does that on upload.
 
+import { csvCell } from './csv';
 export interface PayerAccount {
   accountName: string;
   sortCode: string;
@@ -121,12 +122,6 @@ export function buildStandard18(payer: PayerAccount, payments: SupplierPayment[]
   lines.push(record(origSort, origAcc, '17', origSort, origAcc, total, payer.accountName, 'CONTRA', payer.accountName));
   return { content: lines.join('\r\n') + '\r\n', count: payments.length, totalPence: total };
 }
-
-const csvCell = (v: string) => {
-  // Quote everything, and stop spreadsheet apps treating a cell as a formula.
-  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
 
 /** Generic bulk payment CSV, checked the same way as Standard 18. */
 export function buildPaymentCsv(payer: PayerAccount, payments: SupplierPayment[]): BuiltBatch {
