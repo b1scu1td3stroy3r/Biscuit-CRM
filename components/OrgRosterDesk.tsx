@@ -209,7 +209,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
         {/* Left 2 Cols: Employee Roster */}
         <div className="lg:col-span-2 space-y-3">
           {roster.map((emp) => {
-            const clearance = CLEARANCE_LABELS[emp.clearanceLevel || 1];
+            const clearance = CLEARANCE_LABELS[emp.clearanceLevel || (emp.department === 'MD' || emp.tier === 'Director' ? 5 : 1)];
             const primaryManager = roster.find(m => m.id === emp.primaryManagerId);
             const isSelected = selectedEmployee?.id === emp.id;
 
@@ -334,7 +334,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   className={`w-full accent-amber-500 ${!canManage ? 'opacity-50 cursor-not-allowed' : ''}`}
                 />
                 <p className="text-[11px] text-slate-400">
-                  {CLEARANCE_LABELS[selectedEmployee.clearanceLevel || 1].title}
+                  {CLEARANCE_LABELS[selectedEmployee.clearanceLevel || (selectedEmployee.department === 'MD' || selectedEmployee.tier === 'Director' ? 5 : 1)].title}
                 </p>
               </div>
 

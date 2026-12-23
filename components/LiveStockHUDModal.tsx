@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Package, Search, X, CheckCircle, AlertTriangle, Layers, ArrowUpRight, Upload, Plus } from "lucide-react";
+import { findItem, moveStock } from '../packages/storage/src/stockStore';
 import { db, InventoryItem } from "../packages/storage/src/db";
 import { canImportStock as canImportStockPerm } from "../lib/permissions";
 
@@ -97,7 +98,14 @@ export default function LiveStockHUDModal({ currentUserRole,
         }
 
         if (newItems.length > 0) {
-          await db.inventory.bulkAdd(newItems);
+          // Through the stock engine, so each item gets its opening-stock movement.
+          // SKUs already in stock are left alone (use a count to change them).
+          for (const it of newItems) {
+            if (await findItem(it.sku)) continue;
+            await moveStock({ sku: it.sku, name: it.name, location: it.binLocation, type: 'opening', onHandDelta: it.onHand, reservedDelta: 0, note: 'Imported from a spreadsheet' });
+            const created = await findItem(it.sku);
+            if (created?.id) await db.inventory.update(created.id, { category: it.category, unitPrice: it.unitPrice });
+          }
           await refreshStock();
         }
       } catch (err) {

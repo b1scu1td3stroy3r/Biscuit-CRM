@@ -143,6 +143,16 @@ export interface RelayEnv {
   INBOUND_TOKEN?: string;
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const page = (inner: string, status = 200) =>
+  new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Unsubscribe</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}button{font:inherit;padding:.6rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}</style></head><body>${inner.startsWith('<') ? inner : `<p>${inner}</p>`}</body></html>`,
+    { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", 'Referrer-Policy': 'no-referrer' } }
+  );
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -195,6 +205,31 @@ export async function handleRelayRequest(request: Request, env: RelayEnv, nowSec
     const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: inbound[1], receivedAt: new Date(nowSeconds * 1000).toISOString(), body, contentType };
     await env.RELAY_KV.put(`ev:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
     return json({ received: true }, 202);
+  }
+
+  // Unsubscribe links in campaign emails: /u?c=<campaign>&e=<email>&t=<tag>.
+  // Opening the link only shows a confirm button, because email security
+  // scanners open links by themselves; the POST (the button, or a mail app's
+  // one-click unsubscribe) records it. Biscuit checks the tag when it collects
+  // the event, so forged requests are dropped there.
+  if (url.pathname === '/u') {
+    const c = url.searchParams.get('c') || '';
+    const e = (url.searchParams.get('e') || '').toLowerCase();
+    const t = url.searchParams.get('t') || '';
+    const valid = /^[0-9a-f-]{36}$/.test(c) && /^[0-9a-f]{32}$/.test(t) && e.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e);
+    if (!valid) return page('This unsubscribe link is not complete. Reply to the email asking to unsubscribe instead.', 400);
+    if (request.method === 'GET') {
+      return page(`<form method="post"><p>Stop marketing emails to <b>${escapeHtml(e)}</b>?</p><button type="submit">Unsubscribe</button></form>`);
+    }
+    if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+    const seenKey = `unsub:${c}:${t}`;
+    if (!(await env.RELAY_KV.get(seenKey))) {
+      await env.RELAY_KV.put(seenKey, '1', { expirationTtl: EVENT_TTL_SECONDS });
+      const body = new URLSearchParams({ c, e, t }).toString();
+      const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: 'unsubscribe', receivedAt: new Date(nowSeconds * 1000).toISOString(), body, contentType: 'application/x-www-form-urlencoded' };
+      await env.RELAY_KV.put(`ev:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
+    }
+    return page('You have been unsubscribed. You will not get marketing emails from this business again.');
   }
 
   // Biscuit: GET /events, DELETE /events/<id>

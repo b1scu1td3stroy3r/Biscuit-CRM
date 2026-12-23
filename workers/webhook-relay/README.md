@@ -38,3 +38,8 @@ Biscuit's settings.
 
 See `wrangler.toml.example`. The code and its tests are in
 `packages/storage/src/edgeWorkerRelay.ts` and `tests/edgeWorkerRelay.test.ts`.
+
+
+## Unsubscribe links (marketing)
+
+The relay also serves `GET/POST /u?c=<campaign>&e=<email>&t=<tag>` for one-click unsubscribe links in Biscuit campaigns. Opening the link shows a confirm page, and the POST stores an `unsubscribe` event for Biscuit to collect. Biscuit checks the tag with the campaign's own key before suppressing the address, so forged requests are ignored. You don't need any extra settings for this.

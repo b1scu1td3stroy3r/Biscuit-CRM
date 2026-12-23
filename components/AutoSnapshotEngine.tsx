@@ -30,7 +30,6 @@ export default function AutoSnapshotEngine() {
   const [isPersisted, setIsPersisted] = useState<boolean | null>(null);
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [cloudTab, setCloudTab] = useState(false);
   const [lastVerified, setLastVerified] = useState<Record<BackupProvider, VerifiedBackup | null>>({ google: null, microsoft: null });
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
@@ -42,6 +41,9 @@ export default function AutoSnapshotEngine() {
   useEffect(() => {
     refreshVerified();
     window.addEventListener('biscuit:backup-verified', refreshVerified);
+    // Other screens (Getting started) can open the backups panel.
+    const open = () => setShowPrompt(true);
+    window.addEventListener('biscuit:open-backups', open);
 
     // Microsoft: check the session only if this browser has connected before,
     // then back up automatically every ten minutes while connected.
@@ -64,6 +66,7 @@ export default function AutoSnapshotEngine() {
     }
     return () => {
       window.removeEventListener('biscuit:backup-verified', refreshVerified);
+      window.removeEventListener('biscuit:open-backups', open);
       if (timer) clearInterval(timer);
     };
   }, []);
@@ -125,13 +128,6 @@ export default function AutoSnapshotEngine() {
     setMsConnected(false);
   };
 
-  // BYO S3 / R2 Configuration
-  const [s3Endpoint, setS3Endpoint] = useState('');
-  const [s3Bucket, setS3Bucket] = useState('');
-  const [s3AccessKey, setS3AccessKey] = useState('');
-  const [s3SecretKey, setS3SecretKey] = useState('');
-  const [isCloudConfigured, setIsCloudConfigured] = useState(false);
-
   useEffect(() => {
     async function checkPersistence() {
       if (typeof window !== 'undefined' && navigator.storage && navigator.storage.persisted) {
@@ -148,26 +144,8 @@ export default function AutoSnapshotEngine() {
     const storedLast = localStorage.getItem('biscuit_last_snapshot');
     if (storedLast) setLastSnapshot(storedLast);
 
-    const storedS3 = localStorage.getItem('biscuit_s3_backup_config');
-    if (storedS3) {
-      try {
-        const parsed = JSON.parse(storedS3);
-        setS3Endpoint(parsed.endpoint || '');
-        setS3Bucket(parsed.bucket || '');
-        setS3AccessKey(parsed.accessKey || '');
-        // The secret key is NEVER restored from storage — it is kept in memory
-        // only (see saveCloudConfig). Purge any legacy plaintext secret written
-        // by an older build so it no longer sits at rest in the browser.
-        if (parsed.secretKey) {
-          localStorage.setItem('biscuit_s3_backup_config', JSON.stringify({
-            endpoint: parsed.endpoint || '',
-            bucket: parsed.bucket || '',
-            accessKey: parsed.accessKey || '',
-          }));
-        }
-        setIsCloudConfigured(Boolean(parsed.endpoint && parsed.bucket));
-      } catch {}
-    }
+    // An older preview kept S3 settings here; nothing used them.
+    localStorage.removeItem('biscuit_s3_backup_config');
   }, []);
 
   const triggerDatabaseExport = async () => {
@@ -206,21 +184,6 @@ export default function AutoSnapshotEngine() {
     }
   };
 
-  const saveCloudConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    // SECURITY: never persist the secret access key in the browser. localStorage
-    // is readable by any script on the page (e.g. via XSS) and survives across
-    // sessions. We store only the non-secret config; the secret key stays in
-    // memory for this session and must be re-entered next time.
-    localStorage.setItem('biscuit_s3_backup_config', JSON.stringify({
-      endpoint: s3Endpoint.trim(),
-      bucket: s3Bucket.trim(),
-      accessKey: s3AccessKey.trim()
-    }));
-    setIsCloudConfigured(true);
-    alert('Cloud backup target saved. For security, your secret key is kept only in memory for this session — you will re-enter it next time.');
-  };
-
   return (
     <>
       <div className="flex items-center gap-2">
@@ -231,7 +194,7 @@ export default function AutoSnapshotEngine() {
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
           <HardDrive className={`w-3.5 h-3.5 ${isPersisted ? 'text-emerald-400' : 'text-amber-400'}`} />
-          <span>{isPersisted ? 'Storage Locked' : 'Persistent Storage'}</span>
+          <span>Backups</span>
         </button>
       </div>
 
@@ -244,8 +207,8 @@ export default function AutoSnapshotEngine() {
                   <ShieldCheck className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Client-Side Database Safeguards</h3>
-                  <p className="text-xs text-slate-400 font-mono">Zero-Custody Local &amp; Private Cloud Backup</p>
+                  <h3 className="text-sm font-bold text-white">Backups and restore</h3>
+                  <p className="text-xs text-slate-400">Copies of your data in your own Google Drive or OneDrive</p>
                 </div>
               </div>
               <button type="button" onClick={() => setShowPrompt(false)} className="text-slate-400 hover:text-slate-200">
@@ -253,24 +216,7 @@ export default function AutoSnapshotEngine() {
               </button>
             </div>
 
-            <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setCloudTab(false)}
-                className={`flex-1 py-1.5 rounded-lg font-semibold transition ${!cloudTab ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}
-              >
-                Local Persistence &amp; File Export
-              </button>
-              <button
-                type="button"
-                onClick={() => setCloudTab(true)}
-                className={`flex-1 py-1.5 rounded-lg font-semibold transition ${cloudTab ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}
-              >
-                BYO Private Cloud (S3 / R2)
-              </button>
-            </div>
-
-            {!cloudTab ? (
+            {(
               <div className="space-y-4">
                 <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2 text-xs font-mono">
                   <div className="flex justify-between text-slate-300">
@@ -358,65 +304,6 @@ export default function AutoSnapshotEngine() {
                   </button>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={saveCloudConfig} className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Preview: saving a bucket here does not upload anything yet. Use the Google Drive or OneDrive backup on the other tab.
-                </p>
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-0.5">S3-Compatible Endpoint URL</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="https://&lt;accountid&gt;.r2.cloudflarestorage.com"
-                    value={s3Endpoint}
-                    onChange={(e) => setS3Endpoint(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-0.5">Bucket Name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="my-company-biscuit-backups"
-                    value={s3Bucket}
-                    onChange={(e) => setS3Bucket(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] text-slate-400 block mb-0.5">Access Key ID</label>
-                    <input
-                      type="text"
-                      required
-                      value={s3AccessKey}
-                      onChange={(e) => setS3AccessKey(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-slate-400 block mb-0.5">Secret Access Key</label>
-                    <input
-                      type="password"
-                      required
-                      value={s3SecretKey}
-                      onChange={(e) => setS3SecretKey(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="submit"
-                    className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition"
-                  >
-                    <Cloud className="w-3.5 h-3.5" />
-                    Save Private Bucket Target
-                  </button>
-                </div>
-              </form>
             )}
           </div>
         </div>

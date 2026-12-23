@@ -102,12 +102,8 @@ export default function CustomerServicesDesk({
   const [stockList, setStockList] = useState<any[]>([]);
 
   useEffect(() => {
-    try {
-      const items = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
-      setStockList(items);
-    } catch (e) {
-      console.warn(e);
-    }
+    if (!showStockModal) return;
+    db.inventory.toArray().then(rows => setStockList(rows.map(r => ({ id: String(r.id), sku: r.sku, item: r.name, category: r.category, onHand: r.onHand, reserved: r.reserved, available: r.availableToSell, location: r.binLocation, reorderLevel: r.reorderPoint ?? 0 })))).catch(() => setStockList([]));
   }, [showStockModal]);
 
 

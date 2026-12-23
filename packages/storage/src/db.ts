@@ -132,8 +132,13 @@ export interface InventoryItem {
   reserved: number;
   availableToSell: number;
   reorderPoint?: number;
+  /** How many to order when it runs low. */
+  reorderQty?: number;
   status: 'Healthy' | 'Low Stock' | 'Critical';
   unitPrice?: number;
+  /** What it costs to buy (for purchase orders and stock value). */
+  unitCost?: number;
+  preferredVendor?: string;
   updatedAt: string;
 }
 
@@ -423,6 +428,13 @@ export interface Contact {
   updatedAt?: string;
   internalNotes?: string;
   mailchimpStatus?: 'Synced' | 'Pending' | 'Excluded';
+  /** Marketing consent (marketing.ts). */
+  marketingConsent?: 'opted_in' | 'soft_opt_in' | 'opted_out' | 'unknown';
+  consentSource?: string;
+  consentAt?: string;
+  /** Where the lead came from: a campaign code or a source such as Website. */
+  leadSource?: string;
+  leadCampaignId?: string;
   [key: string]: any;
 }
 
@@ -546,6 +558,9 @@ export class BiscuitDB extends Dexie {
   localDocs!: Table<{ key: string; value: string; updatedAt: string }, string>;
   syncState!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   invoices!: Table<import('./invoicing').Invoice, string>;
+  campaigns!: Table<import('./marketing').Campaign, string>;
+  marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  stockMovements!: Table<import('./stock').StockMovement, string>;
 
   constructor() {
     super('biscuit_crm_db');
@@ -626,6 +641,15 @@ export class BiscuitDB extends Dexie {
     // Sales invoices as their own records (invoicing.ts), one or more per customer.
     this.version(16).stores({
       invoices: 'id, number, contactId, status, dueDate, updatedAt'
+    });
+    // Email campaigns and the unsubscribe list (marketing.ts).
+    this.version(17).stores({
+      campaigns: 'id, status, updatedAt',
+      marketingSuppressions: 'id, at'
+    });
+    // Stock movement history (stock.ts): every change to a count, with its reason.
+    this.version(18).stores({
+      stockMovements: 'id, sku, type, at'
     });
   }
 }

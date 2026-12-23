@@ -6,11 +6,13 @@ import {
   Trophy, Award, BookOpen, Phone, Search, Globe, GraduationCap, Flame, UserCheck, Calendar, ArrowRightLeft, 
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
-  XCircle, Crown, X
+  XCircle, Crown, X, Users
 } from 'lucide-react';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
-import { syncLeaveToGoogleCalendar, deleteCalendarEvent, syncLeaveToMicrosoftCalendar, deleteMicrosoftCalendarEvent } from '../packages/storage/src/calendarSync';
+import LeaveDesk from './LeaveDesk';
+import OrgChart from './OrgChart';
+import { loadIdentity } from '../packages/storage/src/identity';
 
 interface EmployeeHubProps {
   currentRepName: string;
@@ -19,6 +21,8 @@ interface EmployeeHubProps {
   onAdvanceContactStage?: (contact: Contact) => void;
   onAuthenticateGoogle?: () => Promise<string>;
   onAuthenticateMicrosoft?: () => Promise<string>;
+  /** HR and the MD manage leave settings. */
+  canManageLeave?: boolean;
 }
 
 const NOTE_COLORS = {
@@ -84,8 +88,9 @@ export default function EmployeeHub({
   onRepNameChange,
   onAuthenticateGoogle,
   onAuthenticateMicrosoft,
+  canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [directorySearch, setDirectorySearch] = useState('');
   const [isMhraEnabled, setIsMhraEnabled] = useState(false);
@@ -244,14 +249,6 @@ export default function EmployeeHub({
     }
     checkIndustryModule();
   }, [profile?.id, profile?.name, profile?.department]);
-  const [isSubmittingLeave, setIsSubmittingLeave] = useState(false);
-  const [deletingLeaveId, setDeletingLeaveId] = useState<number | null>(null);
-  const [newLeave, setNewLeave] = useState({
-    type: 'Annual Leave' as const,
-    startDate: '2026-12-24',
-    endDate: '2026-12-31',
-    notes: 'Christmas & Year End Break',
-  });
 
   const [selectedContactForHandover, setSelectedContactForHandover] = useState<string>('');
   const [handoverCoverRep, setHandoverCoverRep] = useState('');
@@ -274,11 +271,14 @@ export default function EmployeeHub({
       if (existing) {
         setProfile(existing);
       } else {
+        const who = loadIdentity();
+        const dept = (who?.role || 'Sales') as EmployeeProfile['department'];
         const initial: EmployeeProfile = {
           name: currentRepName,
-          role: 'Sales Specialist',
-          department: 'Sales',
-          tier: 'Staff',
+          email: who?.email,
+          role: who?.jobTitle || (dept === 'MD' ? 'Managing Director' : `${dept} team`),
+          department: dept,
+          tier: dept === 'MD' ? 'Director' : 'Staff',
           status: 'Active',
           xp: 0,
           level: 1,
@@ -397,108 +397,6 @@ export default function EmployeeHub({
     alert(`${supportType} Ticket logged successfully! Dispatched to department queue.`);
   };
 
-  const handleCreateLeave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmittingLeave(true);
-    try {
-      const start = new Date(newLeave.startDate);
-      const end = new Date(newLeave.endDate);
-      const diffDays = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
-
-      let calId: string | undefined;
-
-      // Multi-Provider Calendar Sync (Microsoft 365 or Google Workspace)
-      if (onAuthenticateMicrosoft) {
-        try {
-          const msToken = await onAuthenticateMicrosoft();
-          calId = await syncLeaveToMicrosoftCalendar(msToken, {
-            employeeName: currentRepName,
-            leaveType: newLeave.type,
-            startDate: newLeave.startDate,
-            endDate: newLeave.endDate,
-            notes: newLeave.notes,
-          });
-        } catch (msErr) {
-          console.warn('Microsoft 365 Calendar sync deferred:', msErr);
-        }
-      }
-
-      if (!calId && onAuthenticateGoogle) {
-        try {
-          const googleToken = await onAuthenticateGoogle();
-          calId = await syncLeaveToGoogleCalendar(googleToken, {
-            employeeName: currentRepName,
-            leaveType: newLeave.type,
-            startDate: newLeave.startDate,
-            endDate: newLeave.endDate,
-            notes: newLeave.notes,
-          });
-        } catch (calErr) {
-          console.warn('Google Calendar sync deferred:', calErr);
-        }
-      }
-
-      await db.leaveRequests.add({
-        employeeName: currentRepName,
-        department: profile.department,
-        leaveType: newLeave.type,
-        startDate: newLeave.startDate,
-        endDate: newLeave.endDate,
-        days: diffDays,
-        status: profile.tier === 'Director' ? 'Approved' : 'Pending',
-        notes: newLeave.notes,
-        calendarEventId: calId,
-        createdAt: new Date().toISOString(),
-      });
-
-      await addXP(25, 'Scheduled Holiday Booking');
-      await loadHubData();
-    } finally {
-      setIsSubmittingLeave(false);
-    }
-  };
-
-  const handleApproveLeave = async (req: LeaveRequest, approved: boolean) => {
-    if (!req.id) return;
-    await db.leaveRequests.update(req.id, {
-      status: approved ? 'Approved' : 'Rejected',
-      approvedBy: currentRepName,
-    });
-    await addXP(20, 'Reviewed Department Leave');
-    await loadHubData();
-  };
-
-  const handleDeleteLeave = async (req: LeaveRequest) => {
-    if (!req.id) return;
-    setDeletingLeaveId(req.id);
-
-    try {
-      if (req.calendarEventId) {
-        if (onAuthenticateMicrosoft) {
-          try {
-            const msToken = await onAuthenticateMicrosoft();
-            await deleteMicrosoftCalendarEvent(msToken, req.calendarEventId);
-          } catch (msErr) {
-            console.warn('Microsoft Calendar event deletion deferred:', msErr);
-          }
-        }
-        if (onAuthenticateGoogle) {
-          try {
-            const googleToken = await onAuthenticateGoogle();
-            await deleteCalendarEvent(googleToken, req.calendarEventId);
-          } catch (calErr) {
-            console.warn('Google Calendar event deletion deferred:', calErr);
-          }
-        }
-      }
-
-      await db.leaveRequests.delete(req.id);
-      await loadHubData();
-    } finally {
-      setDeletingLeaveId(null);
-    }
-  };
-
   const handleExecuteHandover = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedContactForHandover) return;
@@ -562,13 +460,8 @@ export default function EmployeeHub({
   const prog = computeProgression(profile.tier, profile.xp);
   const progressPercent = Math.min(100, Math.max(0, ((profile.xp - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
-  const totalLeaveTaken = leaveList
-    .filter(l => l.employeeName.toLowerCase() === currentRepName.toLowerCase() && l.status === 'Approved')
-    .reduce((acc, l) => acc + l.days, 0);
 
-  const pendingDepartmentLeaves = leaveList.filter(
-    l => l.status === 'Pending' && (profile.tier === 'Director' || l.department === profile.department)
-  );
+  const pendingDepartmentLeaves = leaveList.filter(l => l.status === 'Pending' && l.employeeId !== profile.id && (profile.tier === 'Director' || l.approverId === profile.id));
 
   return (
     <section className="space-y-6 mb-8">
@@ -701,12 +594,20 @@ export default function EmployeeHub({
           <BookOpen className="w-4 h-4" /> Company Directory ({allEmployees.length})
         </button>
         <button
+          onClick={() => setActiveTab('orgchart')}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            activeTab === 'orgchart' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Users className="w-4 h-4" /> Org chart
+        </button>
+        <button
           onClick={() => setActiveTab('leave')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
             activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Calendar className="w-4 h-4" /> Annual Leave Tracker
+          <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
         {isMhraEnabled && (
           <button
@@ -889,187 +790,13 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Leader Leave Approvals */}
-      {activeTab === 'approvals' && isLeader && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <Crown className="w-4 h-4 text-amber-400" /> Departmental Holiday Approval Desk
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Review and approve leave for personnel in {profile.department} (+20 XP for review actions)
-              </p>
-            </div>
-            <span className="text-xs font-mono text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
-              {pendingDepartmentLeaves.length} Pending
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {pendingDepartmentLeaves.map((req) => (
-              <div key={req.id} className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-200 text-xs">{req.employeeName}</span>
-                    <span className="text-[10px] font-mono text-slate-400">({req.days} days) &bull; {req.leaveType}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                    {req.startDate} to {req.endDate} &bull; Notes: {req.notes || 'None'}
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleApproveLeave(req, true)}
-                    className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
-                  >
-                    <Check className="w-3.5 h-3.5" /> Approve (+20 XP)
-                  </button>
-                  <button
-                    onClick={() => handleApproveLeave(req, false)}
-                    className="inline-flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
-                  >
-                    <X className="w-3.5 h-3.5" /> Reject
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {pendingDepartmentLeaves.length === 0 && (
-              <div className="py-10 text-center border border-dashed border-slate-800 rounded-xl text-xs text-slate-500">
-                All department holiday requests have been processed.
-              </div>
-            )}
-          </div>
-        </div>
+      {/* Tab: Holiday and leave */}
+      {(activeTab === 'leave' || activeTab === 'approvals') && profile.id != null && (
+        <LeaveDesk me={profile} canManage={!!canManageLeave || profile.department === 'HR' || profile.tier === 'Director'} />
       )}
 
-      {/* Tab: Annual Leave */}
-      {activeTab === 'leave' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/40 space-y-4">
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-400" /> Book Annual Leave / OOO
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Automatically blocks out busy time on your Google Calendar
-              </p>
-            </div>
-
-            <form onSubmit={handleCreateLeave} className="space-y-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-400 block mb-1">Leave Category</label>
-                <select
-                  value={newLeave.type}
-                  onChange={(e) => setNewLeave({ ...newLeave, type: e.target.value as any })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden"
-                >
-                  <option value="Annual Leave">Annual Holiday Leave</option>
-                  <option value="Sick Leave">Sick / Medical Leave</option>
-                  <option value="Compassionate">Compassionate Leave</option>
-                  <option value="Training">Training / Development</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Start Date</label>
-                  <input
-                    type="date"
-                    value={newLeave.startDate}
-                    onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">End Date</label>
-                  <input
-                    type="date"
-                    value={newLeave.endDate}
-                    onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 font-mono"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-400 block mb-1">Purpose / Handover Coverage</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Year End Holiday (Covered by David)"
-                  value={newLeave.notes}
-                  onChange={(e) => setNewLeave({ ...newLeave, notes: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmittingLeave}
-                className="w-full inline-flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition"
-              >
-                <CalendarCheck2 className="w-3.5 h-3.5" />
-                {isSubmittingLeave ? 'Syncing to Calendar...' : 'Submit & Sync to Calendar (+25 XP)'}
-              </button>
-            </form>
-          </div>
-
-          <div className="md:col-span-2 p-5 rounded-xl border border-slate-800 bg-slate-900/40 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
-              <div>
-                <h3 className="font-bold text-slate-100 text-sm">UK Statutory Allowance Balance</h3>
-                <p className="text-xs text-slate-400 mt-0.5">28 Days Total Allowance &bull; {Math.max(0, 28 - totalLeaveTaken)} Days Remaining</p>
-              </div>
-              <span className="font-mono text-emerald-400 text-xs font-bold bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-                {totalLeaveTaken} / 28 Days Booked
-              </span>
-            </div>
-
-            <div className="space-y-2.5 max-h-64 overflow-y-auto">
-              {leaveList.map((req) => (
-                <div key={req.id} className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-200">{req.leaveType}</span>
-                      <span className="text-[10px] font-mono text-slate-400">({req.days} days)</span>
-                      {req.calendarEventId && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-sm border border-indigo-500/20">
-                          <CalendarCheck2 className="w-3 h-3" /> Synced to GCal
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                      {req.startDate} to {req.endDate} &bull; {req.notes || 'No description'}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${
-                      req.status === 'Approved' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' :
-                      req.status === 'Pending' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' :
-                      'text-rose-400 bg-rose-500/10 border-rose-500/20'
-                    }`}>
-                      <CheckCircle2 className="w-3 h-3" /> {req.status}
-                    </span>
-
-                    <button
-                      onClick={() => handleDeleteLeave(req)}
-                      disabled={deletingLeaveId === req.id}
-                      className="p-1 rounded-sm text-slate-500 hover:text-red-400 hover:bg-slate-800 transition"
-                      title="Cancel leave & remove from Google Calendar"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Tab: Org chart */}
+      {activeTab === 'orgchart' && <OrgChart />}
 
       {/* Tab: Support Requests (IT & HR) */}
       {activeTab === 'support' && (

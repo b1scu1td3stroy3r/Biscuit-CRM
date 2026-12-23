@@ -5,7 +5,7 @@ import OperationsDesk from '../components/OperationsDesk';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
-import OnboardingWizard from '../components/OnboardingWizard';
+import GettingStarted from '../components/GettingStarted';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
 import { canAccessManagerHub } from '../lib/permissions';
@@ -36,7 +36,8 @@ import {
   StoredTemplate,
   AuditRecord,
   EmployeeProfile,
-  OrgStructureType
+  OrgStructureType,
+  InventoryItem,
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
@@ -44,6 +45,8 @@ import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '
 import { loadIdentity, saveIdentity, googleIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
+import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
+import { liveQuery } from 'dexie';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
@@ -59,7 +62,6 @@ import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
 import FinanceDesk from '../components/FinanceDesk';
 import ProjectBoard from '../components/ProjectBoard';
-import MarketingCampaignDesk from '../components/MarketingCampaignDesk';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
 import CryptoSignatureModal from '../components/CryptoSignatureModal';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
@@ -84,7 +86,7 @@ import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
 import TeamSyncConflictBanner from '../components/TeamSyncConflictBanner';
-import MailchimpDesk from '../components/MailchimpDesk';
+import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
@@ -112,28 +114,28 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Briefcase, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'templates']
+    allowedTabs: ['kanban', 'telephony', 'templates', 'hub']
   },
   Operations: {
     label: 'Operations & Dispatch',
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'table', 'gantt']
+    allowedTabs: ['operations', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'table', 'gantt']
+    allowedTabs: ['procurement', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
     icon: Headphones,
     color: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'telephony', 'customer-services', 'table']
+    allowedTabs: ['kanban', 'telephony', 'customer-services', 'table', 'hub']
   },
   HR: { 
     label: 'People & HR', 
@@ -147,7 +149,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Megaphone, 
     color: 'text-purple-400 bg-purple-500/10 border-purple-500/20', 
     defaultTab: 'mailchimp',
-    allowedTabs: ['mailchimp', 'telephony', 'templates']
+    allowedTabs: ['mailchimp', 'telephony', 'templates', 'hub']
   },
   IT: { 
     label: 'IT & Infrastructure', 
@@ -161,7 +163,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: PoundSterling, 
     color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20', 
     defaultTab: 'finance',
-    allowedTabs: ['finance', 'table']
+    allowedTabs: ['finance', 'table', 'hub']
   },
 };
 
@@ -303,7 +305,7 @@ export default function Dashboard() {
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
   const [soItems, setSoItems] = useState<{ itemId: string; name: string; quantity: number; unitPrice: number; location: string }[]>([
-    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: 'Bay 1 - Rack A' }
+    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }
   ]);
   const [soPaymentRoute, setSoPaymentRoute] = useState<'Invoice Terms' | 'Immediate Card'>('Invoice Terms');
 
@@ -326,46 +328,28 @@ export default function Dashboard() {
     }
     const orderNum = randomRef('ORD');
 
+    // Reserve stock through the stock engine: what's available is reserved,
+    // anything short goes on back order and fills when goods arrive.
+    let shortfalls: { name: string; short: number }[] = [];
     try {
-      const inv = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
-      const updatedInv = inv.map((invItem: any) => {
-        const matchingSOItem = soItems.find(si => si.name.toLowerCase() === invItem.item.toLowerCase() || invItem.id === si.itemId);
-        if (matchingSOItem) {
-          const newReserved = (invItem.reserved || 0) + matchingSOItem.quantity;
-          return {
-            ...invItem,
-            reserved: newReserved,
-            available: Math.max(0, invItem.onHand - newReserved)
-          };
-        }
-        return invItem;
-      });
-      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
-    } catch (err) {
-      console.warn(err);
-    }
-
-    try {
-      const newDispatchOrder = {
+      const plan = await reserveForOrder(orderNum, soItems.filter(si => si.quantity > 0).map((si, idx) => ({ id: `line-${idx + 1}`, sku: si.itemId || undefined, name: si.name, quantity: si.quantity, location: si.location })), senderName);
+      shortfalls = plan.shortfalls;
+      await addRecord('dispatchOrders', {
         id: `DSP-${Date.now()}`,
         orderNumber: orderNum,
         customer: salesOrderContact.company || salesOrderContact.name,
-        destination: salesOrderContact.address || 'Standard Delivery Hub, UK',
-        weightKg: 15.0,
-        carrier: 'DPD Express',
-        trackingCode: 'Not booked',
+        contactId: salesOrderContact.id,
+        destination: salesOrderContact.shippingAddress || salesOrderContact.billingAddress || '',
+        carrier: '',
+        trackingCode: '',
         status: 'Ready for Picking',
-        items: soItems.map((si, idx) => ({
-          id: `item-${Date.now()}-${idx}`,
-          name: si.name,
-          quantity: si.quantity,
-          location: si.location || 'Bay 1 - Rack A',
-          status: 'Reserved'
-        }))
-      };
-      await addRecord('dispatchOrders', newDispatchOrder);
+        paymentRoute: soPaymentRoute,
+        lineValues: soItems.map(si => ({ name: si.name, quantity: si.quantity, unitPrice: si.unitPrice })),
+        items: plan.lines.map(l => ({ ...l, location: l.location || '' })),
+      });
     } catch (err) {
-      console.warn(err);
+      alert(`The order couldn't be saved: ${err instanceof Error ? err.message : err}`);
+      return;
     }
 
     // Move Contact to Active Sales / Closed Deals stage
@@ -391,8 +375,10 @@ export default function Dashboard() {
     }
 
     setSalesOrderContact(null);
-    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: 'Bay 1 - Rack A' }]);
-    alert(`✅ Sales Order ${orderNum} confirmed! Stock lines have entered 'Reserved' status and Operations has been notified for picking.`);
+    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }]);
+    alert(shortfalls.length
+      ? `Sales order ${orderNum} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
+      : `Sales order ${orderNum} saved. Stock is reserved and the order is with Operations for picking.`);
   };
   // Who signed in. Nothing but the splash page shows until this has a role.
   const [identity, setIdentityState] = useState<Identity | null>(null);
@@ -471,7 +457,17 @@ export default function Dashboard() {
     shippingAddress: '',
     stage: 'Prospect' as StageType,
     dealValue: 0,
+    leadSource: '',
+    marketingConsent: 'unknown' as 'opted_in' | 'unknown',
   });
+  // Live stock list (stock engine), for sales order lines.
+  const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.inventory.toArray()).subscribe({ next: setStockItems, error: () => {} });
+    return () => sub.unsubscribe();
+  }, []);
+  // Campaign codes, offered as lead sources when adding a contact.
+  const [campaignCodes, setCampaignCodes] = useState<{ id: string; code: string }[]>([]);
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -785,6 +781,7 @@ export default function Dashboard() {
       // Then move the old JSON blocks into their own tables (once, verified).
       .then(() => migrateLegacyRecords())
       .then((r) => { if (r.problems.length) console.warn('Record move:', r.problems); })
+      .then(() => migrateLegacyStock())
       .catch((err) => console.error('Loading local business data failed:', err))
       .finally(() => setLocalDocsReady(true));
   }, []);
@@ -969,7 +966,10 @@ export default function Dashboard() {
       shippingAddress: '',
       stage: defaultStage,
       dealValue: 0,
+      leadSource: '',
+      marketingConsent: 'unknown',
     });
+    db.campaigns.toArray().then(list => setCampaignCodes(list.filter(c => c.code).map(c => ({ id: c.id, code: c.code })))).catch(() => {});
     setSearchResults([]);
     setSearchQuery('');
     setIsModalOpen(true);
@@ -1140,9 +1140,14 @@ export default function Dashboard() {
 
     const assignedAcc = newContact.accountNumber || randomRef('ACC');
 
+    const camp = campaignCodes.find(c => c.code === newContact.leadSource);
+    const now = new Date().toISOString();
     const newId = await db.contacts.add({
         ...(newContact as any),
-      
+      leadSource: newContact.leadSource || undefined,
+      leadCampaignId: camp?.id,
+      marketingConsent: newContact.marketingConsent,
+      ...(newContact.marketingConsent === 'opted_in' ? { consentSource: 'Recorded when added', consentAt: now } : {}),
       accountNumber: assignedAcc,
       synced: false,
       updatedAt: new Date().toISOString(),
@@ -1332,6 +1337,8 @@ export default function Dashboard() {
             <Search className="w-3.5 h-3.5" />
             <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
+          {/* Backups and restore (Google Drive / OneDrive) */}
+          <AutoSnapshotEngine />
           <button
             onClick={() => setIsHealthOpen(true)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${isOnline ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-300 border-amber-500/20'}`}
@@ -1342,6 +1349,9 @@ export default function Dashboard() {
           </button>
         </div>
       </header>
+
+      {/* First sign-in: the setup checklist, for the owner / MD */}
+      {identity?.role === 'MD' && <GettingStarted onOpen={(v) => setViewMode(v)} />}
 
       {/* DASHBOARD EXPERIENCE (XP) BAR & LEVEL PROGRESSION */}
       <div className="p-4 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1520,7 +1530,7 @@ export default function Dashboard() {
                   </button>
                 )}
 
-                {(!isMD && allowedTabs.includes('telephony')) && (
+                {(isMD || allowedTabs.includes('telephony')) && (
                   <button
                     onClick={() => { setViewMode('telephony'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
@@ -1531,14 +1541,14 @@ export default function Dashboard() {
                   </button>
                 )}
 
-                {(!isMD && allowedTabs.includes('mailchimp')) && (
+                {(isMD || allowedTabs.includes('mailchimp')) && (
                   <button
                     onClick={() => { setViewMode('mailchimp'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'mailchimp' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
                     }`}
                   >
-                    <Send className="w-3.5 h-3.5 text-slate-400" /> Mailchimp Connector
+                    <Send className="w-3.5 h-3.5 text-slate-400" /> Marketing & Campaigns
                   </button>
                 )}
                 <button
@@ -1550,7 +1560,6 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-          {(isMD || department === "IT") && <AutoSnapshotEngine />}
           {(isMD || department === "IT") && (!token ? (
             <button
               onClick={() => handleSyncToSheets(false)}
@@ -1604,7 +1613,7 @@ export default function Dashboard() {
             onClick={() => setViewMode('mailchimp')}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'mailchimp' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Mailchimp Connector
+            <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Marketing & Campaigns
           </button>
         )}
 
@@ -1758,13 +1767,9 @@ export default function Dashboard() {
         />
       )}
 
-      {/* Screen: Mailchimp Connector */}
+      {/* Screen: Marketing (campaigns from your own mailbox) */}
       {viewMode === 'mailchimp' && (isMD || allowedTabs.includes('mailchimp')) && (
-        <MailchimpDesk
-          contacts={contacts}
-          onDataChanged={loadData}
-          onAwardXP={awardRepXP}
-        />
+        <MarketingDesk contacts={contacts} onDataChanged={loadData} />
       )}
 
       {/* Screen: Org Roster Desk */}
@@ -1847,6 +1852,7 @@ export default function Dashboard() {
           onRepNameChange={handleUpdateSenderName}
           onAdvanceContactStage={advanceStage}
           onAuthenticateGoogle={authenticateToken}
+          canManageLeave={isMD || department === 'HR'}
         />
       )}
 
@@ -2340,6 +2346,30 @@ export default function Dashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="text-xs font-semibold text-slate-400 block mb-1">Lead source</label>
+                  <select
+                    value={newContact.leadSource}
+                    onChange={(e) => setNewContact(prev => ({ ...prev, leadSource: e.target.value }))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100"
+                  >
+                    <option value="">Not set</option>
+                    {campaignCodes.length > 0 && <optgroup label="Campaigns">{campaignCodes.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</optgroup>}
+                    <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
+                  </select>
+                </div>
+                <label className="flex items-start gap-2 text-xs text-slate-300 mt-5">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={newContact.marketingConsent === 'opted_in'}
+                    onChange={(e) => setNewContact(prev => ({ ...prev, marketingConsent: e.target.checked ? 'opted_in' : 'unknown' }))}
+                  />
+                  <span>They have agreed to receive marketing emails</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Companies House CRN</label>
                   <input
                     type="text"
@@ -2417,10 +2447,7 @@ export default function Dashboard() {
 
       {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}
       {salesOrderContact && (() => {
-        let availableInventory: any[] = [];
-        try {
-          availableInventory = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
-        } catch (e) {}
+        const availableInventory = stockItems.map(i => ({ id: i.sku, item: i.name, available: i.availableToSell, location: i.binLocation, unitPrice: i.unitPrice }));
 
         const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
 
@@ -2480,8 +2507,8 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        const defaultItem = availableInventory[0] || { id: '', item: 'Custom Item', location: 'Bay 1' };
-                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: 20.0, location: defaultItem.location }]);
+                        const defaultItem = availableInventory[0] || { id: '', item: 'Service', location: '', unitPrice: 0 };
+                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: defaultItem.unitPrice || 0, location: defaultItem.location }]);
                       }}
                       className="text-xs text-sky-400 hover:text-sky-300 font-bold"
                     >
@@ -2503,15 +2530,17 @@ export default function Dashboard() {
                                 ...updated[idx],
                                 name: e.target.value,
                                 itemId: match?.id || '',
-                                location: match?.location || 'Bay 1 - Rack A'
+                                location: match?.location || '',
+                                unitPrice: updated[idx].unitPrice || match?.unitPrice || 0
                               };
                               setSoItems(updated);
                             }}
                             className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white"
                           >
+                            {!availableInventory.some(i => i.item === item.name) && <option value={item.name}>{item.name || 'Choose…'}</option>}
                             {availableInventory.map(invItem => (
                               <option key={invItem.id} value={invItem.item}>
-                                {invItem.item} (Avail: {invItem.available})
+                                {invItem.item} ({invItem.available} available)
                               </option>
                             ))}
                           </select>

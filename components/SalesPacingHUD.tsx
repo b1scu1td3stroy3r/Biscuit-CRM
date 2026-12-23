@@ -21,8 +21,9 @@ interface SalesPacingHUDProps {
 export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacingHUDProps) {
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [salesKpi, setSalesKpi] = useState<TeamKPI | null>(null);
-  const [targetDealsOverride, setTargetDealsOverride] = useState<number>(10);
-  const [targetRevenueOverride, setTargetRevenueOverride] = useState<number>(25000);
+  // Targets come from Management Hub & KPIs. No target set means none is shown (never a made-up quota).
+  const [targetDealsOverride, setTargetDealsOverride] = useState<number | null>(null);
+  const [targetRevenueOverride, setTargetRevenueOverride] = useState<number | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -116,7 +117,8 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
   }, [callLogs]);
 
   // Pacing calculations
-  const dealsRemaining = Math.max(0, targetDealsOverride - dealsClosedCount);
+  const hasDealTarget = targetDealsOverride != null && targetDealsOverride > 0;
+  const dealsRemaining = hasDealTarget ? Math.max(0, targetDealsOverride! - dealsClosedCount) : 0;
   const requiredDealsPerDay = (dealsRemaining / workingDaysLeft).toFixed(1);
   const currentDealsRunRate = workingDaysElapsed > 0 ? (dealsClosedCount / workingDaysElapsed).toFixed(1) : dealsClosedCount.toFixed(1);
 
@@ -128,7 +130,7 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
     ? Math.round((dmSpoken / outboundDials) * 100) 
     : 0;
 
-  const isPacingBehind = Number(currentDealsRunRate) < Number(requiredDealsPerDay) && dealsRemaining > 0;
+  const isPacingBehind = hasDealTarget && Number(currentDealsRunRate) < Number(requiredDealsPerDay) && dealsRemaining > 0;
 
   return (
     <div className="mb-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
@@ -140,13 +142,17 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
           <div>
             <h3 className="text-xs font-bold text-white flex items-center gap-2">
               Sales Pacing & Daily Run-Rate Engine
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                isPacingBehind 
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' 
-                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-              }`}>
-                {isPacingBehind ? 'Pacing Behind Target' : 'Pacing On Track'}
-              </span>
+              {hasDealTarget ? (
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                  isPacingBehind
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                }`}>
+                  {isPacingBehind ? 'Behind target' : 'On track'}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded text-[10px] border border-slate-700 text-slate-400">No monthly target set (Management Hub &amp; KPIs)</span>
+              )}
             </h3>
             <p className="text-[11px] text-slate-400">
               Live run-rate metrics benchmarked against working days remaining in current billing cycle.
@@ -174,10 +180,10 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
           </span>
           <div className="flex items-baseline gap-1.5">
             <span className="text-base font-bold text-white font-mono">{dealsClosedCount}</span>
-            <span className="text-[11px] text-slate-500 font-mono">/ {targetDealsOverride} deals</span>
+            {hasDealTarget && <span className="text-[11px] text-slate-500 font-mono">/ {targetDealsOverride} deals</span>}
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
-            {dealsRemaining === 0 ? 'Goal Reached!' : `${dealsRemaining} remaining to quota`}
+            {!hasDealTarget ? 'Won this month' : dealsRemaining === 0 ? 'Target reached' : `${dealsRemaining} to go`}
           </span>
         </div>
 
@@ -191,8 +197,8 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
             <Flame className="w-3 h-3 text-amber-400" /> Required Pace
           </span>
           <div className="flex items-baseline gap-1">
-            <span className="text-base font-bold text-amber-400 font-mono">{requiredDealsPerDay}</span>
-            <span className="text-[11px] text-slate-400 font-mono">deals / day</span>
+            <span className="text-base font-bold text-amber-400 font-mono">{hasDealTarget ? requiredDealsPerDay : '—'}</span>
+            <span className="text-[11px] text-slate-400 font-mono">{hasDealTarget ? 'deals / day' : 'set a target'}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
             Current pace: <strong className="text-slate-300 font-mono">{currentDealsRunRate}</strong>/day
@@ -250,7 +256,7 @@ export function SalesPacingHUD({ currentUser, department, contacts }: SalesPacin
             <span className="text-base font-bold text-teal-400 font-mono">£{revenueBookedTotal.toLocaleString()}</span>
           </div>
           <span className="text-[10px] text-slate-400 mt-1 block">
-            Quota: <strong className="text-slate-300 font-mono">£{targetRevenueOverride.toLocaleString()}</strong>
+            {targetRevenueOverride ? <>Target: <strong className="text-slate-300 font-mono">£{targetRevenueOverride.toLocaleString()}</strong></> : 'No revenue target set'}
           </span>
         </div>
       </div>
