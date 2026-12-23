@@ -287,14 +287,29 @@ export class SyncEngine {
     return { pushed, errors };
   }
 
-  async pull(): Promise<Omit<SyncReport, 'pushed'>> {
+  /**
+   * Fetch colleagues' changes, from every space or just one. Asking for one
+   * space that cannot be opened is reported as an error, so losing access is
+   * never mistaken for "nothing new".
+   */
+  async pull(onlySpaceId?: string): Promise<Omit<SyncReport, 'pushed'>> {
     const pulled: Record<string, number> = {};
     const errors: Record<string, StorageError> = {};
     const rejectedBatches: SyncReport['rejectedBatches'] = [];
 
-    const spacesRes = await this.store.listSpaces();
-    if (!spacesRes.ok) return { pulled, errors: { '*': spacesRes.error }, rejectedBatches, spaces: [] };
-    const spaces = spacesRes.value;
+    let spaces: SpaceInfo[];
+    if (onlySpaceId) {
+      const one = await this.store.getSpace(onlySpaceId);
+      if (!one.ok) {
+        this.state.spaceErrors[onlySpaceId] = one.error.kind;
+        return { pulled, errors: { [onlySpaceId]: one.error }, rejectedBatches, spaces: [] };
+      }
+      spaces = [one.value];
+    } else {
+      const spacesRes = await this.store.listSpaces();
+      if (!spacesRes.ok) return { pulled, errors: { '*': spacesRes.error }, rejectedBatches, spaces: [] };
+      spaces = spacesRes.value;
+    }
 
     for (const space of spaces) {
       const listed = await this.store.listBatches(space.id);
@@ -360,9 +375,9 @@ export class SyncEngine {
     return { pulled, errors, rejectedBatches, spaces };
   }
 
-  async sync(): Promise<SyncReport> {
+  async sync(onlySpaceId?: string): Promise<SyncReport> {
     const p = await this.push();
-    const q = await this.pull();
+    const q = await this.pull(onlySpaceId);
     return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces };
   }
 }

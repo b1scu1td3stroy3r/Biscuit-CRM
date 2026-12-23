@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync hasn't been proven on real two-person accounts, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has had one two-person test on Google Drive and none on SharePoint, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -45,7 +45,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
-- Team sync through Google Drive and SharePoint. Tested with three people on a simulated cloud that enforces sharing; a live check against your real storage is built in (Tools → Team sync). The two-person test on real Google accounts is next; SharePoint at the pilot stage.
+- Team sync through Google Drive and SharePoint. Tested with three people on a simulated cloud that enforces sharing; a live check against your real storage is built in (Tools → Team sync). On 23 December 2026 two real Google accounts shared a customer, edited it, resolved a clash, and were held to view-only and removed access. SharePoint at the pilot stage.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).

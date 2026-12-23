@@ -145,9 +145,11 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       delete meta.known[r.id];
       continue;
     }
-    const hash = fingerprint(r.data);
+    // Never take a teammate's device-only fields, such as their local customer numbers.
+    const data = syncableData(spec, r.data);
+    const hash = fingerprint(data);
     if (!mine) {
-      const incoming: Row = { ...r.data, syncId: r.id, syncHash: hash, synced: true };
+      const incoming: Row = { ...data, syncId: r.id, syncHash: hash, synced: true };
       if (spec.key === 'text') {
         // A different local record already uses this ID: give the incoming one its own.
         if (incoming.id == null || usedKeys.has(incoming.id)) incoming.id = newRecordId();
@@ -162,9 +164,9 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     }
     if (mine.syncHash === hash) continue;
     if (fingerprint(syncableData(spec, mine)) !== mine.syncHash) continue; // unrecorded local edit: next run
-    const changes: Row = { ...r.data, syncHash: hash, synced: true };
+    const changes: Row = { ...data, syncHash: hash, synced: true };
     if (spec.key === 'text') delete changes.id; // the local key stays as it is
-    for (const k of Object.keys(syncableData(spec, mine))) if (!(k in r.data) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
+    for (const k of Object.keys(syncableData(spec, mine))) if (!(k in data) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
     await local.update(keyOf(mine), changes);
     applied.updated++;
   }

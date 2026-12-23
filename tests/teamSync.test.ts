@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
 import { SharePointStore } from '../packages/storage/src/sync/sharePointStore';
-import { resolveSharePointSite } from '../packages/storage/src/sync/teamSync';
+import { resolveSharePointSite, syncErrorText } from '../packages/storage/src/sync/teamSync';
 import { EXCLUDED_TABLES } from '../packages/storage/src/driveBackup';
 
 describe('creating spaces', () => {
@@ -40,5 +40,21 @@ describe('SharePoint site lookup', () => {
 describe('backups', () => {
   it('never copy a device’s sync identity', () => {
     expect(EXCLUDED_TABLES.has('syncState')).toBe(true);
+  });
+});
+
+describe('sync errors in plain English', () => {
+  const s = { provider: 'google' as const, spaceName: 'Sales' };
+  it('view only and removed say what happened and what to do', () => {
+    expect(syncErrorText({ kind: 'permission_denied', message: 'Writing a batch: Insufficient permissions for the specified parent. (403)' }, s)).toMatch(/view “Sales” but not change it/);
+    expect(syncErrorText({ kind: 'not_found', message: 'File not found: abc (404)' }, s)).toMatch(/no longer open “Sales”/);
+  });
+  it('own storage never tells people to ask in SharePoint', () => {
+    const own = { provider: 'webdav' as const, spaceName: 'Sales' };
+    expect(syncErrorText({ kind: 'not_found', message: 'x' }, own)).toMatch(/folder or server is connected/);
+    expect(syncErrorText({ kind: 'permission_denied', message: 'the username or app password was refused.' }, own)).toMatch(/app password was refused/);
+  });
+  it('an expired sign-in is not described as view only', () => {
+    expect(syncErrorText({ kind: 'permission_denied', message: 'Listing batches: Invalid Credentials (401)' }, s)).toMatch(/Invalid Credentials/);
   });
 });

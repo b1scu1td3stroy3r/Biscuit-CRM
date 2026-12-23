@@ -31,6 +31,11 @@ without a real call.
 
 The relay settings are kept in this browser only.
 
+Biscuit's security policy lets it reach relays on `*.workers.dev`, the address
+Cloudflare gives you. For a relay on your own domain, whoever hosts Biscuit adds
+that address to `NEXT_PUBLIC_CSP_CONNECT_EXTRA`; otherwise the browser blocks it
+and Biscuit says it can't reach the relay.
+
 ## Recording
 
 **Record call** appears on the live call console. Before it starts, the

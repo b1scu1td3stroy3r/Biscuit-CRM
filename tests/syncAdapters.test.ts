@@ -74,6 +74,12 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
         .map((f) => ({ id: f.id, appProperties: f.appProperties, lastModifyingUser: { emailAddress: f.author } }));
       return json({ files });
     }
+    const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
+    if (one && u.searchParams.get('fields')?.includes('trashed')) {
+      const role = cloud.role(user, one[1]);
+      if (!role) return json({ error: { message: `File not found: ${one[1]}.` } }, 404);
+      return json({ id: one[1], name: cloud.folders.get(one[1])!.name, trashed: false, capabilities: { canAddChildren: role === 'write' } });
+    }
     const media = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
     if (media && u.searchParams.get('alt') === 'media') {
       const f = cloud.files.get(decodeURIComponent(media[1]));
@@ -102,6 +108,11 @@ function fakeGraph(cloud: FakeCloud): typeof fetch {
       const id = cloud.id();
       cloud.files.set(id, { id, parent, name, appProperties: {}, body: init.body, author: user });
       return json({ id, name, lastModifiedBy: { user: { email: user } } });
+    }
+    const item = /^\/items\/([^/:]+)$/.exec(path);
+    if (item && !init.method) {
+      if (!cloud.role(user, item[1])) return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
+      return json({ id: item[1], name: cloud.folders.get(item[1])!.name });
     }
     const kids = /^\/items\/([^/]+)\/children$/.exec(path);
     if (kids) {
@@ -141,6 +152,27 @@ for (const p of providers) {
       const dev = (user: string, id: string) => new SyncEngine(p.store(cloud, user), newSyncState(id, user), () => (t += 1000));
       return { cloud, sales, finance, dev };
     };
+
+    it('says so when a person has been removed, instead of reporting a clean sync', async () => {
+      const { cloud, sales, dev } = setup();
+      const sam = dev('sam@acme.test', 'sam-1');
+      expect((await sam.sync(sales)).errors).toEqual({});
+      cloud.folders.get(sales)!.members.delete('sam@acme.test');
+      const r = await sam.sync(sales);
+      expect(r.errors[sales]?.kind).toBe('not_found');
+      expect(r.pulled).toEqual({});
+    });
+
+    it('reads a chosen space straight away, without waiting for it to appear in the list', async () => {
+      const { cloud, sales, dev } = setup();
+      const priya = dev('priya@acme.test', 'priya-1');
+      priya.put(sales, 'contact', newRecordId(), { name: 'Ada' });
+      await priya.sync(sales);
+      const store = p.store(cloud, 'sam@acme.test');
+      store.listSpaces = async () => ({ ok: true, value: [] });
+      const sam = new SyncEngine(store, newSyncState('sam-1', 'sam'));
+      expect((await sam.sync(sales)).pulled[sales]).toBe(1);
+    });
 
     it('lists only the spaces the provider shares with the user, with the right access', async () => {
       const { cloud, sales } = setup();

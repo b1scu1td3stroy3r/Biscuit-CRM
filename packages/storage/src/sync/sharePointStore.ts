@@ -60,6 +60,15 @@ export class SharePointStore implements ChangeLogStore {
     return ok(r.value.filter((x) => x.folder).map((x) => ({ id: x.id, name: x.name, access: 'write' as const })));
   }
 
+  async getSpace(spaceId: string): Promise<Result<SpaceInfo>> {
+    const res = await this.get(`${this.drive()}/items/${encodeURIComponent(spaceId)}?$select=id,name`);
+    // Graph answers 403 for a folder this user was removed from. To them it is simply gone.
+    if (res.status === 403) return fail('not_found', 'You do not have access to this space.');
+    if (!res.ok) return httpError(res, 'Opening the space');
+    const x: any = await res.json();
+    return ok({ id: x.id, name: x.name, access: 'write' });
+  }
+
   /** Moves a space to the site's recycle bin. Used to clean up after the live check. */
   async removeSpace(spaceId: string): Promise<Result<void>> {
     const res = await this.f(`${this.drive()}/items/${encodeURIComponent(spaceId)}`, {
