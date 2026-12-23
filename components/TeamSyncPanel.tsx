@@ -23,6 +23,8 @@ import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
+import { chooseFolder, folderAccessSupported, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
+import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -73,7 +75,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
 export default function TeamSyncPanel() {
   const [settings, setSettings] = useState<TeamSyncSettings | null>(() => loadTeamSyncSettings());
   const [status, setStatus] = useState<TeamSyncStatus>(teamSyncStatus());
-  const [provider, setProvider] = useState<'google' | 'microsoft'>(settings?.provider || 'google');
+  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(settings?.provider || 'google');
   const [siteUrl, setSiteUrl] = useState('');
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
@@ -86,12 +88,36 @@ export default function TeamSyncPanel() {
 
   // Team sync needs one extra permission, asked for only here (docs/sync-and-access.md).
   const [access, setAccess] = useState<boolean | null>(null);
+  const [accessTick, setAccessTick] = useState(0);
+  const [folderName, setFolderName] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setAccess(null);
-    (provider === 'google' ? googleHasTeamAccess() : microsoftHasTeamAccess()).then(v => live && setAccess(v), () => live && setAccess(false));
+    const check = provider === 'google' ? googleHasTeamAccess()
+      : provider === 'microsoft' ? microsoftHasTeamAccess()
+      : provider === 'folder' ? usableFolder(false).then(d => { setFolderName(d?.name || null); return !!d; })
+      : Promise.resolve(!!loadWebDavConfig());
+    check.then(v => live && setAccess(v), () => live && setAccess(false));
     return () => { live = false; };
-  }, [provider]);
+  }, [provider, accessTick]);
+  const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', password: '' });
+  const pickTeamFolder = () => act(async () => {
+    const d = await chooseFolder();
+    setFolderName(d.name);
+    setAccessTick(t => t + 1);
+    setMessage({ kind: 'ok', text: `Using "${d.name}". Anyone who should share records needs this same folder (for example a shared network drive) picked in their Biscuit.` });
+  });
+  const regrantFolder = () => act(async () => {
+    const d = await savedFolder();
+    if (d && (await usableFolder(true))) { setFolderName(d.name); setAccessTick(t => t + 1); } else await pickTeamFolder();
+  });
+  const saveDav = () => act(async () => {
+    const url = checkWebDavUrl(dav.url);
+    if (!dav.username || !dav.password) throw new Error('Enter the username and an app password for the server.');
+    saveWebDavConfig({ ...dav, url });
+    setAccessTick(t => t + 1);
+    setMessage({ kind: 'ok', text: 'Server saved. Run a live check to make sure it works.' });
+  });
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -140,7 +166,7 @@ export default function TeamSyncPanel() {
       const r = await storeFor({ provider, siteId }).createSpace(newSpace.trim());
       if (!r.ok) throw new Error(r.error.message);
       setSpaces((list) => [...(list || []), r.value]);
-      setMessage({ kind: 'ok', text: `Created “${r.value.name}”. Share it with your team in ${provider === 'google' ? 'Google Drive (Editor to write, Viewer to read)' : 'SharePoint'}; that sharing decides who sees these records.` });
+      setMessage({ kind: 'ok', text: `Created “${r.value.name}”. Share it with your team in ${provider === 'google' ? 'Google Drive (Editor to write, Viewer to read)' : provider === 'microsoft' ? 'SharePoint' : provider === 'folder' ? 'the folder\'s network permissions' : 'your server\'s accounts'}; that sharing decides who sees these records.` });
     });
 
   const choose = (space: SpaceInfo) => {
@@ -188,7 +214,7 @@ export default function TeamSyncPanel() {
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
-            Syncing through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : 'SharePoint'}.{' '}
+            Syncing through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {settings.enabled && (
@@ -212,11 +238,38 @@ export default function TeamSyncPanel() {
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'microsoft'} onChange={() => { setProvider('microsoft'); setSpaces(null); }} /> SharePoint</label>
+            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'folder'} onChange={() => { setProvider('folder'); setSpaces(null); }} /> Folder or network drive</label>
+            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'webdav'} onChange={() => { setProvider('webdav'); setSpaces(null); }} /> Own server (WebDAV)</label>
           </div>
           {provider === 'microsoft' && (
             <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           )}
-          {access === false && (
+          {provider === 'folder' && (
+            <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
+              <p>Syncs through a folder: on this computer, or a shared network drive (NAS or file server) so colleagues on the same network can share. Who can open the folder is decided by your computer or network, not Biscuit. Chrome and Edge only.</p>
+              {!folderAccessSupported() ? <p className="text-amber-300">This browser can&apos;t use folders. Open Biscuit in Chrome or Edge.</p> : (
+                <div className="flex flex-wrap items-center gap-2">
+                  {folderName && <span className="text-slate-200">Folder: <b>{folderName}</b>{access === false ? ' (needs your permission again)' : ''}</span>}
+                  <button onClick={folderName && access === false ? regrantFolder : pickTeamFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">
+                    {folderName ? (access === false ? 'Allow access again' : 'Choose a different folder') : 'Choose folder'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {provider === 'webdav' && (
+            <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
+              <p>Your own server over WebDAV: Nextcloud, ownCloud, Synology, QNAP or a web server. Works with a copy of Biscuit you run yourself that lists your server; see the own-storage guide.</p>
+              <input value={dav.url} onChange={(e) => setDav({ ...dav, url: e.target.value })} placeholder="Folder address, e.g. https://cloud.yourcompany.co.uk/remote.php/dav/files/you/" aria-label="WebDAV address" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
+              <div className="flex gap-2">
+                <input value={dav.username} onChange={(e) => setDav({ ...dav, username: e.target.value })} placeholder="Username" aria-label="WebDAV username" autoComplete="username" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
+                <input type="password" value={dav.password} onChange={(e) => setDav({ ...dav, password: e.target.value })} placeholder="App password" aria-label="WebDAV app password" autoComplete="current-password" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
+                <button onClick={saveDav} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Save</button>
+              </div>
+              <p className="text-slate-500">Use an app password that can only reach files, not your main password. It is kept in this browser.</p>
+            </div>
+          )}
+          {access === false && (provider === 'google' || provider === 'microsoft') && (
             <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-100 space-y-1.5" role="note">
               {provider === 'google' ? (
                 <>

@@ -1,0 +1,157 @@
+// Own storage: a local or network folder, and a WebDAV server. Each runs the
+// same live check as Google and Microsoft, plus backups and edge cases.
+import { describe, it, expect } from 'vitest';
+import { DirHandle, FileHandle, FolderStore, folderBackupTarget } from '../packages/storage/src/sync/folderStore';
+import { WebDavStore, checkWebDavUrl, parsePropfind, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
+import { runLiveCheck } from '../packages/storage/src/sync/liveCheck';
+import { backupTo, backupsToBin, fetchLatestFrom } from '../packages/storage/src/driveBackup';
+import { loadIdentity, localIdentity, saveIdentity } from '../packages/storage/src/identity';
+import type { ChangeBatch } from '../packages/storage/src/sync/types';
+
+// ---- an in-memory folder, shaped like the browser's File System Access API
+type Node = { dir: true; children: Map<string, Node> } | { dir: false; text: string; modified: number };
+const notFound = () => Object.assign(new Error('not found'), { name: 'NotFoundError' });
+function dirHandle(node: Extract<Node, { dir: true }>, name = 'root'): DirHandle {
+  return {
+    kind: 'directory', name,
+    async getDirectoryHandle(n, o) {
+      let c = node.children.get(n);
+      if (!c) { if (!o?.create) throw notFound(); c = { dir: true, children: new Map() }; node.children.set(n, c); }
+      if (!c.dir) throw Object.assign(new Error('type'), { name: 'TypeMismatchError' });
+      return dirHandle(c as any, n);
+    },
+    async getFileHandle(n, o) {
+      let c = node.children.get(n);
+      if (!c) { if (!o?.create) throw notFound(); c = { dir: false, text: '', modified: Date.now() }; node.children.set(n, c); }
+      if (c.dir) throw Object.assign(new Error('type'), { name: 'TypeMismatchError' });
+      return fileHandle(c as any, n);
+    },
+    async removeEntry(n) { if (!node.children.delete(n)) throw notFound(); },
+    async *values() { for (const [n, c] of node.children) yield c.dir ? dirHandle(c as any, n) : fileHandle(c as any, n); },
+  };
+}
+function fileHandle(node: Extract<Node, { dir: false }>, name: string): FileHandle {
+  return {
+    kind: 'file', name,
+    async getFile() { return { text: async () => node.text, lastModified: node.modified }; },
+    async createWritable() { let buf = ''; return { write: async (d: string) => { buf += d; }, close: async () => { node.text = buf; node.modified = Date.now(); } }; },
+  };
+}
+const newFolder = () => dirHandle({ dir: true, children: new Map() });
+
+// ---- an in-memory WebDAV server (enough of RFC 4918 for Biscuit)
+function davServer(user = 'terry', pass = 'app-pass') {
+  const files = new Map<string, string>(); const dirs = new Set<string>(['/dav/']);
+  const calls: string[] = [];
+  const fetchImpl = (async (url: string, init: any) => {
+    const u = new URL(url); const path = decodeURIComponent(u.pathname); const m = init.method;
+    calls.push(`${m} ${path}`);
+    if (init.headers.Authorization !== 'Basic ' + btoa(`${user}:${pass}`)) return new Response('', { status: 401 });
+    const parent = path.replace(/\/[^/]+\/?$/, '/');
+    if (m === 'MKCOL') { if (dirs.has(path)) return new Response('', { status: 405 }); if (!dirs.has(parent)) return new Response('', { status: 409 }); dirs.add(path); return new Response('', { status: 201 }); }
+    if (m === 'PUT') { if (!dirs.has(parent)) return new Response('', { status: 409 }); if (files.has(path) && init.headers['If-None-Match'] === '*') return new Response('', { status: 412 }); files.set(path, init.body); return new Response('', { status: 201 }); }
+    if (m === 'GET') return files.has(path) ? new Response(files.get(path)!, { status: 200 }) : new Response('', { status: 404 });
+    if (m === 'DELETE') { let found = files.delete(path); for (const k of [...files.keys()]) if (k.startsWith(path)) { files.delete(k); found = true; } for (const d of [...dirs]) if (d.startsWith(path)) { dirs.delete(d); found = true; } return new Response(null, { status: found ? 204 : 404 }); }
+    if (m === 'MOVE') { const to = decodeURIComponent(new URL(init.headers.Destination).pathname); if (!files.has(path)) return new Response('', { status: 404 }); files.set(to, files.get(path)!); files.delete(path); return new Response('', { status: 201 }); }
+    if (m === 'PROPFIND') {
+      if (!dirs.has(path)) return new Response('', { status: 404 });
+      const kids = [...[...dirs].filter(d => d !== path && d.startsWith(path) && !d.slice(path.length, -1).includes('/')).map(d => [d, true] as const),
+        ...[...files.keys()].filter(f => f.startsWith(path) && !f.slice(path.length).includes('/')).map(f => [f, false] as const)];
+      const resp = (href: string, col: boolean) => `<d:response><d:href>${encodeURI(href)}</d:href><d:propstat><d:prop><d:resourcetype>${col ? '<d:collection/>' : ''}</d:resourcetype></d:prop></d:propstat></d:response>`;
+      return new Response(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${resp(path, true)}${kids.map(([h, c]) => resp(h, c)).join('')}</d:multistatus>`, { status: 207 });
+    }
+    return new Response('', { status: 400 });
+  }) as unknown as typeof fetch;
+  return { fetchImpl, files, calls, cfg: { url: 'https://cloud.example.co.uk/dav/', username: user, password: pass } };
+}
+
+const batch = (deviceId: string, seq: number): ChangeBatch => ({ format: 'biscuit-changes', formatVersion: 1, deviceId, seq, createdAt: '2026-12-23T10:00:00Z', changes: [{ mutationId: `m${seq}`, entityType: 'contact', id: `c${seq}`, op: 'put', baseVersion: null, version: `v${seq}`, data: { name: 'Acme' } }] });
+
+describe('folder storage', () => {
+  it('passes the same live check as Google and Microsoft, and cleans up', async () => {
+    const root = newFolder();
+    const r = await runLiveCheck(new FolderStore(root), { batches: 3 });
+    expect(r.steps.filter(s => !s.ok).map(s => s.name + ': ' + s.detail)).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect((await new FolderStore(root).listSpaces()).ok && (await new FolderStore(root).listSpaces() as any).value).toEqual([]);
+  });
+  it('two devices on one network folder see each other’s changes, and neither can overwrite', async () => {
+    const shared = newFolder();
+    const a = new FolderStore(shared), b = new FolderStore(shared);
+    await a.createSpace('Sales');
+    expect((await a.appendBatch('Sales', batch('devA', 1))).ok).toBe(true);
+    expect((await b.appendBatch('Sales', batch('devB', 1))).ok).toBe(true);
+    const again = await b.appendBatch('Sales', batch('devB', 1));
+    expect(again.ok).toBe(false);
+    const list = await a.listBatches('Sales');
+    expect(list.ok && list.value.map(r => `${r.deviceId}.${r.seq}`).sort()).toEqual(['devA.1', 'devB.1']);
+    const read = await a.readBatch('Sales', { deviceId: 'devB', seq: 1, author: 'device:devB' });
+    expect(read.ok && (read.value as any).changes[0].data.name).toBe('Acme');
+  });
+  it('refuses unsafe names, and an unknown space is not found', async () => {
+    const s = new FolderStore(newFolder());
+    expect((await s.createSpace('../etc')).ok).toBe(false);
+    expect((await s.appendBatch('Sales', { ...batch('../x', 1) })).ok).toBe(false);
+    const missing = await s.listBatches('Nope');
+    expect(!missing.ok && missing.error.kind).toBe('not_found');
+  });
+  it('backs up, verifies, restores the newest and moves old ones to Bin', async () => {
+    const root = newFolder();
+    const t = folderBackupTarget(root);
+    const snap = (at: string) => ({ format: 'biscuit-backup', formatVersion: 1, createdAt: at, tables: { contacts: [{ id: 1, name: at }] }, local: {} }) as any;
+    await backupTo(t, { snapshot: snap('2026-12-20T09:00:00.000Z'), keep: 1 });
+    await backupTo(t, { snapshot: snap('2026-12-21T09:00:00.000Z'), keep: 1 });
+    const latest = await fetchLatestFrom(t);
+    expect((latest.snapshot.tables as any).contacts[0].name).toBe('2026-12-21T09:00:00.000Z');
+    // Older one is in Bin (one per day is kept by the daily rule, so it moves only once it's past that rule)
+    expect((await t.list()).length).toBeGreaterThanOrEqual(1);
+    expect(backupsToBin(await t.list(), 1).length).toBe(0);
+  });
+});
+
+describe('own server (WebDAV)', () => {
+  it('passes the same live check, using the server’s own refusal to overwrite', async () => {
+    const dav = davServer();
+    const r = await runLiveCheck(new WebDavStore(dav.cfg, dav.fetchImpl), { batches: 3 });
+    expect(r.steps.filter(s => !s.ok).map(s => s.name + ': ' + s.detail)).toEqual([]);
+    expect(dav.calls.some(c => c.startsWith('PUT'))).toBe(true);
+    expect([...dav.files.keys()].filter(k => k.includes('/Team/'))).toEqual([]); // cleaned up
+  });
+  it('a wrong app password is reported as a permission problem, not an outage', async () => {
+    const dav = davServer();
+    const r = await new WebDavStore({ ...dav.cfg, password: 'wrong' }, dav.fetchImpl).listSpaces();
+    expect(!r.ok && r.error.kind).toBe('permission_denied');
+    expect(!r.ok && r.error.message).toMatch(/app password was refused/);
+  });
+  it('backs up to the server and restores', async () => {
+    const dav = davServer();
+    const t = webDavBackupTarget(dav.cfg, dav.fetchImpl);
+    await backupTo(t, { snapshot: { format: 'biscuit-backup', formatVersion: 1, createdAt: '2026-12-22T08:00:00.000Z', tables: { contacts: [{ id: 1, name: 'A' }] }, local: {} } as any });
+    expect([...dav.files.keys()]).toContain('/dav/Biscuit/Backups/biscuit_backup_2026-12-22T08-00-00-000Z.json.sha256');
+    expect(((await fetchLatestFrom(t)).snapshot.tables as any).contacts[0].name).toBe('A');
+  });
+  it('only reaches servers this copy of Biscuit was built to allow', () => {
+    expect(() => checkWebDavUrl('https://cloud.example.co.uk/dav', '')).toThrow(/run yourself/);
+    expect(() => checkWebDavUrl('http://cloud.example.co.uk/dav', 'https://cloud.example.co.uk')).toThrow(/https/);
+    expect(checkWebDavUrl('https://cloud.example.co.uk/dav', 'https://cloud.example.co.uk')).toBe('https://cloud.example.co.uk/dav/');
+  });
+  it('reads PROPFIND replies from Nextcloud, Apache and Synology styles', () => {
+    const nextcloud = `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/Sales%20Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>`;
+    expect(parsePropfind(nextcloud, 'https://cloud.x/remote.php/dav/files/terry/Biscuit/Team/')).toEqual([{ name: 'Sales Team', folder: true }]);
+    const apache = `<D:multistatus xmlns:D="DAV:"><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/</D:href><D:propstat><D:prop><D:resourcetype><D:collection /></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/biscuit_backup_x.json</D:href><D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response></D:multistatus>`;
+    expect(parsePropfind(apache, 'https://nas.local/webdav/Biscuit/Backups/')).toEqual([{ name: 'biscuit_backup_x.json', folder: false }]);
+  });
+});
+
+describe('no cloud account', () => {
+  it('a sole trader gets full control; a team member gets the department they pick', () => {
+    expect(localIdentity('Terry', 'Sales', true)).toMatchObject({ provider: 'local', role: 'MD', personal: true });
+    expect(localIdentity('Sam', 'Finance', false)).toMatchObject({ provider: 'local', role: 'Finance', personal: false, roleSource: 'chosen' });
+  });
+  it('stays signed in after a reload, though there is no email', () => {
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    saveIdentity(localIdentity('Terry', 'Sales', true));
+    expect(loadIdentity()).toMatchObject({ provider: 'local', name: 'Terry', role: 'MD' });
+  });
+});

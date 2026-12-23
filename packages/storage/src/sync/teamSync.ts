@@ -17,6 +17,7 @@ import { newRecordId } from '../contract/ids';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
+import { folderSyncStore, webDavSyncStore } from '../ownStorage';
 import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
 import type { Result } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
@@ -59,7 +60,8 @@ export interface TeamSyncResult {
 
 export interface TeamSyncSettings {
   enabled: boolean;
-  provider: 'google' | 'microsoft';
+  /** Where it syncs: Google Drive, SharePoint, a local or network folder, or your own WebDAV server. */
+  provider: 'google' | 'microsoft' | 'folder' | 'webdav';
   /** SharePoint only: the Graph site ID. */
   siteId?: string;
   /** The space (shared folder) contacts sync through. */
@@ -91,6 +93,8 @@ export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Prom
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'>): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
+  if (s.provider === 'folder') return folderSyncStore();
+  if (s.provider === 'webdav') return webDavSyncStore();
   if (!s.siteId) throw new Error('Choose a SharePoint site first.');
   return new SharePointStore(s.siteId, getMicrosoftAccessToken);
 }
