@@ -179,9 +179,9 @@ export default function CustomerServicesDesk({
         accountRef: c.accountNumber || `ACC-${c.id || 1000 + idx}`,
         customerName: c.companyName || c.contactName || `Client Account #${idx + 1}`,
         stage: c.stage === 'Logistics' ? "Logistics (Dispatched)" : "Active Sales",
-        carrier: "Royal Mail Tracked 24",
-        trackingNumber: `GB-${c.accountNumber || 'GB9082'}`,
-        estimatedDelivery: "Next Working Day",
+        carrier: "Courier not booked",
+        trackingNumber: "No tracking yet",
+        estimatedDelivery: "To be confirmed",
         items: `${c.dealTitle || 'Commercial Order Items'}`,
         total: c.value || 0
       }));

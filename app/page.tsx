@@ -333,7 +333,7 @@ export default function Dashboard() {
         destination: salesOrderContact.address || 'Standard Delivery Hub, UK',
         weightKg: 15.0,
         carrier: 'DPD Express',
-        trackingCode: `DPD-${Math.floor(1000000 + Math.random() * 9000000)}-GB`,
+        trackingCode: 'Not booked',
         status: 'Ready for Picking',
         items: soItems.map((si, idx) => ({
           id: `item-${Date.now()}-${idx}`,
@@ -869,9 +869,10 @@ export default function Dashboard() {
     try {
       const res = await fetch(`/api/companies-house?q=${encodeURIComponent(searchQuery)}`);
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
       setSearchResults(data.items || []);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      alert(err?.message || 'Companies House lookup failed.');
     } finally {
       setIsSearching(false);
     }

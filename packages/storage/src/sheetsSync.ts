@@ -1,7 +1,6 @@
 import { db } from './db';
 
 const STORAGE_KEY_SHEET_ID = 'biscuit_crm_pipeline_sheet_id';
-const DEFAULT_MASTER_SHEET_ID = '14BchRnN5ah4Q6opNG3wvmaAbZ15XgjTc-Nw58AuKQl';
 
 export const SHEET_COLUMNS = [
   'Account Number',
@@ -15,24 +14,20 @@ export const SHEET_COLUMNS = [
   'Billing Address',
   'Shipping Address',
   'Internal Notes',
-  'Updated Timestamp'
+  'Updated Timestamp',
+  'Deal Value (£)'
 ];
 
 export async function pullContactsFromGoogleSheet(accessToken: string, folderId: string) {
-  let sheetId = localStorage.getItem(STORAGE_KEY_SHEET_ID) || DEFAULT_MASTER_SHEET_ID;
+  const sheetId = localStorage.getItem(STORAGE_KEY_SHEET_ID);
+  if (!sheetId) {
+    throw new Error('No Google Sheet is linked to this browser yet. Sync once to create one.');
+  }
 
-  let metaRes = await fetch(
+  const metaRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-
-  if (!metaRes.ok && sheetId !== DEFAULT_MASTER_SHEET_ID) {
-    sheetId = DEFAULT_MASTER_SHEET_ID;
-    metaRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-  }
 
   if (!metaRes.ok) {
     const err = await metaRes.json().catch(() => ({}));
@@ -43,7 +38,7 @@ export async function pullContactsFromGoogleSheet(accessToken: string, folderId:
   const firstSheetTitle = metaData.sheets?.[0]?.properties?.title || 'Sheet1';
 
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(firstSheetTitle)}!A2:L?majorDimension=ROWS`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(firstSheetTitle)}!A2:M?majorDimension=ROWS`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
 
@@ -125,15 +120,17 @@ export async function syncOutboxToGoogleSheets(accessToken: string, folderId?: s
     return { syncedCount: 0, sheetId: null };
   }
 
-  let sheetId = localStorage.getItem(STORAGE_KEY_SHEET_ID) || DEFAULT_MASTER_SHEET_ID;
+  let sheetId = localStorage.getItem(STORAGE_KEY_SHEET_ID);
 
-  let metaRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+  const metaRes = sheetId
+    ? await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      )
+    : null;
 
   let sheetTitle = 'Sheet1';
-  if (metaRes.ok) {
+  if (metaRes?.ok) {
     const metaData = await metaRes.json();
     sheetTitle = metaData.sheets?.[0]?.properties?.title || 'Sheet1';
   } else {
@@ -186,11 +183,14 @@ export async function syncOutboxToGoogleSheets(accessToken: string, folderId?: s
       c.shippingAddress || '',
       c.internalNotes || '',
       c.updatedAt || new Date().toISOString(),
+      c.dealValue ?? '',
     ]),
   ];
 
+  // RAW stores cell text literally. USER_ENTERED would run a contact name such as
+  // "=IMPORTXML(...)" as a live formula in the owner's sheet (formula injection).
   const updateRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(sheetTitle)}!A1:L?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(sheetTitle)}!A1:M?valueInputOption=RAW`,
     {
       method: 'PUT',
       headers: {
@@ -198,7 +198,7 @@ export async function syncOutboxToGoogleSheets(accessToken: string, folderId?: s
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        range: `${sheetTitle}!A1:L`,
+        range: `${sheetTitle}!A1:M`,
         majorDimension: 'ROWS',
         values: rows,
       }),
