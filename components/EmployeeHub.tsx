@@ -9,6 +9,10 @@ import {
   XCircle, Crown, X, Users,
   ClipboardCheck,
 } from 'lucide-react';
+import { progressFor } from '../packages/storage/src/progression';
+import TrainingCentre from './TrainingCentre';
+import XpPanel from './XpPanel';
+import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
@@ -36,52 +40,20 @@ const NOTE_COLORS = {
   rose: 'bg-rose-950/40 border-rose-500/30 text-rose-200',
 };
 
-export function computeProgression(tier: StaffHierarchyTier, xp: number) {
-  const isLeaderOrAbove = tier !== 'Staff';
-
-  if (isLeaderOrAbove) {
-    const level = Math.min(5, Math.max(1, Math.floor(xp / 250) + 1));
-    const titles = [
-      'Frontline Lead',
-      'Operations Captain',
-      'Department Head',
-      'Executive Champion',
-      'Grandmaster Director'
-    ];
-    return {
-      level,
-      maxLevels: 5,
-      step: 250,
-      title: titles[level - 1],
-      isLeadership: true,
-      nextXP: level >= 5 ? 1250 : level * 250,
-      baseXP: (level - 1) * 250,
-      badge: 'border-purple-500/30 text-purple-300 bg-purple-500/10'
-    };
-  }
-
-  const level = Math.min(10, Math.max(1, Math.floor(xp / 200) + 1));
-  const staffTitles = [
-    'Apprentice Associate',
-    'Junior Specialist',
-    'Core Practitioner',
-    'Advanced Operator',
-    'Senior Specialist',
-    'Staff Anchor',
-    'Master Practitioner',
-    'Department Vanguard',
-    'Principal Specialist',
-    'Apex Elite'
-  ];
+/** Level, title and progress for the header and hub. The ladders themselves live in progression.ts. */
+export function computeProgression(tier: StaffHierarchyTier | string, xp: number) {
+  const p = progressFor(tier, xp);
+  const leadership = p.ladder.key !== 'staff';
   return {
-    level,
-    maxLevels: 10,
-    step: 200,
-    title: staffTitles[level - 1],
-    isLeadership: false,
-    nextXP: level >= 10 ? 2000 : level * 200,
-    baseXP: (level - 1) * 200,
-    badge: 'border-amber-500/30 text-amber-300 bg-amber-500/10'
+    level: p.level,
+    maxLevels: p.maxLevel,
+    title: p.title,
+    ladderName: p.ladder.name,
+    isLeadership: leadership,
+    nextXP: p.atTop ? p.xp : p.nextAt,
+    baseXP: p.levelStart,
+    atTop: p.atTop,
+    badge: leadership ? 'border-purple-500/30 text-purple-300 bg-purple-500/10' : 'border-amber-500/30 text-amber-300 bg-amber-500/10',
   };
 }
 
@@ -93,7 +65,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [directorySearch, setDirectorySearch] = useState('');
   const [isMhraEnabled, setIsMhraEnabled] = useState(false);
@@ -180,70 +152,8 @@ export default function EmployeeHub({
         setIsMhraEnabled(enabled);
 
         if (enabled) {
-          let certs = await db.complianceCertificates.toArray();
-          if (certs.length === 0) {
-            const now = new Date();
-            const oneYear = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-            const expiring = new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-            const initialCerts: Omit<ComplianceCertificate, 'id'>[] = [
-              {
-                employeeId: profile?.id || 1,
-                employeeName: profile?.name || 'Staff Member',
-                department: profile?.department || 'Operations',
-                certificationName: 'MHRA Good Distribution Practice (GDP)',
-                issuingBody: 'MHRA Standards Directorate',
-                completedDate: now.toISOString().slice(0, 10),
-                expiryDate: oneYear,
-                status: 'Active',
-                certificateRef: 'MHRA-GDP-UK-9041',
-                notes: 'Annual cold-chain & distribution audit passed.',
-                createdAt: now.toISOString()
-              },
-              {
-                employeeId: profile?.id || 1,
-                employeeName: profile?.name || 'Staff Member',
-                department: profile?.department || 'Operations',
-                certificationName: 'Good Manufacturing Practice (GMP / Annex 1)',
-                issuingBody: 'MHRA / Royal Pharmaceutical Society',
-                completedDate: now.toISOString().slice(0, 10),
-                expiryDate: expiring,
-                status: 'Expiring Soon',
-                certificateRef: 'GMP-ANNEX1-8820',
-                notes: 'Cleanroom & sterile fill validation renewal pending within 30 days.',
-                createdAt: now.toISOString()
-              },
-              {
-                employeeId: profile?.id || 1,
-                employeeName: profile?.name || 'Staff Member',
-                department: profile?.department || 'Operations',
-                certificationName: 'Pharmacovigilance & Adverse Event Reporting (PV)',
-                issuingBody: 'MHRA Yellow Card Scheme',
-                completedDate: now.toISOString().slice(0, 10),
-                expiryDate: oneYear,
-                status: 'Active',
-                certificateRef: 'MHRA-PV-7731',
-                notes: 'Mandatory clinical trial & post-marketing surveillance protocol.',
-                createdAt: now.toISOString()
-              },
-              {
-                employeeId: profile?.id || 1,
-                employeeName: profile?.name || 'Staff Member',
-                department: profile?.department || 'Operations',
-                certificationName: 'COSHH & Hazardous Substance Handling',
-                issuingBody: 'Health & Safety Executive (HSE)',
-                completedDate: now.toISOString().slice(0, 10),
-                expiryDate: oneYear,
-                status: 'Active',
-                certificateRef: 'COSHH-CHEM-4412',
-                notes: 'Active Pharmaceutical Ingredient (API) dust containment certified.',
-                createdAt: now.toISOString()
-              }
-            ];
-            for (const c of initialCerts) {
-              await db.complianceCertificates.add(c as any);
-            }
-            certs = await db.complianceCertificates.toArray();
-          }
+          // Only real certificates: earlier versions added made-up MHRA ones here.
+          const certs = await db.complianceCertificates.toArray();
           setCertificates(certs);
         }
       } catch (err) {
@@ -282,15 +192,7 @@ export default function EmployeeHub({
     loadHubData();
   }, [currentRepName]);
 
-  const addXP = async (amount: number, reason: string) => {
-    const updatedXP = profile.xp + amount;
-    const prog = computeProgression(profile.tier, updatedXP);
-    const updatedProfile = { ...profile, xp: updatedXP, level: prog.level };
-    setProfile(updatedProfile);
-    if (profile.id) {
-      await db.employees.update(profile.id, { xp: updatedXP, level: prog.level });
-    }
-  };
+
 
   // Self-service: let a user set their OWN directory links & contact details.
   const handleSaveProfileLinks = async () => {
@@ -320,7 +222,6 @@ export default function EmployeeHub({
 
     setNewNoteTitle('');
     setNewNoteText('');
-    await addXP(20, 'Posted Whiteboard Sticky');
     await loadHubData();
   };
 
@@ -411,7 +312,6 @@ export default function EmployeeHub({
 
       setLastTransferredContact(targetContact);
       setHandoverSuccess(true);
-      await addXP(35, 'Delegated Deal Handover');
       setTimeout(() => setHandoverSuccess(false), 5000);
     }
   };
@@ -561,7 +461,7 @@ export default function EmployeeHub({
             activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <StickyNote className="w-4 h-4" /> Team Whiteboard ({notes.length})
+          <StickyNote className="w-4 h-4" /> Whiteboard
         </button>
         <button
           onClick={() => setActiveTab('handover')}
@@ -570,6 +470,14 @@ export default function EmployeeHub({
           }`}
         >
           <ArrowRightLeft className="w-4 h-4" /> Deal Handover Desk
+        </button>
+        <button
+          onClick={() => setActiveTab('training')}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            activeTab === 'training' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <GraduationCap className="w-4 h-4" /> Training
         </button>
         <button
           onClick={() => setActiveTab('directory')}
@@ -880,83 +788,7 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Whiteboard */}
-      {activeTab === 'whiteboard' && (
-        <div className="space-y-6">
-          <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/60 flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-amber-400" /> Operational Whiteboard & Ideas Canvas
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Leave announcements, sales objection tips, or strategy brainstorms for colleagues
-              </p>
-            </div>
-
-            <form onSubmit={handleCreateNote} className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-              <input
-                type="text"
-                placeholder="Sticky Title..."
-                value={newNoteTitle}
-                onChange={(e) => setNewNoteTitle(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 w-36"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Note content / tip..."
-                value={newNoteText}
-                onChange={(e) => setNewNoteText(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 flex-1 md:w-64"
-                required
-              />
-              <select
-                value={selectedColor}
-                onChange={(e) => setSelectedColor(e.target.value as any)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300 focus:outline-hidden"
-              >
-                <option value="amber">Amber</option>
-                <option value="sky">Sky Blue</option>
-                <option value="emerald">Emerald</option>
-                <option value="purple">Purple</option>
-                <option value="rose">Rose</option>
-              </select>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"
-              >
-                <Plus className="w-3.5 h-3.5" /> Post Sticky (+20 XP)
-              </button>
-            </form>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {notes.map((note) => (
-              <div 
-                key={note.id} 
-                className={`p-4 rounded-xl border transition shadow-lg flex flex-col justify-between min-h-[160px] ${NOTE_COLORS[note.color] || NOTE_COLORS.amber}`}
-              >
-                <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10 mb-2">
-                    <h4 className="font-bold text-xs uppercase tracking-wide">{note.title}</h4>
-                    <button
-                      onClick={() => handleDeleteNote(note.id)}
-                      className="opacity-60 hover:opacity-100 transition text-slate-300 hover:text-red-400"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-white/10 text-[10px] opacity-75 font-mono">
-                  <span>By {note.author}</span>
-                  <span>{note.createdAt?.slice(0, 10)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeTab === 'whiteboard' && profile.id != null && <WhiteboardCanvas me={profile} />}
 
       {/* Tab: Handover */}
       {activeTab === 'handover' && (
@@ -1094,6 +926,12 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Profile */}
+      {activeTab === 'training' && profile.id != null && (
+        <TrainingCentre me={profile} roster={allEmployees} onChanged={loadHubData} />
+      )}
+
+      {activeTab === 'profile' && profile.id != null && <XpPanel me={profile} />}
+
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/40 space-y-3">

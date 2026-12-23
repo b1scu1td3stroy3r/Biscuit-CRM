@@ -139,7 +139,8 @@ export function parseStaffCSV(csvText: string): ParseResult<Partial<EmployeeProf
 
     let tier: StaffHierarchyTier = 'Staff';
     const rawTier = (tierIdx !== -1 ? row[tierIdx] : '').toLowerCase();
-    if (rawTier.includes('lead')) tier = 'Team Leader';
+    if (rawTier.includes('assistant manag') || rawTier.includes('deputy')) tier = 'Assistant Manager';
+    else if (rawTier.includes('lead') || rawTier.includes('supervis')) tier = 'Team Leader';
     else if (rawTier.includes('manag')) tier = 'Manager';
     else if (rawTier.includes('direct') || rawTier.includes('vp') || rawTier.includes('c-level')) tier = 'Director';
 
@@ -149,8 +150,9 @@ export function parseStaffCSV(csvText: string): ParseResult<Partial<EmployeeProf
       department,
       tier,
       status: 'Active',
-      xp: tier === 'Director' ? 1000 : tier === 'Manager' ? 750 : tier === 'Team Leader' ? 500 : 200,
-      level: tier === 'Director' ? 5 : tier === 'Manager' ? 4 : tier === 'Team Leader' ? 3 : 2,
+      // Everyone starts at level 1: XP is earned in Biscuit, not handed out on import.
+      xp: 0,
+      level: 1,
     });
   }
 

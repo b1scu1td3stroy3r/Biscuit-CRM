@@ -7,6 +7,7 @@
 // happened in between (such as a payment recorded while an email was sending).
 
 import { randomRef } from './refs';
+import { recordWork } from './progressionStore';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -73,6 +74,19 @@ export async function issueInvoice(draft: Invoice, opts: { prefix?: string; toda
 
 /** Records money received. `reconciled` marks it as already ticked off against a bank statement. */
 export async function payInvoice(id: string, p: Omit<InvoicePayment, 'id'>, opts: { reconciled?: boolean } = {}): Promise<Invoice> {
+  const after = await recordInvoicePayment(id, p, opts);
+  if (after.status === 'paid') creditAccountOwner(after).catch(console.warn);
+  return after;
+}
+
+/** Paid in full: XP to the customer's account owner, if one is set. Once per invoice. */
+async function creditAccountOwner(inv: Invoice) {
+  const contact = inv.contactId != null ? await db.contacts.get(inv.contactId) : undefined;
+  if (contact?.ownerId == null) return;
+  await recordWork(contact.ownerId, 'invoice_paid', inv.number || inv.id, `${inv.number} (${contact.company || contact.name})`);
+}
+
+async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'>, opts: { reconciled?: boolean }): Promise<Invoice> {
   const basis = await currentVatBasis();
   return db.transaction('rw', db.invoices, db.journalEntries, async () => {
     const latest = await db.invoices.get(id);

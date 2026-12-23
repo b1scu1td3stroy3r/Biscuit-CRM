@@ -4,6 +4,7 @@
 // when the sales order is raised; dispatch takes the stock off the shelf
 // (on-hand and reserved both go down) and records the courier and cost once.
 
+import type { WorkSource } from '../packages/storage/src/progression';
 import { printHtml } from "../lib/printWindow";
 import React, { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
@@ -40,7 +41,7 @@ function printPackingSlip(o: DispatchOrder) {
   printHtml(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div><table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div></body></html>`);
 }
 
-export default function OperationsDesk({ onAwardXp, onDispatchOrder }: { onAwardXp?: (amount: number, reason: string) => void; onDispatchOrder?: (orderId: string) => void }) {
+export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (source: WorkSource, itemKey: string, what: string) => void; onDispatchOrder?: (orderId: string) => void }) {
   const [orders, setOrders] = useState<DispatchOrder[] | null>(null);
   const [filter, setFilter] = useState<"open" | "dispatched" | "all">("open");
   const [active, setActive] = useState<DispatchOrder | null>(null);
@@ -70,7 +71,6 @@ export default function OperationsDesk({ onAwardXp, onDispatchOrder }: { onAward
     const problems = packProblems(o.items);
     if (problems.length) return alert(`Can't pack ${o.orderNumber} yet:\n\n• ${problems.join("\n• ")}`);
     await save({ ...o, status: "Packaged", items: o.items.map(i => ({ ...i, status: "Packaged" as const })) });
-    onAwardXp?.(15, "Order packed");
   };
 
   const openDispatch = (o: DispatchOrder) => {
@@ -95,7 +95,7 @@ export default function OperationsDesk({ onAwardXp, onDispatchOrder }: { onAward
         await addRecord("shippingCosts", { orderNumber: active.orderNumber, customer: active.customer, carrier, amount: c, timestamp: new Date().toISOString() });
         window.dispatchEvent(new Event("shipping_fee_updated"));
       }
-      onAwardXp?.(30, "Order dispatched");
+      onWork?.('order_dispatched', active.orderNumber, `Order ${active.orderNumber}`);
       onDispatchOrder?.(active.orderNumber);
       setActive(null);
     } catch (err: any) {

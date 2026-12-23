@@ -1,0 +1,354 @@
+'use client';
+
+// Management tools, scoped by position:
+//   team leaders and assistant managers → the people who report to them
+//   managers → their department and everyone below them
+//   directors → everyone
+// Tabs: team overview, people (1:1s, goals, XP awards), approvals,
+// announcements, KPIs, and (directors) how the business is set up.
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Award, Building2, CheckCircle2, ClipboardCheck, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
+import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
+import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
+import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
+import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
+import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
+import { canDecide } from '../packages/storage/src/leave';
+
+type Tab = 'team' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup';
+const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
+const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
+const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export default function ManagementTools({ me, kpis, onOpenLeave }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void }) {
+  const [tab, setTab] = useState<Tab>('team');
+  const [roster, setRoster] = useState<EmployeeProfile[]>([]);
+  const [rows, setRows] = useState<TeamRow[]>([]);
+  const [ones, setOnes] = useState<OneToOne[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
+  const [leavePending, setLeavePending] = useState<LeaveRequest[]>([]);
+  const [mine, setMine] = useState<NewsItem[]>([]);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const isDirector = !!me && (rank(me.tier) >= 3 || me.department === 'MD');
+
+  const load = async () => {
+    if (!me) return;
+    const [people, leave, tasks, training, compliance, o, g, news] = await Promise.all([
+      db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), db.trainingAssignments.toArray(),
+      db.complianceRecords.toArray(), db.oneToOnes.toArray(), db.goals.toArray(), db.newsFeed.toArray(),
+    ]);
+    setRoster(people);
+    setOnes(o); setGoals(g);
+    setRows(teamOverview(me, people, { leave, tasks, training, compliance, oneToOnes: o, goals: g }, today));
+    setApprovals(await pendingFor(me));
+    setLeavePending(leave.filter((r) => r.status === 'Pending' && canDecide(me as any, r, people as any)));
+    setMine(news.filter((n) => n.category === 'Announcement' && n.actor === me.name).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  };
+  useEffect(() => { load(); }, [me?.id]);
+
+  const run = async (f: () => Promise<any>, ok: string) => {
+    setMsg(null);
+    try { await f(); setMsg({ ok: true, text: ok }); await load(); return true; }
+    catch (e: any) { setMsg({ ok: false, text: e?.message || 'That didn’t work.' }); return false; }
+  };
+
+  if (!me) return <p className="text-xs text-slate-400">Loading…</p>;
+  const position = normaliseTier(me.tier);
+  const reach = rank(me.tier) >= 3 ? 'everyone' : rank(me.tier) === 2 ? `the ${me.department} department and anyone who reports to you` : 'the people who report to you';
+  const attention = attentionList(rows, today);
+  const inbox = approvals.length + leavePending.length;
+
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: 'team', label: 'Team overview', icon: <Users className="w-3.5 h-3.5" /> },
+    { id: 'people', label: '1:1s, goals & XP', icon: <Target className="w-3.5 h-3.5" /> },
+    { id: 'approvals', label: `Approvals${inbox ? ` (${inbox})` : ''}`, icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+    { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
+    ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
+    ...(isDirector ? [{ id: 'setup' as Tab, label: 'Business set-up', icon: <Building2 className="w-3.5 h-3.5" /> }] : []),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-slate-100">Management</h2>
+          <p className="text-xs text-slate-400">You're a {position.toLowerCase()}, so this covers {reach}{rows.length ? ` (${rows.length} ${rows.length === 1 ? 'person' : 'people'})` : ''}.</p>
+        </div>
+        <div className="flex flex-wrap gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5" role="tablist">
+          {tabs.map((t) => (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setMsg(null); }}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 ${tab === t.id ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}>{t.icon}{t.label}</button>
+          ))}
+        </div>
+      </div>
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs rounded-lg px-3 py-2 border ${msg.ok ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-200 bg-rose-500/10 border-rose-500/20'}`}>{msg.text}</p>}
+
+      {tab === 'team' && (
+        <div className="space-y-3">
+          {rows.length === 0 ? <p className="text-xs text-slate-500">Nobody is in your team on the roster yet. Set each person's manager in Org Roster.</p> : (
+            <>
+              {attention.length > 0 && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+                  <h3 className="text-xs font-bold text-amber-200 flex items-center gap-1 mb-1"><AlertTriangle className="w-3.5 h-3.5" /> Needs your attention</h3>
+                  <ul className="text-[11px] space-y-0.5">{attention.slice(0, 12).map((a, i) => <li key={i} className={a.level === 'high' ? 'text-rose-200' : 'text-amber-100'}>{a.who}: {a.what}</li>)}</ul>
+                </div>
+              )}
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-[11px]">
+                  <thead className="bg-slate-900 text-slate-400"><tr>{['Person', 'Today', 'Level', 'Tasks', 'Training', 'Compliance', 'Last 1:1', 'Goals'].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr></thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.person.id} className="border-t border-slate-800">
+                        <td className="px-3 py-2 text-slate-100">{r.person.name}<span className="text-slate-500"> · {normaliseTier(r.person.tier)}, {r.person.department}</span></td>
+                        <td className="px-3 py-2">{r.away ? <span className="text-purple-300">{r.away.leaveType || 'Leave'} until {r.away.endDate}</span> : <span className="text-emerald-300">In</span>}</td>
+                        <td className="px-3 py-2 text-slate-300">{r.level} · {r.levelTitle}</td>
+                        <td className="px-3 py-2 text-slate-300">{r.openTasks}{r.overdueTasks ? <span className="text-rose-300"> ({r.overdueTasks} late)</span> : ''}</td>
+                        <td className="px-3 py-2 text-slate-300">{r.trainingDue + r.trainingOverdue ? `${r.trainingDue} to do` : 'Up to date'}{r.trainingOverdue ? <span className="text-rose-300"> · {r.trainingOverdue} overdue</span> : ''}</td>
+                        <td className="px-3 py-2">{r.complianceLapsed ? <span className="text-rose-300">{r.complianceLapsed} lapsed</span> : r.complianceSoon ? <span className="text-amber-300">{r.complianceSoon} due soon</span> : <span className="text-slate-500">OK</span>}</td>
+                        <td className="px-3 py-2 text-slate-400">{r.lastOneToOne || 'None'}</td>
+                        <td className="px-3 py-2 text-slate-400">{r.activeGoals}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === 'people' && <PeopleTab me={me} rows={rows} ones={ones} goals={goals} run={run} />}
+
+      {tab === 'approvals' && (
+        <div className="space-y-3">
+          {leavePending.length > 0 && (
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 flex items-center justify-between">
+              <p className="text-xs text-slate-200">{leavePending.length} leave request{leavePending.length > 1 ? 's' : ''} waiting for you ({leavePending.map((l) => l.employeeName).join(', ')}).</p>
+              {onOpenLeave && <button onClick={onOpenLeave} className={`${btn} bg-amber-500 text-slate-950`}>Review leave</button>}
+            </div>
+          )}
+          {approvals.length === 0 && leavePending.length === 0 && <p className="text-xs text-slate-500">Nothing waiting for you.</p>}
+          {approvals.map((a) => <ApprovalCard key={a.id} a={a} onDecide={(ok, note) => run(() => decideApproval(a.id, me, ok, note), ok ? 'Approved.' : 'Sent back with your note.')} />)}
+        </div>
+      )}
+
+      {tab === 'announce' && <AnnounceTab me={me} mine={mine} run={run} />}
+      {tab === 'kpis' && kpis}
+      {tab === 'setup' && isDirector && <SetupTab run={run} />}
+    </div>
+  );
+}
+
+function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: boolean, note?: string) => void }) {
+  const [note, setNote] = useState('');
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+      <div className="flex flex-wrap justify-between gap-2">
+        <p className="text-xs font-semibold text-slate-100">{a.kind === 'quote' ? 'Quote' : 'Purchase order'}: {a.title} · {gbp(a.amount)}</p>
+        <span className="text-[10px] text-slate-500">from {a.requestedBy} · {a.createdAt.slice(0, 10)}</span>
+      </div>
+      <ul className="text-[11px] text-amber-200 list-disc ml-5">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+      <div className="flex flex-wrap gap-2 items-center">
+        <input aria-label="Note" className={`${input} max-w-sm`} placeholder="Note (needed to send it back)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button onClick={() => onDecide(true, note)} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Approve</button>
+        <button onClick={() => onDecide(false, note)} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Send back</button>
+      </div>
+    </div>
+  );
+}
+
+function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: TeamRow[]; ones: OneToOne[]; goals: Goal[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
+  const [who, setWho] = useState<number | null>(rows[0]?.person.id ?? null);
+  const [note, setNote] = useState({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] as OneToOne['actions'] });
+  const [goal, setGoal] = useState({ title: '', measure: '', dueOn: '' });
+  const [award, setAward] = useState({ amount: 25, reason: '' });
+  const [history, setHistory] = useState<XpEvent[]>([]);
+  useEffect(() => { if (who != null) xpHistory(who, 8).then(setHistory); }, [who, rows]);
+  if (!rows.length) return <p className="text-xs text-slate-500">Nobody is in your team on the roster yet.</p>;
+  const person = rows.find((r) => r.person.id === who)?.person;
+  const theirOnes = ones.filter((o) => o.employeeId === who).sort((a, b) => b.date.localeCompare(a.date));
+  const theirGoals = goals.filter((g) => g.employeeId === who && g.status !== 'dropped');
+  const limit = awardLimit(me.tier);
+
+  return (
+    <div className="grid lg:grid-cols-[220px_1fr] gap-4">
+      <ul className="space-y-1" aria-label="Team members">
+        {rows.map((r) => (
+          <li key={r.person.id}><button onClick={() => setWho(r.person.id!)} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${who === r.person.id ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30' : 'text-slate-300 hover:bg-slate-900 border border-transparent'}`}>{r.person.name}<span className="block text-[10px] text-slate-500">Level {r.level} · {r.levelTitle}</span></button></li>
+        ))}
+      </ul>
+      {person && (
+        <div className="space-y-4">
+          <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+            <h3 className="text-xs font-bold text-slate-100">1:1 with {person.name}</h3>
+            <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
+            <textarea aria-label="1:1 notes" rows={3} className={input} placeholder="How it went, wins, worries, support needed" value={note.notes} onChange={(e) => setNote({ ...note, notes: e.target.value })} />
+            {note.actions.map((a, i) => (
+              <div key={i} className="flex gap-2 items-center">
+                <input aria-label={`Action ${i + 1}`} className={input} value={a.text} placeholder="Action" onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, text: e.target.value } : x) })} />
+                <select value={a.owner} onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, owner: e.target.value as any } : x) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs text-slate-200"><option value="employee">{person.name}</option><option value="manager">Me</option></select>
+              </div>
+            ))}
+            <div className="flex gap-2">
+              <button onClick={() => setNote({ ...note, actions: [...note.actions, { text: '', done: false, owner: 'employee' }] })} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Action</button>
+              <button onClick={async () => { if (await run(() => saveOneToOne(me, { employeeId: person.id!, ...note }), '1:1 saved.')) setNote({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] }); }} className={`${btn} bg-amber-500 text-slate-950`}>Save 1:1</button>
+            </div>
+            {theirOnes.length > 0 && (
+              <ul className="space-y-2 pt-2 border-t border-slate-800">
+                {theirOnes.slice(0, 5).map((o) => (
+                  <li key={o.id} className="text-[11px]">
+                    <p className="text-slate-400">{o.date} · {o.managerName}</p>
+                    {o.notes && <p className="text-slate-200 whitespace-pre-line">{o.notes}</p>}
+                    {o.actions.map((a, i) => (
+                      <label key={i} className="flex items-center gap-1 text-slate-300">
+                        <input type="checkbox" checked={a.done} onChange={() => run(() => saveOneToOne(me, { ...o, actions: o.actions.map((x, j) => j === i ? { ...x, done: !x.done } : x) }), 'Updated.')} />
+                        <span className={a.done ? 'line-through text-slate-500' : ''}>{a.text}</span><span className="text-slate-500">({a.owner === 'manager' ? o.managerName : person.name})</span>
+                      </label>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+            <h3 className="text-xs font-bold text-slate-100">Goals</h3>
+            {theirGoals.map((g) => (
+              <div key={g.id} className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className={`flex-1 ${g.status === 'done' ? 'text-emerald-300' : 'text-slate-200'}`}>{g.title}{g.measure ? <span className="text-slate-500"> · {g.measure}</span> : ''}{g.dueOn ? <span className="text-slate-500"> · by {g.dueOn}</span> : ''}</span>
+                <input aria-label={`Progress on ${g.title}`} type="range" min={0} max={100} step={5} value={g.progress} onChange={(e) => run(() => saveGoal(me, { ...g, progress: Number(e.target.value) }), 'Progress saved.')} className="accent-amber-500 w-32" />
+                <span className="w-10 text-right text-slate-400">{g.progress}%</span>
+                <button aria-label={`Drop ${g.title}`} onClick={() => run(() => saveGoal(me, { ...g, status: 'dropped' }), 'Goal dropped.')} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+            ))}
+            <div className="grid md:grid-cols-[1fr_1fr_140px_auto] gap-2">
+              <input aria-label="Goal" className={input} placeholder="Goal, e.g. Win 5 new accounts" value={goal.title} onChange={(e) => setGoal({ ...goal, title: e.target.value })} />
+              <input aria-label="How it's measured" className={input} placeholder="How it's measured (optional)" value={goal.measure} onChange={(e) => setGoal({ ...goal, measure: e.target.value })} />
+              <input aria-label="Goal due" type="date" className={input} value={goal.dueOn} onChange={(e) => setGoal({ ...goal, dueOn: e.target.value })} />
+              <button onClick={async () => { if (await run(() => saveGoal(me, { employeeId: person.id!, title: goal.title, measure: goal.measure || undefined, dueOn: goal.dueOn || undefined, progress: 0, status: 'active' }), 'Goal added.')) setGoal({ title: '', measure: '', dueOn: '' }); }} className={`${btn} bg-amber-500 text-slate-950`}>Add goal</button>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+            <h3 className="text-xs font-bold text-slate-100">Award XP</h3>
+            <p className="text-[11px] text-slate-400">For something worth recognising. Up to {limit} XP at a time; it shows in their history with your name and reason.</p>
+            <div className="grid md:grid-cols-[100px_1fr_auto] gap-2">
+              <input aria-label="XP amount" type="number" min={1} max={limit} className={input} value={award.amount} onChange={(e) => setAward({ ...award, amount: Number(e.target.value) })} />
+              <input aria-label="Reason for award" className={input} placeholder="What for, e.g. Covered three shifts in a week" value={award.reason} onChange={(e) => setAward({ ...award, reason: e.target.value })} />
+              <button onClick={async () => { if (await run(() => managerAward(me, person.id!, award.amount, award.reason), `${award.amount} XP awarded to ${person.name}.`)) setAward({ amount: 25, reason: '' }); }} className={`${btn} bg-amber-500 text-slate-950`}><Award className="w-3.5 h-3.5" /> Award</button>
+            </div>
+            {history.length > 0 && <ul className="text-[11px] text-slate-400 pt-1">{history.map((h) => <li key={h.id} className="flex justify-between"><span>{h.reason}{h.awardedBy ? ` (${h.awardedBy})` : ''}</span><span className="text-amber-300">+{h.amount}</span></li>)}</ul>}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AnnounceTab({ me, mine, run }: { me: EmployeeProfile; mine: NewsItem[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
+  const audiences = audiencesFor(me.tier);
+  const [f, setF] = useState({ title: '', content: '', audience: audiences[audiences.length - 1] || 'team' as AnnouncementAudience, pinDays: 0 });
+  const label: Record<AnnouncementAudience, string> = { team: 'My team', department: `${me.department} department`, company: 'Whole company' };
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+        <input aria-label="Announcement headline" maxLength={120} className={input} placeholder="Headline" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        <textarea aria-label="Announcement details" rows={3} maxLength={600} className={input} placeholder="Details (optional)" value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} />
+        <div className="flex flex-wrap gap-2 items-center text-[11px] text-slate-400">
+          <label>Who sees it <select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value as AnnouncementAudience })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">{audiences.map((a) => <option key={a} value={a}>{label[a]}</option>)}</select></label>
+          <label>Pin <select value={f.pinDays} onChange={(e) => setF({ ...f, pinDays: Number(e.target.value) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200"><option value={0}>No</option><option value={1}>1 day</option><option value={7}>1 week</option><option value={30}>30 days</option></select></label>
+          <button onClick={async () => { if (await run(() => postAnnouncement(me, { ...f, pinDays: f.pinDays || undefined }), 'Posted to the ticker.')) setF({ ...f, title: '', content: '' }); }} className={`${btn} bg-amber-500 text-slate-950`}><Megaphone className="w-3.5 h-3.5" /> Post to the ticker</button>
+        </div>
+      </div>
+      <h3 className="text-xs font-bold text-slate-300">Your announcements</h3>
+      {mine.length === 0 && <p className="text-xs text-slate-500">None yet.</p>}
+      {mine.map((n) => (
+        <div key={n.id} className="flex items-center justify-between rounded-lg border border-slate-800 px-3 py-2 text-[11px]">
+          <span className="text-slate-200">{n.title} <span className="text-slate-500">· {n.teamOf != null ? 'team' : n.department === 'Company-Wide' ? 'company' : n.department} · {n.createdAt.slice(0, 10)}</span></span>
+          <button aria-label={`Delete ${n.title}`} onClick={() => run(() => db.newsFeed.delete(n.id!), 'Removed from the ticker.')} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
+  const [s, setS] = useState<BusinessStructure | null>(null);
+  useEffect(() => { loadStructure().then(setS); }, []);
+  const errors = useMemo(() => (s ? validateStructure(s) : []), [s]);
+  if (!s) return null;
+  const setRule = (i: number, patch: Partial<ApprovalRule>) => setS({ ...s, rules: s.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const toggleType = (t: OrderType) => setS({ ...s, orders: { ...s.orders, types: s.orders.types.includes(t) ? s.orders.types.filter((x) => x !== t) : [...s.orders.types, t] } });
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Shape of the business</h3>
+        <div className="grid md:grid-cols-2 gap-2">
+          {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
+            <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
+              <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                else setS({ ...s, shape: k });
+              }} />
+              {SHAPE_LABEL[k]}
+            </label>
+          ))}
+        </div>
+        {s.shape === 'multi_site' && (
+          <label className="block text-[11px] text-slate-400">Sites (one per line)
+            <textarea aria-label="Sites" rows={3} className={input} value={s.sites.join('\n')} onChange={(e) => setS({ ...s, sites: e.target.value.split('\n') })} />
+          </label>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">When someone senior must approve</h3>
+        <p className="text-[11px] text-slate-500">Anyone at or above the level can approve their own. If nobody that senior is on the roster, the most senior people approve.</p>
+        {s.rules.length === 0 && <p className="text-[11px] text-slate-400">No rules: nothing needs approval.</p>}
+        {s.rules.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2 text-xs">
+            <select aria-label={`Rule ${i + 1} type`} value={r.kind} onChange={(e) => setRule(i, { kind: e.target.value as RuleKind })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
+              <option value="quote_discount">Quote discount over (%)</option><option value="quote_value">Quote net value over (£)</option>
+              <option value="quote_margin">Quote margin under (%)</option><option value="po_value">Purchase order over (£)</option>
+            </select>
+            <input aria-label={`Rule ${i + 1} threshold`} type="number" min={0} value={r.threshold} onChange={(e) => setRule(i, { threshold: Number(e.target.value) })} className="w-28 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" />
+            <span className="text-slate-400">needs</span>
+            <select aria-label={`Rule ${i + 1} approver`} value={r.rank} onChange={(e) => setRule(i, { rank: Number(e.target.value) as 1 | 2 | 3 })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
+              {([1, 2, 3] as const).map((n) => <option key={n} value={n}>{RANK_LABEL[n]}</option>)}
+            </select>
+            <span className="text-[10px] text-slate-500">{RULE_LABEL[r.kind](r.threshold)}</span>
+            <button aria-label={`Delete rule ${i + 1}`} onClick={() => setS({ ...s, rules: s.rules.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button>
+          </div>
+        ))}
+        <button onClick={() => setS({ ...s, rules: [...s.rules, { kind: 'quote_discount', threshold: 10, rank: 2 }] })} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add rule</button>
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Quotes</h3>
+        <div className="grid md:grid-cols-3 gap-2 text-[11px] text-slate-400">
+          <label>Number prefix<input aria-label="Quote prefix" className={input} value={s.quotes.prefix} onChange={(e) => setS({ ...s, quotes: { ...s.quotes, prefix: e.target.value.toUpperCase() } })} /></label>
+          <label>Valid for (days)<input aria-label="Quote validity" type="number" min={1} max={365} className={input} value={s.quotes.validityDays} onChange={(e) => setS({ ...s, quotes: { ...s.quotes, validityDays: Number(e.target.value) } })} /></label>
+          <label>Usual deposit (%)<input aria-label="Usual deposit" type="number" min={0} max={100} className={input} value={s.quotes.depositPct} onChange={(e) => setS({ ...s, quotes: { ...s.quotes, depositPct: Number(e.target.value) } })} /></label>
+        </div>
+        <label className="block text-[11px] text-slate-400">Terms printed on every quote<textarea aria-label="Quote terms" rows={2} className={input} value={s.quotes.terms} onChange={(e) => setS({ ...s, quotes: { ...s.quotes, terms: e.target.value } })} /></label>
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Orders you take</h3>
+        {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((t) => (
+          <label key={t} className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.orders.types.includes(t)} onChange={() => toggleType(t)} /> {ORDER_TYPE_LABEL[t]}</label>
+        ))}
+        <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.orders.partShipments} onChange={(e) => setS({ ...s, orders: { ...s.orders, partShipments: e.target.checked } })} /> Send what's in stock now and the rest later</label>
+      </section>
+
+      {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+    </div>
+  );
+}
