@@ -63,7 +63,8 @@ export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: numb
   };
   const must = <T,>(r: Result<T>): T => { if (!r.ok) throw new Error(r.error.message); return r.value; };
 
-  const name = `Biscuit live check ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+  // No colons: Windows file shares don't allow them in folder names.
+  const name = `Biscuit live check ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '')}`;
   let space: SpaceInfo | null = null;
   let author = '';
   const count = Math.max(1, opts.batches ?? 10);

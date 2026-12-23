@@ -1,0 +1,113 @@
+# Your own storage: a folder, a network drive, or your own server
+
+Biscuit normally keeps backups and shared records in your Google Drive or Microsoft OneDrive and SharePoint. A business that wants to keep everything in-house, or doesn't use Google or Microsoft at all, has two other options. They work alongside the cloud (for example, a second backup copy) or instead of it.
+
+| Option | Works on | Needs | Good for |
+| :--- | :--- | :--- | :--- |
+| **Folder or network drive** | Any copy of Biscuit, including the shared site, in **Chrome or Edge** | A folder on the computer, or a NAS or Windows file share mapped as a drive | Sole traders, offices with a NAS, no cloud account at all |
+| **Own server (WebDAV)** | A copy of Biscuit **you run yourself** | Nextcloud, ownCloud, Synology or QNAP WebDAV, or a web server with WebDAV | Businesses already running their own file server |
+
+## Using Biscuit without a Google or Microsoft account
+
+On the sign-in page choose **Use without a Google or Microsoft account**, enter your name, and say whether it's just you (you get full control, as a sole trader) or you work in a team (pick your department). Your records stay in this browser; add a folder or server for backups and sharing straight away.
+
+Email still works without an account: invoices and reminders are downloaded and opened in your own mail app instead of being sent from Gmail or Outlook.
+
+## Folder or network drive
+
+**Backups:** Backups → **Choose folder**. Biscuit writes verified backups to `Biscuit/Backups` inside it, every ten minutes while open, keeping the newest five and one a day for 14 days. Older ones move to `Biscuit/Backups/Bin`.
+
+**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → create or pick a space. Everyone who should share records picks **the same network folder** in their own Biscuit. Each device writes its own change files, so two people never overwrite each other.
+
+Things to know:
+
+- After restarting the browser, Chrome asks once for permission to use the folder again (Backups or Team sync → *Allow access again*). Until then, automatic backups to the folder wait.
+- Who can open the folder is decided by the computer or the network share's permissions. Give each department its own share if they shouldn't see each other's records.
+- A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit **signs** every change instead (see [Who wrote what](#who-wrote-what)).
+- Firefox and Safari can't use folders this way. Use Chrome or Edge, or the own-server option.
+
+## Own server (WebDAV)
+
+The shared site at biscuit-crm-six.vercel.app only lets the browser talk to Google, Microsoft, Stripe and the webhook relay. That keeps its security policy strict, so your own server needs **your own copy of Biscuit**. It's free and open source.
+
+### 1. Run your own copy
+
+Either deploy the repository to Vercel (fork it on GitHub, then *Import project* in Vercel), or on your own server:
+
+```bash
+git clone https://github.com/b1scu1td3stroy3r/Biscuit-CRM.git && cd Biscuit-CRM
+npm install
+cp .env.example .env.local     # add your settings
+npm run build && npm start     # serves on port 3000; put it behind https
+```
+
+You don't need Google, Microsoft or HMRC settings unless you use them.
+
+### 2. Let Biscuit reach your server
+
+**Easiest: same address.** Serve Biscuit and your WebDAV folder from one address with a reverse proxy, for example `https://biscuit.yourcompany.co.uk/` for Biscuit and `https://biscuit.yourcompany.co.uk/dav/` proxied to Nextcloud or the NAS. The browser treats it as Biscuit's own address, so no CORS or extra settings are needed. nginx example:
+
+```nginx
+location /dav/ {
+    proxy_pass https://nas.internal:5006/;   # your WebDAV server
+    proxy_set_header Host nas.internal;
+}
+location / {
+    proxy_pass http://127.0.0.1:3000;        # Biscuit
+}
+```
+
+**Or a separate address.** Add the server to `NEXT_PUBLIC_CSP_CONNECT_EXTRA` before building (for example `NEXT_PUBLIC_CSP_CONNECT_EXTRA="https://cloud.yourcompany.co.uk"`), and allow Biscuit's address in the server's CORS settings: methods `GET PUT PROPFIND MKCOL MOVE DELETE OPTIONS`, headers `Authorization Content-Type Depth Destination Overwrite If-None-Match`. Nextcloud needs an app for CORS on WebDAV (for example *WebAppPassword*); many NAS WebDAV servers can't do CORS, so use the same-address method.
+
+### 3. Connect
+
+Tools → Team sync → **Own server (WebDAV)**: the folder address, your username and an **app password**. Then **Run a live check**. Backups to the server appear in the Backups panel once it's saved.
+
+| Server | Folder address looks like |
+| :--- | :--- |
+| Nextcloud / ownCloud | `https://cloud.example.co.uk/remote.php/dav/files/<username>/` |
+| Synology (WebDAV Server package) | `https://nas.example.co.uk:5006/<shared folder>/` |
+| QNAP | `https://nas.example.co.uk/webdav/<shared folder>/` |
+| Same-address proxy | `https://biscuit.example.co.uk/dav/` |
+
+Things to know:
+
+- Use an app password limited to files, not your main password. It's kept in this browser.
+- Files are never overwritten: uploads ask the server to refuse a file that already exists.
+- As with a folder, the server's accounts and folder permissions decide who sees what, and every change is signed by the device that made it.
+
+## Who wrote what
+
+Google Drive and SharePoint record who wrote every file, and Biscuit relies on that. Folders and WebDAV servers don't, so Biscuit signs instead:
+
+- Each browser has its own signing key (ECDSA P-256). The private half is created so it can't be copied out of the browser.
+- The first time a device writes to a space it publishes its public key in `keys/`, once. Files are never overwritten, so that key is the device's key for good.
+- Every change file is signed. A file that isn't signed by its device's key (forged, edited afterwards, or written by hand) is never listed or applied; it's ignored and noted in the browser console.
+- Someone who plants a fake file to block a device's next change finds it moved to `rejected/` when that device writes the real one.
+- Each person's Biscuit remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
+- Team sync → **Devices writing here** lists each device with its owner's name and a short key. Read keys out to each other to be sure.
+
+What signing can't do: someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
+
+## How it fits
+
+Both options implement the same storage contract as Google Drive and SharePoint (`packages/storage/src/sync/folderStore.ts`, `webdavStore.ts`), pass the same live check, and use the same verified backup routine. Signing: `sync/signing.ts` and `sync/signedFileStore.ts`. Tests: `tests/ownStorage.test.ts`, including forged, unsigned, edited and blocking files, and a replaced key.
+
+## What it has been tested against
+
+Beyond the in-memory tests in `tests/ownStorage.test.ts`, the WebDAV and folder options were run against real software (23 December 2026):
+
+| Set-up | What was checked | Result |
+| --- | --- | --- |
+| Apache 2.4 `mod_dav` (the WebDAV engine used by Synology's WebDAV Server package), basic auth | Refuses requests without a password; refuses a second upload to the same name (`If-None-Match: *` → 412); live check; backup, verify and restore of 502 records; two devices syncing; a forged change file ignored and moved to `rejected/` | All passed |
+| WsgiDAV 4 | Same as above | All passed |
+| Apache on HTTPS serving `/dav` and proxying Biscuit on the same address (the reverse-proxy set-up above), driven in real Chrome | No-account sign-in, saving the server, live check in the browser, creating a space, **Back up now**, then restoring that backup into a fresh browser profile | All passed, no CSP or console errors |
+| Real Chrome, folder option (Chrome's private file system standing in for the folder picker; same File System Access API) | Live check, creating a space, a signed change file and key file written to disk with no private key in it, **Devices writing here**, **Back up now**, and the same signing key still present after Chrome was restarted | All passed |
+
+This was server software, not NAS hardware. To repeat it on your own NAS, enable its WebDAV service, create a share and an app-specific user, then run:
+
+```
+REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=app-password npx vitest run tests/realServer.test.ts
+```
+
+Use HTTPS: the app password travels with every request.

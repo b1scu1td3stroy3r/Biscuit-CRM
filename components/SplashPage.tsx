@@ -11,6 +11,8 @@ import type { Identity } from '../packages/storage/src/identity';
 interface Props {
   onGoogle: () => void;
   onMicrosoft: () => void;
+  /** No cloud account: data stays on this device, or a folder or server chosen later. */
+  onLocal: (name: string, role: DepartmentRole, soleTrader: boolean) => void;
   /** Signed in, but working out who they are. */
   pending: boolean;
   /** Signed in, but the role couldn't be detected: ask. */
@@ -61,7 +63,8 @@ function MicrosoftMark() {
   );
 }
 
-export default function SplashPage({ onGoogle, onMicrosoft, pending, identity, onChooseRole, onSignOut, error }: Props) {
+export default function SplashPage({ onGoogle, onMicrosoft, onLocal, pending, identity, onChooseRole, onSignOut, error }: Props) {
+  const [local, setLocal] = React.useState<null | { name: string; soleTrader: boolean; role: DepartmentRole }>(null);
   const choosing = !!identity && !identity.role;
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100">
@@ -130,6 +133,28 @@ export default function SplashPage({ onGoogle, onMicrosoft, pending, identity, o
               <button onClick={onMicrosoft} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold text-sm hover:bg-slate-700">
                 <MicrosoftMark /> Continue with Microsoft
               </button>
+              {!local ? (
+                <button onClick={() => setLocal({ name: '', soleTrader: true, role: 'Sales' })} className="w-full text-xs text-slate-400 hover:text-slate-200 underline">
+                  Use without a Google or Microsoft account
+                </button>
+              ) : (
+                <form onSubmit={(e) => { e.preventDefault(); onLocal(local.name, local.role, local.soleTrader); }} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs" aria-label="Use without an account">
+                  <p className="text-slate-400">Your data stays in this browser. Add a folder, network drive or your own server for backups and sharing under Backups and Team sync.</p>
+                  <input autoFocus required value={local.name} onChange={(e) => setLocal({ ...local, name: e.target.value })} placeholder="Your name" aria-label="Your name" className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100" />
+                  <label className="flex gap-2 items-start text-slate-300"><input type="radio" checked={local.soleTrader} onChange={() => setLocal({ ...local, soleTrader: true })} className="mt-0.5" /> Just me: I run the business (full control)</label>
+                  <label className="flex gap-2 items-start text-slate-300"><input type="radio" checked={!local.soleTrader} onChange={() => setLocal({ ...local, soleTrader: false })} className="mt-0.5" /> I work in a team that shares a network folder</label>
+                  {!local.soleTrader && (
+                    <select value={local.role} onChange={(e) => setLocal({ ...local, role: e.target.value as DepartmentRole })} aria-label="Your department" className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100">
+                      {ROLES.map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                    </select>
+                  )}
+                  <div className="flex gap-2 justify-end">
+                    <button type="button" onClick={() => setLocal(null)} className="px-3 py-1.5 text-slate-400 hover:text-white">Back</button>
+                    <button className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Continue</button>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Roles only shape the screens. On a shared folder, who can open what is decided by the folder&apos;s network permissions.</p>
+                </form>
+              )}
               <div className="text-[11px] text-slate-500 space-y-1.5 pt-2 border-t border-slate-800">
                 <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Biscuit only asks for its own files in your Drive or OneDrive, not everything in them.</p>
                 <p>Personal accounts (Gmail, Outlook.com and similar) are set up as a sole trader with full control. Work accounts start in the department that matches your job title where your Microsoft account has one.</p>
