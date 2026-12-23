@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Cloud, ShieldCheck, Download, RefreshCw, AlertCircle, FileSpreadsheet, CheckCircle2 } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
-import { getMicrosoftSession, clearMicrosoftSession, exportContactsToExcel } from '../packages/storage/src/microsoftSync';
+import { getMicrosoftSession, ensureMicrosoftSession, connectMicrosoft, disconnectMicrosoft, exportContactsToExcel } from '../packages/storage/src/microsoftSync';
 
 interface CloudAccountDeskProps {
   contacts: Contact[];
@@ -20,18 +20,14 @@ export default function CloudAccountDesk({ contacts, onDataRefreshed }: CloudAcc
     setActiveProvider(prov);
   }, []);
 
-  const handleConnectMicrosoft = () => {
-    const clientId = process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || '';
-    const redirectUri = window.location.origin;
-    const scopes = encodeURIComponent('offline_access User.Read Files.ReadWrite.AppFolder Calendars.ReadWrite Mail.Send');
-    
-    // Microsoft identity authorization endpoint
-    const url = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&response_mode=query&scope=${scopes}&prompt=select_account`;
-    window.location.href = url;
-  };
+  useEffect(() => {
+    ensureMicrosoftSession().then(setMsSession);
+  }, []);
 
-  const handleDisconnectMicrosoft = () => {
-    clearMicrosoftSession();
+  const handleConnectMicrosoft = () => connectMicrosoft();
+
+  const handleDisconnectMicrosoft = async () => {
+    await disconnectMicrosoft();
     setMsSession(null);
     setActiveProvider('google');
   };

@@ -4,35 +4,88 @@ const MS_GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 
 export interface MicrosoftSession {
   accessToken: string;
-  refreshToken?: string;
   expiresAt: number;
   userEmail: string;
   displayName: string;
 }
 
-/**
- * Persist Microsoft session to local storage
- */
-export function setMicrosoftSession(session: MicrosoftSession) {
-  localStorage.setItem('biscuit_ms_session', JSON.stringify(session));
-  localStorage.setItem('biscuit_active_cloud_provider', 'microsoft');
+// The access token lives in memory only (docs/architecture.md, section 7). The
+// refresh token stays in an HttpOnly cookie that only /api/auth can read, so
+// after a reload the page asks the server for a fresh access token.
+let session: MicrosoftSession | null = null;
+let pending: Promise<MicrosoftSession | null> | null = null;
+
+/** Remove the access token older versions kept in localStorage. */
+function purgeLegacySession() {
+  try {
+    globalThis.localStorage?.removeItem('biscuit_ms_session');
+  } catch {}
 }
 
 export function getMicrosoftSession(): MicrosoftSession | null {
-  const raw = localStorage.getItem('biscuit_ms_session');
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+  return session && Date.now() < session.expiresAt - 60_000 ? session : null;
 }
 
-export function clearMicrosoftSession() {
-  localStorage.removeItem('biscuit_ms_session');
-  if (localStorage.getItem('biscuit_active_cloud_provider') === 'microsoft') {
-    localStorage.removeItem('biscuit_active_cloud_provider');
+/**
+ * A valid Microsoft session, refreshing through the server when needed.
+ * Returns null when the user has not connected Microsoft (or it has expired).
+ */
+export async function ensureMicrosoftSession(): Promise<MicrosoftSession | null> {
+  purgeLegacySession();
+  const current = getMicrosoftSession();
+  if (current) return current;
+  if (pending) return pending;
+  pending = (async () => {
+    try {
+      const res = await fetch('/api/auth/microsoft/refresh', { method: 'POST', credentials: 'same-origin' });
+      if (!res.ok) {
+        session = null;
+        return null;
+      }
+      const { access_token, expires_in } = await res.json();
+      if (!access_token) return null;
+      let userEmail = '';
+      let displayName = '';
+      try {
+        const me = await fetch(`${MS_GRAPH_BASE}/me?$select=displayName,mail,userPrincipalName`, {
+          headers: { Authorization: `Bearer ${access_token}` },
+        });
+        if (me.ok) {
+          const p = await me.json();
+          userEmail = p.mail || p.userPrincipalName || '';
+          displayName = p.displayName || '';
+        }
+      } catch {}
+      session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, userEmail, displayName };
+      return session;
+    } catch {
+      return null;
+    } finally {
+      pending = null;
+    }
+  })();
+  return pending;
+}
+
+/** An access token for Microsoft Graph, or an error the UI can show. */
+export async function getMicrosoftAccessToken(): Promise<string> {
+  const s = await ensureMicrosoftSession();
+  if (!s) throw new Error('Microsoft 365 is not connected. Connect it in the backup panel first.');
+  return s.accessToken;
+}
+
+/** Sends the browser to Microsoft sign-in (PKCE and state are handled by the server). */
+export function connectMicrosoft() {
+  window.location.href = '/api/auth/microsoft/start';
+}
+
+export async function disconnectMicrosoft() {
+  session = null;
+  purgeLegacySession();
+  if (globalThis.localStorage?.getItem('biscuit_active_cloud_provider') === 'microsoft') {
+    globalThis.localStorage.removeItem('biscuit_active_cloud_provider');
   }
+  await fetch('/api/auth/logout?provider=microsoft', { method: 'POST' }).catch(() => {});
 }
 
 /**

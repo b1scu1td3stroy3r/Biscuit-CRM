@@ -24,6 +24,7 @@ import {
   discoverMicrosoftVault, 
   VaultDiscoveryResult 
 } from "../packages/storage/src/vaultEngine";
+import { getMicrosoftAccessToken } from "../packages/storage/src/microsoftSync";
 
 interface OnboardingWizardProps {
   isOpen: boolean;
@@ -48,16 +49,18 @@ export default function OnboardingWizard({ isOpen, onClose, onComplete }: Onboar
     setProvider(selectedProvider);
 
     try {
-      const token = localStorage.getItem(
-        selectedProvider === 'google' ? 'biscuit_crm_google_token' : 'biscuit_crm_ms_token'
-      ) || '';
+      const token =
+        selectedProvider === 'google'
+          ? localStorage.getItem('biscuit_crm_google_token') || ''
+          : await getMicrosoftAccessToken();
 
-      // Track A: Discover staff roster via Workplace / Microsoft Graph
+      // Track A: staff directory. Needs admin permissions Biscuit does not request
+      // yet, so a failure here must not block setting up the vault.
       let staff: EnterpriseStaffMember[] = [];
-      if (selectedProvider === 'microsoft') {
-        staff = await fetchMicrosoftDirectory(token);
-      } else {
-        staff = await fetchGoogleDirectory(token);
+      try {
+        staff = selectedProvider === 'microsoft' ? await fetchMicrosoftDirectory(token) : await fetchGoogleDirectory(token);
+      } catch (dirErr) {
+        console.warn('Staff directory not available:', dirErr);
       }
       setDiscoveredRoster(staff);
 
