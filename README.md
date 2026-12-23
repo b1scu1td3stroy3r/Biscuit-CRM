@@ -76,7 +76,7 @@ What has actually been proven, and how. Updated for every release.
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | HMRC Developer Hub app (sandbox today) |
 | Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
-| Stripe | Card payments | Stripe keys |
+| Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).
@@ -91,7 +91,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md)
+[Architecture](docs/architecture.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md)
 
 ## Local development
 

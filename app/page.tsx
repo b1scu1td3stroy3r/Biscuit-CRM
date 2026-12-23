@@ -634,8 +634,9 @@ export default function Dashboard() {
   const handleSignOut = async () => {
     setIdentity(null);
     localStorage.removeItem('biscuit_crm_user_department');
-    disconnectGoogle();
-    await disconnectMicrosoft().catch(() => {});
+    await Promise.all([disconnectGoogle(), disconnectMicrosoft()]).catch(() => {});
+    // Then everything else tied to the person: the HMRC connection and the Stripe key.
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     provisionedRef.current = false;
     setToken(null);
     setDepartment('Sales');

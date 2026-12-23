@@ -1,7 +1,8 @@
 // lib/tokenSeal.ts
 //
 // Encrypts the sign-in tokens Biscuit keeps in HttpOnly cookies (Google and
-// Microsoft refresh tokens, HMRC access and refresh tokens), so a copied
+// Microsoft refresh tokens, HMRC access and refresh tokens, and a business's
+// own Stripe key), so a copied
 // cookie file or a browser profile backup doesn't hand over the token itself.
 // AES-256-GCM: the tag also stops a tampered cookie being accepted.
 //
@@ -12,13 +13,15 @@
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'crypto';
 
-export type TokenProvider = 'google' | 'microsoft' | 'hmrc';
+export type TokenProvider = 'google' | 'microsoft' | 'hmrc' | 'stripe';
 const PREFIX = 'v1.';
 
 function secretFor(provider: TokenProvider): string {
   return provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET || ''
     : provider === 'microsoft' ? process.env.MICROSOFT_CLIENT_SECRET || ''
-    : process.env.HMRC_CLIENT_SECRET || '';
+    : provider === 'hmrc' ? process.env.HMRC_CLIENT_SECRET || ''
+    // Stripe has no client secret of Biscuit's, so it borrows one. The key derived from it is still Stripe's alone.
+    : process.env.GOOGLE_CLIENT_SECRET || process.env.MICROSOFT_CLIENT_SECRET || '';
 }
 
 function keyFor(provider: TokenProvider): Buffer | null {
