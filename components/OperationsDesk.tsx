@@ -4,6 +4,7 @@
 // when the sales order is raised; dispatch takes the stock off the shelf
 // (on-hand and reserved both go down) and records the courier and cost once.
 
+import { printHtml } from "../lib/printWindow";
 import React, { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
 import { Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircle2, X, Printer, PoundSterling, AlertTriangle, Ban } from "lucide-react";
@@ -35,11 +36,8 @@ function escapeHtml(s: string) {
 }
 
 function printPackingSlip(o: DispatchOrder) {
-  const w = window.open("", "_blank");
-  if (!w) return;
   const rows = o.items.map(i => `<tr><td>${escapeHtml(String(i.quantity))}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.sku || "")}</td><td>${escapeHtml(i.location || "")}</td></tr>`).join("");
-  w.document.write(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div><table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div><script>window.onload=()=>window.print()</script></body></html>`);
-  w.document.close();
+  printHtml(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div><table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div></body></html>`);
 }
 
 export default function OperationsDesk({ onAwardXp, onDispatchOrder }: { onAwardXp?: (amount: number, reason: string) => void; onDispatchOrder?: (orderId: string) => void }) {

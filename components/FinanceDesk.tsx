@@ -40,6 +40,7 @@ import {
   X,
 } from 'lucide-react';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
+import { printHtml } from '../lib/printWindow';
 import { canEditTaxInfo } from '../lib/permissions';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -141,13 +142,10 @@ export default function FinanceDesk({
   const statutoryMetrics = useMemo(() => ledgerStatements(liveLedger), [liveLedger]);
 
   const handlePrintStatutoryReport = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-
     const isPnl = reportType === 'pnl';
     const title = isPnl ? 'PROFIT & LOSS STATEMENT (INCOME STATEMENT)' : 'STATUTORY BALANCE SHEET';
 
-    printWindow.document.write(`
+    printHtml(`
       <!DOCTYPE html>
       <html>
         <head>
@@ -202,11 +200,9 @@ export default function FinanceDesk({
                   </tbody>
                 </table>`
           }
-          <script>window.onload = function() { window.print(); }</script>
         </body>
       </html>
     `);
-    printWindow.document.close();
   };
 
   const [arAgingFilter, setArAgingFilter] = useState<'all' | 'current' | '30' | '60' | '90'>('all');
