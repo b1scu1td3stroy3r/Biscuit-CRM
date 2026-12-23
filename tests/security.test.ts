@@ -9,7 +9,7 @@ const req = (path: string, method = 'GET', headers: Record<string, string> = {})
 
 describe('cross-site requests', () => {
   it('refuses a POST from another site to any API route', () => {
-    for (const path of ['/api/auth/logout', '/api/stripe/payment-intent', '/api/auth/hmrc/vat/returns', '/api/auth/google/refresh']) {
+    for (const path of ['/api/auth/logout', '/api/stripe/payment-intent', '/api/stripe/connection', '/api/auth/hmrc/vat/returns', '/api/auth/google/refresh']) {
       expect(crossSiteRefusal(req(path, 'POST', { origin: 'https://evil.example' }))).toBe('origin');
       expect(proxy(req(path, 'POST', { origin: 'https://evil.example' })).status).toBe(403);
     }
