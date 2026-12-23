@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Landmark, Loader2, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
-import { hmrc, HmrcError, HmrcObligation, HmrcReceipt, HmrcStatus } from '../packages/storage/src/hmrcClient';
+import { hmrc, HmrcError, HmrcLiability, HmrcObligation, HmrcPayment, HmrcReceipt, HmrcStatus, HmrcSubmittedReturn, lastYearRange } from '../packages/storage/src/hmrcClient';
 import { checkHmrcReturnBody, toHmrcReturnBody } from '../packages/storage/src/hmrcVat';
 import { localDocs } from '../packages/storage/src/localDocs';
 import type { VatReturn } from '../packages/storage/src/vat';
@@ -53,6 +53,9 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
   const [testBusiness, setTestBusiness] = useState<{ userId: string; password: string; vrn: string } | null>(null);
   const [headerCheck, setHeaderCheck] = useState<any>(null);
   const [receipts, setReceipts] = useState<SavedReceipt[]>(() => loadReceipts());
+  const [range, setRange] = useState(() => lastYearRange());
+  const [history, setHistory] = useState<{ fulfilled: HmrcObligation[]; liabilities: HmrcLiability[]; payments: HmrcPayment[] } | null>(null);
+  const [viewing, setViewing] = useState<{ obligation: HmrcObligation; ret: HmrcSubmittedReturn } | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -107,6 +110,23 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
       setSelected(list.find((o) => o.status === 'O') || null);
       setDeclared(false);
       if (!list.length) setNotice({ kind: 'ok', text: 'HMRC has no open VAT periods for this VRN.' });
+    });
+
+  const loadHistory = () =>
+    run('history', async () => {
+      const [obligations, liabilities, payments] = await Promise.all([
+        hmrc.obligationsBetween(currentUser, vrn, range.from, range.to),
+        hmrc.liabilities(currentUser, vrn, range.from, range.to),
+        hmrc.payments(currentUser, vrn, range.from, range.to),
+      ]);
+      setHistory({ fulfilled: obligations.filter((o) => o.status === 'F'), liabilities, payments });
+      setViewing(null);
+    });
+
+  const viewReturn = (o: HmrcObligation) =>
+    run(`view-${o.periodKey}`, async () => {
+      const ret = await hmrc.viewReturn(currentUser, vrn, o.periodKey);
+      setViewing({ obligation: o, ret });
     });
 
   const vatReturn = selected ? computeReturn(selected.start, selected.end) : null;
@@ -289,6 +309,86 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
                 {busy === 'submit' ? 'Submitting…' : 'Submit VAT return to HMRC'}
               </button>
               {!canSubmit && <p className="text-[11px] text-slate-500">Only people who can edit tax information can submit returns.</p>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {status?.connected && (
+        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <p className="text-[10px] uppercase font-bold text-slate-500 w-full">History from HMRC</p>
+            <label className="text-[10px] text-slate-500">
+              From
+              <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} className="block mt-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white" />
+            </label>
+            <label className="text-[10px] text-slate-500">
+              To
+              <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} className="block mt-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white" />
+            </label>
+            <button onClick={loadHistory} disabled={!vrnOk || busy !== null} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5">
+              {busy === 'history' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Load returns, liabilities and payments
+            </button>
+            <span className="text-[10px] text-slate-500">Up to a year at a time.</span>
+          </div>
+
+          {history && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-300">Submitted returns</p>
+                {history.fulfilled.length === 0 && <p className="text-slate-500">None in these dates.</p>}
+                {history.fulfilled.map((o) => (
+                  <div key={o.periodKey} className="flex items-center justify-between gap-2 text-slate-400">
+                    <span>{ukDate(o.start)} to {ukDate(o.end)}{o.received ? `, filed ${ukDate(o.received)}` : ''}</span>
+                    <button onClick={() => viewReturn(o)} disabled={busy !== null} className="underline text-slate-300 hover:text-white">{busy === `view-${o.periodKey}` ? '…' : 'View'}</button>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-300">What you owe (liabilities)</p>
+                {history.liabilities.length === 0 && <p className="text-slate-500">None in these dates.</p>}
+                {history.liabilities.map((l, i) => (
+                  <div key={i} className="text-slate-400">
+                    <span className="text-slate-200">{money(l.outstandingAmount ?? 0)}</span> outstanding of {money(l.originalAmount)} · {l.type}
+                    {l.taxPeriod ? ` · ${ukDate(l.taxPeriod.from)} to ${ukDate(l.taxPeriod.to)}` : ''}
+                    {l.due ? ` · due ${ukDate(l.due)}` : ''}
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-300">Payments HMRC received</p>
+                {history.payments.length === 0 && <p className="text-slate-500">None in these dates.</p>}
+                {history.payments.map((p, i) => (
+                  <div key={i} className="text-slate-400"><span className="text-slate-200">{money(p.amount)}</span>{p.received ? ` on ${ukDate(p.received)}` : ''}</div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {viewing && (
+            <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+              <p className="text-xs text-slate-300">Return HMRC holds for {ukDate(viewing.obligation.start)} to {ukDate(viewing.obligation.end)} ({viewing.ret.periodKey})</p>
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-slate-800">
+                  {[
+                    ['1', 'VAT due on sales', money(viewing.ret.vatDueSales)],
+                    ['2', 'VAT due on EU acquisitions', money(viewing.ret.vatDueAcquisitions)],
+                    ['3', 'Total VAT due', money(viewing.ret.totalVatDue)],
+                    ['4', 'VAT reclaimed', money(viewing.ret.vatReclaimedCurrPeriod)],
+                    ['5', 'Net VAT', money(viewing.ret.netVatDue)],
+                    ['6', 'Sales excluding VAT', whole(viewing.ret.totalValueSalesExVAT)],
+                    ['7', 'Purchases excluding VAT', whole(viewing.ret.totalValuePurchasesExVAT)],
+                    ['8', 'Goods supplied to the EU', whole(viewing.ret.totalValueGoodsSuppliedExVAT)],
+                    ['9', 'Goods acquired from the EU', whole(viewing.ret.totalAcquisitionsExVAT)],
+                  ].map(([box, label, value]) => (
+                    <tr key={box}>
+                      <td className="py-1 pr-2 text-slate-500 font-mono">Box {box}</td>
+                      <td className="py-1 text-slate-300">{label}</td>
+                      <td className="py-1 text-right font-mono text-white">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

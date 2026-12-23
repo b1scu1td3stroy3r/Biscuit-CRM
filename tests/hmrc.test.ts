@@ -4,9 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/hmrc/start/route';
 import { GET as callback } from '../app/api/auth/hmrc/callback/route';
 import { GET as obligations } from '../app/api/auth/hmrc/vat/obligations/route';
+import { GET as viewReturnRoute } from '../app/api/auth/hmrc/vat/returns/[periodKey]/route';
+import { GET as liabilitiesRoute } from '../app/api/auth/hmrc/vat/liabilities/route';
+import { GET as paymentsRoute } from '../app/api/auth/hmrc/vat/payments/route';
 import { POST as submit } from '../app/api/auth/hmrc/vat/returns/route';
 import { POST as testUser } from '../app/api/auth/hmrc/test-user/route';
-import { HMRC_AT_COOKIE, HMRC_OAUTH_COOKIE, HMRC_RT_COOKIE, HMRC_SCOPE, hmrcAuthorizeUrl, isPeriodKey, normaliseVrn } from '../lib/hmrcAuth';
+import { checkDateRange, HMRC_AT_COOKIE, HMRC_OAUTH_COOKIE, HMRC_RT_COOKIE, HMRC_SCOPE, hmrcAuthorizeUrl, isPeriodKey, normaliseVrn } from '../lib/hmrcAuth';
+import { lastYearRange } from '../packages/storage/src/hmrcClient';
 import { buildFraudHeaders, clientPublicIp, resetVendorIpCache } from '../lib/hmrcFraud';
 import { checkHmrcReturnBody, toHmrcReturnBody } from '../packages/storage/src/hmrcVat';
 import { utcOffset } from '../packages/storage/src/hmrcClient';
@@ -254,5 +258,44 @@ describe('VAT routes', () => {
     expect(await res.json()).toEqual({ userId: '945350439195', password: 'bLohysg8utsa', vrn: '666119668', organisationName: 'Company ABF Ltd' });
     expect(new URLSearchParams(String(calls.find((c) => c.url.endsWith('/oauth/token'))!.init.body)).get('grant_type')).toBe('client_credentials');
     expect(JSON.parse(String(calls.find((c) => c.url.includes('create-test-user'))!.init.body))).toEqual({ serviceNames: ['mtd-vat'] });
+  });
+});
+
+describe('HMRC history', () => {
+  it('checks date ranges the way HMRC does', () => {
+    const today = new Date('2026-12-23T12:00:00Z');
+    expect(checkDateRange('2026-01-01', '2026-12-23', today)).toBeNull();
+    expect(checkDateRange('2026-01-01', '2026-12-24', today)).toMatch(/future/);
+    expect(checkDateRange('2025-01-01', '2026-06-01', today)).toMatch(/a year/);
+    expect(checkDateRange('2026-06-01', '2026-01-01', today)).toMatch(/on or before/);
+    expect(checkDateRange('2026-1-1', '2026-12-01', today)).toMatch(/YYYY-MM-DD/);
+    expect(checkDateRange(null, '2026-12-01', today)).toMatch(/YYYY-MM-DD/);
+    expect(lastYearRange(today)).toEqual({ from: '2025-12-24', to: '2026-12-23' });
+  });
+
+  it('views a submitted return, refusing bad period keys before calling HMRC', async () => {
+    const calls = fakeHmrc({ [`${SANDBOX}/organisations/vat/123456789/returns/18A1`]: () => Response.json({ periodKey: '18A1', netVatDue: 750.36 }) });
+    const bad = await viewReturnRoute(req(`${APP}/api/auth/hmrc/vat/returns/x?vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '../x' }) });
+    expect(bad.status).toBe(400);
+    expect(calls).toHaveLength(0);
+    const res = await viewReturnRoute(req(`${APP}/api/auth/hmrc/vat/returns/18A1?vrn=123456789`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }), { params: Promise.resolve({ periodKey: '18A1' }) });
+    expect(res.status).toBe(200);
+    expect((await res.json()).netVatDue).toBe(750.36);
+    expect((calls.find((c) => c.url.includes('/returns/'))!.init.headers as Record<string, string>)['Gov-Client-Connection-Method']).toBe('WEB_APP_VIA_SERVER');
+  });
+
+  it('lists liabilities and payments, treating "none found" as an empty list', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    fakeHmrc({
+      [`${SANDBOX}/organisations/vat/123456789/liabilities`]: () => Response.json({ liabilities: [{ type: 'VAT Return Debit Charge', originalAmount: 463872, outstandingAmount: 463872, due: '2026-05-07' }] }),
+      [`${SANDBOX}/organisations/vat/123456789/payments`]: () => Response.json({ code: 'MATCHING_RESOURCE_NOT_FOUND', message: 'No data found' }, { status: 404 }),
+    });
+    const l = await liabilitiesRoute(req(`${APP}/api/auth/hmrc/vat/liabilities?vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    expect((await l.json()).liabilities[0].originalAmount).toBe(463872);
+    const p = await paymentsRoute(req(`${APP}/api/auth/hmrc/vat/payments?vrn=123456789&from=2026-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    expect(p.status).toBe(200);
+    expect(await p.json()).toEqual({ payments: [] });
+    const bad = await paymentsRoute(req(`${APP}/api/auth/hmrc/vat/payments?vrn=123456789&from=2020-01-01&to=${today}`, { cookies: { [HMRC_AT_COOKIE]: 'at' } }));
+    expect(bad.status).toBe(400);
   });
 });

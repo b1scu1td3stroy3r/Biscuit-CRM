@@ -13,6 +13,7 @@ It starts in HMRC's sandbox; production needs HMRC's approval (see the end).
 | Fraud prevention headers | `lib/hmrcFraud.ts` (server), `packages/storage/src/hmrcClient.ts` (browser) |
 | 9-box body and HMRC's validation rules | `packages/storage/src/hmrcVat.ts` |
 | Open periods and submission | `app/api/auth/hmrc/vat/obligations`, `app/api/auth/hmrc/vat/returns` |
+| Past returns, liabilities and payments | `app/api/auth/hmrc/vat/returns/[periodKey]`, `.../liabilities`, `.../payments` (up to a year at a time) |
 | Sandbox test business and header check | `app/api/auth/hmrc/test-user`, `app/api/auth/hmrc/validate-headers` |
 | Screen | `components/HmrcVatPanel.tsx`, on Finance → Tax & HMRC |
 
@@ -71,4 +72,4 @@ fraud prevention headers** on the panel (sandbox only) to run HMRC's validator.
 - Pass HMRC's checks on the fraud prevention headers and explain the omissions above.
 - Add a privacy policy URL and terms URL to the Developer Hub application.
 - Request production credentials, then set `HMRC_API_BASE` to production and use the production client ID and secret.
-- Still to build: viewing past returns, liabilities and payments; agents filing for clients.
+- Still to build: agents filing for clients.
