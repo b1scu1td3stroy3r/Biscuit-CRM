@@ -151,7 +151,8 @@ export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch)
         toRecipients: m.to.map(address => ({ emailAddress: { address } })),
         ccRecipients: (m.cc || []).map(address => ({ emailAddress: { address } })),
         attachments: (m.attachments || []).map(a => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.filename, contentType: a.contentType, contentBytes: b64(a.data) })),
-        internetMessageHeaders: Object.entries(m.headers || {}).map(([k, v]) => ({ name: k.startsWith('X-') ? k : `X-${k}`, value: v })),
+        // Graph only accepts custom X- headers (so no List-Unsubscribe there; the footer link covers it).
+        ...(Object.keys(m.headers || {}).some(k => k.startsWith('X-')) ? { internetMessageHeaders: Object.entries(m.headers || {}).filter(([k]) => k.startsWith('X-')).map(([name, value]) => ({ name, value })) } : {}),
       },
       saveToSentItems: true,
     }),
