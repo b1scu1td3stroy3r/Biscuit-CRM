@@ -1,0 +1,29 @@
+# Holiday, leave and the org chart
+
+Employee Hub → **Holiday & leave** and **Org chart**. Every department can open the Employee Hub.
+
+## Leave, end to end
+
+1. Someone asks for leave. Biscuit counts working days only: their own working week, minus UK bank holidays from gov.uk, with half days at either end. It blocks overlaps, and it blocks holiday they don't have left (counting pending requests).
+2. The request goes to their **manager** (set in Org Roster). If they have no manager, it goes to a manager in their department, then to a director. Nobody approves their own leave. People with nobody above them (a sole trader, the MD) are booked straight away.
+3. The approver sees it under **Waiting for you**, with the person's remaining balance and anyone else in the team already off then. They approve or decline, with an optional note.
+4. The requester is told: by email from the approver's mailbox if email sending is allowed, or through a ready-made email otherwise. They also see the decision in Biscuit.
+5. Approved leave goes into the requester's own Google or Outlook calendar the next time they open Biscuit. Declined or cancelled leave is taken out again.
+
+## Balances
+
+For each leave year: entitlement, plus carry-over (up to the limit), minus bank holidays (when they come out of the entitlement, the usual UK arrangement for 28 days). That leaves **taken**, **booked** and **left**. Only annual leave uses up the balance; sick, compassionate, training, unpaid and parental leave are recorded but not deducted.
+
+**Leave settings** (HR and the MD) set:
+- when the leave year starts
+- the full-time days a year
+- whether bank holidays are included, and which UK region's apply
+- the working week
+- the carry-over limit
+- per person: working days, their own entitlement, and days carried over
+
+Part-time entitlement is worked out pro rata from each person's working days, unless you set a figure for them.
+
+## Org chart
+
+Drawn live from each person's manager in Org Roster, and it shows who is on leave today. People with no manager are listed separately. A reporting loop (two people set as each other's manager) can't break the chart.
