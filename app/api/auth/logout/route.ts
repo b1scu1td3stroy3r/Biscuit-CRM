@@ -12,7 +12,8 @@ export const runtime = 'nodejs';
 export async function POST(req: Request) {
   const provider = new URL(req.url).searchParams.get('provider') as keyof typeof RT_COOKIES | null;
   const response = NextResponse.json({ ok: true });
-  const names = provider && RT_COOKIES[provider] ? [RT_COOKIES[provider]] : Object.values(RT_COOKIES);
+  // Disconnecting HMRC leaves the Google or Microsoft sign-in alone.
+  const names = !provider ? Object.values(RT_COOKIES) : RT_COOKIES[provider] ? [RT_COOKIES[provider]] : [];
   for (const name of names) {
     response.cookies.set(name, '', refreshCookieOptions(0));
   }

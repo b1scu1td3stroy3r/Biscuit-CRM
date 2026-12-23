@@ -135,3 +135,20 @@ describe('another tab', () => {
     expect(go).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('signing out of one thing', () => {
+  const cleared = async (q: string) => {
+    const { POST } = await import('../app/api/auth/logout/route');
+    const res = await POST(new Request(`https://biscuit.test/api/auth/logout${q}`, { method: 'POST' }));
+    return res.headers.getSetCookie().map((c) => c.split('=')[0]);
+  };
+  it('disconnecting HMRC keeps the Google and Microsoft sign-ins', async () => {
+    const c = await cleared('?provider=hmrc');
+    expect(c).toContain('biscuit_rt_hmrc');
+    expect(c).not.toContain('biscuit_rt_google');
+    expect(c).not.toContain('biscuit_rt_ms');
+  });
+  it('a full sign-out clears everything', async () => {
+    expect(await cleared('')).toEqual(expect.arrayContaining(['biscuit_rt_google', 'biscuit_rt_ms', 'biscuit_rt_hmrc', 'biscuit_stripe']));
+  });
+});
