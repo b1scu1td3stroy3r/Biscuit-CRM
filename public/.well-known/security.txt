@@ -1,0 +1,5 @@
+Contact: https://github.com/b1scu1td3stroy3r/Biscuit-CRM/security/advisories/new
+Expires: 2027-12-31T23:59:00.000Z
+Policy: https://github.com/b1scu1td3stroy3r/Biscuit-CRM/blob/main/SECURITY.md
+Preferred-Languages: en
+Canonical: https://biscuit-crm-six.vercel.app/.well-known/security.txt

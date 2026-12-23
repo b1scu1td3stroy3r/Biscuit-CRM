@@ -14,28 +14,28 @@ How Biscuit could be attacked, what protects it today, and what is still open. U
 
 ## Trust boundaries
 
-1. **The browser.** Holds business data (IndexedDB and localStorage) and access tokens. Anything in the page can be read by a script that runs there.
-2. **Biscuit's server (Vercel).** Holds client secrets and handles the sign-in routes. It stores no business data.
-3. **The customer's cloud.** Google Drive or OneDrive, controlled by the customer's account and sharing settings.
-4. **Third-party APIs.** Stripe, Mailchimp, Companies House.
+1. **The browser.** Holds business data (IndexedDB) and short-lived access tokens in memory. Anything in the page can be read by a script that runs there, which is why scripts are locked down (below).
+2. **Biscuit's server (Vercel, London).** Holds client secrets, exchanges sign-in codes, and relays HMRC, Companies House, exchange-rate and bank-holiday requests. It stores no business data and has no database.
+3. **The customer's cloud.** Google Drive, OneDrive or SharePoint, controlled by the customer's account and sharing settings. This is the real access-control boundary for shared data.
+4. **Third-party services.** Stripe, HMRC, Companies House, and the optional webhook relay on the customer's own Cloudflare account.
 
 ## Threats, protections and gaps
 
 | Threat | Protection today | Gap |
 | :--- | :--- | :--- |
-| Stolen refresh token | Kept in HttpOnly, Secure, SameSite cookies scoped to `/api/auth`; never sent to page script | None known |
-| Sign-in hijack (code injection, CSRF on the callback) | Google and Microsoft both use state and PKCE (S256) generated server-side, state compared in constant time, short-lived cookie | None known |
-| Stolen access token through XSS | Google and Microsoft access tokens kept in memory only | No Content Security Policy yet |
+| Stolen refresh token | HttpOnly, Secure, SameSite=Lax cookies scoped to `/api/auth`, never readable by page script, and **encrypted** (AES-256-GCM, `lib/tokenSeal.ts`) so a copied cookie store doesn't reveal the token. Same for HMRC's access and refresh tokens | A stolen cookie still works from another browser until it expires or is revoked; "sign out everywhere" is on the roadmap |
+| Stolen access token through XSS | Access tokens live in memory only. A strict Content-Security-Policy with a fresh nonce per page (`proxy.ts`) means only Biscuit's own scripts run; no inline or third-party scripts beyond Stripe's | Access tokens have to reach the browser, because the browser talks to Drive and Graph directly. They expire within an hour |
+| Cross-site requests (CSRF) | Every POST, PUT, PATCH and DELETE to `/api` must come from Biscuit's own origin (`proxy.ts`), checked centrally, on top of SameSite=Lax cookies. Regression tests in `tests/security.test.ts` | None known |
+| Clickjacking, MIME confusion | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS, a narrow Permissions-Policy | None known |
+| Sign-in hijack | State and PKCE (S256) generated server-side for Google, Microsoft and HMRC; state compared in constant time; short-lived cookie | None known |
 | Tampered or malicious backup file | SHA-256 checked against the value recorded at upload; strict validation of tables, keys and shapes; prototype keys rejected | None known |
-| A backup that silently failed | A backup counts only after it is read back and its hash matches | None known |
-| Secrets leaking into backups | Allowlist of backed-up keys; tokens, API keys and credential settings excluded; tested | None known |
-| Formula injection into Google Sheets | Values written with `RAW` | None known |
-| A user giving themselves more access | Fail-closed checks in `lib/permissions.ts` | **Checks run in the browser, so a user can bypass them.** Fix: milestone E |
-| Seeing another team's data | None yet beyond the account's own cloud permissions | Per-department folders, milestone E |
-| Two devices overwriting each other | Stable UUIDv7 IDs and a contract that rejects stale writes | Sync not built yet; milestone C |
-| Brute-forcing the MD passcode | scrypt hash, signed short-lived grant, rate limit | The rate limit is held in memory per server instance |
-| Wrong tax figures | One VAT calculation, tested against worked examples; warnings for entries with no VAT code | Cash basis only; returns are not submitted to HMRC |
-| Vulnerable dependencies | Dependabot, CodeQL and `npm audit` | Open advisories are listed in [SECURITY.md](../SECURITY.md) |
+| An empty browser overwriting good backups | Empty browsers never back up automatically; new or cleared browsers offer a restore first; 14 daily copies kept as well as the newest five (#59) | None known |
+| Secrets leaking into backups | Allowlist of backed-up keys; tokens and credential settings excluded; tested | None known |
+| Formula injection in spreadsheet exports | All CSV exports go through `csv.ts`, which neutralises leading `=`, `+`, `-`, `@` | None known |
+| A user giving themselves more access | Role checks in `lib/permissions.ts` shape the screens only. Shared data is protected by Drive or SharePoint sharing, which Biscuit can't override | By design, a user can see any screen for the data already on their own device. Separate devices only receive the departments their cloud account can open |
+| A colleague forging another's changes | Authorship comes from the provider's own metadata, not the file; forged files are rejected | Confirm on real accounts (live check and two-person tests) |
+| Wrong tax figures | One VAT calculation and one invoicing path (#55), tested; HMRC's own validation rules applied before submission; the business ticks HMRC's declaration | An accountant review before production HMRC use |
+| Vulnerable dependencies | Dependabot, CodeQL, and `npm audit` on every pull request (fails on moderate or worse in shipped packages) | None open |
 
 ## Assumptions
 

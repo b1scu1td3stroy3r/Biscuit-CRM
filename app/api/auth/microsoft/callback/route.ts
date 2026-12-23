@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { sealToken } from '../../../../../lib/tokenSeal';
 import { EXTRAS, Extra, extraCookie, extraCookieOptions, grantedExtras, scopeWith } from '../../../../../lib/extraScopes';
 import { MS_OAUTH_COOKIE, MS_SCOPE, MS_TOKEN, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/microsoftAuth';
 import { logTokenFailure } from '../../../../../lib/oauthPkce';
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
   }
 
   const res = back('connected');
-  res.cookies.set(RT_COOKIES.microsoft, data.refresh_token, refreshCookieOptions(RT_MAX_AGE));
+  res.cookies.set(RT_COOKIES.microsoft, sealToken('microsoft', data.refresh_token), refreshCookieOptions(RT_MAX_AGE));
   const granted = grantedExtras('microsoft', data.scope);
   for (const e of EXTRAS) if (granted[e]) res.cookies.set(extraCookie(e, 'microsoft'), '1', extraCookieOptions(RT_MAX_AGE));
   return res;

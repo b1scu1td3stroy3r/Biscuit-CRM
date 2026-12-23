@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { openToken } from '../lib/tokenSeal';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/hmrc/start/route';
@@ -106,9 +107,11 @@ describe('/api/auth/hmrc/start and callback', () => {
     expect(body.get('grant_type')).toBe('authorization_code');
     expect(body.get('code_verifier')).toBe('ver');
     expect(body.get('client_secret')).toBe('hmrc-secret');
-    expect(res.cookies.get(HMRC_RT_COOKIE)!.value).toBe('rt-1');
+    expect(openToken('hmrc', res.cookies.get(HMRC_RT_COOKIE)!.value)?.token).toBe('rt-1');
+    expect(res.cookies.get(HMRC_RT_COOKIE)!.value).not.toContain('rt-1');
     expect(res.cookies.get(HMRC_RT_COOKIE)!.httpOnly).toBe(true);
-    expect(res.cookies.get(HMRC_AT_COOKIE)!.value).toBe('at-1');
+    expect(openToken('hmrc', res.cookies.get(HMRC_AT_COOKIE)!.value)?.token).toBe('at-1');
+    expect(res.cookies.get(HMRC_AT_COOKIE)!.value).not.toContain('at-1');
     expect(res.headers.get('location')).not.toContain('at-1');
   });
 });
@@ -199,8 +202,10 @@ describe('VAT routes', () => {
     expect(h.Accept).toBe('application/vnd.hmrc.1.0+json');
     expect(h['Gov-Client-Connection-Method']).toBe('WEB_APP_VIA_SERVER');
     expect(h['Gov-Client-Public-IP']).toBe('198.51.100.7');
-    expect(res.cookies.get(HMRC_RT_COOKIE)!.value).toBe('rt-2');
-    expect(res.cookies.get(HMRC_AT_COOKIE)!.value).toBe('at-2');
+    expect(openToken('hmrc', res.cookies.get(HMRC_RT_COOKIE)!.value)?.token).toBe('rt-2');
+    expect(res.cookies.get(HMRC_RT_COOKIE)!.value).not.toContain('rt-2');
+    expect(openToken('hmrc', res.cookies.get(HMRC_AT_COOKIE)!.value)?.token).toBe('at-2');
+    expect(res.cookies.get(HMRC_AT_COOKIE)!.value).not.toContain('at-2');
   });
 
   it('asks for sign-in when there is no HMRC authority, and drops a token HMRC rejects', async () => {
