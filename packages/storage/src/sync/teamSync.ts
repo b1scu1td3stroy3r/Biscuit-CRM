@@ -87,7 +87,7 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   restartTeamSync();
 }
 
-export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>> };
+export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'>): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);

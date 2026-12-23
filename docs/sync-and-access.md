@@ -33,8 +33,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Sync engine (merge, outbox, cursors, conflicts, statuses) | `packages/storage/src/sync/engine.ts` | Built and tested |
 | What a provider must offer | `packages/storage/src/sync/types.ts` (`ChangeLogStore`) | Built |
 | Simulated shared cloud that enforces sharing | `packages/storage/src/sync/memoryStore.ts` | Built; used by the tests |
-| Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API. **Not yet verified on a live Workspace** |
-| Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant**, and needs a permission Biscuit does not request yet |
+| Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API. **Not yet verified on a live Workspace.** Uses the full `drive` scope, asked for when team sync is switched on |
+| Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant.** Uses `Sites.Selected`, asked for when team sync is switched on |
 | Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, quotes, dispatch orders, credit notes, transactions and shipping costs. Conflict screen; Tools → Team sync | **Built, off by default.** Not yet run on real two-person accounts. Journal entries, bank lines, employees and call logs wait for the ID migration, because they point at other records by local auto-numbers. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
@@ -49,14 +49,52 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Who wrote a file | `lastModifyingUser` | `lastModifiedBy` |
 | Find new files quickly | Changes API | Delta query |
 
-## Open questions to answer with real accounts first
+## Permissions: what we found (December 2026)
 
-These decide how the adapters are built, so they come before any adapter code:
+Researched against Google's and Microsoft's current documentation. Items marked *live check* still need confirming on real accounts.
 
-1. **Google permission scope.** Biscuit asks for `drive.file`, which only covers files Biscuit created or the user chose. A colleague's Biscuit didn't create the department folder. Test whether choosing the folder once with the Google Picker gives access to the files inside it. If it doesn't, the options are the broader `drive` scope, which Google treats as restricted and which needs a security review for a public app, or a Workspace admin trusting Biscuit for the whole company.
-2. **Microsoft permission scope.** `Files.ReadWrite.AppFolder` is per person, so it can't reach a shared SharePoint library. Compare `Sites.Selected`, where an admin grants Biscuit one site, and is the least access, with `Files.ReadWrite.All`, which is broader but needs no admin. Check which of them work with the sign-in Biscuit uses.
-3. **Metadata.** Confirm that `lastModifyingUser` and `lastModifiedBy` are always filled in for files in shared folders and shared drives, since accountability depends on them.
-4. **Speed.** Measure listing a space with a few thousand change files, and decide when to compact old files into a snapshot.
+### 1. Google: `drive.file` can't do team sync
+
+`drive.file` access is per person and per file: an app can reach files that this person created through it, opened with it, or picked in the Google Picker. Picking a folder grants the folder itself, not the files already inside it, and a file a colleague's copy of Biscuit created stays invisible until this person picks it. Team sync writes a new file for every batch of changes, so with `drive.file` alone nobody would ever see a colleague's changes.
+
+**Decision:** keep `drive.file` for sign-in, backups and Sheets. Ask for the full `drive` scope **only when someone turns team sync on** (`/api/auth/google/start?team=1`), the same way email sending asks for `gmail.send`. `lib/extraScopes.ts` holds both.
+
+`drive` is a *restricted* scope. What that means in practice:
+
+- **Workspace companies:** an admin marks Biscuit as **Trusted** (Admin console → Security → Access and data control → API controls → Manage third-party app access). A trusted app can be installed by that company's users whether or not it is verified, and Google lists admin-trusted apps among those that don't need verification.
+- **A company running its own copy** of Biscuit with its own OAuth client set to *Internal* needs no verification at all, and has no 100-user cap.
+- **Biscuit's shared public deployment**, for anyone not covered above: until restricted-scope verification is done, people see Google's "unverified app" warning and the app is capped at 100 users. Verification for restricted scopes also needs a yearly third-party security assessment. That's a later decision; sole traders on personal Gmail don't need team sync at all.
+
+### 2. Microsoft: `Sites.Selected`
+
+`Files.ReadWrite.AppFolder` is per person and can't reach a SharePoint library. The two candidates were `Sites.Selected` and `Files.ReadWrite.All`. The deciding fact: since mid-2025, Microsoft's default consent policy stops users consenting to `Files.ReadWrite.All` and `Sites.ReadWrite.All` (and the `.Read.All` versions) for third-party apps, so they need an admin anyway in any tenant on default settings. With an admin needed either way, the least access wins.
+
+**Decision:** `Sites.Selected` (delegated, supported since February 2024), asked for only when team sync is turned on (`/api/auth/microsoft/start?team=1`). Biscuit then reaches only the site an admin has granted it, and within it only what the signed-in person can already open. Biscuit never asks for `Files.Read.All` or similar alongside it, because a broader permission would quietly cancel the limit.
+
+What the company's admin does, once:
+
+1. **Approve Biscuit** for the organisation: Entra admin center → Enterprise applications → Biscuit CRM → Permissions → Grant admin consent (or open `https://login.microsoftonline.com/<tenant>/adminconsent?client_id=<Biscuit client ID>`).
+2. **Grant Biscuit the site** with write access. Granting needs `Sites.FullControl.All`, so it's done with an admin tool, not by Biscuit. Either PnP PowerShell:
+   ```
+   Grant-PnPAzureADAppSitePermission -AppId <Biscuit client ID> -DisplayName "Biscuit CRM" -Site https://<company>.sharepoint.com/sites/<site> -Permissions Write
+   ```
+   or Graph Explorer, signed in as an admin: `POST https://graph.microsoft.com/v1.0/sites/<site-id>/permissions` with
+   ```json
+   { "roles": ["write"], "grantedToIdentities": [{ "application": { "id": "<Biscuit client ID>", "displayName": "Biscuit CRM" } }] }
+   ```
+3. Share the site's libraries or folders with the right people as usual. That sharing is what decides who sees each department's records.
+
+"Write" is enough: the adapter only creates folders and files in the site's document library. Personal Microsoft accounts have no SharePoint, and sole traders don't need team sync.
+
+**For the Biscuit app registration (one-off):** add the delegated Microsoft Graph permission `Sites.Selected` in Entra → App registrations → Biscuit CRM → API permissions.
+
+### 3. Who wrote a file
+
+Google fills `lastModifyingUser` only when a signed-in user made the last change. Biscuit always writes as the signed-in person, so its own files always have it. Both adapters already skip any file with no recorded author (Drive `lastModifyingUser`, Graph `lastModifiedBy.user`), so a missing field fails safe: the file is ignored, not misattributed. *Live check:* confirm on a shared drive and on a SharePoint library.
+
+### 4. Speed
+
+Needs real accounts. The in-app live check (Tools → Team sync) times listing and writing on the person's own account; a space with thousands of files still needs a test with a seeded folder before deciding when to compact old files into a snapshot.
 
 ## Test accounts needed
 

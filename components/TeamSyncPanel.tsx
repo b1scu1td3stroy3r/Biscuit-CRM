@@ -20,6 +20,9 @@ import {
   SYNCED_TABLES,
 } from '../packages/storage/src/sync/teamSync';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
+import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
+import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
+import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -81,6 +84,15 @@ export default function TeamSyncPanel() {
 
   useEffect(() => onTeamSyncStatus(setStatus), []);
 
+  // Team sync needs one extra permission, asked for only here (docs/sync-and-access.md).
+  const [access, setAccess] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    setAccess(null);
+    (provider === 'google' ? googleHasTeamAccess() : microsoftHasTeamAccess()).then(v => live && setAccess(v), () => live && setAccess(false));
+    return () => { live = false; };
+  }, [provider]);
+
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setMessage(null);
@@ -105,6 +117,22 @@ export default function TeamSyncPanel() {
       if (!r.ok) throw new Error(r.error.message);
       setSpaces(r.value);
       if (!r.value.length) setMessage({ kind: 'ok', text: 'No shared spaces yet. Create one below, then share it with your team.' });
+    });
+
+  const [checkSteps, setCheckSteps] = useState<CheckStep[] | null>(null);
+  const [checkReport, setCheckReport] = useState<LiveCheckReport | null>(null);
+  const liveCheck = () =>
+    act(async () => {
+      setCheckSteps([]);
+      setCheckReport(null);
+      let id = siteId;
+      if (provider === 'microsoft') {
+        const site = await resolveSharePointSite(siteUrl);
+        id = site.id;
+        setSiteId(site.id);
+      }
+      const report = await runLiveCheck(storeFor({ provider, siteId: id }), { onStep: (st) => setCheckSteps((list) => [...(list || []), st]) });
+      setCheckReport(report);
     });
 
   const createSpace = () =>
@@ -188,10 +216,51 @@ export default function TeamSyncPanel() {
           {provider === 'microsoft' && (
             <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           )}
+          {access === false && (
+            <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-100 space-y-1.5" role="note">
+              {provider === 'google' ? (
+                <>
+                  <p>Team sync needs permission to read the files your colleagues&apos; Biscuit writes into the shared folder. Biscuit&apos;s normal permission only covers files it made for you.</p>
+                  <p className="text-amber-200/70">On Google Workspace, an admin may need to mark Biscuit as Trusted first: Admin console → Security → Access and data control → API controls → Manage third-party app access.</p>
+                  <button onClick={connectGoogleTeam} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Allow team sync</button>
+                </>
+              ) : (
+                <>
+                  <p>Team sync uses Sites.Selected: Biscuit can only reach the SharePoint site your admin grants it, and only what you can already open there.</p>
+                  <p className="text-amber-200/70">Your Microsoft 365 admin approves Biscuit once and grants it the site. The steps are in the Biscuit guide (Team sync and access).</p>
+                  <button onClick={connectMicrosoftTeam} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Allow team sync</button>
+                </>
+              )}
+            </div>
+          )}
           <input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
-          <button onClick={findSpaces} disabled={busy || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
-            {busy ? 'Looking…' : 'Find shared spaces'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={findSpaces} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
+              {busy ? 'Working…' : 'Find shared spaces'}
+            </button>
+            <button onClick={liveCheck} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} title="Tries Biscuit's sync against your real storage in a throwaway folder, then removes it"
+              className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 disabled:opacity-50 text-slate-200 text-xs font-bold">
+              Run a live check
+            </button>
+          </div>
+          {checkSteps && (
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-[11px] space-y-1" aria-label="Live check results">
+              {checkSteps.map((st, i) => (
+                <p key={i} className={st.ok ? 'text-emerald-300' : 'text-rose-300'}>{st.ok ? '✓' : '✗'} {st.name}: <span className="text-slate-300">{st.detail}</span> <span className="text-slate-600">({st.ms} ms)</span></p>
+              ))}
+              {busy && <p className="text-slate-400 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Running…</p>}
+              {checkReport && (
+                <>
+                  <p className={`font-semibold pt-1 ${checkReport.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {checkReport.ok ? 'Everything one account can check works.' : 'Something failed; details above.'}
+                    {checkReport.leftover ? ` Couldn't remove "${checkReport.leftover}"; delete it by hand.` : ''}
+                  </p>
+                  <p className="text-slate-400 pt-1">Still needs a second person to check:</p>
+                  <ul className="list-disc pl-4 text-slate-500">{NEEDS_SECOND_PERSON.map((x) => <li key={x}>{x}</li>)}</ul>
+                </>
+              )}
+            </div>
+          )}
           {spaces && (
             <div className="space-y-1.5">
               {spaces.map((sp) => (

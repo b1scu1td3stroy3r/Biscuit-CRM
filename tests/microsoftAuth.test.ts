@@ -124,7 +124,7 @@ describe('/api/auth/microsoft/refresh', () => {
   it('returns only the access token and its expiry, never the refresh token', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, id_token: 'x' }))));
     const res = await withCookie('old-rt', async () => (await import('../app/api/auth/microsoft/refresh/route')).POST());
-    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false });
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, team: false });
   });
 
   it('signs out only when Microsoft says the refresh token is revoked', async () => {

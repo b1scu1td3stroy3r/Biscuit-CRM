@@ -1,8 +1,8 @@
 // packages/storage/src/sync/sharePointStore.ts
 //
 // ChangeLogStore over a SharePoint site through Microsoft Graph. NOT YET
-// VERIFIED AGAINST A LIVE TENANT: see docs/sync-and-access.md. It also needs a
-// permission Biscuit does not request yet (Sites.Selected or Files.ReadWrite.All).
+// VERIFIED AGAINST A LIVE TENANT: see docs/sync-and-access.md. Its permission is
+// Sites.Selected, asked for when team sync is switched on.
 //
 // - A space is a folder inside a "Biscuit" folder in the site's default
 //   document library. SharePoint permissions on each folder decide who sees
@@ -58,6 +58,16 @@ export class SharePointStore implements ChangeLogStore {
     // Graph does not report write access on a folder, so it is assumed and a
     // refused write comes back as permission_denied.
     return ok(r.value.filter((x) => x.folder).map((x) => ({ id: x.id, name: x.name, access: 'write' as const })));
+  }
+
+  /** Moves a space to the site's recycle bin. Used to clean up after the live check. */
+  async removeSpace(spaceId: string): Promise<Result<void>> {
+    const res = await this.f(`${this.drive()}/items/${encodeURIComponent(spaceId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${await this.getToken()}` },
+    });
+    if (!res.ok && res.status !== 404) return httpError(res, 'Removing a space');
+    return ok(undefined);
   }
 
   /** Creates a space: a folder under the site's Biscuit folder. SharePoint permissions on it are the access control. */
