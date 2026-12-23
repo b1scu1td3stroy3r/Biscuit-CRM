@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has had one two-person test on Google Drive and none on SharePoint, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed a full two-person test on real Google accounts but none on SharePoint yet, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -48,10 +48,15 @@ What has actually been proven, and how. Updated for every release.
 - Levels, XP, the ticker, training, management tools, quotes and approvals, and the whiteboard: automated tests plus a run in Chrome on a production build (quote to sales order, approvals, 1:1s, goals, awards, training quiz, whiteboard with connectors).
 - Your own storage: backups and team sync through your own WebDAV server and through a local or network folder (Chrome and Edge), with every change signed by the device that wrote it. Run against real server software (Apache `mod_dav`, the engine Synology uses, and WsgiDAV) and in real Chrome, including restore into a fresh browser and forged files being refused. See [How it's been tested](#how-its-been-tested).
 - Using Biscuit with no Google or Microsoft account.
+- Team sync through Google Drive on two real Google accounts (23 December 2026): the live check (write, refuse to overwrite, read back, about 2.4 seconds a write); all 16 shared record types reaching the second person; 15 edits and 15 deletions following within seconds; a clash on one customer settled; a view-only person refused by Google; a removed person stopped, with a clear message. The edits were written into each browser's database rather than typed into the forms.
+- Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
 **Built, not yet proven on real accounts or data:**
 
-- Team sync through Google Drive and SharePoint. Tested with three people on a simulated cloud that enforces sharing; a live check against your real storage is built in (Tools → Team sync). On 23 December 2026 two real Google accounts shared a customer, edited it, resolved a clash, and were held to view-only and removed access. SharePoint at the pilot stage.
+- Team sync through SharePoint (needs a Microsoft 365 business account) and Google Workspace business accounts.
+- Separate workspaces for each account on a shared browser, and stock movements and invoice payments made by two people at once (#70, #75): automated tests pass; to be tried on real accounts once live.
+- Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
+- Quotes, training, the whiteboard and the management screens on the live site with real accounts (tried in Chrome on a production build).
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).
@@ -70,16 +75,16 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 574 tests across 47 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 602 tests across 51 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
-| Live site, real accounts | Sign-in with Google and Microsoft; backup and restore into a wiped browser on both, with totals matching | Done by hand on the live site |
+| Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |
 | Security | Pen test of the live site, then fixes: cross-site requests refused, strict CSP, encrypted tokens | No high-risk findings remaining |
 | Bank statements | A test pack of one statement in 10 UK bank layouts, plus matching invoices, checked against the expected matches | Made-up data; real statements still to try |
 | Your own storage | Apache `mod_dav` and WsgiDAV: password required, no overwrites, live check, backup and restore of 502 records, two devices syncing, forged files set aside. Real Chrome behind an HTTPS same-address proxy, and the folder option in real Chrome, including the device key surviving a restart | Real server software, not yet NAS hardware |
-| Team sync on real accounts | Three people on a simulated cloud that enforces sharing; a live check against real storage is built in | Two-person test on real Google accounts next; SharePoint at the pilot stage |
+| Team sync on real accounts | Live check, all 16 record types, edits, deletions, a clash, view-only and removed access between two Google accounts | Passed on Google; SharePoint at the pilot stage |
 
-Real-world testing found and fixed real bugs: the same-address proxy set-up being refused, a no-account sign-in lost on reload, folder names Windows shares reject, and print windows blocked by the security policy.
+Real-world testing found and fixed real bugs: a second person on the same browser seeing the first person's customers (#75); two people's stock movements or payments on one invoice losing a change (#70); someone removed from a shared folder still seeing "Last synced" (#65); a card payment route that needed no sign-in (#64); team sync failing at its first step in real browsers (#60); an empty browser able to overwrite good backups (#59); sales counted twice (#55); project tasks never being saved, and everyone named "Managing Director" (#71); the same-address storage proxy being refused; print windows blocked by the security policy.
 
 To repeat the own-storage test on your own NAS:
 
@@ -99,7 +104,16 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
 - Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, which Biscuit can't override.
+- Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
 - Read the [privacy notice](https://biscuit-crm-six.vercel.app/privacy) and [terms](https://biscuit-crm-six.vercel.app/terms).
+
+### Known limits
+
+- The ledger isn't shared between devices. A colleague's payment shows on the invoice, but is only in the ledger of the device that recorded it, so do VAT returns on one device that has every sale and payment.
+- Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
+- Using Biscuit without an account has no password. Anyone who types the same name in that browser opens its data.
+- Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
+- An accountant hasn't reviewed the VAT treatment. That should happen before any real return is filed.
 
 ### Integrations
 
@@ -118,7 +132,7 @@ All setup values are listed in [`.env.example`](.env.example).
 
 - Every state-changing request to Biscuit's server must come from Biscuit's own pages; a strict Content-Security-Policy means only Biscuit's own scripts run.
 - Sign-in uses PKCE and state for Google, Microsoft and HMRC; long-lived tokens are encrypted and never readable by page script.
-- Every pull request runs the tests (574), a type check, a build, CodeQL and `npm audit`; Dependabot keeps dependencies current.
+- Every pull request runs the tests (602), a type check, a build, CodeQL and `npm audit`; Dependabot keeps dependencies current.
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The design and open gaps are in [docs/threat-model.md](docs/threat-model.md).
 

@@ -73,3 +73,7 @@ Draft → submit (approved at once, or waits for an approver) → send (print or
 ## Whiteboard (Employee Hub → Whiteboard)
 
 A canvas per team, department, the whole company or just you: sticky notes, boxes, circles, text, connectors that follow what they join, and freehand drawing. Drag, resize, multi-select, undo and redo, duplicate, zoom and pan. It saves as you go, and if a colleague saved first you see their version rather than overwriting it. Earlier sticky notes moved onto a "Team whiteboard" company board.
+
+## Importing
+
+Data Upload / Switch CRM takes four CSV files, in this order: staff (name, job title, department, position, email, manager), customers (account managers are linked to staff), suppliers, and quotes (one row per line; rows with the same quote number make one quote, matched to customers by company name). Importing the same file again skips what's already there. Sent, accepted and declined quotes come in as they were, without being approved again.

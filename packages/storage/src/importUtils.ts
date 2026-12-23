@@ -117,7 +117,11 @@ export function parseStaffCSV(csvText: string): ParseResult<Partial<EmployeeProf
   const nameIdx = getIdx(['name', 'fullname', 'employee', 'staffname', 'member']);
   const roleIdx = getIdx(['role', 'jobtitle', 'title', 'position']);
   const deptIdx = getIdx(['department', 'dept', 'team']);
-  const tierIdx = getIdx(['tier', 'level', 'seniority', 'hierarchy']);
+  const tierIdx = getIdx(['tier', 'level', 'seniority', 'hierarchy', 'hierarchytier', 'position']);
+  const emailIdx = getIdx(['email', 'emailaddress', 'workemail']);
+  const phoneIdx = getIdx(['phone', 'companyphone', 'directline', 'mobile']);
+  const extIdx = getIdx(['extension', 'ext', 'phoneextension']);
+  const managerIdx = getIdx(['manager', 'linemanager', 'reportsto', 'managername']);
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
@@ -130,7 +134,9 @@ export function parseStaffCSV(csvText: string): ParseResult<Partial<EmployeeProf
 
     let department: DepartmentRole = 'Sales';
     const rawDept = (deptIdx !== -1 ? row[deptIdx] : '').toLowerCase();
-    if (rawDept.includes('op')) department = 'Operations';
+    if (rawDept.includes('procure') || rawDept.includes('purchas') || rawDept.includes('buying')) department = 'Procurement';
+    else if (rawDept.includes('customer') || rawDept.includes('support') || rawDept === 'cs') department = 'Customer Services';
+    else if (rawDept.includes('op')) department = 'Operations';
     else if (rawDept.includes('fin') || rawDept.includes('account')) department = 'Finance';
     else if (rawDept.includes('hr') || rawDept.includes('people')) department = 'HR';
     else if (rawDept.includes('market') || rawDept.includes('growth')) department = 'Marketing';
@@ -144,11 +150,19 @@ export function parseStaffCSV(csvText: string): ParseResult<Partial<EmployeeProf
     else if (rawTier.includes('manag')) tier = 'Manager';
     else if (rawTier.includes('direct') || rawTier.includes('vp') || rawTier.includes('c-level')) tier = 'Director';
 
+    const email = emailIdx !== -1 ? row[emailIdx] : '';
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push(`Row ${r + 1}: "${email}" doesn't look like an email address; left blank.`);
     valid.push({
       name,
+      email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email.toLowerCase() : undefined,
+      companyPhone: phoneIdx !== -1 ? row[phoneIdx] || undefined : undefined,
+      phoneExtension: extIdx !== -1 ? row[extIdx] || undefined : undefined,
+      // Matched to a person by name once everyone is imported.
+      ...(managerIdx !== -1 && row[managerIdx] ? { managerName: row[managerIdx] } as any : {}),
       role: roleIdx !== -1 && row[roleIdx] ? row[roleIdx] : `${department} Specialist`,
       department,
       tier,
+      clearanceLevel: (tier === 'Director' ? (department === 'MD' ? 5 : 4) : tier === 'Manager' ? 3 : tier === 'Staff' ? 1 : 2) as EmployeeProfile['clearanceLevel'],
       status: 'Active',
       // Everyone starts at level 1: XP is earned in Biscuit, not handed out on import.
       xp: 0,
