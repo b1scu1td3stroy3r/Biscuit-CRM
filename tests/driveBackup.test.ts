@@ -168,3 +168,12 @@ describe('parseSnapshot rejects untrusted shapes', () => {
     expect(() => parseSnapshot(text)).toThrow(/forbidden key/);
   });
 });
+
+describe('escapeDriveQuery', () => {
+  it('escapes backslashes before quotes, so a value cannot break out of the query', async () => {
+    const { escapeDriveQuery } = await import('../packages/storage/src/driveBackup');
+    expect(escapeDriveQuery("a'b")).toBe("a\\'b");
+    expect(escapeDriveQuery('a\\b')).toBe('a\\\\b');
+    expect(escapeDriveQuery("x\\' or name contains '")).toBe("x\\\\\\' or name contains \\'");
+  });
+});

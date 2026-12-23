@@ -230,6 +230,11 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
   return { tables: targets.length, rows };
 }
 
+/** Escape a value for a Drive search query: backslashes first, then single quotes. */
+export function escapeDriveQuery(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
 async function driveJson(res: Response, what: string) {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -248,7 +253,7 @@ async function downloadText(token: string, fileId: string, f: FetchLike): Promis
 
 /** Backups this app has written to the folder, newest first. */
 export async function listDriveBackups(token: string, folderId: string, f: FetchLike = fetch): Promise<DriveBackupFile[]> {
-  const q = `'${folderId.replace(/'/g, "\\'")}' in parents and trashed = false and appProperties has { key='biscuitBackup' and value='1' }`;
+  const q = `'${escapeDriveQuery(folderId)}' in parents and trashed = false and appProperties has { key='biscuitBackup' and value='1' }`;
   const url = `${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=createdTime desc&fields=files(id,name,createdTime,appProperties)&pageSize=100`;
   const data = await driveJson(await f(url, { headers: { Authorization: `Bearer ${token}` } }), 'Listing backups');
   return (data.files || []).map((x: any) => ({
