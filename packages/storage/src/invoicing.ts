@@ -64,6 +64,8 @@ export interface Invoice {
   notes?: string;
   /** Lead source carried from the deal, for campaign attribution. */
   source?: string;
+  /** Moved in from another system: its sale was already in that system's books, so Biscuit doesn't post it again. */
+  importedFrom?: string;
   createdAt: string;
   updatedAt: string;
 }

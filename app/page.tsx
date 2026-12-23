@@ -6,6 +6,7 @@ import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
 import GettingStarted from '../components/GettingStarted';
+import AccountingImport from '../components/AccountingImport';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
 import { canAccessManagerHub } from '../lib/permissions';
@@ -1730,6 +1731,9 @@ export default function Dashboard() {
 
 
       {/* Screen: Data Import & Onboarding Wizard */}
+      {viewMode === 'import' && (isMD || isIT) && (
+        <AccountingImport onImported={() => { loadData(); triggerDebouncedSync(); }} />
+      )}
       {viewMode === 'import' && (isMD || isIT) && (
         <DataImportWizard
           currentUser={senderName}
