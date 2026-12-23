@@ -93,7 +93,7 @@ These fields store another record's **numeric** ID, so they break when IDs chang
 
 ## 4. Authentication and tokens
 
-**Google.** The browser uses Google Identity Services' token client directly, and stores the access token in localStorage. The server routes `/api/auth/google/token` and `/refresh`, which keep a refresh token in an HttpOnly cookie, exist but are **never called**.
+**Google (fixed: now the same server flow as Microsoft, with state and PKCE, a refresh token in an HttpOnly cookie, the access token in memory, and the broad spreadsheets scope dropped. What follows describes the code before that change.)** The browser uses Google Identity Services' token client directly, and stores the access token in localStorage. The server routes `/api/auth/google/token` and `/refresh`, which keep a refresh token in an HttpOnly cookie, exist but are **never called**.
 
 **Microsoft (fixed in the Microsoft 365 pull request: the server now starts sign-in with state and PKCE, handles the callback, keeps the refresh token in an HttpOnly cookie and the access token in memory, and requests the app folder only. What follows describes the code before that change.)** `CloudAccountDesk` redirects to Microsoft's authorise page with **no `state` and no PKCE**, and nothing handles the redirect back. `/api/auth/microsoft/token` and `/refresh` are never called and `setMicrosoftSession` is never called, so Microsoft sign-in cannot complete.
 
