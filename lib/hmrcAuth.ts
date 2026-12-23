@@ -83,3 +83,17 @@ export function normaliseVrn(input: string): string | null {
 export function isPeriodKey(input: string): boolean {
   return /^[A-Za-z0-9#]{4}$/.test(String(input || ''));
 }
+
+/** HMRC date ranges: YYYY-MM-DD, from on or before to, at most 366 days, nothing in the future. */
+export function checkDateRange(from: string | null, to: string | null, today = new Date()): string | null {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!from || !to || !re.test(from) || !re.test(to)) return 'Dates must be YYYY-MM-DD.';
+  const f = Date.parse(`${from}T00:00:00Z`);
+  const t = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(f) || !Number.isFinite(t)) return 'Dates must be real dates.';
+  if (f > t) return 'The start date must be on or before the end date.';
+  if ((t - f) / 86400000 > 366) return 'HMRC allows at most a year at a time.';
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  if (t > todayUtc) return 'The end date cannot be in the future.';
+  return null;
+}
