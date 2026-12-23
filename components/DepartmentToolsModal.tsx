@@ -102,7 +102,7 @@ export default function DepartmentToolsModal({ departments, extras, onClose, onS
                       type="checkbox"
                       checked={isOn}
                       onChange={() => toggle(tab)}
-                      className="rounded border-slate-700 text-amber-500 focus:ring-0"
+                      className="rounded-sm border-slate-700 text-amber-500 focus:ring-0"
                     />
                   )}
                 </label>

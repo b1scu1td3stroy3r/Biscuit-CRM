@@ -41,6 +41,7 @@ import {
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { maybeAutoBackup } from '../packages/storage/src/driveBackup';
 import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
+import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
@@ -57,6 +58,7 @@ import MarketingCampaignDesk from '../components/MarketingCampaignDesk';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
 import CryptoSignatureModal from '../components/CryptoSignatureModal';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
+import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
@@ -80,6 +82,7 @@ import MailchimpDesk from '../components/MailchimpDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
+import { randomRef } from '../packages/storage/src/refs';
 
 declare global {
   interface Window {
@@ -265,7 +268,7 @@ export default function Dashboard() {
 
 
   const handleQualifyMarketingLead = async (leadData: { name: string; company: string; email: string; phone?: string; dealValue?: number }) => {
-    const assignedAcc = `ACC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const assignedAcc = randomRef('ACC');
     await db.contacts.add({
       accountNumber: assignedAcc,
       name: leadData.name,
@@ -305,10 +308,10 @@ export default function Dashboard() {
     if (!salesOrderContact) return;
 
     const totalVal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-    const orderNum = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderNum = randomRef('ORD');
 
     try {
-      const inv = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+      const inv = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
       const updatedInv = inv.map((invItem: any) => {
         const matchingSOItem = soItems.find(si => si.name.toLowerCase() === invItem.item.toLowerCase() || invItem.id === si.itemId);
         if (matchingSOItem) {
@@ -321,13 +324,13 @@ export default function Dashboard() {
         }
         return invItem;
       });
-      localStorage.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
+      localDocs.setItem('biscuit_crm_inventory', JSON.stringify(updatedInv));
     } catch (err) {
       console.warn(err);
     }
 
     try {
-      const existingOrders = JSON.parse(localStorage.getItem('biscuit_crm_dispatch_orders') || '[]');
+      const existingOrders = JSON.parse(localDocs.getItem('biscuit_crm_dispatch_orders') || '[]');
       const newDispatchOrder = {
         id: `DSP-${Date.now()}`,
         orderNumber: orderNum,
@@ -345,7 +348,7 @@ export default function Dashboard() {
           status: 'Reserved'
         }))
       };
-      localStorage.setItem('biscuit_crm_dispatch_orders', JSON.stringify([newDispatchOrder, ...existingOrders]));
+      localDocs.setItem('biscuit_crm_dispatch_orders', JSON.stringify([newDispatchOrder, ...existingOrders]));
     } catch (err) {
       console.warn(err);
     }
@@ -447,15 +450,7 @@ export default function Dashboard() {
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const tokenClientRef = useRef<any>(null);
 
-  const SCOPES = [
-    'https://www.googleapis.com/auth/userinfo.email',
-    'https://www.googleapis.com/auth/userinfo.profile',
-    'https://www.googleapis.com/auth/drive.file',
-    'https://www.googleapis.com/auth/spreadsheets',
-    'https://www.googleapis.com/auth/calendar.events',
-  ].join(' ');
 
   const loadData = async () => {
     const rawContacts = await db.contacts.toArray();
@@ -522,99 +517,56 @@ export default function Dashboard() {
     }
   };
 
-  const authenticateToken = useCallback((interactive = true): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      if (token) return resolve(token);
+  // Workspace set-up runs once per page, the first time a Google token is available.
+  const provisionedRef = useRef(false);
+  const onGoogleConnected = useCallback(async (accessToken: string) => {
+    if (provisionedRef.current) return;
+    provisionedRef.current = true;
+    try {
+      const ws = await resolveUserWorkspace(accessToken);
+      setWorkspaceConfig(ws);
+      setFolderId(ws.driveFolderId);
+      setSenderName(ws.userName);
 
-      const cachedToken = localStorage.getItem('biscuit_crm_google_token');
-      const tokenExpiresAt = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
+      localStorage.setItem('biscuit_crm_drive_folder_id', ws.driveFolderId);
+      localStorage.setItem('biscuit_crm_user_email', ws.userEmail);
+      localStorage.setItem('biscuit_crm_user_domain', ws.domain);
+      localStorage.setItem('biscuit_crm_is_personal', String(ws.isPersonalAccount));
+      localStorage.setItem('biscuit_crm_sender_name', ws.userName);
 
-      if (cachedToken && Date.now() < tokenExpiresAt - 60000) {
-        setToken(cachedToken);
-        return resolve(cachedToken);
+      const roster = await db.employees.toArray();
+      if (ws.isPersonalAccount || roster.length <= 1) {
+        setDepartment('MD');
+        localStorage.setItem('biscuit_crm_user_department', 'MD');
       }
+    } catch (wsErr) {
+      console.warn('Workspace provisioning fallback:', wsErr);
+    }
+  }, []);
 
-      if (!window.google) return reject(new Error('Google library not loaded'));
-
-      if (!tokenClientRef.current) {
-        tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: SCOPES,
-          callback: async (response: any) => {
-            if (response.error) {
-              return reject(response);
-            }
-
-            const accessToken = response.access_token;
-            const expiresIn = Number(response.expires_in || 3600);
-            const expTime = Date.now() + expiresIn * 1000;
-
-            localStorage.setItem('biscuit_crm_google_token', accessToken);
-            localStorage.setItem('biscuit_crm_google_token_exp', String(expTime));
-            setToken(accessToken);
-
-            try {
-              const ws = await resolveUserWorkspace(accessToken);
-              setWorkspaceConfig(ws);
-              setFolderId(ws.driveFolderId);
-              setSenderName(ws.userName);
-
-              localStorage.setItem('biscuit_crm_drive_folder_id', ws.driveFolderId);
-              localStorage.setItem('biscuit_crm_user_email', ws.userEmail);
-              localStorage.setItem('biscuit_crm_user_domain', ws.domain);
-              localStorage.setItem('biscuit_crm_is_personal', String(ws.isPersonalAccount));
-              localStorage.setItem('biscuit_crm_sender_name', ws.userName);
-
-              const roster = await db.employees.toArray();
-              if (ws.isPersonalAccount || roster.length <= 1) {
-                setDepartment('MD');
-                localStorage.setItem('biscuit_crm_user_department', 'MD');
-              }
-            } catch (wsErr) {
-              console.warn('Workspace provisioning fallback:', wsErr);
-            }
-
-            resolve(accessToken);
-          },
-        });
-      }
-
-      const storedEmail = localStorage.getItem('biscuit_crm_user_email');
-      if (!interactive) {
-        tokenClientRef.current.requestAccessToken({ prompt: '', hint: storedEmail || undefined });
-      } else {
-        tokenClientRef.current.requestAccessToken();
-      }
-    });
-  }, [clientId, token, SCOPES]);
+  // Google access token from the server (the refresh token stays in an HttpOnly
+  // cookie). Interactive calls send the browser to Google sign-in if needed.
+  const authenticateToken = useCallback(async (interactive = true): Promise<string> => {
+    const s = await ensureGoogleSession();
+    if (s) {
+      if (s.accessToken !== token) setToken(s.accessToken);
+      await onGoogleConnected(s.accessToken);
+      return s.accessToken;
+    }
+    if (interactive) connectGoogle();
+    throw new Error('Google is not connected.');
+  }, [token, onGoogleConnected]);
 
   useEffect(() => {
-    const attemptSilentLogin = async () => {
-      const cachedToken = localStorage.getItem('biscuit_crm_google_token');
-      const tokenExpiresAt = Number(localStorage.getItem('biscuit_crm_google_token_exp') || '0');
-
-      if (cachedToken && Date.now() < tokenExpiresAt - 60000) {
-        setToken(cachedToken);
-      } else if (localStorage.getItem('biscuit_crm_drive_folder_id')) {
-        const checkGapi = setInterval(() => {
-          if (window.google?.accounts?.oauth2) {
-            clearInterval(checkGapi);
-            authenticateToken(false).catch(() => {});
-          }
-        }, 500);
-        setTimeout(() => clearInterval(checkGapi), 5000);
-      }
-    };
-
-    attemptSilentLogin();
+    purgeLegacyGoogleTokens();
+    if (localStorage.getItem(GOOGLE_CONNECTED_FLAG) === '1' || localStorage.getItem('biscuit_crm_drive_folder_id')) {
+      authenticateToken(false).catch(() => {});
+    }
   }, [authenticateToken]);
 
   const handleDisconnectGoogle = () => {
-    localStorage.removeItem('biscuit_crm_google_token');
-    localStorage.removeItem('biscuit_crm_google_token_exp');
-    localStorage.removeItem('biscuit_crm_google_refresh_token');
-    // Also clear the server-side HttpOnly refresh cookies (JS can't touch them).
-    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    disconnectGoogle();
+    provisionedRef.current = false;
     setToken(null);
   };
 
@@ -657,6 +609,20 @@ export default function Dashboard() {
   // Result of Microsoft sign-in, passed back by /api/auth/microsoft/callback.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const googleResult = params.get('google');
+    if (googleResult) {
+      const googleMessages: Record<string, string> = {
+        cancelled: 'Google sign-in was cancelled.',
+        invalid_state: 'Google sign-in could not be verified. Please try again.',
+        not_configured: 'Google sign-in is not set up on this server yet.',
+        error: 'Google sign-in failed. Please try again.',
+      };
+      if (googleResult === 'connected') localStorage.setItem(GOOGLE_CONNECTED_FLAG, '1');
+      params.delete('google');
+      const q = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : ''));
+      if (googleResult !== 'connected') setTimeout(() => alert(googleMessages[googleResult] || googleMessages.error), 0);
+    }
     const result = params.get('microsoft');
     if (!result) return;
     const messages: Record<string, string> = {
@@ -671,6 +637,15 @@ export default function Dashboard() {
     const query = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
     setTimeout(() => alert(messages[result] || messages.error), 0);
+  }, []);
+
+  // Business data that used to live in localStorage is loaded from IndexedDB
+  // (and moved there on first run) before any screen reads it.
+  const [localDocsReady, setLocalDocsReady] = useState(false);
+  useEffect(() => {
+    hydrateLocalDocs()
+      .catch((err) => console.error('Loading local business data failed:', err))
+      .finally(() => setLocalDocsReady(true));
   }, []);
 
   useEffect(() => {
@@ -865,7 +840,7 @@ export default function Dashboard() {
     }
 
     setNewContact({
-      accountNumber: `ACC-${Math.floor(10000 + Math.random() * 90000)}`,
+      accountNumber: randomRef('ACC'),
       name: '',
       company: '',
       crn: '',
@@ -1037,7 +1012,7 @@ export default function Dashboard() {
     e.preventDefault();
     if (!newContact.name && !newContact.company) return;
 
-    const assignedAcc = newContact.accountNumber || `ACC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const assignedAcc = newContact.accountNumber || randomRef('ACC');
 
     const newId = await db.contacts.add({
         ...(newContact as any),
@@ -1114,6 +1089,12 @@ export default function Dashboard() {
   const prog = computeProgression(userTier, userXP);
   const progressPercent = Math.min(100, Math.max(0, ((userXP - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
+  if (!localDocsReady) {
+    return (
+      <main className="max-w-[1540px] mx-auto px-6 py-8 text-sm text-slate-400">Loading your workspace...</main>
+    );
+  }
+
   return (
     <main className="max-w-[1540px] mx-auto px-6 py-8">
       {/* Top Header */}
@@ -1128,7 +1109,7 @@ export default function Dashboard() {
               {DEPARTMENT_CONFIG[department].label}
             </span>
             {!isMD && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded">
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-sm">
                 <Lock className="w-2.5 h-2.5 text-slate-500" /> Screen Locked
               </span>
             )}
@@ -1139,7 +1120,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => setShowEmail(!showEmail)} 
               title={showEmail ? "Hide account email" : "Show account email"}
-              className="text-slate-500 hover:text-slate-300 transition-colors p-0.5 rounded focus:outline-none"
+              className="text-slate-500 hover:text-slate-300 transition-colors p-0.5 rounded-sm focus:outline-hidden"
             >
               {showEmail ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
@@ -1155,7 +1136,7 @@ export default function Dashboard() {
               <select
                 value={department}
                 onChange={(e) => handleSelectDepartment(e.target.value as DepartmentRole)}
-                className="bg-slate-950 text-amber-300 font-semibold text-xs border border-amber-500/30 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer"
+                className="bg-slate-950 text-amber-300 font-semibold text-xs border border-amber-500/30 rounded-lg px-2.5 py-1 focus:outline-hidden focus:ring-1 focus:ring-amber-400 cursor-pointer"
               >
                 <option value="MD">👑 MD (Executive All-Access)</option>
                 <option value="Sales">💼 Sales Division</option>
@@ -1201,7 +1182,7 @@ export default function Dashboard() {
             className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-400 transition"
           >
             <Search className="w-3.5 h-3.5" />
-            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">⌘K</kbd>
+            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
           <button
             onClick={() => setIsHealthOpen(true)}
@@ -1214,7 +1195,7 @@ export default function Dashboard() {
       </header>
 
       {/* DASHBOARD EXPERIENCE (XP) BAR & LEVEL PROGRESSION */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="p-4 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 border-2 border-amber-500/30 flex items-center justify-center text-amber-400 font-extrabold text-lg shadow-inner">
@@ -1228,10 +1209,10 @@ export default function Dashboard() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-100 text-sm">{senderName}</span>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${prog.badge}`}>
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${prog.badge}`}>
                 {prog.title}
               </span>
-              <span className="text-[10px] font-mono text-slate-400 bg-slate-950 border border-slate-800 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-mono text-slate-400 bg-slate-950 border border-slate-800 px-1.5 py-0.5 rounded-sm">
                 {userTier} ({prog.isLeadership ? '5-Level Ladder' : '10-Level System'})
               </span>
             </div>
@@ -1254,7 +1235,7 @@ export default function Dashboard() {
           </div>
           <div className="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
             <div 
-              className="bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400 h-full rounded-full transition-all duration-700"
+              className="bg-linear-to-r from-amber-500 via-amber-400 to-emerald-400 h-full rounded-full transition-all duration-700"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -1319,7 +1300,7 @@ export default function Dashboard() {
           {canAddBusiness && (
             <button
               onClick={() => handleOpenAddModal()}
-              className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition shadow"
+              className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               {isSales && 'Add Lead / Account'}
@@ -1332,7 +1313,7 @@ export default function Dashboard() {
           {(isMD || isIT) && (
             <button
               onClick={() => setViewMode('import')}
-              className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition shadow"
+              className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition shadow-sm"
             >
               <Upload className="w-3.5 h-3.5" /> Migrate / Upload CSV
             </button>
@@ -1417,7 +1398,7 @@ export default function Dashboard() {
           {(isMD || department === "IT") && (!token ? (
             <button
               onClick={() => handleSyncToSheets(false)}
-              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition shadow"
+              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition shadow-sm"
             >
               <Database className="w-3.5 h-3.5" /> Connect Google Drive
             </button>
@@ -1443,7 +1424,7 @@ export default function Dashboard() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div className="flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1 mb-6 shadow-sm overflow-x-auto">
+      <div className="flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1 mb-6 shadow-xs overflow-x-auto">
         {(!isMD && allowedTabs.includes('kanban')) && (
           <button
             onClick={() => setViewMode('kanban')}
@@ -1763,7 +1744,7 @@ export default function Dashboard() {
               <div key={col.key} className="rounded-xl border border-slate-800 bg-slate-900/40 p-2.5 flex flex-col min-h-[500px]">
                 <div className="pb-2.5 border-b border-slate-800/80 mb-2.5">
                   <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${col.color}`}>
+                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm border ${col.color}`}>
                       {col.label}
                     </span>
                     <span className="text-[11px] font-mono text-slate-500">{colContacts.length}</span>
@@ -1779,7 +1760,7 @@ export default function Dashboard() {
                       <div 
                         key={c.id} 
                         onClick={() => setSelectedDealForDrawer(c)}
-                        className={`p-3 rounded-lg border transition shadow-sm space-y-2 cursor-pointer group ${
+                        className={`p-3 rounded-lg border transition shadow-xs space-y-2 cursor-pointer group ${
                           sla.level === 'breach'
                             ? 'bg-rose-950/20 border-rose-500/60 hover:border-rose-400'
                             : sla.level === 'warning'
@@ -1803,17 +1784,17 @@ export default function Dashboard() {
                         </div>
 
                         <div className="pt-0.5">
-                          <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded border ${sla.badgeClass}`}>
+                          <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${sla.badgeClass}`}>
                             {sla.badgeLabel}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-1 flex-wrap">
-                          <span className="text-[9px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded font-semibold">
+                          <span className="text-[9px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded-sm font-semibold">
                             {c.accountNumber}
                           </span>
                           {c.mailchimpStatus === 'Synced' && (
-                            <span className="text-[9px] font-mono text-purple-300 bg-purple-950/60 border border-purple-800/60 px-1.5 py-0.5 rounded font-semibold">
+                            <span className="text-[9px] font-mono text-purple-300 bg-purple-950/60 border border-purple-800/60 px-1.5 py-0.5 rounded-sm font-semibold">
                               Mailchimp
                             </span>
                           )}
@@ -1862,7 +1843,7 @@ export default function Dashboard() {
                                 }
                                 initiateStageRegression(c);
                               }}
-                              className="p-1 text-[10px] bg-slate-800 hover:bg-rose-950/50 hover:text-rose-300 text-slate-400 rounded border border-slate-700/60 transition"
+                              className="p-1 text-[10px] bg-slate-800 hover:bg-rose-950/50 hover:text-rose-300 text-slate-400 rounded-sm border border-slate-700/60 transition"
                               title="Revert stage (Executive / Manager Override Active)"
                             >
                               <ChevronLeft className="w-3 h-3 text-rose-400" />
@@ -1875,7 +1856,7 @@ export default function Dashboard() {
                                 e.stopPropagation();
                                 advanceStage(c);
                               }}
-                              className="flex-1 inline-flex items-center justify-center gap-1 text-[10px] font-medium py-1 px-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700/60 hover:border-amber-500/40 transition"
+                              className="flex-1 inline-flex items-center justify-center gap-1 text-[10px] font-medium py-1 px-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-sm border border-slate-700/60 hover:border-amber-500/40 transition"
                             >
                               <span>Next</span>
                               <ChevronRight className="w-3 h-3 text-amber-400" />
@@ -1896,11 +1877,11 @@ export default function Dashboard() {
 
       {/* Customer Services Ticket Detail Drawer */}
       {selectedTicketDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between border-b border-slate-800 pb-4">
               <div>
-                <span className="text-[10px] font-mono uppercase bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded font-bold">
+                <span className="text-[10px] font-mono uppercase bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-sm font-bold">
                   {selectedTicketDetail.stage || 'Active Ticket'}
                 </span>
                 <h3 className="text-lg font-bold text-white mt-1">{selectedTicketDetail.name}</h3>
@@ -2064,7 +2045,7 @@ export default function Dashboard() {
 
       {/* Manual Business Intake Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
               <div>
@@ -2088,7 +2069,7 @@ export default function Dashboard() {
                   placeholder="Search registered UK company name..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 flex-1 focus:outline-none focus:border-sky-500"
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 flex-1 focus:outline-hidden focus:border-sky-500"
                 />
                 <button
                   type="button"
@@ -2107,7 +2088,7 @@ export default function Dashboard() {
                     <div
                       key={idx}
                       onClick={() => selectCompany(item)}
-                      className="p-2 rounded hover:bg-slate-800 cursor-pointer text-xs flex justify-between items-center transition"
+                      className="p-2 rounded-sm hover:bg-slate-800 cursor-pointer text-xs flex justify-between items-center transition"
                     >
                       <div>
                         <div className="font-semibold text-slate-200">{item.title}</div>
@@ -2127,7 +2108,7 @@ export default function Dashboard() {
                   <select
                     value={newContact.stage}
                     onChange={(e) => setNewContact(prev => ({ ...prev, stage: e.target.value as any }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400"
                   >
                     {currentPipelineStages.map(s => (
                       <option key={s.key} value={s.key}>{s.label}</option>
@@ -2239,7 +2220,7 @@ export default function Dashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-sm"
                 >
                   Save Business into CRM (+35 XP)
                 </button>
@@ -2276,13 +2257,13 @@ export default function Dashboard() {
       {salesOrderContact && (() => {
         let availableInventory: any[] = [];
         try {
-          availableInventory = JSON.parse(localStorage.getItem('biscuit_crm_inventory') || '[]');
+          availableInventory = JSON.parse(localDocs.getItem('biscuit_crm_inventory') || '[]');
         } catch (e) {}
 
         const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4">
               <div className="flex items-start justify-between border-b border-slate-800 pb-3">
                 <div>
@@ -2430,7 +2411,7 @@ export default function Dashboard() {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow inline-flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm inline-flex items-center gap-1.5"
                   >
                     <CheckCircle2 className="w-4 h-4" /> Issue Sales Order &amp; Reserve Stock
                   </button>

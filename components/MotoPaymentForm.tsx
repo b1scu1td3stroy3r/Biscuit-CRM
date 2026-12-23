@@ -118,7 +118,7 @@ function InnerForm({ contact, onPaid, onClose, initialAmount }: MotoPaymentFormP
           required
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-purple-400"
+          className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
         />
       </div>
 

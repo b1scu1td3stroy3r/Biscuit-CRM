@@ -59,7 +59,7 @@ export default function TimeMachineAuditDrawer({ isOpen, onClose }: { isOpen: bo
         {events.map(ev => (
           <div key={ev.id} className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
             <div className="flex items-center justify-between text-[10px] font-mono">
-              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">{ev.entityType}</span>
+              <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-300 font-bold">{ev.entityType}</span>
               <span className="text-slate-500 flex items-center gap-1">
                 <Clock className="w-3 h-3" /> {ev.timestamp}
               </span>

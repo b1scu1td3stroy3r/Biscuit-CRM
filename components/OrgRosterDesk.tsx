@@ -154,7 +154,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
             onClick={() => handleUpdateStructure('Linear')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Linear'
-                ? 'bg-sky-500 text-slate-950 shadow font-bold'
+                ? 'bg-sky-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
             }`}
           >
@@ -164,7 +164,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
             onClick={() => handleUpdateStructure('Hierarchical')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Hierarchical'
-                ? 'bg-amber-500 text-slate-950 shadow font-bold'
+                ? 'bg-amber-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
             }`}
           >
@@ -174,7 +174,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
             onClick={() => handleUpdateStructure('Matrix')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Matrix'
-                ? 'bg-purple-500 text-slate-950 shadow font-bold'
+                ? 'bg-purple-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
             }`}
           >
@@ -230,7 +230,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-slate-100 text-sm">{emp.name}</span>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${clearance.badge}`}>
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${clearance.badge}`}>
                         Lv.{emp.clearanceLevel || 1} {clearance.title}
                       </span>
                     </div>
@@ -249,7 +249,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-1 rounded">
+                  <span className="text-xs font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-1 rounded-sm">
                     {emp.xp} XP
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-500" />
@@ -268,7 +268,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   <h3 className="font-bold text-slate-100 text-sm">{selectedEmployee.name}</h3>
                   <p className="text-xs text-slate-400">{selectedEmployee.role}</p>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded border border-slate-700">
+                <span className="text-[10px] font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded-sm border border-slate-700">
                   ID: #{selectedEmployee.id}
                 </span>
               </div>
@@ -277,7 +277,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
               <div className="mt-4 pt-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-300">Account Status</span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadgeClass(selectedEmployee.status)}`}>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-sm border ${statusBadgeClass(selectedEmployee.status)}`}>
                     {selectedEmployee.status || 'Active'}
                   </span>
                 </div>
@@ -351,7 +351,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                       ...selectedEmployee,
                       primaryManagerId: e.target.value ? Number(e.target.value) : undefined,
                     })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
                   >
                     <option value="">None (Top-Level / Managing Director)</option>
                     {potentialManagers
@@ -381,7 +381,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         matrixManagerIds: id ? [id] : [],
                       });
                     }}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-purple-500"
                   >
                     <option value="">No Secondary Matrix Manager</option>
                     {potentialManagers
@@ -414,7 +414,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   const isChecked = Boolean(selectedEmployee.customPrivileges?.[priv.key as keyof typeof selectedEmployee.customPrivileges]);
 
                   return (
-                    <label key={priv.key} className="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1.5 rounded hover:bg-slate-950">
+                    <label key={priv.key} className="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1.5 rounded-sm hover:bg-slate-950">
                       <span>{priv.label}</span>
                       <input
                         type="checkbox"
@@ -430,7 +430,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                             customPrivileges: updated,
                           });
                         }}
-                        className={`rounded border-slate-700 text-amber-500 focus:ring-0 ${!canManage ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className={`rounded-sm border-slate-700 text-amber-500 focus:ring-0 ${!canManage ? 'opacity-50 cursor-not-allowed' : ''}`}
                       />
                     </label>
                   );
@@ -454,7 +454,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         phoneExtension: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500 font-mono"
                     />
                   </div>
                   <div>
@@ -467,7 +467,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         companyPhone: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500 font-mono"
                     />
                   </div>
                 </div>
@@ -483,7 +483,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         linkedInUrl: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
                     />
                   </div>
                   <div>
@@ -496,7 +496,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         duolingoProfile: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
                     />
                   </div>
                   <div>
@@ -509,7 +509,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         openLearnProfile: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
                     />
                   </div>
                   <div>
@@ -522,7 +522,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                         ...selectedEmployee,
                         credlyProfile: e.target.value,
                       })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
                     />
                   </div>
                 </div>
@@ -538,7 +538,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
       {/* New Employee Intake Modal */}
       {isNewModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-emerald-400" /> Enroll New Staff Member

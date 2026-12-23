@@ -1,0 +1,110 @@
+// packages/storage/src/sync/sharePointStore.ts
+//
+// ChangeLogStore over a SharePoint site through Microsoft Graph. NOT YET
+// VERIFIED AGAINST A LIVE TENANT: see docs/sync-and-access.md. It also needs a
+// permission Biscuit does not request yet (Sites.Selected or Files.ReadWrite.All).
+//
+// - A space is a folder inside a "Biscuit" folder in the site's default
+//   document library. SharePoint permissions on each folder decide who sees
+//   it: Graph only lists folders the user can open.
+// - Each batch is a new file in the space folder, written with
+//   conflictBehavior=fail, so SharePoint itself refuses to overwrite.
+// - The author is Graph's lastModifiedBy, not anything in the file.
+
+import { fail, ok, Result } from '../contract/types';
+import { batchFileName, httpError, parseBatchFileName, safeDeviceId } from './http';
+import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+
+export class SharePointStore implements ChangeLogStore {
+  private fileIds = new Map<string, string>();
+
+  constructor(
+    private readonly siteId: string,
+    private readonly getToken: () => Promise<string>,
+    private readonly f: typeof fetch = fetch,
+    private readonly rootFolder = 'Biscuit'
+  ) {}
+
+  private drive() {
+    return `${GRAPH}/sites/${encodeURIComponent(this.siteId)}/drive`;
+  }
+
+  private async get(url: string): Promise<Response> {
+    return this.f(url, { headers: { Authorization: `Bearer ${await this.getToken()}` } });
+  }
+
+  /** Follow @odata.nextLink pages. */
+  private async children(url: string, what: string): Promise<Result<any[]>> {
+    const items: any[] = [];
+    let next: string | undefined = url;
+    while (next) {
+      const res = await this.get(next);
+      if (!res.ok) return httpError(res, what);
+      const data: any = await res.json();
+      items.push(...(data.value ?? []));
+      next = data['@odata.nextLink'];
+    }
+    return ok(items);
+  }
+
+  async listSpaces(): Promise<Result<SpaceInfo[]>> {
+    const r = await this.children(
+      `${this.drive()}/root:/${encodeURIComponent(this.rootFolder)}:/children?$select=id,name,folder&$top=200`,
+      'Listing spaces'
+    );
+    if (!r.ok) return r.error.kind === 'not_found' ? ok([]) : r;
+    // Graph does not report write access on a folder, so it is assumed and a
+    // refused write comes back as permission_denied.
+    return ok(r.value.filter((x) => x.folder).map((x) => ({ id: x.id, name: x.name, access: 'write' as const })));
+  }
+
+  async appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> {
+    if (!safeDeviceId(batch.deviceId)) return fail('invalid', 'Unsafe device ID.');
+    const name = batchFileName(batch.deviceId, batch.seq);
+    const res = await this.f(
+      `${this.drive()}/items/${encodeURIComponent(spaceId)}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=fail`,
+      {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(batch),
+      }
+    );
+    if (!res.ok) return httpError(res, 'Writing a batch');
+    const item: any = await res.json();
+    this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, item.id);
+    const u = item.lastModifiedBy?.user;
+    return ok({ deviceId: batch.deviceId, seq: batch.seq, author: u?.email || u?.id || 'unknown' });
+  }
+
+  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
+    const r = await this.children(
+      `${this.drive()}/items/${encodeURIComponent(spaceId)}/children?$select=id,name,file,lastModifiedBy&$top=999`,
+      'Listing batches'
+    );
+    if (!r.ok) return r;
+    const refs: BatchRef[] = [];
+    for (const x of r.value) {
+      const parsed = x.file ? parseBatchFileName(x.name ?? '') : null;
+      const u = x.lastModifiedBy?.user;
+      const author = u?.email || u?.id;
+      if (!parsed || !author) continue;
+      this.fileIds.set(`${spaceId}/${parsed.deviceId}/${parsed.seq}`, x.id);
+      refs.push({ ...parsed, author });
+    }
+    return ok(refs);
+  }
+
+  async readBatch(spaceId: string, { deviceId, seq }: BatchRef): Promise<Result<unknown>> {
+    const id = this.fileIds.get(`${spaceId}/${deviceId}/${seq}`);
+    if (!id) return fail('not_found', 'Batch not listed yet.');
+    const res = await this.get(`${this.drive()}/items/${encodeURIComponent(id)}/content`);
+    if (!res.ok) return httpError(res, 'Reading a batch');
+    try {
+      return ok(JSON.parse(await res.text()));
+    } catch {
+      return ok(null);
+    }
+  }
+}

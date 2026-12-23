@@ -25,6 +25,7 @@ import {
   VaultDiscoveryResult 
 } from "../packages/storage/src/vaultEngine";
 import { getMicrosoftAccessToken } from "../packages/storage/src/microsoftSync";
+import { getGoogleAccessToken } from "../packages/storage/src/googleSession";
 
 interface OnboardingWizardProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export default function OnboardingWizard({ isOpen, onClose, onComplete }: Onboar
     try {
       const token =
         selectedProvider === 'google'
-          ? localStorage.getItem('biscuit_crm_google_token') || ''
+          ? await getGoogleAccessToken()
           : await getMicrosoftAccessToken();
 
       // Track A: staff directory. Needs admin permissions Biscuit does not request
@@ -265,7 +266,7 @@ export default function OnboardingWizard({ isOpen, onClose, onComplete }: Onboar
               <button
                 type="button"
                 onClick={handleFinish}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition"
+                className="w-full py-3 rounded-xl bg-linear-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition"
               >
                 <Sparkles className="w-4 h-4" /> Complete Onboarding & Open Biscuit CRM
               </button>

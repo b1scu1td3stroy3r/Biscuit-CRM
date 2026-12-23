@@ -119,7 +119,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -163,7 +163,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
                   placeholder="Set in Settings or enter here"
                   value={vrn}
                   onChange={(e) => setVrn(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -172,7 +172,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
                   type="text"
                   value={periodKey}
                   onChange={(e) => setPeriodKey(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>
@@ -225,7 +225,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
                   placeholder="Set in Settings or enter here"
                   value={payeRef}
                   onChange={(e) => setPayeRef(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden"
                 />
               </div>
               <div>
@@ -234,7 +234,7 @@ export default function HMRCComplianceBridgeModal({ isOpen, onClose }: HMRCCompl
                   type="text"
                   value={taxMonth}
                   onChange={(e) => setTaxMonth(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-none"
+                  className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-slate-200 focus:outline-hidden"
                 />
               </div>
             </div>

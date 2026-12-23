@@ -113,13 +113,13 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
   if (!isOpen || !contact) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/70 backdrop-blur-sm flex justify-end">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/70 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-xl bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
         {/* Header */}
         <div className="p-5 border-b border-slate-800 flex items-start justify-between bg-slate-950/40">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
                 {contact.stage}
               </span>
               <span className="text-xs text-slate-400 font-mono">ACC-{contact.id}</span>
@@ -134,15 +134,15 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
 
         {/* Quick Metrics Bar */}
         <div className="grid grid-cols-3 gap-2 p-4 bg-slate-950/20 border-b border-slate-800/80 text-center text-xs">
-          <div className="p-2 bg-slate-800/40 rounded border border-slate-800">
+          <div className="p-2 bg-slate-800/40 rounded-sm border border-slate-800">
             <div className="text-slate-400 text-[10px]">Pipeline Value</div>
             <div className="text-emerald-400 font-bold mt-0.5">£{(contact.dealValue || 0).toLocaleString()}</div>
           </div>
-          <div className="p-2 bg-slate-800/40 rounded border border-slate-800">
+          <div className="p-2 bg-slate-800/40 rounded-sm border border-slate-800">
             <div className="text-slate-400 text-[10px]">Owner</div>
             <div className="text-slate-200 font-semibold truncate mt-0.5">{contact.assignedTo || currentUser}</div>
           </div>
-          <div className="p-2 bg-slate-800/40 rounded border border-slate-800">
+          <div className="p-2 bg-slate-800/40 rounded-sm border border-slate-800">
             <div className="text-slate-400 text-[10px]">Credit Terms</div>
             <div className="text-sky-400 font-semibold mt-0.5">Net 30</div>
           </div>
@@ -159,7 +159,7 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="e.g. Spoke with decision-maker regarding Q1 contract renewal..."
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+              className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-500"
             />
             <button
               type="submit"
@@ -181,7 +181,7 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
             {timeline.map((item) => (
               <div key={item.id} className="relative group">
                 {/* Dot */}
-                <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-slate-800 border-2 border-slate-950 group-hover:bg-amber-400 transition" />
+                <div className="absolute left-[-21px] top-1 w-2.5 h-2.5 rounded-full bg-slate-800 border-2 border-slate-950 group-hover:bg-amber-400 transition" />
 
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="font-semibold text-slate-200 flex items-center gap-1.5">

@@ -81,14 +81,14 @@ export default function WorkspaceConfigModal({ baseStages, overrides, onClose, o
                 value={draft[s.key]?.label ?? ''}
                 placeholder={s.label}
                 onChange={(e) => set(s.key, 'label', e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-hidden focus:border-amber-400"
               />
               <input
                 type="text"
                 value={draft[s.key]?.desc ?? ''}
                 placeholder={s.desc}
                 onChange={(e) => set(s.key, 'desc', e.target.value)}
-                className="w-full mt-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-none focus:border-amber-400"
+                className="w-full mt-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-hidden focus:border-amber-400"
               />
             </div>
           ))}

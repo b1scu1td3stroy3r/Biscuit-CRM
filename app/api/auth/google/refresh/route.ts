@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
+import { GOOGLE_TOKEN } from '../../../../../lib/googleAuth';
 
 export const runtime = 'nodejs';
 
@@ -26,23 +27,27 @@ export async function POST() {
     params.append('refresh_token', refreshToken);
     params.append('grant_type', 'refresh_token');
 
-    const res = await fetch('https://oauth2.googleapis.com/token', {
+    const res = await fetch(GOOGLE_TOKEN, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return NextResponse.json(
-        { error: data.error_description || data.error || 'Failed to refresh access token' },
-        { status: res.status }
+      // Only a revoked or expired refresh token (invalid_grant) signs the user out.
+      const revoked = data.error === 'invalid_grant';
+      const failed = NextResponse.json(
+        { error: revoked ? 'Google sign-in has expired. Connect again.' : 'Google is not responding. Try again shortly.' },
+        { status: revoked ? 401 : 502 }
       );
+      if (revoked) failed.cookies.set(RT_COOKIES.google, '', refreshCookieOptions(0));
+      return failed;
     }
 
     // Google rarely rotates the refresh token, but honour it if one comes back.
-    const { refresh_token: rotated, ...safe } = data;
-    const response = NextResponse.json(safe);
+    const { refresh_token: rotated } = data;
+    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in });
     if (rotated) {
       response.cookies.set(RT_COOKIES.google, rotated, refreshCookieOptions(RT_MAX_AGE));
     }

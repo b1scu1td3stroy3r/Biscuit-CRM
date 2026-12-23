@@ -144,11 +144,11 @@ export default function DepartmentNewsfeed({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4 mb-6 shadow-sm space-y-3">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4 mb-6 shadow-xs space-y-3">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 text-amber-400 border border-amber-500/30">
+          <div className="p-2 rounded-xl bg-linear-to-br from-amber-500/20 to-orange-500/10 text-amber-400 border border-amber-500/30">
             <Sparkles className="w-4 h-4 animate-pulse" />
           </div>
           <div>
@@ -172,14 +172,14 @@ export default function DepartmentNewsfeed({
           <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
             <button
               onClick={() => scroll('left')}
-              className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+              className="p-1 rounded-sm text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
               title="Scroll left"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => scroll('right')}
-              className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+              className="p-1 rounded-sm text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
               title="Scroll right"
             >
               <ChevronRight className="w-4 h-4" />
@@ -225,7 +225,7 @@ export default function DepartmentNewsfeed({
                 placeholder="Give a shoutout or announce a win (e.g. Great job team closing 3 deals today!)"
                 value={postForm.title}
                 onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400"
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
                 required
               />
             </div>
@@ -251,7 +251,7 @@ export default function DepartmentNewsfeed({
                 type="checkbox"
                 checked={postForm.isCompanyWide}
                 onChange={(e) => setPostForm({ ...postForm, isCompanyWide: e.target.checked })}
-                className="rounded border-slate-700 bg-slate-900 text-amber-500"
+                className="rounded-sm border-slate-700 bg-slate-900 text-amber-500"
               />
               <span>Share across whole company</span>
             </label>
@@ -278,7 +278,7 @@ export default function DepartmentNewsfeed({
           return (
             <div
               key={item.id}
-              className="min-w-[320px] max-w-[360px] flex-shrink-0 snap-start p-3.5 rounded-xl border border-slate-800/90 bg-slate-950/70 hover:border-amber-500/40 transition flex flex-col justify-between space-y-2.5 shadow-sm"
+              className="min-w-[320px] max-w-[360px] shrink-0 snap-start p-3.5 rounded-xl border border-slate-800/90 bg-slate-950/70 hover:border-amber-500/40 transition flex flex-col justify-between space-y-2.5 shadow-xs"
             >
               <div>
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-800/60 mb-2">
@@ -286,7 +286,7 @@ export default function DepartmentNewsfeed({
                     {getCategoryIcon(item.category)}
                     <span>{item.category}</span>
                   </span>
-                  <span className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${item.badgeColor || 'border-slate-800 text-slate-400'}`}>
+                  <span className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-sm border ${item.badgeColor || 'border-slate-800 text-slate-400'}`}>
                     {item.department}
                   </span>
                 </div>

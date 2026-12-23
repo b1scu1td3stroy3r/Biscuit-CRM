@@ -551,13 +551,13 @@ export default function EmployeeHub({
   return (
     <section className="space-y-6 mb-8">
       {/* Top Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-b from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="p-6 rounded-2xl bg-linear-to-b from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="relative">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex items-center justify-center text-amber-400 font-extrabold text-2xl shadow-inner">
               {currentRepName.charAt(0)}
             </div>
-            <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-slate-950 shadow">
+            <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-slate-950 shadow-sm">
               Lv.{prog.level}/{prog.maxLevels}
             </span>
           </div>
@@ -571,12 +571,12 @@ export default function EmployeeHub({
                   onRepNameChange(e.target.value);
                   setProfile({ ...profile, name: e.target.value });
                 }}
-                className="font-bold text-slate-100 text-lg bg-transparent border-b border-dashed border-slate-700 hover:border-amber-400 focus:outline-none focus:border-amber-400 transition"
+                className="font-bold text-slate-100 text-lg bg-transparent border-b border-dashed border-slate-700 hover:border-amber-400 focus:outline-hidden focus:border-amber-400 transition"
               />
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${prog.badge}`}>
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${prog.badge}`}>
                 {prog.title}
               </span>
-              <span className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2 py-0.5 rounded-sm">
                 {profile.tier} ({prog.isLeadership ? '5-Level Ladder' : '10-Level System'})
               </span>
             </div>
@@ -614,7 +614,7 @@ export default function EmployeeHub({
                       value={(profile as any)[key] || ''}
                       onChange={(e) => setProfile({ ...profile, [key]: e.target.value })}
                       placeholder={ph}
-                      className="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-400"
+                      className="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-hidden focus:border-amber-400"
                     />
                   </label>
                 ))}
@@ -633,7 +633,7 @@ export default function EmployeeHub({
           </div>
           <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
             <div 
-              className="bg-gradient-to-r from-amber-500 to-emerald-400 h-full rounded-full transition-all duration-700"
+              className="bg-linear-to-r from-amber-500 to-emerald-400 h-full rounded-full transition-all duration-700"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -649,7 +649,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('profile')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-            activeTab === 'profile' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'profile' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Trophy className="w-4 h-4" /> Performance & Badges
@@ -657,7 +657,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('whiteboard')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-            activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <StickyNote className="w-4 h-4" /> Team Whiteboard ({notes.length})
@@ -665,7 +665,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('handover')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-            activeTab === 'handover' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'handover' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <ArrowRightLeft className="w-4 h-4" /> Deal Handover Desk
@@ -673,7 +673,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('directory')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-            activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <BookOpen className="w-4 h-4" /> Company Directory ({allEmployees.length})
@@ -681,7 +681,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('leave')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-            activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Calendar className="w-4 h-4" /> Annual Leave Tracker
@@ -690,7 +690,7 @@ export default function EmployeeHub({
           <button
             onClick={() => setActiveTab('compliance')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'compliance' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+              activeTab === 'compliance' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <ShieldCheck className="w-4 h-4 text-emerald-400" /> MHRA Compliance
@@ -700,7 +700,7 @@ export default function EmployeeHub({
         <button
           onClick={() => setActiveTab('support' as any)}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
-            activeTab === 'support' ? 'bg-indigo-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+            activeTab === 'support' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <LifeBuoy className="w-4 h-4" /> Raise IT / HR Ticket
@@ -710,7 +710,7 @@ export default function EmployeeHub({
           <button
             onClick={() => setActiveTab('approvals')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'approvals' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-400 hover:text-slate-200'
+              activeTab === 'approvals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <Crown className="w-4 h-4 text-amber-400" /> Team Approvals ({pendingDepartmentLeaves.length})
@@ -737,7 +737,7 @@ export default function EmployeeHub({
                 placeholder="Search by name, role, dept, ext..."
                 value={directorySearch}
                 onChange={(e) => setDirectorySearch(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
               />
             </div>
           </div>
@@ -768,13 +768,13 @@ export default function EmployeeHub({
                           <div className="font-bold text-slate-100 text-sm flex items-center gap-2">
                             {emp.name}
                             {emp.name.toLowerCase() === currentRepName.toLowerCase() && (
-                              <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded font-mono font-medium">You</span>
+                              <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded-sm font-mono font-medium">You</span>
                             )}
                           </div>
                           <div className="text-xs text-slate-400 font-medium mt-0.5">{emp.role}</div>
                           <div className="text-[11px] text-amber-400/90 font-medium">{emp.department} &bull; Tier: {emp.tier}</div>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-slate-800 border border-slate-700 text-slate-300">
                           Lv.{emp.level || 1}
                         </span>
                       </div>
@@ -819,7 +819,7 @@ export default function EmployeeHub({
                             href={emp.linkedInUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300 hover:bg-sky-900/60 transition"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-sky-950/60 border border-sky-800/60 text-sky-300 hover:bg-sky-900/60 transition"
                           >
                             LinkedIn <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -829,7 +829,7 @@ export default function EmployeeHub({
                             href={`https://www.duolingo.com/profile/${emp.duolingoProfile.replace('@', '')}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/60 transition"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/60 transition"
                           >
                             Duolingo ({emp.duolingoProfile}) <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -839,7 +839,7 @@ export default function EmployeeHub({
                             href={emp.openLearnProfile}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-blue-950/60 border border-blue-800/60 text-blue-300 hover:bg-blue-900/60 transition"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-blue-950/60 border border-blue-800/60 text-blue-300 hover:bg-blue-900/60 transition"
                           >
                             OpenLearn <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -849,7 +849,7 @@ export default function EmployeeHub({
                             href={emp.credlyProfile}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-amber-950/60 border border-amber-800/60 text-amber-300 hover:bg-amber-900/60 transition"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-amber-950/60 border border-amber-800/60 text-amber-300 hover:bg-amber-900/60 transition"
                           >
                             Credly Badges <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -941,7 +941,7 @@ export default function EmployeeHub({
                 <select
                   value={newLeave.type}
                   onChange={(e) => setNewLeave({ ...newLeave, type: e.target.value as any })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden"
                 >
                   <option value="Annual Leave">Annual Holiday Leave</option>
                   <option value="Sick Leave">Sick / Medical Leave</option>
@@ -980,7 +980,7 @@ export default function EmployeeHub({
                   placeholder="e.g. Year End Holiday (Covered by David)"
                   value={newLeave.notes}
                   onChange={(e) => setNewLeave({ ...newLeave, notes: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400"
                 />
               </div>
 
@@ -1014,7 +1014,7 @@ export default function EmployeeHub({
                       <span className="text-xs font-semibold text-slate-200">{req.leaveType}</span>
                       <span className="text-[10px] font-mono text-slate-400">({req.days} days)</span>
                       {req.calendarEventId && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-500/20">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-sm border border-indigo-500/20">
                           <CalendarCheck2 className="w-3 h-3" /> Synced to GCal
                         </span>
                       )}
@@ -1036,7 +1036,7 @@ export default function EmployeeHub({
                     <button
                       onClick={() => handleDeleteLeave(req)}
                       disabled={deletingLeaveId === req.id}
-                      className="p-1 rounded text-slate-500 hover:text-red-400 hover:bg-slate-800 transition"
+                      className="p-1 rounded-sm text-slate-500 hover:text-red-400 hover:bg-slate-800 transition"
                       title="Cancel leave & remove from Google Calendar"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1066,14 +1066,14 @@ export default function EmployeeHub({
               <button
                 type="button"
                 onClick={() => setSupportType('IT')}
-                className={`px-3 py-1.5 rounded-lg transition ${supportType === 'IT' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400'}`}
+                className={`px-3 py-1.5 rounded-lg transition ${supportType === 'IT' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
               >
                 IT Support
               </button>
               <button
                 type="button"
                 onClick={() => setSupportType('HR')}
-                className={`px-3 py-1.5 rounded-lg transition ${supportType === 'HR' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400'}`}
+                className={`px-3 py-1.5 rounded-lg transition ${supportType === 'HR' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
               >
                 HR Inquiry
               </button>
@@ -1091,7 +1091,7 @@ export default function EmployeeHub({
                 placeholder={supportType === 'IT' ? 'e.g. Cannot access VPN client or keyboard replacement' : 'e.g. Payroll tax code adjustment inquiry'}
                 value={supportTitle}
                 onChange={(e) => setSupportTitle(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
               />
             </div>
 
@@ -1101,7 +1101,7 @@ export default function EmployeeHub({
                 <select
                   value={supportPriority}
                   onChange={(e) => setSupportPriority(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
                 >
                   <option value="P1-Critical">P1 Critical (Work completely blocked)</option>
                   <option value="P2-High">P2 High (Impacting major workflow)</option>
@@ -1119,7 +1119,7 @@ export default function EmployeeHub({
                 placeholder="Provide complete context, affected files, device IDs, or dates..."
                 value={supportDesc}
                 onChange={(e) => setSupportDesc(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-hidden focus:border-indigo-500"
               />
             </div>
 
@@ -1152,7 +1152,7 @@ export default function EmployeeHub({
                 placeholder="Sticky Title..."
                 value={newNoteTitle}
                 onChange={(e) => setNewNoteTitle(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400 w-36"
+                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 w-36"
                 required
               />
               <input
@@ -1160,13 +1160,13 @@ export default function EmployeeHub({
                 placeholder="Note content / tip..."
                 value={newNoteText}
                 onChange={(e) => setNewNoteText(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400 flex-1 md:w-64"
+                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400 flex-1 md:w-64"
                 required
               />
               <select
                 value={selectedColor}
                 onChange={(e) => setSelectedColor(e.target.value as any)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300 focus:outline-none"
+                className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300 focus:outline-hidden"
               >
                 <option value="amber">Amber</option>
                 <option value="sky">Sky Blue</option>
@@ -1231,7 +1231,7 @@ export default function EmployeeHub({
                 <select
                   value={selectedContactForHandover}
                   onChange={(e) => setSelectedContactForHandover(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
                   required
                 >
                   <option value="">-- Choose account to delegate --</option>
@@ -1251,7 +1251,7 @@ export default function EmployeeHub({
                     value={handoverCoverRep}
                     onChange={(e) => setHandoverCoverRep(e.target.value)}
                     placeholder="e.g. Nominated Colleague"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
                     required
                   />
                 </div>
@@ -1262,7 +1262,7 @@ export default function EmployeeHub({
                     value={handoverCoverEmail}
                     onChange={(e) => setHandoverCoverEmail(e.target.value)}
                     placeholder="colleague@domain.com"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
                     required
                   />
                 </div>
@@ -1275,7 +1275,7 @@ export default function EmployeeHub({
                   value={handoverNotes}
                   onChange={(e) => setHandoverNotes(e.target.value)}
                   placeholder="Key nuances: e.g. Client requested procurement follow up on Thursday regarding pricing..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
                   required
                 />
               </div>
@@ -1329,7 +1329,7 @@ export default function EmployeeHub({
                         )}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/30">
+                    <span className="px-2 py-0.5 rounded-sm text-[10px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/30">
                       {c.stage}
                     </span>
                   </div>
@@ -1360,21 +1360,21 @@ export default function EmployeeHub({
                   <div className="text-xs font-semibold text-slate-100">Speed Demon</div>
                   <div className="text-[10px] text-slate-400">Advance 3 deals in a single business day</div>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Unlocked</span>
+                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">Unlocked</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold text-slate-100">Zero-Storage Master</div>
                   <div className="text-[10px] text-slate-400">Maintain 100% sync integrity on Google Drive</div>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Active</span>
+                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">Active</span>
               </div>
               <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold text-slate-100">Whiteboard Strategist</div>
                   <div className="text-[10px] text-slate-400">Post 5 architecture sticky notes</div>
                 </div>
-                <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20">
                   {notes.length}/5
                 </span>
               </div>
@@ -1446,7 +1446,7 @@ export default function EmployeeHub({
                 <button
                   type="button"
                   onClick={() => setIsRenewModalOpen(true)}
-                  className="px-3.5 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg flex items-center gap-1.5 transition shadow"
+                  className="px-3.5 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg flex items-center gap-1.5 transition shadow-sm"
                 >
                   <Plus className="w-4 h-4" /> Log / Renew Certificate
                 </button>
@@ -1483,7 +1483,7 @@ export default function EmployeeHub({
                         <h4 className="text-sm font-bold text-slate-100">{cert.certificationName}</h4>
                         <p className="text-xs text-slate-400 mt-0.5">Issuing Body: {cert.issuingBody}</p>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-2 py-1 rounded border border-slate-800">
+                      <span className="text-[11px] font-mono text-slate-400 bg-slate-900 px-2 py-1 rounded-sm border border-slate-800">
                         {cert.certificateRef || 'REF-PENDING'}
                       </span>
                     </div>
@@ -1515,7 +1515,7 @@ export default function EmployeeHub({
                     </div>
 
                     {cert.notes && (
-                      <p className="text-[11px] text-slate-400 mt-2 bg-slate-900/50 p-2 rounded border border-slate-800/50 italic">
+                      <p className="text-[11px] text-slate-400 mt-2 bg-slate-900/50 p-2 rounded-sm border border-slate-800/50 italic">
                         {cert.notes}
                       </p>
                     )}
@@ -1527,7 +1527,7 @@ export default function EmployeeHub({
 
           {/* Modal to log or renew certificate */}
           {isRenewModalOpen && (
-            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                   <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
@@ -1629,7 +1629,7 @@ export default function EmployeeHub({
                       setCertificates(updated);
                       setIsRenewModalOpen(false);
                     }}
-                    className="flex-1 py-2 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow"
+                    className="flex-1 py-2 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
                   >
                     Save & Award +35 XP
                   </button>

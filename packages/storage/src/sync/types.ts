@@ -61,8 +61,8 @@ export interface ChangeLogStore {
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>>;
   /** All batch files in a space. Cheap enough to call on every sync; providers may use change cursors to speed it up. */
   listBatches(spaceId: string): Promise<Result<BatchRef[]>>;
-  /** Read one batch. The content is untrusted and is validated by the engine. */
-  readBatch(spaceId: string, deviceId: string, seq: number): Promise<Result<unknown>>;
+  /** Read the batch a listed reference points at (author included, since some providers allow duplicate names). Untrusted; the engine validates it. */
+  readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
 }
 
 export type RecordStatus = 'local_only' | 'pending' | 'synced' | 'conflict' | 'permission_denied' | 'error';

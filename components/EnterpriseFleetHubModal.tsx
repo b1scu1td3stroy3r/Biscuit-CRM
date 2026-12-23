@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../packages/storage/src/db';
 import { Radio, RefreshCw, X, CheckCircle2 } from 'lucide-react';
+import { randomRef } from '../packages/storage/src/refs';
 
 interface EnterpriseFleetHubModalProps {
   isOpen: boolean;
@@ -56,7 +57,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
   useEffect(() => {
     let currentId = localStorage.getItem('biscuit_node_id');
     if (!currentId) {
-      currentId = `NODE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      currentId = randomRef('NODE');
       localStorage.setItem('biscuit_node_id', currentId);
     }
     setNodeId(currentId);
@@ -86,7 +87,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -139,7 +140,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
               <select
                 value={nodeRole}
                 onChange={(e) => setNodeRole(e.target.value as any)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               >
                 <option value="workstation">Workstation Node (Employee Device)</option>
                 <option value="hub">Primary Fleet Hub (On-Premises Head Node)</option>
@@ -152,7 +153,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
                 placeholder="ws://192.168.1.100:8080"
                 value={hubEndpoint}
                 onChange={(e) => setHubEndpoint(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-none"
+                className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono focus:outline-hidden"
               />
             </div>
           </div>
@@ -199,7 +200,7 @@ export default function EnterpriseFleetHubModal({ isOpen, onClose }: EnterpriseF
                       <td className="p-2.5 text-indigo-400">{node.deltas} deltas</td>
                       <td className="p-2.5 text-slate-400">{node.lastSeen}</td>
                       <td className="p-2.5 text-center">
-                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/20">
                           <CheckCircle2 className="w-2.5 h-2.5" /> Synced
                         </span>
                       </td>
