@@ -266,7 +266,7 @@ export default function DealDetailDrawer({
                           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                             Email
                           </span>
-                          <a href={`mailto:${contact.email}`} className="text-xs text-indigo-400 hover:underline break-all">
+                          <a href={`mailto:${encodeURIComponent(String(contact.email || "").trim())}`} className="text-xs text-indigo-400 hover:underline break-all">
                             {contact.email}
                           </a>
                         </div>
