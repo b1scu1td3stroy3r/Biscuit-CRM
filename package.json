@@ -1,7 +1,7 @@
 {
   "name": "@b1scu1td3stroy3r/biscuit-crm",
-  "version": "1.0.0",
-  "description": "Zero-storage, open-source business OS running directly on Google Workspace.",
+  "version": "0.1.0",
+  "description": "Open-source business operating system that runs on your own Google Workspace or Microsoft 365 storage.",
   "author": "b1scu1td3stroy3r",
   "license": "MIT",
   "scripts": {
