@@ -32,11 +32,18 @@ export function toE164(input: string, defaultCountry = '44'): string | null {
   return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
 
-/** The link the operating system or softphone opens. */
-export function dialUrl(protocol: DialProtocol, phone: string): string | null {
+const DIAL_PREFIX: Record<DialProtocol, string> = { tel: 'tel:', callto: 'callto:', sip: 'sip:' };
+
+/** Only these three schemes, whatever a stored setting says: never javascript: or similar. */
+export function safeProtocol(value: unknown): DialProtocol {
+  return value === 'callto' || value === 'sip' ? value : 'tel';
+}
+
+/** The link the operating system or softphone opens: a fixed scheme plus +digits. */
+export function dialUrl(protocol: DialProtocol | string | null, phone: string): string | null {
   const e164 = toE164(phone);
   if (!e164) return null;
-  return `${protocol}:${e164}`;
+  return DIAL_PREFIX[safeProtocol(protocol)] + e164;
 }
 
 /** Last ten digits: enough to match +44 7700 900123 with 07700900123 or 7700900123. */

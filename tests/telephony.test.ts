@@ -27,6 +27,7 @@ describe('phone numbers', () => {
     expect(dialUrl('tel', '07700 900123')).toBe('tel:+447700900123');
     expect(dialUrl('sip', '020 7946 0000')).toBe('sip:+442079460000');
     expect(dialUrl('tel', 'javascript:alert(1)')).toBeNull();
+    expect(dialUrl('javascript', '07700900123')).toBe('tel:+447700900123');
   });
 
   it('matches callers whichever way the number was written', () => {

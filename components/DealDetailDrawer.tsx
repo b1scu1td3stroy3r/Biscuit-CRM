@@ -6,6 +6,7 @@ import {
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
+import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
   contact: Contact | null;
@@ -87,9 +88,12 @@ export default function DealDetailDrawer({
   if (!isOpen || !contact) return null;
 
   const handleDial = (phoneNumber: string) => {
-    const proto = localStorage.getItem('biscuit_crm_cti_protocol') || 'tel';
-    const cleanNumber = phoneNumber.replace(/[^0-9+]/g, '');
-    window.location.href = `${proto}:${cleanNumber}`;
+    const url = dialUrl(localStorage.getItem('biscuit_crm_cti_protocol'), phoneNumber);
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    a.click();
     // Prompt to log the call outcome once it's done.
     setShowCallLog(true);
   };

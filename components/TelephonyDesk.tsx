@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, Square } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
-import { CALL_LOG_OUTCOME, dialUrl, DialProtocol, toE164 } from '../packages/storage/src/telephony';
+import { CALL_LOG_OUTCOME, dialUrl, DialProtocol, safeProtocol, toE164 } from '../packages/storage/src/telephony';
 import { ActiveRecording, recordingFileName, recordingSupported, SavedRecording, saveRecordingToGoogleDrive, saveRecordingToOneDrive, startCallRecording } from '../packages/storage/src/callRecorder';
 import { dispatchTestScreenPop, loadRelaySettings, onRelayStatus, relayStatus, RelayStatus, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
 import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/googleSession';
@@ -47,8 +47,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, onAwardXP, curr
   const [relayBusy, setRelayBusy] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem(PROTOCOL_KEY) as DialProtocol | null;
-    if (saved === 'tel' || saved === 'callto' || saved === 'sip') setProtocol(saved);
+    setProtocol(safeProtocol(localStorage.getItem(PROTOCOL_KEY)));
     return onRelayStatus(setStatus);
   }, []);
 
@@ -294,8 +293,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, onAwardXP, curr
             <select
               value={protocol}
               onChange={(e) => {
-                setProtocol(e.target.value as DialProtocol);
-                localStorage.setItem(PROTOCOL_KEY, e.target.value);
+                const next = safeProtocol(e.target.value);
+                setProtocol(next);
+                localStorage.setItem(PROTOCOL_KEY, next);
               }}
               className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-sky-300 font-mono"
             >
