@@ -43,8 +43,13 @@ export function collectClientFraudHeaders(userId: string): Record<string, string
   }
   if (typeof window !== 'undefined') {
     const s = window.screen;
-    headers['Gov-Client-Screens'] = `width=${s.width}&height=${s.height}&scaling-factor=${window.devicePixelRatio || 1}&colour-depth=${s.colorDepth}`;
-    headers['Gov-Client-Window-Size'] = `width=${window.innerWidth}&height=${window.innerHeight}`;
+    // Hidden or headless windows can report 0x0, which HMRC rejects: leave the header out then.
+    if (s && s.width > 0 && s.height > 0) {
+      headers['Gov-Client-Screens'] = `width=${s.width}&height=${s.height}&scaling-factor=${window.devicePixelRatio || 1}&colour-depth=${s.colorDepth}`;
+    }
+    if (window.innerWidth > 0 && window.innerHeight > 0) {
+      headers['Gov-Client-Window-Size'] = `width=${window.innerWidth}&height=${window.innerHeight}`;
+    }
   }
   if (userId) headers['Gov-Client-User-IDs'] = `biscuit=${encodeURIComponent(userId)}`;
   return headers;

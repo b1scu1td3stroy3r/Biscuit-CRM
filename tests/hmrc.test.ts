@@ -140,8 +140,9 @@ describe('fraud prevention headers', () => {
   });
 
   it('drops malformed values instead of forwarding them', () => {
-    const bad: Record<string, string> = { 'gov-client-timezone': 'GMT', 'gov-client-device-id': 'not-a-uuid', 'gov-client-window-size': 'width=1\r\nX: y' };
+    const bad: Record<string, string> = { 'gov-client-screens': 'width=0&height=0&scaling-factor=1&colour-depth=24', 'gov-client-timezone': 'GMT', 'gov-client-device-id': 'not-a-uuid', 'gov-client-window-size': 'width=1\r\nX: y' };
     const h = buildFraudHeaders({ get: (n) => bad[n] ?? null, version: '1.0.0' });
+    expect(h['Gov-Client-Screens']).toBeUndefined();
     expect(h['Gov-Client-Timezone']).toBeUndefined();
     expect(h['Gov-Client-Device-ID']).toBeUndefined();
     expect(h['Gov-Client-Window-Size']).toBeUndefined();
