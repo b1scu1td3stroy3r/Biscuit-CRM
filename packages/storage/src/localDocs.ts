@@ -18,6 +18,7 @@ import { db } from './db';
 export const LOCAL_DOC_KEYS = [
   'biscuit_audit_logs',
   'biscuit_app_connectors',
+  'biscuit_crm_bank_details',
   'biscuit_crm_credit_notes',
   'biscuit_crm_daily_shipping_costs',
   'biscuit_crm_dispatch_orders',
@@ -29,6 +30,7 @@ export const LOCAL_DOC_KEYS = [
   'biscuit_crm_procurement_pos',
   'biscuit_crm_procurement_quotes',
   'biscuit_crm_procurement_vendors',
+  'biscuit_crm_supplier_bank_details',
   'biscuit_dept_ownership',
 ] as const;
 export type LocalDocKey = (typeof LOCAL_DOC_KEYS)[number];

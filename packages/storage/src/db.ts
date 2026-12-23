@@ -90,6 +90,9 @@ export interface ThreeWayMatchRecord {
   status: 'Matched' | 'Tolerance Exception' | 'Quantity Mismatch' | 'Price Mismatch';
   approved: boolean;
   matchedAt: string;
+  /** Set when the bill is exported in a Bacs payment batch, so it can't be paid twice. */
+  bacsBatchRef?: string;
+  bacsExportedAt?: string;
 }
 
 
