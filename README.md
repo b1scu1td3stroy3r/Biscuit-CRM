@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuitcrm.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and through a shared network folder, but the ledger still stays on the device that recorded it, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and through a shared network folder, and an accountant has reviewed the VAT rules, exchange gains and losses and the ledger, but the ledger still stays on the device that recorded it. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -53,6 +53,7 @@ What has actually been proven, and how. Updated for every release.
 - The 24 December test list on biscuitcrm.app with real Google and Microsoft accounts and made-up data: signing in on the new address, a part payment in Credit Control, the bank test pack, levels and the ticker, training, quotes and approvals, management tools, the whiteboard, two people working on one stock item and one invoice offline, separate data for each account on a shared computer, and an invoice emailed from Outlook with its PDF. Thirteen faults found were fixed in #79.
 - The whole journey with two people through SharePoint (24 December 2026, live site, made-up data): sales takes a lead to a quote for 10 at 15% off; the MD approves the discount; the order reserves 2 and back-orders 8; the MD buys and receives 10 and the back order fills itself; dispatch leaves 2 in stock on both devices; a £1,020 invoice paid in two parts shows as paid to sales; all three bank lines match themselves. The books balance: £850 sales, £400 costs, £170 VAT charged, £80 to reclaim, £540 in the bank, nobody owing. Eight faults found were fixed in #92.
 - Team sync through a shared network folder with two people (24 December 2026, two Chrome profiles on one external drive, one signed in and one with no account): customers and edits travel both ways; a clash when both change one record shows both versions and the choice reaches the other person; both see the same device names and keys; a hand-edited change file is refused and set aside without blocking later changes. Four faults found were fixed in #91.
+- An accountant's review (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
 - Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
@@ -68,7 +69,6 @@ What has actually been proven, and how. Updated for every release.
 **Not yet:**
 
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
-- An accountant's review of the VAT and exchange-rate treatment.
 - Team sync for ledger entries and bank lines (milestone 3): until then the ledger stays on the device that recorded it.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
@@ -118,7 +118,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit without an account has no password. Anyone who types the same name in that browser opens its data.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
-- An accountant hasn't reviewed the VAT treatment. That should happen before any real return is filed.
+- An accountant reviewed the VAT rules, exchange gains and losses and the ledger on 24 December 2026, using the two-person SharePoint test's figures. Have your own accountant check your first real return.
 
 ### Integrations
 
