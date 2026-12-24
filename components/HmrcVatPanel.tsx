@@ -5,6 +5,7 @@
 // business's declaration. In the sandbox it can also create a test business.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import HmrcAppConnection from './HmrcAppConnection';
 import { CheckCircle2, Landmark, Loader2, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 import { hmrc, HmrcError, HmrcLiability, HmrcObligation, HmrcPayment, HmrcReceipt, HmrcStatus, HmrcSubmittedReturn, lastYearRange } from '../packages/storage/src/hmrcClient';
 import { checkHmrcReturnBody, toHmrcReturnBody } from '../packages/storage/src/hmrcVat';
@@ -78,7 +79,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
         connected: ['Connected to HMRC.', 'ok'],
         cancelled: ['HMRC sign-in was cancelled.', 'error'],
         invalid_state: ['HMRC sign-in could not be checked. Please try again.', 'error'],
-        not_configured: ['HMRC is not set up on the server yet.', 'error'],
+        not_configured: ['There’s no HMRC application to connect with. Add your own above.', 'error'],
         error: ['HMRC sign-in failed. Please try again.', 'error'],
       };
       const [msg, kind] = text[result] || text.error;
@@ -194,9 +195,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
         </div>
       </div>
 
-      {status && !status.configured && (
-        <p className="text-xs text-amber-400">HMRC isn’t set up on the server yet: HMRC_CLIENT_ID and HMRC_CLIENT_SECRET are missing.</p>
-      )}
+      <HmrcAppConnection onChanged={() => { setObligations(null); setSelected(null); refreshStatus(); }} />
 
       {notice && <p className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
 

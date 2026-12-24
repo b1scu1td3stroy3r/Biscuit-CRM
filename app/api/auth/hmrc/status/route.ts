@@ -1,11 +1,14 @@
 import { NextRequest } from 'next/server';
-import { HMRC_AT_COOKIE, HMRC_RT_COOKIE, hmrcConfigured, isSandbox } from '../../../../../lib/hmrcAuth';
+import { HMRC_AT_COOKIE, HMRC_RT_COOKIE } from '../../../../../lib/hmrcAuth';
+import { appFor, describeApp } from '../../../../../lib/hmrcApp';
 import { reply } from '../../../../../lib/hmrcServer';
 
 export const runtime = 'nodejs';
 
-// Whether HMRC is set up on the server and whether this browser has granted authority.
+// Whether there's an HMRC application to use (the business's own, or Biscuit's)
+// and whether this browser has granted authority.
 export async function GET(req: NextRequest) {
+  const app = appFor(req);
   const connected = Boolean(req.cookies.get(HMRC_RT_COOKIE)?.value || req.cookies.get(HMRC_AT_COOKIE)?.value);
-  return reply({ configured: hmrcConfigured(), connected, sandbox: isSandbox() }, 200);
+  return reply({ configured: Boolean(app), connected, sandbox: app?.env !== 'production', app: describeApp(app) }, 200);
 }

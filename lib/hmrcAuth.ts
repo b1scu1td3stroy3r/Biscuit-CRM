@@ -37,6 +37,7 @@ export function hmrcTokenUrl(): string {
   return `${hmrcApiBase()}/oauth/token`;
 }
 
+/** Whether Biscuit's own HMRC application is set up on the server (a business can also bring its own: lib/hmrcApp.ts). */
 export function hmrcConfigured(): boolean {
   return Boolean(process.env.HMRC_CLIENT_ID && process.env.HMRC_CLIENT_SECRET);
 }

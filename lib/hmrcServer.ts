@@ -11,10 +11,9 @@ import {
   HMRC_AT_COOKIE,
   HMRC_RT_COOKIE,
   HMRC_RT_MAX_AGE,
-  hmrcApiBase,
-  hmrcTokenUrl,
   tokenCookieOptions,
 } from './hmrcAuth';
+import { apiBase, appFor, HmrcApp, tokenUrl } from './hmrcApp';
 import { appBaseUrl } from './oauthPkce';
 import { openToken, sealToken } from './tokenSeal';
 import { buildFraudHeaders, vendorPublicIp } from './hmrcFraud';
@@ -43,13 +42,13 @@ export function applyCookies(res: NextResponse, updates: CookieUpdate[]) {
   return res;
 }
 
-export async function exchangeToken(params: Record<string, string>): Promise<TokenSet | null> {
-  const res = await fetch(hmrcTokenUrl(), {
+export async function exchangeToken(app: HmrcApp, params: Record<string, string>): Promise<TokenSet | null> {
+  const res = await fetch(tokenUrl(app.env), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: process.env.HMRC_CLIENT_ID || '',
-      client_secret: process.env.HMRC_CLIENT_SECRET || '',
+      client_id: app.clientId,
+      client_secret: app.clientSecret,
       ...params,
     }).toString(),
   }).catch(() => null);
@@ -68,14 +67,16 @@ export async function userAccessToken(req: NextRequest): Promise<{ token?: strin
   if (current) return { token: current.token, updates: [] };
   const refresh = openToken('hmrc', req.cookies.get(HMRC_RT_COOKIE)?.value)?.token;
   if (!refresh) return { updates: req.cookies.get(HMRC_RT_COOKIE)?.value ? [{ name: HMRC_RT_COOKIE, value: '', maxAge: 0 }] : [], expired: true };
-  const tokens = await exchangeToken({ grant_type: 'refresh_token', refresh_token: refresh });
+  const app = appFor(req);
+  if (!app) return { updates: [], expired: true };
+  const tokens = await exchangeToken(app, { grant_type: 'refresh_token', refresh_token: refresh });
   if (!tokens) return { updates: [{ name: HMRC_RT_COOKIE, value: '', maxAge: 0 }], expired: true };
   return { token: tokens.access_token, updates: tokenCookies(tokens) };
 }
 
 /** Application-restricted token, for creating sandbox test users and checking headers. */
-export async function applicationAccessToken(): Promise<string | null> {
-  const tokens = await exchangeToken({ grant_type: 'client_credentials' });
+export async function applicationAccessToken(app: HmrcApp): Promise<string | null> {
+  const tokens = await exchangeToken(app, { grant_type: 'client_credentials' });
   return tokens?.access_token || null;
 }
 
@@ -96,7 +97,8 @@ export async function hmrcFetch(req: NextRequest, path: string, token: string, i
     version: pkg.version,
     vendorPublicIp: await vendorPublicIp(),
   });
-  const res = await fetch(`${hmrcApiBase()}${path}`, {
+  // Sandbox or production follows whichever application this browser uses.
+  const res = await fetch(`${apiBase(appFor(req)?.env || 'sandbox')}${path}`, {
     method: init.method || 'GET',
     headers: {
       Accept: HMRC_ACCEPT,

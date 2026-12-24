@@ -3,6 +3,7 @@
 ## Unreleased
 
 **New**
+- Each business can use its own HMRC application (an in-house application from the HMRC Developer Hub) to file real VAT returns; Biscuit's own stays on the sandbox. Credentials are checked with HMRC and kept encrypted in an HttpOnly cookie.
 - Levels: staff 10, team leaders and assistant managers 5, managers 5, directors 5 (new Assistant Manager position). XP only from real work, training and manager awards; each item pays once (#71).
 - Ticker rebuilt for announcements (by position: team, department, company), wins, level-ups and promotions, with pinning (#71).
 - Training area in the Employee Hub, linked to compliance reminders (#71).

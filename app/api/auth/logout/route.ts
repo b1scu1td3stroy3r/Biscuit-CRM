@@ -3,6 +3,7 @@ import { RT_COOKIES, refreshCookieOptions } from '../../../../lib/authCookies';
 import { EXTRAS, Provider, extraCookie } from '../../../../lib/extraScopes';
 import { HMRC_AT_COOKIE, HMRC_RT_COOKIE } from '../../../../lib/hmrcAuth';
 import { clearAccount } from '../../../../lib/stripeAccount';
+import { clearOwnApp } from '../../../../lib/hmrcApp';
 
 export const runtime = 'nodejs';
 
@@ -26,5 +27,7 @@ export async function POST(req: Request) {
   }
   // And the business's Stripe key, so the next person here can't take payments with it.
   if (!provider) clearAccount(response);
+  // Likewise the business's own HMRC application.
+  if (!provider) clearOwnApp(response);
   return response;
 }
