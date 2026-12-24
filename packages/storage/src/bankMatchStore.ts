@@ -6,15 +6,8 @@ import { db, BankStatementLine, JournalEntry } from './db';
 import { BankLine, MatchCandidate, Payable, planMatches } from './bankMatch';
 import { mirrorToContact, payInvoice } from './invoiceStore';
 import { findRecordedBankEntries, mentions } from './ledger';
-import { ACCOUNTS, postingsForBankLine, postingsForPurchaseInvoice, postingsForSettlement, splitNet, VatBasis, VatCode } from './vat';
-
-export interface SupplierBill {
-  reference?: string;
-  counterparty?: string;
-  netAmount?: number;
-  vatAmount?: number;
-  grossAmount?: number;
-}
+import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
+import { billReference, SupplierBill, supplierBillPostings } from './supplierBills';
 
 const now = () => new Date().toISOString();
 
@@ -47,18 +40,11 @@ async function pendingLine(id: number): Promise<BankStatementLine> {
 
 /** Entries for paying a supplier bill, whether from the Payables tab or a bank line. */
 export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean): Promise<JournalEntry[]> {
-  const ref = String(tx.reference || 'PAYMENT').split(/[\s[]/)[0];
-  const net = Number(tx.netAmount) || Number(tx.grossAmount) || 0;
-  const vat = Number(tx.vatAmount) || 0;
+  const ref = billReference(tx);
   const entries: JournalEntry[] = [];
-  if (basis === 'cash') {
-    // The cost and its VAT count when the money goes out, unless they were
-    // already counted when the bill arrived (the VAT scheme has changed since).
-    const memo = `Supplier invoice from ${tx.counterparty}`;
-    const counted = (await db.journalEntries.where('reference').equals(ref).toArray()).some((e) => e.creditAccount === ACCOUNTS.creditors && e.memo?.startsWith(memo));
-    const code: VatCode = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
-    if (!counted) entries.push(...postingsForPurchaseInvoice({ date, reference: ref, memo: `Paid ${tx.counterparty}`, net, vat, code }));
-  }
+  // Cash basis: the cost and its VAT count when the money goes out, unless they
+  // were already counted when the bill arrived (the VAT scheme has changed since).
+  if (basis === 'cash') entries.push(...await supplierBillPostings(tx, date, `Paid ${tx.counterparty}`));
   entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
   return entries;
 }

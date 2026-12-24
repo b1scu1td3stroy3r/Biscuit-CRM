@@ -81,7 +81,7 @@ export async function importSuppliers(rows: SupplierRow[]): Promise<{ added: num
 export interface QuoteImport { number: string; customer: string; customerEmail: string; status: QuoteStatus; validUntil: string; depositPct: number; notes?: string; lines: QuoteLine[] }
 
 const STATUS_WORDS: [RegExp, QuoteStatus][] = [[/accept|won/, 'accepted'], [/declin|lost|reject/, 'declined'], [/sent|issued|open/, 'sent'], [/draft|^$/, 'draft']];
-const VAT_WORDS: Record<string, VatCode> = { standard: 'standard', '20': 'standard', '20%': 'standard', reduced: 'reduced', '5': 'reduced', '5%': 'reduced', zero: 'zero', '0': 'zero', '0%': 'zero', exempt: 'exempt', outside: 'outside_scope', outsidescope: 'outside_scope' };
+const VAT_WORDS: Record<string, VatCode> = { standard: 'standard', '20': 'standard', '20%': 'standard', reduced: 'reduced', '5': 'reduced', '5%': 'reduced', zero: 'zero', '0': 'zero', '0%': 'zero', exempt: 'exempt', overseas: 'overseas', outside: 'outside_scope', outsidescope: 'outside_scope' };
 
 export function parseQuotesCSV(text: string): ParseResult<QuoteImport> {
   const { rows, idx } = table(text);
