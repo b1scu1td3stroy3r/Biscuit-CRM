@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { db, BoardTask } from '../packages/storage/src/db';
+import { db, BoardTask, EmployeeProfile } from '../packages/storage/src/db';
 import { findSelf } from '../packages/storage/src/selfProfile';
 import { recordWork } from '../packages/storage/src/progressionStore';
 import { 
@@ -15,8 +15,11 @@ interface ProjectBoardProps {
 
 type TaskItem = BoardTask;
 
+const DEPARTMENTS = ['Sales', 'Operations', 'Procurement', 'Customer Services', 'Finance', 'HR', 'Marketing', 'IT'];
+
 export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [people, setPeople] = useState<EmployeeProfile[]>([]);
   const [viewMode, setViewMode] = useState<'kanban' | 'gantt'>('kanban');
   const [selectedDept, setSelectedDept] = useState<string>('All');
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
@@ -53,6 +56,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   };
 
   useEffect(() => {
+    db.employees.toArray().then((all) => setPeople(all.filter((p) => p.status !== 'Dormant'))).catch(() => {});
     loadTasks();
   }, []);
 
@@ -152,7 +156,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   }, []);
 
   return (
-    <div className="p-6 bg-slate-950 min-h-screen text-slate-100 font-sans">
+    <div className="rounded-xl border border-slate-800 p-6 mb-8 bg-slate-900/40 text-slate-100 font-sans">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-800">
         <div>
@@ -160,10 +164,10 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             <span className="p-1.5 bg-sky-500/10 text-sky-400 rounded-lg border border-sky-500/20">
               <Layers className="w-5 h-5" />
             </span>
-            <h1 className="text-xl font-bold tracking-tight text-white">Operations & Projects Workspace</h1>
+            <h1 className="text-xl font-bold tracking-tight text-white">Tasks</h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Monday.com-grade interactive Gantt milestones, task dependencies, and critical path engine
+            Who is doing what, and by when. Finishing a task earns XP for the person it belongs to.
           </p>
         </div>
 
@@ -200,10 +204,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
               className="bg-transparent text-xs text-slate-300 font-medium focus:outline-hidden cursor-pointer"
             >
               <option value="All" className="bg-slate-900">All Departments</option>
-              <option value="Operations" className="bg-slate-900">Operations</option>
-              <option value="Marketing" className="bg-slate-900">Marketing</option>
-              <option value="Engineering" className="bg-slate-900">Engineering</option>
-              <option value="Legal" className="bg-slate-900">Legal & Governance</option>
+              {DEPARTMENTS.map((d) => <option key={d} value={d} className="bg-slate-900">{d}</option>)}
             </select>
           </div>
 
@@ -213,7 +214,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-sky-600/20 transition"
           >
             <Plus className="w-4 h-4" />
-            New Milestone
+            New task
           </button>
         </div>
       </div>
@@ -229,7 +230,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
           <p className="text-xl font-bold font-mono text-sky-400 mt-1">{metrics.inProgress}</p>
         </div>
         <div className="p-4 bg-slate-900/60 border border-slate-800/80 rounded-2xl">
-          <span className="text-[11px] font-mono uppercase text-slate-400 tracking-wider">Critical Path Tasks</span>
+          <span className="text-[11px] font-mono uppercase text-slate-400 tracking-wider">On the critical path</span>
           <p className="text-xl font-bold font-mono text-rose-400 mt-1">{criticalPathIds.size}</p>
         </div>
         <div className="p-4 bg-slate-900/60 border border-slate-800/80 rounded-2xl">
@@ -314,7 +315,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                           </button>
                         ) : (
                           <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
-                            <CheckCircle2 className="w-3 h-3" /> Settled
+                            <CheckCircle2 className="w-3 h-3" /> Done
                           </span>
                         )}
                       </div>
@@ -333,15 +334,15 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-              <span className="text-xs font-mono text-slate-300">Red indicator = Critical Path Dependency Chain</span>
+              <span className="text-xs font-mono text-slate-300">Red = critical, or other tasks wait for it</span>
             </div>
-            <span className="text-xs font-mono text-slate-400">18-Day Operational Horizon</span>
+            <span className="text-xs font-mono text-slate-400">Next 14 days</span>
           </div>
 
           <div className="min-w-[850px]">
             {/* Timeline Days Header */}
             <div className="grid grid-cols-12 gap-1 mb-3 text-[10px] font-mono text-slate-400 text-center border-b border-slate-800 pb-2">
-              <div className="col-span-4 text-left font-bold text-slate-300">Task Milestone & Assignee</div>
+              <div className="col-span-4 text-left font-bold text-slate-300">Task and person</div>
               <div className="col-span-8 grid grid-cols-6 gap-1">
                 {timelineDates.filter((_, idx) => idx % 3 === 0).map(d => (
                   <span key={d}>{d.slice(5)}</span>
@@ -395,18 +396,31 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
       {showNewTaskModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <form onSubmit={handleCreateTask} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <h3 className="text-sm font-bold text-white">Create Milestone with Dependencies</h3>
+            <h3 className="text-sm font-bold text-white">New task</h3>
 
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Milestone Name</label>
+              <label className="text-xs text-slate-400 block mb-1">Task</label>
               <input
                 type="text"
                 required
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="e.g. SOC2 Type II Security Certification"
+                placeholder="e.g. Call back the Brightwater order"
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden focus:border-sky-500"
               />
+            </div>
+
+            <div>
+              <label htmlFor="task-who" className="text-xs text-slate-400 block mb-1">Who is doing it</label>
+              <select
+                id="task-who"
+                value={newTaskAssignee}
+                onChange={(e) => setNewTaskAssignee(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
+              >
+                <option value="">Me{currentUser?.name ? ` (${currentUser.name})` : ''}</option>
+                {people.filter((p) => p.name !== currentUser?.name).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -417,10 +431,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                   onChange={(e) => setNewTaskDept(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
                 >
-                  <option value="Operations">Operations</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Engineering">Engineering</option>
-                  <option value="Legal">Legal & Governance</option>
+                  {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
 
@@ -462,13 +473,13 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             </div>
 
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Prerequisite Dependency (DAG Link)</label>
+              <label className="text-xs text-slate-400 block mb-1">Has to wait for</label>
               <select
                 value={newTaskDep}
                 onChange={(e) => setNewTaskDep(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
               >
-                <option value="">None (Standalone)</option>
+                <option value="">Nothing</option>
                 {tasks.map(t => (
                   <option key={t.id} value={t.id}>{t.id} - {t.title}</option>
                 ))}
@@ -487,7 +498,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                 type="submit"
                 className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-sky-600/20 transition"
               >
-                Create Milestone
+                Add task
               </button>
             </div>
           </form>

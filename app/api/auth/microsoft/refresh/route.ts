@@ -8,6 +8,10 @@ import { isConfigError, logTokenFailure } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
 
+const EXTRA_RETRY_MS = 1500;
+/** A token without the extra permission is short-lived, so the extra is asked for again soon. */
+const RECHECK_EXTRAS_S = 300;
+
 export async function POST() {
   try {
     const clientId = process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || '';
@@ -25,21 +29,35 @@ export async function POST() {
     const refreshToken = opened.token;
 
     const extras = wantedExtras('microsoft', null, n => cookieStore.get(n)?.value);
-    const params = new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: 'refresh_token',
-      scope: scopeWith(MS_SCOPE, 'microsoft', extras),
-    });
+    const ask = async (withExtras: typeof extras) => {
+      const res = await fetch(MS_TOKEN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: refreshToken,
+          grant_type: 'refresh_token',
+          scope: scopeWith(MS_SCOPE, 'microsoft', withExtras),
+        }).toString(),
+      });
+      return { res, data: (await res.json().catch(() => null)) ?? {} };
+    };
 
-    const res = await fetch(MS_TOKEN, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-    });
-
-    const data = (await res.json().catch(() => null)) ?? {};
+    let { res, data } = await ask(extras);
+    // Microsoft also answers invalid_grant when only the extra permission is the
+    // problem: for a moment after it's approved, or once an admin takes it away.
+    // That isn't the sign-in ending, so try again, then without the extra.
+    let withoutExtras = false;
+    if (!res.ok && data.error === 'invalid_grant' && extras.length) {
+      logTokenFailure('microsoft', 'refresh', res.status, data);
+      await new Promise(r => setTimeout(r, EXTRA_RETRY_MS));
+      ({ res, data } = await ask(extras));
+      if (!res.ok && data.error === 'invalid_grant') {
+        ({ res, data } = await ask([]));
+        withoutExtras = res.ok;
+      }
+    }
     if (!res.ok) {
       // Only a revoked or expired refresh token (invalid_grant) signs the user out.
       // Outages and other errors keep the cookie so a later retry can work.
@@ -61,7 +79,7 @@ export async function POST() {
 
     // Microsoft DOES rotate refresh tokens — persist the new one in the cookie.
     const { refresh_token: rotated } = data;
-    const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in, ...grantedExtras('microsoft', data.scope) });
+    const response = NextResponse.json({ access_token: data.access_token, expires_in: withoutExtras ? Math.min(Number(data.expires_in) || 3600, RECHECK_EXTRAS_S) : data.expires_in, ...grantedExtras('microsoft', data.scope) });
     // A new token, or one saved before encryption, is written back encrypted.
     if (rotated || opened.legacy) {
       response.cookies.set(RT_COOKIES.microsoft, sealToken('microsoft', rotated || refreshToken), refreshCookieOptions(RT_MAX_AGE));

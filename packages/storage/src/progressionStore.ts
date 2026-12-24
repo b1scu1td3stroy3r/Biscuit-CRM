@@ -99,9 +99,13 @@ export async function postAnnouncement(author: EmployeeProfile, a: { title: stri
   return item;
 }
 
-/** A win for the ticker (deal won). */
-export async function postWin(title: string, content: string, actor: string, department: string, subjectId?: number) {
-  return db.newsFeed.add({ title, content, category: 'Win', department: department as NewsItem['department'], actor, subjectId, createdAt: now(), reactions: {} });
+/**
+ * A win for the ticker, once per deal (`ref` names it). Moving a deal back and
+ * winning it again isn't a second win, just as it doesn't earn XP twice.
+ */
+export async function postWin(title: string, content: string, actor: string, department: string, subjectId?: number, ref?: string) {
+  if (ref && ((await db.xpEvents.where('key').equals(`deal_won:${ref}`).count()) || (await db.newsFeed.filter((n) => n.category === 'Win' && n.ref === ref).count()))) return undefined;
+  return db.newsFeed.add({ title, content, category: 'Win', department: department as NewsItem['department'], actor, subjectId, ref, createdAt: now(), reactions: {} });
 }
 
 export async function react(itemId: number, emoji: string) {

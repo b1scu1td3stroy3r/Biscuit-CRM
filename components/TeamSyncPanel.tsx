@@ -19,6 +19,7 @@ import {
   ENTITY_LABELS,
   SYNCED_TABLES,
 } from '../packages/storage/src/sync/teamSync';
+import { loadIdentity } from '../packages/storage/src/identity';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
 import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/invoiceMerge';
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
@@ -133,7 +134,7 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
 export default function TeamSyncPanel() {
   const [settings, setSettings] = useState<TeamSyncSettings | null>(() => loadTeamSyncSettings());
   const [status, setStatus] = useState<TeamSyncStatus>(teamSyncStatus());
-  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(settings?.provider || 'google');
+  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(() => settings?.provider || (loadIdentity()?.provider === 'microsoft' ? 'microsoft' : 'google'));
   const [siteUrl, setSiteUrl] = useState('');
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);

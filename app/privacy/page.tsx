@@ -16,7 +16,7 @@ export default function Privacy() {
       <h2>Who is responsible for what</h2>
       <ul>
         <li><strong>Your business</strong> decides what records to keep in Biscuit (customers, staff, invoices and so on) and is the controller of that data under UK GDPR.</li>
-        <li><strong>The Biscuit CRM project</strong> runs the hosted copy at biscuit-crm-six.vercel.app and is responsible for the small amount of data its servers handle, set out below. Contact: <a href={`${REPO}/security/advisories/new`}>report privately on GitHub</a> or open an issue at <a href={`${REPO}/issues`}>{REPO.replace('https://', '')}/issues</a>.</li>
+        <li><strong>The Biscuit CRM project</strong> runs the hosted copy at biscuitcrm.app and is responsible for the small amount of data its servers handle, set out below. Contact: <a href={`${REPO}/security/advisories/new`}>report privately on GitHub</a> or open an issue at <a href={`${REPO}/issues`}>{REPO.replace('https://', '')}/issues</a>.</li>
         <li>If you run your own copy of Biscuit, you are responsible for that copy instead.</li>
       </ul>
 

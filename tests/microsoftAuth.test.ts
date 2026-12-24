@@ -141,6 +141,40 @@ describe('/api/auth/microsoft/refresh', () => {
     expect(outage.cookies.get('biscuit_rt_ms')).toBeUndefined();
   });
 
+  it('keeps the sign-in when only the team sync permission is refused', async () => {
+    vi.doMock('next/headers', () => ({ cookies: async () => ({ get: (n: string) => (n === 'biscuit_rt_ms' ? { value: 'old-rt' } : n === 'biscuit_team_ms' ? { value: '1' } : undefined) }) }));
+    vi.resetModules();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => {
+      const scope = new URLSearchParams(init.body).get('scope') || '';
+      asked.push(scope);
+      return scope.includes('Sites.Selected')
+        ? new Response(JSON.stringify({ error: 'invalid_grant', error_codes: [65001] }), { status: 400 })
+        : new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, scope: 'User.Read' }));
+    }));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = (await (await import('../app/api/auth/microsoft/refresh/route')).POST()) as any;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 300, mail: false, team: false });
+    expect(res.cookies.get('biscuit_rt_ms').value).not.toBe('');
+    expect(asked.map((s) => s.includes('Sites.Selected'))).toEqual([true, true, false]);
+    expect(quiet.mock.calls[0][0]).toContain('AADSTS65001');
+    quiet.mockRestore();
+  });
+
+  it('gets the permission on the second try when Microsoft has only just approved it', async () => {
+    vi.doMock('next/headers', () => ({ cookies: async () => ({ get: (n: string) => (n === 'biscuit_rt_ms' ? { value: 'old-rt' } : n === 'biscuit_team_ms' ? { value: '1' } : undefined) }) }));
+    vi.resetModules();
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => (++n === 1
+      ? new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
+      : new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, scope: 'User.Read Sites.Selected' })))));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = (await (await import('../app/api/auth/microsoft/refresh/route')).POST()) as any;
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, team: true });
+    quiet.mockRestore();
+  });
+
 });
 
 describe('browser session', () => {

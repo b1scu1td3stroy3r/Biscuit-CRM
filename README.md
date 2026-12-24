@@ -1,9 +1,9 @@
 # 🍪 Biscuit CRM
 **A free, open-source business operating system that runs on the storage you already pay for.**
 
-👉 **[View the live app](https://biscuit-crm-six.vercel.app)**
+👉 **[View the live app](https://biscuitcrm.app)**
 
-[![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuit-crm-six.vercel.app)
+[![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuitcrm.app)
 
 > **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed a full two-person test on real Google accounts but none on SharePoint yet, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
@@ -105,7 +105,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
 - Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, which Biscuit can't override.
 - Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
-- Read the [privacy notice](https://biscuit-crm-six.vercel.app/privacy) and [terms](https://biscuit-crm-six.vercel.app/terms).
+- Read the [privacy notice](https://biscuitcrm.app/privacy) and [terms](https://biscuitcrm.app/terms).
 
 ### Known limits
 

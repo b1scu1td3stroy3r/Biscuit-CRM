@@ -505,6 +505,8 @@ export interface NewsItem {
   teamOf?: number;
   /** Announcements stay at the front until this date. */
   pinnedUntil?: string;
+  /** What it is about (the deal, for a win), so it's only announced once. */
+  ref?: string;
   /** Who it is about (level-ups, wins), for linking to their profile. */
   subjectId?: number;
 }

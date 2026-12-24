@@ -10,7 +10,7 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 
 ## Scope
 
-In scope: this repository and the demo at https://biscuit-crm-six.vercel.app.
+In scope: this repository and the demo at https://biscuitcrm.app.
 
 Out of scope: Google, Microsoft, Stripe and other providers' own services; denial of service; social engineering; and findings that need a compromised device or browser.
 

@@ -26,6 +26,8 @@ import {
   Mail,
   Send
 } from 'lucide-react';
+import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { missingForPurchaseOrder, purchaseOrderEmail } from '../packages/storage/src/purchaseOrderEmail';
 import { useRecords } from '../packages/storage/src/useRecords';
 import { canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
 import { approvalNeeded } from '../packages/storage/src/businessStructure';
@@ -137,6 +139,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   } | null>(null);
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
+  const [emailMissing, setEmailMissing] = useState<string[]>([]);
 
   // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
   // shared live with every other screen.
@@ -318,7 +321,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       unitPrice: Number(newQuote.unitPrice) || 0,
       totalAmount: total,
       leadTimeDays: Number(newQuote.leadTimeDays) || 3,
-      validUntil: newQuote.validUntil || '2026-12-31',
+      validUntil: newQuote.validUntil || new Date(Date.now() + 30 * 86400000).toISOString().substring(0, 10),
       status: 'Received',
       createdAt: new Date().toISOString().substring(0, 10)
     };
@@ -349,66 +352,20 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     setPos([newPOEntry, ...pos]);
     setQuotes(quotes.map(q => q.id === quote.id ? { ...q, status: 'Accepted' } : q));
 
+    // An order waiting for approval can't go to the supplier yet.
+    if (!gate.ok) return;
+
     const vendorObj = vendors.find(v => v.name.toLowerCase() === quote.vendorName.toLowerCase());
-    const recipientEmail = vendorObj?.email || 'orders@supplier.co.uk';
-
-    const vat = quote.totalAmount * 0.2;
-    const gross = quote.totalAmount + vat;
-
-    const defaultSubject = `Official Purchase Order: ${poNum} - Biscuit Logistics [Ref: ${quote.quoteRef}]`;
-    const defaultBody = `Dear ${vendorObj?.contact || quote.vendorName} Sales Team,
-
-Please accept this official Purchase Order based on your accepted quotation tender ${quote.quoteRef}.
-
---------------------------------------------------
-PURCHASE ORDER DETAILS
---------------------------------------------------
-PO Number:        ${poNum}
-Quote Reference:  ${quote.quoteRef}
-Supplier:         ${quote.vendorName}
-Date of Order:    ${new Date().toISOString().substring(0, 10)}
-Authorised By:    ${currentEmployee?.name || 'Authorized Procurement Officer'} (Managing Director / Procurement)
-
-ORDERED SPECIFICATIONS:
-- Item / Description: ${quote.item}
-- Quantity:            ${quote.quantity} units
-- Quoted Unit Price:   £${quote.unitPrice.toFixed(2)}
-- Net Subtotal:        £${quote.totalAmount.toFixed(2)}
-- 20% UK VAT:          £${vat.toFixed(2)}
-- Total Gross Due:     £${gross.toFixed(2)}
-- Agreed Lead Time:    ${quote.leadTimeDays} business days
-
-DELIVERY LOCATION & BOOKING:
-Biscuit Central Depot
-Goods Inwards Bay 3
-Leeds, West Yorkshire
-
---------------------------------------------------
-INVOICE SUBMISSION INSTRUCTIONS (MANDATORY FORMAT)
---------------------------------------------------
-To ensure prompt processing and automated 3-way matching, please submit your tax invoice adhering to the following criteria:
-
-1. Submission Email: Send PDF invoices to: invoices@biscuitcrm.co.uk
-2. Subject Line: Must state: [INVOICE] - [Supplier Name] - PO Reference: ${poNum}
-3. Mandatory Invoice Elements:
-   • Official Purchase Order Number clearly printed: ${poNum}
-   • Supplier Legal Name, Registered Address & UK VAT Number
-   • Itemized Description matching PO lines: "${quote.item}"
-   • Net Subtotal, 20% VAT Breakdown & Total Gross matching agreed quote £${gross.toFixed(2)}
-   • Bank Remittance Details: Bank Name, Sort Code, Account Number (or IBAN/BIC)
-   • Settlement Terms: As agreed (${vendorObj?.paymentTerms || 'Net 30'})
-
-Note: Invoices received without a valid Purchase Order number or with mismatched quantities will be rejected back to accounts payable.
-
-Please confirm receipt of this purchase order and advise estimated delivery dispatch date.
-
-Kind regards,
-${currentEmployee?.name || 'Authorized Procurement Officer'}
-Procurement & Supply Chain Operations
-Biscuit CRM`;
-
-    setEmailSubject(defaultSubject);
-    setEmailBody(defaultBody);
+    const recipientEmail = vendorObj?.email || '';
+    const { company } = await loadInvoiceSettings();
+    const mail = purchaseOrderEmail({
+      poNumber: poNum, quoteRef: quote.quoteRef, vendorName: quote.vendorName, vendorContact: vendorObj?.contact, paymentTerms: vendorObj?.paymentTerms,
+      item: quote.item, quantity: quote.quantity, unitPrice: quote.unitPrice, net: Number(quote.totalAmount) || 0, leadTimeDays: quote.leadTimeDays,
+      date: new Date().toLocaleDateString('en-GB'), sentBy: currentEmployee?.name,
+    }, company);
+    setEmailMissing(missingForPurchaseOrder(company, recipientEmail));
+    setEmailSubject(mail.subject);
+    setEmailBody(mail.text);
     setEmailModalPO({
       po: newPOEntry,
       vendorEmail: recipientEmail,
@@ -420,6 +377,7 @@ Biscuit CRM`;
   const handleTransmitAndArchivePO = async () => {
     if (!emailModalPO) return;
     const { po } = emailModalPO;
+    if (pos.find(p => p.id === po.id)?.status === 'Draft') return alert(`${po.poNumber} is still waiting for approval.`);
 
     // 1. Update PO status to Sent
     setPos(pos.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
@@ -463,7 +421,7 @@ Biscuit CRM`;
 
     setEmailModalPO(null);
     setActiveTab('audit');
-    alert(`✅ Purchase Order ${po.poNumber} transmitted and queued as a pending action for the Finance team.`);
+    alert(`✅ Purchase Order ${po.poNumber} marked as sent, and queued for the Finance team.`);
   };
 
   const handleRegisterVendor = (e: React.FormEvent) => {
@@ -1357,7 +1315,7 @@ Biscuit CRM`;
                   <Mail className="w-5 h-5 text-indigo-400"/> Dispatch Purchase Order to Supplier
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Confirm email transmission for <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> & archive to audit trail.
+                  Open <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> in your email app to send it, then mark it as sent.
                 </p>
               </div>
               <button onClick={() => setEmailModalPO(null)} className="text-slate-400 hover:text-white p-1">
@@ -1365,6 +1323,11 @@ Biscuit CRM`;
               </button>
             </div>
 
+            {emailMissing.length > 0 && (
+              <p role="note" className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
+                Left out because Biscuit doesn&apos;t have it: {emailMissing.join(', ')}. Add it below, or save it in Finance → Invoices → Settings and the supplier&apos;s record.
+              </p>
+            )}
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1372,7 +1335,7 @@ Biscuit CRM`;
                   <input
                     type="text"
                     disabled
-                    value={`${emailModalPO.po.vendorName} (${emailModalPO.vendorEmail})`}
+                    value={`${emailModalPO.po.vendorName} (${emailModalPO.vendorEmail || 'no email address saved'})`}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-400 cursor-not-allowed"
                   />
                 </div>
@@ -1409,7 +1372,7 @@ Biscuit CRM`;
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400"/> Archiving to Spend Audit Trail upon transmission
+                  <ShieldCheck className="w-4 h-4 text-emerald-400"/> Biscuit doesn&apos;t send this for you. Marking it as sent adds it to the spend audit trail.
                 </span>
                 <span className="font-mono text-purple-300 font-bold">
                   Ref: {emailModalPO.quoteRef || 'Direct Tender'}
@@ -1422,7 +1385,7 @@ Biscuit CRM`;
                 href={`mailto:${encodeURIComponent(String(emailModalPO.vendorEmail || "").trim())}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`}
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition"
               >
-                <Send className="w-3.5 h-3.5 text-sky-400"/> Open in Email App (mailto)
+                <Send className="w-3.5 h-3.5 text-sky-400"/> Open in email app
               </a>
 
               <div className="flex items-center gap-2">
@@ -1438,7 +1401,7 @@ Biscuit CRM`;
                   onClick={handleTransmitAndArchivePO}
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
                 >
-                  <CheckCircle2 className="w-4 h-4"/> Transmit & Archive for Audit
+                  <CheckCircle2 className="w-4 h-4"/> Mark as sent
                 </button>
               </div>
             </div>
