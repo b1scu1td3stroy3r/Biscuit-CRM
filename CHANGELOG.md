@@ -3,6 +3,7 @@
 ## Unreleased
 
 **New**
+- Team sync shares staff, call logs, quotes, approvals, training, 1:1s, goals, whiteboards, XP awards and tasks. Links to customers and people are shared by a permanent ID and turned back into each device's own number, so a manager on another laptop sees the quote waiting for them. The same person added on two devices is matched by email and kept once.
 - Help and support in IT Helpdesk and Management (MD): report a problem or suggest an improvement on GitHub with safe details filled in, or report a security problem privately. Issue templates for problems and ideas.
 - Each business can use its own HMRC application (an in-house application from the HMRC Developer Hub) to file real VAT returns; Biscuit's own stays on the sandbox. Credentials are checked with HMRC and kept encrypted in an HttpOnly cookie.
 - Levels: staff 10, team leaders and assistant managers 5, managers 5, directors 5 (new Assistant Manager position). XP only from real work, training and manager awards; each item pays once (#71).

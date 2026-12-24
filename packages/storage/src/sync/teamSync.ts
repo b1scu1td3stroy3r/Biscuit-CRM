@@ -5,10 +5,11 @@
 // until it has been tested on real two-person Google Workspace and Microsoft
 // 365 accounts (docs/sync-and-access.md).
 //
-// Shared tables are listed in SYNCED_TABLES. Tables whose records point at
-// other records by a local auto-number (journal entries and bank lines,
-// employees and their managers, call logs) wait for the ID migration
-// (docs/migration.md), because those numbers differ on every device.
+// Shared tables are listed in SYNCED_TABLES. A record that points at another
+// by its local auto-number (a quote's customer, an employee's manager) shares
+// that link as the target's sync ID instead; each device turns it back into its
+// own number (TableSpec.refs). Journal entries and bank lines still wait: the
+// ledger needs its own rules for two people posting at once.
 
 import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
@@ -25,12 +26,14 @@ import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
-import { Applied, applyRemoteChanges, conflictsFor, LocalTable, recordLocalChanges, TableSpec } from './tableBridge';
+import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, TableSpec } from './tableBridge';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
   CONTACT_SPEC,
+  // Staff come straight after contacts: almost everything below points at them.
+  { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
   { entityType: 'project', table: 'projects', key: 'auto' },
   { entityType: 'template', table: 'templates', key: 'auto' },
   { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
@@ -46,12 +49,43 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
   { entityType: 'suppression', table: 'marketingSuppressions', key: 'text' },
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
+  // People and management (#71): shared once records could point at staff by a shared ID.
+  { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
+  { entityType: 'approval', table: 'approvals', key: 'text', refs: { requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } },
+  { entityType: 'trainingModule', table: 'trainingModules', key: 'text' },
+  { entityType: 'trainingAssignment', table: 'trainingAssignments', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } },
+  { entityType: 'goal', table: 'goals', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
+  { entityType: 'xpEvent', table: 'xpEvents', key: 'auto', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'task', table: 'tasks', key: 'text' },
 ];
+
+/** Tables other records point at by auto-number, so their rows need a sync ID before anything is shared. */
+const REF_TARGETS = SYNCED_TABLES.filter((t) => t.key === 'auto');
+
+/** Gives every row of every referenced table a sync ID, so references can be shared in one pass. */
+export async function ensureSyncIds(): Promise<void> {
+  for (const spec of REF_TARGETS) {
+    const t = db.table(spec.table);
+    for (const row of await t.toArray()) if (row.id != null && !row.syncId) await t.update(row.id, { syncId: newRecordId() });
+  }
+}
+
+/** This device's sync IDs and numbers for every referenced table. */
+export async function loadRefIndex(): Promise<RefIndex> {
+  const rows: Record<string, any[]> = {};
+  for (const spec of REF_TARGETS) rows[spec.entityType] = await db.table(spec.table).toArray();
+  return buildRefIndex(rows);
+}
 
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', stockMovement: 'Stock movement',
+  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
+  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task',
 };
 
 export interface TeamSyncResult {
@@ -144,7 +178,14 @@ function dexieTable(name: string): LocalTable {
   const t = db.table(name);
   return {
     all: () => t.toArray(),
-    add: (row) => t.add(row),
+    add: async (row) => {
+      if (name === 'xpEvents' && row.key) {
+        // The same award (same key) was already made on this device: it's one award, not two.
+        const same = await t.where('key').equals(row.key).first();
+        if (same) return;
+      }
+      return t.add(row);
+    },
     update: async (key, changes) => {
       await t.update(key as any, changes);
     },
@@ -232,19 +273,24 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const engine = new SyncEngine(storeFor(s), saved.engine);
       let recorded = 0;
       await prepareStock();
+      await ensureSyncIds();
+      let ix = await loadRefIndex();
       for (const spec of SYNCED_TABLES) {
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
-        recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+        recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
       const report = await engine.sync(s.spaceId);
       await combinePayments(engine, s.spaceId, report);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
-        const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta);
+        const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
         applied.added += a.added;
         applied.updated += a.updated;
         applied.removed += a.removed;
+        // New staff or customers from this table can be pointed at by the tables after it.
+        if (spec.key === 'auto' && a.added) ix = await loadRefIndex();
       }
+      for (const spec of SYNCED_TABLES) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
       const recounted = await recountStock();
       const conflicts = conflictsFor(engine, s.spaceId);

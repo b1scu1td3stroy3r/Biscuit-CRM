@@ -30,7 +30,36 @@ export interface TableSpec {
   key: 'auto' | 'text';
   /** Extra fields that belong to this device only. */
   localOnly?: string[];
+  /**
+   * Fields that point at records in a table keyed by an auto-number. Those
+   * numbers differ on every device, so they're shared as the target's sync ID
+   * and turned back into this device's own number when they arrive.
+   * `prefix` is for text that embeds the number, such as a board scope "team:3".
+   */
+  refs?: Record<string, RefField>;
+  /**
+   * A field that identifies the same real thing on two devices (a staff
+   * member's email). If a teammate's record matches one already here, it's
+   * treated as the same record instead of a second copy.
+   */
+  matchBy?: string;
 }
+
+export interface RefField {
+  entityType: string;
+  many?: boolean;
+  prefix?: string;
+}
+
+/** Looks up sync IDs and local numbers for records of another table. */
+export interface RefIndex {
+  toSync(entityType: string, localId: unknown): string | undefined;
+  toLocal(entityType: string, syncId: string): unknown;
+}
+
+/** In shared data a reference is `{ $ref: syncId }` (plus `prefix` for text like "team:"). */
+interface SharedRef { $ref: string; prefix?: string }
+const isShared = (v: unknown): v is SharedRef => !!v && typeof v === 'object' && typeof (v as any).$ref === 'string';
 
 export type Row = Record<string, any>;
 
@@ -46,13 +75,75 @@ export interface BridgeMeta {
   known: Record<string, true>;
 }
 
-const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt'];
+const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt', 'syncRefs', 'syncAliases'];
 
 export function syncableData(spec: TableSpec, row: Row): Row {
   const skip = new Set([...ALWAYS_LOCAL, ...(spec.localOnly || []), ...(spec.key === 'auto' ? ['id'] : [])]);
   const out: Row = {};
   for (const [k, v] of Object.entries(row)) if (!skip.has(k) && v !== undefined) out[k] = v;
   return out;
+}
+
+/**
+ * What this row looks like to teammates: its shared fields, with references
+ * turned into sync IDs. A reference whose target hasn't arrived on this device
+ * yet is kept in `syncRefs`, so it's passed on unchanged instead of lost.
+ */
+export function outgoingData(spec: TableSpec, row: Row, ix?: RefIndex): Row {
+  const data = syncableData(spec, row);
+  if (!spec.refs || !ix) return data;
+  const pending = (row.syncRefs || {}) as Record<string, unknown>;
+  for (const [field, ref] of Object.entries(spec.refs)) {
+    const v = data[field];
+    const one = (x: unknown, i?: number): unknown => {
+      if (x == null || x === '') return x;
+      if (ref.prefix) {
+        if (typeof x !== 'string' || !x.startsWith(ref.prefix)) return x; // e.g. "company" or "department:Sales"
+        const raw = x.slice(ref.prefix.length);
+        const id = ix.toSync(ref.entityType, /^\d+$/.test(raw) ? Number(raw) : raw);
+        return id ? { $ref: id, prefix: ref.prefix } : x;
+      }
+      const id = ix.toSync(ref.entityType, x);
+      if (id) return { $ref: id };
+      const held = i == null ? pending[field] : (pending[field] as unknown[] | undefined)?.[i];
+      return isShared(held) ? held : null;
+    };
+    if (v == null) {
+      if (pending[field] != null) data[field] = pending[field];
+      continue;
+    }
+    data[field] = ref.many && Array.isArray(v) ? v.map((x, i) => one(x, i)) : one(v);
+  }
+  return data;
+}
+
+/** The other way: shared data turned into this device's row, plus any references still waiting for their target. */
+export function incomingData(spec: TableSpec, data: Row, ix?: RefIndex): { row: Row; pending: Record<string, unknown> | undefined } {
+  if (!spec.refs || !ix) return { row: { ...data }, pending: undefined };
+  const row: Row = { ...data };
+  const pending: Record<string, unknown> = {};
+  for (const [field, ref] of Object.entries(spec.refs)) {
+    const v = data[field];
+    if (v == null) continue;
+    const one = (x: unknown): { local: unknown; waiting?: SharedRef } => {
+      if (!isShared(x)) return { local: x };
+      const local = ix.toLocal(ref.entityType, x.$ref);
+      if (local == null) return { local: ref.prefix ? undefined : null, waiting: x };
+      return { local: ref.prefix ? `${ref.prefix}${local}` : local };
+    };
+    if (ref.many && Array.isArray(v)) {
+      const parts = v.map(one);
+      row[field] = parts.filter((p) => p.local != null).map((p) => p.local);
+      if (parts.some((p) => p.waiting)) pending[field] = v;
+    } else {
+      const p = one(v);
+      if (p.waiting) {
+        pending[field] = p.waiting;
+        if (ref.prefix) delete row[field]; else row[field] = null;
+      } else row[field] = p.local;
+    }
+  }
+  return { row, pending: Object.keys(pending).length ? pending : undefined };
 }
 
 function stable(value: unknown): string {
@@ -81,12 +172,14 @@ export function fingerprint(data: Row): string {
 const keyOf = (row: Row) => row.id;
 
 /** Steps 1 and 2: record this table's local edits in the engine. Returns how many. */
-export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta): Promise<number> {
+export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
   let recorded = 0;
   const rows = await local.all();
   const present = new Set<string>();
   for (const row of rows) {
     if (keyOf(row) == null) continue;
+    // A teammate's record for the same person lives on in their copy: never treat it as deleted here.
+    if (Array.isArray(row.syncAliases) && !row.isDeleted) for (const alias of row.syncAliases) present.add(alias);
     let syncId = row.syncId as string | undefined;
     if (!syncId) {
       syncId = newRecordId();
@@ -102,7 +195,7 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
       continue;
     }
     present.add(syncId);
-    const data = syncableData(spec, row);
+    const data = outgoingData(spec, row, ix);
     const hash = fingerprint(data);
     if (hash !== row.syncHash) {
       // An edit made while a sync was running was made without seeing what that sync
@@ -134,17 +227,20 @@ export interface Applied {
 }
 
 /** Step 4: apply teammates' changes to this table. */
-export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta): Promise<Applied> {
+export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<Applied> {
   const rows = await local.all();
   const bySyncId = new Map(rows.filter((r) => r.syncId).map((r) => [r.syncId as string, r]));
   const usedKeys = new Set(rows.map(keyOf));
+  const matchOf = (row: Row) => (spec.matchBy && typeof row[spec.matchBy] === 'string' ? row[spec.matchBy].trim().toLowerCase() : '') || null;
+  const byMatch = new Map<string, Row>();
+  if (spec.matchBy) for (const row of rows) { const m = matchOf(row); if (m && !row.isDeleted && !byMatch.has(m)) byMatch.set(m, row); }
   const applied: Applied = { added: 0, updated: 0, removed: 0 };
   for (const r of engine.list(spec.entityType, { includeDeleted: true })) {
     if (r.spaceId !== spaceId) continue;
     const mine = bySyncId.get(r.id);
     if (r.deleted) {
       if (mine && keyOf(mine) != null) {
-        if (mine.syncHash && fingerprint(syncableData(spec, mine)) !== mine.syncHash) continue; // unrecorded local edit: next run
+        if (mine.syncHash && fingerprint(outgoingData(spec, mine, ix)) !== mine.syncHash) continue; // unrecorded local edit: next run
         await local.remove(keyOf(mine));
         applied.removed++;
       }
@@ -154,8 +250,24 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     // Never take a teammate's device-only fields, such as their local customer numbers.
     const data = syncableData(spec, r.data);
     const hash = fingerprint(data);
+    const { row: localData, pending } = incomingData(spec, data, ix);
+    // The same person added on two devices: keep one row here, and let the other record feed into it.
+    const twin = !mine && spec.matchBy ? byMatch.get(matchOf(data) || '') : undefined;
+    if (twin && twin.syncId !== r.id && keyOf(twin) != null) {
+      const aliases: string[] = Array.isArray(twin.syncAliases) ? twin.syncAliases : [];
+      const changes: Row = aliases.includes(r.id) ? {} : { syncAliases: [...aliases, r.id] };
+      const unrecorded = twin.syncHash && fingerprint(outgoingData(spec, twin, ix)) !== twin.syncHash;
+      // Take the teammate's newer details (their own profile, say) unless there's an unshared edit here.
+      if (!unrecorded && fingerprint(outgoingData(spec, { ...twin, ...localData }, ix)) !== fingerprint(outgoingData(spec, twin, ix)) && (data.updatedAt || '') >= (twin.updatedAt || '')) {
+        const { id: _drop, ...rest } = localData;
+        Object.assign(changes, rest);
+      }
+      if (Object.keys(changes).length) { await local.update(keyOf(twin), changes); applied.updated++; }
+      meta.known[r.id] = true;
+      continue;
+    }
     if (!mine) {
-      const incoming: Row = { ...data, syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true };
+      const incoming: Row = { ...localData, syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true, ...(pending ? { syncRefs: pending } : {}) };
       if (spec.key === 'text') {
         // A different local record already uses this ID: give the incoming one its own.
         if (incoming.id == null || usedKeys.has(incoming.id)) incoming.id = newRecordId();
@@ -172,10 +284,10 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       if (mine.syncVersion !== r.version) await local.update(keyOf(mine), { syncVersion: r.version });
       continue;
     }
-    if (fingerprint(syncableData(spec, mine)) !== mine.syncHash) continue; // unrecorded local edit: next run
-    const changes: Row = { ...data, syncHash: hash, syncVersion: r.version, synced: true };
+    if (fingerprint(outgoingData(spec, mine, ix)) !== mine.syncHash) continue; // unrecorded local edit: next run
+    const changes: Row = { ...localData, syncHash: hash, syncVersion: r.version, synced: true, syncRefs: pending };
     if (spec.key === 'text') delete changes.id; // the local key stays as it is
-    for (const k of Object.keys(syncableData(spec, mine))) if (!(k in data) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
+    for (const k of Object.keys(syncableData(spec, mine))) if (!(k in localData) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
     await local.update(keyOf(mine), changes);
     applied.updated++;
   }
@@ -184,4 +296,50 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
 
 export function conflictsFor(engine: SyncEngine, spaceId: string, entityTypes?: string[]): SyncedRecord[] {
   return engine.conflicts().filter((c) => c.spaceId === spaceId && (!entityTypes || entityTypes.includes(c.entityType)));
+}
+
+/**
+ * Fills in references whose target arrived later in the same run (a manager
+ * listed after their report, say). The shared form doesn't change, so nothing
+ * is sent back.
+ */
+export async function resolvePendingRefs(local: LocalTable, spec: TableSpec, ix: RefIndex): Promise<number> {
+  if (!spec.refs) return 0;
+  let fixed = 0;
+  for (const row of await local.all()) {
+    if (!row.syncRefs || keyOf(row) == null) continue;
+    const shared: Row = {};
+    for (const f of Object.keys(row.syncRefs)) shared[f] = row.syncRefs[f];
+    const { row: back, pending } = incomingData({ ...spec, refs: Object.fromEntries(Object.entries(spec.refs).filter(([f]) => f in shared)) }, shared, ix);
+    const changes: Row = {};
+    for (const f of Object.keys(shared)) if (!pending || !(f in pending)) changes[f] = back[f];
+    if (!Object.keys(changes).length) continue;
+    changes.syncRefs = pending;
+    await local.update(keyOf(row), changes);
+    fixed++;
+  }
+  return fixed;
+}
+
+/** A RefIndex built from rows already in memory: entityType → rows with `id` and `syncId`. */
+export function buildRefIndex(rowsByType: Record<string, Row[]>): RefIndex {
+  const toSync = new Map<string, Map<string, string>>();
+  const toLocal = new Map<string, Map<string, unknown>>();
+  for (const [type, rows] of Object.entries(rowsByType)) {
+    const a = new Map<string, string>();
+    const b = new Map<string, unknown>();
+    for (const r of rows) {
+      if (!r.syncId || r.id == null || r.isDeleted) continue;
+      a.set(String(r.id), r.syncId);
+      b.set(r.syncId, r.id);
+      // A teammate's record for the same person points here too.
+      if (Array.isArray(r.syncAliases)) for (const alias of r.syncAliases) if (!b.has(alias)) b.set(alias, r.id);
+    }
+    toSync.set(type, a);
+    toLocal.set(type, b);
+  }
+  return {
+    toSync: (type, id) => (id == null ? undefined : toSync.get(type)?.get(String(id))),
+    toLocal: (type, syncId) => toLocal.get(type)?.get(syncId),
+  };
 }
