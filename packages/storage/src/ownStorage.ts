@@ -13,38 +13,74 @@ import { DirHandle, FolderStore, folderAccessSupported, folderBackupTarget, fold
 import { loadWebDavConfig, WebDavStore, webDavBackupTarget } from './sync/webdavStore';
 import type { SpaceDevice } from './sync/signedFileStore';
 
-const FOLDER_KEY = 'biscuit_storage_folder';
+/** Before 24 Dec 2026 backups and team sync shared one folder setting. */
+const LEGACY_KEY = 'biscuit_storage_folder';
+/**
+ * Backups and team sync keep separate folders. A team folder is open to
+ * colleagues, and a backup holds records that stay on this device (business
+ * set-up, leave, HR), so backups never go into the team folder.
+ */
+export type FolderUse = 'backup' | 'team';
+const KEYS: Record<FolderUse, string> = { backup: 'biscuit_backup_folder', team: 'biscuit_team_folder' };
 export { folderAccessSupported };
 
-/** The folder chosen before, if any. The browser keeps the handle; permission may need asking again. */
-export async function savedFolder(): Promise<DirHandle | null> {
-  try { return ((await db.settings.get(FOLDER_KEY))?.value as DirHandle) || null; } catch { return null; }
+const read = async (key: string): Promise<DirHandle | null> => {
+  try { return ((await db.settings.get(key))?.value as DirHandle) || null; } catch { return null; }
+};
+
+/** The old shared setting goes to team sync if team sync was using a folder, otherwise to backups. */
+async function migrate(): Promise<void> {
+  const legacy = await read(LEGACY_KEY);
+  if (!legacy) return;
+  let teamOnFolder = false;
+  try { teamOnFolder = JSON.parse(globalThis.localStorage?.getItem('biscuit_team_sync') || 'null')?.provider === 'folder'; } catch { /* unreadable settings: treat as not using a folder */ }
+  const use: FolderUse = teamOnFolder ? 'team' : 'backup';
+  if (!(await read(KEYS[use]))) await db.settings.put({ key: KEYS[use], value: legacy, updatedAt: new Date().toISOString() } as any);
+  await db.settings.delete(LEGACY_KEY);
 }
 
-/** Asks the person to choose a folder and remembers it. Must be called from a click. */
-export async function chooseFolder(): Promise<DirHandle> {
-  const before = await savedFolder();
+/** The folder chosen before for this use, if any. The browser keeps the handle; permission may need asking again. */
+export async function savedFolder(use: FolderUse): Promise<DirHandle | null> {
+  await migrate().catch(() => {});
+  return read(KEYS[use]);
+}
+
+/** True when the two handles are the same folder on disk. */
+async function same(a: DirHandle | null, b: DirHandle | null): Promise<boolean> {
+  if (!a || !b) return false;
+  try { return !!(await a.isSameEntry?.(b)); } catch { return false; }
+}
+
+/** Asks the person to choose a folder for this use and remembers it. Must be called from a click. */
+export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
+  const before = await savedFolder(use);
   const dir = await pickFolder();
   if (!(await folderPermission(dir, true))) throw new Error('Biscuit needs permission to read and write that folder.');
-  await db.settings.put({ key: FOLDER_KEY, value: dir, updatedAt: new Date().toISOString() } as any);
-  if (before && !(await before.isSameEntry?.(dir))) forgetLastVerified('folder');
+  const other = await savedFolder(use === 'backup' ? 'team' : 'backup');
+  if (await same(dir, other)) {
+    throw new Error(use === 'backup'
+      ? `"${dir.name}" is your team sync folder, which colleagues can open. Backups include records that stay on this device (business set-up, leave, HR), so choose a different folder for backups.`
+      : `"${dir.name}" is your backup folder. Colleagues would be able to open your backups there, so choose a different folder for team sync.`);
+  }
+  await db.settings.put({ key: KEYS[use], value: dir, updatedAt: new Date().toISOString() } as any);
+  if (use === 'backup' && before && !(await same(before, dir))) forgetLastVerified('folder');
   return dir;
 }
 
-export async function forgetFolder() {
-  await db.settings.delete(FOLDER_KEY);
+export async function forgetFolder(use: FolderUse) {
+  await db.settings.delete(KEYS[use]);
 }
 
-/** The saved folder, ready to use. With ask=false it never shows a prompt (for background work). */
-export async function usableFolder(ask: boolean): Promise<DirHandle | null> {
-  const dir = await savedFolder();
+/** The saved folder for this use, ready to use. With ask=false it never shows a prompt (for background work). */
+export async function usableFolder(use: FolderUse, ask: boolean): Promise<DirHandle | null> {
+  const dir = await savedFolder(use);
   if (!dir) return null;
   return (await folderPermission(dir, ask)) ? dir : null;
 }
 
 async function needFolder(): Promise<DirHandle> {
-  const dir = await usableFolder(false);
-  if (!dir) throw new Error('Choose your Biscuit folder again (Backups or Team sync): the browser needs your permission after a restart.');
+  const dir = await usableFolder('team', false);
+  if (!dir) throw new Error('Choose your team sync folder again (Team sync): the browser needs your permission after a restart.');
   return dir;
 }
 
@@ -75,8 +111,9 @@ export function webDavSyncStore(actor?: string): WebDavStore {
 /** Backup targets that don't need a cloud account, for those that are set up and usable now. */
 export async function ownBackupTargets(ask = false): Promise<BackupTarget[]> {
   const out: BackupTarget[] = [];
-  const dir = await usableFolder(ask);
-  if (dir) out.push(folderBackupTarget(dir, `the folder "${dir.name}"`));
+  const dir = await usableFolder('backup', ask);
+  // Never into the team folder, even if both were set to it some other way.
+  if (dir && !(await same(dir, await savedFolder('team')))) out.push(folderBackupTarget(dir, `the folder "${dir.name}"`));
   const cfg = loadWebDavConfig();
   if (cfg) out.push(webDavBackupTarget(cfg));
   return out;
