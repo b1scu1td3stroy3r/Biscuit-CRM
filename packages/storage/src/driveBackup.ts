@@ -25,7 +25,7 @@ export const BACKUP_FILE_PREFIX = 'biscuit_backup_';
 export const DEFAULT_BACKUPS_KEPT = 5;
 export type BackupProvider = 'google' | 'microsoft' | 'folder' | 'webdav';
 export const LAST_VERIFIED_KEY = 'biscuit_last_verified_backup';
-const lastVerifiedKey = (p: BackupProvider) => (p === 'google' ? LAST_VERIFIED_KEY : `${LAST_VERIFIED_KEY}_microsoft`);
+const lastVerifiedKey = (p: BackupProvider) => (p === 'google' ? LAST_VERIFIED_KEY : `${LAST_VERIFIED_KEY}_${p}`);
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -378,12 +378,31 @@ export async function listDriveBackups(token: string, folderId: string, f: Fetch
 }
 
 export function getLastVerifiedBackup(provider: BackupProvider = 'google'): VerifiedBackup | null {
-  try {
-    const raw = globalThis.localStorage?.getItem(lastVerifiedKey(provider));
-    return raw ? (JSON.parse(raw) as VerifiedBackup) : null;
-  } catch {
-    return null;
+  const read = (key: string): VerifiedBackup | null => {
+    try {
+      const v = JSON.parse(globalThis.localStorage?.getItem(key) || 'null') as VerifiedBackup | null;
+      // OneDrive, folder and own-server backups used to share one record, so check whose it is.
+      return v && (v.provider ?? provider) === provider ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  return read(lastVerifiedKey(provider)) ?? (provider === 'folder' || provider === 'webdav' ? read(lastVerifiedKey('microsoft')) : null);
+}
+
+/** The newest verified backup anywhere: Google Drive, OneDrive, a folder or your own server. */
+export function newestVerifiedBackup(): VerifiedBackup | null {
+  const all = (['google', 'microsoft', 'folder', 'webdav'] as const).map(getLastVerifiedBackup).filter((v): v is VerifiedBackup => !!v);
+  return all.sort((a, b) => b.verifiedAt.localeCompare(a.verifiedAt))[0] ?? null;
+}
+
+/** After choosing a different folder or server: nothing has been backed up there yet. */
+export function forgetLastVerified(provider: BackupProvider) {
+  if (getLastVerifiedBackup(provider)) for (const p of [provider, 'microsoft'] as const) {
+    if (p === provider || !getLastVerifiedBackup('microsoft')) globalThis.localStorage?.removeItem(lastVerifiedKey(p));
   }
+  offers.delete(provider);
+  lastAutoAttempt[provider] = 0;
 }
 
 const DAILY_BACKUPS_KEPT = 14;

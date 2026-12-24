@@ -15,7 +15,7 @@ import XpPanel from './XpPanel';
 import MyGoals from './MyGoals';
 import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
-import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
+import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
 import PeopleOps from './PeopleOps';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
@@ -133,7 +133,7 @@ export default function EmployeeHub({
       } catch {
         setSpeedDemon(false);
       }
-      const latest = [getLastVerifiedBackup('google'), getLastVerifiedBackup('microsoft')].filter(Boolean).map((b) => Date.parse(b!.verifiedAt)).sort((a, b) => b - a)[0];
+      const latest = Date.parse(newestVerifiedBackup()?.verifiedAt ?? '');
       setBackupFresh(!!latest && Date.now() - latest < 24 * 60 * 60 * 1000);
     })();
   }, [currentRepName]);
