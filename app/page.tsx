@@ -730,6 +730,7 @@ function Dashboard() {
     if (!result) return;
     const messages: Record<string, string> = {
       connected: 'Microsoft 365 is connected. OneDrive backups will now run every ten minutes.',
+      org_approved: 'Biscuit is now approved for your whole organisation. Colleagues can sign in without asking an admin.',
       cancelled: 'Microsoft sign-in was cancelled.',
       invalid_state: 'Microsoft sign-in could not be verified. Please try again.',
       not_configured: 'Microsoft sign-in is not set up on this server yet.',

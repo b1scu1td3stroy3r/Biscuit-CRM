@@ -107,6 +107,19 @@ describe('/api/auth/microsoft/callback', () => {
     expect(res.headers.get('location')).toBe(`${APP}/?microsoft=cancelled`);
   });
 
+  it('treats an organisation-wide approval as approved, not as a failed sign-in', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const ok = await callback(callbackRequest('admin_consent=True&tenant=abc&state=adminconsent'));
+    expect(ok.headers.get('location')).toBe(`${APP}/?microsoft=org_approved`);
+    expect(ok.cookies.get('biscuit_rt_ms')).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const declined = await callback(callbackRequest('admin_consent=False&tenant=abc'));
+    expect(declined.headers.get('location')).toBe(`${APP}/?microsoft=error`);
+    const refused = await callback(callbackRequest('admin_consent=True&error=access_denied'));
+    expect(refused.headers.get('location')).toBe(`${APP}/?microsoft=cancelled`);
+  });
+
   it('reports a failed token exchange without setting a cookie', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })));
     const res = await callback(callbackRequest('code=abc&state=expected-state', saved));

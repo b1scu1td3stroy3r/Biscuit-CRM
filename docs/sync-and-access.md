@@ -36,8 +36,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 | What a provider must offer | `packages/storage/src/sync/types.ts` (`ChangeLogStore`) | Built |
 | Simulated shared cloud that enforces sharing | `packages/storage/src/sync/memoryStore.ts` | Built; used by the tests |
 | Google adapter | `packages/storage/src/sync/googleDriveStore.ts` | Built and tested against a simulated Drive API, and on 23 December 2026 between two real personal Google accounts: share, edit, clash and resolve, view only, removal. **Not yet verified on a live Workspace or a shared drive.** A newly shared folder took about two minutes to appear in Drive's search. Uses the full `drive` scope, asked for when team sync is switched on |
-| Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API. **Not yet verified on a live tenant.** Uses `Sites.Selected`, asked for when team sync is switched on |
-| Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, quotes, dispatch orders, credit notes, transactions and shipping costs. Conflict screen; Tools → Team sync | **Built, off by default.** Not yet run on real two-person accounts. Journal entries, bank lines, employees and call logs wait for the ID migration, because they point at other records by local auto-numbers. |
+| Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API, and on 24 December 2026 on a live Microsoft 365 Business Basic tenant: the built-in live check passed all seven steps (author recorded by Microsoft, about 0.3 s a write). **Two-person SharePoint test still to run.** Uses `Sites.Selected`, asked for when team sync is switched on |
+| Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, quotes, dispatch orders, credit notes, transactions and shipping costs. Conflict screen; Tools → Team sync | **Built, off by default.** Run on two real Google accounts on 23 and 24 December 2026 (changes arrive, clashes ask, view only refused, removed person stopped). Journal entries, bank lines, employees and call logs wait for the ID migration, because they point at other records by local auto-numbers. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
 
 ## Other places to sync
@@ -79,7 +79,9 @@ Researched against Google's and Microsoft's current documentation. Items marked 
 
 What the company's admin does, once:
 
-1. **Approve Biscuit** for the organisation: Entra admin center → Enterprise applications → Biscuit CRM → Permissions → Grant admin consent (or open `https://login.microsoftonline.com/<tenant>/adminconsent?client_id=<Biscuit client ID>`).
+1. **Approve Biscuit** for the organisation. In a new tenant Biscuit isn't listed under Enterprise applications until someone has signed in, so the simplest way is to open this, signed in as an admin, and accept:
+   `https://login.microsoftonline.com/<tenant>.onmicrosoft.com/v2.0/adminconsent?client_id=<Biscuit client ID>&scope=https%3A%2F%2Fgraph.microsoft.com%2F.default&redirect_uri=https%3A%2F%2Fbiscuitcrm.app%2Fapi%2Fauth%2Fmicrosoft%2Fcallback`
+   Biscuit then says it's approved for the organisation. (Once it's listed, Entra admin center → Enterprise applications → Biscuit CRM → Permissions → Grant admin consent does the same.)
 2. **Grant Biscuit the site** with write access. Granting needs `Sites.FullControl.All`, so it's done with an admin tool, not by Biscuit. Either PnP PowerShell:
    ```
    Grant-PnPAzureADAppSitePermission -AppId <Biscuit client ID> -DisplayName "Biscuit CRM" -Site https://<company>.sharepoint.com/sites/<site> -Permissions Write
@@ -88,6 +90,7 @@ What the company's admin does, once:
    ```json
    { "roles": ["write"], "grantedToIdentities": [{ "application": { "id": "<Biscuit client ID>", "displayName": "Biscuit CRM" } }] }
    ```
+   Graph Explorer asks the admin to consent to `Sites.FullControl.All` for itself first. Remove that afterwards: Entra admin center → Enterprise applications → Graph Explorer → Permissions (or delete the app from the tenant).
 3. Share the site's libraries or folders with the right people as usual. That sharing is what decides who sees each department's records.
 
 "Write" is enough: the adapter only creates folders and files in the site's document library. Personal Microsoft accounts have no SharePoint, and sole traders don't need team sync.

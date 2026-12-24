@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuitcrm.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed a full two-person test on real Google accounts but none on SharePoint yet, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed a full two-person test on real Google accounts and the live check on real SharePoint (the two-person SharePoint test is still to run), and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -49,14 +49,14 @@ What has actually been proven, and how. Updated for every release.
 - Your own storage: backups and team sync through your own WebDAV server and through a local or network folder (Chrome and Edge), with every change signed by the device that wrote it. Run against real server software (Apache `mod_dav`, the engine Synology uses, and WsgiDAV) and in real Chrome, including restore into a fresh browser and forged files being refused. See [How it's been tested](#how-its-been-tested).
 - Using Biscuit with no Google or Microsoft account.
 - Team sync through Google Drive on two real Google accounts (23 December 2026): the live check (write, refuse to overwrite, read back, about 2.4 seconds a write); all 16 shared record types reaching the second person; 15 edits and 15 deletions following within seconds; a clash on one customer settled; a view-only person refused by Google; a removed person stopped, with a clear message. The edits were written into each browser's database rather than typed into the forms.
+- Team sync through SharePoint on a live Microsoft 365 Business Basic tenant (24 December 2026): the built-in live check passed all seven steps, with the author recorded by Microsoft and about 0.3 seconds a write, after an admin approved Biscuit for the organisation and granted it one site with `Sites.Selected`.
+- The 24 December test list on biscuitcrm.app with real Google and Microsoft accounts and made-up data: signing in on the new address, a part payment in Credit Control, the bank test pack, levels and the ticker, training, quotes and approvals, management tools, the whiteboard, two people working on one stock item and one invoice offline, separate data for each account on a shared computer, and an invoice emailed from Outlook with its PDF. Thirteen faults found were fixed in #79.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
 **Built, not yet proven on real accounts or data:**
 
-- Team sync through SharePoint (needs a Microsoft 365 business account) and Google Workspace business accounts.
-- Separate workspaces for each account on a shared browser, and stock movements and invoice payments made by two people at once (#70, #75): automated tests pass; to be tried on real accounts once live.
+- Team sync between two people through SharePoint (the live check has passed), and Google Workspace business accounts.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
-- Quotes, training, the whiteboard and the management screens on the live site with real accounts (tried in Chrome on a production build).
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).
@@ -82,9 +82,9 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 | Security | Pen test of the live site, then fixes: cross-site requests refused, strict CSP, encrypted tokens | No high-risk findings remaining |
 | Bank statements | A test pack of one statement in 10 UK bank layouts, plus matching invoices, checked against the expected matches | Made-up data; real statements still to try |
 | Your own storage | Apache `mod_dav` and WsgiDAV: password required, no overwrites, live check, backup and restore of 502 records, two devices syncing, forged files set aside. Real Chrome behind an HTTPS same-address proxy, and the folder option in real Chrome, including the device key surviving a restart | Real server software, not yet NAS hardware |
-| Team sync on real accounts | Live check, all 16 record types, edits, deletions, a clash, view-only and removed access between two Google accounts | Passed on Google; SharePoint at the pilot stage |
+| Team sync on real accounts | Live check, all 16 record types, edits, deletions, a clash, view-only and removed access between two Google accounts | Passed on Google; SharePoint live check passed, two-person test to run |
 
-Real-world testing found and fixed real bugs: a second person on the same browser seeing the first person's customers (#75); two people's stock movements or payments on one invoice losing a change (#70); someone removed from a shared folder still seeing "Last synced" (#65); a card payment route that needed no sign-in (#64); team sync failing at its first step in real browsers (#60); an empty browser able to overwrite good backups (#59); sales counted twice (#55); project tasks never being saved, and everyone named "Managing Director" (#71); the same-address storage proxy being refused; print windows blocked by the security policy.
+Real-world testing found and fixed real bugs: a second person on the same browser seeing the first person's customers (#75); two people's stock movements or payments on one invoice losing a change (#70); someone removed from a shared folder still seeing "Last synced" (#65); a card payment route that needed no sign-in (#64); team sync failing at its first step in real browsers (#60); an empty browser able to overwrite good backups (#59); sales counted twice (#55); project tasks never being saved, and everyone named "Managing Director" (#71); the same-address storage proxy being refused; print windows blocked by the security policy; supplier emails carrying made-up company details, orders from supplier quotes skipping approval, imported customers hidden by an unknown pipeline stage, bank money in shown as £0, and the task board never appearing (#79).
 
 To repeat the own-storage test on your own NAS:
 
@@ -127,6 +127,10 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).
+
+### Moving from the old address
+
+Biscuit now lives at **https://biscuitcrm.app**. Your records are kept in the browser for each web address, so anything you entered at the old `biscuit-crm-six.vercel.app` address doesn't appear on the new one by itself. On the old address, open **Backups → Back up now**; then sign in at biscuitcrm.app with the same account and choose **Restore latest**. If backups were already on, the restore is offered as soon as you sign in.
 
 ## Getting help
 
