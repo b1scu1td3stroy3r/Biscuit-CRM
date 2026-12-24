@@ -113,3 +113,48 @@ export async function saveGoal(me: EmployeeProfile, g: Omit<Goal, 'id' | 'setBy'
   await db.goals.put(row);
   return row;
 }
+
+// ---------------------------------------------------------------------------
+// The staff side: people see the goals and 1:1 actions set for them, and can
+// update their own progress and tick off actions that are theirs to do.
+
+export interface MyAction { oneToOneId: string; index: number; date: string; managerName: string; text: string; done: boolean; owner: 'manager' | 'employee' }
+
+/** Goals set for this person (active first, then done, newest first). */
+export async function myGoals(meId: number): Promise<Goal[]> {
+  const rows = await db.goals.where('employeeId').equals(meId).toArray();
+  const rank = (s: Goal['status']) => (s === 'active' ? 0 : s === 'done' ? 1 : 2);
+  return rows.sort((a, b) => rank(a.status) - rank(b.status) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+/** Every action from this person's 1:1s, open ones first. */
+export async function myActions(meId: number): Promise<MyAction[]> {
+  const ones = await db.oneToOnes.where('employeeId').equals(meId).toArray();
+  const out: MyAction[] = [];
+  for (const o of ones) o.actions.forEach((a, index) => out.push({ oneToOneId: o.id, index, date: o.date, managerName: o.managerName, text: a.text, done: a.done, owner: a.owner }));
+  return out.sort((a, b) => Number(a.done) - Number(b.done) || b.date.localeCompare(a.date));
+}
+
+/** The person updates progress on a goal set for them. Only their own goals. */
+export async function updateMyGoal(me: EmployeeProfile, goalId: string, progress: number): Promise<Goal> {
+  const g = await db.goals.get(goalId);
+  if (!g || g.employeeId !== me.id) throw new Error('That goal isn’t yours.');
+  if (g.status === 'dropped') throw new Error('That goal was dropped by your manager.');
+  const p = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+  const row: Goal = { ...g, progress: p, status: p >= 100 ? 'done' : 'active', updatedAt: now() };
+  await db.goals.put(row);
+  return row;
+}
+
+/** The person ticks an action from their 1:1. Only actions that are theirs to do. */
+export async function toggleMyAction(me: EmployeeProfile, oneToOneId: string, index: number): Promise<OneToOne> {
+  const o = await db.oneToOnes.get(oneToOneId);
+  if (!o || o.employeeId !== me.id) throw new Error('That 1:1 isn’t yours.');
+  const a = o.actions[index];
+  if (!a) throw new Error('That action no longer exists.');
+  if (a.owner !== 'employee') throw new Error('That action is your manager’s to do.');
+  const actions = o.actions.map((x, i) => (i === index ? { ...x, done: !x.done } : x));
+  const row: OneToOne = { ...o, actions, updatedAt: now() };
+  await db.oneToOnes.put(row);
+  return row;
+}

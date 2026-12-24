@@ -7,11 +7,12 @@ import {
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
   XCircle, Crown, X, Users,
-  ClipboardCheck,
+  ClipboardCheck, Target,
 } from 'lucide-react';
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
+import MyGoals from './MyGoals';
 import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
@@ -65,7 +66,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [directorySearch, setDirectorySearch] = useState('');
   const [isMhraEnabled, setIsMhraEnabled] = useState(false);
@@ -470,6 +471,14 @@ export default function EmployeeHub({
           }`}
         >
           <ArrowRightLeft className="w-4 h-4" /> Deal Handover Desk
+        </button>
+        <button
+          onClick={() => setActiveTab('goals')}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            activeTab === 'goals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Target className="w-4 h-4" /> My goals
         </button>
         <button
           onClick={() => setActiveTab('training')}
@@ -931,6 +940,8 @@ export default function EmployeeHub({
       )}
 
       {activeTab === 'profile' && profile.id != null && <XpPanel me={profile} />}
+
+      {activeTab === 'goals' && profile.id != null && <MyGoals me={profile} />}
 
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

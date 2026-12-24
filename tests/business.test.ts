@@ -4,7 +4,7 @@ import { approvalNeeded, approversFor, normaliseStructure, preset, validateStruc
 import { allowedActions, isExpired, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from '../packages/storage/src/quoting';
 import { canDecideApproval, decideApproval, pendingFor, requestApproval, saveStructure, STRUCTURE_KEY } from '../packages/storage/src/approvals';
 import { convertToInvoice, markAccepted, markSent, newQuote, revise, submitQuote } from '../packages/storage/src/quoteStore';
-import { attentionList, saveGoal, saveOneToOne, teamOverview } from '../packages/storage/src/management';
+import { attentionList, myActions, myGoals, saveGoal, saveOneToOne, teamOverview, toggleMyAction, updateMyGoal } from '../packages/storage/src/management';
 import { bounds, canUseBoard, deleteItems, inRect, makeItem, moveItems, routeConnectors, sanitiseItems } from '../packages/storage/src/whiteboard';
 import { createBoard, migrateStickyNotes, saveBoard } from '../packages/storage/src/boardStore';
 
@@ -163,6 +163,23 @@ describe('management', () => {
     expect(o.actions).toHaveLength(1);
     const g = await saveGoal(people[2], { employeeId: 4, title: 'Close 5 deals', progress: 120, status: 'active' });
     expect(g).toMatchObject({ progress: 100, status: 'done', setBy: 'Tia' });
+  });
+  it('staff see their own goals and actions, and can update only their own', async () => {
+    const sam = people[3];
+    const other = people.find((p) => p.id !== sam.id && p.id !== people[2].id)!;
+    const o = await saveOneToOne(people[2], { employeeId: 4, date: '2026-12-23', notes: 'Catch-up', actions: [{ text: 'Book training', done: false, owner: 'manager' }, { text: 'Send the Harlow quote', done: false, owner: 'employee' }] });
+    const g = await saveGoal(people[2], { employeeId: 4, title: 'Close 5 deals', progress: 20, status: 'active' });
+    expect((await myGoals(4)).map((x) => x.title)).toEqual(['Close 5 deals']);
+    expect((await myActions(4)).map((a) => a.text).sort()).toEqual(['Book training', 'Send the Harlow quote']);
+    expect(await myGoals(other.id!)).toEqual([]);
+    const ticked = await toggleMyAction(sam, o.id, 1);
+    expect(ticked.actions[1].done).toBe(true);
+    await expect(toggleMyAction(sam, o.id, 0)).rejects.toThrow(/manager/);
+    await expect(toggleMyAction(other, o.id, 1)).rejects.toThrow(/isn’t yours/);
+    expect((await updateMyGoal(sam, g.id, 60)).progress).toBe(60);
+    expect((await updateMyGoal(sam, g.id, 150))).toMatchObject({ progress: 100, status: 'done' });
+    await expect(updateMyGoal(other, g.id, 10)).rejects.toThrow(/isn’t yours/);
+    expect((await myActions(4))[0].done).toBe(false);
   });
 });
 
