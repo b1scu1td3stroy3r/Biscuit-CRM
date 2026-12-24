@@ -241,7 +241,7 @@ export default function TeamSyncPanel() {
     const next: TeamSyncSettings = { enabled: false, provider, siteId: provider === 'microsoft' ? siteId : undefined, spaceId: space.id, spaceName: space.name, actor: actor.trim() || undefined };
     saveTeamSyncSettings(next);
     setSettings(next);
-    setMessage({ kind: 'ok', text: `Records will sync through “${space.name}” once you switch sync on.` });
+    setMessage({ kind: 'ok', text: `Switch sync on to start. Everything in this browser that team sync covers will then be shared with whoever can open “${space.name}”.` });
   };
 
   const toggle = (enabled: boolean) => {
@@ -282,7 +282,7 @@ export default function TeamSyncPanel() {
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
-            Syncing through <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
+            {settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}

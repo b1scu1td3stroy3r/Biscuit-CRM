@@ -175,6 +175,9 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
     const code = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
     await db.journalEntries.bulkAdd(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }) as any);
   }
+  // Orders sent by older versions left an estimated bill behind. The real invoice replaces it, or it would be paid twice.
+  const estimates = (await db.table('financialTransactions').toArray()).filter((t: any) => t.type === 'outgoing' && t.status === 'Pending' && t.reference === po.poNumber && t.counterparty === po.vendorName);
+  await db.table('financialTransactions').bulkDelete(estimates.map((t: any) => t.id));
   await db.table('financialTransactions').put({ id: newRecordId(), type: 'outgoing', category: 'Supplier Payable', reference: ref, counterparty: po.vendorName, grossAmount: gross, vatAmount: vat, netAmount: net, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: now(), recordedAt: now() } as any);
   await db.table('purchaseOrders').put({ ...po, supplierInvoice: { ...inv, approvedAt: now(), approvedBy: by, overrideNote: overrideNote?.trim() || undefined } });
 }

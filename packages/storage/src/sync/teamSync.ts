@@ -26,7 +26,7 @@ import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
-import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, TableSpec } from './tableBridge';
+import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec } from './tableBridge';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -41,8 +41,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
-  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text' },
-  { entityType: 'creditNote', table: 'creditNotes', key: 'text' },
+  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'transaction', table: 'financialTransactions', key: 'text' },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
   { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
@@ -324,6 +324,16 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
       const report = await engine.sync(s.spaceId);
+      if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+        let missing = 0;
+        for (const spec of SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        if (missing) {
+          recorded += missing;
+          const sent = await engine.push();
+          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+          Object.assign(report.errors, sent.errors);
+        }
+      }
       await combinePayments(engine, s.spaceId, report);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {

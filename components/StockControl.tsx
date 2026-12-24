@@ -11,21 +11,12 @@ import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, p
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
+import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock' };
-
-function nextPONumber(existing: { poNumber?: string }[]): string {
-  const year = new Date().getFullYear();
-  let max = 0;
-  for (const p of existing) {
-    const m = new RegExp(`^PO-${year}-(\\d+)$`).exec(p.poNumber || '');
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `PO-${year}-${String(max + 1).padStart(4, '0')}`;
-}
 
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
   const [items, setItems] = useState<InventoryItem[] | null>(null);
