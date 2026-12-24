@@ -130,7 +130,7 @@ All setup values are listed in [`.env.example`](.env.example).
 
 ### Moving from the old address
 
-Biscuit now lives at **https://biscuitcrm.app**. Your records are kept in the browser for each web address, so anything you entered at the old `biscuit-crm-six.vercel.app` address doesn't appear on the new one by itself. On the old address, open **Backups → Back up now**; then sign in at biscuitcrm.app with the same account and choose **Restore latest**. If backups were already on, the restore is offered as soon as you sign in.
+Biscuit now lives at **https://biscuitcrm.app**, and the old `biscuit-crm-six.vercel.app` address redirects there. Records are kept in the browser for each web address, so anything entered at the old address doesn't come across by itself: if it was backed up to Google Drive or OneDrive, sign in at biscuitcrm.app with the same account and choose **Backups → Restore latest** (offered as soon as you sign in). If you had records at the old address with no backup, [open an issue](https://github.com/b1scu1td3stroy3r/Biscuit-CRM/issues) and the redirect can be paused so you can back them up.
 
 ## Getting help
 
