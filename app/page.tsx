@@ -62,6 +62,7 @@ import CommandPalette from '../components/CommandPalette';
 import HealthWizard from '../components/HealthWizard';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
+import { boardStage } from '../packages/storage/src/pipelineStage';
 import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
 import FinanceDesk from '../components/FinanceDesk';
@@ -1010,7 +1011,7 @@ function Dashboard() {
   };
 
   const advanceStage = async (contact: Contact) => {
-    const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === contact.stage);
+    const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(contact.stage));
     if (currentIndex >= PIPELINE_STAGES.length - 1) return;
 
     const nextStage = PIPELINE_STAGES[currentIndex + 1].key;
@@ -1075,7 +1076,7 @@ function Dashboard() {
     setIsRegressing(true);
 
     try {
-      const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === regressingContact.stage);
+      const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(regressingContact.stage));
       if (currentIndex <= 0) return;
 
       const previousStage = PIPELINE_STAGES[currentIndex - 1].key;
@@ -1914,7 +1915,7 @@ function Dashboard() {
           )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
           {currentPipelineStages.map((col, idx) => {
-            const colContacts = scopedContacts.filter(c => c.stage === col.key);
+            const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key);
             const isFirstCol = idx === 0;
             const isLastCol = idx === PIPELINE_STAGES.length - 1;
 

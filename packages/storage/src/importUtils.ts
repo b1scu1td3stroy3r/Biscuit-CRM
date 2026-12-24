@@ -1,3 +1,4 @@
+import { stageFromImport } from './pipelineStage';
 import { Contact, EmployeeProfile, DepartmentRole, StaffHierarchyTier, db } from './db';
 
 export interface ParseResult<T> {
@@ -77,14 +78,7 @@ export function parseContactsCSV(csvText: string): ParseResult<Partial<Contact>>
       continue;
     }
 
-    let stage: Contact['stage'] = 'Lead';
-    const rawStage = (stageIdx !== -1 ? row[stageIdx] : '').toLowerCase();
-    if (rawStage.includes('prospect') || rawStage.includes('cold')) stage = 'Prospect';
-    else if (rawStage.includes('sale') || rawStage.includes('demo') || rawStage.includes('negoti')) stage = 'Sales';
-    else if (rawStage.includes('procure') || rawStage.includes('quote') || rawStage.includes('legal')) stage = 'Procurement';
-    else if (rawStage.includes('logistic') || rawStage.includes('dispatch') || rawStage.includes('deliver')) stage = 'Logistics';
-    else if (rawStage.includes('custom') || rawStage.includes('service') || rawStage.includes('retention') || rawStage.includes('active')) stage = 'Customer Service';
-    else if (rawStage.includes('winback') || rawStage.includes('lost') || rawStage.includes('churn')) stage = 'Winback';
+    const stage = stageFromImport(stageIdx !== -1 ? row[stageIdx] || '' : '');
 
     const dealValueRaw = dealValueIdx !== -1 ? parseFloat(row[dealValueIdx]?.replace(/[^0-9.]/g, '') || '0') : 0;
 

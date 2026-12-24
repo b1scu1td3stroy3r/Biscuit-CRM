@@ -55,6 +55,7 @@ import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen 
 import { creditInvoices, invoiceForContact, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
+import { moneyIn } from '../packages/storage/src/moneyIn';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
@@ -450,28 +451,8 @@ export default function FinanceDesk({
 
   // Aggregate Metrics based on timeframe
   const metrics = useMemo(() => {
-    // 1. Incomings: Contacts Paid or manual ledger entries
-    const paidContacts = contacts.filter(c => {
-      if (c.invoiceStatus !== 'Paid') return false;
-      const refDate = c.updatedAt || c.invoiceDate || new Date().toISOString();
-      return isWithinTimeframe(refDate, timeframe);
-    });
-
-    // Paid invoices normally have a settlement transaction too; only count a paid
-    // contact here when it has none, so the same money is not counted twice.
-    const settledParties = new Set(
-      transactions.filter(t => t.type === 'incoming' && t.category === 'Customer Settlement').map(t => t.counterparty)
-    );
-    const contactIntake = paidContacts
-      .filter(c => !settledParties.has(c.company || c.name))
-      .reduce((sum, c) => sum + (Number(c.dealValue) || 0), 0);
-
-    // 2. Extra Incomings from ledger
-    const ledgerIncomings = transactions
-      .filter(t => t.type === 'incoming' && t.status === 'Settled' && isWithinTimeframe(t.timestamp, timeframe))
-      .reduce((sum, t) => sum + t.grossAmount, 0);
-
-    const totalIntake = contactIntake + ledgerIncomings;
+    // Money in: invoice payments, and anything else received.
+    const totalIntake = moneyIn(salesInvoices, contacts, transactions, d => isWithinTimeframe(d, timeframe));
 
     // 3. Outgoings: Ledger outgoings in timeframe (Payroll, Courier, Suppliers)
     const ledgerOutgoings = transactions
@@ -494,7 +475,7 @@ export default function FinanceDesk({
       operatingProfit,
       shippingCosts
     };
-  }, [contacts, transactions, timeframe, shippingDeductions]);
+  }, [salesInvoices, contacts, transactions, timeframe, shippingDeductions]);
 
   // Credit Control: Update Terms, Limits, and Holds
   const handleUpdateCreditStatus = async (
@@ -1408,10 +1389,12 @@ export default function FinanceDesk({
                             className={`px-2 py-1 rounded text-[10px] font-bold border transition ${
                               contact.creditHold
                                 ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+                                : credit.oldestDaysOverdue > 0 || isOverLimit
+                                  ? 'bg-amber-500/10 text-amber-300 border-amber-500/30 hover:text-amber-200'
+                                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
                             }`}
                           >
-                            {contact.creditHold ? 'ON HOLD (Blocked)' : 'Good Standing'}
+                            {contact.creditHold ? 'ON HOLD (Blocked)' : credit.oldestDaysOverdue > 0 ? 'Overdue' : isOverLimit ? 'Over limit' : 'Good Standing'}
                           </button>
                           {!contact.creditHold && credit.onHold && (
                             <span title={credit.reasons.join('\n')} className="px-2 py-1 rounded text-[10px] font-bold border bg-rose-500/10 text-rose-300 border-rose-500/30">Auto hold</span>
