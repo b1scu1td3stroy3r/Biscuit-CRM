@@ -19,6 +19,7 @@ import {
   ENTITY_LABELS,
   SYNCED_TABLES,
 } from '../packages/storage/src/sync/teamSync';
+import { loadIdentity } from '../packages/storage/src/identity';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
 import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/invoiceMerge';
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
@@ -33,7 +34,8 @@ import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 function describeVersion(version: string, updatedBy?: string) {
   const ms = Number(version.split('-')[0]);
   const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString('en-GB') : 'unknown time';
-  return `${updatedBy || 'Someone'} · ${when}`;
+  // Biscuit leaves out who changed it when it was this device.
+  return `${updatedBy || 'You'} · ${when}`;
 }
 
 const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
@@ -133,7 +135,7 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
 export default function TeamSyncPanel() {
   const [settings, setSettings] = useState<TeamSyncSettings | null>(() => loadTeamSyncSettings());
   const [status, setStatus] = useState<TeamSyncStatus>(teamSyncStatus());
-  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(settings?.provider || 'google');
+  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(() => settings?.provider || (loadIdentity()?.provider === 'microsoft' ? 'microsoft' : 'google'));
   const [siteUrl, setSiteUrl] = useState('');
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
@@ -383,6 +385,7 @@ export default function TeamSyncPanel() {
                   <button onClick={() => choose(sp)} className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Use this</button>
                 </div>
               ))}
+              <p className="text-[11px] text-slate-500">Just been given access? It can take a few minutes to show here. Then press Find shared spaces again.</p>
               <div className="flex items-center gap-2">
                 <input value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={createSpace} disabled={busy || !newSpace.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-50 text-xs font-bold">

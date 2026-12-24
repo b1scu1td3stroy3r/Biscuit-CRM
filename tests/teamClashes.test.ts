@@ -6,7 +6,7 @@ import { autoMerge, paymentClash, withAllPayments } from '../packages/storage/sr
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
 import { prepareStock, recountStock } from '../packages/storage/src/sync/stockCounts';
 import { applyRemoteChanges, BridgeMeta, LocalTable, recordLocalChanges, Row, syncableData, TableSpec } from '../packages/storage/src/sync/tableBridge';
-import { combinePayments, SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
+import { combinePayments, sameContents, SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
 
 const pay = (id: string, amount: number, date = '2026-12-23') => ({ id, date, amount, amountGBP: amount, method: 'Bank transfer' });
 const inv = (payments: any[] = [], x: object = {}) => ({
@@ -52,6 +52,27 @@ function team() {
 }
 
 describe('combining on real devices', () => {
+  it('does not ask about a record two people left the same, but does about a real difference', async () => {
+    const dev = team();
+    const ann = dev('ann'), bob = dev('bob');
+    const acme = { name: 'Acme', stage: 'Lead' };
+    for (const id of ['same', 'differs']) ann.put('s', 'contact', id, acme);
+    for (const d of [ann, bob]) await d.sync('s');
+    ann.put('s', 'contact', 'same', { ...acme, updatedAt: '1' });
+    bob.put('s', 'contact', 'same', { ...acme, updatedAt: '2' });
+    ann.put('s', 'contact', 'differs', { ...acme, phone: '1' });
+    bob.put('s', 'contact', 'differs', { ...acme, phone: '2' });
+    await ann.push();
+    await bob.push();
+    const [ra, rb] = [await ann.pull('s'), await bob.pull('s')];
+    await combinePayments(ann, 's', { ...ra, pushed: {} });
+    await combinePayments(bob, 's', { ...rb, pushed: {} });
+    for (const d of [ann, bob, ann, bob]) await d.sync('s');
+    for (const d of [ann, bob]) expect(d.conflicts().map((r) => r.id)).toEqual(['differs']);
+  });
+  it('never treats a deletion as the same', () => {
+    expect(sameContents([{ deleted: true, data: {} }, { deleted: false, data: {} }])).toBe(false);
+  });
   it('settles for everyone even if both devices combine at the same moment, and a later edit is no conflict', async () => {
     const dev = team();
     const ann = dev('ann'), bob = dev('bob'), cat = dev('cat');

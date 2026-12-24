@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { LADDERS, audiencesFor, canAward, ladderFor, onTierChange, progressFor, scopeOf, tickerFor, normaliseTier } from '../packages/storage/src/progression';
-import { awardXp, changeTier, managerAward, postAnnouncement, recordWork } from '../packages/storage/src/progressionStore';
+import { awardXp, changeTier, managerAward, postAnnouncement, postWin, recordWork } from '../packages/storage/src/progressionStore';
 import { addMonths, grade, matchesAudience, missingAssignments, stateOf, validateModule, TrainingModule } from '../packages/storage/src/training';
 import { complete, saveModule } from '../packages/storage/src/trainingStore';
 
@@ -111,6 +111,14 @@ describe('saving XP', () => {
     const news = await db.newsFeed.toArray();
     expect(news.map((n) => n.category)).toEqual(['Level Up']);
     expect(news[0].title).toContain('Sam reached level 2');
+  });
+
+  it('announces a deal once, however often it is moved back and won again', async () => {
+    await db.newsFeed.clear();
+    await postWin('Deal won: Acme', 'x', 'Sam', 'Company-Wide', 4, 'contact-77');
+    await postWin('Deal won: Acme', 'x', 'Dee', 'Company-Wide', 1, 'contact-77');
+    await postWin('Deal won: Other', 'x', 'Dee', 'Company-Wide', 1, 'contact-78');
+    expect((await db.newsFeed.toArray()).filter((n) => n.category === 'Win').map((n) => n.title)).toEqual(['Deal won: Acme', 'Deal won: Other']);
   });
   it('manager awards check scope and need a reason', async () => {
     await expect(managerAward(people[2], 7, 20, 'Great job')).rejects.toThrow(/team/);

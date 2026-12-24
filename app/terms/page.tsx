@@ -8,7 +8,7 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of use" updated="23 December 2026">
       <p>
-        These terms cover the hosted copy of Biscuit CRM at biscuit-crm-six.vercel.app. Biscuit is free and open source under
+        These terms cover the hosted copy of Biscuit CRM at biscuitcrm.app. Biscuit is free and open source under
         the <a href={`${REPO}/blob/main/LICENSE`}>MIT licence</a>; you can also run your own copy.
       </p>
 

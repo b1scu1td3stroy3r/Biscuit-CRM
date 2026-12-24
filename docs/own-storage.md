@@ -28,7 +28,7 @@ Things to know:
 
 ## Own server (WebDAV)
 
-The shared site at biscuit-crm-six.vercel.app only lets the browser talk to Google, Microsoft, Stripe and the webhook relay. That keeps its security policy strict, so your own server needs **your own copy of Biscuit**. It's free and open source.
+The shared site at biscuitcrm.app only lets the browser talk to Google, Microsoft, Stripe and the webhook relay. That keeps its security policy strict, so your own server needs **your own copy of Biscuit**. It's free and open source.
 
 ### 1. Run your own copy
 

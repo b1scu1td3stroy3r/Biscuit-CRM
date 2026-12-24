@@ -268,13 +268,24 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
 
 const versionsOf = (r: SyncedRecord) => [{ version: r.version, deleted: r.deleted, data: r.data }, ...r.conflicts];
 
-/** Invoices where two people each recorded a payment: keep both, without asking. Skipped for people who can only view. */
+/** Nothing for a person to choose between: the versions only differ in when they were saved. */
+export function sameContents(versions: { deleted: boolean; data: Record<string, unknown> }[]): boolean {
+  if (versions.some((v) => v.deleted)) return false;
+  const text = (d: Record<string, unknown>) => JSON.stringify(Object.keys(d).filter((k) => k !== 'updatedAt' && d[k] !== undefined).sort().map((k) => [k, d[k]]));
+  return new Set(versions.map((v) => text(v.data || {}))).size === 1;
+}
+
+/**
+ * Settles what needs nobody's opinion: invoices where two people each recorded
+ * a payment (both are kept), and records both people left the same. Skipped
+ * for people who can only view.
+ */
 export async function combinePayments(engine: SyncEngine, spaceId: string, report: SyncReport): Promise<void> {
   if (report.errors[spaceId] || report.spaces.find((x) => x.id === spaceId)?.access !== 'write') return;
   let merged = 0;
-  for (const r of conflictsFor(engine, spaceId, ['invoice'])) {
+  for (const r of conflictsFor(engine, spaceId)) {
     const versions = versionsOf(r);
-    const data = autoMerge(versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : null;
     if (!data) continue;
     engine.put(spaceId, 'invoice', r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

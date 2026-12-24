@@ -62,6 +62,7 @@ import CommandPalette from '../components/CommandPalette';
 import HealthWizard from '../components/HealthWizard';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
+import { boardStage } from '../packages/storage/src/pipelineStage';
 import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
 import FinanceDesk from '../components/FinanceDesk';
@@ -106,7 +107,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes';
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks';
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -1010,7 +1011,7 @@ function Dashboard() {
   };
 
   const advanceStage = async (contact: Contact) => {
-    const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === contact.stage);
+    const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(contact.stage));
     if (currentIndex >= PIPELINE_STAGES.length - 1) return;
 
     const nextStage = PIPELINE_STAGES[currentIndex + 1].key;
@@ -1032,7 +1033,7 @@ function Dashboard() {
 
     if (nextStage === 'Customer Service') {
       const who = contact.company || contact.name;
-      await postWin(`Deal won: ${who}`, `${senderName} won ${who}${contact.accountNumber ? ` [${contact.accountNumber}]` : ''}.`, senderName, 'Company-Wide', currentProfile?.id);
+      await postWin(`Deal won: ${who}`, `${senderName} won ${who}${contact.accountNumber ? ` [${contact.accountNumber}]` : ''}.`, senderName, 'Company-Wide', currentProfile?.id, String(contact.syncId || contact.id));
       await recordMyWork('deal_won', String(contact.syncId || contact.id), who);
     }
 
@@ -1075,7 +1076,7 @@ function Dashboard() {
     setIsRegressing(true);
 
     try {
-      const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === regressingContact.stage);
+      const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(regressingContact.stage));
       if (currentIndex <= 0) return;
 
       const previousStage = PIPELINE_STAGES[currentIndex - 1].key;
@@ -1476,7 +1477,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'templates', 'telephony', 'mailchimp'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'templates', 'telephony', 'mailchimp'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1498,6 +1499,15 @@ function Dashboard() {
                   }`}
                 >
                   <List className="w-3.5 h-3.5 text-slate-400" /> Table Master View ({contacts.length})
+                </button>
+
+                <button
+                  onClick={() => { setViewMode('tasks'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'tasks' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" /> Tasks
                 </button>
 
                 {(isMD || allowedTabs.includes('gantt')) && (
@@ -1905,7 +1915,7 @@ function Dashboard() {
           )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
           {currentPipelineStages.map((col, idx) => {
-            const colContacts = scopedContacts.filter(c => c.stage === col.key);
+            const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key);
             const isFirstCol = idx === 0;
             const isLastCol = idx === PIPELINE_STAGES.length - 1;
 
@@ -2200,6 +2210,9 @@ function Dashboard() {
           </div>
         </section>
       )}
+
+      {/* Screen: Tasks (every department) */}
+      {viewMode === 'tasks' && <ProjectBoard currentUser={currentProfile} />}
 
       {/* Screen: Template Vault */}
       {viewMode === 'templates' && (isMD || allowedTabs.includes('templates')) && (
