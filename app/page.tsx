@@ -2447,6 +2447,7 @@ function Dashboard() {
         isOpen={Boolean(selectedDealForDrawer)}
         onClose={() => setSelectedDealForDrawer(null)}
         onAdvanceStage={advanceStage}
+        currentUser={senderName}
         onContactUpdated={() => {
           loadData();
           triggerDebouncedSync();

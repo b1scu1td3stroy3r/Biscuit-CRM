@@ -1,0 +1,97 @@
+// packages/storage/src/callFollowUp.ts
+// What happens after a call: the next step someone chose turns into a task on
+// the task board and, where it makes sense, moves the contact along the
+// pipeline. Rules here; the call screens only collect the choice.
+
+import { db, BoardTask, CallLog, Contact } from './db';
+import { newRecordId } from './contract/ids';
+
+export type NextStep = 'none' | 'callback' | 'quote' | 'email' | 'not_interested';
+
+export const NEXT_STEPS: { value: NextStep; label: string }[] = [
+  { value: 'none', label: 'Nothing for now' },
+  { value: 'callback', label: 'Call back' },
+  { value: 'quote', label: 'Send a quote' },
+  { value: 'email', label: 'Send information by email' },
+  { value: 'not_interested', label: 'Not interested' },
+];
+
+/** The next step most people pick for each call outcome. */
+export function suggestedNextStep(outcome: CallLog['outcome']): NextStep {
+  switch (outcome) {
+    case 'Spoke with DM': return 'quote';
+    case 'Left Voicemail':
+    case 'Busy / No Answer':
+    case 'Gatekeeper Block': return 'callback';
+    default: return 'none';
+  }
+}
+
+export interface FollowUpPlan {
+  task: Omit<BoardTask, 'id'> | null;
+  stage: Contact['stage'] | null;
+}
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso.slice(0, 10)) + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * Works out the follow-up for a call. Pure, so it can be tested and shown
+ * before anything is saved. `dueOn` defaults to the next working day.
+ */
+export function planFollowUp(
+  contact: Pick<Contact, 'name' | 'company' | 'stage'>,
+  step: NextStep,
+  opts: { today: string; dueOn?: string; assignee: string; department?: string },
+): FollowUpPlan {
+  if (step === 'none') return { task: null, stage: null };
+  const who = contact.company ? `${contact.name} (${contact.company})` : contact.name;
+  let due = opts.dueOn || addDays(opts.today, 1);
+  const day = new Date(Date.parse(due)).getUTCDay();
+  if (!opts.dueOn && (day === 0 || day === 6)) due = addDays(due, day === 6 ? 2 : 1);
+  const titles: Record<Exclude<NextStep, 'none' | 'not_interested'>, string> = {
+    callback: `Call back ${who}`,
+    quote: `Send a quote to ${who}`,
+    email: `Email information to ${who}`,
+  };
+  const early: Contact['stage'][] = ['Prospect', 'Lead', 'Callback', 'Winback'];
+  if (step === 'not_interested') {
+    // Only early-stage contacts drop back; a customer saying "not now" on one call isn't lost.
+    return { task: null, stage: early.includes(contact.stage) && contact.stage !== 'Winback' ? 'Winback' : null };
+  }
+  const stage: Contact['stage'] | null =
+    step === 'callback' && (contact.stage === 'Prospect' || contact.stage === 'Lead') ? 'Callback'
+    : step === 'quote' && (contact.stage === 'Prospect' || contact.stage === 'Callback') ? 'Lead'
+    : null;
+  return {
+    task: {
+      projectId: (opts.department || 'sales').toLowerCase(),
+      title: titles[step],
+      assignee: opts.assignee,
+      status: 'Backlog',
+      startDate: opts.today.slice(0, 10),
+      dueDate: due,
+      priority: step === 'quote' ? 'High' : 'Medium',
+      progress: 0,
+      dependencies: [],
+      durationDays: 1,
+    },
+    stage,
+  };
+}
+
+/** Saves the plan: adds the task and moves the contact. Returns what changed. */
+export async function applyFollowUp(contactId: number, plan: FollowUpPlan): Promise<{ taskId?: string; stage?: Contact['stage'] }> {
+  const out: { taskId?: string; stage?: Contact['stage'] } = {};
+  if (plan.task) {
+    const id = newRecordId();
+    await db.tasks.put({ ...plan.task, id });
+    out.taskId = id;
+  }
+  if (plan.stage) {
+    const now = new Date().toISOString();
+    await db.contacts.update(contactId, { stage: plan.stage, synced: false, updatedAt: now });
+    await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, stage: plan.stage, updatedAt: now }, timestamp: Date.now() });
+    out.stage = plan.stage;
+  }
+  return out;
+}
