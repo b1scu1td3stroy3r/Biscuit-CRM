@@ -34,23 +34,23 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     const tKey = await memorySigner(), sKey = await memorySigner();
     const space = `Signed test ${Date.now()}`;
     await new WebDavStore(cfg, realFetch, { signer: tKey }).createSpace(space);
-    const terry = new SyncEngine(new WebDavStore(cfg, realFetch, { signer: tKey, actor: 'Terry' }), newSyncState('terryDev', 'Terry'));
+    const alex = new SyncEngine(new WebDavStore(cfg, realFetch, { signer: tKey, actor: 'Alex' }), newSyncState('alexDev', 'Alex'));
     const sam = new SyncEngine(new WebDavStore(cfg, realFetch, { signer: sKey, actor: 'Sam' }), newSyncState('samDev', 'Sam'));
-    terry.put(space, 'contact', 'c1', { name: 'Acme' }); await terry.sync();
-    sam.put(space, 'contact', 'c2', { name: 'Brightside' }); await sam.sync(); await terry.sync();
-    console.log(`[${label}] Terry sees: ${terry.list('contact').map(r => r.data.name).sort()}; Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
-    expect(terry.list('contact').length).toBe(2);
-    // An attacker with the password plants a file under Terry's device, signed with another key.
+    alex.put(space, 'contact', 'c1', { name: 'Acme' }); await alex.sync();
+    sam.put(space, 'contact', 'c2', { name: 'Brightside' }); await sam.sync(); await alex.sync();
+    console.log(`[${label}] Alex sees: ${alex.list('contact').map(r => r.data.name).sort()}; Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
+    expect(alex.list('contact').length).toBe(2);
+    // An attacker with the password plants a file under Alex's device, signed with another key.
     const dav = new WebDavClient(cfg, realFetch);
-    const forged = await signPayload(JSON.stringify({ format: 'biscuit-changes', formatVersion: 1, deviceId: 'terryDev', seq: 2, createdAt: new Date().toISOString(), changes: [] }), await memorySigner());
-    await dav.putNew(`Biscuit/Team/${space}/terryDev.2.json`, forged);
+    const forged = await signPayload(JSON.stringify({ format: 'biscuit-changes', formatVersion: 1, deviceId: 'alexDev', seq: 2, createdAt: new Date().toISOString(), changes: [] }), await memorySigner());
+    await dav.putNew(`Biscuit/Team/${space}/alexDev.2.json`, forged);
     await sam.sync();
     const refs = await new WebDavStore(cfg, realFetch, { signer: sKey }).listBatches(space);
     console.log(`[${label}] files listed after forgery: ${refs.ok && refs.value.map(r => `${r.deviceId}.${r.seq}`).sort()}`);
-    expect(refs.ok && refs.value.some(r => r.deviceId === 'terryDev' && r.seq === 2)).toBe(false);
-    // Terry's next real change sets the forgery aside and goes through.
-    terry.put(space, 'contact', 'c3', { name: 'Clarke' }); await terry.sync(); await sam.sync();
-    console.log(`[${label}] after Terry's next change, Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
+    expect(refs.ok && refs.value.some(r => r.deviceId === 'alexDev' && r.seq === 2)).toBe(false);
+    // Alex's next real change sets the forgery aside and goes through.
+    alex.put(space, 'contact', 'c3', { name: 'Clarke' }); await alex.sync(); await sam.sync();
+    console.log(`[${label}] after Alex's next change, Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
     expect(sam.list('contact').map(r => r.data.name).sort()).toEqual(['Acme', 'Brightside', 'Clarke']);
     await new WebDavStore(cfg, realFetch, { signer: tKey }).removeSpace(space);
   }, 60000);

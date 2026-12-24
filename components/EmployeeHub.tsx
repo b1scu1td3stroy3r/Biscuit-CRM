@@ -247,7 +247,7 @@ export default function EmployeeHub({
         priority: supportPriority as any,
         status: 'Triage',
         requesterName: profile?.name || currentRepName || 'Staff Member',
-        requesterEmail: profile?.email || 'staff@internal.corp',
+        requesterEmail: profile?.email || '',
         requesterDepartment: profile?.department || 'Sales',
         targetResolutionHours: 48,
         history: [{
@@ -271,7 +271,7 @@ export default function EmployeeHub({
         priority: 'Medium',
         status: 'Open',
         requesterName: profile?.name || currentRepName || 'Staff Member',
-        requesterEmail: profile?.email || 'staff@internal.corp',
+        requesterEmail: profile?.email || '',
         requesterDepartment: profile?.department || 'Sales',
         createdAt: now,
         updatedAt: now

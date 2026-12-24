@@ -242,7 +242,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
       priority: newPriority,
       status: 'Triage',
       requesterName: newReqName || currentProfile?.name || 'Authorized Staff',
-      requesterEmail: newReqEmail || currentProfile?.email || 'staff@internal.corp',
+      requesterEmail: newReqEmail || currentProfile?.email || '',
       requesterDepartment: newReqDept,
       targetResolutionHours: targetHoursMap[newPriority],
       history: [
@@ -1040,7 +1040,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               {/* Requester Info */}
               <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs space-y-1">
                 <span className="text-slate-400 font-semibold block">Requester Information:</span>
-                <p className="text-slate-200 font-bold">{selectedTicket.requesterName} &bull; <span className="font-mono text-slate-400">{selectedTicket.requesterEmail}</span></p>
+                <p className="text-slate-200 font-bold">{selectedTicket.requesterName} &bull; <span className="font-mono text-slate-400">{selectedTicket.requesterEmail || 'no email on file'}</span></p>
                 <p className="text-slate-500">Department: {selectedTicket.requesterDepartment}</p>
               </div>
 

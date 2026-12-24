@@ -5,7 +5,7 @@ const po = { poNumber: 'PO-2026-0007', quoteRef: 'Q-9', vendorName: 'Made Up Tea
 
 describe('purchase order email', () => {
   it("uses the business's own details", () => {
-    const m = purchaseOrderEmail(po, { name: 'Oakfield Motors', address: '1 Test Lane\nWarrington', email: 'accounts@oakfield.test' });
+    const m = purchaseOrderEmail(po, { name: 'Oakfield Motors', address: '1 Test Lane\nAnytown', email: 'accounts@oakfield.test' });
     expect(m.subject).toBe('Purchase order PO-2026-0007 from Oakfield Motors (your quote Q-9)');
     expect(m.text).toContain('Deliver to:\nOakfield Motors\n1 Test Lane');
     expect(m.text).toContain('Send the invoice to accounts@oakfield.test.');

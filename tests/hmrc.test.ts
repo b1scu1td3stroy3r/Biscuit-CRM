@@ -123,7 +123,7 @@ describe('fraud prevention headers', () => {
     'gov-client-screens': 'width=1920&height=1080&scaling-factor=1.25&colour-depth=24',
     'gov-client-window-size': 'width=1280&height=800',
     'gov-client-timezone': 'UTC+00:00',
-    'gov-client-user-ids': 'biscuit=Terry',
+    'gov-client-user-ids': 'biscuit=Alex',
     'gov-client-public-ip-timestamp': '2026-12-23T10:40:00.000Z',
     'x-forwarded-for': '198.51.100.7, 10.0.0.1',
     'gov-client-connection-method': 'BATCH_PROCESS_DIRECT',
@@ -137,7 +137,7 @@ describe('fraud prevention headers', () => {
     expect(h['Gov-Client-Public-IP']).toBe('198.51.100.7');
     expect(h['Gov-Client-Device-ID']).toBe(browser['gov-client-device-id']);
     expect(h['Gov-Client-Browser-JS-User-Agent']).toBe(browser['gov-client-browser-js-user-agent']);
-    expect(h['Gov-Client-User-IDs']).toBe('biscuit=Terry');
+    expect(h['Gov-Client-User-IDs']).toBe('biscuit=Alex');
     expect(h['Gov-Client-Public-IP-Timestamp']).toBe('2026-12-23T10:40:00.000Z');
     expect(h['Gov-Vendor-Public-IP']).toBe('203.0.113.9');
     expect(h['Gov-Vendor-Forwarded']).toBe('by=203.0.113.9&for=198.51.100.7');

@@ -21,7 +21,7 @@ import type { Signer } from './signing';
 import type { BackupTarget, DriveBackupFile } from '../driveBackup';
 
 export interface WebDavConfig {
-  /** The folder Biscuit may use, e.g. https://cloud.example.co.uk/remote.php/dav/files/terry/ */
+  /** The folder Biscuit may use, e.g. https://cloud.example.co.uk/remote.php/dav/files/alex/ */
   url: string;
   username: string;
   /** Use an app password with access to files only, not your main password. */

@@ -14,10 +14,10 @@ import { findSelf } from '../packages/storage/src/selfProfile';
 type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
 const TEMPLATES: Record<'suppliers' | 'quotes', { file: string; csv: string }> = {
   suppliers: { file: 'biscuit_suppliers_template.csv', csv: `Supplier,Contact,Email,Phone,VAT Number,Payment Terms,Address,Status
-"Example Supplies Ltd","Sam Example","orders@example-supplies.test","01632 960000","GB000000000","Net 30","1 Example Road, Leeds","Approved"` },
+"Example Supplies Ltd","Sam Example","orders@example-supplies.test","01632 960000","GB000000000","Net 30","1 Example Road, Anytown","Approved"` },
   quotes: { file: 'biscuit_quotes_template.csv', csv: `Quote Number,Customer,Customer Email,Status,Valid Until,Deposit %,Notes,Description,Quantity,Unit Price,Discount %,VAT,Unit Cost
-"Q-0001","Example Enterprise Ltd","billing@example.com","Sent","31/01/2027","0","","Widget",10,100,5,"Standard",60
-"Q-0001","Example Enterprise Ltd","billing@example.com","Sent","31/01/2027","0","","Installation",1,250,0,"Standard",` },
+"Q-0001","Example Enterprise Ltd","billing@example.test","Sent","31/01/2027","0","","Widget",10,100,5,"Standard",60
+"Q-0001","Example Enterprise Ltd","billing@example.test","Sent","31/01/2027","0","","Installation",1,250,0,"Standard",` },
 };
 
 interface DataImportWizardProps {
@@ -30,7 +30,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
     let headers = "";
     let fname = "";
     if (type === 'contacts') {
-      headers = "First Name,Company Name,Email Address,Phone Number,Deal Stage,Deal Value,Owner\nContact First Name,Trading Entity Ltd,contact@company.co.uk,02079460000,Lead,5000,Account Executive\n";
+      headers = "First Name,Company Name,Email Address,Phone Number,Deal Stage,Deal Value,Owner\nContact First Name,Trading Entity Ltd,contact@example.test,02079460000,Lead,5000,Account Executive\n";
       fname = "biscuit_crm_contacts_template.csv";
     } else if (type === 'inventory') {
       headers = "SKU,Item Name,Category,OnHand,Reserved,Available,UnitCost,BinLocation\nSKU-001,Premium Widget,Hardware,100,10,90,12.50,A-01\n";
@@ -103,9 +103,9 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
     if (activeTrack === 'contacts') {
       const sampleCSV = 
 `Contact Name,Company,Email,Phone,Pipeline Stage,CRN,Deal Value,Account Manager,Billing Address
-"Jane Doe","Example Enterprise Ltd","billing@example.com","+44 20 7000 0000","Executive","10000001","0","${currentUser}","1 Business Way, London"
-"Primary Contact","Client Enterprise","contact@client-enterprise.co.uk","+44 20 7946 0222","Lead","87654321","3200","${currentUser}","42 Park Lane, Manchester"
-"Operations Team","Client Corporation","ops@clientcorp.co.uk","+44 161 000 0000","Operations","","0","${currentUser}","2 Central Plaza, Manchester"`;
+"Jane Doe","Example Enterprise Ltd","billing@example.test","+44 20 7946 0111","Executive","10000001","0","${currentUser}","1 Business Way, Anytown"
+"Primary Contact","Client Enterprise","contact@client.example.test","+44 20 7946 0222","Lead","87654321","3200","${currentUser}","42 Example Lane, Anytown"
+"Operations Team","Client Corporation","ops@clientcorp.example.test","+44 161 496 0333","Operations","","0","${currentUser}","2 Example Plaza, Anytown"`;
       
       const blob = new Blob([sampleCSV], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);

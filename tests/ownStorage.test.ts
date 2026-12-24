@@ -42,7 +42,7 @@ function fileHandle(node: Extract<Node, { dir: false }>, name: string): FileHand
 const newFolder = () => dirHandle({ dir: true, children: new Map() });
 
 // ---- an in-memory WebDAV server (enough of RFC 4918 for Biscuit)
-function davServer(user = 'terry', pass = 'app-pass') {
+function davServer(user = 'alex', pass = 'app-pass') {
   const files = new Map<string, string>(); const dirs = new Set<string>(['/dav/']);
   const calls: string[] = [];
   const fetchImpl = (async (url: string, init: any) => {
@@ -79,7 +79,7 @@ describe('folder storage', () => {
   });
   it('two devices on one network folder see each other’s changes, and neither can overwrite', async () => {
     const shared = newFolder();
-    const a = new FolderStore(shared, { signer: await memorySigner(), actor: 'Terry' });
+    const a = new FolderStore(shared, { signer: await memorySigner(), actor: 'Alex' });
     const b = new FolderStore(shared, { signer: await memorySigner(), actor: 'Sam' });
     await a.createSpace('Sales');
     expect((await a.appendBatch('Sales', batch('devA', 1))).ok).toBe(true);
@@ -92,7 +92,7 @@ describe('folder storage', () => {
     const read = await a.readBatch('Sales', refB as any);
     expect(read.ok && (read.value as any).changes[0].data.name).toBe('Acme');
     const devices = await a.devices('Sales');
-    expect(devices.ok && devices.value.map(d => d.actor).sort()).toEqual(['Sam', 'Terry']);
+    expect(devices.ok && devices.value.map(d => d.actor).sort()).toEqual(['Alex', 'Sam']);
   });
   it('refuses unsafe names, and an unknown space is not found', async () => {
     const s = new FolderStore(newFolder());
@@ -127,24 +127,24 @@ describe('signed change files (folders and WebDAV record no author)', () => {
 
   async function setup() {
     const shared = newFolder();
-    const terry = new FolderStore(shared, { signer: await memorySigner(), actor: 'Terry' });
+    const alex = new FolderStore(shared, { signer: await memorySigner(), actor: 'Alex' });
     const sam = new FolderStore(shared, { signer: await memorySigner(), actor: 'Sam' });
-    await terry.createSpace('Sales');
-    await terry.appendBatch('Sales', batch('terryDev', 1));
-    return { shared, terry, sam };
+    await alex.createSpace('Sales');
+    await alex.appendBatch('Sales', batch('alexDev', 1));
+    return { shared, alex, sam };
   }
 
   it('ignores an unsigned file, even with a real device ID', async () => {
     const { shared, sam } = await setup();
-    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', JSON.stringify(batch('terryDev', 2)));
+    await plant(shared, 'Biscuit/Team/Sales/alexDev.2.json', JSON.stringify(batch('alexDev', 2)));
     const l = await sam.listBatches('Sales');
     expect(l.ok && l.value.map(r => r.seq)).toEqual([1]);
   });
 
-  it('ignores a file signed with someone else’s key under Terry’s device', async () => {
+  it('ignores a file signed with someone else’s key under Alex’s device', async () => {
     const { shared, sam } = await setup();
-    const forged = await signPayload(JSON.stringify(batch('terryDev', 2)), await memorySigner());
-    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', forged);
+    const forged = await signPayload(JSON.stringify(batch('alexDev', 2)), await memorySigner());
+    await plant(shared, 'Biscuit/Team/Sales/alexDev.2.json', forged);
     const l = await sam.listBatches('Sales');
     expect(l.ok && l.value.map(r => r.seq)).toEqual([1]);
   });
@@ -152,19 +152,19 @@ describe('signed change files (folders and WebDAV record no author)', () => {
   it('notices an existing file being edited afterwards', async () => {
     const { shared, sam } = await setup();
     expect((await sam.listBatches('Sales') as any).value).toHaveLength(1);
-    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/terryDev.1.json');
+    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/alexDev.1.json');
     const text = await (await (await dir.getFileHandle(name)).getFile()).text();
     await new Promise(r => setTimeout(r, 5));
-    await plant(shared, 'Biscuit/Team/Sales/terryDev.1.json', text.replace('Acme', 'Evil'));
+    await plant(shared, 'Biscuit/Team/Sales/alexDev.1.json', text.replace('Acme', 'Evil'));
     const l = await sam.listBatches('Sales');
     expect(l.ok && l.value).toEqual([]);
   });
 
-  it('moves aside a forgery planted to block Terry’s next file, then writes the real one', async () => {
-    const { shared, terry, sam } = await setup();
-    const forged = await signPayload(JSON.stringify(batch('terryDev', 2)), await memorySigner());
-    await plant(shared, 'Biscuit/Team/Sales/terryDev.2.json', forged);
-    expect((await terry.appendBatch('Sales', batch('terryDev', 2))).ok).toBe(true);
+  it('moves aside a forgery planted to block Alex’s next file, then writes the real one', async () => {
+    const { shared, alex, sam } = await setup();
+    const forged = await signPayload(JSON.stringify(batch('alexDev', 2)), await memorySigner());
+    await plant(shared, 'Biscuit/Team/Sales/alexDev.2.json', forged);
+    expect((await alex.appendBatch('Sales', batch('alexDev', 2))).ok).toBe(true);
     const l = await sam.listBatches('Sales');
     expect(l.ok && l.value.map(r => r.seq).sort()).toEqual([1, 2]);
     const rejected = await (await raw(shared, 'Biscuit/Team/Sales/rejected/x')).dir;
@@ -174,28 +174,28 @@ describe('signed change files (folders and WebDAV record no author)', () => {
 
   it('a replaced key file can’t take over a device a colleague already knows', async () => {
     const shared = newFolder();
-    const terryKey = await memorySigner();
-    const terry = new SyncEngine(new FolderStore(shared, { signer: terryKey, actor: 'Terry' }), newSyncState('terryDev', 'Terry'));
-    await new FolderStore(shared, { signer: terryKey }).createSpace('Sales');
-    terry.put('Sales', 'contact', 'c1', { name: 'Acme' });
-    await terry.sync();
-    // Sam's Biscuit syncs and learns Terry's real key.
+    const alexKey = await memorySigner();
+    const alex = new SyncEngine(new FolderStore(shared, { signer: alexKey, actor: 'Alex' }), newSyncState('alexDev', 'Alex'));
+    await new FolderStore(shared, { signer: alexKey }).createSpace('Sales');
+    alex.put('Sales', 'contact', 'c1', { name: 'Acme' });
+    await alex.sync();
+    // Sam's Biscuit syncs and learns Alex's real key.
     const sam = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), newSyncState('samDev', 'Sam'));
     await sam.sync();
     expect(sam.list('contact').map(r => r.data.name)).toEqual(['Acme']);
-    // An attacker with write access deletes Terry's key file and writes as "Terry's device" with their own key.
+    // An attacker with write access deletes Alex's key file and writes as "Alex's device" with their own key.
     const { dir } = await raw(shared, 'Biscuit/Team/Sales/keys/x');
-    await dir.removeEntry('terryDev.json');
-    const evil = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), newSyncState('terryDev', 'Terry'));
+    await dir.removeEntry('alexDev.json');
+    const evil = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), newSyncState('alexDev', 'Alex'));
     evil.put('Sales', 'contact', 'c1', { name: 'Evil' });
-    await evil.sync(); // overwrites nothing: Terry's file 1 is set aside, the attacker's takes its number
+    await evil.sync(); // overwrites nothing: Alex's file 1 is set aside, the attacker's takes its number
     evil.put('Sales', 'contact', 'c2', { name: 'Evil 2' });
     await evil.sync(); // a new number, 2, that Sam hasn't read yet
-    // Same session: Sam's Biscuit already holds Terry's real key, so the attacker's files aren't even listed.
+    // Same session: Sam's Biscuit already holds Alex's real key, so the attacker's files aren't even listed.
     await sam.sync();
     expect(sam.list('contact').map(r => r.data.name)).toEqual(['Acme']);
     // After a restart Sam's Biscuit reads the keys afresh (it now sees the attacker's), but the
-    // sync engine remembers which key Terry's device used, and rejects the attacker's files.
+    // sync engine remembers which key Alex's device used, and rejects the attacker's files.
     const samAfterRestart = new SyncEngine(new FolderStore(shared, { signer: await memorySigner() }), sam.exportState());
     const report = await samAfterRestart.sync();
     expect(samAfterRestart.list('contact').map(r => r.data.name)).toEqual(['Acme']);
@@ -204,13 +204,13 @@ describe('signed change files (folders and WebDAV record no author)', () => {
 
   it('a damaged key file means the device isn’t trusted at all', async () => {
     const { shared, sam } = await setup();
-    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/keys/terryDev.json');
+    const { dir, name } = await raw(shared, 'Biscuit/Team/Sales/keys/alexDev.json');
     const k = JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text());
     await dir.removeEntry(name);
-    await plant(shared, 'Biscuit/Team/Sales/keys/terryDev.json', JSON.stringify({ ...k, actor: 'Someone else' }));
+    await plant(shared, 'Biscuit/Team/Sales/keys/alexDev.json', JSON.stringify({ ...k, actor: 'Someone else' }));
     const l = await new FolderStore(shared, { signer: await memorySigner() }).listBatches('Sales');
     expect(l.ok && l.value).toEqual([]);
-    expect(await exists(shared, 'Biscuit/Team/Sales/terryDev.1.json')).toBe(true);
+    expect(await exists(shared, 'Biscuit/Team/Sales/alexDev.1.json')).toBe(true);
   });
 });
 
@@ -243,8 +243,8 @@ describe('own server (WebDAV)', () => {
     expect(checkWebDavUrl('https://biscuit.example.co.uk/dav/', '', 'https://biscuit.example.co.uk')).toBe('https://biscuit.example.co.uk/dav/');
   });
   it('reads PROPFIND replies from Nextcloud, Apache and Synology styles', () => {
-    const nextcloud = `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/terry/Biscuit/Team/Sales%20Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>`;
-    expect(parsePropfind(nextcloud, 'https://cloud.x/remote.php/dav/files/terry/Biscuit/Team/')).toEqual([{ name: 'Sales Team', folder: true }]);
+    const nextcloud = `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>/remote.php/dav/files/alex/Biscuit/Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/alex/Biscuit/Team/Sales%20Team/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>`;
+    expect(parsePropfind(nextcloud, 'https://cloud.x/remote.php/dav/files/alex/Biscuit/Team/')).toEqual([{ name: 'Sales Team', folder: true }]);
     const apache = `<D:multistatus xmlns:D="DAV:"><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/</D:href><D:propstat><D:prop><D:resourcetype><D:collection /></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/biscuit_backup_x.json</D:href><D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response></D:multistatus>`;
     expect(parsePropfind(apache, 'https://nas.local/webdav/Biscuit/Backups/')).toEqual([{ name: 'biscuit_backup_x.json', folder: false }]);
   });
@@ -252,13 +252,13 @@ describe('own server (WebDAV)', () => {
 
 describe('no cloud account', () => {
   it('a sole trader gets full control; a team member gets the department they pick', () => {
-    expect(localIdentity('Terry', 'Sales', true)).toMatchObject({ provider: 'local', role: 'MD', personal: true });
+    expect(localIdentity('Alex', 'Sales', true)).toMatchObject({ provider: 'local', role: 'MD', personal: true });
     expect(localIdentity('Sam', 'Finance', false)).toMatchObject({ provider: 'local', role: 'Finance', personal: false, roleSource: 'chosen' });
   });
   it('stays signed in after a reload, though there is no email', () => {
     const store = new Map<string, string>();
     (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-    saveIdentity(localIdentity('Terry', 'Sales', true));
-    expect(loadIdentity()).toMatchObject({ provider: 'local', name: 'Terry', role: 'MD' });
+    saveIdentity(localIdentity('Alex', 'Sales', true));
+    expect(loadIdentity()).toMatchObject({ provider: 'local', name: 'Alex', role: 'MD' });
   });
 });

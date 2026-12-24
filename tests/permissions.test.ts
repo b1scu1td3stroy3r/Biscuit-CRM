@@ -20,7 +20,7 @@ const itIC = { department: 'IT', clearanceLevel: 1 };
 
 describe('toSubject — fail closed', () => {
   it('rejects a bare name string (no role/clearance)', () => {
-    expect(toSubject('Terry White')).toBeNull();
+    expect(toSubject('Alex Morgan')).toBeNull();
   });
   it('rejects null/undefined', () => {
     expect(toSubject(null)).toBeNull();
@@ -54,7 +54,7 @@ describe('canImportStock', () => {
   });
   it('fails closed on unresolved user', () => {
     expect(canImportStock(null)).toBe(false);
-    expect(canImportStock('Terry')).toBe(false);
+    expect(canImportStock('Alex')).toBe(false);
     expect(canImportStock({})).toBe(false);
   });
 });
@@ -103,6 +103,6 @@ describe('canManageUsers', () => {
   });
   it('fails closed on unresolved user', () => {
     expect(canManageUsers(null)).toBe(false);
-    expect(canManageUsers('Terry')).toBe(false);
+    expect(canManageUsers('Alex')).toBe(false);
   });
 });
