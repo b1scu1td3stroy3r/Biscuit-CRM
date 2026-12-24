@@ -74,7 +74,12 @@ describe('token cookies', () => {
   });
   it('rejects tampering, the wrong provider and a changed key', () => {
     const sealed = sealToken('hmrc', 'abc123');
-    const flipped = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'B' : 'A') + sealed.slice(-1);
+    // Change one character in the middle (always a real change: the old version
+    // checked the last character but replaced the one before it, so 1 run in 64
+    // changed nothing and the test failed).
+    const at = Math.floor(sealed.length / 2);
+    const flipped = sealed.slice(0, at) + (sealed[at] === 'A' ? 'B' : 'A') + sealed.slice(at + 1);
+    expect(flipped).not.toBe(sealed);
     expect(openToken('hmrc', flipped)).toBeNull();
     expect(openToken('google', sealed)).toBeNull();
     process.env.HMRC_CLIENT_SECRET = 'rotated';

@@ -38,6 +38,17 @@ No step deletes or replaces data until the step after it has verified the result
 
 Any failure stops the process and leaves the old database as the system of record. Every step can be retried, because nothing earlier has been changed.
 
+## What happened instead (December 2026)
+
+Team sync needed stable links sooner than a full database switch could safely be done, so links are made stable **in the shared copy** rather than in the local database:
+
+- Every shared row already had a UUIDv7 sync ID (`syncId`). A link to a table keyed by an auto-number (`contactId`, `employeeId`, `primaryManagerId`, `approverIds`, a board scope `team:3`) is written to the shared copy as `{ "$ref": "<syncId>" }` and turned back into this device's own number when it arrives (`TableSpec.refs` in `sync/tableBridge.ts`).
+- A link whose target hasn't arrived yet is kept in `syncRefs` and filled in once it does, so it's never dropped or sent back as empty.
+- Staff are matched by email, so the same person added on two devices stays one row on each (`matchBy`); the other device's record is remembered in `syncAliases` and never treated as deleted.
+- Tests: `tests/stableRefs.test.ts` (two devices with deliberately different local numbers).
+
+This unblocks sharing staff, call logs and the people-and-management records. The full switch below is still the long-term plan, and journal entries and bank lines still wait for it or for the shared-ledger milestone.
+
 ## Not done yet
 
 - Steps 5 to 8, which need the database layer to read records through the storage contract. Until then, employees, journal entries, bank lines and call logs can't join team sync, because they point at other records by per-device numbers.

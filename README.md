@@ -110,6 +110,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 ### Known limits
 
 - The ledger isn't shared between devices. A colleague's payment shows on the invoice, but is only in the ledger of the device that recorded it, so do VAT returns on one device that has every sale and payment.
+- Team sync now shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. It has passed automated two-device tests; a full run with two real people (TEST 20) is next. Each person's business set-up, leave and HR records stay on their own device.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit without an account has no password. Anyone who types the same name in that browser opens its data.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.

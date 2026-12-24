@@ -261,7 +261,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries, bank lines and staff follow later.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines follow later. Each person’s business set-up, leave and HR records stay on their own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
