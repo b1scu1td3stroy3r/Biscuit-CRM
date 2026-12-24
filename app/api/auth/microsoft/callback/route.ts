@@ -19,6 +19,12 @@ export async function GET(req: NextRequest) {
   };
 
   const params = req.nextUrl.searchParams;
+  // An admin approving Biscuit for the whole organisation (the adminconsent
+  // endpoint) comes back here with admin_consent=True and no sign-in code.
+  // That's a success, not a failed sign-in: say so and leave sign-in alone.
+  if (params.get('admin_consent') && !params.get('error')) {
+    return back(params.get('admin_consent')?.toLowerCase() === 'true' ? 'org_approved' : 'error');
+  }
   if (params.get('error')) return back(params.get('error') === 'access_denied' ? 'cancelled' : 'error');
 
   const code = params.get('code');

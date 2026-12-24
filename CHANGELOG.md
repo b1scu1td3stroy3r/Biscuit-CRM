@@ -19,6 +19,7 @@
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 
 **Fixed**
+- After an admin approves Biscuit for the whole Microsoft organisation, Biscuit now says so instead of "Microsoft sign-in could not be verified".
 - Project board tasks were never saved; everyone was named "Managing Director" instead of their sign-in name; turning on MHRA added made-up certificates; staff import gave away free XP; the quote builder only showed an alert (#71).
 - No-account sign-in lost on reload; live check folder names rejected by Windows shares (#66).
 - Same-address WebDAV proxy refused; Backups panel only mentioned Google Drive and OneDrive (#68).
