@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuitcrm.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed a full two-person test on real Google accounts and the live check on real SharePoint (the two-person SharePoint test is still to run), and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and through a shared network folder, but the ledger still stays on the device that recorded it, and finance hasn't had an accountant's review. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -51,11 +51,14 @@ What has actually been proven, and how. Updated for every release.
 - Team sync through Google Drive on two real Google accounts (23 December 2026): the live check (write, refuse to overwrite, read back, about 2.4 seconds a write); all 16 shared record types reaching the second person; 15 edits and 15 deletions following within seconds; a clash on one customer settled; a view-only person refused by Google; a removed person stopped, with a clear message. The edits were written into each browser's database rather than typed into the forms.
 - Team sync through SharePoint on a live Microsoft 365 Business Basic tenant (24 December 2026): the built-in live check passed all seven steps, with the author recorded by Microsoft and about 0.3 seconds a write, after an admin approved Biscuit for the organisation and granted it one site with `Sites.Selected`.
 - The 24 December test list on biscuitcrm.app with real Google and Microsoft accounts and made-up data: signing in on the new address, a part payment in Credit Control, the bank test pack, levels and the ticker, training, quotes and approvals, management tools, the whiteboard, two people working on one stock item and one invoice offline, separate data for each account on a shared computer, and an invoice emailed from Outlook with its PDF. Thirteen faults found were fixed in #79.
+- The whole journey with two people through SharePoint (24 December 2026, live site, made-up data): sales takes a lead to a quote for 10 at 15% off; the MD approves the discount; the order reserves 2 and back-orders 8; the MD buys and receives 10 and the back order fills itself; dispatch leaves 2 in stock on both devices; a £1,020 invoice paid in two parts shows as paid to sales; all three bank lines match themselves. The books balance: £850 sales, £400 costs, £170 VAT charged, £80 to reclaim, £540 in the bank, nobody owing. Eight faults found were fixed in #92.
+- Team sync through a shared network folder with two people (24 December 2026, two Chrome profiles on one external drive, one signed in and one with no account): customers and edits travel both ways; a clash when both change one record shows both versions and the choice reaches the other person; both see the same device names and keys; a hand-edited change file is refused and set aside without blocking later changes. Four faults found were fixed in #91.
+- Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
 **Built, not yet proven on real accounts or data:**
 
-- Team sync between two people through SharePoint (the live check has passed), and Google Workspace business accounts.
+- The whole two-person journey on Google and with a mixed Google and Microsoft team, and Google Workspace business accounts.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Sending email from Gmail and Outlook on the live site.
@@ -66,7 +69,7 @@ What has actually been proven, and how. Updated for every release.
 
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
 - An accountant's review of the VAT and exchange-rate treatment.
-- Team sync for staff, ledger entries, bank lines and call logs (waits for the stable-ID switch in [docs/migration.md](docs/migration.md)).
+- Team sync for ledger entries and bank lines (milestone 3): until then the ledger stays on the device that recorded it.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
 ## How it's been tested
@@ -75,16 +78,16 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 602 tests across 51 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 667 tests across 61 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |
 | Security | Pen test of the live site, then fixes: cross-site requests refused, strict CSP, encrypted tokens | No high-risk findings remaining |
 | Bank statements | A test pack of one statement in 10 UK bank layouts, plus matching invoices, checked against the expected matches | Made-up data; real statements still to try |
 | Your own storage | Apache `mod_dav` and WsgiDAV: password required, no overwrites, live check, backup and restore of 502 records, two devices syncing, forged files set aside. Real Chrome behind an HTTPS same-address proxy, and the folder option in real Chrome, including the device key surviving a restart | Real server software, not yet NAS hardware |
-| Team sync on real accounts | Live check, all 16 record types, edits, deletions, a clash, view-only and removed access between two Google accounts | Passed on Google; SharePoint live check passed, two-person test to run |
+| Team sync on real accounts | Live check, all 16 record types, edits, deletions, a clash, view-only and removed access between two Google accounts; a whole sale from lead to bank between two people through SharePoint; two people on one network folder, with a clash and a forged file | Passed on Google, SharePoint and a network folder; the whole journey on Google still to run |
 
-Real-world testing found and fixed real bugs: a second person on the same browser seeing the first person's customers (#75); two people's stock movements or payments on one invoice losing a change (#70); someone removed from a shared folder still seeing "Last synced" (#65); a card payment route that needed no sign-in (#64); team sync failing at its first step in real browsers (#60); an empty browser able to overwrite good backups (#59); sales counted twice (#55); project tasks never being saved, and everyone named "Managing Director" (#71); the same-address storage proxy being refused; print windows blocked by the security policy; supplier emails carrying made-up company details, orders from supplier quotes skipping approval, imported customers hidden by an unknown pipeline stage, bank money in shown as £0, and the task board never appearing (#79).
+Real-world testing found and fixed real bugs: a second person on the same browser seeing the first person's customers (#75); two people's stock movements or payments on one invoice losing a change (#70); someone removed from a shared folder still seeing "Last synced" (#65); a card payment route that needed no sign-in (#64); team sync failing at its first step in real browsers (#60); an empty browser able to overwrite good backups (#59); sales counted twice (#55); project tasks never being saved, and everyone named "Managing Director" (#71); the same-address storage proxy being refused; print windows blocked by the security policy; supplier emails carrying made-up company details, orders from supplier quotes skipping approval, imported customers hidden by an unknown pipeline stage, bank money in shown as £0, and the task board never appearing (#79); backups landing in the shared team folder where colleagues could open them, and a colleague being offered them to restore (#91); moving to a new shared space sending nothing, orders that couldn't become invoices, two people giving out the same quote or order number, orders from quotes ignoring credit holds, and some purchase orders queuing the bill twice (#92).
 
 To repeat the own-storage test on your own NAS:
 
@@ -110,7 +113,8 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 ### Known limits
 
 - The ledger isn't shared between devices. A colleague's payment shows on the invoice, but is only in the ledger of the device that recorded it, so do VAT returns on one device that has every sale and payment.
-- Team sync now shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. It has passed automated two-device tests; a full run with two real people (TEST 20) is next. Each person's business set-up, leave and HR records stay on their own device.
+- Team sync shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. The whole journey has passed with two people through SharePoint; Google and a mixed team are still to run. Each person's business set-up, leave and HR records stay on their own device.
+- Backups and team sync use different folders: Biscuit won't put backups in a shared team folder. If you used a folder for team sync before 24 December 2026, choose a backup folder again.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit without an account has no password. Anyone who types the same name in that browser opens its data.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
