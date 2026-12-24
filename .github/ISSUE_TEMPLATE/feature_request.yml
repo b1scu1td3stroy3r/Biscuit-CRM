@@ -1,0 +1,40 @@
+name: Suggest an improvement
+description: An idea that would make Biscuit work better for your business.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Please don't include customer, staff or business data."
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The job you're trying to get done, and what gets in the way today.
+      placeholder: "We take deposits on quotes, and I'd like to see which customers still owe theirs."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Your idea, if you have one. A rough description is fine.
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: Filled in by Biscuit when you use its Suggest an improvement button.
+  - type: input
+    id: version
+    attributes:
+      label: Biscuit version
+      description: Filled in by Biscuit when you use its Suggest an improvement button.
+  - type: dropdown
+    id: size
+    attributes:
+      label: Your business
+      options:
+        - Just me
+        - 2 to 10 people
+        - 11 to 50 people
+        - More than 50 people

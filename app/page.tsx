@@ -84,6 +84,7 @@ import SAPBOMDesk from '../components/SAPBOMDesk';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
+import SupportCard from '../components/SupportCard';
 import OpenBankingSyncModal from '../components/OpenBankingSyncModal';
 import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
@@ -1825,10 +1826,13 @@ function Dashboard() {
 
       {/* Screen: IT Helpdesk */}
       {viewMode === 'it_helpdesk' && (
-        <ITHelpdesk
-          currentProfile={currentProfile}
-          onWork={recordMyWork}
-        />
+        <div className="space-y-6">
+          <SupportCard screen="IT Helpdesk" />
+          <ITHelpdesk
+            currentProfile={currentProfile}
+            onWork={recordMyWork}
+          />
+        </div>
       )}
 
       {/* Screen: Management Hub — gated again at render for defence in depth */}
@@ -1837,6 +1841,7 @@ function Dashboard() {
           me={currentProfile}
           onOpenLeave={() => setViewMode('hub')}
           kpis={<ManagementHub currentProfile={currentProfile} />}
+          support={isMD ? <SupportCard screen="Management" /> : undefined}
         />
       )}
 

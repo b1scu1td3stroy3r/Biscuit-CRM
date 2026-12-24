@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem (private)
+    url: https://github.com/b1scu1td3stroy3r/Biscuit-CRM/security/advisories/new
+    about: For anything that could expose someone's data. Only the maintainer sees these.
+  - name: Guides
+    url: https://github.com/b1scu1td3stroy3r/Biscuit-CRM#readme
+    about: How Biscuit works, where your data lives, and step-by-step guides.
