@@ -92,9 +92,9 @@ describe('engine (IndexedDB)', () => {
     // Supplier invoices for 6 but only 4 arrived: held until approved with a reason
     const m = await recordSupplierInvoice('p1', { number: 'S-77', date: '2026-12-20', lines: [{ sku: 'WID-1', name: 'Widget', quantity: 6, unitCost: 2 }], vat: 2.4 });
     expect(m.ok).toBe(false);
-    await expect(approveSupplierInvoice('p1', 'Terry', undefined, 'invoice')).rejects.toThrow('doesn’t match');
+    await expect(approveSupplierInvoice('p1', 'Alex', undefined, 'invoice')).rejects.toThrow('doesn’t match');
     await recordSupplierInvoice('p1', { number: 'S-77', date: '2026-12-20', lines: [{ sku: 'WID-1', name: 'Widget', quantity: 4, unitCost: 2 }], vat: 1.6 });
-    await approveSupplierInvoice('p1', 'Terry', undefined, 'invoice');
+    await approveSupplierInvoice('p1', 'Alex', undefined, 'invoice');
     const tx = await db.table('financialTransactions').toArray();
     expect(tx[0]).toMatchObject({ category: 'Supplier Payable', grossAmount: 9.6, status: 'Pending' });
     expect((await db.journalEntries.toArray()).reduce((a, e) => a + e.amount, 0)).toBe(9.6);

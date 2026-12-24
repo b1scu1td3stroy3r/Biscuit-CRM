@@ -201,7 +201,7 @@ describe('browser session', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
       url.includes('/api/auth/microsoft/refresh')
         ? new Response(JSON.stringify({ access_token: 'fresh', expires_in: 3600 }))
-        : new Response(JSON.stringify({ displayName: 'Terry', mail: 't@x.test' }))
+        : new Response(JSON.stringify({ displayName: 'Alex', mail: 't@x.test' }))
     ));
     vi.resetModules();
     const ms = await import('../packages/storage/src/microsoftSync');

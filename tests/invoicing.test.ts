@@ -8,7 +8,7 @@ import { buildMime, isEmail, mailtoLink } from '../packages/storage/src/mailer';
 import { parseRate } from '../lib/fx';
 import { googleHasMail, microsoftHasMail } from '../lib/mailScope';
 
-const company = { name: 'Biscuit Test Ltd', address: '1 High St\nWarrington', vatNumber: 'GB123456789', sortCode: '12-34-56', accountNumber: '12345678', bankName: 'Test Bank' };
+const company = { name: 'Biscuit Test Ltd', address: '1 High St\nAnytown', vatNumber: 'GB123456789', sortCode: '12-34-56', accountNumber: '12345678', bankName: 'Test Bank' };
 
 function draft(p: Partial<Invoice> = {}): Invoice {
   return { ...newDraft({ customerName: 'Acme Ltd', customerEmail: 'ap@acme.co.uk', contactId: 7, lines: [{ description: 'Widgets', quantity: 10, unitPrice: 12.5, vatCode: 'standard' }] }), ...p };

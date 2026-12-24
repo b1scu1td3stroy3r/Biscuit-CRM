@@ -42,9 +42,9 @@ describe('merge and render', () => {
     expect(unknownMergeFields('{{firstName}} {{favouriteColour}} {{company|x}}')).toEqual(['favouriteColour']);
   });
   it('adds the legal footer and escapes HTML', () => {
-    const e = renderCampaignEmail({ subject: 'Hello {{firstName}}\nX', body: 'Hi <b>{{firstName}}</b>\n\nSee https://example.com.' }, { name: 'Ann Opt', email: 'a@b.co' }, { senderName: 'Terry', businessName: 'Biscuit Ltd', businessAddress: 'Warrington', unsubscribeUrl: 'https://relay.example/u?c=1' });
+    const e = renderCampaignEmail({ subject: 'Hello {{firstName}}\nX', body: 'Hi <b>{{firstName}}</b>\n\nSee https://example.com.' }, { name: 'Ann Opt', email: 'a@b.co' }, { senderName: 'Alex', businessName: 'Biscuit Ltd', businessAddress: 'Anytown', unsubscribeUrl: 'https://relay.example/u?c=1' });
     expect(e.subject).toBe('Hello Ann X');
-    expect(e.text).toContain('Biscuit Ltd, Warrington');
+    expect(e.text).toContain('Biscuit Ltd, Anytown');
     expect(e.text).toContain('unsubscribe here: https://relay.example/u?c=1');
     expect(e.html).toContain('&lt;b&gt;Ann&lt;/b&gt;');
     expect(e.html).toContain('<a href="https://example.com">');

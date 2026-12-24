@@ -12,8 +12,8 @@ beforeEach(async () => { await db.employees.clear(); localStorage.clear(); });
 
 describe('own profile', () => {
   it('is made once from the sign-in, even when asked for twice at the same time', async () => {
-    localStorage.setItem('biscuit_identity', JSON.stringify({ provider: 'google', email: 'terry@gmail.com', name: 'Terry', personal: true, role: 'MD', roleSource: 'personal' }));
-    const [a, b] = await Promise.all([ensureSelfProfile('Terry'), ensureSelfProfile('Terry')]);
+    localStorage.setItem('biscuit_identity', JSON.stringify({ provider: 'google', email: 'alex@gmail.com', name: 'Alex', personal: true, role: 'MD', roleSource: 'personal' }));
+    const [a, b] = await Promise.all([ensureSelfProfile('Alex'), ensureSelfProfile('Alex')]);
     expect(a.id).toBe(b.id);
     expect(await db.employees.count()).toBe(1);
     expect(a.department).toBe('MD');

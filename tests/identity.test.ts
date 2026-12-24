@@ -8,7 +8,7 @@ describe('isPersonalEmail', () => {
     }
   });
   it('treats company domains as work accounts', () => {
-    expect(isPersonalEmail('terry@biscuit.co.uk')).toBe(false);
+    expect(isPersonalEmail('alex@biscuit.co.uk')).toBe(false);
     expect(isPersonalEmail('x@gmail.co.uk.evil.com')).toBe(false);
     expect(isPersonalEmail('')).toBe(false);
   });
@@ -44,7 +44,7 @@ describe('roleFromJobTitle', () => {
 
 describe('decideRole', () => {
   it('personal email means sole trader with MD', () => {
-    expect(decideRole({ email: 'terry@gmail.com', jobTitle: 'Sales Assistant' })).toEqual({ personal: true, role: 'MD', roleSource: 'personal' });
+    expect(decideRole({ email: 'alex@gmail.com', jobTitle: 'Sales Assistant' })).toEqual({ personal: true, role: 'MD', roleSource: 'personal' });
   });
   it('work account uses the job title', () => {
     expect(decideRole({ email: 'a@acme.co.uk', jobTitle: 'Payroll Officer' })).toEqual({ personal: false, role: 'Finance', roleSource: 'job_title' });

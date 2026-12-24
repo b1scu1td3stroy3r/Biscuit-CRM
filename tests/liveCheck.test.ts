@@ -4,7 +4,7 @@ import { LiveCheckStore, runLiveCheck } from '../packages/storage/src/sync/liveC
 import { ok } from '../packages/storage/src/contract/types';
 import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
 
-function memoryStore(cloud = new MemoryCloud(), user = 'terry@example.com'): LiveCheckStore & { cloud: MemoryCloud } {
+function memoryStore(cloud = new MemoryCloud(), user = 'alex@example.com'): LiveCheckStore & { cloud: MemoryCloud } {
   const base = new MemoryLogStore(cloud, user);
   let n = 0;
   return Object.assign(base, {
