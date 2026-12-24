@@ -11,6 +11,7 @@ import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { scopeOf, TIERS, Tier } from '../packages/storage/src/progression';
 import { AssignmentState, canAssign, canWriteModules, MAX_TRAINING_XP, QuizQuestion, stateOf, TrainingAssignment, TrainingModule } from '../packages/storage/src/training';
 import { assign, complete, reopen, saveModule, unassign } from '../packages/storage/src/trainingStore';
+import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const DEPARTMENTS = ['Sales', 'Customer Services', 'Operations', 'Procurement', 'Finance', 'Marketing', 'HR', 'IT', 'MD'];
 const STATE_STYLE: Record<AssignmentState, string> = {
@@ -46,6 +47,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
     setRows(a);
   };
   useEffect(() => { load(); }, [me.id]);
+  useSyncRefresh(load);
 
   const byId = (id: string) => modules.find((m) => m.id === id);
   const mine = rows.filter((r) => r.employeeId === me.id && byId(r.moduleId)?.status !== 'archived');

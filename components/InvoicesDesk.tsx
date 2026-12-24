@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, Download, FileText, Mail, Plus, Settings, Trash2, X } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
+import { invoiceOrder, ordersToInvoice, OrderToInvoice } from '../packages/storage/src/quoteStore';
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
   draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
@@ -58,6 +59,11 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => setInvoices([]) });
     return () => sub.unsubscribe();
   }, []);
+  const [orders, setOrders] = useState<OrderToInvoice[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.table('dispatchOrders').toArray()).subscribe({ next: setOrders, error: () => setOrders([]) });
+    return () => sub.unsubscribe();
+  }, []);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -93,6 +99,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
 
   const contactFor = useCallback((inv: Invoice) => contacts.find(c => belongsTo(inv, c as any)), [contacts]);
   const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all));
+  const unbilled = invoices ? ordersToInvoice(orders, all) : [];
   const duplicates = useMemo(() => duplicateNumbers(all), [all]);
 
   const say = (kind: 'ok' | 'error', text: string) => {
@@ -297,6 +304,22 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
+            {unbilled.length > 0 && (
+              <select
+                value=""
+                aria-label="Invoice an order"
+                onChange={async e => {
+                  const o = unbilled.find(x => x.id === e.target.value);
+                  if (!o) return;
+                  const c = contacts.find(x => x.id === o.contactId);
+                  try { setEditing(await invoiceOrder(o.id, c ? termsFor(c, settings.termsDays) : settings.termsDays)); } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
+                }}
+                className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200"
+              >
+                <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
+                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(o.lineValues!.reduce((a, l) => a + l.quantity * l.unitPrice, 0), 'GBP')} + VAT</option>)}
+              </select>
+            )}
             {wonDeals.length > 0 && (
               <select
                 value=""

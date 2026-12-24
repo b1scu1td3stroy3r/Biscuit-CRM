@@ -13,6 +13,7 @@ import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
+import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'text-slate-300 border-slate-600' },
@@ -49,6 +50,7 @@ export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | nul
     setStructure(s);
   };
   useEffect(() => { load(); }, []);
+  useSyncRefresh(load);
 
   const shown = quotes.filter((q) => q.status !== 'superseded' && (filter === 'all' || !['converted', 'declined'].includes(q.status)));
   const view = quotes.find((q) => q.id === viewing) || null;

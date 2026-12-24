@@ -3,7 +3,10 @@
 
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { addDays, newDraft } from './invoicing';
+import { addDays, canTakeOrder, Invoice, newDraft } from './invoicing';
+import { loadInvoiceSettings } from './invoiceSettings';
+import { invoiceSeries } from './invoiceStore';
+import type { VatCode } from './vat';
 import { allowedActions, approvalFor, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
 import { loadStructure, requestApproval } from './approvals';
 import { randomRef } from './refs';
@@ -25,7 +28,7 @@ export async function newQuote(by: EmployeeProfile, customer: { contactId?: numb
 export async function saveDraft(q: Quote): Promise<Quote> {
   if (q.status !== 'draft') throw new Error('Only drafts can be edited. Revise it to make changes.');
   const s = await loadStructure();
-  const number = q.number || nextQuoteNumber(await db.quotes.toArray(), s.quotes.prefix);
+  const number = q.number || nextQuoteNumber(await db.quotes.toArray(), invoiceSeries(s.quotes.prefix || 'Q'));
   const saved = { ...q, number, updatedAt: now() };
   await db.quotes.put(saved);
   return saved;
@@ -95,15 +98,56 @@ export async function convertToOrder(id: string, by: string): Promise<{ orderNum
   const q = await db.quotes.get(id);
   if (!q || !allowedActions(q, today()).includes('convert')) throw new Error('Only accepted quotes can become orders.');
   const contact: any = q.contactId != null ? await db.contacts.get(q.contactId) : undefined;
+  if (q.orderType === 'on_account' && contact) {
+    // The same credit check as an order raised any other way.
+    const [invoices, settings] = await Promise.all([db.invoices.toArray(), loadInvoiceSettings()]);
+    const check = canTakeOrder(contact, invoices, settings.credit, today(), quoteTotals(q).total);
+    if (!check.ok) throw new Error(`${q.customerName} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
+  }
   const orderNumber = randomRef('ORD');
   const plan = await reserveForOrder(orderNumber, q.lines.map((l, i) => ({ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity })), by);
   await addRecord('dispatchOrders', {
     id: `DSP-${Date.now()}`, orderNumber, customer: q.customerName, contactId: q.contactId,
     destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
     status: 'Ready for Picking', paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
-    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: Math.round(l.unitPrice * (1 - l.discountPct / 100) * 100) / 100 })),
+    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: Math.round(l.unitPrice * (1 - l.discountPct / 100) * 100) / 100, vatCode: l.vatCode })),
     items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
   });
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });
   return { orderNumber, shortfalls: plan.shortfalls };
+}
+
+export interface OrderToInvoice {
+  id: string;
+  orderNumber: string;
+  customer: string;
+  contactId?: number;
+  status: string;
+  paymentRoute?: string;
+  invoiceId?: string;
+  lineValues?: { name: string; quantity: number; unitPrice: number; vatCode?: VatCode }[];
+}
+
+/** Orders sent out on account that nobody has invoiced yet. */
+export function ordersToInvoice(orders: OrderToInvoice[], invoices: Pick<Invoice, 'id' | 'status'>[]): OrderToInvoice[] {
+  const live = new Set(invoices.filter((i) => i.status !== 'void').map((i) => i.id)); // a deleted or voided invoice frees the order
+  return orders.filter((o) => o.status === 'Dispatched' && o.paymentRoute === 'Invoice Terms' && !(o.invoiceId && live.has(o.invoiceId)) && !!o.lineValues?.length);
+}
+
+/** A dispatched order → a draft invoice, ready to check and issue. The order remembers it, so it isn't billed twice. */
+export async function invoiceOrder(orderId: string, termsDays?: number): Promise<Invoice> {
+  const orders = db.table('dispatchOrders');
+  return db.transaction('rw', orders, db.contacts, db.invoices, async () => {
+    const o = (await orders.get(orderId)) as OrderToInvoice | undefined;
+    if (!o || !ordersToInvoice([o], await db.invoices.toArray()).length) throw new Error('That order has already been invoiced, or hasn’t been dispatched.');
+    const contact: any = o.contactId != null ? await db.contacts.get(o.contactId) : undefined;
+    const inv = newDraft({
+      customerName: o.customer, customerEmail: contact?.email || '', contactId: contact?.id, contactSyncId: contact?.syncId, billingAddress: contact?.billingAddress, termsDays,
+      lines: o.lineValues!.map((l) => ({ description: l.name, quantity: l.quantity, unitPrice: l.unitPrice, vatCode: l.vatCode ?? 'standard' })),
+    });
+    inv.notes = `Order ${o.orderNumber}.`;
+    await db.invoices.put(inv);
+    await orders.update(orderId, { invoiceId: inv.id });
+    return inv;
+  });
 }

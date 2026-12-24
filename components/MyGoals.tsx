@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Target } from 'lucide-react';
 import { EmployeeProfile } from '../packages/storage/src/db';
 import { Goal, MyAction, myActions, myGoals, toggleMyAction, updateMyGoal } from '../packages/storage/src/management';
+import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 export default function MyGoals({ me }: { me: EmployeeProfile }) {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -24,6 +25,7 @@ export default function MyGoals({ me }: { me: EmployeeProfile }) {
     }
   }, [me.id]);
   useEffect(() => { load(); }, [load]);
+  useSyncRefresh(load);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError('');

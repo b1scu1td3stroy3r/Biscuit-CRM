@@ -220,6 +220,27 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
   return recorded;
 }
 
+/**
+ * Shares records this space has never seen. Each row remembers what was last
+ * shared, but not where, so after moving to a different space nothing would
+ * look changed and nothing would be sent. Call it after a successful sync, when
+ * the engine knows everything the space already holds (deletions included).
+ */
+export async function shareMissing(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
+  let shared = 0;
+  for (const row of await local.all()) {
+    if (keyOf(row) == null || !row.syncId || row.isDeleted || engine.get(row.syncId)) continue;
+    const data = outgoingData(spec, row, ix);
+    const hash = fingerprint(data);
+    if (hash !== row.syncHash) continue; // edited meanwhile: the next run records it as usual
+    const saved = engine.put(spaceId, spec.entityType, row.syncId, data);
+    await local.update(keyOf(row), { syncVersion: saved.version });
+    meta.known[row.syncId] = true;
+    shared++;
+  }
+  return shared;
+}
+
 export interface Applied {
   added: number;
   updated: number;

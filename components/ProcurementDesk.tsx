@@ -37,16 +37,7 @@ import StockControl from './StockControl';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
-
-function nextPONumber(existing: { poNumber?: string }[]): string {
-  const year = new Date().getFullYear();
-  let max = 0;
-  for (const p of existing) {
-    const m = new RegExp(`^PO-${year}-(\\d+)$`).exec(p.poNumber || '');
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `PO-${year}-${String(max + 1).padStart(4, '0')}`;
-}
+import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -382,29 +373,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // 1. Update PO status to Sent
     setPos(pos.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
 
-    // 2. Queue Pending Supplier Payable in Finance Ledger
-    try {
-      const vat = po.amount * 0.20;
-      const gross = po.amount + vat;
-      const newPayable = {
-        id: randomRef('TX', 10),
-        type: 'outgoing',
-        category: 'Supplier Payable',
-        reference: po.poNumber,
-        counterparty: po.vendorName,
-        grossAmount: gross,
-        vatAmount: vat,
-        netAmount: po.amount,
-        status: 'Pending',
-        paymentMethod: 'Bank Transfer',
-        timestamp: new Date().toISOString()
-      };
-      addRecord('financialTransactions', newPayable).catch(console.warn);
-    } catch (err) {
-      console.warn('Failed to queue finance payable', err);
-    }
+    // The bill to pay is added when the supplier's invoice is checked, or typed in.
 
-    // 3. Post Finance To-Do Action in Newsfeed
+    // 2. Post Finance To-Do Action in Newsfeed
     try {
       await db.newsFeed.add({
         title: `ACTION REQUIRED: Supplier Payable ${po.poNumber}`,
@@ -767,7 +738,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                         }}
                         className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition"
                       >
-                        Transmit &rarr;
+                        Mark as sent
                       </button>
                     )}
                     {(po.status === 'Sent' || po.status === 'Approved' || (po.status as string) === 'Part received') && (

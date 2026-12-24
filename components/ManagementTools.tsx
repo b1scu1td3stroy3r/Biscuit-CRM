@@ -16,6 +16,7 @@ import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, Te
 import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { canDecide } from '../packages/storage/src/leave';
+import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 type Tab = 'team' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
@@ -50,6 +51,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     setMine(news.filter((n) => n.category === 'Announcement' && n.actor === me.name).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   };
   useEffect(() => { load(); }, [me?.id]);
+  useSyncRefresh(load);
 
   const run = async (f: () => Promise<any>, ok: string) => {
     setMsg(null);
