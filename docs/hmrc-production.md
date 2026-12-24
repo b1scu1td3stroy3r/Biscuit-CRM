@@ -1,3 +1,5 @@
+> **December 2026:** Biscuit isn't applying for its own production approval for now. Businesses that want to file real returns register their own in-house HMRC application instead: see [hmrc-own-credentials.md](hmrc-own-credentials.md). This page stays for if Biscuit applies later.
+
 # Applying for HMRC production credentials
 
 HMRC asks a set of questions before switching a Developer Hub application from sandbox to production ([terms of use](https://www.tax.service.gov.uk/api-documentation/docs/terms-of-use)). These are Biscuit's answers as of 0.2.0. Items marked **TO DO** need doing first; HMRC gives you six months to finish a request.

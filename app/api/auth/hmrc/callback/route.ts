@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HMRC_OAUTH_COOKIE, oauthCookieOptions, redirectUri, safeEqual } from '../../../../../lib/hmrcAuth';
 import { appBaseUrl } from '../../../../../lib/oauthPkce';
 import { applyCookies, exchangeToken, tokenCookies } from '../../../../../lib/hmrcServer';
+import { appFor } from '../../../../../lib/hmrcApp';
 
 export const runtime = 'nodejs';
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   const code = params.get('code');
   const state = params.get('state');
-  let saved: { state?: string; verifier?: string } = {};
+  let saved: { state?: string; verifier?: string; clientId?: string } = {};
   try {
     saved = JSON.parse(req.cookies.get(HMRC_OAUTH_COOKIE)?.value || '{}');
   } catch {
@@ -28,7 +29,9 @@ export async function GET(req: NextRequest) {
   }
   if (!code || !state || !saved.state || !saved.verifier || !safeEqual(state, saved.state)) return back('invalid_state');
 
-  const tokens = await exchangeToken({
+  const app = appFor(req);
+  if (!app || (saved.clientId && saved.clientId !== app.clientId)) return back('error');
+  const tokens = await exchangeToken(app, {
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri(req.nextUrl.origin),
