@@ -12,7 +12,7 @@ import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
 import { Invoice } from '../packages/storage/src/invoicing';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
-import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 
 export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
@@ -142,7 +142,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       aria-label="What was it" className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200 w-48" />
                     <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"
                       className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
-                      {VAT_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+                      {(l.type === 'CREDIT' ? VAT_CODES : PURCHASE_VAT_CODES).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                     </select>
                     <button disabled={busy} onClick={() => run(() => postUnmatched(l.id!, code, memos[l.id!]?.trim() || undefined))}
                       className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-[11px] font-semibold">Post to ledger</button>

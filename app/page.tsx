@@ -78,7 +78,6 @@ import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import HMRCComplianceBridgeModal from '../components/HMRCComplianceBridgeModal';
 import EnterpriseSSOModal from '../components/EnterpriseSSOModal';
 import SecurityThreatAuditModal from '../components/SecurityThreatAuditModal';
-import EnterpriseCompliancePackModal from '../components/EnterpriseCompliancePackModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import SAPBOMDesk from '../components/SAPBOMDesk';
@@ -278,7 +277,6 @@ function Dashboard() {
   const [showHMRCModal, setShowHMRCModal] = useState(false);
   const [showSSOModal, setShowSSOModal] = useState(false);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
-  const [showComplianceModal, setShowComplianceModal] = useState(false);
   const [showComputeWorkerModal, setShowComputeWorkerModal] = useState(false);
   const [showConnectorsModal, setShowConnectorsModal] = useState(false);
 
@@ -2658,7 +2656,6 @@ function Dashboard() {
       <HMRCComplianceBridgeModal isOpen={showHMRCModal} onClose={() => setShowHMRCModal(false)} />
       <EnterpriseSSOModal isOpen={showSSOModal} onClose={() => setShowSSOModal(false)} />
       <SecurityThreatAuditModal isOpen={showSecurityModal} onClose={() => setShowSecurityModal(false)} />
-      <EnterpriseCompliancePackModal isOpen={showComplianceModal} onClose={() => setShowComplianceModal(false)} />
       <BackgroundJobWorkerModal isOpen={showComputeWorkerModal} onClose={() => setShowComputeWorkerModal(false)} />
       <EnterpriseAppConnectorModal isOpen={showConnectorsModal} onClose={() => setShowConnectorsModal(false)} />
 

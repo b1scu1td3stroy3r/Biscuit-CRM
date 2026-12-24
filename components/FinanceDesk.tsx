@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, splitGross, splitNet, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -51,8 +51,8 @@ import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
 import BankMatchDesk from './BankMatchDesk';
 import { liveQuery } from 'dexie';
-import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
-import { creditInvoices, invoiceForContact, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
+import { creditVatCode, Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
+import { creditInvoices, invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { moneyIn } from '../packages/storage/src/moneyIn';
@@ -90,6 +90,10 @@ export interface FinancialTransaction {
   grossAmount: number;
   vatAmount: number;
   netAmount: number;
+  /** Supplier bills: the supplier's invoice number and date, and the VAT treatment chosen. */
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  vatCode?: VatCode;
   status: 'Settled' | 'Pending' | 'On Hold';
   paymentMethod: 'Stripe Card' | 'BACS / Direct Debit' | 'Bank Transfer' | 'Direct Payroll' | 'Credit Offset';
   timestamp: string;
@@ -166,7 +170,7 @@ export default function FinanceDesk({
         <body>
           <div class="header">
             <h1 style="margin: 0; font-size: 22px;">${title}</h1>
-            <div class="meta">Accounting Standard: Double-Entry FRS 102 Compliant | Generated: ${new Date().toLocaleDateString('en-GB')}</div>
+            <div class="meta">From Biscuit's ledger, for management use. Not reviewed by an accountant. Generated ${new Date().toLocaleDateString('en-GB')}</div>
           </div>
           ${
             isPnl
@@ -312,12 +316,23 @@ export default function FinanceDesk({
   const vatBasis: VatBasis = schemeSaved
     ? hmrcSettings.accountingScheme === 'Cash Accounting' ? 'cash' : 'invoice'
     : defaultVatBasis(liveLedger);
-  const changeVatBasis = (basis: VatBasis) => {
+  const changeVatBasis = async (basis: VatBasis) => {
     if (basis === vatBasis && schemeSaved) return;
+    const leaving = basis === 'invoice' && vatBasis === 'cash';
+    const owed = leaving ? await leaveCashAccounting(undefined, true) : null;
+    const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+    const outstanding = owed && (owed.invoices || owed.bills)
+      ? `\n\nLeaving cash accounting means counting the VAT on what's still unpaid. Biscuit will add this to your ledger today: £${owed.salesVat.toFixed(2)} VAT on ${count(owed.invoices, 'unpaid sales invoice')}, and £${owed.purchaseVat.toFixed(2)} to reclaim on ${count(owed.bills, 'unpaid supplier bill')}. HMRC can let you spread the sales part over 6 months: ask your accountant before switching if you need that.`
+      : '';
     const ok = window.confirm(
-      `Use ${basis === 'invoice' ? 'Standard Accrual (invoice basis: VAT when invoices are issued)' : 'the Cash Accounting Scheme (cash basis: VAT when money moves)'}?\n\nEntries already in the ledger are not changed. Only switch at the start of a VAT period, and check with your accountant: the cash accounting scheme has eligibility rules.`
+      `Use ${basis === 'invoice' ? 'Standard Accrual (invoice basis: VAT when invoices are issued)' : 'the Cash Accounting Scheme (cash basis: VAT when money moves)'}?${outstanding}\n\nEntries already in the ledger are not changed. Only switch at the start of a VAT period, and check with your accountant: the cash accounting scheme has eligibility rules.`
     );
     if (!ok) return;
+    if (leaving) {
+      try { await leaveCashAccounting(); } catch (err) {
+        return alert(`Nothing was changed: ${err instanceof Error ? err.message : err}`);
+      }
+    }
     handleSaveHmrcSettings({ accountingScheme: basis === 'cash' ? 'Cash Accounting' : 'Standard Accrual' });
   };
 
@@ -334,6 +349,7 @@ export default function FinanceDesk({
   // Credit Note Modal State
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
   const [creditNoteAmount, setCreditNoteAmount] = useState('');
+  const [creditNoteVat, setCreditNoteVat] = useState<VatCode | ''>('');
   const [creditNoteReason, setCreditNoteReason] = useState('Goodwill / Damaged packaging');
 
   // Companies House Check State
@@ -368,6 +384,9 @@ export default function FinanceDesk({
     invoiceNumber: '',
     poReference: '',
     netAmount: '',
+    vatCode: 'standard' as VatCode,
+    vatAmount: '', // blank = worked out from the rate
+    invoiceDate: new Date().toISOString().slice(0, 10),
     paymentTerms: 'Net 30'
   });
 
@@ -565,6 +584,11 @@ export default function FinanceDesk({
       alert('Please enter a valid credit note amount.');
       return;
     }
+    if (!creditNoteVat) {
+      alert('Choose the VAT rate that was on the sale.');
+      return;
+    }
+    const credit = splitNet(amt, creditNoteVat);
 
     const crnNumber = randomRef('CRN');
     const newCreditNote: CreditNote = {
@@ -584,11 +608,11 @@ export default function FinanceDesk({
     // Invoice basis: reverse that part of the sale and its output VAT now.
     // (Cash basis: the refund is posted when it leaves the bank.)
     if (vatBasis === 'invoice') {
-      await postToLedger(postingsForCreditNote({ date: new Date().toISOString().split('T')[0], reference: crnNumber, memo: `Credit note: ${creditNoteReason}`, net: amt, code: 'standard' }));
+      await postToLedger(postingsForCreditNote({ date: new Date().toISOString().split('T')[0], reference: crnNumber, memo: `Credit note: ${creditNoteReason}`, net: amt, code: creditNoteVat }));
     }
 
     // Take it off what they owe, so they aren't chased for money you've credited.
-    const { changed } = await creditInvoices(creditNoteContact, splitNet(amt, 'standard').gross, crnNumber);
+    const { changed } = await creditInvoices(creditNoteContact, credit.gross, crnNumber);
     for (const inv of changed) await mirrorToContact(inv, [creditNoteContact]);
 
     // Deduct amount from dealValue or record as credit adjustment
@@ -604,8 +628,8 @@ export default function FinanceDesk({
       category: 'Credit Note Adjustment',
       reference: crnNumber,
       counterparty: creditNoteContact.company || creditNoteContact.name,
-      grossAmount: splitNet(amt, 'standard').gross,
-      vatAmount: splitNet(amt, 'standard').vat,
+      grossAmount: credit.gross,
+      vatAmount: credit.vat,
       netAmount: amt,
       status: 'Settled',
       paymentMethod: 'Credit Offset',
@@ -738,6 +762,13 @@ export default function FinanceDesk({
     alert(`✅ Invoice settled: £${payingTransaction.grossAmount.toFixed(2)} paid to ${payingTransaction.counterparty} via ${methodUsed}.`);
   };
 
+  /** The VAT on the bill being typed in: what the supplier charged if it's been entered, or what the rate gives. */
+  const newInvoiceTotals = (net: number) => {
+    const typed = parseFloat(newInvoiceForm.vatAmount);
+    const vat = rateFor(newInvoiceForm.vatCode) === 0 ? 0 : typed >= 0 ? Math.round(typed * 100) / 100 : splitNet(net, newInvoiceForm.vatCode).vat;
+    return { vat, gross: Math.round((net + vat) * 100) / 100 };
+  };
+
   // Add Manual Received Supplier Invoice
   const handleAddReceivedInvoice = (e: React.FormEvent) => {
     e.preventDefault();
@@ -747,18 +778,21 @@ export default function FinanceDesk({
       return;
     }
 
-    const { vat, gross } = splitNet(net, 'standard');
-    const invRef = newInvoiceForm.invoiceNumber || randomRef('INV');
+    const { vat, gross } = newInvoiceTotals(net);
+    const invRef = newInvoiceForm.invoiceNumber.trim() || randomRef('INV');
 
     // Invoice basis: input VAT is reclaimable when the supplier invoice arrives.
     if (vatBasis === 'invoice') {
-      postToLedger(postingsForPurchaseInvoice({ date: new Date().toISOString().split('T')[0], reference: invRef, memo: `Supplier invoice from ${newInvoiceForm.vendorName}`, net, code: 'standard' }));
+      postToLedger(postingsForPurchaseInvoice({ date: newInvoiceForm.invoiceDate, reference: invRef, memo: `Supplier invoice from ${newInvoiceForm.vendorName}`, net, vat, code: newInvoiceForm.vatCode }));
     }
 
     recordTransaction({
       type: 'outgoing',
       category: 'Supplier Payable',
       reference: `${invRef} [PO: ${newInvoiceForm.poReference || 'Direct'}]`,
+      invoiceNumber: invRef,
+      invoiceDate: newInvoiceForm.invoiceDate,
+      vatCode: newInvoiceForm.vatCode,
       counterparty: newInvoiceForm.vendorName,
       grossAmount: gross,
       vatAmount: vat,
@@ -774,6 +808,9 @@ export default function FinanceDesk({
       invoiceNumber: '',
       poReference: '',
       netAmount: '',
+      vatCode: 'standard',
+      vatAmount: '',
+      invoiceDate: new Date().toISOString().slice(0, 10),
       paymentTerms: 'Net 30'
     });
     alert('✅ Supplier invoice received and queued for payment.');
@@ -1403,7 +1440,7 @@ export default function FinanceDesk({
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 align-middle">
                         <button
-                          onClick={() => setCreditNoteContact(contact)}
+                          onClick={() => { setCreditNoteContact(contact); setCreditNoteVat(creditVatCode(contact, salesInvoices) ?? ''); }}
                           className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-[11px] inline-flex items-center gap-1 transition"
                           title="Raise Credit Note"
                         >
@@ -2583,10 +2620,52 @@ export default function FinanceDesk({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="bill-date" className="block text-xs font-semibold text-slate-300 mb-1">Date on the invoice</label>
+                  <input
+                    id="bill-date"
+                    type="date"
+                    required
+                    value={newInvoiceForm.invoiceDate}
+                    onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, invoiceDate: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="bill-vat-code" className="block text-xs font-semibold text-slate-300 mb-1">VAT rate</label>
+                  <select
+                    id="bill-vat-code"
+                    value={newInvoiceForm.vatCode}
+                    onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, vatCode: e.target.value as VatCode, vatAmount: '' })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
+                  >
+                    {PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {rateFor(newInvoiceForm.vatCode) > 0 && (
+                <div>
+                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice (£)</label>
+                  <input
+                    id="bill-vat"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder={newInvoiceTotals(parseFloat(newInvoiceForm.netAmount) || 0).vat.toFixed(2)}
+                    value={newInvoiceForm.vatAmount}
+                    onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, vatAmount: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400 font-mono"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">Leave blank to work it out from the rate. If the supplier&apos;s figure is a little different, type theirs.</p>
+                </div>
+              )}
+
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono flex justify-between">
-                <span className="text-slate-400">Total with 20% VAT:</span>
+                <span className="text-slate-400">Total to pay:</span>
                 <span className="text-emerald-400 font-bold">
-                  £{((parseFloat(newInvoiceForm.netAmount) || 0) * 1.2).toFixed(2)}
+                  £{newInvoiceTotals(parseFloat(newInvoiceForm.netAmount) || 0).gross.toFixed(2)}
                 </span>
               </div>
 
@@ -2697,7 +2776,7 @@ export default function FinanceDesk({
 
             <form onSubmit={handleRaiseCreditNote} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Credit Note Amount (£)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Credit note amount, before VAT (£)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2708,6 +2787,23 @@ export default function FinanceDesk({
                   onChange={(e) => setCreditNoteAmount(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="credit-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT rate on the sale</label>
+                <select
+                  id="credit-vat"
+                  required
+                  value={creditNoteVat}
+                  onChange={(e) => setCreditNoteVat(e.target.value as VatCode)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
+                >
+                  <option value="">Choose…</option>
+                  {VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+                {creditNoteVat && Number(creditNoteAmount) > 0 && (
+                  <p className="text-[11px] text-slate-400 mt-1">Credit with VAT: £{splitNet(Number(creditNoteAmount), creditNoteVat).gross.toFixed(2)}</p>
+                )}
               </div>
 
               <div>

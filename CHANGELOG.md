@@ -3,6 +3,7 @@
 ## Unreleased
 
 **New**
+- Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
 - After a call, choose a next step (call back, send a quote, email information, not interested): Biscuit adds a task on the task board for the next working day or a date you pick, and moves early-stage contacts along the pipeline. The outcome suggests the usual step.
 - Help and support in IT Helpdesk and Management (MD): report a problem or suggest an improvement on GitHub with safe details filled in, or report a security problem privately. Issue templates for problems and ideas.
 - Each business can use its own HMRC application (an in-house application from the HMRC Developer Hub) to file real VAT returns; Biscuit's own stays on the sandbox. Credentials are checked with HMRC and kept encrypted in an HttpOnly cookie.
