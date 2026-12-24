@@ -8,12 +8,13 @@
 
 import { randomRef } from './refs';
 import { recordWork } from './progressionStore';
+import { supplierBillPostings } from './supplierBills';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
 import {
   belongsTo, CREDIT_METHOD, daysOverdue, draftFromDeal, Invoice, invoiceTotals, InvoicePayment, isAlreadyInvoiced, isOpen, issue,
-  postingsForIssue, postingsForPayment, recordPayment, reminderDue, ReminderRule, ReminderStage,
+  postingsForIssue, postingsForOutstanding, postingsForPayment, recordPayment, reminderDue, ReminderRule, ReminderStage,
 } from './invoicing';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
 
@@ -56,6 +57,42 @@ export function invoiceSeries(prefix: string): string {
     globalThis.localStorage?.setItem(SERIES_KEY, code);
   }
   return `${prefix}-${code}`;
+}
+
+export interface LeavingCashAccounting { invoices: number; salesVat: number; bills: number; purchaseVat: number }
+
+/**
+ * Leaving the cash accounting scheme: HMRC wants the VAT on sales not yet paid
+ * for (VAT Notice 731, 6.4), and lets the VAT on unpaid supplier bills be
+ * claimed. Posts both, once, dated `date`. `preview` works it out and changes
+ * nothing. Later payments then only clear the balance.
+ */
+export async function leaveCashAccounting(date = isoToday(), preview = false): Promise<LeavingCashAccounting> {
+  const bills = db.table('financialTransactions');
+  return db.transaction(preview ? 'r' : 'rw', db.invoices, db.journalEntries, bills, async () => {
+    const out: LeavingCashAccounting = { invoices: 0, salesVat: 0, bills: 0, purchaseVat: 0 };
+    const add: Omit<JournalEntry, 'id'>[] = [];
+    const vatIn = (es: Omit<JournalEntry, 'id'>[], account: string, side: 'debitAccount' | 'creditAccount') => es.reduce((a, e) => a + (e[side] === account ? Math.round(e.amount * 100) : 0), 0);
+    let sales = 0, purchases = 0;
+    for (const inv of await db.invoices.toArray()) {
+      if (!isOpen(inv) || (await issueEntries(inv.number)).length) continue;
+      const es = postingsForOutstanding(inv, date);
+      if (!es.length) continue;
+      out.invoices++;
+      sales += vatIn(es, ACCOUNTS.outputVat, 'creditAccount');
+      add.push(...es);
+    }
+    for (const bill of (await bills.toArray()) as any[]) {
+      if (bill.type !== 'outgoing' || bill.category !== 'Supplier Payable' || bill.status === 'Settled') continue;
+      const es = await supplierBillPostings(bill, date);
+      if (!es.length) continue;
+      out.bills++;
+      purchases += vatIn(es, ACCOUNTS.inputVat, 'debitAccount');
+      add.push(...es);
+    }
+    if (!preview && add.length) await db.journalEntries.bulkAdd(add as JournalEntry[]);
+    return { ...out, salesVat: sales / 100, purchaseVat: purchases / 100 };
+  });
 }
 
 /** Issues a draft: number, dates and (on invoice basis) the ledger, all or nothing. Issuing twice does nothing the second time. */
