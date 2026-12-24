@@ -8,7 +8,7 @@
 // announcements, KPIs, and (directors) how the business is set up.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, Building2, CheckCircle2, ClipboardCheck, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -17,12 +17,12 @@ import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructu
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { canDecide } from '../packages/storage/src/leave';
 
-type Tab = 'team' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup';
+type Tab = 'team' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export default function ManagementTools({ me, kpis, onOpenLeave }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void }) {
+export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');
   const [roster, setRoster] = useState<EmployeeProfile[]>([]);
   const [rows, setRows] = useState<TeamRow[]>([]);
@@ -70,6 +70,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave }: { me: Employe
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
     ...(isDirector ? [{ id: 'setup' as Tab, label: 'Business set-up', icon: <Building2 className="w-3.5 h-3.5" /> }] : []),
+    ...(support ? [{ id: 'support' as Tab, label: 'Help and support', icon: <LifeBuoy className="w-3.5 h-3.5" /> }] : []),
   ];
 
   return (
@@ -140,6 +141,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave }: { me: Employe
       {tab === 'announce' && <AnnounceTab me={me} mine={mine} run={run} />}
       {tab === 'kpis' && kpis}
       {tab === 'setup' && isDirector && <SetupTab run={run} />}
+      {tab === 'support' && support}
     </div>
   );
 }

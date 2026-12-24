@@ -1,0 +1,42 @@
+'use client';
+
+// Help and support: report a problem, suggest an improvement, report a
+// security problem privately, or read the guides. Reports open on GitHub with
+// only safe details filled in (lib/supportLinks.ts).
+
+import React from 'react';
+import { BookOpen, Bug, LifeBuoy, Lightbulb, ShieldAlert } from 'lucide-react';
+import { GUIDES_URL, SECURITY_REPORT_URL, issueUrl } from '../lib/supportLinks';
+import pkg from '../package.json';
+
+export default function SupportCard({ screen }: { screen: string }) {
+  const details = () => ({ screen, version: pkg.version, userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent });
+  const link = 'flex items-start gap-2.5 p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-600 hover:bg-slate-900 transition text-left';
+  return (
+    <section aria-label="Help and support" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+      <div>
+        <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2"><LifeBuoy className="w-4 h-4 text-amber-400" /> Help and support</h3>
+        <p className="text-xs text-slate-400">Problems and ideas go to Biscuit’s GitHub page, where they’re public: please don’t include customer, staff or business data. You’ll need a free GitHub account to post.</p>
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <a className={link} href={issueUrl('problem', details())} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.currentTarget.href = issueUrl('problem', details()); }}>
+          <Bug className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+          <span><span className="block text-xs font-semibold text-slate-100">Report a problem</span><span className="block text-[11px] text-slate-400">Something isn’t working. Your Biscuit version, browser and this screen are filled in for you.</span></span>
+        </a>
+        <a className={link} href={issueUrl('idea', details())} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.currentTarget.href = issueUrl('idea', details()); }}>
+          <Lightbulb className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+          <span><span className="block text-xs font-semibold text-slate-100">Suggest an improvement</span><span className="block text-[11px] text-slate-400">An idea that would make Biscuit work better for you.</span></span>
+        </a>
+        <a className={link} href={SECURITY_REPORT_URL} target="_blank" rel="noopener noreferrer">
+          <ShieldAlert className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+          <span><span className="block text-xs font-semibold text-slate-100">Report a security problem</span><span className="block text-[11px] text-slate-400">Private: only Biscuit’s maintainer sees it. Use this if you could see data you shouldn’t.</span></span>
+        </a>
+        <a className={link} href={GUIDES_URL} target="_blank" rel="noopener noreferrer">
+          <BookOpen className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+          <span><span className="block text-xs font-semibold text-slate-100">Read the guides</span><span className="block text-[11px] text-slate-400">How Biscuit works, where your data lives, and step-by-step set-up.</span></span>
+        </a>
+      </div>
+      <p className="text-[10px] text-slate-500">Biscuit {pkg.version} · free and open source</p>
+    </section>
+  );
+}

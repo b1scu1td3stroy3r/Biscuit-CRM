@@ -128,6 +128,13 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 All setup values are listed in [`.env.example`](.env.example).
 
+## Getting help
+
+In Biscuit, **IT Helpdesk** (and **Management → Help and support** for the MD) has a Help and support card:
+
+- **Report a problem** or **Suggest an improvement** opens a GitHub issue with Biscuit's version, your browser and the screen filled in. GitHub issues are public, so please leave out customer, staff and business data. You'll need a free GitHub account.
+- **Report a security problem** goes to GitHub's [private vulnerability reporting](https://github.com/b1scu1td3stroy3r/Biscuit-CRM/security/advisories/new): only the maintainer sees it.
+
 ## Security
 
 - Every state-changing request to Biscuit's server must come from Biscuit's own pages; a strict Content-Security-Policy means only Biscuit's own scripts run.
