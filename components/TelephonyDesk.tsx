@@ -4,6 +4,7 @@
 // live call console (timer, outcome, notes, recording), and the connection to
 // the business's own phone system for incoming-call screen pops.
 
+import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, Square } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
@@ -29,6 +30,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
   const [seconds, setSeconds] = useState(0);
   const [outcome, setOutcome] = useState<Outcome>('Connected');
   const [notes, setNotes] = useState('');
+  const [nextStep, setNextStep] = useState<NextStep>('quote');
+  const [nextStepTouched, setNextStepTouched] = useState(false);
+  const [followUpOn, setFollowUpOn] = useState('');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [search, setSearch] = useState('');
 
@@ -177,7 +181,12 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
       payload: { id: contact.id, internalNotes, lastCallDuration: duration, lastCallTimestamp: now, updatedAt: now },
       timestamp: Date.now(),
     });
-    setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s).` });
+    const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser });
+    const done = await applyFollowUp(contact.id, plan).catch(() => ({} as { taskId?: string; stage?: Contact['stage'] }));
+    const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : ''].filter(Boolean).join('; ');
+    setNextStepTouched(false);
+    setFollowUpOn('');
+    setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.` });
   };
 
   const saveRelay = async () => {
@@ -228,7 +237,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="text-[11px] font-semibold text-slate-400">
               Outcome
-              <select value={outcome} onChange={(e) => setOutcome(e.target.value as Outcome)} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
+              <select value={outcome} onChange={(e) => { const o = e.target.value as Outcome; setOutcome(o); if (!nextStepTouched) setNextStep(suggestedNextStep(CALL_LOG_OUTCOME[o])); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
                 <option value="Connected">Spoke with the decision maker</option>
                 <option value="Voicemail">Left voicemail</option>
                 <option value="Gatekeeper">Stopped at reception</option>
@@ -239,6 +248,18 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
               Notes
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, follow up by email" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
             </label>
+            <label className="text-[11px] font-semibold text-slate-400">
+              Next step
+              <select value={nextStep} onChange={(e) => { setNextStep(e.target.value as NextStep); setNextStepTouched(true); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
+                {NEXT_STEPS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
+              </select>
+            </label>
+            {nextStep !== 'none' && nextStep !== 'not_interested' && (
+              <label className="text-[11px] font-semibold text-slate-400">
+                By (optional, next working day if blank)
+                <input type="date" value={followUpOn} onChange={(e) => setFollowUpOn(e.target.value)} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200" />
+              </label>
+            )}
           </div>
 
           {recordingSupported() && (

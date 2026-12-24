@@ -1,5 +1,6 @@
 'use client';
 
+import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useState, useEffect } from 'react';
 import { 
   X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
@@ -14,6 +15,8 @@ interface DealDetailDrawerProps {
   onClose: () => void;
   onAdvanceStage: (contact: Contact) => void;
   onContactUpdated: () => void;
+  /** Who is logging calls (shown as the caller and given any follow-up task). */
+  currentUser?: string;
 }
 
 const STAGES = [
@@ -32,6 +35,7 @@ export default function DealDetailDrawer({
   onClose,
   onAdvanceStage,
   onContactUpdated,
+  currentUser = '',
 }: DealDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'milestones'>('overview');
   const [enableCreativeSignoffs, setEnableCreativeSignoffs] = useState<boolean>(false);
@@ -76,6 +80,8 @@ export default function DealDetailDrawer({
   const [isSaving, setIsSaving] = useState(false);
   const [showCallLog, setShowCallLog] = useState(false);
   const [callOutcome, setCallOutcome] = useState<CallLog['outcome']>('Spoke with DM');
+  const [callNext, setCallNext] = useState<NextStep>('quote');
+  const [callFollowOn, setCallFollowOn] = useState('');
   const [callDuration, setCallDuration] = useState('');
   const [callNotes, setCallNotes] = useState('');
 
@@ -105,17 +111,22 @@ export default function DealDetailDrawer({
       contactName: contact.name || '',
       companyName: contact.company,
       phoneNumber: contact.phone || '',
-      callerName: contact.name || contact.company || 'Unknown',
+      callerName: currentUser || 'Unknown',
       direction: 'Outbound',
       durationSeconds: Math.max(0, parseInt(callDuration || '0', 10) || 0),
       outcome: callOutcome,
       notes: callNotes,
       timestamp: new Date().toISOString(),
     });
+    const plan = planFollowUp(contact, callNext, { today: new Date().toISOString(), dueOn: callFollowOn || undefined, assignee: currentUser || 'Unassigned' });
+    await applyFollowUp(contact.id, plan).catch(() => undefined);
+    if (plan.task || plan.stage) onContactUpdated();
     setShowCallLog(false);
     setCallDuration('');
     setCallNotes('');
     setCallOutcome('Spoke with DM');
+    setCallNext('quote');
+    setCallFollowOn('');
   };
 
   const handleSaveContact = async (e: React.FormEvent) => {
@@ -296,7 +307,7 @@ export default function DealDetailDrawer({
                               <div className="grid grid-cols-2 gap-2">
                                 <select
                                   value={callOutcome}
-                                  onChange={(e) => setCallOutcome(e.target.value as CallLog['outcome'])}
+                                  onChange={(e) => { const o = e.target.value as CallLog['outcome']; setCallOutcome(o); setCallNext(suggestedNextStep(o)); }}
                                   className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
                                 >
                                   <option>Spoke with DM</option>
@@ -321,6 +332,14 @@ export default function DealDetailDrawer({
                                 placeholder="Call notes…"
                                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-600"
                               />
+                              <div className="grid grid-cols-2 gap-2">
+                                <select aria-label="Next step" value={callNext} onChange={(e) => setCallNext(e.target.value as NextStep)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200">
+                                  {NEXT_STEPS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
+                                </select>
+                                {callNext !== 'none' && callNext !== 'not_interested' && (
+                                  <input aria-label="Follow up by" type="date" value={callFollowOn} onChange={(e) => setCallFollowOn(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200" />
+                                )}
+                              </div>
                               <div className="flex justify-end gap-2">
                                 <button onClick={() => setShowCallLog(false)} className="text-[11px] text-slate-400 hover:text-white px-2 py-1">Cancel</button>
                                 <button onClick={handleSaveCallLog} className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950">Save call</button>
