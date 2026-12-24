@@ -1,0 +1,108 @@
+// Backups and team sync keep separate folders (TEST 11, 24 Dec): a team folder is
+// open to colleagues, and a backup holds records that stay on one device.
+// Also the Team sync window's starting choices and its sent/received summary.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { db } from '../packages/storage/src/db';
+import { chooseFolder, ownBackupTargets, savedFolder } from '../packages/storage/src/ownStorage';
+import type { DirHandle } from '../packages/storage/src/sync/folderStore';
+import { initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
+
+const ls = new Map<string, string>();
+(globalThis as any).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k), clear: () => ls.clear() };
+
+// Handles carry methods, which IndexedDB in tests can't store, so settings live in a map here.
+const settings = new Map<string, unknown>();
+let nextPick: DirHandle;
+
+const folder = (name: string, entry = name): DirHandle => ({
+  kind: 'directory', name,
+  getDirectoryHandle: async () => { throw new Error('not used'); },
+  getFileHandle: async () => { throw new Error('not used'); },
+  removeEntry: async () => {},
+  values: async function* () {},
+  isSameEntry: async (other: any) => other?.entry === entry,
+  entry,
+} as any);
+
+beforeEach(() => {
+  settings.clear();
+  localStorage.clear();
+  vi.spyOn(db.settings, 'get').mockImplementation((async (key: string) => (settings.has(key) ? { key, value: settings.get(key) } : undefined)) as any);
+  vi.spyOn(db.settings, 'put').mockImplementation((async (row: any) => { settings.set(row.key, row.value); return row.key; }) as any);
+  vi.spyOn(db.settings, 'delete').mockImplementation((async (key: string) => { settings.delete(key); }) as any);
+  (globalThis as any).window = { showDirectoryPicker: async () => nextPick };
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (globalThis as any).window;
+});
+
+describe('backup and team folders', () => {
+  it('keeps them apart', async () => {
+    nextPick = folder('Shared team');
+    await chooseFolder('team');
+    nextPick = folder('My backups');
+    await chooseFolder('backup');
+    expect((await savedFolder('team'))?.name).toBe('Shared team');
+    expect((await savedFolder('backup'))?.name).toBe('My backups');
+    expect((await ownBackupTargets()).map((t) => t.label)).toEqual(['the folder "My backups"']);
+  });
+
+  it('refuses the team folder for backups, and the other way round', async () => {
+    nextPick = folder('Shared team');
+    await chooseFolder('team');
+    nextPick = folder('Shared team (same folder)', 'Shared team');
+    await expect(chooseFolder('backup')).rejects.toThrow(/colleagues can open/);
+    expect(await savedFolder('backup')).toBeNull();
+
+    settings.clear();
+    nextPick = folder('My backups');
+    await chooseFolder('backup');
+    nextPick = folder('My backups', 'My backups');
+    await expect(chooseFolder('team')).rejects.toThrow(/your backup folder/);
+  });
+
+  it('never backs up into the team folder, however both came to point at it', async () => {
+    const shared = folder('Shared');
+    settings.set('biscuit_team_folder', shared);
+    settings.set('biscuit_backup_folder', folder('Shared again', 'Shared'));
+    expect(await ownBackupTargets()).toEqual([]);
+  });
+
+  it('moves the old shared setting to team sync when team sync used a folder', async () => {
+    localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'folder', spaceId: 'T', spaceName: 'T' }));
+    settings.set('biscuit_storage_folder', folder('Old'));
+    expect((await savedFolder('team'))?.name).toBe('Old');
+    expect(await savedFolder('backup')).toBeNull();
+    expect(settings.has('biscuit_storage_folder')).toBe(false);
+  });
+
+  it('moves the old shared setting to backups otherwise', async () => {
+    settings.set('biscuit_storage_folder', folder('Old'));
+    expect((await savedFolder('backup'))?.name).toBe('Old');
+    expect(await savedFolder('team')).toBeNull();
+  });
+});
+
+describe('Team sync window', () => {
+  it('opens on the saved storage, then the last one chosen, then the account’s own', () => {
+    expect(initialTeamSyncProvider({ provider: 'webdav' }, { provider: 'folder' }, 'google')).toBe('webdav');
+    expect(initialTeamSyncProvider(null, { provider: 'folder' }, 'microsoft')).toBe('folder');
+    expect(initialTeamSyncProvider(null, {}, 'microsoft')).toBe('microsoft');
+    expect(initialTeamSyncProvider(null, {}, 'google')).toBe('google');
+  });
+
+  it('opens on a folder for someone without a Google or Microsoft account', () => {
+    expect(initialTeamSyncProvider(null, {}, 'local')).toBe('folder');
+  });
+
+  it('says when changes really went out and came in, not just the latest run', () => {
+    const at = (t: string) => `2026-12-24T${t}Z`;
+    expect(syncSummary({ lastRunAt: at('18:20:30'), lastSent: { count: 1, at: at('18:20:14') }, lastReceived: null }))
+      .toMatch(/^Last synced \d\d:\d\d:\d\d\. Sent 1 change at \d\d:\d\d:\d\d\.$/);
+    expect(syncSummary({ lastRunAt: at('18:20:30'), lastSent: { count: 3, at: at('18:16:28') }, lastReceived: { count: 2, at: at('18:19:00') } }))
+      .toMatch(/Sent 3 changes at .+; received 2 changes at .+\.$/);
+    expect(syncSummary({ lastRunAt: at('18:20:30'), lastSent: null, lastReceived: null })).toMatch(/Nothing sent or received yet\.$/);
+    expect(syncSummary({ lastRunAt: null, lastSent: null, lastReceived: null })).toBe('Waiting for the first sync.');
+  });
+});

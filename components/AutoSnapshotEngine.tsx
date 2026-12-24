@@ -44,6 +44,12 @@ export default function AutoSnapshotEngine() {
   const [isPersisted, setIsPersisted] = useState<boolean | null>(null);
   const [lastSnapshot, setLastSnapshot] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
+  useEffect(() => {
+    if (!showPrompt) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowPrompt(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPrompt]);
   const [lastVerified, setLastVerified] = useState<Record<BackupProvider, VerifiedBackup | null>>({ google: null, microsoft: null, folder: null, webdav: null });
   const [folderName, setFolderName] = useState<string | null>(null);
   const [driveBusy, setDriveBusy] = useState<string | null>(null);
@@ -98,7 +104,7 @@ export default function AutoSnapshotEngine() {
     }
     // A folder or your own server: back up every ten minutes too, if set up
     // and (for a folder) the browser still has permission. Never prompts.
-    savedFolder().then(d => setFolderName(d?.name || null));
+    savedFolder('backup').then(d => setFolderName(d?.name || null));
     const ownTick = async () => {
       for (const t of await ownBackupTargets(false)) if (await maybeAutoBackupTo(t)) refreshVerified();
     };
@@ -119,7 +125,7 @@ export default function AutoSnapshotEngine() {
     }
     if (provider === 'folder') {
       // Called from a click, so the browser may ask for permission again.
-      const d = (await usableFolder(true)) || (await chooseFolder());
+      const d = (await usableFolder('backup', true)) || (await chooseFolder('backup'));
       setFolderName(d.name);
       return folderBackupTarget(d, `the folder "${d.name}"`);
     }
@@ -193,10 +199,8 @@ export default function AutoSnapshotEngine() {
   };
 
   const handleChooseFolder = async () => {
-    const sync = loadTeamSyncSettings();
-    if (folderName && sync?.enabled && sync.provider === 'folder' && !window.confirm('Team sync uses this folder too. Changing it here changes it for team sync as well. Carry on?')) return;
     try {
-      const d = await chooseFolder();
+      const d = await chooseFolder('backup');
       setFolderName(d.name);
       setOlder(null);
       refreshVerified();
@@ -326,8 +330,10 @@ export default function AutoSnapshotEngine() {
       </div>
 
       {showPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs font-sans">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+        // Taller than the screen on laptops: the backdrop scrolls, so the close button can always be reached.
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-xs font-sans" role="dialog" aria-modal="true" aria-label="Backups and restore">
+          <div className="min-h-full flex items-start sm:items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 my-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <span className="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
@@ -477,6 +483,7 @@ export default function AutoSnapshotEngine() {
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
       )}
