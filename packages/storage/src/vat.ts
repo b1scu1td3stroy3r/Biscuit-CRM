@@ -14,7 +14,7 @@
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 
-export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'outside_scope';
+export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
 export type VatBasis = 'invoice' | 'cash';
 
 export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
@@ -22,8 +22,14 @@ export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
   { code: 'reduced', label: 'Reduced 5%', rate: 5 },
   { code: 'zero', label: 'Zero-rated 0%', rate: 0 },
   { code: 'exempt', label: 'Exempt', rate: 0 },
+  // No UK VAT, but HMRC counts these in box 6 (VAT Notice 700/12, 3.7).
+  { code: 'overseas', label: 'Service supplied outside the UK', rate: 0 },
+  // Not a supply at all: wages, grants, dividends, insurance payouts.
   { code: 'outside_scope', label: 'Outside the scope of VAT', rate: 0 },
 ];
+
+/** What a cost can be. Services bought from abroad need the reverse charge, which Biscuit doesn't do. */
+export const PURCHASE_VAT_CODES = VAT_CODES.filter((c) => c.code !== 'overseas');
 
 export const rateFor = (code: VatCode): number => VAT_CODES.find((c) => c.code === code)?.rate ?? 0;
 

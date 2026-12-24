@@ -1,5 +1,6 @@
 'use client';
 
+import AppLockSettings from './AppLockSettings';
 import React, { useEffect, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
@@ -441,6 +442,8 @@ export default function AutoSnapshotEngine() {
                     {driveBusy === 'remove' ? 'Backing up first…' : 'Remove my data from this computer'}
                   </button>
                 </div>
+
+                <AppLockSettings />
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
