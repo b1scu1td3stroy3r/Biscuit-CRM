@@ -203,6 +203,14 @@ export function isAlreadyInvoiced(contact: { id?: number; syncId?: string; invoi
   return ['Issued', 'Sent', 'Overdue', 'Paid'].includes(contact.invoiceStatus || '');
 }
 
+/** The VAT code a credit note to this customer should carry, when all their invoices agree. Open ones count first. */
+export function creditVatCode(contact: { id?: number; syncId?: string; invoiceNumber?: string }, invoices: Invoice[]): VatCode | undefined {
+  const mine = invoices.filter(i => belongsTo(i, contact) && i.status !== 'void' && i.status !== 'draft');
+  const open = mine.filter(isOpen);
+  const codes = new Set((open.length ? open : mine).flatMap(i => i.lines.map(l => l.vatCode)));
+  return codes.size === 1 ? [...codes][0] : undefined;
+}
+
 /** Numbers used by more than one invoice, which HMRC doesn't allow. */
 export function duplicateNumbers(invoices: Pick<Invoice, 'number' | 'status'>[]): string[] {
   const seen = new Set<string>(), twice = new Set<string>();
@@ -291,6 +299,25 @@ export function postingsForPayment(inv: Invoice, p: InvoicePayment, basis: VatBa
   if (received > cleared) out.push({ ...fx, memo: `Exchange gain on ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: FX_ACCOUNT, amount: money(received - cleared) });
   if (received < cleared) out.push({ ...fx, memo: `Exchange loss on ${inv.number}`, debitAccount: FX_ACCOUNT, creditAccount: ACCOUNTS.debtors, amount: money(cleared - received) });
   return out;
+}
+
+/**
+ * What a cash-basis invoice still has to count when the business leaves the
+ * cash accounting scheme: the sale and VAT on whatever hasn't been paid or
+ * credited. Uses the same running shares as payments, so nothing is lost or
+ * counted twice between the two.
+ */
+export function postingsForOutstanding(inv: Invoice, date: string): Omit<JournalEntry, 'id'>[] {
+  const t = invoiceTotals(inv);
+  const gross = pence(t.gross);
+  if (gross <= 0 || !isOpen(inv)) return [];
+  const sum = (credits: boolean) => inv.payments.filter(p => (p.method === CREDIT_METHOD) === credits).reduce((a, p) => a + pence(p.amount), 0);
+  const paid = sum(false), upTo = gross - sum(true);
+  const share = (total: number) => Math.round((total * upTo) / gross) - Math.round((total * paid) / gross);
+  return t.byVat.flatMap(g => postingsForSale({
+    date, reference: inv.number, memo: `Invoice ${inv.number} to ${inv.customerName} (unpaid when leaving cash accounting)`,
+    net: money(share(pence(g.net * inv.fxRate))), vat: money(share(pence(g.vat * inv.fxRate))), code: g.code,
+  }));
 }
 
 export function recordPayment(inv: Invoice, p: Omit<InvoicePayment, 'id'>): Invoice {

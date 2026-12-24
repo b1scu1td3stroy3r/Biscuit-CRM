@@ -185,7 +185,7 @@ export interface JournalEntry {
   reconciled: boolean;
   createdAt: string;
   /** VAT treatment of the bank line this entry came from (see vat.ts). */
-  vatCode?: 'standard' | 'reduced' | 'zero' | 'exempt' | 'outside_scope';
+  vatCode?: 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
   vatRate?: number;
   /** The VAT-inclusive amount of the whole bank line. */
   grossAmount?: number;
