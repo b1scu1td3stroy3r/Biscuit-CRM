@@ -30,6 +30,14 @@ business must tick HMRC's declaration before anything is sent. HMRC's receipt
 (processing date, form bundle number, charge reference) is kept in the
 `biscuit_crm_hmrc_receipts` local document.
 
+## How the boxes are worked out
+
+- Boxes 1 and 4 come from the VAT accounts, boxes 6 and 7 from the sales and cost entries and their VAT codes (`packages/storage/src/vat.ts`).
+- Services supplied outside the UK (`overseas`) count in box 6 with no VAT. Entries `outside_scope` count nowhere.
+- **Supplier bills typed in by hand** keep the invoice date, VAT rate and VAT amount entered. On cash basis the VAT is claimed on the day the bill is paid.
+- **Leaving the cash accounting scheme** adds the VAT on unpaid sales invoices, and on unpaid supplier bills, to the ledger on the day of the switch (`leaveCashAccounting`). Biscuit shows the amounts first. HMRC can allow 6 more months for the sales part (VAT Notice 731, section 6.4); Biscuit doesn't spread it.
+- Biscuit doesn't do the reverse charge, postponed import VAT, partial exemption or the flat rate scheme, and hasn't been reviewed by an accountant.
+
 ## Environment variables (Vercel)
 
 | Key | Value |

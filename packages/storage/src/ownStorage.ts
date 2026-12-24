@@ -6,7 +6,7 @@
 // folder and hands out ready-to-use stores and backup targets.
 
 import { db } from './db';
-import type { BackupTarget } from './driveBackup';
+import { forgetLastVerified, type BackupTarget } from './driveBackup';
 import type { Result } from './contract/types';
 import type { BatchRef, ChangeBatch, SpaceInfo } from './sync/types';
 import { DirHandle, FolderStore, folderAccessSupported, folderBackupTarget, folderPermission, pickFolder } from './sync/folderStore';
@@ -23,9 +23,11 @@ export async function savedFolder(): Promise<DirHandle | null> {
 
 /** Asks the person to choose a folder and remembers it. Must be called from a click. */
 export async function chooseFolder(): Promise<DirHandle> {
+  const before = await savedFolder();
   const dir = await pickFolder();
   if (!(await folderPermission(dir, true))) throw new Error('Biscuit needs permission to read and write that folder.');
   await db.settings.put({ key: FOLDER_KEY, value: dir, updatedAt: new Date().toISOString() } as any);
+  if (before && !(await before.isSameEntry?.(dir))) forgetLastVerified('folder');
   return dir;
 }
 

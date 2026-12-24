@@ -30,6 +30,7 @@ export interface DirHandle {
   values(): AsyncIterable<DirHandle | FileHandle>;
   queryPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
   requestPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
+  isSameEntry?(other: DirHandle): Promise<boolean>;
 }
 export interface FileHandle {
   kind: 'file';

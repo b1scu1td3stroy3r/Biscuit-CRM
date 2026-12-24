@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import { db } from '../packages/storage/src/db';
 import { loadInvoiceSettings, saveInvoiceSettings, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { getLastVerifiedBackup } from '../packages/storage/src/driveBackup';
+import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import { mailStatus, MailStatus } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
@@ -36,7 +36,7 @@ export default function GettingStarted({ onOpen }: Props) {
     setForm({ name: s.company.name || '', address: s.company.address || '', vatNumber: s.company.vatNumber || '', sortCode: s.company.sortCode || '', accountNumber: s.company.accountNumber || '' });
     const [contacts, invoices, stock, staff] = await Promise.all([db.contacts.count(), db.invoices.count(), db.inventory.count(), db.employees.count()]);
     setCounts({ data: contacts + invoices + stock, team: staff });
-    setBackedUp(!!(getLastVerifiedBackup('google') || getLastVerifiedBackup('microsoft')));
+    setBackedUp(!!newestVerifiedBackup());
     mailStatus().then(setMail).catch(() => {});
   }, []);
 

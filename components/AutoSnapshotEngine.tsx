@@ -1,5 +1,6 @@
 'use client';
 
+import AppLockSettings from './AppLockSettings';
 import React, { useEffect, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
@@ -191,6 +192,21 @@ export default function AutoSnapshotEngine() {
     }
   };
 
+  const handleChooseFolder = async () => {
+    const sync = loadTeamSyncSettings();
+    if (folderName && sync?.enabled && sync.provider === 'folder' && !window.confirm('Team sync uses this folder too. Changing it here changes it for team sync as well. Carry on?')) return;
+    try {
+      const d = await chooseFolder();
+      setFolderName(d.name);
+      setOlder(null);
+      refreshVerified();
+      setOffers(backupOffers());
+      setDriveMessage(`Backups will go to "${d.name}".`);
+    } catch (e: any) {
+      setDriveMessage(e?.name === 'AbortError' ? 'The folder wasn’t changed. Biscuit needs you to choose one and then press Allow.' : e?.message || 'No folder chosen.');
+    }
+  };
+
   const handleDriveRestore = async (provider: BackupProvider, chosen?: DriveBackupFile) => {
     setDriveBusy(`restore-${provider}`);
     setDriveMessage(null);
@@ -198,7 +214,7 @@ export default function AutoSnapshotEngine() {
       const target = await getTarget(provider);
       if (!target) return setDriveMessage(signInHint(provider));
       const wanted = chosen ?? (await target.list())[0];
-      if (!wanted) return setDriveMessage(`No Biscuit backups were found in ${target.label}.`);
+      if (!wanted) return setDriveMessage(`No Biscuit backups were found in ${target.label}.${provider === 'folder' ? ' Choose the folder you picked when you backed up: it has a folder called Biscuit inside it.' : ''}`);
       const { file, snapshot } = await fetchBackup(target, wanted);
       const when = new Date(file.createdTime).toLocaleString('en-GB');
       const count = (t: string) => snapshot.tables[t]?.length ?? 0;
@@ -206,7 +222,7 @@ export default function AutoSnapshotEngine() {
         ? `It holds ${businessRecords(snapshot)} records, including ${count('contacts')} customers, ${count('invoices')} invoices and ${count('inventory')} stock items.`
         : 'This backup is EMPTY: it has no business records in it. Cancel and choose an older one.';
       const ok = window.confirm(
-        `Restore the ${target.label} backup from ${when}?\n\n${inside}\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
+        `Restore the backup from ${when} in ${target.label}?\n\n${inside}\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
       );
       if (!ok) return;
       await triggerDatabaseExport();
@@ -361,7 +377,7 @@ export default function AutoSnapshotEngine() {
                       return (
                         <div key={provider} className="flex justify-between items-center gap-2">
                           <span className="text-slate-400">Also back up to a folder on this computer or a network drive (no account needed)</span>
-                          <button type="button" disabled={driveBusy !== null} onClick={async () => { try { const d = await chooseFolder(); setFolderName(d.name); setDriveMessage(`Backups will also go to "${d.name}".`); } catch (e: any) { if (e?.name !== 'AbortError') setDriveMessage(e?.message || 'No folder chosen.'); } }}
+                          <button type="button" disabled={driveBusy !== null} onClick={handleChooseFolder}
                             className="px-3 py-1.5 border border-slate-700 rounded-xl text-slate-200 hover:text-white font-semibold whitespace-nowrap">Choose folder</button>
                         </div>
                       );
@@ -388,6 +404,11 @@ export default function AutoSnapshotEngine() {
                               {provider === 'microsoft' && (
                                 <button type="button" onClick={handleDisconnectMicrosoft} className="px-2 py-1.5 text-slate-500 hover:text-slate-300">
                                   Disconnect
+                                </button>
+                              )}
+                              {provider === 'folder' && (
+                                <button type="button" disabled={driveBusy !== null} onClick={handleChooseFolder} className="px-2 py-1.5 text-slate-400 hover:text-white">
+                                  Change folder
                                 </button>
                               )}
                               <button type="button" disabled={driveBusy !== null} onClick={() => showOlder(provider)} className="px-2 py-1.5 text-slate-400 hover:text-white">
@@ -441,6 +462,8 @@ export default function AutoSnapshotEngine() {
                     {driveBusy === 'remove' ? 'Backing up first…' : 'Remove my data from this computer'}
                   </button>
                 </div>
+
+                <AppLockSettings />
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button

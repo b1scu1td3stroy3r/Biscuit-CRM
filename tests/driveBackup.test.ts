@@ -5,7 +5,9 @@ import {
   backupToDrive,
   buildSnapshot,
   fetchLatestBackup,
+  forgetLastVerified,
   getLastVerifiedBackup,
+  newestVerifiedBackup,
   backupTo,
   backupOffers,
   backupsToBin,
@@ -340,5 +342,39 @@ describe('a new or cleared browser', () => {
     expect(kept).toHaveLength(16); // 14 evenings, and the two newest mornings
     expect(kept).toContain('6-17');
     expect(kept).not.toContain('5-17');
+  });
+});
+
+describe('last verified backup, per place', () => {
+  const v = (provider: string, verifiedAt: string) => JSON.stringify({ provider, fileId: provider, fileName: 'f', sha256: 's', bytes: 1, verifiedAt });
+
+  it('a folder backup is not shown as a OneDrive one, and does not hold OneDrive back', async () => {
+    await seed();
+    const od = fakeOneDrive();
+    const target = oneDriveTarget('ms-token', od.fetchImpl);
+    await backupTo({ ...target, provider: 'folder' });
+    expect(getLastVerifiedBackup('folder')).not.toBeNull();
+    expect(getLastVerifiedBackup('microsoft')).toBeNull();
+    await backupTo(target);
+    await backupTo({ ...target, provider: 'webdav' });
+    expect(['folder', 'microsoft', 'webdav'].map((p) => getLastVerifiedBackup(p as any)?.provider)).toEqual(['folder', 'microsoft', 'webdav']);
+  });
+
+  it('reads the old shared record for the place it belongs to', () => {
+    store.set(`${LAST_VERIFIED_KEY}_microsoft`, v('folder', '2026-12-24T10:00:00.000Z'));
+    expect(getLastVerifiedBackup('microsoft')).toBeNull();
+    expect(getLastVerifiedBackup('webdav')).toBeNull();
+    expect(getLastVerifiedBackup('folder')?.fileId).toBe('folder');
+    expect(newestVerifiedBackup()?.fileId).toBe('folder');
+    forgetLastVerified('folder');
+    expect(newestVerifiedBackup()).toBeNull();
+  });
+
+  it('forgets only the place that changed', () => {
+    store.set(`${LAST_VERIFIED_KEY}_microsoft`, v('microsoft', '2026-12-24T10:00:00.000Z'));
+    store.set(`${LAST_VERIFIED_KEY}_folder`, v('folder', '2026-12-24T11:00:00.000Z'));
+    forgetLastVerified('folder');
+    expect(getLastVerifiedBackup('folder')).toBeNull();
+    expect(getLastVerifiedBackup('microsoft')).not.toBeNull();
   });
 });

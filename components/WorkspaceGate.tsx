@@ -5,6 +5,7 @@
 // records are read, synced, backed up or emailed until it lets the app through.
 // The rules are in packages/storage/src/workspace.ts.
 
+import AppLock from './AppLock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import SplashPage from './SplashPage';
@@ -147,7 +148,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   const goBack = run(async () => { await signOutCompletely(); window.location.replace('/'); });
   const separate = (a: Account) => run(() => { startSeparateWorkspace(a); window.location.reload(); });
 
-  if (state.at === 'open') return <>{children}</>;
+  if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}>{children}</AppLock>;
   if (state.at === 'checking' || state.at === 'signed-out') {
     return (
       <SplashPage
