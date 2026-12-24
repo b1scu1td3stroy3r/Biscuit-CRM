@@ -18,6 +18,10 @@ import {
   TeamSyncStatus,
   ENTITY_LABELS,
   SYNCED_TABLES,
+  syncSummary,
+  loadTeamSyncDraft,
+  saveTeamSyncDraft,
+  initialTeamSyncProvider,
 } from '../packages/storage/src/sync/teamSync';
 import { loadIdentity } from '../packages/storage/src/identity';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
@@ -135,12 +139,14 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
 export default function TeamSyncPanel() {
   const [settings, setSettings] = useState<TeamSyncSettings | null>(() => loadTeamSyncSettings());
   const [status, setStatus] = useState<TeamSyncStatus>(teamSyncStatus());
-  const [provider, setProvider] = useState<TeamSyncSettings['provider']>(() => settings?.provider || (loadIdentity()?.provider === 'microsoft' ? 'microsoft' : 'google'));
+  const [provider, setProviderState] = useState<TeamSyncSettings['provider']>(() => initialTeamSyncProvider(settings, loadTeamSyncDraft(), loadIdentity()?.provider));
+  const setProvider = (p: TeamSyncSettings['provider']) => { setProviderState(p); saveTeamSyncDraft({ provider: p }); };
   const [siteUrl, setSiteUrl] = useState('');
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
   const [newSpace, setNewSpace] = useState('Sales');
-  const [actor, setActor] = useState(settings?.actor || '');
+  const [actor, setActorState] = useState(() => settings?.actor || loadTeamSyncDraft().actor || (loadIdentity()?.provider === 'local' ? loadIdentity()?.name || '' : ''));
+  const setActor = (a: string) => { setActorState(a); saveTeamSyncDraft({ actor: a }); };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -155,21 +161,21 @@ export default function TeamSyncPanel() {
     setAccess(null);
     const check = provider === 'google' ? googleHasTeamAccess()
       : provider === 'microsoft' ? microsoftHasTeamAccess()
-      : provider === 'folder' ? usableFolder(false).then(d => { setFolderName(d?.name || null); return !!d; })
+      : provider === 'folder' ? usableFolder('team', false).then(d => { setFolderName(d?.name || null); return !!d; })
       : Promise.resolve(!!loadWebDavConfig());
     check.then(v => live && setAccess(v), () => live && setAccess(false));
     return () => { live = false; };
   }, [provider, accessTick]);
   const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', password: '' });
   const pickTeamFolder = () => act(async () => {
-    const d = await chooseFolder();
+    const d = await chooseFolder('team');
     setFolderName(d.name);
     setAccessTick(t => t + 1);
-    setMessage({ kind: 'ok', text: `Using "${d.name}". Anyone who should share records needs this same folder (for example a shared network drive) picked in their Biscuit.` });
+    setMessage({ kind: 'ok', text: `Using "${d.name}". Anyone who should share records needs this same folder (for example a shared network drive) picked in their Biscuit. Next: press Find shared spaces, create or use a space, then switch sync on.` });
   });
   const regrantFolder = () => act(async () => {
-    const d = await savedFolder();
-    if (d && (await usableFolder(true))) { setFolderName(d.name); setAccessTick(t => t + 1); } else await pickTeamFolder();
+    const d = await savedFolder('team');
+    if (d && (await usableFolder('team', true))) { setFolderName(d.name); setAccessTick(t => t + 1); } else await pickTeamFolder();
   });
   const saveDav = () => act(async () => {
     const url = checkWebDavUrl(dav.url);
@@ -241,9 +247,9 @@ export default function TeamSyncPanel() {
   const toggle = (enabled: boolean) => {
     if (!settings) return;
     const next = { ...settings, enabled };
+    // Saving restarts the timer, which syncs straight away; a second run here would only find nothing left to do.
     saveTeamSyncSettings(next);
     setSettings(next);
-    if (enabled) runTeamSyncNow();
   };
 
   const keep = (record: SyncedRecord, version: string, bothPayments?: boolean) =>
@@ -288,7 +294,7 @@ export default function TeamSyncPanel() {
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
-                    ? `Last synced ${new Date(status.lastRunAt).toLocaleTimeString('en-GB')}${status.lastResult ? `: ${status.lastResult.pushed} sent, ${status.lastResult.added + status.lastResult.updated + status.lastResult.removed} received` : ''}.`
+                    ? syncSummary(status)
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>

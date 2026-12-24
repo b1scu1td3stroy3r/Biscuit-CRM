@@ -23,6 +23,10 @@
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 
 **Fixed**
+- Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
+- Team sync said "0 sent" when changes had gone out: switching sync on started two runs and showed the second. It now says when changes were last sent and received, and switching on starts one run.
+- The Team sync window opened on Google Drive or SharePoint and cleared your name each time; it now remembers both, and someone without a Google or Microsoft account starts on a folder.
+- The Backups window was taller than a laptop screen and couldn't be closed; it now scrolls and Escape closes it.
 - Calls logged from a deal recorded the customer's name as the caller; they now record who made the call.
 - Whiteboard: two saves in the same millisecond could both succeed, so a stale save could overwrite someone's change. Each save is now always newer than the one it replaces.
 - After an admin approves Biscuit for the whole Microsoft organisation, Biscuit now says so instead of "Microsoft sign-in could not be verified".

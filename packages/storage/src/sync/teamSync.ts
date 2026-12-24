@@ -111,6 +111,29 @@ export interface TeamSyncSettings {
 const SETTINGS_KEY = 'biscuit_team_sync';
 const RUN_EVERY_MS = 60_000;
 
+const DRAFT_KEY = 'biscuit_team_sync_draft';
+export type TeamSyncDraft = { provider?: TeamSyncSettings['provider']; actor?: string };
+
+/** What someone chose in the Team sync window before picking a space, so reopening it doesn't start over. */
+export function loadTeamSyncDraft(): TeamSyncDraft {
+  try { return JSON.parse(globalThis.localStorage?.getItem(DRAFT_KEY) || '{}') || {}; } catch { return {}; }
+}
+export function saveTeamSyncDraft(patch: TeamSyncDraft) {
+  try { globalThis.localStorage?.setItem(DRAFT_KEY, JSON.stringify({ ...loadTeamSyncDraft(), ...patch })); } catch { /* storage full or blocked: the window just starts over */ }
+}
+
+/**
+ * Which storage the Team sync window opens on: the saved setting, then the last
+ * one chosen, then the account's own cloud. Someone using Biscuit without an
+ * account has no Google Drive or SharePoint, so they start on a folder.
+ */
+export function initialTeamSyncProvider(settings: Pick<TeamSyncSettings, 'provider'> | null, draft: TeamSyncDraft, identityProvider?: 'google' | 'microsoft' | 'local'): TeamSyncSettings['provider'] {
+  if (settings?.provider) return settings.provider;
+  if (draft.provider) return draft.provider;
+  if (identityProvider === 'local') return 'folder';
+  return identityProvider === 'microsoft' ? 'microsoft' : 'google';
+}
+
 export function loadTeamSyncSettings(): TeamSyncSettings | null {
   try {
     const s = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || 'null');
@@ -226,16 +249,37 @@ export interface TeamSyncStatus {
   running: boolean;
   lastRunAt: string | null;
   lastResult: { recorded: number; added: number; updated: number; removed: number; pushed: number } | null;
+  /**
+   * The last run that actually sent or received something. Runs overlap (switching
+   * sync on, the timer, Sync now), so the latest run often has nothing left to do;
+   * these say when changes really went out and came in.
+   */
+  lastSent: { count: number; at: string } | null;
+  lastReceived: { count: number; at: string } | null;
   error: string | null;
   conflicts: SyncedRecord[];
 }
 
-let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, error: null, conflicts: [] };
+let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [] };
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
   listeners.forEach((l) => l(status));
 };
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
+const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
+
+/** "Last synced 18:20:30. Sent 1 change at 18:20:14; received 2 changes at 18:19:02." */
+export function syncSummary(s: Pick<TeamSyncStatus, 'lastRunAt' | 'lastSent' | 'lastReceived'>): string {
+  if (!s.lastRunAt) return 'Waiting for the first sync.';
+  const parts = [
+    s.lastSent ? `sent ${changeCount(s.lastSent.count)} at ${clock(s.lastSent.at)}` : '',
+    s.lastReceived ? `received ${changeCount(s.lastReceived.count)} at ${clock(s.lastReceived.at)}` : '',
+  ].filter(Boolean);
+  const tail = parts.length ? ` ${parts.join('; ').replace(/^./, (c) => c.toUpperCase())}.` : ' Nothing sent or received yet.';
+  return `Last synced ${clock(s.lastRunAt)}.${tail}`;
+}
+
 export const teamSyncStatus = () => status;
 export function onTeamSyncStatus(l: (s: TeamSyncStatus) => void): () => void {
   listeners.add(l);
@@ -306,10 +350,15 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const conflicts = conflictsFor(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta });
       const errors = Object.values(report.errors);
+      const at = new Date().toISOString();
+      const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
+      const received = applied.added + applied.updated + applied.removed;
       emit({
         running: false,
-        lastRunAt: new Date().toISOString(),
-        lastResult: { recorded, ...applied, pushed: Object.values(report.pushed).reduce((a, b) => a + b, 0) },
+        lastRunAt: at,
+        lastResult: { recorded, ...applied, pushed },
+        ...(pushed ? { lastSent: { count: pushed, at } } : {}),
+        ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         conflicts,
       });
