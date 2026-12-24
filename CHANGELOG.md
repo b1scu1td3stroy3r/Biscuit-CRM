@@ -4,6 +4,8 @@
 
 **New**
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
+- After a call, choose a next step (call back, send a quote, email information, not interested): Biscuit adds a task on the task board for the next working day or a date you pick, and moves early-stage contacts along the pipeline. The outcome suggests the usual step.
+- Screen lock (Backups → Screen lock on this computer): after 5 to 60 minutes with no activity, lock behind a passcode or sign out. Five wrong passcodes sign out; the lock survives a reload and covers every tab. The passcode is kept only as a salted hash on this computer.
 - Help and support in IT Helpdesk and Management (MD): report a problem or suggest an improvement on GitHub with safe details filled in, or report a security problem privately. Issue templates for problems and ideas.
 - Each business can use its own HMRC application (an in-house application from the HMRC Developer Hub) to file real VAT returns; Biscuit's own stays on the sandbox. Credentials are checked with HMRC and kept encrypted in an HttpOnly cookie.
 - Levels: staff 10, team leaders and assistant managers 5, managers 5, directors 5 (new Assistant Manager position). XP only from real work, training and manager awards; each item pays once (#71).
@@ -20,6 +22,8 @@
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 
 **Fixed**
+- Calls logged from a deal recorded the customer's name as the caller; they now record who made the call.
+- Whiteboard: two saves in the same millisecond could both succeed, so a stale save could overwrite someone's change. Each save is now always newer than the one it replaces.
 - After an admin approves Biscuit for the whole Microsoft organisation, Biscuit now says so instead of "Microsoft sign-in could not be verified".
 - Project board tasks were never saved; everyone was named "Managing Director" instead of their sign-in name; turning on MHRA added made-up certificates; staff import gave away free XP; the quote builder only showed an alert (#71).
 - No-account sign-in lost on reload; live check folder names rejected by Windows shares (#66).

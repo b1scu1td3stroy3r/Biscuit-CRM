@@ -30,7 +30,11 @@ export async function saveBoard(me: EmployeeProfile, b: Board, baseUpdatedAt: st
   return db.transaction('rw', db.boards, async () => {
     const cur = await db.boards.get(b.id);
     if (cur && cur.updatedAt !== baseUpdatedAt) return { ok: false as const, latest: cur };
-    const saved: Board = { ...b, name: b.name.trim().slice(0, 80) || 'Untitled board', items: sanitiseItems(b.items), updatedAt: now(), updatedBy: me.name };
+    // Always newer than the version it replaces, even within the same millisecond,
+    // so a second save based on the old version is still caught as stale.
+    let stamp = now();
+    if (cur && stamp <= cur.updatedAt) stamp = new Date(Date.parse(cur.updatedAt) + 1).toISOString();
+    const saved: Board = { ...b, name: b.name.trim().slice(0, 80) || 'Untitled board', items: sanitiseItems(b.items), updatedAt: stamp, updatedBy: me.name };
     await db.boards.put(saved);
     return { ok: true as const, board: saved };
   });

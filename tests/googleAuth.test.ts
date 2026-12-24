@@ -53,7 +53,10 @@ describe('/api/auth/google/callback', () => {
   const saved = { state: 'good', verifier: 'v'.repeat(43) };
 
   it('exchanges the code with the verifier and stores only the refresh token, in an HttpOnly cookie', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 })));
+    // A long, distinctive token: a two-letter one turns up by chance inside the
+    // random encrypted text about 1 run in 70.
+    const RT = 'plain-refresh-token-for-the-test';
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ access_token: 'at', refresh_token: RT, expires_in: 3600 })));
     vi.stubGlobal('fetch', fetchMock);
     const res = await callback(req('code=c&state=good', saved));
     const body = new URLSearchParams((fetchMock.mock.calls[0] as any)[1].body);
@@ -61,8 +64,8 @@ describe('/api/auth/google/callback', () => {
     expect(res.headers.get('location')).toBe(`${APP}/?google=connected`);
     expect(res.cookies.get('biscuit_rt_google')).toMatchObject({ httpOnly: true });
     // Stored encrypted, never as the raw token.
-    expect(res.cookies.get('biscuit_rt_google')!.value).not.toContain('rt');
-    expect(openToken('google', res.cookies.get('biscuit_rt_google')!.value)?.token).toBe('rt');
+    expect(res.cookies.get('biscuit_rt_google')!.value).not.toContain(RT);
+    expect(openToken('google', res.cookies.get('biscuit_rt_google')!.value)?.token).toBe(RT);
     expect(res.cookies.get(GOOGLE_OAUTH_COOKIE)!.value).toBe('');
   });
 
