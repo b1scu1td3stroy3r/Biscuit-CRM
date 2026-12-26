@@ -21,6 +21,7 @@
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+- An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**
 - Gift Aid was offered to every business in IT Helpdesk, and switching it on did nothing. It's now offered only to charities and sports or heritage organisations, needs an HMRC charity reference, and then appears in Finance. Gifts need the donor's declaration before they count or export.
