@@ -25,6 +25,6 @@ export const STRUCTURED_DATA = {
   operatingSystem: 'Any, in a web browser',
   isAccessibleForFree: true,
   license: 'https://opensource.org/license/mit',
-  sameAs: ['https://github.com/b1scu1td3stroy3r/Biscuit-CRM'],
+  sameAs: ['https://github.com/b1scu1td3stroy3r/Biscuit-CRM', 'https://sourceforge.net/projects/biscuit-crm/'],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
 };
