@@ -252,6 +252,8 @@ export async function linkInvoiceCustomers(): Promise<void> {
 
 export interface TeamSyncStatus {
   running: boolean;
+  /** This run is taking far longer than usual. */
+  slow?: boolean;
   lastRunAt: string | null;
   lastResult: { recorded: number; added: number; updated: number; removed: number; pushed: number } | null;
   /**
@@ -304,6 +306,33 @@ export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provid
 
 // ---- running ----
 
+const ANSWER_WITHIN_MS = 15_000;
+const SLOW_AFTER_MS = 20_000;
+let asking: { key: string; answer: Promise<Result<SpaceInfo>> } | null = null;
+
+/**
+ * Asks a folder or server for the space before starting a run. When a network
+ * drive has gone, the computer takes about 20 seconds to give up on each file,
+ * and a run touches many, so without this a sync hangs for minutes. Only one
+ * question waits at a time: a later run joins it instead of adding another.
+ */
+export async function storageAnswers(key: string, ask: () => Promise<Result<SpaceInfo>>, withinMs = ANSWER_WITHIN_MS): Promise<string | null> {
+  if (asking?.key !== key) {
+    const mine = { key, answer: ask() };
+    asking = mine;
+    mine.answer.catch(() => {}).finally(() => { if (asking === mine) asking = null; });
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), withinMs); });
+  const got = await Promise.race([asking!.answer, late]).finally(() => clearTimeout(timer));
+  const waiting = 'Your changes are safe on this device and will go out when it’s back.';
+  if (got === 'late') return `The shared folder or server isn’t answering. Check it’s connected. ${waiting}`;
+  if (got.ok || got.error.kind === 'permission_denied') return null; // the run itself reports a permission problem
+  return got.error.kind === 'not_found'
+    ? `Biscuit can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
+    : `The shared folder or server can’t be reached. Check it’s connected. ${waiting}`;
+}
+
 let queue: Promise<unknown> = Promise.resolve();
 /** One run at a time, so two runs never interleave writes to the same state. */
 function serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -316,8 +345,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled || !workspaceIsCurrent()) return null;
-    emit({ running: true, error: null });
+    emit({ running: true, slow: false, error: null });
+    const slow = setTimeout(() => emit({ slow: true }), SLOW_AFTER_MS);
     try {
+      if (s.provider === 'folder' || s.provider === 'webdav') {
+        const problem = await storageAnswers(`${s.provider}/${s.spaceId}`, async () => storeFor(s).getSpace(s.spaceId));
+        if (problem) throw new Error(problem);
+      }
       const saved = await loadSaved(s);
       const engine = new SyncEngine(storeFor(s), saved.engine);
       let recorded = 0;
@@ -374,6 +408,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
     } catch (err) {
       emit({ running: false, lastRunAt: new Date().toISOString(), error: err instanceof Error ? err.message : 'Sync failed.' });
       return null;
+    } finally {
+      clearTimeout(slow);
     }
   });
 }

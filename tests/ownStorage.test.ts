@@ -77,6 +77,25 @@ describe('folder storage', () => {
     expect(r.ok).toBe(true);
     expect((await new FolderStore(root).listSpaces()).ok && (await new FolderStore(root).listSpaces() as any).value).toEqual([]);
   });
+  it('changes are never written to an empty folder left where a network drive was', async () => {
+    const drive = newFolder(), empty = newFolder(), signer = await memorySigner();
+    await new FolderStore(drive, { signer }).createSpace('Sales');
+    let now = drive;
+    const store = { ...['listSpaces', 'getSpace', 'appendBatch', 'listBatches', 'readBatch'].reduce((o, m) => ({ ...o, [m]: (...a: any[]) => (new FolderStore(now, { signer }) as any)[m](...a) }), {}) } as any;
+    const e = new SyncEngine(store, newSyncState('devA', 'Alex'));
+    now = empty;
+    e.put('Sales', 'contact', 'c1', { name: 'Acme' });
+    const off = await e.sync('Sales');
+    expect(off.errors.Sales.kind).toBe('not_found');
+    expect(off.pushed.Sales).toBeUndefined();
+    const left: string[] = []; for await (const x of empty.values()) left.push(x.name);
+    expect(left).toEqual([]);
+    now = drive; // plugged back in
+    expect((await e.sync('Sales')).pushed.Sales).toBe(1);
+    const sam = new SyncEngine(new FolderStore(drive, { signer: await memorySigner() }), newSyncState('devB', 'Sam'));
+    await sam.sync('Sales');
+    expect(sam.list('contact').map((r) => r.data.name)).toEqual(['Acme']);
+  });
   it('choosing the "Biscuit" folder inside the shared one leads to the same spaces and backups', async () => {
     const shared = newFolder();
     await new FolderStore(shared, { signer: await memorySigner() }).createSpace('Sales');

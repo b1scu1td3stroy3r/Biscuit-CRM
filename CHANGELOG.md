@@ -24,6 +24,8 @@
 - Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
 
 **Fixed**
+- Team sync said "Syncing…" for minutes when its network drive had gone. It now says within 15 seconds that the drive isn't answering, and that your changes are safe.
+- If a network drive wasn't connected, team sync could write to the empty folder left in its place and count those changes as sent. It now stops instead.
 - Team sync through a folder: choosing the "Biscuit" folder inside the shared one said there were no spaces, so people could start a separate one by mistake. Either folder now leads to the same place.
 - Backups could be put in a folder inside the team folder, where colleagues could open them. Biscuit now refuses that, and stops automatic backups to one already set up that way.
 - The clash screen showed internal IDs for linked records. It now shows names.

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
 import { chooseFolder, folderState, folderSyncStore, ownBackupTargets, savedFolder, usableFolder } from '../packages/storage/src/ownStorage';
 import type { DirHandle } from '../packages/storage/src/sync/folderStore';
-import { initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
+import { storageAnswers, initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
 
 const ls = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k), clear: () => ls.clear() };
@@ -136,5 +136,24 @@ describe('Team sync window', () => {
       .toMatch(/Sent 3 changes at .+; received 2 changes at .+\.$/);
     expect(syncSummary({ lastRunAt: at('18:20:30'), lastSent: null, lastReceived: null })).toMatch(/Nothing sent or received yet\.$/);
     expect(syncSummary({ lastRunAt: null, lastSent: null, lastReceived: null })).toBe('Waiting for the first sync.');
+  });
+});
+
+describe('a drive that has gone', () => {
+  it('is reported in good time, asked only once while it hangs, and noticed when it is back', async () => {
+    let asked = 0, answer!: (r: any) => void;
+    const hang = () => { asked++; return new Promise<any>((r) => { answer = r; }); };
+    expect(await storageAnswers('folder/A', hang, 20)).toMatch(/isn’t answering.*safe on this device/);
+    expect(await storageAnswers('folder/A', hang, 20)).toMatch(/isn’t answering/);
+    expect(asked).toBe(1);
+    answer({ ok: true, value: {} });
+    await new Promise((r) => setTimeout(r));
+    expect(await storageAnswers('folder/A', async () => ({ ok: true, value: {} }) as any, 20)).toBeNull();
+  });
+  it('says which kind of problem it is', async () => {
+    const say = (kind: string) => storageAnswers(`folder/${kind}`, async () => ({ ok: false, error: { kind, message: 'x' } }) as any, 20);
+    expect(await say('not_found')).toMatch(/can’t find the shared space/);
+    expect(await say('provider_outage')).toMatch(/can’t be reached/);
+    expect(await say('permission_denied')).toBeNull();
   });
 });

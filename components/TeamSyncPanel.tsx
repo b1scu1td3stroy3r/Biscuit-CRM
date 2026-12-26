@@ -310,7 +310,7 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? 'Syncing…'
+                ? (status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
