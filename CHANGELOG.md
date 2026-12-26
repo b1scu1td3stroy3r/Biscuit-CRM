@@ -33,6 +33,7 @@
 - Customer Services tickets were only on the screen, so reloading lost them. They're now saved, backed up and shared through team sync, with a history of who did what. Tickets no longer come with a made-up email address and phone number, and a call from an unknown number is no longer put down to the first customer in the list.
 - IT tickets stayed on the computer they were raised on, and two computers could give the same number. They're now shared through team sync, with numbers that can't clash.
 - HR requests were saved but shown nowhere. Employee Hub → Raise IT / HR Ticket now lists your own requests, and HR can work through them. They're confidential, so they stay on the computer they were written on, with a link to email them to HR.
+- Leave requests never reached the approver's computer, so they could only be approved on the one they were made on. They now go through team sync, and the decision comes back. Only the name, dates and decision are shared: the type of leave and any notes stay private.
 - Customers whose quote became an order or invoice stayed in the leads column. They now move to Active Sales, and to Logistics when the order goes out.
 - Follow-up tasks after a call could be due on a bank holiday.
 - "Email Summary" on the Customer Services desk said it had sent an email but hadn't. It now opens your email app with the notes filled in.

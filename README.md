@@ -113,7 +113,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 ### Known limits
 
 - The ledger isn't shared between devices. A colleague's payment shows on the invoice, but is only in the ledger of the device that recorded it, so do VAT returns on one device that has every sale and payment.
-- Team sync shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. The whole journey has passed with two people through SharePoint; Google and a mixed team are still to run. Each person's business set-up, leave and HR records stay on their own device.
+- Team sync shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. The whole journey has passed with two people through SharePoint; Google and a mixed team are still to run. Leave requests share only the name, dates and decision. Each person's business set-up and HR records stay on their own device.
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder. If you used a folder for team sync before 24 December 2026, choose a backup folder again.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit with only a typed name proves nothing about who you are. Set the passcode Biscuit offers, or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
