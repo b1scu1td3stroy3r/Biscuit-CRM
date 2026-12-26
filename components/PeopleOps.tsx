@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { AlertTriangle, CheckCircle2, Circle, ClipboardList, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
-  COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, progress, reminders,
+  COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, leaverPrivateDays, progress, reminders,
 } from '../packages/storage/src/peopleOps';
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
@@ -63,7 +63,8 @@ export default function PeopleOps({ me }: { me: { name: string } }) {
         if (!e) continue;
         const started = lists.find(x => x.kind === 'onboarding' && x.employeeId === l.employeeId && x.status !== 'cancelled')?.date;
         const days = leaverHoliday(e as any, leave, s, dates, l.date, started);
-        next[l.id] = days >= 0 ? `${days} day${days === 1 ? '' : 's'} of holiday to pay` : `${-days} day${days === -1 ? '' : 's'} more holiday taken than earned`;
+        const unknown = leaverPrivateDays(e as any, leave, s, dates, l.date);
+        next[l.id] = (days >= 0 ? `${days} day${days === 1 ? '' : 's'} of holiday to pay` : `${-days} day${days === -1 ? '' : 's'} more holiday taken than earned`) + (unknown ? `, before ${unknown} day${unknown === 1 ? '' : 's'} off recorded on another computer. Their type is private, so check with them which were holiday` : '');
       }
       setOwed(next);
     })().catch(() => {});
