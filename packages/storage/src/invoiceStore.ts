@@ -14,8 +14,9 @@ import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
 import {
   belongsTo, CREDIT_METHOD, daysOverdue, draftFromDeal, Invoice, invoiceTotals, InvoicePayment, isAlreadyInvoiced, isOpen, issue,
-  postingsForIssue, postingsForOutstanding, postingsForPayment, recordPayment, reminderDue, ReminderRule, ReminderStage,
+  postingsForIssue, postingsForOutstanding, postingsForPayment, recordPayment, reminderDue, ReminderRule, ReminderStage, startingVat,
 } from './invoicing';
+import { loadInvoiceSettings } from './invoiceSettings';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
 
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -246,7 +247,7 @@ export async function invoiceForContact(contact: Contact, opts: { prefix?: strin
   const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void');
   const existing = mine.find((i) => isOpen(i)) ?? mine.find((i) => i.status === 'draft') ?? mine[0];
   if (!existing && isAlreadyInvoiced(fresh, [])) return null;
-  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30), { prefix: opts.prefix, emailOptional: true });
+  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company)), { prefix: opts.prefix, emailOptional: true });
   await mirrorToContact(inv, [fresh]);
   return inv;
 }

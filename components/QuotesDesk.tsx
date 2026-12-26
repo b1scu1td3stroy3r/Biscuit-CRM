@@ -9,6 +9,8 @@ import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2,
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
 import { allowedActions, isExpired, Quote, QuoteLine, quoteTotals, approvalFor } from '../packages/storage/src/quoting';
 import { convertToInvoice, convertToOrder, markAccepted, markDeclined, markSent, newQuote, revise, saveDraft, submitQuote } from '../packages/storage/src/quoteStore';
+import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { CompanyDetails, startingVat, vatWithoutNumber } from '../packages/storage/src/invoicing';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
@@ -32,7 +34,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
-export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | null; contacts: Contact[] }) {
+export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void }) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [catalog, setCatalog] = useState<InventoryItem[]>([]);
   const [structure, setStructure] = useState<BusinessStructure | null>(null);
@@ -42,6 +44,9 @@ export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | nul
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [customerId, setCustomerId] = useState<string>('');
   const today = new Date().toISOString().slice(0, 10);
+
+  const [company, setCompany] = useState<CompanyDetails | undefined>();
+  useEffect(() => { loadInvoiceSettings().then((s) => setCompany(s.company)).catch(() => {}); }, []);
 
   const load = async () => {
     const [q, inv, s] = await Promise.all([db.quotes.toArray(), db.inventory.toArray(), loadStructure()]);
@@ -61,16 +66,17 @@ export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | nul
     catch (e: any) { setMsg({ ok: false, text: e?.message || 'That didn’t work.' }); }
   };
 
-  const start = async () => {
+  const addCustomer = onAddCustomer && (() => onAddCustomer(async (id) => { setMsg(null); setCustomerId(String(id)); await start(await db.contacts.get(id)); }));
+  const start = async (added?: Contact) => {
     if (!me) return;
-    const c = contacts.find((x) => String(x.id) === customerId);
-    if (!c) return setMsg({ ok: false, text: 'Choose a customer first.' });
+    const c = added || contacts.find((x) => String(x.id) === customerId);
+    if (!c) return contacts.length || !addCustomer ? setMsg({ ok: false, text: 'Choose a customer first, or add a new one.' }) : addCustomer();
     setEditing(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' }));
     setViewing(null);
   };
 
   const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing({ ...editing, lines: editing.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
-  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...editing.lines, { description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: 'standard', unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined }] });
+  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...editing.lines, { description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined }] });
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
   const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules) : null), [editing, structure]);
@@ -101,7 +107,8 @@ export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | nul
               {contacts.map((c) => <option key={c.id} value={c.id}>{c.company || c.name}</option>)}
             </select>
           </label>
-          <button onClick={start} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="w-3.5 h-3.5" /> New quote</button>
+          {addCustomer && <button onClick={addCustomer} className={`${btn} border border-slate-700 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New customer</button>}
+          <button onClick={() => start()} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="w-3.5 h-3.5" /> New quote</button>
         </div>
       </div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs rounded-lg px-3 py-2 border ${msg.ok ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-200 bg-rose-500/10 border-rose-500/20'}`}>{msg.text}</p>}
@@ -147,6 +154,7 @@ export default function QuotesDesk({ me, contacts }: { me: EmployeeProfile | nul
           </div>
           <textarea aria-label="Notes for the customer" rows={2} placeholder="Notes for the customer (optional)" className={input} value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
           <div className="grid md:grid-cols-2 gap-3 items-start">
+            {vatWithoutNumber(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatWithoutNumber(editing.lines, company)}</p>}
             <div className={`rounded-xl border p-3 text-xs ${need?.rank ? 'border-amber-500/30 bg-amber-500/5 text-amber-200' : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'}`}>
               {need?.rank ? (<><p className="font-semibold flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Needs approval from {RANK_LABEL[need.rank as 1 | 2 | 3]}</p><ul className="list-disc ml-5 mt-1">{need.reasons.map((r) => <li key={r}>{r}</li>)}</ul><p className="mt-1 text-amber-300/80">If that's you or above, it's approved when you submit.</p></>)
                 : <p className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Within the rules: approved when you submit.</p>}

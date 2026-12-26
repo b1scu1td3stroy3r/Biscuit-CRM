@@ -22,8 +22,15 @@
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 - Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
+- Look around with sample data, from the sign-in page: a made-up business you can try anything in, without signing in. It has its own storage in the browser, can't be backed up or shared with a team, and is deleted when you leave.
+- The setup checklist now leads from your business details to your first customer and first invoice, highlights what's next, and leaves out steps that don't apply to you.
 
 **Fixed**
+- A business with no VAT number had 20% VAT added to new invoices and quote lines by default. Only registered businesses can charge VAT, so these now start with none, and Biscuit warns you if you choose a VAT rate without a VAT number saved. If you are registered, check your VAT number is in Finance → Invoices → Invoice settings.
+- Buttons on the setup checklist opened screens out of sight further down the page.
+- Quotes couldn't be started without a customer, and there was no way to add one from there.
+- Customers can be people as well as businesses: only a contact name is needed. The Google Sheets sync no longer mixes up customers who have no email.
+- People signing in with only a name were asked for a passcode before they'd seen the app. It's now on the checklist, and asked for the next time they open Biscuit with records in it.
 - Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
 - The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
 - Backups on your own server went into one folder whoever made them, so colleagues sharing that folder were offered each other's, and one person's backups could push another's into the bin. Each username now has its own folder.
