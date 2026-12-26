@@ -12,6 +12,7 @@ import { loadLock } from '../lib/appLock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import SplashPage, { ServerForm } from './SplashPage';
+import { fetchApp } from './LazyApp';
 import { buildSnapshot, businessRecords } from '../packages/storage/src/driveBackup';
 import { connectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverAccountLabel, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
@@ -91,7 +92,7 @@ const RESULT_TEXT: Record<string, string> = {
   error: 'Sign-in failed. Please try again.',
 };
 
-export default function WorkspaceGate({ children }: { children: React.ReactNode }) {
+export default function WorkspaceGate({ front, children }: { front?: React.ReactNode; children: React.ReactNode }) {
   const [state, setState] = useState<State>({ at: 'checking' });
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
@@ -212,6 +213,10 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
 
   useEffect(() => reloadOnAccountChange(), []);
 
+  // Fetch the app alongside the checks for someone who's been here before; anyone else sees the front page.
+  useEffect(() => { if ('returning' in document.documentElement.dataset) fetchApp().catch(() => {}); }, []);
+  useEffect(() => { if (state.at === 'signed-out') delete document.documentElement.dataset.returning; }, [state.at]);
+
   const run = (fn: () => Promise<void> | void) => async () => {
     setBusy(true);
     try { await fn(); } catch (e) {
@@ -273,7 +278,9 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
         onSample={trySample}
         onServer={signInServer}
         server={server}
-        pending={state.at === 'checking' || busy}
+        checking={state.at === 'checking'}
+        pending={busy}
+        front={front}
         identity={null}
         onChooseRole={() => {}}
         onSignOut={goBack}
