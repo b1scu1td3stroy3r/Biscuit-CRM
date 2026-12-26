@@ -24,6 +24,7 @@
 - An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**
+- Gift Aid was offered to every business in IT Helpdesk, and switching it on did nothing. It's now offered only to charities and sports or heritage organisations, needs an HMRC charity reference, and then appears in Finance. Gifts need the donor's declaration before they count or export.
 - Finance offered to bill a dispatched order again when its invoice had been typed by hand, made from a deal or made by an older version. It now shows the customer's invoices that could be for that order, and one click marks the order as billed on one.
 - Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
 - Team sync said "0 sent" when changes had gone out: switching sync on started two runs and showed the second. It now says when changes were last sent and received, and switching on starts one run.
