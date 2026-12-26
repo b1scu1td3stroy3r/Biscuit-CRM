@@ -27,7 +27,8 @@
 - The setup checklist now leads from your business details to your first customer and first invoice, highlights what's next, and leaves out steps that don't apply to you.
 - A simple view for people who work alone: Customers, Quotes, Invoices, Money and Tasks, with everything else under More. Bigger text, a bar along the bottom on phones, and no sales ladder, ticker or call targets. It's where someone running a business alone starts; an owner with staff starts on the full view. Switch either way with **More → Show everything** or **Simple view** in the MD console: the records are the same.
 - New quotes open with a line ready to fill in, and quotes, invoices, suppliers, the Employee Hub and the helpdesk fit a phone screen.
-
+- A proper front page: what Biscuit does, where your records live, how far to trust it yet and common questions, with the sample business and sign-in at the top. Search engines now get the whole page instead of “Signing you in…”, along with a sitemap, a clear title and a picture for shared links.
+- The front page no longer downloads the whole app. That happens once you go in.
 - Purchase orders as a PDF, emailed to the supplier with it attached: from your own mailbox if you've allowed sending, or through your mail app. This works for orders typed in as well as ones from a quote.
 - Credit notes as a PDF, and an Email button to send one to the customer.
 - New customers keep the date they were added.

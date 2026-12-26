@@ -1,6 +1,10 @@
 import LegalPage from '../../components/legal/LegalPage';
 
-export const metadata = { title: 'Terms of use · Biscuit CRM' };
+export const metadata = {
+  title: 'Terms of use · Biscuit CRM',
+  description: 'The terms for using Biscuit CRM, free and open-source business software.',
+  alternates: { canonical: '/terms' },
+};
 
 const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
 

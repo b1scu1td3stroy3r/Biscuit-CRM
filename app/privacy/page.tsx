@@ -1,6 +1,10 @@
 import LegalPage from '../../components/legal/LegalPage';
 
-export const metadata = { title: 'Privacy notice · Biscuit CRM' };
+export const metadata = {
+  title: 'Privacy notice · Biscuit CRM',
+  description: 'What stays with your business, what passes through Biscuit’s servers, and why. No analytics, no advertising trackers, no list of who uses it.',
+  alternates: { canonical: '/privacy' },
+};
 
 const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
 

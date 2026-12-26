@@ -1,14 +1,15 @@
 'use client';
 
-// The front door: what Biscuit is, and sign-in with Google or Microsoft.
-// Nothing else in the app shows until someone has signed in.
+// The front door: what Biscuit is, and the ways in. Nothing else in the app
+// shows until someone has signed in. The rest of the front page (FrontPage.tsx)
+// comes in as `front`, so it costs visitors no script.
 
 import React from 'react';
-import { Cloud, Loader2, Lock, PhoneCall, PoundSterling, Server, Users } from 'lucide-react';
+import { Loader2, Lock, Server } from 'lucide-react';
 import type { DepartmentRole } from '../packages/storage/src/db';
 import type { Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from './BiscuitLogo';
-import { DONATE_URL } from '../lib/supportLinks';
+import Opening from './Opening';
 
 export interface ServerForm { url: string; username: string; password: string; name: string; role: DepartmentRole; soleTrader: boolean }
 
@@ -25,6 +26,10 @@ interface Props {
   server?: { url: string; username?: string; returning?: string } | null;
   /** Signed in, but working out who they are. */
   pending: boolean;
+  /** Just arrived: someone who has been here before sees "Opening Biscuit", anyone else the page. */
+  checking?: boolean;
+  /** The rest of the front page, below the sign-in. */
+  front?: React.ReactNode;
   /** Signed in, but the role couldn't be detected: ask. */
   identity: Identity | null;
   onChooseRole: (role: DepartmentRole) => void;
@@ -42,13 +47,6 @@ const ROLES: Array<[DepartmentRole, string]> = [
   ['HR', 'HR and people'],
   ['Marketing', 'Marketing'],
   ['IT', 'IT and systems'],
-];
-
-const FEATURES = [
-  { icon: Users, title: 'Customers and pipeline', text: 'Leads to loyal customers, with Companies House lookup, projects and a team newsfeed.' },
-  { icon: PoundSterling, title: 'Finance and VAT', text: 'Invoices, a double-entry ledger, VAT returns sent to HMRC, and Bacs supplier payments.' },
-  { icon: PhoneCall, title: 'Calls', text: 'Click to dial, pop-ups when customers ring, call logs and recordings saved to your own cloud.' },
-  { icon: Cloud, title: 'Your storage, not ours', text: 'Data stays in your browser and your own Google Drive or OneDrive. No Biscuit database.' },
 ];
 
 function GoogleMark() {
@@ -73,7 +71,7 @@ function MicrosoftMark() {
   );
 }
 
-export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, onServer, server, pending, identity, onChooseRole, onSignOut, error }: Props) {
+export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, onServer, server, pending, checking, front, identity, onChooseRole, onSignOut, error }: Props) {
   const [local, setLocal] = React.useState<null | { name: string; soleTrader: boolean; role: DepartmentRole }>(null);
   const [own, setOwn] = React.useState<null | ServerForm>(null);
   React.useEffect(() => {
@@ -82,39 +80,35 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
   const back = server?.returning;
   const field = 'w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100';
   const choosing = !!identity && !identity.role;
+  if (!front && pending) return <Opening text="Signing you in…" />;
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="max-w-5xl mx-auto px-6 py-14 md:py-20 grid md:grid-cols-[1.2fr_1fr] gap-12 items-start">
-        <section className="space-y-6">
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight flex items-center gap-3">
-            <BiscuitLogo className="w-12 h-12 md:w-14 md:h-14" /> Biscuit CRM
-          </h1>
-          <p className="text-lg text-slate-300 leading-relaxed">
-            One free app for running a business: customers, finance, VAT, stock, calls and your team, kept in the Google Workspace or Microsoft 365 storage you already pay for.
-          </p>
-          <div className="grid sm:grid-cols-2 gap-4">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-                <Icon className="w-5 h-5 text-amber-400" />
-                <h2 className="mt-2 text-sm font-bold">{title}</h2>
-                <p className="mt-1 text-xs text-slate-400 leading-relaxed">{text}</p>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-slate-500">
-            Open source and free, permanently. Early release: keep your Drive or OneDrive backups switched on.{' '}
-            <a href="https://github.com/b1scu1td3stroy3r/Biscuit-CRM" target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">See the code</a>
-            {' · '}<a href="/privacy" className="underline hover:text-slate-300">Privacy</a>
-            {' · '}<a href="/terms" className="underline hover:text-slate-300">Terms</a>
-            {' · '}<a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">Chip in</a>
-          </p>
-        </section>
+    <>
+      {checking && <div className="returning-only"><Opening /></div>}
+      <div className={`bg-slate-950 text-slate-100 ${checking ? 'visitor-only' : ''}`}>
+        <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-6">
+          <a href="/" className="slab flex items-center gap-2.5 text-xl font-bold"><BiscuitLogo className="w-8 h-8" /> Biscuit CRM</a>
+          {front && (
+            <nav aria-label="On this page" className="hidden sm:flex gap-6 text-sm text-slate-300">
+              <a href="#what" className="hover:text-white">What it does</a>
+              <a href="#data" className="hover:text-white">Your records</a>
+              <a href="#questions" className="hover:text-white">Questions</a>
+            </nav>
+          )}
+        </header>
+        <main>
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-4 pb-14 lg:pt-14 lg:pb-24 grid lg:grid-cols-[1.25fr_1fr] gap-7 lg:gap-16 items-start">
+            <section className="lg:pt-6">
+              <h1 className="slab text-[2rem] leading-[1.15] sm:text-5xl sm:leading-[1.1] lg:text-6xl lg:leading-[1.08] font-extrabold">Free CRM and invoicing for UK small businesses</h1>
+              <p className="mt-4 lg:mt-7 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+                Customers, quotes, invoices and your books in one app. Your records stay with you, in your browser and your own storage.
+              </p>
+            </section>
 
-        <section className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-4 md:mt-16">
+            <section id="start" aria-label="Get started" className="scroll-mt-6 p-5 sm:p-6 rounded-2xl bg-slate-900 border border-slate-700 space-y-4">
           {pending ? (
             <div className="py-10 text-center space-y-3">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-amber-400" />
-              <p className="text-sm text-slate-300">Signing you in…</p>
+              <p className="text-sm text-slate-300">One moment…</p>
             </div>
           ) : choosing ? (
             <div className="space-y-3">
@@ -139,9 +133,15 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
             </div>
           ) : (
             <div className="space-y-4">
+              {onSample && !own && !local && (
+                <div className="pb-4 border-b border-slate-700">
+                  <button onClick={onSample} className="w-full px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Look around with sample data</button>
+                  <p className="mt-2 text-sm text-slate-400">A made-up business to try anything in. No sign-in.</p>
+                </div>
+              )}
               <div>
-                <h2 className="text-lg font-bold">Sign in</h2>
-                <p className="text-xs text-slate-400 mt-1">Use the account your business data lives in.</p>
+                <h2 className="text-lg font-bold">Start with your own business</h2>
+                <p className="text-sm text-slate-400 mt-1">Use the account you’d like your backups kept in.</p>
               </div>
               {error && <p className="text-xs text-rose-400">{error}</p>}
               <button onClick={onGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-sm hover:bg-slate-100">
@@ -176,14 +176,8 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                   <p className="text-[11px] text-slate-500">Your password goes only to your own server and is forgotten when this page closes. Roles only shape the screens; your server decides which files you can open.</p>
                 </form>
               ))}
-              {onSample && !own && !local && (
-                <button onClick={onSample} className="w-full px-4 py-2.5 rounded-xl border border-amber-500/50 text-amber-200 font-semibold text-sm hover:bg-amber-500/10">
-                  Look around with sample data
-                  <span className="block text-xs font-normal text-slate-400">No sign-in. A made-up business you can try anything in.</span>
-                </button>
-              )}
               {!local ? (
-                <button onClick={() => { setOwn(null); setLocal({ name: '', soleTrader: true, role: 'Sales' }); }} className="w-full text-xs text-slate-400 hover:text-slate-200 underline">
+                <button onClick={() => { setOwn(null); setLocal({ name: '', soleTrader: true, role: 'Sales' }); }} className="w-full py-1 text-sm text-slate-300 hover:text-white underline">
                   Use without a Google or Microsoft account
                 </button>
               ) : (
@@ -204,14 +198,17 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                   <p className="text-[11px] text-slate-500">Roles only shape the screens. On a shared folder, who can open what is decided by the folder&apos;s network permissions.</p>
                 </form>
               )}
-              <div className="text-[11px] text-slate-500 space-y-1.5 pt-2 border-t border-slate-800">
+              <div className="text-xs text-slate-400 space-y-1.5 pt-3 border-t border-slate-800">
                 <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Biscuit only asks for its own files in your Drive or OneDrive, not everything in them.</p>
                 <p>Personal accounts (Gmail, Outlook.com and similar) are set up as a sole trader with full control. Work accounts start in the department that matches your job title where your Microsoft account has one.</p>
               </div>
             </div>
           )}
-        </section>
+            </section>
+          </div>
+          {front}
+        </main>
       </div>
-    </main>
+    </>
   );
 }

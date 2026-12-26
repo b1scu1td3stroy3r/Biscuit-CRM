@@ -83,3 +83,23 @@
     padding-top: 0.6rem;
   }
 }
+
+/*
+  The front page is in the HTML for everyone. A script in the page marks a
+  browser that has used Biscuit before (lib/site.ts), and that person sees
+  "Opening Biscuit" while it checks who they are.
+*/
+.returning-only {
+  display: none;
+}
+html[data-returning] .returning-only {
+  display: block;
+}
+html[data-returning] .visitor-only {
+  display: none;
+}
+.slab {
+  font-family: var(--font-slab), Rockwell, 'Roboto Slab', Georgia, serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
