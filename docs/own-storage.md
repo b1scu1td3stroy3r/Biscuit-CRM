@@ -11,6 +11,10 @@ Biscuit normally keeps backups and shared records in your Google Drive or Micros
 
 On the sign-in page choose **Use without a Google or Microsoft account**, enter your name, and say whether it's just you (you get full control, as a sole trader) or you work in a team (pick your department). Your records stay in this browser; add a folder or server for backups and sharing straight away.
 
+**Set a passcode when Biscuit offers.** A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
+
+If your business runs its own server, sign in with that instead ([below](#4-sign-in-with-it)): your server checks who you are.
+
 Email still works without an account: invoices and reminders are downloaded and opened in your own mail app instead of being sent from Gmail or Outlook.
 
 ## Folder or network drive
@@ -65,6 +69,17 @@ location / {
 
 Tools → Team sync → **Own server (WebDAV)**: the folder address, your username and an **app password**. Then **Run a live check**. Backups to the server appear in the Backups panel once it's saved.
 
+### 4. Sign in with it
+
+On the sign-in page choose **Sign in with your own server**, then enter the folder address, your username and app password, your name and your role. Biscuit asks the server to open the folder twice: with your password, which must work, and without one, which must be refused. A folder that anyone can open is turned down, because it can't show who you are.
+
+- The password goes only to your server. It's held in memory and never saved, so Biscuit asks again whenever the page is reloaded or reopened. A browser password manager makes that one click.
+- Your data opens only for that exact folder address and username (capital letters count).
+- If the server is off you can't sign in, but a page that's already open carries on.
+- On a separate address, the server's CORS settings must also cover refused requests (401). In nginx that means `add_header … always`.
+- Already have data under a typed name? Sign in with your server, choose **It's my data too**, and enter the passcode if there is one. From then on the typed name no longer opens it.
+- If you sign in another way and only use the server for backups or team sync, Biscuit asks for its password once each time the page opens. Both wait until then.
+
 | Server | Folder address looks like |
 | :--- | :--- |
 | Nextcloud / ownCloud | `https://cloud.example.co.uk/remote.php/dav/files/<username>/` |
@@ -74,7 +89,7 @@ Tools → Team sync → **Own server (WebDAV)**: the folder address, your userna
 
 Things to know:
 
-- Use an app password limited to files, not your main password. It's kept in this browser.
+- Use an app password limited to files, not your main password. Biscuit forgets it when the page closes.
 - Files are never overwritten: uploads ask the server to refuse a file that already exists.
 - As with a folder, the server's accounts and folder permissions decide who sees what, and every change is signed by the device that made it.
 

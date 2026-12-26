@@ -21,8 +21,11 @@
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+- Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
 
 **Fixed**
+- Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
+- The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
 - Finance offered to bill a dispatched order again when its invoice had been typed by hand, made from a deal or made by an older version. It now shows the customer's invoices that could be for that order, and one click marks the order as billed on one.
 - Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
 - Team sync said "0 sent" when changes had gone out: switching sync on started two runs and showed the second. It now says when changes were last sent and received, and switching on starts one run.

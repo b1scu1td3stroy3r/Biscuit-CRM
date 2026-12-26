@@ -29,13 +29,84 @@ export interface WebDavConfig {
 }
 
 const SETTINGS_KEY = 'biscuit_webdav';
+export type SavedServer = Pick<WebDavConfig, 'url' | 'username'>;
 
+// The password is only ever in this page's memory: never written to the
+// browser's storage, and gone when the page closes, reloads or signs out.
+let held: WebDavConfig | null = null;
+const sameServer = (a: SavedServer | null, b: SavedServer | null) => !!a && !!b && a.url === b.url && a.username === b.username;
+
+export function holdServerPassword(c: WebDavConfig | null) {
+  held = c ? { url: c.url, username: c.username, password: c.password } : null;
+}
+
+/** The server set up here, whether or not its password has been entered since the page opened. */
+export function savedServer(): SavedServer | null {
+  try {
+    const c = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || 'null');
+    if (!c?.url) return null;
+    const server = { url: String(c.url), username: String(c.username || '') };
+    if ('password' in c) {
+      // Saved by a version that kept the password: use it until this page closes, and take it out of storage.
+      if (!held && c.password) holdServerPassword({ ...server, password: String(c.password) });
+      globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(server));
+    }
+    return server;
+  } catch { return null; }
+}
+
+/** The server, ready to use. Null if there isn't one, or its password is needed again. */
 export function loadWebDavConfig(): WebDavConfig | null {
-  try { const c = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || 'null'); return c?.url ? c : null; } catch { return null; }
+  const s = savedServer();
+  return sameServer(s, held) ? { ...held! } : null;
 }
+export const serverNeedsPassword = () => !!savedServer() && !loadWebDavConfig();
+
 export function saveWebDavConfig(c: WebDavConfig | null) {
-  if (c) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(c)); else globalThis.localStorage?.removeItem(SETTINGS_KEY);
+  holdServerPassword(c);
+  if (c) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify({ url: c.url, username: c.username })); else globalThis.localStorage?.removeItem(SETTINGS_KEY);
 }
+
+/** Sent on the window once a missing password has been entered. */
+export const SERVER_READY_EVENT = 'biscuit:server-ready';
+
+const HANDOVER = 'biscuit_server_handover';
+/**
+ * Opening another workspace reloads the page, which would lose the password
+ * typed a moment ago. It crosses that one reload in this tab's storage, and
+ * the next page removes it before doing anything else.
+ */
+export function handOverServer() {
+  if (held) globalThis.sessionStorage?.setItem(HANDOVER, JSON.stringify({ ...held, at: Date.now() }));
+}
+export function takeServerHandover(now = Date.now()): WebDavConfig | null {
+  try {
+    const v = JSON.parse(globalThis.sessionStorage?.getItem(HANDOVER) || 'null');
+    globalThis.sessionStorage?.removeItem(HANDOVER);
+    return v?.url && v.username && v.password && now - v.at >= 0 && now - v.at < 30_000 ? { url: v.url, username: v.username, password: v.password } : null;
+  } catch { return null; }
+}
+
+/**
+ * Checks a username and password against the server itself, for signing in. The
+ * folder must open with them and must not open without them: a folder anyone
+ * can read says nothing about who is asking. Throws with the reason if not.
+ */
+export async function proveServerLogin(c: WebDavConfig, f: typeof fetch = ((i: any, o: any) => fetch(i, o)) as typeof fetch): Promise<void> {
+  if (!c.username || !c.password) throw new Error('Enter your username and app password.');
+  if (c.username.includes(':')) throw new Error('A username can’t contain a colon.');
+  const ask = (headers: Record<string, string>) => f(c.url, { method: 'PROPFIND', headers: { Depth: '0', ...headers }, credentials: 'omit', cache: 'no-store' });
+  let mine: Response, anyone: Response;
+  try { mine = await ask({ Authorization: basicAuth(c) }); } catch { throw new Error('Your server couldn’t be reached. Check the address, and that the server is on.'); }
+  if (mine.status === 401) throw new Error('Your server refused that username or app password.');
+  if (mine.status === 403) throw new Error('Your server knows that account, but it isn’t allowed to open this folder.');
+  if (mine.status === 404) throw new Error('Your server has no folder at that address.');
+  if (mine.status !== 207) throw new Error(`That address doesn’t look like a WebDAV folder (the server answered ${mine.status}).`);
+  try { anyone = await ask({}); } catch { throw new Error('Biscuit couldn’t confirm that the folder needs a password. If your server has its own address, its CORS settings must cover refused requests (401) too.'); }
+  if (anyone.status !== 401) throw new Error('That folder opens without a password, so it can’t show who you are. Make the server ask for one, then sign in.');
+}
+
+const basicAuth = (c: WebDavConfig) => 'Basic ' + btoa(unescape(encodeURIComponent(`${c.username}:${c.password}`)));
 
 /** Origins this copy of Biscuit was built to allow (NEXT_PUBLIC_CSP_CONNECT_EXTRA). */
 export function allowedServerOrigins(extra = process.env.NEXT_PUBLIC_CSP_CONNECT_EXTRA || ''): string[] {
@@ -81,8 +152,8 @@ export class WebDavClient {
   url(path: string) { return this.cfg.url.replace(/\/?$/, '/') + enc(path); }
 
   async req(method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}): Promise<Response> {
-    const auth = 'Basic ' + btoa(unescape(encodeURIComponent(`${this.cfg.username}:${this.cfg.password}`)));
-    return this.f(this.url(path), { method, body: init.body, headers: { Authorization: auth, ...init.headers } });
+    // No cookies: a session the server set for someone else must never decide who is writing.
+    return this.f(this.url(path), { method, body: init.body, credentials: 'omit', headers: { Authorization: basicAuth(this.cfg), ...init.headers } });
   }
 
   /** Creates each folder along the path; existing ones are fine. */

@@ -4,15 +4,21 @@
 // Nothing else in the app shows until someone has signed in.
 
 import React from 'react';
-import { Cloud, Loader2, Lock, PhoneCall, PoundSterling, Users } from 'lucide-react';
+import { Cloud, Loader2, Lock, PhoneCall, PoundSterling, Server, Users } from 'lucide-react';
 import type { DepartmentRole } from '../packages/storage/src/db';
 import type { Identity } from '../packages/storage/src/identity';
+
+export interface ServerForm { url: string; username: string; password: string; name: string; role: DepartmentRole; soleTrader: boolean }
 
 interface Props {
   onGoogle: () => void;
   onMicrosoft: () => void;
   /** No cloud account: data stays on this device, or a folder or server chosen later. */
   onLocal: (name: string, role: DepartmentRole, soleTrader: boolean) => void;
+  /** An account on the business's own server. Left out where that can't be offered. */
+  onServer?: (form: ServerForm) => void;
+  /** Opens the server form filled in. `returning` is who is still signed in and only needs to give their password again. */
+  server?: { url: string; username?: string; returning?: string } | null;
   /** Signed in, but working out who they are. */
   pending: boolean;
   /** Signed in, but the role couldn't be detected: ask. */
@@ -63,8 +69,14 @@ function MicrosoftMark() {
   );
 }
 
-export default function SplashPage({ onGoogle, onMicrosoft, onLocal, pending, identity, onChooseRole, onSignOut, error }: Props) {
+export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onServer, server, pending, identity, onChooseRole, onSignOut, error }: Props) {
   const [local, setLocal] = React.useState<null | { name: string; soleTrader: boolean; role: DepartmentRole }>(null);
+  const [own, setOwn] = React.useState<null | ServerForm>(null);
+  React.useEffect(() => {
+    if (server) { setLocal(null); setOwn((o) => ({ name: '', role: 'Sales', soleTrader: false, password: '', ...o, url: server.url, username: server.username || '' })); }
+  }, [server]);
+  const back = server?.returning;
+  const field = 'w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100';
   const choosing = !!identity && !identity.role;
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100">
@@ -133,8 +145,34 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, pending, id
               <button onClick={onMicrosoft} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold text-sm hover:bg-slate-700">
                 <MicrosoftMark /> Continue with Microsoft
               </button>
+              {onServer && (!own ? (
+                <button onClick={() => { setLocal(null); setOwn({ url: '', username: '', password: '', name: '', role: 'Sales', soleTrader: false }); }} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-semibold text-sm hover:bg-slate-800">
+                  <Server className="w-4 h-4 text-amber-400" /> Sign in with your own server
+                </button>
+              ) : (
+                <form onSubmit={(e) => { e.preventDefault(); onServer(own); }} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 text-xs" aria-label="Sign in with your own server">
+                  <p className="text-slate-400">{back ? `Welcome back, ${back.split(' ')[0]}. Biscuit doesn’t keep your server password, so enter it again to open your data.` : 'Your Nextcloud, NAS or other WebDAV account. Needs a copy of Biscuit that your business runs itself.'}</p>
+                  <input required readOnly={!!back} value={own.url} onChange={(e) => setOwn({ ...own, url: e.target.value })} placeholder="Folder address, starting https://" aria-label="Folder address" className={field} />
+                  <input required readOnly={!!back} value={own.username} onChange={(e) => setOwn({ ...own, username: e.target.value })} placeholder="Username" aria-label="Username" autoComplete="username" className={field} />
+                  <input required autoFocus={!!back} type="password" value={own.password} onChange={(e) => setOwn({ ...own, password: e.target.value })} placeholder="App password" aria-label="App password" autoComplete="current-password" className={field} />
+                  {!back && (
+                    <>
+                      <input required value={own.name} onChange={(e) => setOwn({ ...own, name: e.target.value })} placeholder="Your name" aria-label="Your name" autoComplete="name" className={field} />
+                      <select value={own.soleTrader ? 'sole' : own.role} onChange={(e) => setOwn(e.target.value === 'sole' ? { ...own, soleTrader: true } : { ...own, soleTrader: false, role: e.target.value as DepartmentRole })} aria-label="Your role" className={field}>
+                        <option value="sole">Just me: I run the business</option>
+                        {ROLES.map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+                      </select>
+                    </>
+                  )}
+                  <div className="flex gap-2 justify-end">
+                    <button type="button" onClick={() => { setOwn(null); if (back) onSignOut(); }} className="px-3 py-1.5 text-slate-400 hover:text-white">{back ? 'Use a different account' : 'Back'}</button>
+                    <button className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Sign in</button>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Your password goes only to your own server and is forgotten when this page closes. Roles only shape the screens; your server decides which files you can open.</p>
+                </form>
+              ))}
               {!local ? (
-                <button onClick={() => setLocal({ name: '', soleTrader: true, role: 'Sales' })} className="w-full text-xs text-slate-400 hover:text-slate-200 underline">
+                <button onClick={() => { setOwn(null); setLocal({ name: '', soleTrader: true, role: 'Sales' }); }} className="w-full text-xs text-slate-400 hover:text-slate-200 underline">
                   Use without a Google or Microsoft account
                 </button>
               ) : (

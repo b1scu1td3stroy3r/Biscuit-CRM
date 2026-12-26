@@ -74,6 +74,25 @@ export async function verifyPin(pin: string, s: Pick<LockSettings, 'pinHash' | '
   return diff === 0;
 }
 
+// Signing in with only a name asks for the passcode if one is set. Five wrong
+// ones in a row and it waits five minutes, whether or not the page is reloaded.
+export const TRIES_KEY = 'biscuit_passcode_tries';
+const WAIT_MS = 5 * 60_000;
+
+/** Milliseconds until another passcode can be tried; 0 means now. */
+export function passcodeWait(now = Date.now(), store: Pick<Storage, 'getItem'> = localStorage): number {
+  try { return Math.min(WAIT_MS, Math.max(0, (JSON.parse(store.getItem(TRIES_KEY) || 'null')?.until || 0) - now)); } catch { return 0; }
+}
+/** Counts a wrong passcode, or clears the count after a right one. Returns the tries left before the wait. */
+export function notePasscode(right: boolean, now = Date.now(), store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage): number {
+  if (right) { store.removeItem(TRIES_KEY); return MAX_ATTEMPTS; }
+  let n = 0;
+  try { n = Number(JSON.parse(store.getItem(TRIES_KEY) || 'null')?.n) || 0; } catch {}
+  n += 1;
+  store.setItem(TRIES_KEY, JSON.stringify(n >= MAX_ATTEMPTS ? { n: 0, until: now + WAIT_MS } : { n }));
+  return Math.max(0, MAX_ATTEMPTS - n);
+}
+
 /** Has the person been idle long enough to lock? */
 export function isIdle(lastActive: number, now: number, s: LockSettings): boolean {
   return s.idleMinutes > 0 && now - lastActive >= s.idleMinutes * 60_000;
