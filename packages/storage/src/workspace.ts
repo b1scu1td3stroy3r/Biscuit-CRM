@@ -10,12 +10,14 @@
 //
 // Accounts are matched on the ID Google or Microsoft gives them, not the email:
 // a Microsoft tenant's admin can set an email field to anyone's address.
+// An account on the business's own server is matched on the folder address and
+// username that the server itself accepted (proveServerLogin in webdavStore.ts).
 //
 // This separates people using the same browser. It isn't encryption: someone
 // with the same computer login and technical knowledge can read browser storage.
 
 export interface Account {
-  provider: 'google' | 'microsoft' | 'local';
+  provider: 'google' | 'microsoft' | 'server' | 'local';
   /** The provider's permanent account ID. Missing on sign-ins saved before this existed. */
   id?: string;
   /** Email, or the name typed in when there's no cloud account. */
@@ -38,7 +40,7 @@ const STASH = 'biscuit_ws_stash_';
 const MAIN: Workspace = { id: 'main', db: 'biscuit_crm_db', owners: [] };
 
 /** Belongs to this device or to whoever is signed in now, so it doesn't move with a workspace. */
-const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays']);
+const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays', 'biscuit_passcode_tries']);
 const movable = (k: string) => !NOT_STASHED.has(k) && !k.startsWith(STASH);
 const ls = () => globalThis.localStorage as Storage | undefined;
 const keys = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.key(i)!).filter(Boolean);
@@ -67,6 +69,7 @@ export const workspaceIsCurrent = () => currentWorkspace().id === LOADED.id;
 export function sameAccount(owner: Account, a: Account): boolean {
   if (owner.provider !== a.provider) return false;
   if (owner.id && a.id) return owner.id === a.id;
+  if (owner.provider === 'server') return false; // always has an ID; never go by what it's called
   return !!a.label && owner.label.trim().toLowerCase() === a.label.trim().toLowerCase();
 }
 
@@ -104,6 +107,42 @@ export function addOwner(a: Account, workspaceId = read().current) {
   write(r);
 }
 
+/**
+ * From now on, typing a name doesn't open the current workspace: only its
+ * proven accounts do. Does nothing if that would leave it with no owner.
+ */
+export function dropNameOnlyOwners() {
+  const r = read();
+  const w = r.list.find((x) => x.id === r.current);
+  const proven = w?.owners.filter((o) => o.provider !== 'local') || [];
+  if (!w || !proven.length) return;
+  w.owners = proven;
+  write(r);
+}
+
+/** Reads a workspace's settings without opening it. */
+export function workspaceSettings(id = read().current): Pick<Storage, 'getItem'> {
+  if (id === read().current) return { getItem: (k) => ls()?.getItem(k) ?? null };
+  let saved: Record<string, string> = {};
+  try { saved = JSON.parse(ls()?.getItem(STASH + id) || '{}'); } catch {}
+  return { getItem: (k) => saved[k] ?? null };
+}
+
+/** Earlier versions kept the server password with the other settings. Takes it out of every workspace that's put away. */
+function removeStashedPasswords() {
+  const s = ls();
+  if (!s) return;
+  for (const k of keys(s).filter((x) => x.startsWith(STASH))) {
+    try {
+      const saved = JSON.parse(s.getItem(k)!);
+      const server = JSON.parse(saved.biscuit_webdav || 'null');
+      if (!server || typeof server !== 'object' || !('password' in server)) continue;
+      delete server.password;
+      s.setItem(k, JSON.stringify({ ...saved, biscuit_webdav: JSON.stringify(server) }));
+    } catch {}
+  }
+}
+
 function restore(id: string) {
   const s = ls();
   const saved = s?.getItem(STASH + id);
@@ -115,6 +154,7 @@ function restore(id: string) {
 /** Puts this workspace's settings back if the browser closed halfway through a switch. */
 export function repairWorkspace() {
   try { restore(read().current); } catch {}
+  removeStashedPasswords();
 }
 
 /**
@@ -187,6 +227,7 @@ export function takeLinkRequest(now = Date.now()): Account | null {
 
 /** Enough to recognise your own account, not enough to learn someone else's: t…@gmail.com */
 export function maskLabel(a: Account): string {
+  if (a.provider === 'server') return `${a.label.slice(0, 1)}…${a.label.slice(a.label.lastIndexOf(' ('))}`;
   const [name, domain] = a.label.split('@');
   return domain ? `${name.slice(0, 1)}…@${domain}` : `${name.slice(0, 1)}…`;
 }
@@ -194,7 +235,7 @@ export function maskLabel(a: Account): string {
 /** Reloads this tab if another one changes who is signed in or whose data is open. Returns a way to stop. */
 export function reloadOnAccountChange(reload: () => void = () => window.location.reload()): () => void {
   const who = (v: string | null) => {
-    try { const i = JSON.parse(v || 'null'); return i ? `${i.provider}|${i.email}|${i.provider === 'local' ? i.name : ''}` : ''; } catch { return ''; }
+    try { const i = JSON.parse(v || 'null'); return i ? `${i.provider}|${i.email}|${i.provider === 'local' ? i.name : i.provider === 'server' ? i.accountId : ''}` : ''; } catch { return ''; }
   };
   const on = (e: StorageEvent) => {
     if ((e.key === KEY && !workspaceIsCurrent()) || (e.key === 'biscuit_identity' && who(e.oldValue) !== who(e.newValue)) || e.key === null) reload();

@@ -1,4 +1,4 @@
-# 🍪 Biscuit CRM
+# <img src="app/icon.svg" alt="" width="40" align="top"> Biscuit CRM
 **A free, open-source business operating system that runs on the storage you already pay for.**
 
 👉 **[View the live app](https://biscuitcrm.app)**
@@ -78,7 +78,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 667 tests across 61 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 687 tests across 62 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |
@@ -116,7 +116,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Team sync shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. The whole journey has passed with two people through SharePoint; Google and a mixed team are still to run. Each person's business set-up, leave and HR records stay on their own device.
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder. If you used a folder for team sync before 24 December 2026, choose a backup folder again.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
-- Using Biscuit without an account has no password. Anyone who types the same name in that browser opens its data.
+- Using Biscuit with only a typed name proves nothing about who you are. Set the passcode Biscuit offers, or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
 - An accountant reviewed the VAT rules, exchange gains and losses and the ledger on 24 December 2026, using the two-person SharePoint test's figures. Have your own accountant check your first real return.
 

@@ -46,6 +46,7 @@ import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import WorkspaceGate from '../components/WorkspaceGate';
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
+import BiscuitLogo from '../components/BiscuitLogo';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
 import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
@@ -1161,7 +1162,7 @@ function Dashboard() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-              <span>🍪</span> Biscuit CRM
+              <BiscuitLogo /> Biscuit CRM
             </h1>
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${DEPARTMENT_CONFIG[department].color}`}>
               <CurrentDeptIcon className="w-3.5 h-3.5" />

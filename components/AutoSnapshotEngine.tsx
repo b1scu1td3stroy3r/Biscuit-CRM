@@ -30,7 +30,7 @@ import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
 import { loadTeamSyncSettings, runTeamSyncNow } from '../packages/storage/src/sync/teamSync';
 import { saveIdentity } from '../packages/storage/src/identity';
 import { forgetWorkspace } from '../packages/storage/src/workspace';
-import { loadWebDavConfig, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
+import { loadWebDavConfig, savedServer, SERVER_READY_EVENT, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
 
@@ -110,8 +110,10 @@ export default function AutoSnapshotEngine() {
     };
     ownTick();
     const ownTimer = setInterval(ownTick, 10 * 60 * 1000);
+    window.addEventListener(SERVER_READY_EVENT, ownTick);
     return () => {
       clearInterval(ownTimer);
+      window.removeEventListener(SERVER_READY_EVENT, ownTick);
       window.removeEventListener('biscuit:backup-verified', refreshVerified);
       window.removeEventListener('biscuit:open-backups', open);
       if (timer) clearInterval(timer);
@@ -131,6 +133,7 @@ export default function AutoSnapshotEngine() {
     }
     if (provider === 'webdav') {
       const c = loadWebDavConfig();
+      if (!c && savedServer()) throw new Error('Enter your server password first (bottom left). Biscuit doesn’t keep it when the page closes.');
       return c ? webDavBackupTarget(c) : null;
     }
     const m = await ensureMicrosoftSession();
@@ -375,7 +378,7 @@ export default function AutoSnapshotEngine() {
                 ))}
 
                 <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-3 text-xs">
-                  {(['google', 'microsoft', ...(folderAccessSupported() ? ['folder'] : []), ...(loadWebDavConfig() ? ['webdav'] : [])] as BackupProvider[]).map((provider) => {
+                  {(['google', 'microsoft', ...(folderAccessSupported() ? ['folder'] : []), ...(savedServer() ? ['webdav'] : [])] as BackupProvider[]).map((provider) => {
                     const label = provider === 'google' ? 'Google Drive' : provider === 'microsoft' ? 'OneDrive' : provider === 'folder' ? (folderName ? `folder "${folderName}"` : 'folder or network drive') : 'own server';
                     const last = lastVerified[provider];
                     const needsConnect = provider === 'microsoft' && !msConnected;
@@ -396,6 +399,9 @@ export default function AutoSnapshotEngine() {
                             {last ? new Date(last.verifiedAt).toLocaleString('en-GB') : 'Never'}
                           </span>
                         </div>
+                        {provider === 'webdav' && (
+                          <p className="text-slate-500">Each username has its own backup folder. Anyone your server lets into that folder could still read the files, and they hold everything on this device, so sign in with a server folder only you can open, or ask whoever runs the server to limit it.</p>
+                        )}
                         <div className="flex items-center justify-end gap-2">
                           {needsConnect ? (
                             <button

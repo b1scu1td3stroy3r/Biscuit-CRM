@@ -2,7 +2,7 @@
 // same live check as Google and Microsoft, plus backups and edge cases.
 import { describe, it, expect } from 'vitest';
 import { DirHandle, FileHandle, FolderStore, folderBackupTarget } from '../packages/storage/src/sync/folderStore';
-import { WebDavStore, checkWebDavUrl, parsePropfind, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
+import { WebDavStore, checkWebDavUrl, parsePropfind, serverBackupFolder, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 import { runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { backupTo, backupsToBin, fetchLatestFrom } from '../packages/storage/src/driveBackup';
 import { loadIdentity, localIdentity, saveIdentity } from '../packages/storage/src/identity';
@@ -232,8 +232,31 @@ describe('own server (WebDAV)', () => {
     const dav = davServer();
     const t = webDavBackupTarget(dav.cfg, dav.fetchImpl);
     await backupTo(t, { snapshot: { format: 'biscuit-backup', formatVersion: 1, createdAt: '2026-12-22T08:00:00.000Z', tables: { contacts: [{ id: 1, name: 'A' }] }, local: {} } as any });
-    expect([...dav.files.keys()]).toContain('/dav/Biscuit/Backups/biscuit_backup_2026-12-22T08-00-00-000Z.json.sha256');
+    expect([...dav.files.keys()]).toContain(`/dav/${await serverBackupFolder('alex')}/biscuit_backup_2026-12-22T08-00-00-000Z.json.sha256`);
     expect(((await fetchLatestFrom(t)).snapshot.tables as any).contacts[0].name).toBe('A');
+  });
+  it('people sharing one server folder never see, restore or tidy away each other’s backups', async () => {
+    const dav = davServer();
+    // The same folder, with a second username the server also accepts.
+    const asSam = (async (url: string, init: any) => dav.fetchImpl(url, { ...init, headers: { ...init.headers, Authorization: init.headers.Authorization === 'Basic ' + btoa('sam:sam-pass') ? 'Basic ' + btoa('alex:app-pass') : 'none' } })) as unknown as typeof fetch;
+    const snap = (day: number, name: string) => ({ snapshot: { format: 'biscuit-backup', formatVersion: 1, createdAt: `2026-12-${day}T08:00:00.000Z`, tables: { contacts: [{ id: 1, name }] }, local: {} } as any, keep: 1 });
+    const alex = webDavBackupTarget(dav.cfg, dav.fetchImpl);
+    const sam = webDavBackupTarget({ ...dav.cfg, username: 'sam', password: 'sam-pass' }, asSam);
+    await backupTo(alex, snap(20, 'Alex’s customer'));
+    expect(await sam.list()).toEqual([]);
+    for (const d of [21, 22, 23]) await backupTo(sam, snap(d, 'Sam’s customer'));
+    expect((await alex.list()).length).toBe(1);
+    expect(((await fetchLatestFrom(alex)).snapshot.tables as any).contacts[0].name).toBe('Alex’s customer');
+    expect(((await fetchLatestFrom(sam)).snapshot.tables as any).contacts[0].name).toBe('Sam’s customer');
+    // One left in the old shared place, from before, isn't offered to anyone: there's no telling whose it is.
+    dav.files.set('/dav/Biscuit/Backups/biscuit_backup_2026-12-24T08-00-00-000Z.json', '{}');
+    expect((await alex.list()).length).toBe(1);
+  });
+  it('backup folders are safe for any username and differ by capitals', async () => {
+    const names = ['alex', 'Alex', 'a/../b', '..', 'Bin', 'zoë', '日本', 'x'.repeat(300)];
+    const dirs = await Promise.all(names.map(serverBackupFolder));
+    for (const d of dirs) expect(d).toMatch(/^Biscuit\/Backups\/[a-z0-9_-]{11,51}$/);
+    expect(new Set(dirs.map((d) => d.toLowerCase())).size).toBe(names.length);
   });
   it('only reaches servers this copy of Biscuit was built to allow', () => {
     expect(() => checkWebDavUrl('https://cloud.example.co.uk/dav', '')).toThrow(/run yourself/);
