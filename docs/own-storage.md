@@ -73,7 +73,7 @@ Tools → Team sync → **Own server (WebDAV)**: the folder address, your userna
 
 On the sign-in page choose **Sign in with your own server**, then enter the folder address, your username and app password, your name and your role. Biscuit asks the server to open the folder twice: with your password, which must work, and without one, which must be refused. A folder that anyone can open is turned down, because it can't show who you are.
 
-- The password goes only to your server. It's held in memory and never saved, so Biscuit asks again whenever the page is reloaded or reopened. A browser password manager makes that one click.
+- The password goes only to your server. It's held in memory and never saved, so Biscuit asks again whenever the page is reloaded or reopened, including once more when signing in switches a shared computer to a different person's data. A browser password manager makes that one click.
 - Your data opens only for that exact folder address and username (capital letters count).
 - If the server is off you can't sign in, but a page that's already open carries on.
 - On a separate address, the server's CORS settings must also cover refused requests (401). In nginx that means `add_header … always`.

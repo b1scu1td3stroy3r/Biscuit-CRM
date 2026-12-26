@@ -20,7 +20,7 @@ import {
   accessFor, Account, addOwner, dropNameOnlyOwners, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSeparateWorkspace, switchWorkspace, takeLinkRequest, workspaceSettings,
 } from '../packages/storage/src/workspace';
 import {
-  checkWebDavUrl, handOverServer, holdServerPassword, proveServerLogin, savedServer, saveWebDavConfig, takeServerHandover, WebDavConfig,
+  checkWebDavUrl, holdServerPassword, proveServerLogin, savedServer, saveWebDavConfig, WebDavConfig,
 } from '../packages/storage/src/sync/webdavStore';
 
 const MS_FLAG = 'biscuit_ms_connected';
@@ -113,7 +113,6 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
     await dropOtherConnections(account.provider);
     if (access.kind === 'switch' || (access.kind === 'other' && access.empty)) {
       if (access.kind === 'switch') switchWorkspace(access.to); else startSeparateWorkspace(account);
-      if (account.provider === 'server') handOverServer();
       return window.location.reload();
     }
     setState(access.kind === 'other' ? { at: 'ask', account, owners: access.owners } : { at: 'unknown', account });
@@ -150,13 +149,12 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
       const fresh: Cloud | null = params.get('google') === 'connected' ? 'google' : params.get('microsoft') === 'connected' ? 'microsoft' : null;
       if (fresh) localStorage.setItem(fresh === 'google' ? GOOGLE_CONNECTED_FLAG : MS_FLAG, '1');
       const saved = loadIdentity();
-      const handover = takeServerHandover();
       savedServer(); // takes a password saved by an earlier version out of storage
 
-      // An account on their own server: the server has to agree again each time the page opens.
+      // An account on their own server: the server has to agree again each time the page opens. That includes
+      // the reload that opens a different workspace, because the password is never stored to carry it across.
       if (saved?.provider === 'server') {
         const at = serverFromAccountId(saved.accountId!);
-        if (handover && serverAccountId(handover) === saved.accountId) return enterServer(handover, savedAccount(saved));
         connecting.current = fresh;
         setServer(at && { ...at, returning: saved.name });
         return setState({ at: 'signed-out', error: result && !fresh ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
@@ -192,7 +190,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
       if (hint && accessFor(account, 1).kind === 'unknown') addOwner({ provider: 'google', label: hint });
       await enter(account, true);
     })().catch(() => setState({ at: 'signed-out', error: 'Biscuit could not finish signing you in. Check your connection and try again.' }));
-  }, [enter, enterServer]);
+  }, [enter]);
 
   useEffect(() => reloadOnAccountChange(), []);
 
@@ -204,7 +202,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
     }
   };
   const goBack = run(async () => { await signOutCompletely(); window.location.replace('/'); });
-  const separate = (a: Account) => run(() => { startSeparateWorkspace(a); if (a.provider === 'server') handOverServer(); window.location.reload(); });
+  const separate = (a: Account) => run(() => { startSeparateWorkspace(a); window.location.reload(); });
   /** Runs `then` straight away, or once the passcode of that workspace has been entered. */
   const withPasscode = (workspaceId: string | undefined, then: () => void) => {
     const settings = workspaceSettings(workspaceId);

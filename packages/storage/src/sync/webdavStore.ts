@@ -70,23 +70,6 @@ export function saveWebDavConfig(c: WebDavConfig | null) {
 /** Sent on the window once a missing password has been entered. */
 export const SERVER_READY_EVENT = 'biscuit:server-ready';
 
-const HANDOVER = 'biscuit_server_handover';
-/**
- * Opening another workspace reloads the page, which would lose the password
- * typed a moment ago. It crosses that one reload in this tab's storage, and
- * the next page removes it before doing anything else.
- */
-export function handOverServer() {
-  if (held) globalThis.sessionStorage?.setItem(HANDOVER, JSON.stringify({ ...held, at: Date.now() }));
-}
-export function takeServerHandover(now = Date.now()): WebDavConfig | null {
-  try {
-    const v = JSON.parse(globalThis.sessionStorage?.getItem(HANDOVER) || 'null');
-    globalThis.sessionStorage?.removeItem(HANDOVER);
-    return v?.url && v.username && v.password && now - v.at >= 0 && now - v.at < 30_000 ? { url: v.url, username: v.username, password: v.password } : null;
-  } catch { return null; }
-}
-
 /**
  * Checks a username and password against the server itself, for signing in. The
  * folder must open with them and must not open without them: a folder anyone

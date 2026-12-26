@@ -77,18 +77,6 @@ describe('the server password', () => {
     localStorage.setItem('biscuit_webdav', JSON.stringify({ url: cfg.url, username: 'sam' }));
     expect(dav.loadWebDavConfig()).toBeNull();
   });
-  it('crosses one reload when a workspace opens, once, for 30 seconds', async () => {
-    dav.holdServerPassword(cfg);
-    dav.handOverServer();
-    await reload();
-    expect(dav.takeServerHandover()).toEqual(cfg);
-    expect(everything()).not.toContain(cfg.password);
-    expect(dav.takeServerHandover()).toBeNull();
-    dav.holdServerPassword(cfg);
-    dav.handOverServer();
-    expect(dav.takeServerHandover(Date.now() + 31_000)).toBeNull();
-    expect(everything()).not.toContain(cfg.password);
-  });
 });
 
 describe('server accounts and workspaces', () => {
