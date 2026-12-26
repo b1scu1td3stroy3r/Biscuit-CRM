@@ -16,7 +16,7 @@ import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
-import { workspaceIsCurrent } from '../workspace';
+import { isSample, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
@@ -318,7 +318,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
-    if (!s?.enabled || !workspaceIsCurrent()) return null;
+    if (!s?.enabled || !workspaceIsCurrent() || isSample()) return null; // made-up records must never reach a real team
     emit({ running: true, error: null });
     try {
       const saved = await loadSaved(s);
