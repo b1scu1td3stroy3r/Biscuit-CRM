@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
+import FrontPage from '../components/FrontPage';
 import { GUIDES } from '../lib/guides';
-import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA } from '../lib/site';
+import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA, WEBSITE_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
 import robots from '../app/robots';
@@ -44,6 +47,13 @@ describe('what search engines are told', () => {
     expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(170);
     expect(STRUCTURED_DATA.offers.price).toBe('0');
     expect(readFileSync('components/SplashPage.tsx', 'utf8')).toContain('Free CRM and invoicing for UK small businesses');
+  });
+  it('names Biscuit CRM in full, and only claims pages the front page links to', () => {
+    expect(SITE_DESCRIPTION).toMatch(/^Biscuit CRM is /);
+    expect(WEBSITE_DATA.name).toBe(STRUCTURED_DATA.name);
+    expect(WEBSITE_DATA.url).toBe(STRUCTURED_DATA.url);
+    const front = renderToStaticMarkup(createElement(FrontPage));
+    for (const url of STRUCTURED_DATA.sameAs) expect(front).toContain(`href="${url}"`);
   });
   it('gives each guide a title and description that fit, and a page', () => {
     for (const g of Object.values(GUIDES)) {

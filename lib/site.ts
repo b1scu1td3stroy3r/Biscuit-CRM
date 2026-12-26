@@ -2,9 +2,11 @@
 //
 // What search engines and shared links say about Biscuit, in one place.
 
+import { REPO, SOURCEFORGE_URL, TRUSTPILOT_URL, YOUTUBE_URL } from './supportLinks';
+
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://biscuitcrm.app').trim().replace(/\/+$/, '');
 export const SITE_TITLE = 'Free CRM and Invoicing for UK Small Businesses | Biscuit CRM';
-export const SITE_DESCRIPTION = 'Free, open-source CRM, quotes, invoices and accounts for UK sole traders and small teams. Your records stay in your browser and your own Google or Microsoft storage.';
+export const SITE_DESCRIPTION = 'Biscuit CRM is free, open-source CRM, invoicing and accounts for UK small businesses. Your records stay in your browser and your own Google or Microsoft storage.';
 
 /**
  * Runs before the page is drawn. Someone who has used Biscuit in this browser
@@ -23,8 +25,20 @@ export const STRUCTURED_DATA = {
   description: SITE_DESCRIPTION,
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Any, in a web browser',
+  image: `${SITE_URL}/opengraph-image.png`,
+  screenshot: `${SITE_URL}/front/customers.webp`,
   isAccessibleForFree: true,
   license: 'https://opensource.org/license/mit',
-  sameAs: ['https://github.com/b1scu1td3stroy3r/Biscuit-CRM', 'https://sourceforge.net/projects/biscuit-crm/'],
+  sameAs: [REPO, SOURCEFORGE_URL, YOUTUBE_URL, TRUSTPILOT_URL],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
+};
+
+/** The name to show above Biscuit's search results. Other products are called Biscuit too. */
+export const WEBSITE_DATA = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Biscuit CRM',
+  alternateName: 'biscuitcrm.app',
+  url: `${SITE_URL}/`,
+  inLanguage: 'en-GB',
 };

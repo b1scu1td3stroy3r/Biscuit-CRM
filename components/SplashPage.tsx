@@ -100,7 +100,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
             <section className="lg:pt-6">
               <h1 className="slab text-[2rem] leading-[1.15] sm:text-5xl sm:leading-[1.1] lg:text-6xl lg:leading-[1.08] font-extrabold">Free CRM and invoicing for UK small businesses</h1>
               <p className="mt-4 lg:mt-7 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
-                Customers, quotes, invoices and your books in one app. Your records stay with you, in your browser and your own storage.
+                Biscuit CRM keeps your customers, quotes, invoices and books in one app. Your records stay with you, in your browser and your own storage.
               </p>
             </section>
 
