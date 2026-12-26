@@ -192,7 +192,7 @@ const CS_PIPELINE_STAGES = [
   { key: 'CS_Disputed', label: '3. Disputed Tickets', desc: 'Contested claims & escalations', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
   { key: 'CS_Resolved', label: '4. Resolved Tickets', desc: 'Satisfied customer solutions & closed cases', color: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10' },
   { key: 'CS_Replacement', label: '5. Replacement Orders', desc: 'Approved reshipments & replacement items dispatched', color: 'border-indigo-500/40 text-indigo-400 bg-indigo-500/10' },
-  { key: 'CS_Refunds', label: '6. Refunds (Manager Locked)', desc: 'Requires CS Manager sign-off; deducts from daily revenue', color: 'border-rose-500/40 text-rose-400 bg-rose-500/10' },
+  { key: 'CS_Refunds', label: '6. Refunds', desc: 'Refund agreed: Finance raises the credit note in Credit Control', color: 'border-rose-500/40 text-rose-400 bg-rose-500/10' },
   { key: 'CS_Aftercare', label: '7. After Care', desc: 'Courtesy follow-up 7 days post resolution', color: 'border-purple-500/40 text-purple-400 bg-purple-500/10' }
 ];
 
@@ -866,9 +866,6 @@ function Dashboard() {
 
 
   
-  // State for Customer Services Refund Approval Modal
-  const [pendingRefundTicket, setPendingRefundTicket] = useState<{ id: string; name: string; amount: number } | null>(null);
-  const [dailyRefundDeduction, setDailyRefundDeduction] = useState<number>(0);
 
   // CS Ticket Drawer & SLA Helpers
   const [selectedTicketDetail, setSelectedTicketDetail] = useState<any | null>(null);
@@ -910,29 +907,6 @@ function Dashboard() {
     setContacts(prev => [newContactCard, ...prev]);
   };
 
-
-  const handleRequestRefundMove = (ticket: any, targetStage: string) => {
-    if (targetStage === 'CS_Refunds') {
-      const isManager = (department === 'MD') || (currentProfile as any)?.hierarchyTier === 'Manager' || (currentProfile as any)?.hierarchyTier === 'Apex Leader' || (currentProfile as any)?.isManager || (currentProfile as any)?.roleTier === 'Manager';
-      if (!isManager) {
-        alert("⚠️ Permission Denied: Only a Customer Services Manager or Managing Director can authorize moving a ticket into Refunds.");
-        return;
-      }
-      setPendingRefundTicket({
-        id: ticket.id,
-        name: ticket.name || ticket.company,
-        amount: ticket.value || 120.00
-      });
-      return;
-    }
-  };
-
-  const confirmRefundApproval = () => {
-    if (!pendingRefundTicket) return;
-    setDailyRefundDeduction(prev => prev + pendingRefundTicket.amount);
-    alert(`✅ Refund of £${pendingRefundTicket.amount.toFixed(2)} authorized by CS Manager. £${pendingRefundTicket.amount.toFixed(2)} deducted from today's revenue.`);
-    setPendingRefundTicket(null);
-  };
 
   const handleSelectDepartment = (dept: DepartmentRole) => {
     setDepartment(dept);
