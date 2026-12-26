@@ -77,6 +77,24 @@ describe('folder storage', () => {
     expect(r.ok).toBe(true);
     expect((await new FolderStore(root).listSpaces()).ok && (await new FolderStore(root).listSpaces() as any).value).toEqual([]);
   });
+  it('choosing the "Biscuit" folder inside the shared one leads to the same spaces and backups', async () => {
+    const shared = newFolder();
+    await new FolderStore(shared, { signer: await memorySigner() }).createSpace('Sales');
+    const inner = await shared.getDirectoryHandle('Biscuit');
+    const names = async (d: DirHandle) => ((await new FolderStore(d).listSpaces()) as any).value.map((s: any) => s.name);
+    expect(await names(inner)).toEqual(['Sales']);
+    await new FolderStore(inner, { signer: await memorySigner() }).createSpace('Ops');
+    expect((await names(shared)).sort()).toEqual(['Ops', 'Sales']);
+    await backupTo(folderBackupTarget(inner), { snapshot: { format: 'biscuit-backup', formatVersion: 1, createdAt: '2026-12-26T08:00:00.000Z', tables: { contacts: [{ id: 1, name: 'A' }] }, local: {} } as any });
+    expect((await folderBackupTarget(shared).list()).length).toBe(1);
+  });
+  it('a folder that only happens to be called "Biscuit" is used like any other', async () => {
+    const mine = await newFolder().getDirectoryHandle('Biscuit', { create: true });
+    await new FolderStore(mine, { signer: await memorySigner() }).createSpace('Sales');
+    expect(await mine.getDirectoryHandle('Biscuit')).toBeTruthy();
+    await mine.getDirectoryHandle('Team', { create: true }); // someone's own folder of that name
+    expect(((await new FolderStore(mine).listSpaces()) as any).value.map((s: any) => s.name)).toEqual(['Sales']);
+  });
   it('two devices on one network folder see each other’s changes, and neither can overwrite', async () => {
     const shared = newFolder();
     const a = new FolderStore(shared, { signer: await memorySigner(), actor: 'Alex' });

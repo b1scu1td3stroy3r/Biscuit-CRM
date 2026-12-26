@@ -44,7 +44,7 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
+const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
 
 /** A field's value as a person would say it. */
 function describeValue(key: string, value: unknown): string {
@@ -52,6 +52,7 @@ function describeValue(key: string, value: unknown): string {
     return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
   }
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
+  if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
   return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
@@ -61,6 +62,10 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
+  // A link to another record is an internal ID. Leave it out unless it's the only difference.
+  const isLink = (k: string) => versions.some((v) => { const x: any = v.data?.[k]; return !!x && typeof x === 'object' && (x.$ref || x[0]?.$ref); });
+  const readable = differing.filter((k) => !isLink(k));
+  const shown = readable.length ? readable : differing;
   const pick = (d: Record<string, unknown> | undefined) => d && ([d.number, d.customerName].filter(Boolean).join(', ') || d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
   const label = ENTITY_LABELS[record.entityType] || 'Record';
   const title = `${label}: ${String(pick(record.data) || versions.map((v) => pick(v.data)).find(Boolean) || 'untitled')}`;
@@ -75,7 +80,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
               <p className="text-xs text-rose-300">Deleted it</p>
             ) : (
               <dl className="text-[11px] space-y-0.5">
-                {(differing.length ? differing : ['name']).map((k) => (
+                {(shown.length ? shown : ['name']).map((k) => (
                   <div key={k} className="flex gap-2">
                     <dt className="text-slate-500 w-24 shrink-0">{FIELD_LABELS[k] || k}</dt>
                     <dd className="text-slate-100 break-words min-w-0">{v.data?.[k] == null || v.data?.[k] === '' ? <span className="text-slate-600">empty</span> : describeValue(k, v.data[k])}</dd>

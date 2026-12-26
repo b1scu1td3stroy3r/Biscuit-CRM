@@ -51,16 +51,31 @@ async function same(a: DirHandle | null, b: DirHandle | null): Promise<boolean> 
   try { return !!(await a.isSameEntry?.(b)); } catch { return false; }
 }
 
+/**
+ * True when backups made in one folder would land where people who can open
+ * the team folder could read them: it's the team folder, or inside it, or the
+ * team folder is the "Biscuit" folder that backups would go into.
+ */
+async function exposes(backup: DirHandle | null, team: DirHandle | null): Promise<boolean> {
+  if (!backup || !team) return false;
+  if (await same(backup, team)) return true;
+  try {
+    if (await team.resolve?.(backup)) return true;
+    const path = await backup.resolve?.(team);
+    return path?.length === 1 && path[0] === 'Biscuit';
+  } catch { return false; }
+}
+
 /** Asks the person to choose a folder for this use and remembers it. Must be called from a click. */
 export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
   const before = await savedFolder(use);
   const dir = await pickFolder();
   if (!(await folderPermission(dir, true))) throw new Error('Biscuit needs permission to read and write that folder.');
   const other = await savedFolder(use === 'backup' ? 'team' : 'backup');
-  if (await same(dir, other)) {
+  if (await (use === 'backup' ? exposes(dir, other) : exposes(other, dir))) {
     throw new Error(use === 'backup'
-      ? `"${dir.name}" is your team sync folder, which colleagues can open. Backups include records that stay on this device (business set-up, leave, HR), so choose a different folder for backups.`
-      : `"${dir.name}" is your backup folder. Colleagues would be able to open your backups there, so choose a different folder for team sync.`);
+      ? `"${dir.name}" is your team sync folder, or shares its files, so colleagues could open your backups there. Backups include records that stay on this device (business set-up, leave, HR), so choose a different folder for backups.`
+      : `"${dir.name}" is where your backups are kept. Colleagues would be able to open your backups there, so choose a different folder for team sync.`);
   }
   await db.settings.put({ key: KEYS[use], value: dir, updatedAt: new Date().toISOString() } as any);
   if (use === 'backup' && before && !(await same(before, dir))) forgetLastVerified('folder');
@@ -119,7 +134,7 @@ export async function ownBackupTargets(ask = false): Promise<BackupTarget[]> {
   const out: BackupTarget[] = [];
   const dir = await usableFolder('backup', ask);
   // Never into the team folder, even if both were set to it some other way.
-  if (dir && !(await same(dir, await savedFolder('team')))) out.push(folderBackupTarget(dir, `the folder "${dir.name}"`));
+  if (dir && !(await exposes(dir, await savedFolder('team')))) out.push(folderBackupTarget(dir, `the folder "${dir.name}"`));
   const cfg = loadWebDavConfig();
   if (cfg) out.push(webDavBackupTarget(cfg));
   return out;

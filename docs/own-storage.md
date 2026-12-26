@@ -21,9 +21,9 @@ Email still works without an account: invoices and reminders are downloaded and 
 
 **Backups:** Backups → **Choose folder**. Biscuit writes verified backups to `Biscuit/Backups` inside it, every ten minutes while open, keeping the newest five and one a day for 14 days. Older ones move to `Biscuit/Backups/Bin`.
 
-**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit. Each device writes its own change files, so two people never overwrite each other.
+**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit. (Biscuit makes a folder called `Biscuit` inside it; choosing that one works too.) Each device writes its own change files, so two people never overwrite each other.
 
-**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business set-up, leave, HR), so Biscuit won't put backups in the team folder. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
+**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business set-up, leave, HR), so Biscuit won't put backups in the team folder or anywhere inside it. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
 
 Things to know:
 

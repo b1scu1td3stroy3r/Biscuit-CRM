@@ -52,14 +52,33 @@ describe('backup and team folders', () => {
     nextPick = folder('Shared team');
     await chooseFolder('team');
     nextPick = folder('Shared team (same folder)', 'Shared team');
-    await expect(chooseFolder('backup')).rejects.toThrow(/colleagues can open/);
+    await expect(chooseFolder('backup')).rejects.toThrow(/colleagues could open/);
     expect(await savedFolder('backup')).toBeNull();
 
     settings.clear();
     nextPick = folder('My backups');
     await chooseFolder('backup');
     nextPick = folder('My backups', 'My backups');
-    await expect(chooseFolder('team')).rejects.toThrow(/your backup folder/);
+    await expect(chooseFolder('team')).rejects.toThrow(/your backups are kept/);
+  });
+
+  it('refuses a backup folder inside the team folder, but not a team folder inside a private one', async () => {
+    const at = (path: string) => ({ ...folder(path.split('/').at(-1)!, path), resolve: async (o: any) => (o.entry === path ? [] : o.entry.startsWith(path + '/') ? o.entry.slice(path.length + 1).split('/') : null) }) as any;
+    const tryBoth = async (team: string, backup: string) => {
+      const out: boolean[] = [];
+      for (const first of ['team', 'backup'] as const) {
+        settings.clear();
+        nextPick = at(first === 'team' ? team : backup); await chooseFolder(first);
+        nextPick = at(first === 'team' ? backup : team);
+        out.push(await chooseFolder(first === 'team' ? 'backup' : 'team').then(() => true, () => false));
+      }
+      return out;
+    };
+    expect(await tryBoth('D/Shared', 'D/Shared/Biscuit')).toEqual([false, false]);
+    expect(await tryBoth('D/Shared', 'D/Shared/Mine/Private')).toEqual([false, false]);
+    expect(await tryBoth('D/Shared/Biscuit', 'D/Shared')).toEqual([false, false]); // backups would go into Shared/Biscuit
+    expect(await tryBoth('D/Mine/Team', 'D/Mine')).toEqual([true, true]);
+    expect(await tryBoth('D/Shared', 'D/Private')).toEqual([true, true]);
   });
 
   it('after a browser restart, still names the folder and asks only when told to', async () => {
