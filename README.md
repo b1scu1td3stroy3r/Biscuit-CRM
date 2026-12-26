@@ -1,4 +1,4 @@
-# 🍪 Biscuit CRM
+# <img src="app/icon.svg" alt="" width="40" align="top"> Biscuit CRM
 **A free, open-source business operating system that runs on the storage you already pay for.**
 
 👉 **[View the live app](https://biscuitcrm.app)**

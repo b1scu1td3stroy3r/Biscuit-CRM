@@ -7,6 +7,7 @@ import React from 'react';
 import { Cloud, Loader2, Lock, PhoneCall, PoundSterling, Server, Users } from 'lucide-react';
 import type { DepartmentRole } from '../packages/storage/src/db';
 import type { Identity } from '../packages/storage/src/identity';
+import BiscuitLogo from './BiscuitLogo';
 import { DONATE_URL } from '../lib/supportLinks';
 
 export interface ServerForm { url: string; username: string; password: string; name: string; role: DepartmentRole; soleTrader: boolean }
@@ -84,7 +85,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onServer, s
       <div className="max-w-5xl mx-auto px-6 py-14 md:py-20 grid md:grid-cols-[1.2fr_1fr] gap-12 items-start">
         <section className="space-y-6">
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight flex items-center gap-3">
-            <span aria-hidden="true">🍪</span> Biscuit CRM
+            <BiscuitLogo className="w-12 h-12 md:w-14 md:h-14" /> Biscuit CRM
           </h1>
           <p className="text-lg text-slate-300 leading-relaxed">
             One free app for running a business: customers, finance, VAT, stock, calls and your team, kept in the Google Workspace or Microsoft 365 storage you already pay for.
