@@ -1,0 +1,180 @@
+// packages/storage/src/creditNotes.ts
+//
+// Credit notes and refunds. A credit note comes off what the customer owes
+// first. Anything left over is money to pay back: it waits as a refund until
+// it's marked as paid or matched to the bank line, so nobody forgets it and its
+// VAT is counted once. Returned goods can go back into stock with it.
+
+import { Contact, db, JournalEntry } from './db';
+import { newRecordId } from './contract/ids';
+import { belongsTo, CompanyDetails, CREDIT_METHOD, formatMoney, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
+import { creditInvoices, currentVatBasis } from './invoiceStore';
+import { addRecord } from './recordTables';
+import { randomRef } from './refs';
+import { OrderLine } from './stock';
+import { fillBackorders, findItem, moveStock } from './stockStore';
+import { ACCOUNTS, postingsForCreditNote, rateFor, splitNet, VatCode } from './vat';
+
+export const REFUND_CATEGORY = 'Customer Refund';
+
+export interface CreditPart { net: number; vat: number; code: VatCode }
+export interface ReturnedItem { orderId: string; lineId: string; sku?: string; name: string; qty: number; restock: boolean }
+
+export interface CreditNote {
+  id: string;
+  creditNoteNumber: string;
+  contactId: number;
+  customerName: string;
+  accountNumber: string;
+  /** Before VAT. */
+  amount: number;
+  reason: string;
+  issuedAt: string;
+  issuedBy: string;
+  // Missing on credit notes from older versions.
+  parts?: CreditPart[];
+  grossAmount?: number;
+  /** The invoice it corrects, for the printed copy. */
+  invoiceNumber?: string;
+  /** How much has to be paid back, because it's more than they owed. */
+  refundDue?: number;
+  returned?: ReturnedItem[];
+}
+
+export interface Refund {
+  id: string;
+  type: 'outgoing';
+  category: typeof REFUND_CATEGORY;
+  /** The credit note's number. */
+  reference: string;
+  counterparty: string;
+  contactSyncId?: string;
+  grossAmount: number;
+  vatAmount: number;
+  netAmount: number;
+  refundParts: CreditPart[];
+  status: 'Pending' | 'Settled';
+  paymentMethod: string;
+  timestamp: string;
+}
+
+const p = (n: number) => Math.round((Number(n) || 0) * 100);
+const sum = (parts: CreditPart[]) => parts.reduce((a, x) => a + p(x.net) + p(x.vat), 0);
+
+export const creditPart = (net: number, code: VatCode): CreditPart => { const s = splitNet(net, code); return { net: s.net, vat: s.vat, code }; };
+
+/** The share of a credit note that is being paid back, to the penny. */
+export function shareOf(parts: CreditPart[], gross: number): CreditPart[] {
+  const total = sum(parts), want = p(gross);
+  if (want >= total) return parts;
+  let left = want;
+  return parts.map((x, i) => {
+    const g = i === parts.length - 1 ? left : Math.min(left, Math.round(((p(x.net) + p(x.vat)) * want) / total));
+    left -= g;
+    const vat = Math.round((g * rateFor(x.code)) / (100 + rateFor(x.code)));
+    return { net: (g - vat) / 100, vat: vat / 100, code: x.code };
+  });
+}
+
+/** Whether a refund is for this customer: by sync ID, or by name when it was made without one. */
+export const isRefundTo = (r: Pick<Refund, 'contactSyncId' | 'counterparty'>, c: { syncId?: string; company?: string; name?: string }): boolean =>
+  r.contactSyncId && c.syncId ? r.contactSyncId === c.syncId : r.counterparty === (c.company || c.name);
+
+/** What a credit would do: how much comes off their invoices, how much is owed back, and whether that's more than they've paid. */
+export function creditEffect(contact: { id?: number; syncId?: string; company?: string; name?: string }, invoices: Invoice[], refunds: Pick<Refund, 'contactSyncId' | 'counterparty' | 'grossAmount'>[], gross: number) {
+  const mine = invoices.filter((i) => belongsTo(i, contact) && i.currency === 'GBP' && i.status !== 'void');
+  const owed = mine.filter(isOpen).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
+  const received = mine.flatMap((i) => i.payments || []).filter((x) => x.method !== CREDIT_METHOD).reduce((a, x) => a + p(x.amount), 0);
+  const refunded = refunds.filter((r) => isRefundTo(r, contact)).reduce((a, r) => a + p(r.grossAmount), 0);
+  const applied = Math.min(p(gross), owed);
+  const refund = p(gross) - applied;
+  return { applied: applied / 100, refund: refund / 100, tooMuch: Math.max(0, refund - Math.max(0, received - refunded)) / 100 };
+}
+
+/** Lines from a customer's dispatched orders that could still come back, with what they were charged. */
+export function returnable(contactId: number | undefined, orders: any[]): (Omit<ReturnedItem, 'qty' | 'restock'> & { orderNumber: string; invoiceId?: string; max: number; unitPrice: number; code: VatCode })[] {
+  return orders.filter((o) => o.status === 'Dispatched' && contactId != null && o.contactId === contactId).flatMap((o) =>
+    ((o.items || []) as (OrderLine & { returnedQty?: number })[]).flatMap((l, i) => {
+      const max = (Number(l.quantity) || 0) - (Number(l.returnedQty) || 0);
+      const v = o.lineValues?.length === o.items.length ? o.lineValues[i] : o.lineValues?.find((x: any) => x.name === l.name);
+      return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? 'standard') as VatCode }] : [];
+    }));
+}
+
+/** The credit for returned goods, one part for each VAT rate. */
+export function creditForReturns(items: { qty: number; unitPrice: number; code: VatCode }[]): CreditPart[] {
+  const by = new Map<VatCode, number>();
+  for (const i of items) if (i.qty > 0) by.set(i.code, (by.get(i.code) || 0) + p(i.qty * i.unitPrice));
+  return [...by].map(([code, n]) => creditPart(n / 100, code));
+}
+
+/** Issues a credit note: ledger, invoices, returned stock and any refund owed all change together, or not at all. */
+export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]; reason: string; by: string; invoiceNumber?: string; returned?: ReturnedItem[]; date?: string }): Promise<{ note: CreditNote; changed: Invoice[] }> {
+  const parts = d.parts.filter((x) => p(x.net) > 0);
+  if (!parts.length) throw new Error('Enter an amount to credit.');
+  if (d.contact.id == null) throw new Error('Save the customer first.');
+  const returned = (d.returned || []).filter((r) => r.qty > 0);
+  const basis = await currentVatBasis();
+  const contact = d.contact as Contact & { syncId?: string };
+  const customer = contact.company || contact.name;
+  const at = new Date().toISOString(), date = d.date || at.slice(0, 10);
+  const creditNoteNumber = randomRef('CRN');
+  const orders = db.table('dispatchOrders'), notes = db.table('creditNotes'), money = db.table('financialTransactions');
+  return db.transaction('rw', [notes, money, orders, db.invoices, db.journalEntries, db.inventory, db.stockMovements], async () => {
+    // Cash basis: only money that moves counts, so a refund is posted when it's paid.
+    if (basis === 'invoice') await db.journalEntries.bulkAdd(parts.flatMap((x) => postingsForCreditNote({ date, reference: creditNoteNumber, memo: `Credit note: ${d.reason}`, ...x })));
+    const { changed, left } = await creditInvoices(contact, sum(parts) / 100, creditNoteNumber, date);
+    for (const r of returned) {
+      const o: any = await orders.get(r.orderId);
+      const line = o?.items?.find((l: any) => l.id === r.lineId);
+      if (!line) throw new Error(`${r.name} isn’t on that order any more.`);
+      const back = (Number(line.returnedQty) || 0) + r.qty;
+      if (back > line.quantity) throw new Error(`Only ${line.quantity - (Number(line.returnedQty) || 0)} × ${r.name} can still come back.`);
+      await orders.put({ ...o, items: o.items.map((l: any) => (l.id === r.lineId ? { ...l, returnedQty: back } : l)) });
+      if (r.restock && r.sku && (await findItem(r.sku))) {
+        await moveStock({ sku: r.sku, type: 'return', onHandDelta: r.qty, reservedDelta: 0, ref: o.orderNumber, note: `Returned, credit note ${creditNoteNumber}`, by: d.by });
+        await fillBackorders(r.sku, d.by);
+      }
+    }
+    const note: CreditNote = {
+      id: newRecordId(), creditNoteNumber, contactId: contact.id!, customerName: customer, accountNumber: contact.accountNumber, amount: parts.reduce((a, x) => a + p(x.net), 0) / 100,
+      reason: d.reason, issuedAt: at, issuedBy: d.by, parts, grossAmount: sum(parts) / 100, invoiceNumber: d.invoiceNumber || changed[0]?.number || undefined, refundDue: left || undefined, returned: returned.length ? returned : undefined,
+    };
+    await addRecord('creditNotes', note as any);
+    if (left > 0) {
+      const refundParts = shareOf(parts, left);
+      const refund: Refund = {
+        id: newRecordId(), type: 'outgoing', category: REFUND_CATEGORY, reference: creditNoteNumber, counterparty: customer, contactSyncId: contact.syncId, grossAmount: left,
+        vatAmount: refundParts.reduce((a, x) => a + p(x.vat), 0) / 100, netAmount: refundParts.reduce((a, x) => a + p(x.net), 0) / 100, refundParts, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: at,
+      };
+      await addRecord('financialTransactions', refund as any);
+    }
+    return { note, changed };
+  });
+}
+
+/** Ledger entries for paying a refund. The credit itself is posted too if it hasn't been, as on cash basis. */
+export async function refundPostings(r: Refund, date: string, reconciled: boolean): Promise<JournalEntry[]> {
+  const memo = `Refund to ${r.counterparty}`;
+  const posted = (await db.journalEntries.where('reference').equals(r.reference).toArray()).some((e) => e.creditAccount === ACCOUNTS.debtors);
+  const credit = posted ? [] : (r.refundParts || []).flatMap((x) => postingsForCreditNote({ date, reference: r.reference, memo, ...x }));
+  return [...credit, { entryDate: date, reference: r.reference, memo, reconciled, createdAt: new Date().toISOString(), debitAccount: ACCOUNTS.debtors, creditAccount: ACCOUNTS.bank, amount: r.grossAmount } as JournalEntry];
+}
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+/** A copy for the customer, with what a UK VAT credit note must show. */
+export function creditNoteHtml(n: CreditNote, company: CompanyDetails, address?: string): string {
+  const gbp = (x: number) => esc(formatMoney(x, 'GBP'));
+  const parts = n.parts || [];
+  const vat = parts.reduce((a, x) => a + p(x.vat), 0) / 100;
+  const about = n.returned?.length ? `${n.reason}: ${n.returned.map((r) => `${r.qty} × ${r.name}`).join(', ')}` : n.reason;
+  const lines = (s?: string) => esc(s || '').replace(/\r?\n/g, '<br>');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Credit note ${esc(n.creditNoteNumber)}</title><style>body{font-family:system-ui;padding:32px;color:#111}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.n{text-align:right}</style></head><body>
+    <h1>Credit note ${esc(n.creditNoteNumber)}</h1>
+    <p><strong>${esc(company.name || 'Your business')}</strong><br>${lines(company.address)}${company.vatNumber ? `<br>VAT number: ${esc(company.vatNumber)}` : ''}</p>
+    <p>To: <strong>${esc(n.customerName)}</strong><br>${lines(address)}</p>
+    <p>Date: ${esc(ukDate(n.issuedAt.slice(0, 10)))}${n.invoiceNumber ? `<br>For invoice: ${esc(n.invoiceNumber)}` : ''}<br>Reason: ${esc(about)}</p>
+    <table><thead><tr><th>VAT rate</th><th class="n">Credit before VAT</th><th class="n">VAT</th></tr></thead><tbody>${parts.map((x) => `<tr><td>${x.code === 'exempt' ? 'Exempt' : `${rateFor(x.code)}%`}</td><td class="n">${gbp(x.net)}</td><td class="n">${gbp(x.vat)}</td></tr>`).join('')}</tbody></table>
+    <p class="n">Before VAT ${gbp(n.amount)}<br>VAT ${gbp(vat)}<br><strong>Total credit ${gbp(n.grossAmount ?? n.amount + vat)}</strong>${n.refundDue ? `<br>To be refunded ${gbp(n.refundDue)}` : ''}</p></body></html>`;
+}

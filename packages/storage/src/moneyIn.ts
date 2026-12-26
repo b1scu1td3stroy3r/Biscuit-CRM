@@ -2,7 +2,7 @@
 //
 // Money received in a period, for the tiles at the top of the Finance desk.
 
-import type { Invoice } from './invoicing';
+import { CREDIT_METHOD, type Invoice } from './invoicing';
 
 interface Party { id?: number; company?: string; name: string; invoiceStatus?: string; dealValue?: number; updatedAt?: string; invoiceDate?: string }
 interface Receipt { type: string; status: string; category: string; counterparty: string; grossAmount: number; timestamp: string }
@@ -22,6 +22,7 @@ export function moneyIn(invoices: Invoice[], contacts: Party[], transactions: Re
     const names = [inv.customerName, c?.company || c?.name].filter(Boolean) as string[];
     names.forEach((n) => invoiced.add(n));
     for (const p of inv.payments || []) {
+      if (p.method === CREDIT_METHOD) continue; // it lowers what's owed, but no money came in
       names.forEach((n) => paidOn.add(`${n}|${p.date.slice(0, 10)}`));
       if (within(p.date)) total += p.amountGBP;
     }

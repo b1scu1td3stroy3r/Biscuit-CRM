@@ -115,10 +115,11 @@ export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[]
 }
 
 /** Invoice basis: a sales credit note. Reverses part of a sale, including its VAT. */
-export function postingsForCreditNote(d: DocPosting): JournalEntry[] {
-  const { net, vat } = splitNet(d.net, d.code);
+export function postingsForCreditNote(d: DocPosting & { vat?: number }): JournalEntry[] {
+  const { net } = splitNet(d.net, d.code);
+  const vat = d.vat ?? splitNet(d.net, d.code).vat;
   const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
-  return docEntries(d, [
+  return docEntries({ ...d, gross: toPounds(toPence(net) + toPence(vat)) }, [
     { dr: income, cr: ACCOUNTS.debtors, amount: net },
     { dr: ACCOUNTS.outputVat, cr: ACCOUNTS.debtors, amount: vat },
   ]);
