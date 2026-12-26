@@ -40,6 +40,8 @@
 - The Team sync window opened on Google Drive or SharePoint and cleared your name each time; it now remembers both, and someone without a Google or Microsoft account starts on a folder.
 - The Backups window was taller than a laptop screen and couldn't be closed; it now scrolls and Escape closes it.
 - Calls logged from a deal recorded the customer's name as the caller; they now record who made the call.
+- Team sync through a folder: after restarting the browser, "Allow access again" never appeared, so the only way on was to clear the settings and choose the folder again. It's now a button in Team sync, keeps your settings, and syncs straight away. Closing the folder picker no longer shows a technical error.
+- Guide: how to connect a network drive on Linux, where browsers refuse shares opened from the file manager.
 - Whiteboard: two saves in the same millisecond could both succeed, so a stale save could overwrite someone's change. Each save is now always newer than the one it replaces.
 - After an admin approves Biscuit for the whole Microsoft organisation, Biscuit now says so instead of "Microsoft sign-in could not be verified".
 - Project board tasks were never saved; everyone was named "Managing Director" instead of their sign-in name; turning on MHRA added made-up certificates; staff import gave away free XP; the quote builder only showed an alert (#71).
