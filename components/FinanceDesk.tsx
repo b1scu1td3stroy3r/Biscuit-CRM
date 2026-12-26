@@ -40,6 +40,7 @@ import {
   FileText,
   X,
 } from 'lucide-react';
+import { giftAidDue, giftAidOn, giftProblem } from '../packages/storage/src/giftAid';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { printHtml } from '../lib/printWindow';
 import { canEditTaxInfo } from '../lib/permissions';
@@ -262,8 +263,16 @@ export default function FinanceDesk({
     donorPostcode: '',
     donationAmount: 0,
     donationDate: new Date().toISOString().slice(0, 10),
-    declarationConfirmed: true
+    declarationConfirmed: false
   });
+  const [giftError, setGiftError] = useState<string | null>(null);
+  // Hidden unless IT Helpdesk has it on for an organisation HMRC recognises.
+  useEffect(() => {
+    const config = liveQuery(() => db.settings.get('biscuit_industry_modules')).subscribe({ next: (s) => setIsGiftAidEnabled(giftAidOn(s?.value as IndustryModulesConfig | undefined)), error: () => {} });
+    const claims = liveQuery(() => db.giftAidClaims.toArray()).subscribe({ next: setGiftAidClaims, error: () => {} });
+    return () => { config.unsubscribe(); claims.unsubscribe(); };
+  }, []);
+  useEffect(() => { if (activeTab === 'gift_aid' && !isGiftAidEnabled) setActiveTab('dashboard'); }, [activeTab, isGiftAidEnabled]);
   const [timeframe, setTimeframe] = useState<TimeframeFilter>('month');
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -1109,7 +1118,7 @@ export default function FinanceDesk({
             { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
             { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
             { id: 'tax_hmrc', label: 'Tax & HMRC (MTD)', icon: Building2 },
-            ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid (HMRC 25%)', icon: HeartHandshake }] : [])
+            ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid', icon: HeartHandshake }] : [])
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -2145,15 +2154,17 @@ export default function FinanceDesk({
 
       {/* VIEW 7: CHARITY & NON-PROFIT GIFT AID 25% TAX RECLAIM DESK */}
       {activeTab === 'gift_aid' && isGiftAidEnabled && (() => {
-        const totalDonations = giftAidClaims.reduce((acc, c) => acc + (Number(c.donationAmount) || 0), 0);
-        const totalReclaimable = giftAidClaims.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
-        const pendingClaims = giftAidClaims.filter(c => c.status === 'Pending Submission');
+        // Without a declaration there's nothing to claim, so those gifts are listed but never counted or exported.
+        const eligible = giftAidClaims.filter(c => c.declarationConfirmed);
+        const totalDonations = eligible.reduce((acc, c) => acc + (Number(c.donationAmount) || 0), 0);
+        const totalReclaimable = eligible.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
+        const pendingClaims = eligible.filter(c => c.status === 'Pending Submission');
         const pendingAmount = pendingClaims.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
-        const settledAmount = giftAidClaims.filter(c => c.status === 'Reclaimed & Settled').reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
+        const settledAmount = eligible.filter(c => c.status === 'Reclaimed & Settled').reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
 
         const handleDownloadHMRCSpreadsheet = () => {
           const headers = ['Donor Name', 'Donor Address', 'Postcode', 'Donation Date', 'Donation Amount (GBP)', 'Gift Aid Reclaim 25% (GBP)', 'Status', 'Declaration Confirmed'];
-          const rows = giftAidClaims.map(c => [
+          const rows = eligible.map(c => [
             c.donorName,
             c.donorAddress,
             c.donorPostcode,
@@ -2163,7 +2174,7 @@ export default function FinanceDesk({
             c.status,
             c.declarationConfirmed ? 'YES' : 'NO'
           ]);
-          downloadCsv([headers, ...rows], `HMRC_Gift_Aid_Schedule_${new Date().toISOString().slice(0, 10)}.csv`);
+          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${new Date().toISOString().slice(0, 10)}.csv`);
         };
 
         return (
@@ -2173,7 +2184,7 @@ export default function FinanceDesk({
               <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
                 <span className="text-xs text-slate-400 font-medium">Total Qualifying Gifts</span>
                 <p className="text-2xl font-black text-white mt-1">£{totalDonations.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{giftAidClaims.length} verified donor gifts</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{eligible.length} {eligible.length === 1 ? 'gift' : 'gifts'} with a declaration</p>
               </div>
 
               <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-500/30">
@@ -2199,10 +2210,10 @@ export default function FinanceDesk({
             <div className="p-5 rounded-2xl bg-slate-900/40 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                  <HeartHandshake className="w-4 h-4 text-rose-400" /> HMRC Charities Online Reclaim Schedule
+                  <HeartHandshake className="w-4 h-4 text-rose-400" /> Gifts to claim on
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Statutory Gift Aid register compliant with UK Charities Act & HMRC declaration rules.
+                  Biscuit doesn’t send claims yet. Export the list, claim through HMRC’s Charities Online, then mark each gift as submitted.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -2211,7 +2222,7 @@ export default function FinanceDesk({
                   onClick={handleDownloadHMRCSpreadsheet}
                   className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-2 transition"
                 >
-                  <Download className="w-3.5 h-3.5" /> Export HMRC Schedule (CSV)
+                  <Download className="w-3.5 h-3.5" /> Export claim list (CSV)
                 </button>
                 <button
                   type="button"
@@ -2262,11 +2273,12 @@ export default function FinanceDesk({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-sans">
-                        {claim.status === 'Pending Submission' && (
+                        {claim.status === 'Pending Submission' && !claim.declarationConfirmed && <span className="text-[11px] text-rose-400">No declaration: can’t claim</span>}
+                        {claim.status === 'Pending Submission' && claim.declarationConfirmed && (
                           <button
                             type="button"
                             onClick={async () => {
-                              const batchRef = randomRef(`HMRC-GA-${new Date().getFullYear()}`, 4);
+                              const batchRef = randomRef(`GA-${new Date().getFullYear()}`, 4);
                               await db.giftAidClaims.update(claim.id!, {
                                 status: 'Submitted to HMRC',
                                 hmrcBatchReference: batchRef
@@ -2368,7 +2380,7 @@ export default function FinanceDesk({
                     <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400">Reclaimable Tax (25%):</span>
-                        <span className="font-mono font-bold text-emerald-400">+£{(newDonation.donationAmount * 0.25).toFixed(2)}</span>
+                        <span className="font-mono font-bold text-emerald-400">+£{giftAidDue(newDonation.donationAmount).toFixed(2)}</span>
                       </div>
                       <label className="flex items-start gap-2 text-[11px] text-slate-300 cursor-pointer pt-1 border-t border-slate-800">
                         <input
@@ -2377,11 +2389,12 @@ export default function FinanceDesk({
                           onChange={(e) => setNewDonation({ ...newDonation, declarationConfirmed: e.target.checked })}
                           className="mt-0.5 w-4 h-4 rounded-sm border-slate-700 text-amber-500 focus:ring-amber-500"
                         />
-                        <span>Donor has confirmed they are a UK taxpayer paying sufficient Income/Capital Gains Tax.</span>
+                        <span>The donor has given a Gift Aid declaration: they’re a UK taxpayer and have paid at least as much Income or Capital Gains Tax as you’ll claim.</span>
                       </label>
                     </div>
                   </div>
 
+                  {giftError && <p role="alert" className="text-xs text-rose-400">{giftError}</p>}
                   <div className="flex gap-2 pt-2">
                     <button
                       type="button"
@@ -2393,7 +2406,10 @@ export default function FinanceDesk({
                     <button
                       type="button"
                       onClick={async () => {
-                        const claimAmt = newDonation.donationAmount * 0.25;
+                        const problem = giftProblem(newDonation);
+                        setGiftError(problem);
+                        if (problem) return;
+                        const claimAmt = giftAidDue(newDonation.donationAmount);
                         const claimRecord: Omit<GiftAidClaim, 'id'> = {
                           donorName: newDonation.donorName,
                           donorAddress: newDonation.donorAddress,
@@ -2408,6 +2424,7 @@ export default function FinanceDesk({
                         await db.giftAidClaims.add(claimRecord as any);
                         const updated = await db.giftAidClaims.toArray();
                         setGiftAidClaims(updated);
+                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: new Date().toISOString().slice(0, 10), declarationConfirmed: false });
                         setIsNewGiftAidModalOpen(false);
                       }}
                       className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
