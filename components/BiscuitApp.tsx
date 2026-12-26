@@ -1947,11 +1947,11 @@ function Dashboard() {
   return (
               <div key={col.key} className="rounded-xl border border-slate-800 bg-slate-900/40 p-2.5 flex flex-col min-h-[500px]">
                 <div className="pb-2.5 border-b border-slate-800/80 mb-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm border ${col.color}`}>
                       {col.label}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500">{colContacts.length}</span>
+                    <span className="shrink-0 pt-0.5 text-[11px] font-mono text-slate-500">{colContacts.length}</span>
                   </div>
                   <p className="text-[10px] text-slate-500 mt-1 leading-tight">{col.desc}</p>
                 </div>
@@ -2004,13 +2004,13 @@ function Dashboard() {
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 truncate">
-                          <span>{c.email}</span>
+                        <div className="text-[10px] text-slate-400 space-y-0.5">
+                          {c.email && <div className="truncate" title={c.email}>{c.email}</div>}
                           {c.phone && (
                             <a
                               href={`tel:${c.phone.replace(/[^0-9+]/g, '')}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-0.5 text-emerald-400 hover:text-emerald-300 font-mono"
+                              className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-mono"
                             >
                               <PhoneCall className="w-2.5 h-2.5" />
                               {c.phone}
