@@ -1,3 +1,4 @@
+import { GUIDES } from '../lib/guides';
 import { DONATE_URL, REPO } from '../lib/supportLinks';
 
 // The front page below the sign-in: what Biscuit does, where records live, how
@@ -28,8 +29,9 @@ const DOES: [string, string][] = [
 const QUESTIONS: [string, React.ReactNode][] = [
   ['Is it really free?', <>Yes. There’s no paid plan and no trial that runs out. The code is open source under the MIT licence. If Biscuit is useful to you, you can <a href={DONATE_URL} target="_blank" rel="noopener noreferrer">chip in towards running costs</a>, but it unlocks nothing.</>],
   ['Do I need a Google or Microsoft account?', 'No. With one, Biscuit can keep backups in your own Drive or OneDrive and send invoices from your mailbox. Without one, type your name, set a passcode and back up to a folder in Chrome or Edge.'],
-  ['Can it send my VAT return to HMRC?', <>It’s built for Making Tax Digital, and HMRC’s test system has accepted its returns. To file real ones, your business <a href={`${REPO}/blob/main/docs/hmrc-own-credentials.md`} target="_blank" rel="noopener noreferrer">registers its own application with HMRC</a> and adds it to Biscuit. Nobody has filed a real return this way yet, so keep your current way of filing for now.</>],
-  ['Can I move from Xero or QuickBooks?', <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={`${REPO}/blob/main/docs/moving-from-xero-quickbooks.md`} target="_blank" rel="noopener noreferrer">The guide</a> lists what to export. Run both side by side until you’re happy the figures agree.</>],
+  ['Can it send my VAT return to HMRC?', <>It’s built for Making Tax Digital, and HMRC’s test system has accepted its returns. To file real ones, your business <a href={`${REPO}/blob/main/docs/hmrc-own-credentials.md`} target="_blank" rel="noopener noreferrer">registers its own application with HMRC</a> and adds it to Biscuit. Nobody has filed a real return this way yet, so keep your current way of filing for now. <a href={GUIDES.vat.path}>More about VAT and Biscuit</a>.</>],
+  ['What about Making Tax Digital for Income Tax?', 'Biscuit doesn’t do it. Since April 2026, sole traders and landlords with more than £50,000 of income from self-employment and property have needed software HMRC recognises for it. The limit drops to £30,000 in April 2027 and £20,000 in April 2028.'],
+  ['Can I move from Xero or QuickBooks?', <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={GUIDES.moving.path}>The guide</a> lists what to export and what doesn’t come across. Run both side by side until you’re happy the figures agree.</>],
   ['What happens if my computer breaks?', 'You restore your latest backup in a new browser. Records live in the browser you use, so anything that hasn’t been backed up or shared goes with it. Switch backups on in your first few minutes.'],
   ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a Google Drive folder, a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same thing.'],
   ['Does it work on a phone?', 'It runs in your phone’s browser and the main screens are laid out for a small one. Your records don’t follow you between devices by themselves: use team sync for that.'],
@@ -48,6 +50,7 @@ export default function FrontPage() {
         <div>
           <h2 className={heading}>From quote to paid</h2>
           <p className="mt-4 text-slate-300 leading-relaxed max-w-md">Working alone? Biscuit opens with five tabs: Customers, Quotes, Invoices, Money and Tasks. Everything else is there when you need it.</p>
+          <p className="mt-4"><a href={GUIDES.invoicing.path} className="text-amber-400 underline">What a sole trader’s invoice must include</a></p>
         </div>
         <ol className="space-y-7">
           {SALE.map(([title, text], i) => (
@@ -112,6 +115,7 @@ export default function FrontPage() {
         <div className={`${wide} py-10 flex flex-wrap items-center justify-between gap-6`}>
           <a href="#start" className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Get started</a>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300 [&_a]:underline">
+            {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>

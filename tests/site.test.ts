@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { GUIDES } from '../lib/guides';
 import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
@@ -44,8 +45,15 @@ describe('what search engines are told', () => {
     expect(STRUCTURED_DATA.offers.price).toBe('0');
     expect(readFileSync('components/SplashPage.tsx', 'utf8')).toContain('Free CRM and invoicing for UK small businesses');
   });
+  it('gives each guide a title and description that fit, and a page', () => {
+    for (const g of Object.values(GUIDES)) {
+      expect(g.title.length, g.title).toBeLessThanOrEqual(60);
+      expect(g.description.length, g.description).toBeLessThanOrEqual(160);
+      expect(existsSync(`app${g.path}/page.tsx`)).toBe(true);
+    }
+  });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/moving-from-xero-or-quickbooks', '/privacy', '/terms']);
   });
 });

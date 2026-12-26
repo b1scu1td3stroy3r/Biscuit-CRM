@@ -6,6 +6,8 @@ Finance → **Invoices**. Everything here is built into Biscuit: no Xero, QuickB
 
 - **Create invoices** from scratch, from a won deal, or from an order that's been dispatched on account (Finance shows how many are still to be invoiced, and asks first if the customer already has an invoice that could be for it), with several lines, a VAT rate per line, payment terms and a note.
 - **Issue** fixes the number (a gap-free `INV-0001` run, as HMRC requires; with team sync on, each device has its own run, such as `INV-K7Q-0001`, so two people can't use the same number), the invoice date and the due date. On invoice-basis VAT, it posts the sale and output VAT to the ledger.
+- **Supply date**: when the work was done or the goods delivered, which UK invoices must show. It's the invoice date unless you say otherwise, and an order fills in its dispatch date. If a VAT-registered business supplied more than 14 days before invoicing, Biscuit warns that the VAT may belong to an earlier period: it still records it on the invoice date.
+- **What's missing**: the invoice form lists anything a UK invoice must show that isn't filled in yet, such as the customer's address.
 - **PDF** made in the browser. It has your business details, VAT number, each line's VAT rate, totals and how to pay.
 - **Send** emails the PDF from your own Gmail or Outlook. Until you allow email sending, Send downloads the PDF and opens your mail app instead.
 - **Payments**: full or part, in the invoice currency. On cash-basis VAT the sale and VAT are recognised when paid.

@@ -34,7 +34,10 @@
 - New customers keep the date they were added.
 
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
+- Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
 **Fixed**
+- Invoices didn’t show a supply date, which UK invoices must. There’s now a box for it, filled in from the dispatch date for orders, and the invoice form lists anything else that’s missing.
+- Invoices from a business that isn’t VAT registered no longer have a VAT column showing 0%.
 - The business set-up only applied on the computer it was saved on, so colleagues worked to Biscuit’s standard approval limits for quotes and purchase orders instead of yours. With team sync on, everyone now gets the set-up a director or the MD saved.
 - Someone whose Biscuit hadn’t met their colleagues yet could have their own leave approved automatically. It now waits for a manager.
 - A customer could be credited more than they had paid: Biscuit warned but let it through. It now refuses, and says how much is left. If they paid more than Biscuit shows, record that payment first.
