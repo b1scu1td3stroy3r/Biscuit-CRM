@@ -380,6 +380,15 @@ export function formatMoney(n: number, currency: string): string {
   return fmt(n, currency);
 }
 
+/** A price each, which can be a fraction of a penny after a discount. */
+export function formatUnitPrice(n: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 4 }).format(n);
+  } catch {
+    return `${currency} ${n}`;
+  }
+}
+
 export interface CompanyDetails {
   name: string;
   address?: string;

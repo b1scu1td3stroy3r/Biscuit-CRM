@@ -125,7 +125,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       {sugg.map(s => (
                         <div key={`${s.kind}:${s.id}`} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800">
                           <div>
-                            <span className="text-slate-200 font-semibold">{s.kind === 'invoice' ? 'Pays ' : 'Pays supplier bill '}{s.label}</span>
+                            <span className="text-slate-200 font-semibold">{s.kind === 'invoice' ? 'Pays ' : s.refund ? 'Refund on credit note ' : 'Pays supplier bill '}{s.label}</span>
                             <span className="text-slate-500"> · {s.reasons.join(', ')}</span>
                           </div>
                           <button disabled={busy} onClick={() => run(() => applyMatch(l.id!, s, vatBasis))}
@@ -135,6 +135,9 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                         </div>
                       ))}
                     </div>
+                  )}
+                  {l.type === 'DEBIT' && !already && !sugg.length && /\brefund/i.test(l.description) && (
+                    <p className="text-[11px] text-amber-300">Paying a customer back? Raise the credit note first in Credit Control, then match this line to it. Posting it here would count it as a purchase and reclaim its VAT.</p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-slate-500">{already ? 'Or it’s different money:' : sugg.length ? 'Or no document:' : 'No matching document:'}</span>

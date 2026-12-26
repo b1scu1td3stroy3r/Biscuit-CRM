@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForCreditNote, postingsForPurchaseInvoice, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForPurchaseInvoice, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import {
   PoundSterling,
   FileSpreadsheet,
@@ -40,6 +40,7 @@ import {
   FileText,
   X,
 } from 'lucide-react';
+import { giftAidDue, giftAidOn, giftProblem } from '../packages/storage/src/giftAid';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { printHtml } from '../lib/printWindow';
 import { canEditTaxInfo } from '../lib/permissions';
@@ -51,10 +52,12 @@ import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
 import BankMatchDesk from './BankMatchDesk';
 import { liveQuery } from 'dexie';
-import { creditVatCode, Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
-import { creditInvoices, invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
+import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
+import { invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
+import { CreditNote, isRefundTo, Refund, REFUND_CATEGORY } from '../packages/storage/src/creditNotes';
+import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
@@ -69,22 +72,10 @@ interface FinanceDeskProps {
   employees?: EmployeeProfile[];
 }
 
-export interface CreditNote {
-  id: string;
-  creditNoteNumber: string;
-  contactId: number;
-  customerName: string;
-  accountNumber: string;
-  amount: number;
-  reason: string;
-  issuedAt: string;
-  issuedBy: string;
-}
-
 export interface FinancialTransaction {
   id: string;
   type: 'incoming' | 'outgoing';
-  category: 'Customer Settlement' | 'Payroll' | 'Shipping Courier' | 'Supplier Payable' | 'Credit Note Adjustment';
+  category: 'Customer Settlement' | 'Payroll' | 'Shipping Courier' | 'Supplier Payable' | 'Credit Note Adjustment' | 'Customer Refund';
   reference: string;
   counterparty: string;
   grossAmount: number;
@@ -262,8 +253,16 @@ export default function FinanceDesk({
     donorPostcode: '',
     donationAmount: 0,
     donationDate: new Date().toISOString().slice(0, 10),
-    declarationConfirmed: true
+    declarationConfirmed: false
   });
+  const [giftError, setGiftError] = useState<string | null>(null);
+  // Hidden unless IT Helpdesk has it on for an organisation HMRC recognises.
+  useEffect(() => {
+    const config = liveQuery(() => db.settings.get('biscuit_industry_modules')).subscribe({ next: (s) => setIsGiftAidEnabled(giftAidOn(s?.value as IndustryModulesConfig | undefined)), error: () => {} });
+    const claims = liveQuery(() => db.giftAidClaims.toArray()).subscribe({ next: setGiftAidClaims, error: () => {} });
+    return () => { config.unsubscribe(); claims.unsubscribe(); };
+  }, []);
+  useEffect(() => { if (activeTab === 'gift_aid' && !isGiftAidEnabled) setActiveTab('dashboard'); }, [activeTab, isGiftAidEnabled]);
   const [timeframe, setTimeframe] = useState<TimeframeFilter>('month');
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -348,9 +347,6 @@ export default function FinanceDesk({
 
   // Credit Note Modal State
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
-  const [creditNoteAmount, setCreditNoteAmount] = useState('');
-  const [creditNoteVat, setCreditNoteVat] = useState<VatCode | ''>('');
-  const [creditNoteReason, setCreditNoteReason] = useState('Goodwill / Damaged packaging');
 
   // Companies House Check State
   const [chQuery, setChQuery] = useState('');
@@ -393,7 +389,7 @@ export default function FinanceDesk({
   // Ledger transactions, credit notes and shipping costs live in their own
   // tables (recordTables.ts), shared live with Procurement and Operations.
   const [transactions, setTransactions, transactionsLoaded] = useRecords<FinancialTransaction>('financialTransactions');
-  const [creditNotes, setCreditNotes] = useRecords<CreditNote>('creditNotes');
+  const [creditNotes] = useRecords<CreditNote>('creditNotes');
   const [shippingDeductions] = useRecords<{ id: string; orderNumber: string; customer?: string; carrier: string; amount: number; timestamp: string }>('shippingCosts');
 
   // Courier costs from Operations become settled ledger outgoings, once each.
@@ -475,7 +471,7 @@ export default function FinanceDesk({
 
     // 3. Outgoings: Ledger outgoings in timeframe (Payroll, Courier, Suppliers)
     const ledgerOutgoings = transactions
-      .filter(t => t.type === 'outgoing' && t.status === 'Settled' && isWithinTimeframe(t.timestamp, timeframe))
+      .filter(t => t.type === 'outgoing' && t.status === 'Settled' && t.paymentMethod !== 'Credit Offset' && isWithinTimeframe(t.timestamp, timeframe)) // credit notes from older versions moved no money
       .reduce((sum, t) => sum + t.grossAmount, 0);
 
     // 4. Shipping deductions logged directly
@@ -575,81 +571,25 @@ export default function FinanceDesk({
     alert(`✅ Companies House verification recorded for ${contact.company || contact.name}.`);
   };
 
-  // Raise Credit Note
-  const handleRaiseCreditNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!creditNoteContact || !creditNoteContact.id) return;
-    const amt = parseFloat(creditNoteAmount);
-    if (isNaN(amt) || amt <= 0) {
-      alert('Please enter a valid credit note amount.');
-      return;
-    }
-    if (!creditNoteVat) {
-      alert('Choose the VAT rate that was on the sale.');
-      return;
-    }
-    const credit = splitNet(amt, creditNoteVat);
+  const refunds = transactions.filter((t) => t.category === REFUND_CATEGORY) as unknown as Refund[];
 
-    const crnNumber = randomRef('CRN');
-    const newCreditNote: CreditNote = {
-      id: `CRN-${Date.now()}`,
-      creditNoteNumber: crnNumber,
-      contactId: creditNoteContact.id,
-      customerName: creditNoteContact.company || creditNoteContact.name,
-      accountNumber: creditNoteContact.accountNumber,
-      amount: amt,
-      reason: creditNoteReason,
-      issuedAt: new Date().toISOString(),
-      issuedBy: currentUser
-    };
-
-    setCreditNotes(prev => [newCreditNote, ...prev]);
-
-    // Invoice basis: reverse that part of the sale and its output VAT now.
-    // (Cash basis: the refund is posted when it leaves the bank.)
-    if (vatBasis === 'invoice') {
-      await postToLedger(postingsForCreditNote({ date: new Date().toISOString().split('T')[0], reference: crnNumber, memo: `Credit note: ${creditNoteReason}`, net: amt, code: creditNoteVat }));
-    }
-
-    // Take it off what they owe, so they aren't chased for money you've credited.
-    const { changed } = await creditInvoices(creditNoteContact, credit.gross, crnNumber);
-    for (const inv of changed) await mirrorToContact(inv, [creditNoteContact]);
-
-    // Deduct amount from dealValue or record as credit adjustment
-    const updatedValue = Math.max(0, (Number(creditNoteContact.dealValue) || 0) - amt);
-    await db.contacts.update(creditNoteContact.id, {
-      dealValue: updatedValue,
-      updatedAt: new Date().toISOString()
-    });
-
-    // Record in ledger
-    recordTransaction({
-      type: 'outgoing',
-      category: 'Credit Note Adjustment',
-      reference: crnNumber,
-      counterparty: creditNoteContact.company || creditNoteContact.name,
-      grossAmount: credit.gross,
-      vatAmount: credit.vat,
-      netAmount: amt,
-      status: 'Settled',
-      paymentMethod: 'Credit Offset',
-      timestamp: new Date().toISOString()
-    });
-
+  // After a credit note is saved (creditNotes.ts does the money and stock)
+  const handleCreditNoteIssued = async (note: CreditNote, changed: Invoice[]) => {
+    const contact = creditNoteContact!;
+    for (const inv of changed) await mirrorToContact(inv, [contact]);
+    await db.contacts.update(contact.id!, { dealValue: Math.max(0, (Number(contact.dealValue) || 0) - note.amount), updatedAt: new Date().toISOString() });
     await db.newsFeed.add({
-      title: `Credit Note Issued: ${crnNumber} (£${amt.toFixed(2)})`,
-      content: `Finance issued credit note to ${creditNoteContact.company || creditNoteContact.name} [Ref: ${creditNoteContact.accountNumber}]. Reason: ${creditNoteReason}.`,
+      title: `Credit Note Issued: ${note.creditNoteNumber} (${formatMoney(note.grossAmount ?? note.amount, 'GBP')})`,
+      content: `Finance issued credit note to ${note.customerName} [Ref: ${note.accountNumber}]. Reason: ${note.reason}.`,
       category: 'Credit Note',
       department: 'Finance',
       actor: currentUser,
       badgeColor: 'border-amber-500/30 text-amber-300 bg-amber-500/10',
       createdAt: new Date().toISOString()
     });
-
     setCreditNoteContact(null);
-    setCreditNoteAmount('');
     onContactUpdated();
-    alert(`✅ Credit note ${crnNumber} issued successfully for £${amt.toFixed(2)}.`);
+    alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, 'GBP')} with VAT.${note.refundDue ? ` ${formatMoney(note.refundDue, 'GBP')} is waiting under Refunds to pay.` : ''}`);
   };
 
   // Disburse Payroll Run
@@ -676,19 +616,9 @@ export default function FinanceDesk({
       timestamp: new Date().toISOString()
     });
 
-    await db.newsFeed.add({
-      title: `Payroll Disbursed: ${payrollModalEmployee.name}`,
-      content: `Disbursed £${amt.toLocaleString()} (${payrollType}) to ${payrollModalEmployee.name} [${payrollModalEmployee.department}].`,
-      category: 'Payroll',
-      department: 'Finance',
-      actor: currentUser,
-      badgeColor: 'border-indigo-500/30 text-indigo-300 bg-indigo-500/10',
-      createdAt: new Date().toISOString()
-    });
-
     setPayrollModalEmployee(null);
     setPayrollAmount('');
-    alert(`✅ Payroll payment of £${amt.toFixed(2)} completed for ${payrollModalEmployee.name}.`);
+    alert(`Recorded £${amt.toFixed(2)} for ${payrollModalEmployee.name}. Biscuit doesn’t send the money: pay it from your bank. Wages stay on this device and aren’t shared through team sync.`);
   };
 
   // Record Manual Outgoing (Supplier bill / expense)
@@ -1119,7 +1049,7 @@ export default function FinanceDesk({
             { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
             { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
             { id: 'tax_hmrc', label: 'Tax & HMRC (MTD)', icon: Building2 },
-            ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid (HMRC 25%)', icon: HeartHandshake }] : [])
+            ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid', icon: HeartHandshake }] : [])
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1351,6 +1281,7 @@ export default function FinanceDesk({
                   const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, new Date().toISOString().slice(0, 10));
                   const owed = credit.outstandingGBP;
                   const limit = Number(contact.creditLimit) || 0;
+                  const owedBack = refunds.filter((r) => r.status === 'Pending' && isRefundTo(r, contact as any)).reduce((a, r) => a + r.grossAmount, 0);
                   const isOverLimit = limit > 0 && owed > limit;
 
                   return (
@@ -1418,6 +1349,7 @@ export default function FinanceDesk({
                         <div className={`text-[10px] font-mono mt-0.5 ${isOverLimit ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
                           Owes {formatMoney(owed, 'GBP')}{credit.oldestDaysOverdue > 0 ? ` · ${credit.oldestDaysOverdue} days late` : ''} {isOverLimit && '(over limit)'}
                         </div>
+                        {owedBack > 0 && <div className="text-[10px] font-mono mt-0.5 text-amber-300 font-bold">You owe them {formatMoney(owedBack, 'GBP')}</div>}
                       </td>
                       <td className="py-3 px-4 align-middle">
                         <div className="flex items-center gap-1.5">
@@ -1440,7 +1372,7 @@ export default function FinanceDesk({
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 align-middle">
                         <button
-                          onClick={() => { setCreditNoteContact(contact); setCreditNoteVat(creditVatCode(contact, salesInvoices) ?? ''); }}
+                          onClick={() => setCreditNoteContact(contact)}
                           className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-[11px] inline-flex items-center gap-1 transition"
                           title="Raise Credit Note"
                         >
@@ -1453,6 +1385,7 @@ export default function FinanceDesk({
               </tbody>
             </table>
           </div>
+          <CreditNotesPanel notes={creditNotes} contacts={contacts} vatBasis={vatBasis} />
         </div>
       )}
 
@@ -2155,15 +2088,17 @@ export default function FinanceDesk({
 
       {/* VIEW 7: CHARITY & NON-PROFIT GIFT AID 25% TAX RECLAIM DESK */}
       {activeTab === 'gift_aid' && isGiftAidEnabled && (() => {
-        const totalDonations = giftAidClaims.reduce((acc, c) => acc + (Number(c.donationAmount) || 0), 0);
-        const totalReclaimable = giftAidClaims.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
-        const pendingClaims = giftAidClaims.filter(c => c.status === 'Pending Submission');
+        // Without a declaration there's nothing to claim, so those gifts are listed but never counted or exported.
+        const eligible = giftAidClaims.filter(c => c.declarationConfirmed);
+        const totalDonations = eligible.reduce((acc, c) => acc + (Number(c.donationAmount) || 0), 0);
+        const totalReclaimable = eligible.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
+        const pendingClaims = eligible.filter(c => c.status === 'Pending Submission');
         const pendingAmount = pendingClaims.reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
-        const settledAmount = giftAidClaims.filter(c => c.status === 'Reclaimed & Settled').reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
+        const settledAmount = eligible.filter(c => c.status === 'Reclaimed & Settled').reduce((acc, c) => acc + (Number(c.claimAmount) || 0), 0);
 
         const handleDownloadHMRCSpreadsheet = () => {
           const headers = ['Donor Name', 'Donor Address', 'Postcode', 'Donation Date', 'Donation Amount (GBP)', 'Gift Aid Reclaim 25% (GBP)', 'Status', 'Declaration Confirmed'];
-          const rows = giftAidClaims.map(c => [
+          const rows = eligible.map(c => [
             c.donorName,
             c.donorAddress,
             c.donorPostcode,
@@ -2173,7 +2108,7 @@ export default function FinanceDesk({
             c.status,
             c.declarationConfirmed ? 'YES' : 'NO'
           ]);
-          downloadCsv([headers, ...rows], `HMRC_Gift_Aid_Schedule_${new Date().toISOString().slice(0, 10)}.csv`);
+          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${new Date().toISOString().slice(0, 10)}.csv`);
         };
 
         return (
@@ -2183,7 +2118,7 @@ export default function FinanceDesk({
               <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
                 <span className="text-xs text-slate-400 font-medium">Total Qualifying Gifts</span>
                 <p className="text-2xl font-black text-white mt-1">£{totalDonations.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{giftAidClaims.length} verified donor gifts</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{eligible.length} {eligible.length === 1 ? 'gift' : 'gifts'} with a declaration</p>
               </div>
 
               <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-500/30">
@@ -2209,10 +2144,10 @@ export default function FinanceDesk({
             <div className="p-5 rounded-2xl bg-slate-900/40 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                  <HeartHandshake className="w-4 h-4 text-rose-400" /> HMRC Charities Online Reclaim Schedule
+                  <HeartHandshake className="w-4 h-4 text-rose-400" /> Gifts to claim on
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Statutory Gift Aid register compliant with UK Charities Act & HMRC declaration rules.
+                  Biscuit doesn’t send claims yet. Export the list, claim through HMRC’s Charities Online, then mark each gift as submitted.
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -2221,7 +2156,7 @@ export default function FinanceDesk({
                   onClick={handleDownloadHMRCSpreadsheet}
                   className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-2 transition"
                 >
-                  <Download className="w-3.5 h-3.5" /> Export HMRC Schedule (CSV)
+                  <Download className="w-3.5 h-3.5" /> Export claim list (CSV)
                 </button>
                 <button
                   type="button"
@@ -2272,11 +2207,12 @@ export default function FinanceDesk({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-sans">
-                        {claim.status === 'Pending Submission' && (
+                        {claim.status === 'Pending Submission' && !claim.declarationConfirmed && <span className="text-[11px] text-rose-400">No declaration: can’t claim</span>}
+                        {claim.status === 'Pending Submission' && claim.declarationConfirmed && (
                           <button
                             type="button"
                             onClick={async () => {
-                              const batchRef = randomRef(`HMRC-GA-${new Date().getFullYear()}`, 4);
+                              const batchRef = randomRef(`GA-${new Date().getFullYear()}`, 4);
                               await db.giftAidClaims.update(claim.id!, {
                                 status: 'Submitted to HMRC',
                                 hmrcBatchReference: batchRef
@@ -2378,7 +2314,7 @@ export default function FinanceDesk({
                     <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400">Reclaimable Tax (25%):</span>
-                        <span className="font-mono font-bold text-emerald-400">+£{(newDonation.donationAmount * 0.25).toFixed(2)}</span>
+                        <span className="font-mono font-bold text-emerald-400">+£{giftAidDue(newDonation.donationAmount).toFixed(2)}</span>
                       </div>
                       <label className="flex items-start gap-2 text-[11px] text-slate-300 cursor-pointer pt-1 border-t border-slate-800">
                         <input
@@ -2387,11 +2323,12 @@ export default function FinanceDesk({
                           onChange={(e) => setNewDonation({ ...newDonation, declarationConfirmed: e.target.checked })}
                           className="mt-0.5 w-4 h-4 rounded-sm border-slate-700 text-amber-500 focus:ring-amber-500"
                         />
-                        <span>Donor has confirmed they are a UK taxpayer paying sufficient Income/Capital Gains Tax.</span>
+                        <span>The donor has given a Gift Aid declaration: they’re a UK taxpayer and have paid at least as much Income or Capital Gains Tax as you’ll claim.</span>
                       </label>
                     </div>
                   </div>
 
+                  {giftError && <p role="alert" className="text-xs text-rose-400">{giftError}</p>}
                   <div className="flex gap-2 pt-2">
                     <button
                       type="button"
@@ -2403,7 +2340,10 @@ export default function FinanceDesk({
                     <button
                       type="button"
                       onClick={async () => {
-                        const claimAmt = newDonation.donationAmount * 0.25;
+                        const problem = giftProblem(newDonation);
+                        setGiftError(problem);
+                        if (problem) return;
+                        const claimAmt = giftAidDue(newDonation.donationAmount);
                         const claimRecord: Omit<GiftAidClaim, 'id'> = {
                           donorName: newDonation.donorName,
                           donorAddress: newDonation.donorAddress,
@@ -2418,6 +2358,7 @@ export default function FinanceDesk({
                         await db.giftAidClaims.add(claimRecord as any);
                         const updated = await db.giftAidClaims.toArray();
                         setGiftAidClaims(updated);
+                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: new Date().toISOString().slice(0, 10), declarationConfirmed: false });
                         setIsNewGiftAidModalOpen(false);
                       }}
                       className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
@@ -2758,86 +2699,7 @@ export default function FinanceDesk({
 
       {/* MODAL 2: ISSUE CREDIT NOTE */}
       {creditNoteContact && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-amber-400" /> Issue Credit Note
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Account: {creditNoteContact.accountNumber} &bull; {creditNoteContact.company || creditNoteContact.name}
-                </p>
-              </div>
-              <button onClick={() => setCreditNoteContact(null)} className="text-slate-400 hover:text-white p-1">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleRaiseCreditNote} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Credit note amount, before VAT (£)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  placeholder="e.g. 150.00"
-                  value={creditNoteAmount}
-                  onChange={(e) => setCreditNoteAmount(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="credit-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT rate on the sale</label>
-                <select
-                  id="credit-vat"
-                  required
-                  value={creditNoteVat}
-                  onChange={(e) => setCreditNoteVat(e.target.value as VatCode)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
-                >
-                  <option value="">Choose…</option>
-                  {VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-                </select>
-                {creditNoteVat && Number(creditNoteAmount) > 0 && (
-                  <p className="text-[11px] text-slate-400 mt-1">Credit with VAT: £{splitNet(Number(creditNoteAmount), creditNoteVat).gross.toFixed(2)}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Reason for Credit Note</label>
-                <select
-                  value={creditNoteReason}
-                  onChange={(e) => setCreditNoteReason(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
-                >
-                  <option value="Goodwill / Damaged packaging">Goodwill / Damaged packaging</option>
-                  <option value="Pricing / Tariff dispute">Pricing / Tariff dispute</option>
-                  <option value="Returned stock / cancellation">Returned stock / cancellation</option>
-                  <option value="Service disruption SLA credit">Service disruption SLA credit</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCreditNoteContact(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs"
-                >
-                  Confirm & Issue Credit Note
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreditNoteModal contact={creditNoteContact} invoices={salesInvoices} refunds={refunds} by={currentUser} onClose={() => setCreditNoteContact(null)} onIssued={handleCreditNoteIssued} />
       )}
 
       {/* MODAL 3: STAFF PAYROLL RUN */}
