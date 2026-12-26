@@ -14,7 +14,7 @@
 //   - A backup read back from Drive is untrusted input and is validated before
 //     anything is restored from it.
 
-import { workspaceIsCurrent } from './workspace';
+import { isSample, workspaceIsCurrent } from './workspace';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
@@ -431,6 +431,7 @@ export async function backupTo(
   target: BackupTarget,
   opts: { keep?: number; snapshot?: BackupSnapshot } = {}
 ): Promise<VerifiedBackup> {
+  if (isSample()) throw new BackupError('drive_error', 'This is the sample business, so there’s nothing to back up. Start with your own business first.');
   const keep = Math.max(1, opts.keep ?? DEFAULT_BACKUPS_KEPT);
   // Another tab may have signed someone else in: this page's data must not go to their cloud.
   const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit in this browser. Reload the page.'); };

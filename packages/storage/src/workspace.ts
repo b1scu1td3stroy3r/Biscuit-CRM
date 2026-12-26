@@ -28,6 +28,8 @@ export interface Workspace {
   id: string;
   db: string;
   owners: Account[];
+  /** The made-up business for looking around (sampleBusiness.ts). Deleted when the person leaves it. */
+  sample?: true;
 }
 
 interface Registry {
@@ -182,6 +184,18 @@ export function startSeparateWorkspace(a: Account) {
   write({ ...r, list: [...r.list, { id, db: `biscuit_crm_db_${id}`, owners: [{ provider: a.provider, ...(a.id ? { id: a.id } : {}), label: a.label }] }] });
   switchWorkspace(id);
 }
+
+/** Opens the sample business, making its workspace the first time. The caller reloads the page. */
+export function startSampleWorkspace(a: Account) {
+  const r = read();
+  const made = r.list.find((w) => w.sample);
+  if (made) return switchWorkspace(made.id);
+  write({ ...r, list: [...r.list, { id: 'sample', db: 'biscuit_crm_db_sample', owners: [a], sample: true }] });
+  switchWorkspace('sample');
+}
+
+/** Whether this page has the sample business open. */
+export const isSample = () => !!LOADED.sample;
 
 /** After the current workspace's database has been deleted: forget its settings and owners too. */
 export function forgetWorkspace() {

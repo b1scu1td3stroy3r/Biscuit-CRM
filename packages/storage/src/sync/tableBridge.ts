@@ -28,6 +28,12 @@ export interface TableSpec {
   table: string;
   /** "auto": numeric primary key, local only. "text": string ID shared with teammates. */
   key: 'auto' | 'text';
+  /**
+   * If set, only these fields are ever shared or accepted, and everything else
+   * stays on the device that recorded it. Safer than `localOnly` for confidential
+   * records, because a field added later stays private until it's listed here.
+   */
+  only?: string[];
   /** Extra fields that belong to this device only. */
   localOnly?: string[];
   /**
@@ -82,7 +88,7 @@ const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigi
 export function syncableData(spec: TableSpec, row: Row): Row {
   const skip = new Set([...ALWAYS_LOCAL, ...(spec.localOnly || []), ...(spec.key === 'auto' ? ['id'] : [])]);
   const out: Row = {};
-  for (const [k, v] of Object.entries(row)) if (!skip.has(k) && v !== undefined) out[k] = v;
+  for (const [k, v] of Object.entries(row)) if (!skip.has(k) && v !== undefined && (!spec.only || spec.only.includes(k))) out[k] = v;
   return out;
 }
 

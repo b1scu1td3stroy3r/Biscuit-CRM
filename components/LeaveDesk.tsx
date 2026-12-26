@@ -9,7 +9,7 @@ import { liveQuery } from 'dexie';
 import { Calendar, Check, Mail, Settings, Trash2, Users, X } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
-  BALANCE_TYPES, LEAVE_TYPES, LeaveSettings, validDate, approverFor, canDecide, checkRequest, entitlementFor, isMine, leaveBalance,
+  BALANCE_TYPES, LEAVE_TYPES, fromAllowance, typeIsPrivate, LeaveSettings, validDate, approverFor, canDecide, checkRequest, entitlementFor, isMine, leaveBalance,
 } from '../packages/storage/src/leave';
 import { loadBankHolidays, loadLeaveSettings, saveLeaveSettings } from '../packages/storage/src/leaveSettings';
 import { mailStatus, mailtoLink, sendMail, MailStatus } from '../packages/storage/src/mailer';
@@ -65,7 +65,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
   // declined or cancelled leave comes out again.
   useEffect(() => {
     const mine = requests.filter(r => isMine(r, me));
-    const toAdd = mine.filter(r => r.status === 'Approved' && !r.calendarEventId);
+    const toAdd = mine.filter(r => r.status === 'Approved' && !r.calendarEventId && !typeIsPrivate(r)) /* asked for on another computer: that one adds it */;
     const toRemove = mine.filter(r => r.status !== 'Approved' && r.status !== 'Pending' && r.calendarEventId);
     if (!toAdd.length && !toRemove.length) return;
     (async () => {
@@ -140,7 +140,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
   const decide = async (r: LeaveRequest, approve: boolean) => {
     if (!r.id || !canDecide(meNow as any, r, staff as any)) return;
     const note = decisionNote[r.id] || '';
-    if (approve && settings && BALANCE_TYPES.has(r.leaveType || 'Annual Leave')) {
+    if (approve && settings && fromAllowance(r)) {
       const requester = staff.find(s => isMine(r, s));
       if (requester) {
         const b = leaveBalance(requester as any, requests.filter(x => x.id !== r.id), settings, bh.dates, r.startDate);
@@ -202,6 +202,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
         <p className="text-[10px] text-slate-500 mt-2">
           {balance.pending > 0 && `${fmtDays(balance.pending)} waiting for approval. `}
           {settings.bankHolidaysIncluded ? 'Bank holidays come out of the entitlement. ' : ''}
+          {balance.typePrivate > 0 && `${fmtDays(balance.typePrivate)} asked for on another computer ${balance.typePrivate === 1 ? 'isn’t' : 'aren’t'} counted here, because the type of leave isn’t shared. `}
           {bh.error || ''}
         </p>
       </div>
@@ -233,6 +234,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
               {check.warnings.map(p => <div key={p} className="text-amber-300">{p}</div>)}
             </div>
           )}
+          <p className="text-[10px] text-slate-500">If your team shares through team sync, everyone in it can see your name, these dates and the decision. The type and note stay on this computer and in the email to your approver.</p>
           <p className="text-[10px] text-slate-500">{approver ? `Goes to ${approver.name} to approve.` : 'Nobody above you, so it’s booked straight away.'}</p>
           <button disabled={!check || check.problems.length > 0} className={`${btn} w-full justify-center bg-emerald-500 hover:bg-emerald-400 text-slate-950`}>{approver ? 'Send for approval' : 'Book it'}</button>
         </form>
@@ -245,7 +247,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
               {mine.map(r => (
                 <div key={r.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2">
                   <div className="text-xs">
-                    <div className="text-slate-200 font-semibold">{r.leaveType} · {fmtDays(r.days)}</div>
+                    <div className="text-slate-200 font-semibold">{r.leaveType || 'Leave'} · {fmtDays(r.days)}</div>
                     <div className="text-[11px] text-slate-400">{ukDate(r.startDate)}{r.endDate !== r.startDate ? ` to ${ukDate(r.endDate)}` : ''}{r.notes ? ` · ${r.notes}` : ''}</div>
                     {r.status !== 'Pending' && r.reviewedBy && <div className="text-[10px] text-slate-500">{r.status} by {r.reviewedBy}{r.decisionNote ? `: “${r.decisionNote}”` : ''}</div>}
                     {r.status === 'Pending' && r.approverName && <div className="text-[10px] text-slate-500">Waiting for {r.approverName}</div>}
@@ -274,13 +276,14 @@ export default function LeaveDesk({ me, canManage }: Props) {
               <div key={r.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs">
-                    <div className="text-white font-semibold">{r.employeeName} · {r.leaveType} · {fmtDays(r.days)}</div>
+                    <div className="text-white font-semibold">{r.employeeName} · {r.leaveType || 'Leave'} · {fmtDays(r.days)}</div>
                     <div className="text-[11px] text-slate-400">{ukDate(r.startDate)} to {ukDate(r.endDate)}{r.notes ? ` · ${r.notes}` : ''}</div>
-                    {b && BALANCE_TYPES.has(r.leaveType || 'Annual Leave') && <div className={`text-[10px] ${r.days > b.remaining ? 'text-rose-300' : 'text-slate-500'}`}>{fmtDays(b.remaining)} left before this</div>}
+                    {typeIsPrivate(r) && <div className="text-[10px] text-slate-400">The type and any note are private to {r.employeeName}. Biscuit checked their allowance when they asked.</div>}
+                    {b && fromAllowance(r) && <div className={`text-[10px] ${r.days > b.remaining ? 'text-rose-300' : 'text-slate-500'}`}>{fmtDays(b.remaining)} left before this</div>}
                     {clashes.length > 0 && <div className="text-[10px] text-amber-300">Also off then: {clashes.map(c => c.employeeName).join(', ')}</div>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <input className={`${input} w-44`} placeholder="Note (optional)" value={decisionNote[r.id!] || ''} onChange={e => setDecisionNote({ ...decisionNote, [r.id!]: e.target.value })} />
+                    <input className={`${input} w-44`} placeholder={typeIsPrivate(r) ? 'Note (by email only)' : 'Note (optional)'} value={decisionNote[r.id!] || ''} onChange={e => setDecisionNote({ ...decisionNote, [r.id!]: e.target.value })} />
                     <button onClick={() => decide(r, true)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Approve</button>
                     <button onClick={() => decide(r, false)} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><X className="w-3.5 h-3.5" /> Decline</button>
                   </div>
@@ -295,7 +298,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
       <div className="p-5 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
         <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2"><Users className="w-4 h-4 text-sky-400" /> Who’s off in the next two weeks</h3>
         {off.length === 0 ? <p className="text-xs text-slate-500">Nobody.</p> : off.map(r => (
-          <div key={r.id} className="text-xs text-slate-300">{r.employeeName} · {r.leaveType} · {ukDate(r.startDate)}{r.endDate !== r.startDate ? ` to ${ukDate(r.endDate)}` : ''}</div>
+          <div key={r.id} className="text-xs text-slate-300">{r.employeeName} · {r.leaveType || 'Leave'} · {ukDate(r.startDate)}{r.endDate !== r.startDate ? ` to ${ukDate(r.endDate)}` : ''}</div>
         ))}
       </div>
 

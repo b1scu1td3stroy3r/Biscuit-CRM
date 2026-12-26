@@ -15,9 +15,11 @@ import SplashPage, { ServerForm } from './SplashPage';
 import { buildSnapshot, businessRecords } from '../packages/storage/src/driveBackup';
 import { connectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverAccountLabel, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
+import { db } from '../packages/storage/src/db';
+import { SAMPLE_OWNER, seedSampleBusiness } from '../packages/storage/src/sampleBusiness';
 import { connectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import {
-  accessFor, Account, addOwner, dropNameOnlyOwners, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSeparateWorkspace, switchWorkspace, takeLinkRequest, workspaceSettings,
+  accessFor, Account, addOwner, currentWorkspace, dropNameOnlyOwners, forgetWorkspace, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSampleWorkspace, startSeparateWorkspace, switchWorkspace, takeLinkRequest, workspaceSettings,
 } from '../packages/storage/src/workspace';
 import {
   checkWebDavUrl, holdServerPassword, proveServerLogin, savedServer, saveWebDavConfig, WebDavConfig,
@@ -47,8 +49,12 @@ const savedAccount = (i: Identity): Account => ({
 });
 
 const PASSCODE_ASKED = 'biscuit_passcode_offered';
-/** Someone with only a name and no passcode: offered one, once per workspace. */
-const offerPasscode = () => loadIdentity()?.provider === 'local' && !loadLock().pinHash && !localStorage.getItem(PASSCODE_ASKED);
+/**
+ * Someone with only a name and no passcode: offered one, once per workspace. Not
+ * on the first visit, when there's nothing to protect yet: the next time they
+ * open Biscuit with records in it. The setup checklist offers it before then.
+ */
+const offerPasscode = () => !currentWorkspace().sample && loadIdentity()?.provider === 'local' && !loadLock().pinHash && !localStorage.getItem(PASSCODE_ASKED);
 
 /** Ends connections the previous person may have left behind, keeping the one just made. */
 async function dropOtherConnections(keep: Account['provider']) {
@@ -94,12 +100,16 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   /** The server login proven on this page, and a cloud account they had just connected. */
   const proven = useRef<WebDavConfig | null>(null);
   const connecting = useRef<Cloud | null>(null);
+  const hasRecords = useRef(false);
   const [, redraw] = useState(0);
 
   /** Decides what this account may open. `fresh` means they signed in just now. */
   const enter = useCallback(async (account: Account, fresh: boolean) => {
     if (account.provider === 'server' && (!proven.current || serverAccountId(proven.current) !== account.id)) throw new Error('Sign in to your server first.');
-    const access = accessFor(account, businessRecords(await buildSnapshot()));
+    if (currentWorkspace().sample) await seedSampleBusiness();
+    const records = businessRecords(await buildSnapshot());
+    hasRecords.current = records > 0;
+    const access = accessFor(account, records);
     if (access.kind === 'claim') addOwner(account);
     if (access.kind === 'claim' || access.kind === 'open') {
       addOwner(account); // fills in the account ID if only the email was known
@@ -149,6 +159,14 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
       const fresh: Cloud | null = params.get('google') === 'connected' ? 'google' : params.get('microsoft') === 'connected' ? 'microsoft' : null;
       if (fresh) localStorage.setItem(fresh === 'google' ? GOOGLE_CONNECTED_FLAG : MS_FLAG, '1');
       const saved = loadIdentity();
+      // Leaving the sample business, by signing out or by signing in to a real account: delete it, then carry on as normal.
+      if (currentWorkspace().sample && (fresh || saved?.provider !== 'local' || saved.name !== SAMPLE_OWNER)) {
+        await dropOtherConnections(fresh || 'local');
+        await db.delete();
+        forgetWorkspace();
+        if (fresh) saveIdentity(null);
+        return window.location.reload();
+      }
       savedServer(); // takes a password saved by an earlier version out of storage
 
       // An account on their own server: the server has to agree again each time the page opens. That includes
@@ -219,6 +237,12 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
     // Nothing is saved until the passcode is right, so reloading doesn't get round it.
     if (access.kind === 'open' || access.kind === 'switch') withPasscode(access.kind === 'switch' ? access.to : undefined, go); else go();
   };
+  /** The made-up business, in a workspace of its own. */
+  const trySample = run(() => {
+    startSampleWorkspace(savedAccount(localIdentity(SAMPLE_OWNER, 'MD', true)));
+    saveIdentity(localIdentity(SAMPLE_OWNER, 'MD', true));
+    window.location.reload();
+  });
   const signInServer = (f: ServerForm) => run(async () => {
     const c = { url: checkWebDavUrl(f.url), username: f.username.trim(), password: f.password };
     await proveServerLogin(c);
@@ -236,7 +260,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
     setState({ at: 'open' });
   });
 
-  if (state.at === 'open' && offerPasscode()) return <SetPasscode onDone={() => { localStorage.setItem(PASSCODE_ASKED, '1'); redraw((n) => n + 1); }} />;
+  if (state.at === 'open' && hasRecords.current && offerPasscode()) return <SetPasscode onDone={() => { localStorage.setItem(PASSCODE_ASKED, '1'); redraw((n) => n + 1); }} />;
   if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}>{children}<ServerPasswordPrompt /></AppLock>;
   if (state.at === 'passcode') return <AskPasscode settings={state.settings} onRight={state.then} onBack={goBack} />;
   if (state.at === 'checking' || state.at === 'signed-out') {
@@ -246,6 +270,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
         onGoogle={() => { saveIdentity(null); connectGoogle(); }}
         onMicrosoft={() => { saveIdentity(null); connectMicrosoft(); }}
         onLocal={signInLocal}
+        onSample={trySample}
         onServer={signInServer}
         server={server}
         pending={state.at === 'checking' || busy}

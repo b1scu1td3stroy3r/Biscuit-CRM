@@ -102,6 +102,11 @@ export function isMine(r: Pick<LeaveRequest, 'employeeId' | 'employeeName'>, e: 
   return String(r.employeeName || '').trim().toLowerCase() === String(e.name || '').trim().toLowerCase();
 }
 
+/** Leave that came from another device through team sync, which never shares what type it is. */
+export const typeIsPrivate = (r: Pick<LeaveRequest, 'leaveType'> & { synced?: boolean }) => !r.leaveType && !!r.synced;
+/** Whether this leave comes out of the holiday allowance. No, if its type is private: that would be a guess. */
+export const fromAllowance = (r: LeaveRequest) => !typeIsPrivate(r) && BALANCE_TYPES.has(r.leaveType || 'Annual Leave');
+
 export interface LeaveBalance {
   year: { from: string; to: string };
   entitlement: number;
@@ -112,6 +117,8 @@ export interface LeaveBalance {
   booked: number;
   pending: number;
   remaining: number;
+  /** Days approved or waiting whose type is private, so they're in none of the figures above. */
+  typePrivate: number;
 }
 
 export function leaveBalance(e: LeaveEmployee, requests: LeaveRequest[], s: LeaveSettings, bankHolidays: Set<string>, today: string): LeaveBalance {
@@ -120,7 +127,7 @@ export function leaveBalance(e: LeaveEmployee, requests: LeaveRequest[], s: Leav
   const entitlement = entitlementFor(e, s);
   const bh = s.bankHolidaysIncluded ? [...bankHolidays].filter(d => d >= year.from && d <= year.to && pattern.includes(parse(d).getUTCDay())).length : 0;
   const carriedOver = Math.min(Number(e.carriedOver) || 0, s.carryOverMax);
-  const mine = requests.filter(r => isMine(r, e) && BALANCE_TYPES.has(r.leaveType || 'Annual Leave') && r.endDate >= year.from && r.startDate <= year.to);
+  const mine = requests.filter(r => isMine(r, e) && r.endDate >= year.from && r.startDate <= year.to);
   const days = (r: LeaveRequest) => {
     // Count only the part that falls inside this leave year.
     const from = r.startDate < year.from ? year.from : r.startDate;
@@ -128,13 +135,15 @@ export function leaveBalance(e: LeaveEmployee, requests: LeaveRequest[], s: Leav
     if (from === r.startDate && to === r.endDate && typeof r.days === 'number') return r.days;
     return workingDays(from, to, { workDays: pattern, bankHolidays });
   };
-  let taken = 0, booked = 0, pending = 0;
+  let taken = 0, booked = 0, pending = 0, typePrivate = 0;
   for (const r of mine) {
+    if (typeIsPrivate(r)) { if (r.status === 'Approved' || r.status === 'Pending') typePrivate += days(r); continue; }
+    if (!fromAllowance(r)) continue;
     if (r.status === 'Approved') (r.endDate < today ? (taken += days(r)) : (booked += days(r)));
     else if (r.status === 'Pending') pending += days(r);
   }
   const available = entitlement + carriedOver - bh;
-  return { year, entitlement, carriedOver, bankHolidays: bh, available, taken, booked, pending, remaining: available - taken - booked };
+  return { year, entitlement, carriedOver, bankHolidays: bh, available, taken, booked, pending, remaining: available - taken - booked, typePrivate };
 }
 
 /** Who approves this person's leave: their manager, else a department head, else a director. Never themselves. */

@@ -76,4 +76,4 @@ A canvas per team, department, the whole company or just you: sticky notes, boxe
 
 ## Importing
 
-Data Upload / Switch CRM takes four CSV files, in this order: staff (name, job title, department, position, email, manager), customers (account managers are linked to staff), suppliers, and quotes (one row per line; rows with the same quote number make one quote, matched to customers by company name). Importing the same file again skips what's already there. Sent, accepted and declined quotes come in as they were, without being approved again.
+Import data takes four CSV files, in this order: staff (name, job title, department, position, email, manager), customers (account managers are linked to staff), suppliers, and quotes (one row per line; rows with the same quote number make one quote, matched to customers by company name). Importing the same file again skips what's already there. Sent, accepted and declined quotes come in as they were, without being approved again.

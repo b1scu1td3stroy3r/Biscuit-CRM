@@ -46,7 +46,7 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to' };
+const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to' };
 
 /** A field's value as a person would say it. */
 function describeValue(key: string, value: unknown): string {
@@ -55,6 +55,7 @@ function describeValue(key: string, value: unknown): string {
   }
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
+  if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
   return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
@@ -64,6 +65,10 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
+  // A link to another record is an internal ID. Leave it out unless it's the only difference.
+  const isLink = (k: string) => versions.some((v) => { const x: any = v.data?.[k]; return !!x && typeof x === 'object' && (x.$ref || x[0]?.$ref); });
+  const readable = differing.filter((k) => !isLink(k));
+  const shown = readable.length ? readable : differing;
   const pick = (d: Record<string, unknown> | undefined) => d && ([d.number, d.customerName].filter(Boolean).join(', ') || d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName || d.description || d.memo);
   const label = ENTITY_LABELS[record.entityType] || 'Record';
   const title = `${label}: ${String(pick(record.data) || versions.map((v) => pick(v.data)).find(Boolean) || 'untitled')}`;
@@ -78,7 +83,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
               <p className="text-xs text-rose-300">Deleted it</p>
             ) : (
               <dl className="text-[11px] space-y-0.5">
-                {(differing.length ? differing : ['name']).map((k) => (
+                {(shown.length ? shown : ['name']).map((k) => (
                   <div key={k} className="flex gap-2">
                     <dt className="text-slate-500 w-24 shrink-0">{FIELD_LABELS[k] || k}</dt>
                     <dd className="text-slate-100 break-words min-w-0">{v.data?.[k] == null || v.data?.[k] === '' ? <span className="text-slate-600">empty</span> : describeValue(k, v.data[k])}</dd>
@@ -306,7 +311,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Each person’s business set-up, leave and HR records stay on their own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. Each person’s business set-up and HR records stay on their own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -336,7 +341,7 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? 'Syncing…'
+                ? (status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt

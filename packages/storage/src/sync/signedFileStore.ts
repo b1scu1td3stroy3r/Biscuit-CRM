@@ -156,6 +156,9 @@ export class SignedFileStore implements ChangeLogStore {
     if (!safeSpaceName(spaceId) || !safeDevice(batch.deviceId) || !Number.isInteger(batch.seq) || batch.seq < 1) return fail('invalid', 'Unsafe space, device ID or number.');
     const dir = this.dir(spaceId);
     try {
+      // Never make a missing space. A network drive that isn't connected can leave an
+      // empty folder in its place, and changes "sent" there would reach nobody.
+      if (!(await this.fs.list(dir))) return fail('not_found', 'That space no longer exists.');
       // Publish this device's key the first time it writes here.
       const me = await this.signer();
       let mine = (await this.loadKeys(spaceId)).get(batch.deviceId);

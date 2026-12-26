@@ -212,6 +212,12 @@ export function holidayOwedOnLeaving(entitlementDays: number, leaveYearStart: st
   return Math.round((accrued - takenDays) * 10) / 10; // negative = taken more than accrued
 }
 
+/** Days off up to a leaver's last day that `leaverHoliday` can't count here, because their type is private. */
+export function leaverPrivateDays(e: LeaveEmployee, leave: LeaveRequest[], s: LeaveSettings, bankHolidays: Set<string>, lastDay: string): number {
+  const upTo = leave.filter((r) => r.status === 'Approved' && r.startDate <= lastDay).map((r) => (r.endDate > lastDay ? { ...r, endDate: lastDay, days: undefined } : r)) as LeaveRequest[];
+  return leaveBalance(e, upTo, s, bankHolidays, lastDay).typePrivate;
+}
+
 /** Holiday to pay a leaver, from the leave records. Everything approved up to their last day counts as taken; leave booked after it won't happen. */
 export function leaverHoliday(e: LeaveEmployee, leave: LeaveRequest[], s: LeaveSettings, bankHolidays: Set<string>, lastDay: string, startedOn?: string): number {
   const upToLastDay = leave

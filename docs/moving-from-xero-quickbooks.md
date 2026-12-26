@@ -1,6 +1,6 @@
 # Moving from Xero or QuickBooks
 
-Data Upload → **Moving from Xero or QuickBooks?** This is a one-off move from the CSV exports your current subscription already gives you. Biscuit never connects to Xero or QuickBooks, so you can cancel the subscription once your data is across.
+Import data → **Moving from Xero or QuickBooks?** This is a one-off move from the CSV exports your current subscription already gives you. Biscuit never connects to Xero or QuickBooks, so you can cancel the subscription once your data is across.
 
 ## What it reads
 

@@ -7,6 +7,8 @@ import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
 import GettingStarted from '../components/GettingStarted';
+import SampleBanner from '../components/SampleBanner';
+import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
 import '../lib/cloudGuard';
@@ -176,6 +178,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
   },
 };
 
+const customerField = 'mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-normal text-slate-100 focus:outline-hidden focus:border-emerald-400';
 const PIPELINE_STAGES = [
   { key: 'Prospect', label: '0. Cold Prospects', desc: 'Target list for cold calling (never bought)', color: 'border-slate-500/40 text-slate-300 bg-slate-500/10' },
   { key: 'Lead', label: '1. Hot Leads', desc: 'Inbound inquiries or warmed prospects ready for proposal', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
@@ -866,7 +869,23 @@ function Dashboard() {
     setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
   };
 
-  const handleOpenAddModal = (presetStage?: StageType) => {
+  /** What to do with the next customer added, when another screen asked for one. */
+  const afterAddRef = useRef<((id: number) => void) | null>(null);
+  const [newInvoice, setNewInvoice] = useState(false);
+  const screenRef = useRef<HTMLDivElement>(null);
+  /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
+  const goTo = (view: ViewTabType) => {
+    setViewMode(view);
+    setTimeout(() => screenRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+  const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
+    if (what === 'customer') return handleOpenAddModal('Lead');
+    if (what === 'invoice') setNewInvoice(true);
+    goTo(what === 'invoice' ? 'finance' : what);
+  };
+
+  const handleOpenAddModal = (presetStage?: StageType, then?: (id: number) => void) => {
+    afterAddRef.current = then || null;
     let defaultStage: StageType = 'Prospect';
     if (presetStage) {
       defaultStage = presetStage;
@@ -1094,6 +1113,8 @@ function Dashboard() {
     setIsModalOpen(false);
     await loadData();
     triggerDebouncedSync();
+    afterAddRef.current?.(newId as number);
+    afterAddRef.current = null;
   };
 
   // Resolve visible contacts scoped to active user clearance and org topology
@@ -1157,6 +1178,7 @@ function Dashboard() {
 
   return (
     <main className="max-w-[1540px] mx-auto px-6 py-8">
+      <SampleBanner onLeave={handleSignOut} />
       {/* Top Header */}
       <header className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-800 pb-5 mb-5 gap-4">
         <div>
@@ -1266,7 +1288,7 @@ function Dashboard() {
       </header>
 
       {/* First sign-in: the setup checklist, for the owner / MD */}
-      {identity?.role === 'MD' && <GettingStarted onOpen={(v) => setViewMode(v)} />}
+      {identity?.role === 'MD' && !isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
 
       {/* DASHBOARD EXPERIENCE (XP) BAR & LEVEL PROGRESSION */}
       <div className="p-4 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1379,7 +1401,7 @@ function Dashboard() {
               {isSales && 'Add Lead / Account'}
               {isMarketing && 'Add Inbound Lead'}
               {isOperations && 'Add Customer Account'}
-              {isMD && 'Add New Business'}
+              {isMD && 'Add a customer'}
             </button>
           )}
 
@@ -1388,7 +1410,7 @@ function Dashboard() {
               onClick={() => setViewMode('import')}
               className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs transition shadow-sm"
             >
-              <Upload className="w-3.5 h-3.5" /> Migrate / Upload CSV
+              <Upload className="w-3.5 h-3.5" /> Import data
             </button>
           )}
 
@@ -1512,7 +1534,7 @@ function Dashboard() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div className="flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1 mb-6 shadow-xs overflow-x-auto">
+      <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1 mb-6 shadow-xs overflow-x-auto">
         {(!isMD && allowedTabs.includes('kanban')) && (
           <button
             onClick={() => setViewMode('kanban')}
@@ -1649,7 +1671,7 @@ function Dashboard() {
             onClick={() => setViewMode('import')}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'import' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Upload className="w-3.5 h-3.5 text-amber-400" /> Data Upload / Switch CRM
+            <Upload className="w-3.5 h-3.5 text-amber-400" /> Import data
           </button>
         )}
       </div>
@@ -1752,6 +1774,8 @@ function Dashboard() {
           currentUser={senderName}
           currentProfile={currentProfile}
           employees={roster}
+          newInvoice={newInvoice}
+          onNewInvoiceOpened={() => setNewInvoice(false)}
         />
       )}
 
@@ -1778,7 +1802,7 @@ function Dashboard() {
 
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
-        <QuotesDesk me={currentProfile} contacts={contacts} />
+        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} />
       )}
 
       {/* Screen: Employee Hub */}
@@ -1996,7 +2020,7 @@ function Dashboard() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add Business / Account
+                  Add a customer
                 </button>
               )}
               <button
@@ -2109,26 +2133,23 @@ function Dashboard() {
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
               <div>
                 <h3 className="font-bold text-lg text-slate-100 flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-emerald-400" /> Manually Intake Business / Account
+                  <Building2 className="w-5 h-5 text-emerald-400" /> Add a customer
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Assigned Account Reference: <span className="font-mono text-emerald-400 font-semibold">{newContact.accountNumber}</span>
-                </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-200">✕</button>
+              <button onClick={() => setIsModalOpen(false)} aria-label="Close" className="text-slate-400 hover:text-slate-200">✕</button>
             </div>
 
             <div className="mb-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80">
               <label className="text-xs font-semibold text-slate-300 block mb-1">
-                Optional: UK Companies House Autofill (Auto-extract CRN & Address)
+                Is it a UK limited company? Look it up to fill in its details
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Search registered UK company name..."
+                  placeholder="Company name" aria-label="Company name to look up"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 flex-1 focus:outline-hidden focus:border-sky-500"
+                  className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 flex-1 min-w-0 focus:outline-hidden focus:border-sky-500"
                 />
                 <button
                   type="button"
@@ -2137,7 +2158,7 @@ function Dashboard() {
                   className="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5"
                 >
                   {isSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                  Autofill
+                  Look up
                 </button>
               </div>
 
@@ -2161,151 +2182,130 @@ function Dashboard() {
             </div>
 
             <form onSubmit={handleCreateContact} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Target Funnel Stage</label>
-                  <select
-                    value={newContact.stage}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, stage: e.target.value as any }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400"
-                  >
-                    {currentPipelineStages.map(s => (
-                      <option key={s.key} value={s.key}>{s.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Account Reference</label>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-300">Contact name
                   <input
+                    autoFocus
                     type="text"
-                    value={newContact.accountNumber}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, accountNumber: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-emerald-400 font-semibold"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Company / Organization Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Client Account"
-                    value={newContact.company}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, company: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Primary Contact Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. David Clarke"
+                    autoComplete="off"
                     value={newContact.name}
                     onChange={(e) => setNewContact(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100"
+                    className={customerField}
                     required
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Email Address</label>
+                </label>
+                <label className="block text-xs font-semibold text-slate-300">Business name <span className="font-normal text-slate-500">(if they have one)</span>
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    value={newContact.company}
+                    onChange={(e) => setNewContact(prev => ({ ...prev, company: e.target.value }))}
+                    className={customerField}
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-slate-300">Email <span className="font-normal text-slate-500">(needed to send them an invoice)</span>
                   <input
                     type="email"
-                    placeholder="client@company.co.uk"
+                    autoComplete="off"
                     value={newContact.email}
                     onChange={(e) => setNewContact(prev => ({ ...prev, email: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100"
-                    required
+                    className={customerField}
                   />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Phone Number (Click-to-Dial)</label>
+                </label>
+                <label className="block text-xs font-semibold text-slate-300">Phone
                   <input
-                    type="text"
-                    placeholder="+44 20 7946 0912"
+                    type="tel"
+                    autoComplete="off"
                     value={newContact.phone}
                     onChange={(e) => setNewContact(prev => ({ ...prev, phone: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-mono text-slate-100"
+                    className={customerField}
                   />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Lead source</label>
-                  <select
-                    value={newContact.leadSource}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, leadSource: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100"
-                  >
-                    <option value="">Not set</option>
-                    {campaignCodes.length > 0 && <optgroup label="Campaigns">{campaignCodes.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</optgroup>}
-                    <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
-                  </select>
-                </div>
-                <label className="flex items-start gap-2 text-xs text-slate-300 mt-5">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={newContact.marketingConsent === 'opted_in'}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, marketingConsent: e.target.checked ? 'opted_in' : 'unknown' }))}
-                  />
-                  <span>They have agreed to receive marketing emails</span>
                 </label>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Companies House CRN</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 12849501"
-                    value={newContact.crn}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, crn: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Contract / Deal Value (£)</label>
-                  <input
-                    type="number"
-                    placeholder="5000"
-                    value={newContact.dealValue || ''}
-                    onChange={(e) => setNewContact(prev => ({ ...prev, dealValue: Number(e.target.value) }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-emerald-400"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-400 block mb-1">Registered Billing Address</label>
+              <label className="block text-xs font-semibold text-slate-300">Address for invoices
                 <textarea
                   rows={2}
-                  placeholder="e.g. 100 High Street, London, EC1A 1BB"
                   value={newContact.billingAddress}
                   onChange={(e) => setNewContact(prev => ({ ...prev, billingAddress: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100"
+                  className={customerField}
                 />
-              </div>
+              </label>
+
+              <details className="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3">
+                <summary className="cursor-pointer text-xs font-semibold text-slate-300">More details (optional)</summary>
+                <div className="mt-3 grid sm:grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold text-slate-400">Where they are now
+                    <select
+                      value={newContact.stage}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, stage: e.target.value as any }))}
+                      className={customerField}
+                    >
+                      {currentPipelineStages.map(s => (
+                        <option key={s.key} value={s.key}>{s.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-400">How they found you
+                    <select
+                      value={newContact.leadSource}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, leadSource: e.target.value }))}
+                      className={customerField}
+                    >
+                      <option value="">Not set</option>
+                      {campaignCodes.length > 0 && <optgroup label="Campaigns">{campaignCodes.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</optgroup>}
+                      <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-400">Likely value (£)
+                    <input
+                      type="number"
+                      min={0}
+                      value={newContact.dealValue || ''}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, dealValue: Number(e.target.value) }))}
+                      className={customerField}
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-400">Company number
+                    <input
+                      type="text"
+                      value={newContact.crn}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, crn: e.target.value }))}
+                      className={customerField}
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-400">Account reference
+                    <input
+                      type="text"
+                      value={newContact.accountNumber}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, accountNumber: e.target.value }))}
+                      className={`${customerField} font-mono`}
+                    />
+                  </label>
+                  <label className="flex items-start gap-2 text-xs text-slate-300 sm:mt-6">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={newContact.marketingConsent === 'opted_in'}
+                      onChange={(e) => setNewContact(prev => ({ ...prev, marketingConsent: e.target.checked ? 'opted_in' : 'unknown' }))}
+                    />
+                    <span>They have agreed to receive marketing emails</span>
+                  </label>
+                </div>
+              </details>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs text-slate-400 hover:text-slate-200"
+                  className="px-4 py-2 text-sm text-slate-400 hover:text-slate-200"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-sm"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm transition shadow-sm"
                 >
-                  Save Business into CRM (+35 XP)
+                  Save customer
                 </button>
               </div>
             </form>

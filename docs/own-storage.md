@@ -11,7 +11,7 @@ Biscuit normally keeps backups and shared records in your Google Drive or Micros
 
 On the sign-in page choose **Use without a Google or Microsoft account**, enter your name, and say whether it's just you (you get full control, as a sole trader) or you work in a team (pick your department). Your records stay in this browser; add a folder or server for backups and sharing straight away.
 
-**Set a passcode when Biscuit offers.** A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
+**Set a passcode when Biscuit offers.** It's on the setup checklist, and Biscuit asks again the next time you open it with records saved. A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
 
 If your business runs its own server, sign in with that instead ([below](#4-sign-in-with-it)): your server checks who you are.
 
@@ -21,9 +21,9 @@ Email still works without an account: invoices and reminders are downloaded and 
 
 **Backups:** Backups → **Choose folder**. Biscuit writes verified backups to `Biscuit/Backups` inside it, every ten minutes while open, keeping the newest five and one a day for 14 days. Older ones move to `Biscuit/Backups/Bin`.
 
-**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit. Each device writes its own change files, so two people never overwrite each other.
+**Team sync:** Tools → Team sync → **Folder or network drive** → Choose folder → **Find shared spaces** → create or use a space → switch sync **On**. Everyone who should share records picks **the same network folder** in their own Biscuit. (Biscuit makes a folder called `Biscuit` inside it; choosing that one works too.) Each device writes its own change files, so two people never overwrite each other.
 
-**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business set-up, leave, HR), so Biscuit won't put backups in the team folder. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
+**Backups and team sync use different folders.** Colleagues can open the team folder, and a backup holds records that stay on your device (business set-up, leave, HR), so Biscuit won't put backups in the team folder or anywhere inside it. Choose a folder only you can open for backups. (Before 24 Dec 2026 the two shared one setting; if you used a folder for team sync then, choose a backup folder again.)
 
 Things to know:
 

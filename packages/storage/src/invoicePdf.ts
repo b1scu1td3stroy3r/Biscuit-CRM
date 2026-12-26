@@ -127,7 +127,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
     text(`Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, 'GBP')}, VAT ${moneyText(t.vatGBP, 'GBP')}, total ${moneyText(t.grossGBP, 'GBP')}.`, M, y, { size: 8, color: grey });
     y -= 14;
   }
-  const exempt = t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || g.code === 'outside_scope');
+  const exempt = t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain
   if (exempt.length) { text(`Includes lines that are ${exempt.map(g => g.code === 'zero' ? 'zero-rated' : g.code === 'exempt' ? 'exempt from VAT' : g.code === 'overseas' ? 'supplied outside the UK, so no UK VAT is charged' : 'outside the scope of VAT').join(', ')}.`, M, y, { size: 8, color: grey }); y -= 14; }
 
   // Payment details
