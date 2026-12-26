@@ -5,6 +5,7 @@
 // - a failed save or request that nothing else reported shows a short notice
 
 import React, { useEffect, useState } from 'react';
+import BiscuitLogo from './BiscuitLogo';
 
 class ScreenBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -18,7 +19,7 @@ class ScreenBoundary extends React.Component<{ children: React.ReactNode }, { er
     if (!this.state.error) return this.props.children;
     return (
       <main className="max-w-xl mx-auto px-6 py-20 text-center space-y-4" role="alert">
-        <div className="text-4xl" aria-hidden="true">🍪</div>
+        <BiscuitLogo className="w-12 h-12 mx-auto" />
         <h1 className="text-lg font-bold text-white">Something went wrong on this screen</h1>
         <p className="text-sm text-slate-400">Your data is safe: it&apos;s saved in this browser and your own cloud. Try again, or reload the page.</p>
         <p className="text-[11px] text-slate-600 font-mono break-words">{this.state.error.message}</p>
