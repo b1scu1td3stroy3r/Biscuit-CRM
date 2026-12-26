@@ -25,7 +25,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | newsFeed | `++id` | page, DepartmentNewsfeed, FinanceDesk, ProcurementDesk |
 | outbox | `++id` | page, DataImportWizard, DealDetailDrawer, EmployeeHub, TelephonyDesk, sheetsSync |
 | auditLogs | `++id` | page, FinanceDesk, TimeMachineAuditDrawer |
-| giftAidClaims | `++id` | FinanceDesk |
+| giftAidClaims | `++id` | FinanceDesk (charities only: `giftAid.ts`) |
 | projects, templates | `++id` | page |
 | tasks | `id` (string) | ProjectBoard |
 | fixedAssets, threeWayMatches | `id` (string) | EnterpriseFinanceOperationsDesk |
