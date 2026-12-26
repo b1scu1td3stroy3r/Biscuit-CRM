@@ -21,6 +21,9 @@
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+- An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
+
+**Fixed**
 - Customer Services tickets were only on the screen, so reloading lost them. They're now saved, backed up and shared through team sync, with a history of who did what. Tickets no longer come with a made-up email address and phone number, and a call from an unknown number is no longer put down to the first customer in the list.
 - IT tickets stayed on the computer they were raised on, and two computers could give the same number. They're now shared through team sync, with numbers that can't clash.
 - HR requests were saved but shown nowhere. Employee Hub → Raise IT / HR Ticket now lists your own requests, and HR can work through them. They're confidential, so they stay on the computer they were written on, with a link to email them to HR.
@@ -28,9 +31,6 @@
 - Follow-up tasks after a call could be due on a bank holiday.
 - "Email Summary" on the Customer Services desk said it had sent an email but hadn't. It now opens your email app with the notes filled in.
 - When two people changed the same record through a folder or your own server, the clash showed the colleague's device key instead of their name.
-- An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
-
-**Fixed**
 - Discounted prices were rounded to the penny before being multiplied, so an order or invoice could come to more than the quote the customer accepted (31.5p became 32p, or £1.25 over on 250). Prices now keep fractions of a penny, and quotes work out VAT the same way invoices do.
 - Refunds: a credit note on a paid invoice now says how much to pay back and waits as a refund until it's paid, instead of being marked settled. Its bank line matches the credit note, so it's no longer offered as a purchase that would reclaim the VAT twice. Returned goods can go back into stock, credit notes can be printed, and credit notes no longer count as money in or out on the Finance dashboard.
 - Removed a refund approval window that nothing opened and that recorded nothing.

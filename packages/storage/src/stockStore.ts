@@ -3,10 +3,10 @@
 // The one place stock counts change. Each change updates the item and writes
 // a movement in the same transaction, so counts and history always agree.
 
-import { advanceCustomer } from './customerStage';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
 import { withoutOldSampleStock } from './sampleData';
+import { advanceCustomer } from './customerStage';
 import { newRecordId } from './contract/ids';
 import {
   MovementType, OrderLine, POLike, POReceipt, SupplierInvoice, allocateBackorders, available, normaliseSku, planReservation,
