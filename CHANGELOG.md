@@ -36,6 +36,8 @@
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
 - Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
 **Fixed**
+- When team sync stopped, because a network drive had gone, the browser needed the folder allowed again, or someone had been taken out of the space, only the Team sync panel said so. A notice now shows on every screen until it’s working again.
+- After a browser restart, a team folder picked by mistake couldn’t be changed without allowing it first.
 - Phone numbers were cut off on the sales pipeline’s cards. Email and phone now have a line each.
 - Business details other than the VAT number stayed on the computer they were saved on, so Finance couldn’t send an invoice, purchase orders had no buyer or delivery address, and marketing emails had no business name. With team sync on, everyone now gets the name, address and bank details Finance or the MD saved.
 - A form taller than the window couldn’t be scrolled, so its buttons were out of reach. It scrolls now.

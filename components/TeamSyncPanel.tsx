@@ -352,6 +352,7 @@ export default function TeamSyncPanel() {
             <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">
               <span>{folderName ? <>The browser has restarted, so it needs your permission to use <b>{folderName}</b> again.</> : 'Choose the team folder again.'}</span>
               <button onClick={regrantFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">{folderName ? 'Allow access again' : 'Choose folder'}</button>
+              {folderName && <button onClick={pickTeamFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Choose a different folder</button>}
             </div>
           )}
           {settings.enabled && !(settings.provider === 'folder' && access === false) && (
@@ -390,6 +391,7 @@ export default function TeamSyncPanel() {
                   <button onClick={folderName && access === false ? regrantFolder : pickTeamFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">
                     {folderName ? (access === false ? 'Allow access again' : 'Choose a different folder') : 'Choose folder'}
                   </button>
+                  {folderName && access === false && <button onClick={pickTeamFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Choose a different folder</button>}
                 </div>
               )}
             </div>

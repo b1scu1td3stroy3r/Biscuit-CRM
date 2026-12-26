@@ -101,7 +101,7 @@ import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
-import TeamSyncConflictBanner from '../components/TeamSyncConflictBanner';
+import TeamSyncConflictBanner, { TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
@@ -1778,6 +1778,7 @@ function Dashboard() {
 
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
+      <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}

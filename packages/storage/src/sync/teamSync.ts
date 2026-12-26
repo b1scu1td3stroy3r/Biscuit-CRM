@@ -278,6 +278,8 @@ export interface TeamSyncStatus {
   lastSent: { count: number; at: string } | null;
   lastReceived: { count: number; at: string } | null;
   error: string | null;
+  /** Why nothing is being shared, for the notice on every screen. Unlike `error`, it stays while the next try runs. */
+  stopped: string | null;
   conflicts: SyncedRecord[];
   /** Whether this space shares the ledger and bank lines, and who switched it. Null until the first sync says. */
   ledger: LedgerSharing | null;
@@ -287,7 +289,8 @@ export interface TeamSyncStatus {
   details: { by: string; differs: string[] } | null;
 }
 
-let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null, vat: null, details: null };
+let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, stopped: null, conflicts: [], ledger: null, vat: null, details: null };
+let failures = 0;
 let detailsChoice: 'team' | 'mine' | undefined;
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
@@ -352,6 +355,18 @@ export async function storageAnswers(key: string, ask: () => Promise<Result<Spac
   return got.error.kind === 'not_found'
     ? `Biscuit can’t find the shared space. Check the network drive or server is connected, and that the folder hasn’t been moved or deleted. ${waiting}`
     : `The shared folder or server can’t be reached. Check it’s connected. ${waiting}`;
+}
+
+/**
+ * A single failed try over the internet is usually a blip, so it takes two. A
+ * folder, a server or a space that has gone won't mend itself in a minute.
+ * Someone who can only view isn't stopped: they still get everything.
+ */
+function whyStopped(s: TeamSyncSettings, problems: { text: string; sure: boolean }[]): string | null {
+  failures = problems.length ? failures + 1 : 0;
+  if (!problems.length) return null;
+  const own = s.provider === 'folder' || s.provider === 'webdav';
+  return own || failures > 1 || problems.some((p) => p.sure) ? problems.map((p) => p.text).join(' ') : null;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -472,6 +487,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
+        stopped: whyStopped(s, errors.filter((e) => e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
@@ -480,7 +496,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
     } catch (err) {
-      emit({ running: false, lastRunAt: new Date().toISOString(), error: err instanceof Error ? err.message : 'Sync failed.' });
+      const text = err instanceof Error ? err.message : 'Sync failed.';
+      emit({ running: false, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
       return null;
     } finally {
       clearTimeout(slow);
@@ -571,6 +588,8 @@ export function startTeamSync() {
 export function stopTeamSync() {
   if (timer) clearInterval(timer);
   timer = null;
+  failures = 0;
+  emit({ stopped: null });
 }
 
 function restartTeamSync() {

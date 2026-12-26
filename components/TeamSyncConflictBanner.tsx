@@ -1,8 +1,24 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { onTeamSyncStatus, teamSyncStatus } from '../packages/storage/src/sync/teamSync';
+import { AlertTriangle, CloudOff } from 'lucide-react';
+import { loadTeamSyncSettings, onTeamSyncStatus, teamSyncStatus } from '../packages/storage/src/sync/teamSync';
+
+/** Says on every screen that nothing is being shared, so nobody works all day without knowing. */
+export function TeamSyncStoppedBanner({ onReview }: { onReview: () => void }) {
+  const [why, setWhy] = useState(teamSyncStatus().stopped);
+  useEffect(() => onTeamSyncStatus((s) => setWhy(s.stopped)), []);
+  if (!why || !loadTeamSyncSettings()?.enabled) return null; // a run can finish just after it's switched off
+  return (
+    <div role="alert" className="mb-3 px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+      <span className="flex items-center gap-2">
+        <CloudOff className="w-4 h-4 shrink-0" />
+        <span><b>You and your team aren’t getting each other’s changes.</b> {why}</span>
+      </span>
+      <button onClick={onReview} className="shrink-0 px-3 py-1 rounded-lg bg-rose-500 text-white font-bold">Team sync</button>
+    </div>
+  );
+}
 
 /** A slim banner when team sync has conflicts waiting for a decision. */
 export default function TeamSyncConflictBanner({ onReview }: { onReview: () => void }) {
