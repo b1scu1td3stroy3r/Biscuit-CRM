@@ -16,8 +16,11 @@
 import type { DepartmentRole } from './db';
 
 export interface Identity {
-  /** 'local': no cloud account; data stays on this device or in a chosen folder or server. */
-  provider: 'google' | 'microsoft' | 'local';
+  /**
+   * 'server': an account on the business's own server, checked by that server.
+   * 'local': no account; data stays on this device or in a chosen folder or server.
+   */
+  provider: 'google' | 'microsoft' | 'server' | 'local';
   email: string;
   /** Google's or Microsoft's permanent ID for the account. Emails can change or be faked; this can't. */
   accountId?: string;
@@ -84,8 +87,8 @@ const KEY = 'biscuit_identity';
 export function loadIdentity(): Identity | null {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null');
-    // A cloud sign-in always has an email; someone without an account has a name instead.
-    return v && v.provider && (v.provider === 'local' ? v.name : v.email) ? v : null;
+    // A cloud sign-in always has an email, and a server sign-in an ID; someone without an account has a name instead.
+    return v && v.provider && (v.provider === 'local' ? v.name : v.provider === 'server' ? v.accountId && v.name : v.email) ? v : null;
   } catch {
     return null;
   }
@@ -115,6 +118,20 @@ export async function fetchMicrosoftIdentity(accessToken: string, fetchImpl: typ
 /** Someone using Biscuit without a Google or Microsoft account. */
 export function localIdentity(name: string, role: DepartmentRole, soleTrader: boolean): Identity {
   return { provider: 'local', email: '', name: name.trim() || 'Me', personal: soleTrader, role: soleTrader ? 'MD' : role, roleSource: soleTrader ? 'personal' : 'chosen' };
+}
+
+/** An account on the business's own server: the folder address plus the username, exactly as the server accepted them. */
+export const serverAccountId = (s: { url: string; username: string }) => `${s.url}#${encodeURIComponent(s.username)}`;
+export function serverFromAccountId(id: string): { url: string; username: string } | null {
+  const at = id.lastIndexOf('#');
+  try { return at > 0 ? { url: id.slice(0, at), username: decodeURIComponent(id.slice(at + 1)) } : null; } catch { return null; }
+}
+/** How a server account is shown: alex (cloud.example.co.uk) */
+export const serverAccountLabel = (s: { url: string; username: string }) => `${s.username} (${new URL(s.url).host})`;
+
+/** Someone signed in to the business's own server. WebDAV doesn't share names or job titles, so they give both. */
+export function serverIdentity(s: { url: string; username: string }, name: string, role: DepartmentRole, soleTrader: boolean): Identity {
+  return { ...localIdentity(name.trim() || s.username, role, soleTrader), provider: 'server', accountId: serverAccountId(s) };
 }
 
 export function googleIdentity(email: string, name: string, accountId?: string): Identity {

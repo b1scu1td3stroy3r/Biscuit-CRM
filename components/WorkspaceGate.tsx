@@ -6,16 +6,22 @@
 // The rules are in packages/storage/src/workspace.ts.
 
 import AppLock from './AppLock';
+import { AskPasscode, SetPasscode } from './PasscodeCard';
+import ServerPasswordPrompt from './ServerPasswordPrompt';
+import { loadLock } from '../lib/appLock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import SplashPage from './SplashPage';
+import SplashPage, { ServerForm } from './SplashPage';
 import { buildSnapshot, businessRecords } from '../packages/storage/src/driveBackup';
 import { connectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
-import { Identity, loadIdentity, localIdentity, saveIdentity } from '../packages/storage/src/identity';
+import { Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverAccountLabel, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
 import { connectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import {
-  accessFor, Account, addOwner, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSeparateWorkspace, switchWorkspace, takeLinkRequest,
+  accessFor, Account, addOwner, dropNameOnlyOwners, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSeparateWorkspace, switchWorkspace, takeLinkRequest, workspaceSettings,
 } from '../packages/storage/src/workspace';
+import {
+  checkWebDavUrl, holdServerPassword, proveServerLogin, savedServer, saveWebDavConfig, WebDavConfig,
+} from '../packages/storage/src/sync/webdavStore';
 
 const MS_FLAG = 'biscuit_ms_connected';
 type Cloud = 'google' | 'microsoft';
@@ -34,7 +40,15 @@ async function cloudAccount(provider: Cloud): Promise<Account | null> {
   return id && label ? { provider, id, label } : null;
 }
 
-const savedAccount = (i: Identity): Account => ({ provider: i.provider, id: i.provider === 'local' ? undefined : i.accountId, label: i.provider === 'local' ? i.name : i.email });
+const savedAccount = (i: Identity): Account => ({
+  provider: i.provider,
+  id: i.provider === 'local' ? undefined : i.accountId,
+  label: i.provider === 'local' ? i.name : i.provider === 'server' ? serverAccountLabel(serverFromAccountId(i.accountId!)!) : i.email,
+});
+
+const PASSCODE_ASKED = 'biscuit_passcode_offered';
+/** Someone with only a name and no passcode: offered one, once per workspace. */
+const offerPasscode = () => loadIdentity()?.provider === 'local' && !loadLock().pinHash && !localStorage.getItem(PASSCODE_ASKED);
 
 /** Ends connections the previous person may have left behind, keeping the one just made. */
 async function dropOtherConnections(keep: Account['provider']) {
@@ -58,6 +72,8 @@ type State =
   | { at: 'checking' }
   | { at: 'signed-out'; error?: string }
   | { at: 'open' }
+  /** A typed name isn't proof: the passcode of the workspace it would open comes first. */
+  | { at: 'passcode'; settings: Pick<Storage, 'getItem'>; then: () => void }
   | { at: 'ask'; account: Account; owners: Account[] }
   | { at: 'unknown'; account: Account }
   | { at: 'link'; account: Account; asking: Account };
@@ -73,18 +89,27 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   const [state, setState] = useState<State>({ at: 'checking' });
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
+  /** The server form, filled in for someone who has to give their password again or prove an account. */
+  const [server, setServer] = useState<{ url: string; username?: string; returning?: string } | null>(null);
+  /** The server login proven on this page, and a cloud account they had just connected. */
+  const proven = useRef<WebDavConfig | null>(null);
+  const connecting = useRef<Cloud | null>(null);
+  const [, redraw] = useState(0);
 
   /** Decides what this account may open. `fresh` means they signed in just now. */
   const enter = useCallback(async (account: Account, fresh: boolean) => {
+    if (account.provider === 'server' && (!proven.current || serverAccountId(proven.current) !== account.id)) throw new Error('Sign in to your server first.');
     const access = accessFor(account, businessRecords(await buildSnapshot()));
     if (access.kind === 'claim') addOwner(account);
     if (access.kind === 'claim' || access.kind === 'open') {
       addOwner(account); // fills in the account ID if only the email was known
+      adoptServer(account);
       const asking = fresh ? takeLinkRequest() : null;
       return setState(asking ? { at: 'link', account, asking } : { at: 'open' });
     }
     // Anything else means the last person here was someone else.
-    if (account.provider !== 'local') saveIdentity(null);
+    // Google and Microsoft identities are saved again by the app once it opens; the others are already this person's.
+    if (account.provider === 'google' || account.provider === 'microsoft') saveIdentity(null);
     await dropOtherConnections(account.provider);
     if (access.kind === 'switch' || (access.kind === 'other' && access.empty)) {
       if (access.kind === 'switch') switchWorkspace(access.to); else startSeparateWorkspace(account);
@@ -92,6 +117,27 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
     }
     setState(access.kind === 'other' ? { at: 'ask', account, owners: access.owners } : { at: 'unknown', account });
   }, []);
+
+  /** Backups and team sync use the server they signed in to, unless this workspace already has a different one. */
+  function adoptServer(account: Account) {
+    const c = proven.current;
+    if (account.provider !== 'server' || !c) return;
+    const now = savedServer();
+    if (!now || (now.url === c.url && now.username === c.username)) saveWebDavConfig(c);
+  }
+
+  /** Opens the workspace for a server account that has just been checked. */
+  const enterServer = useCallback(async (c: WebDavConfig, account: Account) => {
+    proven.current = c;
+    holdServerPassword(c);
+    const cloud = connecting.current;
+    connecting.current = null;
+    if (cloud && accessFor(account, 1).kind === 'open') {
+      const other = await cloudAccount(cloud).catch(() => null);
+      if (other) addOwner(other);
+    }
+    await enter(account, true);
+  }, [enter]);
 
   useEffect(() => {
     if (started.current) return;
@@ -103,6 +149,16 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
       const fresh: Cloud | null = params.get('google') === 'connected' ? 'google' : params.get('microsoft') === 'connected' ? 'microsoft' : null;
       if (fresh) localStorage.setItem(fresh === 'google' ? GOOGLE_CONNECTED_FLAG : MS_FLAG, '1');
       const saved = loadIdentity();
+      savedServer(); // takes a password saved by an earlier version out of storage
+
+      // An account on their own server: the server has to agree again each time the page opens. That includes
+      // the reload that opens a different workspace, because the password is never stored to carry it across.
+      if (saved?.provider === 'server') {
+        const at = serverFromAccountId(saved.accountId!);
+        connecting.current = fresh;
+        setServer(at && { ...at, returning: saved.name });
+        return setState({ at: 'signed-out', error: result && !fresh ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
+      }
 
       // Someone already signed in, perhaps connecting their other cloud account from inside the app.
       if (saved && fresh !== saved.provider) {
@@ -147,19 +203,51 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   };
   const goBack = run(async () => { await signOutCompletely(); window.location.replace('/'); });
   const separate = (a: Account) => run(() => { startSeparateWorkspace(a); window.location.reload(); });
+  /** Runs `then` straight away, or once the passcode of that workspace has been entered. */
+  const withPasscode = (workspaceId: string | undefined, then: () => void) => {
+    const settings = workspaceSettings(workspaceId);
+    if (loadLock(settings).pinHash) setState({ at: 'passcode', settings, then }); else then();
+  };
+  const signInLocal = (name: string, role: Identity['role'] & string, soleTrader: boolean) => {
+    const who = localIdentity(name, role, soleTrader);
+    const access = accessFor(savedAccount(who), 1);
+    const go = run(async () => {
+      saveIdentity(who);
+      await enter(savedAccount(who), true);
+      setBusy(false);
+    });
+    // Nothing is saved until the passcode is right, so reloading doesn't get round it.
+    if (access.kind === 'open' || access.kind === 'switch') withPasscode(access.kind === 'switch' ? access.to : undefined, go); else go();
+  };
+  const signInServer = (f: ServerForm) => run(async () => {
+    const c = { url: checkWebDavUrl(f.url), username: f.username.trim(), password: f.password };
+    await proveServerLogin(c);
+    const was = loadIdentity();
+    const who = was?.provider === 'server' && was.accountId === serverAccountId(c) ? was : serverIdentity(c, f.name, f.role, f.soleTrader);
+    saveIdentity(who);
+    await enterServer(c, savedAccount(who));
+    setBusy(false);
+  })();
+  /** Opens data that has no proven owner. A server account then takes over from the typed name. */
+  const claim = (a: Account) => withPasscode(undefined, () => {
+    addOwner(a);
+    if (a.provider === 'server') dropNameOnlyOwners();
+    adoptServer(a);
+    setState({ at: 'open' });
+  });
 
-  if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}>{children}</AppLock>;
+  if (state.at === 'open' && offerPasscode()) return <SetPasscode onDone={() => { localStorage.setItem(PASSCODE_ASKED, '1'); redraw((n) => n + 1); }} />;
+  if (state.at === 'open') return <AppLock onSignOut={async () => { await signOutCompletely(); window.location.replace('/'); }}>{children}<ServerPasswordPrompt /></AppLock>;
+  if (state.at === 'passcode') return <AskPasscode settings={state.settings} onRight={state.then} onBack={goBack} />;
   if (state.at === 'checking' || state.at === 'signed-out') {
     return (
       <SplashPage
-        onGoogle={connectGoogle}
-        onMicrosoft={connectMicrosoft}
-        onLocal={(name, role, soleTrader) => run(async () => {
-          const who = localIdentity(name, role, soleTrader);
-          saveIdentity(who);
-          await enter(savedAccount(who), true);
-          setBusy(false);
-        })()}
+        // Choosing another way in means whoever was signed in before has gone.
+        onGoogle={() => { saveIdentity(null); connectGoogle(); }}
+        onMicrosoft={() => { saveIdentity(null); connectMicrosoft(); }}
+        onLocal={signInLocal}
+        onServer={signInServer}
+        server={server}
         pending={state.at === 'checking' || busy}
         identity={null}
         onChooseRole={() => {}}
@@ -195,14 +283,15 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
             </p>
             <button disabled={busy} className={strong} onClick={separate(state.account)}><strong>Start separately</strong><span className={small}>Your own empty workspace. The other data stays as it is, hidden from you.</span></button>
             {state.at === 'unknown' && (
-              <button disabled={busy} className={plain} onClick={() => { addOwner(state.account); setState({ at: 'open' }); }}><strong>It’s mine: open it</strong><span className={small}>Only if you’ve used Biscuit in this browser before.</span></button>
+              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s mine: open it</strong><span className={small}>Only if you’ve used Biscuit in this browser before.</span></button>
             )}
             {state.at === 'ask' && !clouds.length && (
-              <button disabled={busy} className={plain} onClick={() => { addOwner(state.account); setState({ at: 'open' }); }}><strong>It’s my data too: open it</strong><span className={small}>It was made without an account, so Biscuit can’t check. Only say so if it’s yours.</span></button>
+              <button disabled={busy} className={plain} onClick={() => claim(state.account)}><strong>It’s my data too: open it</strong><span className={small}>{loadLock().pinHash ? 'You’ll need its passcode.' : 'It was made without an account, so Biscuit can’t check. Only say so if it’s yours.'}{state.account.provider === 'server' && ' From then on it opens with your server sign-in, not by typing a name.'}</span></button>
             )}
-            {state.at === 'ask' && clouds.map((o) => (
-              <button key={`${o.provider}${o.label}`} disabled={busy} className={plain} onClick={run(async () => { const a = state.account; await signOutCompletely(); requestLink(a); if (o.provider === 'google') connectGoogle(); else connectMicrosoft(); })}>
-                <strong>It’s my data too</strong><span className={small}>Sign in to {maskLabel(o)} ({o.provider === 'google' ? 'Google' : 'Microsoft'}) to prove it. After that, either account opens it.</span>
+            {clouds.length > 0 && state.account.provider === 'local' && <p className="text-xs text-slate-400">Is it yours? Go back and sign in with {clouds.map(maskLabel).join(' or ')}. A typed name can’t open it.</p>}
+            {state.at === 'ask' && state.account.provider !== 'local' && clouds.map((o) => (
+              <button key={`${o.provider}${o.label}`} disabled={busy} className={plain} onClick={run(async () => { const a = state.account; await signOutCompletely(); requestLink(a); if (o.provider === 'google') connectGoogle(); else if (o.provider === 'microsoft') connectMicrosoft(); else { const at = serverFromAccountId(o.id || ''); setServer(at && { url: at.url }); setBusy(false); setState({ at: 'signed-out' }); } })}>
+                <strong>It’s my data too</strong><span className={small}>Sign in to {maskLabel(o)} {o.provider === 'google' ? '(Google) ' : o.provider === 'microsoft' ? '(Microsoft) ' : ''}to prove it. After that, either account opens it.</span>
               </button>
             ))}
             <button disabled={busy} className="text-xs text-slate-400 underline hover:text-slate-200 disabled:opacity-50" onClick={goBack}>Go back and sign out</button>
