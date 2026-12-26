@@ -31,6 +31,7 @@ async function device(user: string) {
     invoicing: await import('../packages/storage/src/invoicing'),
     ledger: await import('../packages/storage/src/ledger'),
     vat: await import('../packages/storage/src/vat'),
+    credit: await import('../packages/storage/src/creditNotes'),
     opening: await import('../packages/storage/src/accountingImportStore'),
     docs: (await import('../packages/storage/src/localDocs')).localDocs,
   };
@@ -188,7 +189,8 @@ describe('two people recording the same thing while apart', () => {
     await ann.db.contacts.put({ id: 1, accountNumber: 'A1', name: 'Juniper', company: 'Juniper', email: 'j@j.test' } as any);
     await ann.draft('i1'); await ann.db.invoices.update('i1', { contactId: 1 });
     await ann.issue('i1'); await ann.pay('i1', 120);
-    const { raiseCreditNote, creditPart } = await import('../packages/storage/src/creditNotes');
+    const { raiseCreditNote, creditPart } = ann.credit; // her own copy, which has the payment
+    ann.enter();
     await raiseCreditNote({ contact: (await ann.db.contacts.get(1))!, parts: [creditPart(50, 'standard')], reason: 'Returned', by: 'ann' });
     await settle(ann, bob);
     for (const d of [ann, bob]) { d.enter(); const r = (await d.db.table('financialTransactions').toArray()).find((t: any) => t.status === 'Pending'); await d.bank.settleSupplierBill(r.id, '2026-12-08', 'invoice'); }

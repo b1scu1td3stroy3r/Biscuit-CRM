@@ -17,6 +17,7 @@ import {
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
 import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
+import { downloadPdf } from '../packages/storage/src/sendDocument';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
@@ -26,15 +27,6 @@ import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, rel
 const today = () => new Date().toISOString().slice(0, 10);
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-purple-400';
-
-function download(bytes: Uint8Array, name: string) {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
 
 const STATUS_STYLE: Record<string, string> = {
   draft: 'bg-slate-700/40 text-slate-300 border-slate-600',
@@ -166,7 +158,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
 
   const handlePdf = async (inv: Invoice) => {
     if (!settings) return;
-    download(await invoicePdf(inv, settings.company), invoiceFileName(inv, settings.company));
+    downloadPdf(await invoicePdf(inv, settings.company), invoiceFileName(inv, settings.company));
   };
 
   const handleSend = async (inv: Invoice) => {
@@ -186,7 +178,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       const pdf = await invoicePdf(ready, settings.company);
       const email = invoiceEmail(ready, settings.company);
       if (!mail.canSend) {
-        download(pdf, invoiceFileName(ready, settings.company));
+        downloadPdf(pdf, invoiceFileName(ready, settings.company));
         window.location.href = mailtoLink({ to: [ready.customerEmail], ...email });
         const opened = await markSent(ready.id, ready.customerEmail);
         if (opened) await mirror(opened);

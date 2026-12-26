@@ -466,6 +466,8 @@ export interface Contact {
   syncHash?: string;
   isDeleted?: boolean;
   deletedAt?: string;
+  /** When it was added here. Missing on customers from before December 2026 and imported ones. */
+  createdAt?: string;
   updatedAt?: string;
   internalNotes?: string;
   mailchimpStatus?: 'Synced' | 'Pending' | 'Excluded';

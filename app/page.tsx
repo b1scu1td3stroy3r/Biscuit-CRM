@@ -103,6 +103,8 @@ import TelephonyDesk from '../components/TelephonyDesk';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
 import TeamSyncConflictBanner from '../components/TeamSyncConflictBanner';
+import DisconnectedBanner from '../components/DisconnectedBanner';
+import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
@@ -298,6 +300,7 @@ function Dashboard() {
       stage: 'Lead',
       dealValue: leadData.dealValue || 3500,
       synced: false,
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     } as any);
   };
@@ -464,6 +467,8 @@ function Dashboard() {
     progress: 25,
   });
 
+  const [customerIssue, setCustomerIssue] = useState<{ problems: string[]; matches: { customer: Contact; why: string }[] } | null>(null);
+  const addAnyway = useRef(false);
   const [newContact, setNewContact] = useState({
     accountNumber: '',
     name: '',
@@ -904,6 +909,7 @@ function Dashboard() {
 
   const handleOpenAddModal = (presetStage?: StageType, then?: (id: number) => void) => {
     afterAddRef.current = then || null;
+    setCustomerIssue(null);
     let defaultStage: StageType = 'Prospect';
     if (presetStage) {
       defaultStage = presetStage;
@@ -1090,14 +1096,20 @@ function Dashboard() {
 
   const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newContact.name && !newContact.company) return;
+    const tidy = tidyCustomer(newContact as any);
+    const problems = customerProblems(tidy);
+    const matches = problems.length || addAnyway.current ? [] : sameCustomers(tidy, await db.contacts.toArray());
+    addAnyway.current = false;
+    if (problems.length || matches.length) return setCustomerIssue({ problems, matches });
+    setCustomerIssue(null);
 
     const assignedAcc = newContact.accountNumber || randomRef('ACC');
 
     const camp = campaignCodes.find(c => c.code === newContact.leadSource);
     const now = new Date().toISOString();
     const newId = await db.contacts.add({
-        ...(newContact as any),
+        ...tidy,
+      createdAt: now,
       leadSource: newContact.leadSource || undefined,
       leadCampaignId: camp?.id,
       marketingConsent: newContact.marketingConsent,
@@ -1766,6 +1778,7 @@ function Dashboard() {
       )}
 
       {/* Team sync conflicts need a person's decision: say so on every screen */}
+      <DisconnectedBanner />
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
@@ -2256,7 +2269,7 @@ function Dashboard() {
               )}
             </div>
 
-            <form onSubmit={handleCreateContact} className="space-y-3.5">
+            <form onSubmit={handleCreateContact} onChange={() => setCustomerIssue(null)} className="space-y-3.5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block text-xs font-semibold text-slate-300">Contact name
                   <input
@@ -2367,6 +2380,26 @@ function Dashboard() {
                   </label>
                 </div>
               </details>
+
+              {customerIssue && (
+                <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-2">
+                  {customerIssue.problems.map((t) => <p key={t}>{t}</p>)}
+                  {customerIssue.matches.length > 0 && (
+                    <>
+                      <p className="font-semibold">You may already have this customer:</p>
+                      <ul className="space-y-1.5">
+                        {customerIssue.matches.slice(0, 5).map(({ customer: c, why }) => (
+                          <li key={c.id} className="flex items-center justify-between gap-3">
+                            <span>{c.company ? `${c.company} (${c.name})` : c.name}: {why}</span>
+                            <button type="button" onClick={() => { setIsModalOpen(false); if (afterAddRef.current) { afterAddRef.current(c.id!); afterAddRef.current = null; } else setSelectedDealForDrawer(c); }} className="shrink-0 underline font-semibold text-amber-100">Use this one</button>
+                          </li>
+                        ))}
+                      </ul>
+                      <button type="submit" onClick={() => { addAnyway.current = true; }} className="rounded-lg border border-amber-500/50 px-3 py-1.5 font-semibold text-amber-100">Add as a new customer anyway</button>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
                 <button

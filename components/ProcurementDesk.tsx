@@ -27,7 +27,10 @@ import {
   Send
 } from 'lucide-react';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { missingForPurchaseOrder, purchaseOrderEmail } from '../packages/storage/src/purchaseOrderEmail';
+import { missingForPurchaseOrder, PurchaseOrderDocument, purchaseOrderEmail, purchaseOrderVat } from '../packages/storage/src/purchaseOrderEmail';
+import { purchaseOrderFileName, purchaseOrderPdf } from '../packages/storage/src/documentPdf';
+import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
+import { mailStatus } from '../packages/storage/src/mailer';
 import { useRecords } from '../packages/storage/src/useRecords';
 import { canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
 import { approvalNeeded } from '../packages/storage/src/businessStructure';
@@ -127,7 +130,10 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     vendorEmail: string;
     quoteRef?: string;
     leadTimeDays?: number;
+    doc: PurchaseOrderDocument;
   } | null>(null);
+  const [canSend, setCanSend] = useState(false);
+  const [sendMsg, setSendMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
   const [emailMissing, setEmailMissing] = useState<string[]>([]);
@@ -212,6 +218,48 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + q.totalAmount, 0);
   const activeVendorsCount = new Set(filteredPOs.map(p => p.vendorName)).size;
 
+  const vendorOf = (name: string) => vendors.find(v => v.name.trim().toLowerCase() === String(name || '').trim().toLowerCase());
+  /** VAT to expect from a supplier: none unless their VAT number is saved. */
+  const vatOn = (vendorName: string, net: number) => purchaseOrderVat({ net, vendorVatNumber: vendorOf(vendorName)?.vatNumber }).vat ?? 0;
+
+  /** What the supplier is sent, from the order and the quote it came from if there was one. */
+  const documentFor = (po: PurchaseOrder, quote?: VendorQuote): PurchaseOrderDocument => {
+    const v = vendorOf(po.vendorName);
+    const plain = `${po.quantity}x ${po.item}`;
+    return {
+      poNumber: po.poNumber, quoteRef: quote?.quoteRef || /^Fulfilled from Quote (.+?): /.exec(po.description || '')?.[1], vendorName: po.vendorName, vendorContact: v?.contact, vendorVatNumber: v?.vatNumber, paymentTerms: po.isPaidUpfront ? 'Paid by card' : v?.paymentTerms,
+      item: po.item, quantity: po.quantity, unitPrice: po.unitPrice, lines: (po as any).lines, net: Number(po.amount) || 0, leadTimeDays: quote?.leadTimeDays,
+      notes: po.description && po.description !== plain && !po.description.startsWith('Fulfilled from Quote') ? po.description : undefined,
+      date: new Date(`${po.createdAt.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB'), sentBy: currentEmployee?.name,
+    };
+  };
+  const openSend = async (po: PurchaseOrder, quote?: VendorQuote) => {
+    const { company } = await loadInvoiceSettings();
+    const doc = documentFor(po, quote);
+    const vendorEmail = vendorOf(po.vendorName)?.email || '';
+    const mail = purchaseOrderEmail(doc, company);
+    setEmailMissing(missingForPurchaseOrder(company, vendorEmail));
+    setEmailSubject(mail.subject);
+    setEmailBody(mail.text);
+    setSendMsg(null);
+    mailStatus().then(m => setCanSend(m.canSend)).catch(() => {});
+    setEmailModalPO({ po, vendorEmail, quoteRef: doc.quoteRef, leadTimeDays: quote?.leadTimeDays, doc });
+  };
+  const savePdf = async (doc: PurchaseOrderDocument) => {
+    const { company } = await loadInvoiceSettings();
+    downloadPdf(await purchaseOrderPdf(doc, company), purchaseOrderFileName(doc, company));
+  };
+  const emailOrder = async () => {
+    if (!emailModalPO) return;
+    setSendMsg({ ok: true, text: 'Sending…' });
+    try {
+      const { company } = await loadInvoiceSettings();
+      const r = await sendDocument({ to: emailModalPO.vendorEmail, subject: emailSubject, text: emailBody, pdf: await purchaseOrderPdf(emailModalPO.doc, company), filename: purchaseOrderFileName(emailModalPO.doc, company) });
+      if (r.sent) return await handleTransmitAndArchivePO(r.message);
+      setSendMsg({ ok: true, text: emailModalPO.po.status === 'Approved' ? `${r.message} Then press “Mark as sent”.` : r.message });
+    } catch (e) { setSendMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); }
+  };
+
   // Handlers
   /**
    * Purchase orders over the business's limit wait as drafts until someone
@@ -273,7 +321,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // If paid upfront via card, log immediate settled outgoing
     if (isCard) {
       try {
-        const vat = calculatedAmount * 0.2;
+        const vat = vatOn(newPO.vendorName, calculatedAmount);
         addRecord('financialTransactions', {
           id: randomRef('TX', 10),
           type: 'outgoing',
@@ -346,32 +394,23 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     // An order waiting for approval can't go to the supplier yet.
     if (!gate.ok) return;
 
-    const vendorObj = vendors.find(v => v.name.toLowerCase() === quote.vendorName.toLowerCase());
-    const recipientEmail = vendorObj?.email || '';
-    const { company } = await loadInvoiceSettings();
-    const mail = purchaseOrderEmail({
-      poNumber: poNum, quoteRef: quote.quoteRef, vendorName: quote.vendorName, vendorContact: vendorObj?.contact, paymentTerms: vendorObj?.paymentTerms,
-      item: quote.item, quantity: quote.quantity, unitPrice: quote.unitPrice, net: Number(quote.totalAmount) || 0, leadTimeDays: quote.leadTimeDays,
-      date: new Date().toLocaleDateString('en-GB'), sentBy: currentEmployee?.name,
-    }, company);
-    setEmailMissing(missingForPurchaseOrder(company, recipientEmail));
-    setEmailSubject(mail.subject);
-    setEmailBody(mail.text);
-    setEmailModalPO({
-      po: newPOEntry,
-      vendorEmail: recipientEmail,
-      quoteRef: quote.quoteRef,
-      leadTimeDays: quote.leadTimeDays
-    });
+    await openSend(newPOEntry, quote);
   };
 
-  const handleTransmitAndArchivePO = async () => {
+  const handleTransmitAndArchivePO = async (how = '') => {
     if (!emailModalPO) return;
     const { po } = emailModalPO;
     if (pos.find(p => p.id === po.id)?.status === 'Draft') return alert(`${po.poNumber} is still waiting for approval.`);
 
-    // 1. Update PO status to Sent
-    setPos(pos.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
+    // Sending a copy again must not take an order that has arrived back to “Sent”.
+    if (po.status !== 'Approved') {
+      setEmailModalPO(null);
+      if (how) alert(`✅ ${how}`);
+      return;
+    }
+
+    // 1. Update PO status to Sent (from the latest list: sending an email takes a moment)
+    setPos(list => list.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
 
     // The bill to pay is added when the supplier's invoice is checked, or typed in.
 
@@ -379,7 +418,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     try {
       await db.newsFeed.add({
         title: `ACTION REQUIRED: Supplier Payable ${po.poNumber}`,
-        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (£${po.amount.toFixed(2)} Net + £${(po.amount * 0.2).toFixed(2)} VAT). Awaiting supplier invoice & settlement clearance.`,
+        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (£${po.amount.toFixed(2)} Net + £${vatOn(po.vendorName, po.amount).toFixed(2)} VAT). Awaiting supplier invoice & settlement clearance.`,
         category: 'Finance To-Do',
         department: 'Finance',
         actor: currentEmployee?.name || 'Authorized Procurement Officer',
@@ -392,7 +431,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
     setEmailModalPO(null);
     setActiveTab('audit');
-    alert(`✅ Purchase Order ${po.poNumber} marked as sent, and queued for the Finance team.`);
+    alert(`✅ ${how ? `${how}\n\n` : ''}Purchase order ${po.poNumber} is marked as sent, and queued for the Finance team.`);
   };
 
   const handleRegisterVendor = (e: React.FormEvent) => {
@@ -425,12 +464,12 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       ['Quotes Pipeline Value (£)', `£${totalQuotesValue.toFixed(2)}`],
       ['', ''],
       ['PURCHASE ORDER AUDIT LOG', ''],
-      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', 'Unit Price (£)', 'Net Amount (£)', '20% VAT (£)', 'Gross Amount (£)', 'Status', 'Authorized By']
+      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', 'Unit Price (£)', 'Net Amount (£)', 'VAT to expect (£)', 'Gross Amount (£)', 'Status', 'Authorized By']
     ];
 
     filteredPOs.forEach(p => {
       const net = p.amount;
-      const vat = net * 0.20;
+      const vat = vatOn(p.vendorName, net);
       const gross = net + vat;
       reportData.push([
         p.createdAt,
@@ -730,16 +769,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                         Approve
                       </button>
                     )}
-                    {po.status === 'Approved' && (
-                      <button
-                        onClick={() => {
-                          setPos(pos.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
-                          alert(`Marked ${po.poNumber} as Sent to ${po.vendorName}`);
-                        }}
-                        className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition"
-                      >
-                        Mark as sent
-                      </button>
+                    {po.status !== 'Draft' && po.status !== 'Cancelled' && (
+                      <>
+                        <button onClick={() => openSend(po)} className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition mr-1">{po.status === 'Approved' ? 'Send to supplier' : 'Send again'}</button>
+                        <button onClick={() => savePdf(documentFor(po))} aria-label={`Download ${po.poNumber} as a PDF`} className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition mr-1">PDF</button>
+                      </>
                     )}
                     {(po.status === 'Sent' || po.status === 'Approved' || (po.status as string) === 'Part received') && (
                       <button
@@ -1283,10 +1317,10 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Mail className="w-5 h-5 text-indigo-400"/> Dispatch Purchase Order to Supplier
+                  <Mail className="w-5 h-5 text-indigo-400"/> Send the purchase order
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Open <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> in your email app to send it, then mark it as sent.
+                  {canSend ? <>Send <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> from your own mailbox with the PDF attached. It’s marked as sent for you.</> : <>Open <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> in your email app, attach the PDF and send it, then mark it as sent.</>}
                 </p>
               </div>
               <button onClick={() => setEmailModalPO(null)} className="text-slate-400 hover:text-white p-1">
@@ -1315,7 +1349,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   <input
                     type="text"
                     disabled
-                    value={`£${emailModalPO.po.amount.toFixed(2)} Net (£${(emailModalPO.po.amount * 1.2).toFixed(2)} Gross)`}
+                    value={`£${emailModalPO.po.amount.toFixed(2)} before VAT, £${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold cursor-not-allowed"
                   />
                 </div>
@@ -1343,21 +1377,24 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
                 <span className="text-slate-400 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400"/> Biscuit doesn&apos;t send this for you. Marking it as sent adds it to the spend audit trail.
+                  <ShieldCheck className="w-4 h-4 text-emerald-400"/> Marking it as sent adds it to the spend audit trail.
                 </span>
                 <span className="font-mono text-purple-300 font-bold">
-                  Ref: {emailModalPO.quoteRef || 'Direct Tender'}
+                  {emailModalPO.quoteRef ? `Quote ${emailModalPO.quoteRef}` : 'No quote'}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <a
-                href={`mailto:${encodeURIComponent(String(emailModalPO.vendorEmail || "").trim())}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition"
-              >
-                <Send className="w-3.5 h-3.5 text-sky-400"/> Open in email app
-              </a>
+            {sendMsg && <p role={sendMsg.ok ? 'status' : 'alert'} className={`text-xs ${sendMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{sendMsg.text}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={emailOrder} disabled={sendMsg?.text === 'Sending…'} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition disabled:opacity-50">
+                  <Send className="w-3.5 h-3.5 text-sky-400"/> {canSend ? 'Send with PDF' : 'Open in email app'}
+                </button>
+                <button type="button" onClick={() => savePdf(emailModalPO.doc)} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition">
+                  <Download className="w-3.5 h-3.5 text-sky-400"/> Download PDF
+                </button>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
@@ -1367,13 +1404,15 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 >
                   Close
                 </button>
+                {emailModalPO.po.status === 'Approved' && (
                 <button
                   type="button"
-                  onClick={handleTransmitAndArchivePO}
+                  onClick={() => handleTransmitAndArchivePO()}
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
                 >
                   <CheckCircle2 className="w-4 h-4"/> Mark as sent
                 </button>
+                )}
               </div>
             </div>
           </div>

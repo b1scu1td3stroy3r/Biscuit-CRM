@@ -99,4 +99,18 @@ describe('browser Google session', () => {
     expect(store.has('biscuit_crm_google_token')).toBe(false);
     expect([...store.values()].join()).not.toContain('fresh');
   });
+
+  it('says when Google has ended the sign-in, and stops saying it once back', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    let status = 502;
+    vi.stubGlobal('fetch', vi.fn(async () => { if (!status) throw new Error('offline'); return new Response(JSON.stringify({ access_token: 'fresh', expires_in: 3600 }), { status }); }));
+    vi.resetModules();
+    const g = await import('../packages/storage/src/googleSession');
+    const after = async (s: number) => { status = s; await g.ensureGoogleSession(); return g.googleIsLost(); };
+    expect(await after(502)).toBe(false); // Google is having trouble
+    expect(await after(0)).toBe(false); // no internet
+    expect(await after(401)).toBe(true);
+    expect(await after(502)).toBe(true);
+    expect(await after(200)).toBe(false);
+  });
 });

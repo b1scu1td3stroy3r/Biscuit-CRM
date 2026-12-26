@@ -5,13 +5,15 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { FileText, Printer, Undo2, X } from 'lucide-react';
+import { Download, FileText, Mail, Printer, Undo2, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { belongsTo, creditVatCode, formatMoney, formatUnitPrice, Invoice, ukDate } from '../packages/storage/src/invoicing';
-import { creditEffect, CreditNote, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
+import { creditEffect, CreditNote, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { creditNoteFileName, creditNotePdf } from '../packages/storage/src/documentPdf';
+import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
 import { printHtml } from '../lib/printWindow';
 
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400';
@@ -38,6 +40,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
   const parts = returned.length ? creditForReturns(returned) : Number(amount) > 0 && code ? [creditPart(Number(amount), code)] : [];
   const gross = Math.round(parts.reduce((a, x) => a + x.net + x.vat, 0) * 100) / 100;
   const effect = creditEffect(contact as any, invoices, refunds, gross);
+  const problem = creditProblem(effect);
   const suggested = mine.find((i) => returned.some((r) => r.invoiceId === i.id))?.number || mine[0]?.number || '';
 
   const submit = async (e: React.FormEvent) => {
@@ -110,14 +113,14 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
           <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-1" role="status">
             <p>Credit with VAT: <b className="text-white font-mono">{gbp(gross)}</b></p>
             {effect.applied > 0 && <p>{gbp(effect.applied)} comes off what they owe.</p>}
-            {effect.refund > 0 && <p className="text-amber-300">{gbp(effect.refund)} has to be paid back to them. It will wait under Refunds to pay.</p>}
-            {effect.tooMuch > 0 && <p className="text-rose-300">That’s {gbp(effect.tooMuch)} more than Biscuit has recorded them paying. Check the amount.</p>}
+            {effect.refund > 0 && !problem && <p className="text-amber-300">{gbp(effect.refund)} has to be paid back to them. It will wait under Refunds to pay.</p>}
+            {problem && <p className="text-rose-300">{problem}</p>}
           </div>
         )}
         {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
-          <button disabled={busy} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs disabled:opacity-40">Issue credit note</button>
+          <button disabled={busy || !!problem} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs disabled:opacity-40">Issue credit note</button>
         </div>
       </form>
     </div>
@@ -127,6 +130,8 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditNote[]; contacts: Contact[]; vatBasis: VatBasis }) {
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [msg, setMsg] = useState('');
+  const [sending, setSending] = useState('');
+  const [noteMsg, setNoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
     const s = liveQuery(() => db.table('financialTransactions').where('status').equals('Pending').toArray()).subscribe({ next: (r) => setRefunds(r.filter((x: any) => x.category === REFUND_CATEGORY)), error: () => {} });
     return () => s.unsubscribe();
@@ -146,6 +151,24 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
     printHtml(creditNoteHtml(n, company, contacts.find((c) => c.id === n.contactId)?.billingAddress));
   };
 
+  const makePdf = async (n: CreditNote) => {
+    const { company } = await loadInvoiceSettings();
+    const contact = contacts.find((c) => c.id === n.contactId);
+    return { company, contact, pdf: await creditNotePdf(n, company, contact?.billingAddress), filename: creditNoteFileName(n, company) };
+  };
+  const save = async (n: CreditNote) => { const d = await makePdf(n); downloadPdf(d.pdf, d.filename); };
+  const email = async (n: CreditNote) => {
+    setSending(n.id);
+    setNoteMsg(null);
+    try {
+      const d = await makePdf(n);
+      const r = await sendDocument({ to: d.contact?.email, ...creditNoteEmail(n, d.company), pdf: d.pdf, filename: d.filename });
+      if (r.sent) await db.table('creditNotes').update(n.id, { emailedAt: new Date().toISOString() });
+      setNoteMsg({ ok: true, text: r.message });
+    } catch (e) { setNoteMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); }
+    setSending('');
+  };
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
@@ -163,10 +186,17 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
       </section>
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
         <h4 className="text-sm font-bold text-white flex items-center gap-2"><FileText className="w-4 h-4 text-amber-400" /> Credit notes ({notes.length})</h4>
+        {noteMsg && <p role={noteMsg.ok ? 'status' : 'alert'} className={`text-[11px] ${noteMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{noteMsg.text}</p>}
         <ul className="space-y-1.5 max-h-64 overflow-y-auto">{notes.map((n) => (
           <li key={n.id} className="flex items-center justify-between gap-3 text-xs text-slate-300">
-            <span><b className="text-white">{n.customerName}</b> · {n.grossAmount != null ? gbp(n.grossAmount) : `${gbp(n.amount)} before VAT`}<span className="block text-[11px] text-slate-500"><span className="font-mono">{n.creditNoteNumber}</span> · {ukDate(n.issuedAt.slice(0, 10))} · {n.reason}</span></span>
-            {n.parts && <button onClick={() => print(n)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Printer className="w-3.5 h-3.5" /> Print</button>}
+            <span><b className="text-white">{n.customerName}</b> · {n.grossAmount != null ? gbp(n.grossAmount) : `${gbp(n.amount)} before VAT`}<span className="block text-[11px] text-slate-500"><span className="font-mono">{n.creditNoteNumber}</span> · {ukDate(n.issuedAt.slice(0, 10))} · {n.reason}{n.emailedAt ? ` · emailed ${ukDate(n.emailedAt.slice(0, 10))}` : ''}</span></span>
+            {n.parts && (
+              <span className="flex flex-wrap justify-end gap-1.5">
+                <button onClick={() => email(n)} disabled={!!sending} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Mail className="w-3.5 h-3.5" /> {sending === n.id ? 'Sending…' : 'Email'}</button>
+                <button onClick={() => save(n)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /> PDF</button>
+                <button onClick={() => print(n)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Printer className="w-3.5 h-3.5" /> Print</button>
+              </span>
+            )}
           </li>
         ))}</ul>
       </section>

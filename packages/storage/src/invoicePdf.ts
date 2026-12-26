@@ -10,7 +10,7 @@ import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, l
 import { rateFor } from './vat';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
-function safe(s: string): string {
+export function safe(s: string): string {
   return String(s ?? '')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
@@ -18,12 +18,12 @@ function safe(s: string): string {
     .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF€£¥]/g, '?');
 }
 
-function moneyText(n: number, currency: string, format = formatMoney): string {
+export function moneyText(n: number, currency: string, format = formatMoney): string {
   const s = format(n, currency);
   return /^[\x20-\x7E\xA0-\xFF€£¥]+$/.test(s) ? s : `${currency} ${n.toFixed(2)}`;
 }
 
-function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
+export function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const out: string[] = [];
   for (const para of safe(text).split(/\r?\n/)) {
     let line = '';

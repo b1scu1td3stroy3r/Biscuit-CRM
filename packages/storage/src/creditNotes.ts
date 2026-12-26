@@ -40,6 +40,8 @@ export interface CreditNote {
   /** How much has to be paid back, because it's more than they owed. */
   refundDue?: number;
   returned?: ReturnedItem[];
+  /** When Biscuit last emailed it to the customer. */
+  emailedAt?: string;
 }
 
 export interface Refund {
@@ -83,13 +85,23 @@ export const isRefundTo = (r: Pick<Refund, 'contactSyncId' | 'counterparty'>, c:
 
 /** What a credit would do: how much comes off their invoices, how much is owed back, and whether that's more than they've paid. */
 export function creditEffect(contact: { id?: number; syncId?: string; company?: string; name?: string }, invoices: Invoice[], refunds: Pick<Refund, 'contactSyncId' | 'counterparty' | 'grossAmount'>[], gross: number) {
-  const mine = invoices.filter((i) => belongsTo(i, contact) && i.currency === 'GBP' && i.status !== 'void');
-  const owed = mine.filter(isOpen).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
-  const received = mine.flatMap((i) => i.payments || []).filter((x) => x.method !== CREDIT_METHOD).reduce((a, x) => a + p(x.amount), 0);
+  const mine = invoices.filter((i) => belongsTo(i, contact) && i.status !== 'void');
+  const owed = mine.filter((i) => i.currency === 'GBP' && isOpen(i)).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
+  const received = mine.flatMap((i) => i.payments || []).filter((x) => x.method !== CREDIT_METHOD).reduce((a, x) => a + p(x.amountGBP ?? x.amount), 0);
   const refunded = refunds.filter((r) => isRefundTo(r, contact)).reduce((a, r) => a + p(r.grossAmount), 0);
   const applied = Math.min(p(gross), owed);
   const refund = p(gross) - applied;
-  return { applied: applied / 100, refund: refund / 100, tooMuch: Math.max(0, refund - Math.max(0, received - refunded)) / 100 };
+  return { applied: applied / 100, refund: refund / 100, tooMuch: Math.max(0, refund - (received - refunded)) / 100 };
+}
+
+/** VAT rounded on several part refunds can come to a few pence more than VAT on the whole invoice. */
+const ROUNDING = 0.05;
+
+/** Why a credit can't be given, or null. Nobody gets back more than they've paid. */
+export function creditProblem(e: { refund: number; tooMuch: number }): string | null {
+  if (e.refund <= 0 || e.tooMuch <= ROUNDING) return null;
+  const left = Math.max(0, p(e.refund) - p(e.tooMuch)) / 100;
+  return `${left > 0 ? `Only ${formatMoney(left, 'GBP')} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, 'GBP')} too much. If they paid more than Biscuit shows, record that payment on the invoice first.`;
 }
 
 /** Lines from a customer's dispatched orders that could still come back, with what they were charged. */
@@ -122,6 +134,9 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
   const creditNoteNumber = randomRef('CRN');
   const orders = db.table('dispatchOrders'), notes = db.table('creditNotes'), money = db.table('financialTransactions');
   return db.transaction('rw', [notes, money, orders, db.invoices, db.journalEntries, db.inventory, db.stockMovements], async () => {
+    const refunds = (await money.toArray()).filter((t: any) => t.category === REFUND_CATEGORY);
+    const problem = creditProblem(creditEffect(contact, await db.invoices.toArray(), refunds, sum(parts) / 100));
+    if (problem) throw new Error(problem);
     // Cash basis: only money that moves counts, so a refund is posted when it's paid.
     if (basis === 'invoice') await db.journalEntries.bulkAdd(parts.flatMap((x) => postingsForCreditNote({ date, reference: creditNoteNumber, memo: `Credit note: ${d.reason}`, ...x })));
     const { changed, left } = await creditInvoices(contact, sum(parts) / 100, creditNoteNumber, date);
@@ -178,4 +193,21 @@ export function creditNoteHtml(n: CreditNote, company: CompanyDetails, address?:
     <p>Date: ${esc(ukDate(n.issuedAt.slice(0, 10)))}${n.invoiceNumber ? `<br>For invoice: ${esc(n.invoiceNumber)}` : ''}<br>Reason: ${esc(about)}</p>
     <table><thead><tr><th>VAT rate</th><th class="n">Credit before VAT</th><th class="n">VAT</th></tr></thead><tbody>${parts.map((x) => `<tr><td>${x.code === 'exempt' ? 'Exempt' : `${rateFor(x.code)}%`}</td><td class="n">${gbp(x.net)}</td><td class="n">${gbp(x.vat)}</td></tr>`).join('')}</tbody></table>
     <p class="n">Before VAT ${gbp(n.amount)}<br>VAT ${gbp(vat)}<br><strong>Total credit ${gbp(n.grossAmount ?? n.amount + vat)}</strong>${n.refundDue ? `<br>To be refunded ${gbp(n.refundDue)}` : ''}</p></body></html>`;
+}
+
+/** The email a credit note goes out with. */
+export function creditNoteEmail(n: CreditNote, company: Pick<CompanyDetails, 'name'>): { subject: string; text: string } {
+  const total = formatMoney(n.grossAmount ?? n.amount, 'GBP');
+  const off = (p(n.grossAmount ?? n.amount) - p(n.refundDue ?? 0)) / 100;
+  const us = company.name.trim();
+  return {
+    subject: `Credit note ${n.creditNoteNumber}${us ? ` from ${us}` : ''}`,
+    text: [
+      `Hello ${n.customerName},`, '',
+      `Credit note ${n.creditNoteNumber} is attached. It’s for ${total} including any VAT${n.invoiceNumber ? `, against invoice ${n.invoiceNumber}` : ''}.`,
+      ...(off > 0 ? [`${formatMoney(off, 'GBP')} has come off what you owe.`] : []),
+      ...(n.refundDue ? [`${formatMoney(n.refundDue, 'GBP')} is to be refunded to you.`] : []),
+      '', 'Kind regards,', ...(us ? [us] : []),
+    ].join('\n'),
+  };
 }

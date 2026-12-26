@@ -28,7 +28,18 @@
 - A simple view for people who work alone: Customers, Quotes, Invoices, Money and Tasks, with everything else under More. Bigger text, a bar along the bottom on phones, and no sales ladder, ticker or call targets. It's where someone running a business alone starts; an owner with staff starts on the full view. Switch either way with **More → Show everything** or **Simple view** in the MD console: the records are the same.
 - New quotes open with a line ready to fill in, and quotes, invoices, suppliers, the Employee Hub and the helpdesk fit a phone screen.
 
+- Purchase orders as a PDF, emailed to the supplier with it attached: from your own mailbox if you've allowed sending, or through your mail app. This works for orders typed in as well as ones from a quote.
+- Credit notes as a PDF, and an Email button to send one to the customer.
+- New customers keep the date they were added.
+
 **Fixed**
+- A customer could be credited more than they had paid: Biscuit warned but let it through. It now refuses, and says how much is left. If they paid more than Biscuit shows, record that payment first.
+- Leave of more than a day ended a day early in Google Calendar. New entries are right; ones already there aren't changed, so cancel and book again if it matters.
+- Leave entries in Google and Outlook calendars showed the type of leave and the note, which colleagues can often read. They now only say the person is away.
+- Adding a customer: the same one could be saved twice without a word, and blank names, half an email address and words for a phone number were accepted. Biscuit now says what's wrong, and shows who you may already have.
+- When Google ended the sign-in, only Team sync said so. A banner now says what's paused, with a button to reconnect.
+- Team sync said the accounts weren't shared when it hadn't been able to check.
+- Purchase orders always added 20% VAT. They now do so only when the supplier's VAT number is saved.
 - With team sync on, a colleague whose own Biscuit had no VAT number would send invoices with no VAT and no warning, even if the business was registered. The VAT number now goes to everyone in the space, and Biscuit warns you if a registered business leaves VAT off a line.
 - Invoices from a business that isn't VAT registered were recorded under Other Income, so its accounts showed no sales. Everything invoiced is now recorded as sales, and still kept out of the VAT return. Entries already made aren't moved.
 - Team sync said "Syncing…" for minutes when its network drive had gone. It now says within 15 seconds that the drive isn't answering, and that your changes are safe.

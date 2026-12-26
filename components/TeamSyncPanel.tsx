@@ -334,7 +334,7 @@ export default function TeamSyncPanel() {
           ) : (
             <p>VAT number: {status.vat.number ? `${status.vat.number}, the same for the whole team.` : 'none, so nobody in the team adds VAT.'} Finance or the MD can change it in Finance → Invoices → Invoice settings.</p>
           ))}
-          {settings.enabled && status.lastRunAt && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
+          {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.provider === 'folder' && access === false && (
             <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">

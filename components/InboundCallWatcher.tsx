@@ -122,6 +122,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
         phone: pop.phone,
         stage: 'Lead',
         synced: false,
+        createdAt: now,
         updatedAt: now,
       } as Contact;
       const id = await db.contacts.add(fresh);

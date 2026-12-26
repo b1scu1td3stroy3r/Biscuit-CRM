@@ -73,7 +73,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
       if (!cal) return;
       for (const r of toAdd) {
         try {
-          const payload = { employeeName: me.name, leaveType: r.leaveType || 'Leave', startDate: r.startDate, endDate: r.endDate, notes: r.notes };
+          const payload = { employeeName: me.name, startDate: r.startDate, endDate: r.endDate };
           const id = cal.provider === 'google' ? await syncLeaveToGoogleCalendar(cal.token, payload) : await syncLeaveToMicrosoftCalendar(cal.token, payload);
           if (id && r.id) await db.leaveRequests.update(r.id, { calendarEventId: id });
         } catch {}

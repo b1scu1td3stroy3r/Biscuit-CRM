@@ -16,6 +16,17 @@ export interface GoogleSession {
 export const GOOGLE_CONNECTED_FLAG = 'biscuit_google_connected';
 const LEGACY_KEYS = ['biscuit_crm_google_token', 'biscuit_crm_google_token_exp', 'biscuit_crm_google_refresh_token'];
 
+/** Fired when Google stops, or starts again, accepting this browser's sign-in. */
+export const GOOGLE_LOST_EVENT = 'biscuit:google-lost';
+let lost = false;
+/** Google ended the sign-in: it was revoked or ran out, and only signing in again brings it back. */
+export const googleIsLost = () => lost;
+function setLost(v: boolean) {
+  if (lost === v) return;
+  lost = v;
+  globalThis.dispatchEvent?.(new Event(GOOGLE_LOST_EVENT));
+}
+
 let session: GoogleSession | null = null;
 let pending: Promise<GoogleSession | null> | null = null;
 
@@ -41,13 +52,17 @@ export async function ensureGoogleSession(): Promise<GoogleSession | null> {
       const res = await fetch('/api/auth/google/refresh', { method: 'POST', credentials: 'same-origin' });
       if (!res.ok) {
         session = null;
-        if (res.status === 401) globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
+        if (res.status === 401) {
+          globalThis.localStorage?.removeItem(GOOGLE_CONNECTED_FLAG);
+          setLost(true);
+        }
         return null;
       }
       const { access_token, expires_in, mail, team } = await res.json();
       if (!access_token) return null;
       session = { accessToken: access_token, expiresAt: Date.now() + Number(expires_in || 3600) * 1000, mail: !!mail, team: !!team };
       globalThis.localStorage?.setItem(GOOGLE_CONNECTED_FLAG, '1');
+      setLost(false);
       return session;
     } catch {
       return null;

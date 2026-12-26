@@ -11,11 +11,20 @@ export interface CalendarSyncPayload {
 
 export interface LeaveCalendarPayload {
   employeeName: string;
-  leaveType: string;
   startDate: string;
   endDate: string;
-  notes?: string;
 }
+
+/** Google counts an all-day entry up to, but not including, its end date. */
+export function dayAfter(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+// Colleagues can often read each other's calendars, so the entry only says the
+// person is away, never the type of leave or their note.
+const LEAVE_TEXT = 'Booked in Biscuit.';
 
 export async function syncTaskToGoogleCalendar(accessToken: string, task: CalendarSyncPayload): Promise<string> {
   const event = {
@@ -25,7 +34,7 @@ export async function syncTaskToGoogleCalendar(accessToken: string, task: Calend
       date: task.startDate,
     },
     end: {
-      date: task.endDate,
+      date: dayAfter(task.endDate),
     },
   };
 
@@ -55,13 +64,13 @@ export async function syncTaskToGoogleCalendar(accessToken: string, task: Calend
 
 export async function syncLeaveToGoogleCalendar(accessToken: string, leave: LeaveCalendarPayload): Promise<string> {
   const event = {
-    summary: `OOO: ${leave.employeeName} (${leave.leaveType})`,
-    description: `Out of Office - ${leave.leaveType}\nNotes: ${leave.notes || 'None provided'}\nManaged via Biscuit CRM Employee Hub.`,
+    summary: `Out of office: ${leave.employeeName}`,
+    description: LEAVE_TEXT,
     start: {
       date: leave.startDate,
     },
     end: {
-      date: leave.endDate,
+      date: dayAfter(leave.endDate),
     },
     transparency: 'opaque',
   };
@@ -105,10 +114,10 @@ export async function deleteCalendarEvent(accessToken: string, eventId: string):
 
 export async function syncLeaveToMicrosoftCalendar(accessToken: string, leave: LeaveCalendarPayload): Promise<string> {
   const event = {
-    subject: `OOO: ${leave.employeeName} (${leave.leaveType})`,
+    subject: `Out of office: ${leave.employeeName}`,
     body: {
       contentType: 'text',
-      content: `Out of Office - ${leave.leaveType}\nNotes: ${leave.notes || 'None provided'}\nManaged via Biscuit CRM Employee Hub.`,
+      content: LEAVE_TEXT,
     },
     start: {
       dateTime: `${leave.startDate}T09:00:00`,

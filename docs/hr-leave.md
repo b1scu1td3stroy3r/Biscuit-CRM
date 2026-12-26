@@ -8,7 +8,7 @@ Employee Hub → **Holiday & leave** and **Org chart**. Every department can ope
 2. The request goes to their **manager** (set in Org Roster). If they have no manager, it goes to a manager in their department, then to a director. Nobody approves their own leave. People with nobody above them (a sole trader, the MD) are booked straight away.
 3. The approver sees it under **Waiting for you**, with the person's remaining balance and anyone else in the team already off then. They approve or decline, with an optional note.
 4. The requester is told: by email from the approver's mailbox if email sending is allowed, or through a ready-made email otherwise. They also see the decision in Biscuit.
-5. Approved leave goes into the requester's own Google or Outlook calendar the next time they open Biscuit. Declined or cancelled leave is taken out again.
+5. Approved leave goes into the requester's own Google or Outlook calendar the next time they open Biscuit. Declined or cancelled leave is taken out again. The entry only says the person is away: colleagues can often read each other's calendars, so the type of leave and the note stay out of it.
 
 ## Through team sync
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMatch, autoMatch, importBankLines, loadPayables, settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { candidatesFor } from '../packages/storage/src/bankMatch';
-import { creditEffect, creditForReturns, creditNoteHtml, creditPart, raiseCreditNote, returnable, shareOf } from '../packages/storage/src/creditNotes';
+import { creditEffect, creditForReturns, creditNoteEmail, creditNoteHtml, creditPart, raiseCreditNote, returnable, shareOf } from '../packages/storage/src/creditNotes';
 import { db } from '../packages/storage/src/db';
 import { invoiceTotals, newDraft } from '../packages/storage/src/invoicing';
 import { currentVatBasis, issueInvoice, payInvoice } from '../packages/storage/src/invoiceStore';
@@ -32,6 +32,8 @@ const balances = async () => {
   for (const e of await db.journalEntries.toArray()) { b[e.debitAccount.slice(0, 4)] = (b[e.debitAccount.slice(0, 4)] || 0) + Math.round(e.amount * 100); b[e.creditAccount.slice(0, 4)] = (b[e.creditAccount.slice(0, 4)] || 0) - Math.round(e.amount * 100); }
   return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v / 100]));
 };
+/** Something they've already paid for, before anything is credited. */
+const paidBefore = (gross: number) => db.invoices.put({ ...newDraft({ customerName: contact.company, customerEmail: contact.email, contactId: 1, contactSyncId: 'c1', lines: [{ description: 'x', quantity: 1, unitPrice: gross, vatCode: 'zero' }] }), id: 'old', number: 'OLD-1', status: 'paid', payments: [{ id: 'p', date: '2026-12-01', amount: gross, amountGBP: gross, method: 'Bank transfer' }] } as any);
 const refunds = () => db.table('financialTransactions').toArray();
 
 /** The order from the live test: quoted, ordered, dispatched, invoiced and paid. */
@@ -103,6 +105,7 @@ describe('refunds', () => {
   it('cash basis: the refund counts when it is paid, not before, and only once', async () => {
     localDocs.setItem('biscuit_crm_hmrc_settings', JSON.stringify({ accountingScheme: 'Cash Accounting' }));
     expect(await currentVatBasis()).toBe('cash');
+    await paidBefore(160);
     const { note } = await raiseCreditNote({ contact, parts: [creditPart(100, 'standard'), creditPart(40, 'zero')], reason: 'Goodwill', by: 'Sam' });
     expect(await db.journalEntries.count()).toBe(0);
     const [r] = await refunds();
@@ -110,6 +113,34 @@ describe('refunds', () => {
     const b = await balances();
     expect([note.refundDue, b['4000'], b['2200'], b['1200'], b['1100']]).toEqual([160, 140, 20, -160, 0]);
     await expect(settleSupplierBill(r.id, '2026-12-27', 'cash')).rejects.toThrow('already paid');
+  });
+
+  it('never gives back more than they paid, even in several goes', async () => {
+    await paidBefore(240);
+    const credit = (net: number) => raiseCreditNote({ contact, parts: [creditPart(net, 'standard')], reason: 'Goodwill', by: 'Sam' });
+    await credit(50);
+    await credit(150);
+    await expect(credit(50)).rejects.toThrow('nothing left to refund');
+    await settleSupplierBill((await refunds())[0].id, '2026-12-27', 'invoice'); // paying one doesn't free it up again
+    await expect(credit(1)).rejects.toThrow('nothing left to refund');
+    expect([(await refunds()).length, await db.table('creditNotes').count()]).toEqual([2, 2]);
+  });
+  it('says how much is left, and allows for pennies of rounding', async () => {
+    await paidBefore(100);
+    await expect(raiseCreditNote({ contact, parts: [creditPart(100, 'standard')], reason: 'Goodwill', by: 'Sam' })).rejects.toThrow('Only £100.00');
+    await raiseCreditNote({ contact, parts: [creditPart(100.02, 'zero')], reason: 'Goodwill', by: 'Sam' });
+    await expect(raiseCreditNote({ contact, parts: [creditPart(0.04, 'zero')], reason: 'Goodwill', by: 'Sam' })).rejects.toThrow('nothing left');
+  });
+  it('a payment in another currency counts as what it was worth', async () => {
+    await paidBefore(100);
+    await db.invoices.update('old', { currency: 'EUR', fxRate: 0.85, payments: [{ id: 'p', date: '2026-12-01', amount: 100, amountGBP: 85, method: 'Bank transfer' }] } as any);
+    expect(creditEffect(contact, await db.invoices.toArray(), [], 85)).toEqual({ applied: 0, refund: 85, tooMuch: 0 });
+  });
+  it('the email says what came off and what is being paid back', () => {
+    const n = { creditNoteNumber: 'CRN-1', customerName: 'Tide', amount: 100, grossAmount: 120, refundDue: 90, invoiceNumber: 'INV-1' } as any;
+    const m = creditNoteEmail(n, { name: 'Shop' });
+    expect(m.subject).toBe('Credit note CRN-1 from Shop');
+    for (const t of ['£120.00', 'INV-1', '£30.00 has come off', '£90.00 is to be refunded']) expect(m.text).toContain(t);
   });
 
   it('nothing is saved if too many are sent back', async () => {
@@ -128,6 +159,7 @@ describe('refunds', () => {
   });
 
   it('a bank line that only shares the amount is suggested, never matched by itself', async () => {
+    await paidBefore(120);
     await raiseCreditNote({ contact, parts: [creditPart(100, 'standard')], reason: 'Goodwill', by: 'Sam' });
     const payables = await loadPayables();
     expect(candidatesFor({ date: '2026-12-27', description: 'CARD PAYMENT TESCO', amount: 120, type: 'DEBIT' }, [], payables)).toEqual([]);
@@ -137,6 +169,7 @@ describe('refunds', () => {
   it('shares split to the penny, and the printed copy is safe and complete', async () => {
     const parts = [creditPart(33.33, 'standard'), creditPart(10.01, 'reduced'), creditPart(5, 'zero')];
     for (const g of [0.01, 1, 17.77, 40, 55.51]) expect(Math.round(shareOf(parts, g).reduce((a, x) => a + x.net + x.vat, 0) * 100)).toBe(Math.round(Math.min(g, 55.51) * 100));
+    await paidBefore(60);
     const { note } = await raiseCreditNote({ contact: { ...contact, company: '<b>Tide</b>' }, parts, reason: 'Goodwill', by: 'Sam', invoiceNumber: 'INV-1' });
     const html = creditNoteHtml(note, { name: 'Shop', vatNumber: 'GB1' } as any, '1 Quay');
     expect(html).not.toContain('<b>Tide');
