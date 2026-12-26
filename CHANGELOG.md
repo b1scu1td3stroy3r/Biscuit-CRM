@@ -22,14 +22,25 @@
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 - Share the accounts (Tools → Team sync, Finance or the MD): ledger entries and bank lines reach every device in the space, so VAT returns and accounts are right wherever a sale or payment was recorded. If two people record the same thing, it counts once.
+- Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
 
 **Fixed**
+- Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
+- The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
+- Backups on your own server went into one folder whoever made them, so colleagues sharing that folder were offered each other's, and one person's backups could push another's into the bin. Each username now has its own folder.
 - Team sync wrote everything waiting to go out as one file, and colleagues' devices refuse files with more than 5,000 changes, for good. It now splits them.
 - When two people made the same edit, Biscuit filed the settled record as an invoice whatever it was, so someone joining later could receive a customer or supplier in the wrong place.
 - With team sync on, an invoice number dropped because two people issued the same invoice could be given to a different invoice.
 - An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**
+- Customer Services tickets were only on the screen, so reloading lost them. They're now saved, backed up and shared through team sync, with a history of who did what. Tickets no longer come with a made-up email address and phone number, and a call from an unknown number is no longer put down to the first customer in the list.
+- IT tickets stayed on the computer they were raised on, and two computers could give the same number. They're now shared through team sync, with numbers that can't clash.
+- HR requests were saved but shown nowhere. Employee Hub → Raise IT / HR Ticket now lists your own requests, and HR can work through them. They're confidential, so they stay on the computer they were written on, with a link to email them to HR.
+- Customers whose quote became an order or invoice stayed in the leads column. They now move to Active Sales, and to Logistics when the order goes out.
+- Follow-up tasks after a call could be due on a bank holiday.
+- "Email Summary" on the Customer Services desk said it had sent an email but hadn't. It now opens your email app with the notes filled in.
+- When two people changed the same record through a folder or your own server, the clash showed the colleague's device key instead of their name.
 - Discounted prices were rounded to the penny before being multiplied, so an order or invoice could come to more than the quote the customer accepted (31.5p became 32p, or £1.25 over on 250). Prices now keep fractions of a penny, and quotes work out VAT the same way invoices do.
 - Refunds: a credit note on a paid invoice now says how much to pay back and waits as a refund until it's paid, instead of being marked settled. Its bank line matches the credit note, so it's no longer offered as a purchase that would reclaim the VAT twice. Returned goods can go back into stock, credit notes can be printed, and credit notes no longer count as money in or out on the Finance dashboard.
 - Removed a refund approval window that nothing opened and that recorded nothing.

@@ -1,6 +1,7 @@
 // packages/storage/src/quoteStore.ts
 // Saves quotes and moves them through draft → (approval) → sent → accepted → invoice or order.
 
+import { advanceCustomer } from './customerStage';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } from './invoicing';
@@ -90,6 +91,7 @@ export async function convertToInvoice(id: string): Promise<string> {
   inv.notes = [`From quote ${q.number} v${q.version}.`, q.depositPct ? `Deposit due: ${q.depositPct}%.` : ''].filter(Boolean).join(' ');
   await db.invoices.put(inv);
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'invoice', ref: inv.id }, updatedAt: now() });
+  await advanceCustomer(q.contactId, 'bought');
   return inv.id;
 }
 
@@ -114,6 +116,7 @@ export async function convertToOrder(id: string, by: string): Promise<{ orderNum
     items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
   });
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });
+  await advanceCustomer(q.contactId, 'bought');
   return { orderNumber, shortfalls: plan.shortfalls };
 }
 

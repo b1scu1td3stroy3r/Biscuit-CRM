@@ -4,7 +4,7 @@ import { connection } from 'next/server';
 import SafetyNet from '../components/SafetyNet';
 
 export const metadata = {
-  title: 'Biscuit CRM 🍪',
+  title: 'Biscuit CRM',
   description: 'Business OS that runs on your own Google Workspace or Microsoft 365 storage',
 };
 

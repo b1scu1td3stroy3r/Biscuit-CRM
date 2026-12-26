@@ -349,6 +349,26 @@ export interface InternalTicket {
   updatedAt: string;
 }
 
+/** A customer's problem or question, handled by Customer Services (customerTickets.ts). */
+export type CustomerTicketStatus = 'New' | 'Ongoing' | 'Disputed' | 'Resolved';
+export interface CustomerTicket {
+  id: string;
+  ticketNumber: string;
+  contactId?: number;
+  customerName: string;
+  company?: string;
+  accountNumber?: string;
+  type: 'General' | 'Complaint' | 'Delivery Delay' | 'Damaged Item' | 'Invoice Query';
+  priority: 'Urgent' | 'High' | 'Normal';
+  status: CustomerTicketStatus;
+  description: string;
+  assignedTo?: string;
+  history: { at: string; by: string; text: string }[];
+  openedAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+}
+
 export type KPIHorizon = 'Daily' | 'Weekly' | 'Monthly';
 export type KPIMetric = 
   | 'deals_closed' 
@@ -609,6 +629,7 @@ export class BiscuitDB extends Dexie {
   settings!: Table<CompanySetting, string>;
   itTickets!: Table<ITTicket, number>;
   internalTickets!: Table<InternalTicket, number>;
+  customerTickets!: Table<CustomerTicket, string>;
   teamKpis!: Table<TeamKPI, number>;
   complianceCertificates!: Table<ComplianceCertificate, number>;
   giftAidClaims!: Table<GiftAidClaim, number>;
@@ -677,6 +698,10 @@ export class BiscuitDB extends Dexie {
       oneToOnes: 'id, employeeId, managerId, date',
       goals: 'id, employeeId, status, dueOn',
       boards: 'id, scope, updatedAt'
+    });
+    // Customer Services tickets (customerTickets.ts).
+    this.version(23).stores({
+      customerTickets: 'id, status, contactId, openedAt'
     });
     this.version(10).stores({
       itTickets: '++id, ticketNumber, category, priority, status, requesterEmail, assignedTechId, createdAt, resolvedAt',

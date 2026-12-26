@@ -31,10 +31,12 @@ import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
-import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
+import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER_READY_EVENT } from '../packages/storage/src/sync/webdavStore';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { deviceSigner } from '../packages/storage/src/sync/signing';
 import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
+
+import { nameFor, useDevices } from './deviceNames';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -57,6 +59,7 @@ function describeValue(key: string, value: unknown): string {
 }
 
 function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
+  const devices = useDevices();
   const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
@@ -70,7 +73,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
       <div className={`grid gap-2 ${versions.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
         {versions.map((v) => (
           <div key={v.version} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
-            <p className="text-[10px] text-slate-400">{describeVersion(v.version, v.updatedBy)}</p>
+            <p className="text-[10px] text-slate-400">{describeVersion(v.version, nameFor(v.updatedBy, devices))}</p>
             {v.deleted ? (
               <p className="text-xs text-rose-300">Deleted it</p>
             ) : (
@@ -175,7 +178,7 @@ export default function TeamSyncPanel() {
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
   const [newSpace, setNewSpace] = useState('Sales');
-  const [actor, setActorState] = useState(() => settings?.actor || loadTeamSyncDraft().actor || (loadIdentity()?.provider === 'local' ? loadIdentity()?.name || '' : ''));
+  const [actor, setActorState] = useState(() => settings?.actor || loadTeamSyncDraft().actor || (['local', 'server'].includes(loadIdentity()?.provider || '') ? loadIdentity()?.name || '' : ''));
   const setActor = (a: string) => { setActorState(a); saveTeamSyncDraft({ actor: a }); };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -196,7 +199,7 @@ export default function TeamSyncPanel() {
     check.then(v => live && setAccess(v), () => live && setAccess(false));
     return () => { live = false; };
   }, [provider, accessTick]);
-  const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', password: '' });
+  const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', ...savedServer(), password: '' });
   const pickTeamFolder = () => act(async () => {
     const d = await chooseFolder('team');
     setFolderName(d.name);
@@ -215,6 +218,7 @@ export default function TeamSyncPanel() {
     const url = checkWebDavUrl(dav.url);
     if (!dav.username || !dav.password) throw new Error('Enter the username and an app password for the server.');
     saveWebDavConfig({ ...dav, url });
+    window.dispatchEvent(new Event(SERVER_READY_EVENT));
     setAccessTick(t => t + 1);
     setMessage({ kind: 'ok', text: 'Server saved. Run a live check to make sure it works.' });
   });
@@ -377,7 +381,7 @@ export default function TeamSyncPanel() {
                 <input type="password" value={dav.password} onChange={(e) => setDav({ ...dav, password: e.target.value })} placeholder="App password" aria-label="WebDAV app password" autoComplete="current-password" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={saveDav} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Save</button>
               </div>
-              <p className="text-slate-500">Use an app password that can only reach files, not your main password. It is kept in this browser.</p>
+              <p className="text-slate-500">Use an app password that can only reach files, not your main password. Biscuit forgets it when this page closes, and asks again next time.</p>
             </div>
           )}
           {access === false && (provider === 'google' || provider === 'microsoft') && (

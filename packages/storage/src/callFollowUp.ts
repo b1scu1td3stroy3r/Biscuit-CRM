@@ -36,18 +36,19 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(iso.slice(0, 10)
 
 /**
  * Works out the follow-up for a call. Pure, so it can be tested and shown
- * before anything is saved. `dueOn` defaults to the next working day.
+ * before anything is saved. `dueOn` defaults to the next working day: not a
+ * weekend, nor one of `bankHolidays`.
  */
 export function planFollowUp(
   contact: Pick<Contact, 'name' | 'company' | 'stage'>,
   step: NextStep,
-  opts: { today: string; dueOn?: string; assignee: string; department?: string },
+  opts: { today: string; dueOn?: string; assignee: string; department?: string; bankHolidays?: Set<string> },
 ): FollowUpPlan {
   if (step === 'none') return { task: null, stage: null };
   const who = contact.company ? `${contact.name} (${contact.company})` : contact.name;
   let due = opts.dueOn || addDays(opts.today, 1);
-  const day = new Date(Date.parse(due)).getUTCDay();
-  if (!opts.dueOn && (day === 0 || day === 6)) due = addDays(due, day === 6 ? 2 : 1);
+  const closed = (d: string) => [0, 6].includes(new Date(Date.parse(d)).getUTCDay()) || !!opts.bankHolidays?.has(d);
+  if (!opts.dueOn) while (closed(due)) due = addDays(due, 1);
   const titles: Record<Exclude<NextStep, 'none' | 'not_interested'>, string> = {
     callback: `Call back ${who}`,
     quote: `Send a quote to ${who}`,

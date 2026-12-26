@@ -2,6 +2,7 @@
 import { MoreHorizontal, ChevronDown, Send } from 'lucide-react';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
+import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
@@ -45,6 +46,7 @@ import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import WorkspaceGate from '../components/WorkspaceGate';
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
+import BiscuitLogo from '../components/BiscuitLogo';
 import SplashPage from '../components/SplashPage';
 import { canTakeOrder } from '../packages/storage/src/invoicing';
 import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
@@ -185,17 +187,6 @@ const PIPELINE_STAGES = [
 ] as const;
 
 type StageType = typeof PIPELINE_STAGES[number]['key'];
-
-const CS_PIPELINE_STAGES = [
-  { key: 'CS_New', label: '1. New Tickets', desc: 'Inbound tickets & call logs awaiting triage', color: 'border-teal-500/40 text-teal-400 bg-teal-500/10' },
-  { key: 'CS_Ongoing', label: '2. Ongoing Tickets', desc: 'Active investigation & courier liaison', color: 'border-sky-500/40 text-sky-400 bg-sky-500/10' },
-  { key: 'CS_Disputed', label: '3. Disputed Tickets', desc: 'Contested claims & escalations', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
-  { key: 'CS_Resolved', label: '4. Resolved Tickets', desc: 'Satisfied customer solutions & closed cases', color: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10' },
-  { key: 'CS_Replacement', label: '5. Replacement Orders', desc: 'Approved reshipments & replacement items dispatched', color: 'border-indigo-500/40 text-indigo-400 bg-indigo-500/10' },
-  { key: 'CS_Refunds', label: '6. Refunds', desc: 'Refund agreed: Finance raises the credit note in Credit Control', color: 'border-rose-500/40 text-rose-400 bg-rose-500/10' },
-  { key: 'CS_Aftercare', label: '7. After Care', desc: 'Courtesy follow-up 7 days post resolution', color: 'border-purple-500/40 text-purple-400 bg-purple-500/10' }
-];
-
 
 interface SLAStatus {
   daysInactive: number;
@@ -867,47 +858,6 @@ function Dashboard() {
 
   
 
-  // CS Ticket Drawer & SLA Helpers
-  const [selectedTicketDetail, setSelectedTicketDetail] = useState<any | null>(null);
-
-  const calculateSlaAging = (dateString?: string) => {
-    if (!dateString) return { text: '< 30m', level: 'safe' };
-    const diffMs = Date.now() - new Date(dateString).getTime();
-    const diffHours = diffMs / (1000 * 60 * 60);
-    if (diffHours >= 4) return { text: `${diffHours.toFixed(1)}h (SLA Breach)`, level: 'breach' };
-    if (diffHours >= 1) return { text: `${diffHours.toFixed(1)}h (Attention)`, level: 'warn' };
-    return { text: `${Math.max(1, Math.round(diffHours * 60))}m`, level: 'safe' };
-  };
-
-
-
-
-  const handleCreateCSTicket = (ticketData: {
-    customerName: string;
-    company: string;
-    accountRef: string;
-    description: string;
-    priority: "Urgent" | "High" | "Normal";
-    type: string;
-  }) => {
-    const newContactCard: any = {
-      id: `CS-TKT-${Date.now()}`,
-      name: ticketData.customerName,
-      company: ticketData.company,
-      accountRef: ticketData.accountRef,
-      email: `${ticketData.customerName.toLowerCase().replace(' ', '.')}@${ticketData.company.toLowerCase().replace(/[^a-z0-9]/g, '')}.co.uk`,
-      phone: "+44 20 7946 0192",
-      stage: 'CS_New',
-      department: 'Customer Services',
-      assignedTo: currentProfile?.name || 'Managing Director',
-      notes: `[${ticketData.type} - ${ticketData.priority}] ${ticketData.description}`,
-      lastContactDate: new Date().toISOString(),
-      value: 0
-    };
-    setContacts(prev => [newContactCard, ...prev]);
-  };
-
-
   const handleSelectDepartment = (dept: DepartmentRole) => {
     setDepartment(dept);
     const targetConf = DEPARTMENT_CONFIG[dept === 'Operations & Dispatch' as any ? 'Operations' : dept];
@@ -1150,9 +1100,7 @@ function Dashboard() {
   const scopedContacts = scopeContactsByOrg(contacts, currentProfile, roster, orgStructure);
 
     const currentPipelineStages: Array<{ key: string; label: string; desc: string; color: string }> =
-      department === 'Customer Services'
-        ? (CS_PIPELINE_STAGES as any)
-        : applyStageOverrides(PIPELINE_STAGES, stageOverrides);
+      applyStageOverrides(PIPELINE_STAGES, stageOverrides);
   const isMD = department === 'MD';
   const isIT = department === 'IT';
   const isSales = department === 'Sales';
@@ -1214,7 +1162,7 @@ function Dashboard() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-              <span>🍪</span> Biscuit CRM
+              <BiscuitLogo /> Biscuit CRM
             </h1>
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${DEPARTMENT_CONFIG[department].color}`}>
               <CurrentDeptIcon className="w-3.5 h-3.5" />
@@ -1886,6 +1834,9 @@ function Dashboard() {
               onSaved={(e) => setDeptExtraTabs(e)}
             />
           )}
+          {department === 'Customer Services' && (
+            <div className="mb-8"><CustomerTickets me={senderName} contacts={contacts} onWork={recordMyWork} /></div>
+          )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
           {currentPipelineStages.map((col, idx) => {
             const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key);
@@ -2032,59 +1983,6 @@ function Dashboard() {
         </>
       )}
 
-
-      {/* Customer Services Ticket Detail Drawer */}
-      {selectedTicketDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-4">
-              <div>
-                <span className="text-[10px] font-mono uppercase bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-sm font-bold">
-                  {selectedTicketDetail.stage || 'Active Ticket'}
-                </span>
-                <h3 className="text-lg font-bold text-white mt-1">{selectedTicketDetail.name}</h3>
-                <p className="text-xs text-slate-400">{selectedTicketDetail.company} • {selectedTicketDetail.accountRef || 'ACC-REF'}</p>
-              </div>
-              <button
-                onClick={() => setSelectedTicketDetail(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800">
-                <span className="text-slate-500 block">Phone & Direct Dial</span>
-                <span className="font-mono text-indigo-300 font-semibold">{selectedTicketDetail.phone || 'N/A'}</span>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800">
-                <span className="text-slate-500 block">Email Address</span>
-                <span className="font-mono text-teal-300 font-semibold truncate block">{selectedTicketDetail.email || 'N/A'}</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300">Case Investigation Notes</label>
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono leading-relaxed min-h-[90px]">
-                {selectedTicketDetail.notes || 'No case logs recorded.'}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-slate-500">
-                Assigned: <strong className="text-slate-300">{selectedTicketDetail.assignedTo || 'Managing Director'}</strong>
-              </span>
-              <button
-                onClick={() => setSelectedTicketDetail(null)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition"
-              >
-                Close Drawer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Screen: Table View */}
       {viewMode === 'table' && (isMD || allowedTabs.includes('table')) && (
