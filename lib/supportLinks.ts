@@ -7,6 +7,8 @@
 
 export const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
 export const SECURITY_REPORT_URL = `${REPO}/security/advisories/new`;
+/** Optional: Biscuit is free, and nothing in it depends on giving. */
+export const DONATE_URL = 'https://www.patreon.com/b1scu1td3stroy3r';
 export const GUIDES_URL = `${REPO}#readme`;
 
 /** Browser and system in a few words, e.g. "Chrome 131 on Windows". No version detail beyond the major number. */
