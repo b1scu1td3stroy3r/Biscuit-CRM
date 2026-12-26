@@ -30,7 +30,7 @@ import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
-import { chooseFolder, folderAccessSupported, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
+import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { deviceSigner } from '../packages/storage/src/sync/signing';
@@ -191,7 +191,7 @@ export default function TeamSyncPanel() {
     setAccess(null);
     const check = provider === 'google' ? googleHasTeamAccess()
       : provider === 'microsoft' ? microsoftHasTeamAccess()
-      : provider === 'folder' ? usableFolder('team', false).then(d => { setFolderName(d?.name || null); return !!d; })
+      : provider === 'folder' ? folderState('team').then(f => { setFolderName(f.name); return f.allowed; })
       : Promise.resolve(!!loadWebDavConfig());
     check.then(v => live && setAccess(v), () => live && setAccess(false));
     return () => { live = false; };
@@ -205,7 +205,11 @@ export default function TeamSyncPanel() {
   });
   const regrantFolder = () => act(async () => {
     const d = await savedFolder('team');
-    if (d && (await usableFolder('team', true))) { setFolderName(d.name); setAccessTick(t => t + 1); } else await pickTeamFolder();
+    if (!d) return pickTeamFolder();
+    if (!(await usableFolder('team', true))) throw new Error('The browser didn’t give permission. Press the button again and choose Allow.');
+    setFolderName(d.name);
+    setAccessTick(t => t + 1);
+    if (settings?.enabled) runTeamSyncNow();
   });
   const saveDav = () => act(async () => {
     const url = checkWebDavUrl(dav.url);
@@ -221,6 +225,7 @@ export default function TeamSyncPanel() {
     try {
       await fn();
     } catch (err) {
+      if ((err as any)?.name === 'AbortError') return; // closed the folder picker without choosing
       setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong.' });
     } finally {
       setBusy(false);
@@ -317,7 +322,13 @@ export default function TeamSyncPanel() {
           </p>
           {settings.enabled && status.lastRunAt && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
-          {settings.enabled && (
+          {settings.provider === 'folder' && access === false && (
+            <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">
+              <span>{folderName ? <>The browser has restarted, so it needs your permission to use <b>{folderName}</b> again.</> : 'Choose the team folder again.'}</span>
+              <button onClick={regrantFolder} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">{folderName ? 'Allow access again' : 'Choose folder'}</button>
+            </div>
+          )}
+          {settings.enabled && !(settings.provider === 'folder' && access === false) && (
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running

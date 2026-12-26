@@ -3,7 +3,7 @@
 // Also the Team sync window's starting choices and its sent/received summary.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
-import { chooseFolder, ownBackupTargets, savedFolder } from '../packages/storage/src/ownStorage';
+import { chooseFolder, folderState, folderSyncStore, ownBackupTargets, savedFolder, usableFolder } from '../packages/storage/src/ownStorage';
 import type { DirHandle } from '../packages/storage/src/sync/folderStore';
 import { initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
 
@@ -60,6 +60,19 @@ describe('backup and team folders', () => {
     await chooseFolder('backup');
     nextPick = folder('My backups', 'My backups');
     await expect(chooseFolder('team')).rejects.toThrow(/your backup folder/);
+  });
+
+  it('after a browser restart, still names the folder and asks only when told to', async () => {
+    let state = 'granted', asked = 0;
+    nextPick = { ...folder('Shared team'), queryPermission: async () => state, requestPermission: async () => { asked++; return (state = 'granted'); } } as any;
+    expect(await folderState('team')).toEqual({ name: null, allowed: false });
+    await chooseFolder('team');
+    state = 'prompt'; // what Chrome reports after it restarts
+    expect(await folderState('team')).toEqual({ name: 'Shared team', allowed: false });
+    expect((await folderSyncStore().listSpaces() as any).error.message).toContain('Allow access again');
+    expect(asked).toBe(0);
+    expect((await usableFolder('team', true))?.name).toBe('Shared team');
+    expect([asked, await folderState('team')]).toEqual([1, { name: 'Shared team', allowed: true }]);
   });
 
   it('never backs up into the team folder, however both came to point at it', async () => {

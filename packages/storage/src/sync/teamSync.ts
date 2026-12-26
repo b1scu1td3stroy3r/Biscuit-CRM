@@ -16,6 +16,7 @@ import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
+import { loadIdentity } from '../identity';
 import { workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
@@ -27,7 +28,7 @@ import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
-import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec } from './tableBridge';
+import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import type { SyncReport } from './engine';
 
@@ -45,7 +46,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
   { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
-  { entityType: 'transaction', table: 'financialTransactions', key: 'text' },
+  // What people are paid stays on the device that recorded it: a space is open to every department in it.
+  { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
   { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
@@ -325,6 +327,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       await prepareStock();
       await ensureSyncIds();
       let ix = await loadRefIndex();
+      const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
       // invoice without its entries for a minute, never the other way round.
       const shareLedger = !!ledgerSharing(engine, s.spaceId)?.on;
@@ -335,6 +338,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
       for (const spec of SYNCED_TABLES) {
+        recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }

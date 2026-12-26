@@ -18,6 +18,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - Quote, purchase order and invoice numbers carry a short code for the device that made them (`Q-K7Q-0001`), so two people can't give out the same number.
 - Moving to a different space shares everything this browser holds with the new one, except what that space has already deleted.
 - The ledger and bank lines are only shared once Finance or the MD switches that on: see [Sharing the accounts](#sharing-the-accounts).
+- Wages recorded in Finance are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
@@ -60,7 +61,7 @@ Things to know:
 
 - Before a VAT return, check everyone who takes payments has synced. Biscuit can't know about a payment still waiting on a laptop that's switched off.
 - A correction takes the date of the entry it corrects, which can be in a VAT period you've already filed. Check the return for that period, or ask your accountant.
-- Wages and other payments listed as transactions were already shared through team sync before this.
+- Wages recorded in Finance stay private, but a wage payment on an imported bank statement is a bank line like any other, so it's shared with the accounts.
 
 ## Other places to sync
 

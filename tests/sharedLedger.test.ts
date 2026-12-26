@@ -183,6 +183,19 @@ describe('two people recording the same thing while apart', () => {
     await resolveAll(bob, (c) => c.version);
     await agree({ bank: -60, costs: 50, creditors: 0, box4: 10 }, ann, bob);
   });
+  it('a refund paid on both devices leaves the bank once', async () => {
+    ann.enter();
+    await ann.db.contacts.put({ id: 1, accountNumber: 'A1', name: 'Juniper', company: 'Juniper', email: 'j@j.test' } as any);
+    await ann.draft('i1'); await ann.db.invoices.update('i1', { contactId: 1 });
+    await ann.issue('i1'); await ann.pay('i1', 120);
+    const { raiseCreditNote, creditPart } = await import('../packages/storage/src/creditNotes');
+    await raiseCreditNote({ contact: (await ann.db.contacts.get(1))!, parts: [creditPart(50, 'standard')], reason: 'Returned', by: 'ann' });
+    await settle(ann, bob);
+    for (const d of [ann, bob]) { d.enter(); const r = (await d.db.table('financialTransactions').toArray()).find((t: any) => t.status === 'Pending'); await d.bank.settleSupplierBill(r.id, '2026-12-08', 'invoice'); }
+    await settle(ann, bob);
+    await resolveAll(ann, (c) => c.version);
+    await agree({ sales: 50, bank: 60, debtors: 0, box1: 10 }, ann, bob);
+  });
   it('an invoice voided here and paid there ends up as whichever was kept', async () => {
     for (const keep of ['void', 'paid']) {
       const id = `i-${keep}`;
