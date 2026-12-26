@@ -409,6 +409,9 @@ export interface IndustryModulesConfig {
   enableOfqualCompliance: boolean;
   enableCreativeSignoffs: boolean;
   enableGiftAid: boolean;
+  /** Gift Aid needs both: see giftAid.ts. */
+  giftAidBody?: 'charity' | 'trust' | 'casc';
+  giftAidReference?: string;
   // Focus Group additions
   enableCisTax?: boolean;                    // Construction Industry Scheme tax deduction rules
   enableInsuranceSchedules?: boolean;        // Insurance policy terms, underwriting & renewal schedules

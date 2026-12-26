@@ -4,6 +4,7 @@
 import type { WorkSource } from '../packages/storage/src/progression';
 import React, { useState, useEffect, useMemo } from 'react';
 import { downloadCsv } from '../packages/storage/src/csv';
+import { GIFT_AID_BODY_LABEL, GiftAidBody, giftAidProblem, mayAskAboutGiftAid, normaliseGiftAid } from '../packages/storage/src/giftAid';
 import { 
   db, 
   ITTicket, 
@@ -803,9 +804,15 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <button
                 onClick={async () => {
                   try {
+                    // Someone switching Gift Aid on is told what's missing; anyone else just has it off.
+                    const asked = industryConfig.enableGiftAid && mayAskAboutGiftAid(industryConfig.industry);
+                    const missing = asked ? giftAidProblem(industryConfig) : null;
+                    if (missing) return setSaveStatus(`Not saved. Gift Aid: ${missing}`);
+                    const next = normaliseGiftAid({ ...industryConfig, updatedAt: new Date().toISOString(), configuredBy: currentProfile?.name || industryConfig.configuredBy });
+                    setIndustryConfig(next);
                     await db.settings.put({
                       key: 'biscuit_industry_modules',
-                      value: industryConfig,
+                      value: next,
                       updatedAt: new Date().toISOString()
                     });
                     setSaveStatus('Industry policies saved successfully.');
@@ -821,7 +828,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             </div>
 
             {saveStatus && (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs rounded-xl font-medium">
+              <div role="status" className={`p-3 border text-xs rounded-xl font-medium ${/^(Not saved|Failed)/.test(saveStatus) ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'}`}>
                 {saveStatus}
               </div>
             )}
@@ -922,7 +929,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                   <div>
                     <span className="text-xs font-bold text-slate-200 block">Museums & Sports Memberships</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Enable season tickets, member tier perks, recurring patron renewal badges, and gift-aid entry passes.
+                      Enable season tickets, member tier perks and recurring patron renewal badges.
                     </p>
                   </div>
                   <input
@@ -949,21 +956,35 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                   />
                 </div>
 
-                {/* Charity Gift Aid */}
-                <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
-                  <div>
-                    <span className="text-xs font-bold text-slate-200 block">Charity & Non-Profit Gift Aid (25%)</span>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Enable donor declaration logs, HMRC 25% reclaim batch exports, and eligible gift auditing.
-                    </p>
+                {/* Gift Aid: only shown to organisations that could be recognised by HMRC */}
+                {mayAskAboutGiftAid(industryConfig.industry) && (
+                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+                    <label className="flex items-start justify-between gap-4 cursor-pointer">
+                      <span>
+                        <span className="text-xs font-bold text-slate-200 block">Gift Aid</span>
+                        <span className="text-[11px] text-slate-400 mt-0.5 block">
+                          Record gifts and donor declarations, and export a list to claim from. Only for organisations HMRC recognises as a charity, a charitable trust or a community amateur sports club.
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={industryConfig.enableGiftAid}
+                        onChange={(e) => setIndustryConfig({ ...industryConfig, enableGiftAid: e.target.checked })}
+                        className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
+                      />
+                    </label>
+                    {industryConfig.enableGiftAid && (
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        <select aria-label="Kind of organisation" value={industryConfig.giftAidBody || ''} onChange={(e) => setIndustryConfig({ ...industryConfig, giftAidBody: (e.target.value || undefined) as GiftAidBody | undefined })} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white">
+                          <option value="">What are you?</option>
+                          {Object.entries(GIFT_AID_BODY_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                        </select>
+                        <input aria-label="HMRC charity reference" placeholder="HMRC reference, e.g. XR1234" value={industryConfig.giftAidReference || ''} onChange={(e) => setIndustryConfig({ ...industryConfig, giftAidReference: e.target.value })} className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white uppercase" />
+                        {giftAidProblem(industryConfig) && <p className="sm:col-span-2 text-[11px] text-amber-300">{giftAidProblem(industryConfig)}</p>}
+                      </div>
+                    )}
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={industryConfig.enableGiftAid}
-                    onChange={(e) => setIndustryConfig({ ...industryConfig, enableGiftAid: e.target.checked })}
-                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
-                  />
-                </div>
+                )}
 
                 {/* Creative Agency Signoffs */}
                 <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-start justify-between gap-4">
