@@ -8,6 +8,7 @@ import { mirrorToContact, payInvoice } from './invoiceStore';
 import { findRecordedBankEntries, mentions } from './ledger';
 import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
 import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
+import { bankLineKey, posting, SOURCE } from './postings';
 import { billReference, SupplierBill, supplierBillPostings } from './supplierBills';
 
 const now = () => new Date().toISOString();
@@ -41,14 +42,15 @@ async function pendingLine(id: number): Promise<BankStatementLine> {
 
 /** Entries for paying a supplier bill, whether from the Payables tab or a bank line. */
 export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean): Promise<JournalEntry[]> {
-  if ((tx as any).category === REFUND_CATEGORY) return refundPostings(tx as unknown as Refund, date, reconciled);
+  if ((tx as any).category === REFUND_CATEGORY) return posting(await refundPostings(tx as unknown as Refund, date, reconciled), SOURCE.billPayment(tx.id!));
   const ref = billReference(tx);
   const entries: JournalEntry[] = [];
   // Cash basis: the cost and its VAT count when the money goes out, unless they
   // were already counted when the bill arrived (the VAT scheme has changed since).
+  // Both belong to the payment: if it's undone, so is the cost it brought in.
   if (basis === 'cash') entries.push(...await supplierBillPostings(tx, date, `Paid ${tx.counterparty}`));
   entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
-  return entries;
+  return tx.id ? posting(entries, SOURCE.billPayment(tx.id)) : entries;
 }
 
 /** Pays a waiting supplier bill from the Payables tab: the bill and the ledger change together, once. */
@@ -66,7 +68,7 @@ export async function applyMatch(lineId: number, m: MatchCandidate, basis: VatBa
   if (m.kind === 'invoice') {
     const after = await db.transaction('rw', db.bankLines, db.invoices, db.journalEntries, async () => {
       const line = await pendingLine(lineId);
-      const inv = await payInvoice(m.id, { date: line.date, amount: m.amount, amountGBP: line.amount, method: 'Bank transfer', reference: line.description.slice(0, 80) }, { reconciled: true });
+      const inv = await payInvoice(m.id, { id: `bank-${bankLineKey(line)}`, date: line.date, amount: m.amount, amountGBP: line.amount, method: 'Bank transfer', reference: line.description.slice(0, 80) }, { reconciled: true });
       await markLine(lineId, { kind: 'invoice', id: inv.id, label: `${inv.number} · ${inv.customerName}${inv.status === 'paid' ? '' : ' (part payment)'}` });
       return inv;
     });
@@ -79,7 +81,7 @@ export async function applyMatch(lineId: number, m: MatchCandidate, basis: VatBa
     const tx: any = await bills.get(m.id);
     if (!tx || tx.status !== 'Pending') throw new Error('That supplier payment is no longer waiting.');
     await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, line.date, basis, true));
-    await bills.put({ ...tx, status: 'Settled', paymentMethod: 'Bank transfer', settledAt: line.date, updatedAt: now() });
+    await bills.put({ ...tx, status: 'Settled', paymentMethod: 'Bank transfer', settledAt: line.date, bankLine: bankLineKey(line), updatedAt: now() });
     await markLine(lineId, { kind: 'payable', id: tx.id, label: `${tx.reference} · ${tx.counterparty}` });
   });
 }
@@ -98,7 +100,7 @@ export async function tickOffRecorded(lineId: number) {
 export async function postUnmatched(lineId: number, code: VatCode, memo?: string) {
   await db.transaction('rw', db.bankLines, db.journalEntries, async () => {
     const line = await pendingLine(lineId);
-    await db.journalEntries.bulkAdd(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${lineId}`));
+    await db.journalEntries.bulkAdd(posting(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${bankLineKey(line).slice(0, 8).toUpperCase()}`), SOURCE.bankLine(bankLineKey(line))));
     await markLine(lineId, { kind: 'posted', label: memo ? `Posted: ${memo}` : 'Posted without a document' });
   });
 }

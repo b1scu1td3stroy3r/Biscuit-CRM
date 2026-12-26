@@ -6,6 +6,7 @@ import { ImportedContact, ImportedItem, OpeningBalance, openingEntries } from '.
 import type { Invoice } from './invoicing';
 import { findItem, moveStock } from './stockStore';
 import { randomRef } from './refs';
+import { posting, SOURCE } from './postings';
 
 const lower = (s?: string) => String(s || '').trim().toLowerCase();
 
@@ -79,7 +80,7 @@ export async function saveOpeningBalances(list: OpeningBalance[], date: string, 
     if (!replace) throw new Error('Opening balances are already in the ledger. Replace them, or leave them as they are.');
     await db.journalEntries.where('reference').equals('OPENING').delete();
   }
-  const entries = openingEntries(list, date);
+  const entries = posting(openingEntries(list, date) as any[], SOURCE.opening);
   await db.journalEntries.bulkAdd(entries as any);
   return entries.length;
 }

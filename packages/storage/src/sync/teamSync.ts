@@ -8,8 +8,9 @@
 // Shared tables are listed in SYNCED_TABLES. A record that points at another
 // by its local auto-number (a quote's customer, an employee's manager) shares
 // that link as the target's sync ID instead; each device turns it back into its
-// own number (TableSpec.refs). Journal entries and bank lines still wait: the
-// ledger needs its own rules for two people posting at once.
+// own number (TableSpec.refs). Journal entries and bank lines have their own
+// rules for two people posting at once, and are only shared when Finance or the
+// MD switches that on for the space (ledgerSync.ts).
 
 import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
@@ -28,6 +29,7 @@ import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
+import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -87,7 +89,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task',
+  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line',
 };
 
 export interface TeamSyncResult {
@@ -186,6 +188,8 @@ export async function resolveSharePointSite(siteUrl: string, fetchImpl: typeof f
 interface Saved {
   engine: SyncState;
   meta: BridgeMeta;
+  /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
+  scheme?: string;
 }
 
 const stateKey = (s: TeamSyncSettings) => `team:${s.provider}:${s.siteId || 'drive'}:${s.spaceId}`;
@@ -261,9 +265,11 @@ export interface TeamSyncStatus {
   lastReceived: { count: number; at: string } | null;
   error: string | null;
   conflicts: SyncedRecord[];
+  /** Whether this space shares the ledger and bank lines, and who switched it. Null until the first sync says. */
+  ledger: LedgerSharing | null;
 }
 
-let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [] };
+let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null };
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
@@ -323,6 +329,15 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       await ensureSyncIds();
       let ix = await loadRefIndex();
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
+      // The ledger goes first: a payment taken while this runs is then on the
+      // invoice without its entries for a minute, never the other way round.
+      const shareLedger = !!ledgerSharing(engine, s.spaceId)?.on;
+      let scheme = saved.scheme;
+      if (shareLedger) {
+        scheme = followScheme(engine, s.spaceId, scheme);
+        await prepareLedger();
+        for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+      }
       for (const spec of SYNCED_TABLES) {
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
@@ -331,7 +346,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const report = await engine.sync(s.spaceId);
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
-        for (const spec of SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...SYNCED_TABLES] : SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
         if (missing) {
           recorded += missing;
           const sent = await engine.push();
@@ -351,9 +366,24 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const spec of SYNCED_TABLES) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
+      const ledger = ledgerSharing(engine, s.spaceId);
+      if (ledger?.on) {
+        scheme = followScheme(engine, s.spaceId, scheme);
+        await prepareLedger();
+        for (const spec of LEDGER_TABLES) {
+          const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+          applied.added += a.added;
+          applied.updated += a.updated;
+          applied.removed += a.removed;
+        }
+        // Only once everything has arrived, and only by someone whose corrections the others will get.
+        if (shareLedger && !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+          await settleLedger(new Set(conflictsFor(engine, s.spaceId).map((c) => c.id)));
+        }
+      } else scheme = undefined;
       const recounted = await recountStock();
       const conflicts = conflictsFor(engine, s.spaceId);
-      await save(s, { engine: engine.exportState(), meta: saved.meta });
+      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme });
       const errors = Object.values(report.errors);
       const at = new Date().toISOString();
       const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
@@ -366,6 +396,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         conflicts,
+        ledger,
       });
       if (applied.added + applied.updated + applied.removed + recounted) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
@@ -395,9 +426,9 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
     const versions = versionsOf(r);
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : null;
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
-    engine.put(spaceId, 'invoice', r.id, data, { resolves: versions.map((v) => v.version) });
+    engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
   }
   if (!merged) return;
@@ -426,7 +457,22 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
     } else {
       engine.resolve(recordId, keepVersion);
     }
-    await save(s, { engine: engine.exportState(), meta: saved.meta });
+    await save(s, { ...saved, engine: engine.exportState() });
+  }).then(() => runTeamSyncNow().then(() => undefined));
+}
+
+/**
+ * Shares the ledger and bank lines with everyone in the space, or stops. Every
+ * device follows on its next sync. Entries already shared stay where they are.
+ */
+export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Promise<void> {
+  return serial(async () => {
+    const s = loadTeamSyncSettings();
+    if (!s?.enabled) throw new Error('Switch team sync on first.');
+    const saved = await loadSaved(s);
+    const engine = new SyncEngine(storeFor(s), saved.engine);
+    setLedgerSharing(engine, s.spaceId, { on, scheme, by, at: new Date().toISOString() });
+    await save(s, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
   }).then(() => runTeamSyncNow().then(() => undefined));
 }
 

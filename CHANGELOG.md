@@ -34,6 +34,12 @@
 - Discounted prices were rounded to the penny before being multiplied, so an order or invoice could come to more than the quote the customer accepted (31.5p became 32p, or £1.25 over on 250). Prices now keep fractions of a penny, and quotes work out VAT the same way invoices do.
 - Refunds: a credit note on a paid invoice now says how much to pay back and waits as a refund until it's paid, instead of being marked settled. Its bank line matches the credit note, so it's no longer offered as a purchase that would reclaim the VAT twice. Returned goods can go back into stock, credit notes can be printed, and credit notes no longer count as money in or out on the Finance dashboard.
 - Removed a refund approval window that nothing opened and that recorded nothing.
+- Share the accounts (Tools → Team sync, Finance or the MD): ledger entries and bank lines reach every device in the space, so VAT returns and accounts are right wherever a sale or payment was recorded. If two people record the same thing, it counts once.
+
+**Fixed**
+- Team sync wrote everything waiting to go out as one file, and colleagues' devices refuse files with more than 5,000 changes, for good. It now splits them.
+- When two people made the same edit, Biscuit filed the settled record as an invoice whatever it was, so someone joining later could receive a customer or supplier in the wrong place.
+- With team sync on, an invoice number dropped because two people issued the same invoice could be given to a different invoice.
 - Finance offered to bill a dispatched order again when its invoice had been typed by hand, made from a deal or made by an older version. It now shows the customer's invoices that could be for that order, and one click marks the order as billed on one.
 - Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
 - Team sync said "0 sent" when changes had gone out: switching sync on started two runs and showed the second. It now says when changes were last sent and received, and switching on starts one run.

@@ -148,7 +148,7 @@ export function incomingData(spec: TableSpec, data: Row, ix?: RefIndex): { row: 
   return { row, pending: Object.keys(pending).length ? pending : undefined };
 }
 
-function stable(value: unknown): string {
+export function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object') {
     return `{${Object.keys(value as object)
