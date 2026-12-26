@@ -40,6 +40,7 @@ import {
   FileText,
   X,
 } from 'lucide-react';
+import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
 import { Contact, EmployeeProfile, db, GiftAidClaim, IndustryModulesConfig } from '../packages/storage/src/db';
 import { printHtml } from '../lib/printWindow';
 import { canEditTaxInfo } from '../lib/permissions';
@@ -286,6 +287,13 @@ export default function FinanceDesk({
       accountingScheme: 'Standard Accrual' as 'Standard Accrual' | 'Cash Accounting',
     };
   });
+
+  // A colleague changed the VAT scheme for the team: use it, so saving here doesn't put the old one back.
+  useEffect(() => {
+    const reread = () => { try { const s = JSON.parse(localDocs.getItem('biscuit_crm_hmrc_settings') || 'null'); if (s) setHmrcSettings((h: any) => ({ ...h, accountingScheme: s.accountingScheme })); } catch {} };
+    window.addEventListener(VAT_SCHEME_EVENT, reread);
+    return () => window.removeEventListener(VAT_SCHEME_EVENT, reread);
+  }, []);
 
           const userRoleStr = typeof currentUser === 'string' 
     ? currentUser 

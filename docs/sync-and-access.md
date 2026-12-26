@@ -17,7 +17,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - Two things are combined instead of asked about. **Stock counts** aren't shared: every movement is, and each device adds them up. **Payments** on the same invoice are all kept, unless they could be one payment entered twice (the same amount within a week) or come to more than the invoice; then a person decides.
 - Quote, purchase order and invoice numbers carry a short code for the device that made them (`Q-K7Q-0001`), so two people can't give out the same number.
 - Moving to a different space shares everything this browser holds with the new one, except what that space has already deleted.
-- The ledger isn't shared yet, so a colleague's payment shows on the invoice but is only in the ledger of the device that recorded it.
+- The ledger and bank lines are only shared once Finance or the MD switches that on: see [Sharing the accounts](#sharing-the-accounts).
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
@@ -41,6 +41,26 @@ How colleagues share data through their company's own Google or Microsoft storag
 | Microsoft adapter | `packages/storage/src/sync/sharePointStore.ts` | Built and tested against a simulated Graph API, and on 24 December 2026 on a live Microsoft 365 Business Basic tenant: the built-in live check passed all seven steps (author recorded by Microsoft, about 0.3 s a write). Two people shared, clashed and were removed on it the same day, then took one sale from lead to reconciled bank payment. Uses `Sites.Selected`, asked for when team sync is switched on |
 | Wiring into the app | `sync/tableBridge.ts` connects any table; `SYNCED_TABLES` in `sync/teamSync.ts` lists contacts, staff, projects, templates, stock, Gift Aid claims, suppliers, purchase orders, supplier quotes, dispatch orders, credit notes, transactions, shipping costs, invoices, campaigns, unsubscribes, stock movements, call logs, quotes, approvals, training, 1:1s, goals, whiteboards, XP awards and tasks. Conflict screen; Tools → Team sync | **Built, off by default.** Run on two real Google accounts on 23 and 24 December 2026 (changes arrive, clashes ask, view only refused, removed person stopped). Links to records keyed by a local auto-number (a quote's customer, a person's manager, a team board) are shared as the target's sync ID and turned back into each device's own number (`TableSpec.refs`); the same person added on two devices is matched by email and kept once. Journal entries and bank lines wait for the shared-ledger milestone. |
 | Conflict screen | Shows both versions and lets the person choose | **Not built** |
+
+## Sharing the accounts
+
+Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space: everyone's Biscuit follows it at its next sync, and uses the same VAT scheme.
+
+**Everyone who can open the space can then read the accounts**, whatever their department, because access is decided by the shared folder and not by roles in Biscuit. If some people shouldn't see them, don't switch it on in a space they can open.
+
+How it stays right (`postings.ts`, `sync/ledgerSync.ts`):
+
+- Entries are never edited or merged. Each says what it records, such as one payment on one invoice.
+- If two people record the same thing while apart, one counts and the other is cancelled by a reversing entry with the same date. Every device picks the same one. Nothing is deleted.
+- When a clash on an invoice, bill or bank line is settled by hand, whatever the dropped version had put in the ledger is cancelled too.
+- The same bank statement imported on two devices is one set of lines. If two people match a line to different things, Biscuit asks.
+- Entries made before this version get an ID from what they say, so a laptop restored from another's backup doesn't double the books.
+
+Things to know:
+
+- Before a VAT return, check everyone who takes payments has synced. Biscuit can't know about a payment still waiting on a laptop that's switched off.
+- A correction takes the date of the entry it corrects, which can be in a VAT period you've already filed. Check the return for that period, or ask your accountant.
+- Wages and other payments listed as transactions were already shared through team sync before this.
 
 ## Other places to sync
 

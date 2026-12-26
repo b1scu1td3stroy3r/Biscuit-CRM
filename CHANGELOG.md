@@ -21,8 +21,12 @@
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+- Share the accounts (Tools → Team sync, Finance or the MD): ledger entries and bank lines reach every device in the space, so VAT returns and accounts are right wherever a sale or payment was recorded. If two people record the same thing, it counts once.
 
 **Fixed**
+- Team sync wrote everything waiting to go out as one file, and colleagues' devices refuse files with more than 5,000 changes, for good. It now splits them.
+- When two people made the same edit, Biscuit filed the settled record as an invoice whatever it was, so someone joining later could receive a customer or supplier in the wrong place.
+- With team sync on, an invoice number dropped because two people issued the same invoice could be given to a different invoice.
 - Finance offered to bill a dispatched order again when its invoice had been typed by hand, made from a deal or made by an older version. It now shows the customer's invoices that could be for that order, and one click marks the order as billed on one.
 - Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
 - Team sync said "0 sent" when changes had gone out: switching sync on started two runs and showed the second. It now says when changes were last sent and received, and switching on starts one run.

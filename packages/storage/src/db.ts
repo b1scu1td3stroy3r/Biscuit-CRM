@@ -189,6 +189,12 @@ export interface JournalEntry {
   vatRate?: number;
   /** The VAT-inclusive amount of the whole bank line. */
   grossAmount?: number;
+  /** What this entry records, which entries were made with it, and its place among them (postings.ts). */
+  source?: string;
+  posting?: string;
+  line?: number;
+  /** The posting this one cancels or puts back. */
+  undoes?: string;
 }
 
 export interface BankStatementLine {

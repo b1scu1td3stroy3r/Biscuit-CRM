@@ -11,6 +11,7 @@ import {
   resolveConflict,
   resolveSharePointSite,
   runTeamSyncNow,
+  shareLedgerWithTeam,
   saveTeamSyncSettings,
   storeFor,
   TeamSyncSettings,
@@ -31,6 +32,7 @@ import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '.
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { chooseFolder, folderAccessSupported, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
+import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { deviceSigner } from '../packages/storage/src/sync/signing';
 import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
@@ -42,13 +44,14 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager' };
+const FIELD_LABELS: Record<string, string> = { payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to' };
 
 /** A field's value as a person would say it. */
 function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
     return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
   }
+  if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
@@ -58,7 +61,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
-  const pick = (d: Record<string, unknown> | undefined) => d && ([d.number, d.customerName].filter(Boolean).join(', ') || d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName);
+  const pick = (d: Record<string, unknown> | undefined) => d && ([d.number, d.customerName].filter(Boolean).join(', ') || d.name || d.title || d.item || d.poNumber || d.orderNumber || d.reference || d.counterparty || d.vendorName || d.description || d.memo);
   const label = ENTITY_LABELS[record.entityType] || 'Record';
   const title = `${label}: ${String(pick(record.data) || versions.map((v) => pick(v.data)).find(Boolean) || 'untitled')}`;
   return (
@@ -132,6 +135,33 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Finance or the MD can share the accounts with the space. Everyone else sees whether they're shared. */
+function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const who = loadIdentity();
+  const mayChange = who?.role === 'MD' || who?.role === 'Finance';
+  const on = !!status.ledger?.on;
+  const change = async () => {
+    if (!window.confirm(on
+      ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
+      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.`)) return;
+    setBusy(true); setError('');
+    try { await shareLedgerWithTeam(!on, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', who?.name || 'Someone'); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
+    setBusy(false);
+  };
+  return (
+    <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+      <p className="text-slate-200 font-semibold">Accounts: {on ? 'shared with this space' : 'kept on each device'}</p>
+      <p>{on
+        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced.</>
+        : 'Each device only has the sales and payments recorded on it, so do VAT returns and accounts on one device, or share them.'}</p>
+      {mayChange && <button onClick={change} disabled={busy || status.running} className="underline text-slate-300 hover:text-white disabled:opacity-50">{busy ? 'Working…' : on ? 'Stop sharing the accounts' : 'Share the accounts'}</button>}
+      {error && <p role="alert" className="text-rose-400">{error}</p>}
     </div>
   );
 }
@@ -285,6 +315,7 @@ export default function TeamSyncPanel() {
             {settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
+          {settings.enabled && status.lastRunAt && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.enabled && (
             <p className="flex items-center gap-2">

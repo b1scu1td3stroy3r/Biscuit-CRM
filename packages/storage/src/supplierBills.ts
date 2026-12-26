@@ -3,9 +3,11 @@
 // The ledger entries for a supplier's bill, from whichever screen it came.
 
 import { db, JournalEntry } from './db';
+import { liveEntries } from './postings';
 import { ACCOUNTS, postingsForPurchaseInvoice, splitNet, VatCode } from './vat';
 
 export interface SupplierBill {
+  id?: string;
   reference?: string;
   /** The supplier's own invoice number. Older bills only have it at the start of `reference`. */
   invoiceNumber?: string;
@@ -30,7 +32,7 @@ export function billVatCode(tx: SupplierBill): VatCode {
 /** The cost and its VAT, or nothing if this bill is in the ledger already. */
 export async function supplierBillPostings(tx: SupplierBill, date: string, memo = billMemo(tx)): Promise<JournalEntry[]> {
   const reference = billReference(tx);
-  const already = (await db.journalEntries.where('reference').equals(reference).toArray())
+  const already = liveEntries(await db.journalEntries.where('reference').equals(reference).toArray())
     .some((e) => e.creditAccount === ACCOUNTS.creditors && e.memo?.startsWith(billMemo(tx)));
   if (already) return [];
   const net = Number(tx.netAmount) || Number(tx.grossAmount) || 0;
