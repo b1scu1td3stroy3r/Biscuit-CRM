@@ -2,7 +2,7 @@
 //
 // What search engines and shared links say about Biscuit, in one place.
 
-import { REPO, SOURCEFORGE_URL, TRUSTPILOT_URL, YOUTUBE_URL } from './supportLinks';
+import { REPO, SOURCEFORGE_URL } from './supportLinks';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://biscuitcrm.app').trim().replace(/\/+$/, '');
 export const SITE_TITLE = 'Free CRM and Invoicing for UK Small Businesses | Biscuit CRM';
@@ -29,7 +29,7 @@ export const STRUCTURED_DATA = {
   screenshot: `${SITE_URL}/front/customers.webp`,
   isAccessibleForFree: true,
   license: 'https://opensource.org/license/mit',
-  sameAs: [REPO, SOURCEFORGE_URL, YOUTUBE_URL, TRUSTPILOT_URL],
+  sameAs: [REPO, SOURCEFORGE_URL],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
 };
 

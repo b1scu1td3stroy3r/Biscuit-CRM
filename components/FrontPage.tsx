@@ -1,5 +1,5 @@
 import { GUIDES } from '../lib/guides';
-import { DONATE_URL, REPO, SOURCEFORGE_URL, TRUSTPILOT_URL, YOUTUBE_URL } from '../lib/supportLinks';
+import { DONATE_URL, REPO, SOURCEFORGE_URL } from '../lib/supportLinks';
 
 // The front page below the sign-in: what Biscuit does, where records live, how
 // far to trust it and common questions. Plain HTML from the server, so search
@@ -118,8 +118,6 @@ export default function FrontPage() {
             {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href={SOURCEFORGE_URL} target="_blank" rel="noopener noreferrer">Biscuit on SourceForge</a></li>
-            <li><a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer">YouTube</a></li>
-            <li><a href={TRUSTPILOT_URL} target="_blank" rel="noopener noreferrer">Trustpilot</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>
             <li><a href={DONATE_URL} target="_blank" rel="noopener noreferrer">Chip in</a></li>
