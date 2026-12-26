@@ -7,6 +7,7 @@ import React from 'react';
 import { Cloud, Loader2, Lock, PhoneCall, PoundSterling, Server, Users } from 'lucide-react';
 import type { DepartmentRole } from '../packages/storage/src/db';
 import type { Identity } from '../packages/storage/src/identity';
+import { DONATE_URL } from '../lib/supportLinks';
 
 export interface ServerForm { url: string; username: string; password: string; name: string; role: DepartmentRole; soleTrader: boolean }
 
@@ -102,6 +103,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onServer, s
             <a href="https://github.com/b1scu1td3stroy3r/Biscuit-CRM" target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">See the code</a>
             {' · '}<a href="/privacy" className="underline hover:text-slate-300">Privacy</a>
             {' · '}<a href="/terms" className="underline hover:text-slate-300">Terms</a>
+            {' · '}<a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">Chip in</a>
           </p>
         </section>
 

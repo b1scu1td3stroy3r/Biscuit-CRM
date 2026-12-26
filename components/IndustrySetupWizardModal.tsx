@@ -11,7 +11,7 @@ interface IndustrySetupWizardModalProps {
 }
 
 export default function IndustrySetupWizardModal({ isOpen, onClose, onApplyProfile }: IndustrySetupWizardModalProps) {
-  const [selectedProfile, setSelectedProfile] = useState<string>('charity');
+  const [selectedProfile, setSelectedProfile] = useState<string>('services');
 
   if (!isOpen) return null;
 
@@ -21,7 +21,7 @@ export default function IndustrySetupWizardModal({ isOpen, onClose, onApplyProfi
       name: 'Charity & Voluntary Non-Profit',
       icon: Heart,
       color: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-      description: 'Enables 25% HMRC Gift Aid tax recovery, voluntary grant tracking, and zero-vat donor receipts.'
+      description: 'For organisations HMRC recognises as a charity, charitable trust or community amateur sports club. Switch on Gift Aid in IT Helpdesk with your HMRC reference.'
     },
     {
       id: 'construction',
