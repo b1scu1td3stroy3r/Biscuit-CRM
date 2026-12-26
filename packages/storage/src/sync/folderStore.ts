@@ -31,6 +31,7 @@ export interface DirHandle {
   queryPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
   requestPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
   isSameEntry?(other: DirHandle): Promise<boolean>;
+  resolve?(inside: DirHandle): Promise<string[] | null>;
 }
 export interface FileHandle {
   kind: 'file';
@@ -59,9 +60,22 @@ export async function folderPermission(dir: DirHandle, ask: boolean): Promise<bo
 
 const isNotFound = (e: any) => e?.name === 'NotFoundError' || e?.name === 'TypeMismatchError';
 
+/**
+ * True when someone chose the "Biscuit" folder that Biscuit made inside the
+ * shared folder, rather than the shared folder itself. Both must lead to the
+ * same place, or they'd be told there are no spaces and start a separate one.
+ */
+async function isBiscuitsOwn(dir: DirHandle): Promise<boolean> {
+  if (dir.name !== 'Biscuit') return false;
+  const has = async (name: string) => { try { await dir.getDirectoryHandle(name); return true; } catch (e) { if (isNotFound(e)) return false; throw e; } };
+  // One that already has its own "Biscuit" inside has been used as the shared folder: leave it be.
+  return !(await has('Biscuit')) && ((await has('Team')) || (await has('Backups')));
+}
+
+/** Opens a path under the chosen folder. Paths start with "Biscuit". */
 async function subdir(dir: DirHandle, path: string[], create: boolean): Promise<DirHandle> {
   let d = dir;
-  for (const p of path) d = await d.getDirectoryHandle(p, { create });
+  for (const p of path[0] === 'Biscuit' && (await isBiscuitsOwn(dir)) ? path.slice(1) : path) d = await d.getDirectoryHandle(p, { create });
   return d;
 }
 

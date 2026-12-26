@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
 import { chooseFolder, folderState, folderSyncStore, ownBackupTargets, savedFolder, usableFolder } from '../packages/storage/src/ownStorage';
 import type { DirHandle } from '../packages/storage/src/sync/folderStore';
-import { initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
+import { storageAnswers, initialTeamSyncProvider, syncSummary } from '../packages/storage/src/sync/teamSync';
 
 const ls = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k), clear: () => ls.clear() };
@@ -52,14 +52,33 @@ describe('backup and team folders', () => {
     nextPick = folder('Shared team');
     await chooseFolder('team');
     nextPick = folder('Shared team (same folder)', 'Shared team');
-    await expect(chooseFolder('backup')).rejects.toThrow(/colleagues can open/);
+    await expect(chooseFolder('backup')).rejects.toThrow(/colleagues could open/);
     expect(await savedFolder('backup')).toBeNull();
 
     settings.clear();
     nextPick = folder('My backups');
     await chooseFolder('backup');
     nextPick = folder('My backups', 'My backups');
-    await expect(chooseFolder('team')).rejects.toThrow(/your backup folder/);
+    await expect(chooseFolder('team')).rejects.toThrow(/your backups are kept/);
+  });
+
+  it('refuses a backup folder inside the team folder, but not a team folder inside a private one', async () => {
+    const at = (path: string) => ({ ...folder(path.split('/').at(-1)!, path), resolve: async (o: any) => (o.entry === path ? [] : o.entry.startsWith(path + '/') ? o.entry.slice(path.length + 1).split('/') : null) }) as any;
+    const tryBoth = async (team: string, backup: string) => {
+      const out: boolean[] = [];
+      for (const first of ['team', 'backup'] as const) {
+        settings.clear();
+        nextPick = at(first === 'team' ? team : backup); await chooseFolder(first);
+        nextPick = at(first === 'team' ? backup : team);
+        out.push(await chooseFolder(first === 'team' ? 'backup' : 'team').then(() => true, () => false));
+      }
+      return out;
+    };
+    expect(await tryBoth('D/Shared', 'D/Shared/Biscuit')).toEqual([false, false]);
+    expect(await tryBoth('D/Shared', 'D/Shared/Mine/Private')).toEqual([false, false]);
+    expect(await tryBoth('D/Shared/Biscuit', 'D/Shared')).toEqual([false, false]); // backups would go into Shared/Biscuit
+    expect(await tryBoth('D/Mine/Team', 'D/Mine')).toEqual([true, true]);
+    expect(await tryBoth('D/Shared', 'D/Private')).toEqual([true, true]);
   });
 
   it('after a browser restart, still names the folder and asks only when told to', async () => {
@@ -117,5 +136,24 @@ describe('Team sync window', () => {
       .toMatch(/Sent 3 changes at .+; received 2 changes at .+\.$/);
     expect(syncSummary({ lastRunAt: at('18:20:30'), lastSent: null, lastReceived: null })).toMatch(/Nothing sent or received yet\.$/);
     expect(syncSummary({ lastRunAt: null, lastSent: null, lastReceived: null })).toBe('Waiting for the first sync.');
+  });
+});
+
+describe('a drive that has gone', () => {
+  it('is reported in good time, asked only once while it hangs, and noticed when it is back', async () => {
+    let asked = 0, answer!: (r: any) => void;
+    const hang = () => { asked++; return new Promise<any>((r) => { answer = r; }); };
+    expect(await storageAnswers('folder/A', hang, 20)).toMatch(/isn’t answering.*safe on this device/);
+    expect(await storageAnswers('folder/A', hang, 20)).toMatch(/isn’t answering/);
+    expect(asked).toBe(1);
+    answer({ ok: true, value: {} });
+    await new Promise((r) => setTimeout(r));
+    expect(await storageAnswers('folder/A', async () => ({ ok: true, value: {} }) as any, 20)).toBeNull();
+  });
+  it('says which kind of problem it is', async () => {
+    const say = (kind: string) => storageAnswers(`folder/${kind}`, async () => ({ ok: false, error: { kind, message: 'x' } }) as any, 20);
+    expect(await say('not_found')).toMatch(/can’t find the shared space/);
+    expect(await say('provider_outage')).toMatch(/can’t be reached/);
+    expect(await say('permission_denied')).toBeNull();
   });
 });

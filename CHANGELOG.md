@@ -26,6 +26,11 @@
 - The setup checklist now leads from your business details to your first customer and first invoice, highlights what's next, and leaves out steps that don't apply to you.
 
 **Fixed**
+- Team sync said "Syncing…" for minutes when its network drive had gone. It now says within 15 seconds that the drive isn't answering, and that your changes are safe.
+- If a network drive wasn't connected, team sync could write to the empty folder left in its place and count those changes as sent. It now stops instead.
+- Team sync through a folder: choosing the "Biscuit" folder inside the shared one said there were no spaces, so people could start a separate one by mistake. Either folder now leads to the same place.
+- Backups could be put in a folder inside the team folder, where colleagues could open them. Biscuit now refuses that, and stops automatic backups to one already set up that way.
+- The clash screen showed internal IDs for linked records. It now shows names.
 - A business with no VAT number had 20% VAT added to new invoices and quote lines by default. Only registered businesses can charge VAT, so these now start with none, and Biscuit warns you if you choose a VAT rate without a VAT number saved. If you are registered, check your VAT number is in Finance → Invoices → Invoice settings.
 - Buttons on the setup checklist opened screens out of sight further down the page.
 - Quotes couldn't be started without a customer, and there was no way to add one from there.
