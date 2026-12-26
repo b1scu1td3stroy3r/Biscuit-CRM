@@ -30,6 +30,7 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
+import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -195,6 +196,8 @@ interface Saved {
   meta: BridgeMeta;
   /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
   scheme?: string;
+  /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
+  vatNumber?: string;
 }
 
 const stateKey = (s: TeamSyncSettings) => `team:${s.provider}:${s.siteId || 'drive'}:${s.spaceId}`;
@@ -274,9 +277,11 @@ export interface TeamSyncStatus {
   conflicts: SyncedRecord[];
   /** Whether this space shares the ledger and bank lines, and who switched it. Null until the first sync says. */
   ledger: LedgerSharing | null;
+  /** The team's VAT number, and this device's if it's a different one. Null until someone shares one. */
+  vat: (SharedVatNumber & { differs?: string }) | null;
 }
 
-let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null };
+let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null, vat: null };
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
@@ -394,6 +399,18 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
       }
       await combinePayments(engine, s.spaceId, report);
+      let vatNumber = saved.vatNumber, vatDiffers: string | undefined;
+      if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
+        const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
+        const who = loadIdentity();
+        const before = sharedVatNumber(engine, s.spaceId);
+        ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at) {
+          const sent = await engine.push();
+          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+          Object.assign(report.errors, sent.errors);
+        }
+      }
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -422,7 +439,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       } else scheme = undefined;
       const recounted = await recountStock();
       const conflicts = conflictsFor(engine, s.spaceId);
-      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme });
+      const vat = sharedVatNumber(engine, s.spaceId);
+      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber });
       const errors = Object.values(report.errors);
       const at = new Date().toISOString();
       const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
@@ -436,6 +454,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         conflicts,
         ledger,
+        vat: vat && { ...vat, differs: vatDiffers },
       });
       if (applied.added + applied.updated + applied.removed + recounted) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };

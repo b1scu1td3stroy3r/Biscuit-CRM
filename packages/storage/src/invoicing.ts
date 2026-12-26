@@ -182,9 +182,13 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
  * without a VAT number it starts with none.
  */
 export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
-/** Says so if VAT is about to be charged by a business with no VAT number saved. */
-export function vatWithoutNumber(lines: Pick<InvoiceLine, 'vatCode'>[], company?: Pick<CompanyDetails, 'vatNumber'>): string | null {
-  return company && !company.vatNumber?.trim() && lines.some((l) => rateFor(l.vatCode) > 0) ? 'This adds VAT, but your business details have no VAT number. You can only charge VAT if you’re registered. If you are, add the number; if not, choose “Outside the scope of VAT”.' : null;
+/** Says so if VAT is about to be charged with no VAT number saved, or left off by a business that has one. */
+export function vatProblem(lines: Pick<InvoiceLine, 'vatCode' | 'quantity' | 'unitPrice'>[], company?: Pick<CompanyDetails, 'vatNumber'>): string | null {
+  if (!company) return null;
+  if (company.vatNumber?.trim()) {
+    return lines.some((l) => l.vatCode === 'outside_scope' && l.quantity * l.unitPrice !== 0) ? 'Your business has a VAT number, but this has a line with no VAT on it. Choose the line’s VAT rate, unless it really is outside the scope of VAT.' : null;
+  }
+  return lines.some((l) => rateFor(l.vatCode) > 0) ? 'This adds VAT, but your business details have no VAT number. You can only charge VAT if you’re registered. If you are, add the number; if not, choose “Outside the scope of VAT”.' : null;
 }
 
 /** A draft invoice for a won deal. */

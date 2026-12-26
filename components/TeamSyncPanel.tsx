@@ -311,7 +311,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. Each person’s business set-up and HR records stay on their own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The VAT number is shared, but the rest of each person’s business set-up and HR records stay on their own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -329,6 +329,11 @@ export default function TeamSyncPanel() {
             {settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
+          {settings.enabled && status.vat && (status.vat.differs ? (
+            <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
+          ) : (
+            <p>VAT number: {status.vat.number ? `${status.vat.number}, the same for the whole team.` : 'none, so nobody in the team adds VAT.'} Finance or the MD can change it in Finance → Invoices → Invoice settings.</p>
+          ))}
           {settings.enabled && status.lastRunAt && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.provider === 'folder' && access === false && (

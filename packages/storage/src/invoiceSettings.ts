@@ -15,7 +15,14 @@ export interface InvoiceSettings {
   /** Send due reminders by themselves whenever Biscuit is open. */
   autoSendReminders: boolean;
   credit: CreditPolicy;
+  /** The VAT number someone took out on purpose, so a blank one here isn't mistaken for one never filled in. */
+  vatRemoved?: string;
 }
+
+/** Fired when team sync brings in the VAT number, so open screens use it. */
+export const BUSINESS_DETAILS_EVENT = 'biscuit:business-details';
+/** "gb 123 4567 89" and "123456789" are the same VAT number. */
+export const plainVatNumber = (n?: string) => (n || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^GB/, '');
 
 const KEY = 'biscuit_invoice_settings';
 
@@ -41,6 +48,8 @@ export async function loadInvoiceSettings(): Promise<InvoiceSettings> {
     credit: DEFAULT_CREDIT_POLICY,
   };
   if (!saved) return base;
+  // The one kept for HMRC fills a blank, unless that's the number they took out.
+  if (saved.vatRemoved && plainVatNumber(saved.vatRemoved) === plainVatNumber(base.company.vatNumber)) base.company.vatNumber = '';
   return {
     ...base,
     ...saved,
@@ -52,6 +61,20 @@ export async function loadInvoiceSettings(): Promise<InvoiceSettings> {
 
 export async function saveInvoiceSettings(s: InvoiceSettings) {
   await db.settings.put({ key: KEY, value: s, updatedAt: new Date().toISOString() } as any);
+}
+
+/**
+ * Saves a settings form. `opened` is what the form started from: if the VAT
+ * number wasn't touched, one that arrived from the team meanwhile is kept.
+ */
+export async function saveSettingsForm(s: InvoiceSettings, opened: InvoiceSettings): Promise<InvoiceSettings> {
+  const now = await loadInvoiceSettings();
+  const touched = (s.company.vatNumber || '') !== (opened.company.vatNumber || '');
+  const vatNumber = (touched ? s : now).company.vatNumber?.trim() || '';
+  const vatRemoved = vatNumber ? undefined : touched ? opened.company.vatNumber : now.vatRemoved;
+  const next = { ...s, company: { ...s.company, vatNumber }, vatRemoved };
+  await saveInvoiceSettings(next);
+  return next;
 }
 
 export async function fetchGbpRate(currency: string, date?: string): Promise<number> {

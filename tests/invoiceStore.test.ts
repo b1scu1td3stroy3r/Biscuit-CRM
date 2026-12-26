@@ -4,7 +4,7 @@ import { toIsoDate } from '../packages/storage/src/dates';
 import { parseBankCsv } from '../packages/storage/src/bankMatch';
 import {
   CREDIT_METHOD, duplicateNumbers, FX_ACCOUNT, Invoice, invoiceTotals, isAlreadyInvoiced, isOpen, issue, newDraft, nextInvoiceNumber,
-  postingsForIssue, postingsForPayment, recordPayment, DEFAULT_REMINDERS, startingVat, vatWithoutNumber,
+  postingsForIssue, postingsForPayment, recordPayment, DEFAULT_REMINDERS, startingVat, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { claimReminder, creditInvoices, invoiceForContact, invoiceSeries, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
@@ -148,9 +148,11 @@ describe('a business with no VAT number', () => {
     expect((await vat()).box1).toBe(0);
     expect(startingVat({ vatNumber: ' ' })).toBe('outside_scope');
     expect(startingVat({ vatNumber: 'GB123456789' })).toBe('standard');
-    expect(vatWithoutNumber([{ vatCode: 'standard' }], { vatNumber: '' })).toContain('no VAT number');
-    expect(vatWithoutNumber([{ vatCode: 'standard' }], { vatNumber: 'GB1' })).toBeNull();
-    expect(vatWithoutNumber([{ vatCode: 'outside_scope' }], {})).toBeNull();
+    expect(vatProblem([{ vatCode: 'standard', quantity: 1, unitPrice: 10 }], { vatNumber: '' })).toContain('no VAT number');
+    expect(vatProblem([{ vatCode: 'standard', quantity: 1, unitPrice: 10 }], { vatNumber: 'GB1' })).toBeNull();
+    expect(vatProblem([{ vatCode: 'outside_scope', quantity: 1, unitPrice: 10 }], {})).toBeNull();
+    expect(vatProblem([{ vatCode: 'outside_scope', quantity: 1, unitPrice: 10 }], { vatNumber: 'GB1' })).toContain('no VAT on it');
+    expect(vatProblem([{ vatCode: 'zero', quantity: 1, unitPrice: 10 }], { vatNumber: 'GB1' })).toBeNull();
   });
 });
 

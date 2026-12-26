@@ -15,6 +15,7 @@ import { localDocs } from '../localDocs';
 import { bankLineKey, contentOf, SOURCE, stableKey, timesUndone, undoPosting } from '../postings';
 import type { SyncEngine } from './engine';
 import { stable, TableSpec } from './tableBridge';
+import { latestVatNumber, VAT_NUMBER } from './vatNumberSync';
 
 export const LEDGER_TABLES: TableSpec[] = [
   { entityType: 'journalEntry', table: 'journalEntries', key: 'auto', localOnly: ['linkedEntityId'] },
@@ -100,6 +101,7 @@ export function mergeLedger(entityType: string, versions: Version[]): Record<str
   if (versions.some((v) => v.deleted)) return null;
   const all = versions.map((v) => v.data).sort((a, b) => stable(a).localeCompare(stable(b)));
   if (entityType === LEDGER_SWITCH) return versions[0].data;
+  if (entityType === VAT_NUMBER) return latestVatNumber(all);
   if (entityType === 'journalEntry') {
     // Only ticking off against the bank changes an entry, and a tick is never taken back.
     const rest = (d: any) => { const { reconciled: _r, ...x } = d; return stable(x); };

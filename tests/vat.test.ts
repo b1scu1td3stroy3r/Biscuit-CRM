@@ -131,6 +131,14 @@ describe('invoice basis', () => {
     expect(e.every((x) => x.grossAmount === 1200 && x.vatCode === 'standard')).toBe(true);
   });
 
+  it('a business that isn’t VAT registered still has sales, and none of them on a VAT return', () => {
+    const sold = postingsForSalesInvoice({ date: '2026-03-30', reference: 'I', memo: '', net: 100, code: 'outside_scope' });
+    const back = postingsForCreditNote({ date: '2026-03-31', reference: 'C', memo: '', net: 40, code: 'outside_scope' });
+    expect(sold.map((x) => [x.creditAccount, x.amount])).toEqual([['4000 Sales Revenue', 100]]);
+    expect(back.map((x) => [x.debitAccount, x.amount])).toEqual([['4000 Sales Revenue', 40]]);
+    expect(computeVatReturn([...sold, ...back])).toMatchObject({ box1: 0, box6: 0 });
+  });
+
   it('counts VAT in the quarter the invoice is issued, not when it is paid', () => {
     const ledger = [
       ...sale('2026-03-30', 1000),

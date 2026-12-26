@@ -9,8 +9,8 @@ import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2,
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
 import { allowedActions, isExpired, Quote, QuoteLine, quoteTotals, approvalFor } from '../packages/storage/src/quoting';
 import { convertToInvoice, convertToOrder, markAccepted, markDeclined, markSent, newQuote, revise, saveDraft, submitQuote } from '../packages/storage/src/quoteStore';
-import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { CompanyDetails, startingVat, vatWithoutNumber } from '../packages/storage/src/invoicing';
+import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { CompanyDetails, startingVat, vatProblem } from '../packages/storage/src/invoicing';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
@@ -46,7 +46,12 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
   const today = new Date().toISOString().slice(0, 10);
 
   const [company, setCompany] = useState<CompanyDetails | undefined>();
-  useEffect(() => { loadInvoiceSettings().then((s) => setCompany(s.company)).catch(() => {}); }, []);
+  useEffect(() => {
+    const read = () => { loadInvoiceSettings().then((s) => setCompany(s.company)).catch(() => {}); };
+    read();
+    window.addEventListener(BUSINESS_DETAILS_EVENT, read);
+    return () => window.removeEventListener(BUSINESS_DETAILS_EVENT, read);
+  }, []);
 
   const load = async () => {
     const [q, inv, s] = await Promise.all([db.quotes.toArray(), db.inventory.toArray(), loadStructure()]);
@@ -154,7 +159,7 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
           </div>
           <textarea aria-label="Notes for the customer" rows={2} placeholder="Notes for the customer (optional)" className={input} value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
           <div className="grid md:grid-cols-2 gap-3 items-start">
-            {vatWithoutNumber(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatWithoutNumber(editing.lines, company)}</p>}
+            {vatProblem(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatProblem(editing.lines, company)}</p>}
             <div className={`rounded-xl border p-3 text-xs ${need?.rank ? 'border-amber-500/30 bg-amber-500/5 text-amber-200' : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'}`}>
               {need?.rank ? (<><p className="font-semibold flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Needs approval from {RANK_LABEL[need.rank as 1 | 2 | 3]}</p><ul className="list-disc ml-5 mt-1">{need.reasons.map((r) => <li key={r}>{r}</li>)}</ul><p className="mt-1 text-amber-300/80">If that's you or above, it's approved when you submit.</p></>)
                 : <p className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Within the rules: approved when you submit.</p>}

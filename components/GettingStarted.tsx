@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import { liveQuery } from 'dexie';
 import { db } from '../packages/storage/src/db';
-import { loadInvoiceSettings, saveInvoiceSettings, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { loadInvoiceSettings, saveSettingsForm, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import { mailStatus, MailStatus } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -167,7 +167,7 @@ export default function GettingStarted({ identity, onOpen }: Props) {
               e.preventDefault();
               if (!form.name.trim()) return;
               const next = { ...settings, company: { ...settings.company, ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) } };
-              await saveInvoiceSettings(next);
+              await saveSettingsForm(next, settings);
               localStorage.setItem('biscuit_crm_company_name', form.name.trim());
               setEditing(false);
               refresh();

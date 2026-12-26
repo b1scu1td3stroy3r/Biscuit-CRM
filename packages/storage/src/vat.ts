@@ -95,21 +95,23 @@ function docEntries(d: DocPosting & { gross?: number }, lines: { dr: string; cr:
   return lines.filter((l) => l.amount > 0).map((l) => ({ ...base, debitAccount: l.dr, creditAccount: l.cr, amount: l.amount }));
 }
 
+// Anything invoiced is a sale, whatever its VAT code: a business that isn't VAT
+// registered puts every line outside the scope, and that's still its turnover.
+// The code on the entry keeps it out of the VAT return.
+
 /** Invoice basis: a sales invoice issued. The customer owes the gross; sales and output VAT are recognised now. */
 export function postingsForSalesInvoice(d: DocPosting): JournalEntry[] {
   const { net, vat } = splitNet(d.net, d.code);
-  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
   return docEntries(d, [
-    { dr: ACCOUNTS.debtors, cr: income, amount: net },
+    { dr: ACCOUNTS.debtors, cr: ACCOUNTS.sales, amount: net },
     { dr: ACCOUNTS.debtors, cr: ACCOUNTS.outputVat, amount: vat },
   ]);
 }
 
 /** A sale where the VAT is already known, such as a share of an invoice or one in another currency. */
 export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[] {
-  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
   return docEntries({ ...d, gross: toPounds(toPence(d.net) + toPence(d.vat)) }, [
-    { dr: ACCOUNTS.debtors, cr: income, amount: d.net },
+    { dr: ACCOUNTS.debtors, cr: ACCOUNTS.sales, amount: d.net },
     { dr: ACCOUNTS.debtors, cr: ACCOUNTS.outputVat, amount: d.vat },
   ]);
 }
@@ -118,9 +120,8 @@ export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[]
 export function postingsForCreditNote(d: DocPosting & { vat?: number }): JournalEntry[] {
   const { net } = splitNet(d.net, d.code);
   const vat = d.vat ?? splitNet(d.net, d.code).vat;
-  const income = d.code === 'outside_scope' ? ACCOUNTS.otherIncome : ACCOUNTS.sales;
   return docEntries({ ...d, gross: toPounds(toPence(net) + toPence(vat)) }, [
-    { dr: income, cr: ACCOUNTS.debtors, amount: net },
+    { dr: ACCOUNTS.sales, cr: ACCOUNTS.debtors, amount: net },
     { dr: ACCOUNTS.outputVat, cr: ACCOUNTS.debtors, amount: vat },
   ]);
 }

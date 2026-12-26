@@ -13,10 +13,10 @@ import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInv
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
   draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
-  reminderDue, reminderEmail, startingVat, ukDate, vatWithoutNumber,
+  reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
-import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
@@ -81,6 +81,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   useEffect(() => {
     loadInvoiceSettings().then(setSettings);
     mailStatus().then(setMail).catch(() => {});
+    const again = () => { loadInvoiceSettings().then(setSettings); };
+    window.addEventListener(BUSINESS_DETAILS_EVENT, again);
+    return () => window.removeEventListener(BUSINESS_DETAILS_EVENT, again);
   }, []);
 
   const blank = (s: InvoiceSettings) => {
@@ -509,8 +512,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           mail={mail}
           onCancel={() => setShowSettings(false)}
           onSave={async s => {
-            await saveInvoiceSettings(s);
-            setSettings(s);
+            setSettings(await saveSettingsForm(s, settings));
             setShowSettings(false);
             say('ok', 'Invoice settings saved.');
           }}
@@ -624,7 +626,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         </div>
       </div>
 
-      {vatWithoutNumber(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatWithoutNumber(inv.lines, company)}</p>}
+      {vatProblem(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatProblem(inv.lines, company)}</p>}
       {problems.length > 0 && <p className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Before issuing: {problems.join(' ')}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
