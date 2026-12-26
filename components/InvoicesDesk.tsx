@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, Download, FileText, Mail, Plus, Settings, Trash2, X } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
-import { invoiceOrder, ordersToInvoice, OrderToInvoice } from '../packages/storage/src/quoteStore';
+import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInvoice, OrderToInvoice } from '../packages/storage/src/quoteStore';
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
   draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
@@ -68,6 +68,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [paying, setPaying] = useState<Invoice | null>(null);
+  const [checking, setChecking] = useState<{ order: OrderToInvoice; found: Invoice[] } | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState<'open' | 'overdue' | 'draft' | 'paid' | 'all'>('open');
@@ -105,6 +106,12 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
   const say = (kind: 'ok' | 'error', text: string) => {
     setNotice({ kind, text });
     if (kind === 'ok') setTimeout(() => setNotice(n => (n?.text === text ? null : n)), 6000);
+  };
+
+  const draftOrder = async (o: OrderToInvoice) => {
+    const c = contacts.find(x => x.id === o.contactId);
+    const terms = settings?.termsDays;
+    try { setEditing(await invoiceOrder(o.id, c && terms != null ? termsFor(c, terms) : terms)); } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
   };
 
   const saveDraft = async (inv: Invoice) => {
@@ -308,16 +315,17 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
               <select
                 value=""
                 aria-label="Invoice an order"
-                onChange={async e => {
+                onChange={e => {
                   const o = unbilled.find(x => x.id === e.target.value);
                   if (!o) return;
-                  const c = contacts.find(x => x.id === o.contactId);
-                  try { setEditing(await invoiceOrder(o.id, c ? termsFor(c, settings.termsDays) : settings.termsDays)); } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
+                  const found = mayAlreadyBill(o, orders, all, contacts.find(x => x.id === o.contactId) as any);
+                  if (found.length) setChecking({ order: o, found });
+                  else draftOrder(o);
                 }}
                 className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200"
               >
                 <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
-                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(o.lineValues!.reduce((a, l) => a + l.quantity * l.unitPrice, 0), 'GBP')} + VAT</option>)}
+                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), 'GBP')} + VAT</option>)}
               </select>
             )}
             {wonDeals.length > 0 && (
@@ -444,6 +452,37 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
             }
           }}
         />
+      )}
+      {checking && (
+        <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
+          <p className="text-xs text-slate-300">
+            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), 'GBP')} + VAT). Check before billing it, so they aren’t charged twice.
+          </p>
+          <ul className="space-y-1.5">
+            {checking.found.slice(0, 8).map(i => {
+              const tot = invoiceTotals(i);
+              return (
+                <li key={i.id} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300">
+                  <span><b className="font-mono">{i.number || 'Draft'}</b> · {ukDate(i.issueDate || i.createdAt.slice(0, 10))} · {formatMoney(tot.net, i.currency)} + VAT · {STATUS_LABEL[displayStatus(i, t)]}{tot.netGBP === orderNet(checking.order) ? ' · same amount' : ''}</span>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await linkOrderToInvoice(checking.order.id, i.id);
+                        say('ok', `${checking.order.orderNumber} is marked as billed on ${i.number || 'that draft'}.`);
+                      } catch (err) { say('error', err instanceof Error ? err.message : String(err)); }
+                      setChecking(null);
+                    }}
+                    className={`${btn} shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white`}
+                  >It’s this one</button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setChecking(null)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Cancel</button>
+            <button onClick={() => { const o = checking.order; setChecking(null); draftOrder(o); }} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>None of these: make a draft</button>
+          </div>
+        </Modal>
       )}
       {showSettings && (
         <SettingsModal

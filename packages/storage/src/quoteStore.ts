@@ -3,7 +3,7 @@
 
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { addDays, canTakeOrder, Invoice, newDraft } from './invoicing';
+import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
@@ -125,6 +125,7 @@ export interface OrderToInvoice {
   status: string;
   paymentRoute?: string;
   invoiceId?: string;
+  recordedAt?: string;
   lineValues?: { name: string; quantity: number; unitPrice: number; vatCode?: VatCode }[];
 }
 
@@ -132,6 +133,40 @@ export interface OrderToInvoice {
 export function ordersToInvoice(orders: OrderToInvoice[], invoices: Pick<Invoice, 'id' | 'status'>[]): OrderToInvoice[] {
   const live = new Set(invoices.filter((i) => i.status !== 'void').map((i) => i.id)); // a deleted or voided invoice frees the order
   return orders.filter((o) => o.status === 'Dispatched' && o.paymentRoute === 'Invoice Terms' && !(o.invoiceId && live.has(o.invoiceId)) && !!o.lineValues?.length);
+}
+
+/** What an order comes to before VAT. */
+export const orderNet = (o: Pick<OrderToInvoice, 'lineValues'>): number =>
+  Math.round((o.lineValues || []).reduce((a, l) => a + Math.round(l.quantity * l.unitPrice * 100), 0)) / 100;
+
+/**
+ * Invoices that may already bill this order, though nothing says so: typed by
+ * hand, or made from a deal or by an older version. They're this customer's, no
+ * other order has them, and they either come to the same amount or were made
+ * after the order was. The same amount comes first.
+ */
+export function mayAlreadyBill(order: OrderToInvoice, orders: OrderToInvoice[], invoices: Invoice[], contact?: { id?: number; syncId?: string }): Invoice[] {
+  const taken = new Set(orders.filter((o) => o.id !== order.id).map((o) => o.invoiceId));
+  const name = order.customer.trim().toLowerCase();
+  const same = (i: Invoice) => invoiceTotals(i).netGBP === orderNet(order);
+  return invoices
+    .filter((i) => i.status !== 'void' && !taken.has(i.id) && ((contact && belongsTo(i, contact)) || i.customerName.trim().toLowerCase() === name))
+    .filter((i) => same(i) || (!!order.recordedAt && i.createdAt >= order.recordedAt))
+    .sort((a, b) => Number(same(b)) - Number(same(a)) || b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Records that an existing invoice covers this order, so it isn't billed again. */
+export async function linkOrderToInvoice(orderId: string, invoiceId: string): Promise<void> {
+  const orders = db.table('dispatchOrders');
+  await db.transaction('rw', orders, db.invoices, async () => {
+    const [all, invoices] = [(await orders.toArray()) as OrderToInvoice[], await db.invoices.toArray()];
+    const o = all.find((x) => x.id === orderId);
+    if (!o || !ordersToInvoice([o], invoices).length) throw new Error('That order has already been invoiced, or hasn’t been dispatched.');
+    if (!invoices.some((i) => i.id === invoiceId && i.status !== 'void')) throw new Error('That invoice has been voided or deleted.');
+    const other = all.find((x) => x.id !== orderId && x.invoiceId === invoiceId);
+    if (other) throw new Error(`That invoice already covers order ${other.orderNumber}.`);
+    await orders.update(orderId, { invoiceId });
+  });
 }
 
 /** A dispatched order → a draft invoice, ready to check and issue. The order remembers it, so it isn't billed twice. */

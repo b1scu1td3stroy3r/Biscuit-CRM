@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
-import { invoiceTotals } from '../packages/storage/src/invoicing';
+import { invoiceTotals, newDraft } from '../packages/storage/src/invoicing';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
-import { convertToOrder, invoiceOrder, ordersToInvoice, saveDraft } from '../packages/storage/src/quoteStore';
+import { convertToOrder, invoiceOrder, linkOrderToInvoice, mayAlreadyBill, ordersToInvoice, saveDraft } from '../packages/storage/src/quoteStore';
 import { approveSupplierInvoice, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
@@ -117,6 +117,27 @@ describe('from order to invoice', () => {
     await expect(invoiceOrder(o.id)).rejects.toThrow('already been invoiced');
     await db.invoices.update(inv.id, { status: 'void' });
     expect(ordersToInvoice(await orders.toArray(), await db.invoices.toArray())).toHaveLength(1);
+  });
+  it('an order billed some other way is spotted, and can be linked to that invoice instead of billed again', async () => {
+    const contact = { id: 1, name: 'Jo', company: 'Juniper', email: 'jo@juniper.test', syncId: 'c1' };
+    await db.contacts.put(contact as any);
+    const order = (id: string, x: object = {}) => ({ id, orderNumber: `ORD-${id}`, customer: 'Juniper', contactId: 1, status: 'Dispatched', paymentRoute: 'Invoice Terms', recordedAt: '2026-12-10T09:00:00.000Z', lineValues: [{ name: 'Grinder', quantity: 10, unitPrice: 85 }], ...x });
+    const inv = (id: string, unitPrice: number, createdAt: string, x: object = {}) => ({ ...newDraft({ customerName: 'Juniper', customerEmail: '', contactId: 1, contactSyncId: 'c1', lines: [{ description: 'x', quantity: 1, unitPrice, vatCode: 'standard' }] }), id, number: `INV-${id}`, status: 'paid', createdAt, ...x }) as any;
+    const orders = db.table('dispatchOrders');
+    await orders.bulkPut([order('a'), order('b'), order('c', { invoiceId: 'taken' })]);
+    await db.invoices.bulkPut([
+      inv('later', 500, '2026-12-12T09:00:00.000Z'), inv('same', 850, '2026-12-01T09:00:00.000Z'), inv('taken', 850, '2026-12-11T09:00:00.000Z'),
+      inv('older', 500, '2026-12-01T09:00:00.000Z'), inv('void', 850, '2026-12-11T09:00:00.000Z', { status: 'void' }), inv('other', 850, '2026-12-11T09:00:00.000Z', { customerName: 'Someone else', contactId: 2, contactSyncId: 'c2' }),
+    ]);
+    const all = await orders.toArray(), invoices = await db.invoices.toArray();
+    expect(mayAlreadyBill(all[0], all, invoices, contact).map((i) => i.id)).toEqual(['same', 'later']);
+    await linkOrderToInvoice('a', 'same');
+    expect(ordersToInvoice(await orders.toArray(), invoices).map((o) => o.id)).toEqual(['b']);
+    await expect(linkOrderToInvoice('b', 'same')).rejects.toThrow('already covers order ORD-a');
+    await expect(linkOrderToInvoice('b', 'void')).rejects.toThrow('voided');
+    await expect(linkOrderToInvoice('a', 'later')).rejects.toThrow('already been invoiced');
+    await db.invoices.update('same', { status: 'void' });
+    expect(ordersToInvoice(await orders.toArray(), await db.invoices.toArray())).toHaveLength(2);
   });
   it('a customer on hold can’t get goods on account through a quote', async () => {
     await db.contacts.put({ id: 1, name: 'Jo', company: 'Juniper', email: 'jo@juniper.test', creditHold: true } as any);
