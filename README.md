@@ -128,7 +128,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Wages were shared with the team before 26 December 2026. They're taken back at the next sync, but the old files stay in the shared folder. If you had real wages in Biscuit, move to a new space and delete the old folder.
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder, or anywhere inside it. If yours were there, automatic backups have stopped, so choose another folder and delete the old ones by hand.
 - Without a VAT number saved in Finance → Invoices → Invoice settings, new invoices and quotes start with no VAT. If you're registered, check it's there: with team sync on, everyone in the space gets the one Finance or the MD saved.
-- Before #110, invoices with no VAT were recorded under Other Income instead of Sales. Totals are right, but those entries aren't moved.
+- Before #111, invoices with no VAT were recorded under Other Income instead of Sales. Totals are right, but those entries aren't moved.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit with only a typed name proves nothing about who you are. Set the passcode on the setup checklist (Biscuit asks again once you have records), or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
