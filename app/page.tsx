@@ -856,9 +856,6 @@ function Dashboard() {
 
 
   
-  // State for Customer Services Refund Approval Modal
-  const [pendingRefundTicket, setPendingRefundTicket] = useState<{ id: string; name: string; amount: number } | null>(null);
-  const [dailyRefundDeduction, setDailyRefundDeduction] = useState<number>(0);
 
   const handleSelectDepartment = (dept: DepartmentRole) => {
     setDepartment(dept);

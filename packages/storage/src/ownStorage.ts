@@ -78,9 +78,15 @@ export async function usableFolder(use: FolderUse, ask: boolean): Promise<DirHan
   return (await folderPermission(dir, ask)) ? dir : null;
 }
 
+/** The saved folder's name, and whether the browser still lets Biscuit use it. Never prompts. */
+export async function folderState(use: FolderUse): Promise<{ name: string | null; allowed: boolean }> {
+  const dir = await savedFolder(use);
+  return { name: dir?.name ?? null, allowed: !!dir && (await folderPermission(dir, false)) };
+}
+
 async function needFolder(): Promise<DirHandle> {
   const dir = await usableFolder('team', false);
-  if (!dir) throw new Error('Choose your team sync folder again (Team sync): the browser needs your permission after a restart.');
+  if (!dir) throw new Error('The browser needs your permission to use the team folder again. Open Tools → Team sync and press Allow access again.');
   return dir;
 }
 

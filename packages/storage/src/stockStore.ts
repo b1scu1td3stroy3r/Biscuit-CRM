@@ -98,7 +98,7 @@ export async function dispatchOrder(orderId: string, by?: string) {
 
 export async function cancelOrder(orderId: string, by?: string) {
   const order: any = await db.table('dispatchOrders').get(orderId);
-  if (!order || order.status === 'Dispatched') throw new Error('Dispatched orders can’t be cancelled: record a return instead.');
+  if (!order || order.status === 'Dispatched') throw new Error('Dispatched orders can’t be cancelled. If the goods come back, raise a credit note in Finance → Credit Control.');
   for (const l of order.items as OrderLine[]) {
     if (l.sku && l.reservedQty! > 0) await moveStock({ sku: l.sku, type: 'release', onHandDelta: 0, reservedDelta: -l.reservedQty!, ref: order.orderNumber, note: 'Order cancelled', by });
   }

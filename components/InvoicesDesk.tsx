@@ -455,6 +455,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
       )}
       {checking && (
         <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
+          <div className="space-y-3">
           <p className="text-xs text-slate-300">
             {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), 'GBP')} + VAT). Check before billing it, so they aren’t charged twice.
           </p>
@@ -481,6 +482,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
           <div className="flex justify-end gap-2">
             <button onClick={() => setChecking(null)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Cancel</button>
             <button onClick={() => { const o = checking.order; setChecking(null); draftOrder(o); }} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>None of these: make a draft</button>
+          </div>
           </div>
         </Modal>
       )}
@@ -582,7 +584,7 @@ function InvoiceEditor({ invoice, contacts, defaultTerms, onCancel, onSave }: { 
           <div key={i} className="grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center">
             <input className={input} value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What you supplied" />
             <input className={input} type="number" min={0} step="any" value={l.quantity} onChange={e => setLine(i, { quantity: Number(e.target.value) })} />
-            <input className={input} type="number" min={0} step="0.01" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
+            <input className={input} type="number" min={0} step="any" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
             <select className={input} value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
               {VAT_CODES.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
             </select>

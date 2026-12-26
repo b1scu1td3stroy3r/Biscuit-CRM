@@ -31,6 +31,10 @@
 - An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**
+- Discounted prices were rounded to the penny before being multiplied, so an order or invoice could come to more than the quote the customer accepted (31.5p became 32p, or £1.25 over on 250). Prices now keep fractions of a penny, and quotes work out VAT the same way invoices do.
+- Refunds: a credit note on a paid invoice now says how much to pay back and waits as a refund until it's paid, instead of being marked settled. Its bank line matches the credit note, so it's no longer offered as a purchase that would reclaim the VAT twice. Returned goods can go back into stock, credit notes can be printed, and credit notes no longer count as money in or out on the Finance dashboard.
+- Removed a refund approval window that nothing opened and that recorded nothing.
+- Wages recorded in Finance were shared with everyone in the team space and posted, with the amount, on the news ticker. They now stay on the device that recorded them, ones already shared are taken back, and nothing is posted.
 - Gift Aid was offered to every business in IT Helpdesk, and switching it on did nothing. It's now offered only to charities and sports or heritage organisations, needs an HMRC charity reference, and then appears in Finance. Gifts need the donor's declaration before they count or export.
 - Finance offered to bill a dispatched order again when its invoice had been typed by hand, made from a deal or made by an older version. It now shows the customer's invoices that could be for that order, and one click marks the order as billed on one.
 - Backups and team sync no longer share one folder setting. A backup could land in the shared team folder, where colleagues could open records meant to stay on one device, and a colleague's Biscuit then offered that backup as theirs to restore and paused their own backups. Biscuit now refuses the team folder for backups (found in TEST 11).
@@ -38,6 +42,8 @@
 - The Team sync window opened on Google Drive or SharePoint and cleared your name each time; it now remembers both, and someone without a Google or Microsoft account starts on a folder.
 - The Backups window was taller than a laptop screen and couldn't be closed; it now scrolls and Escape closes it.
 - Calls logged from a deal recorded the customer's name as the caller; they now record who made the call.
+- Team sync through a folder: after restarting the browser, "Allow access again" never appeared, so the only way on was to clear the settings and choose the folder again. It's now a button in Team sync, keeps your settings, and syncs straight away. Closing the folder picker no longer shows a technical error.
+- Guide: how to connect a network drive on Linux, where browsers refuse shares opened from the file manager.
 - Whiteboard: two saves in the same millisecond could both succeed, so a stale save could overwrite someone's change. Each save is now always newer than the one it replaces.
 - After an admin approves Biscuit for the whole Microsoft organisation, Biscuit now says so instead of "Microsoft sign-in could not be verified".
 - Project board tasks were never saved; everyone was named "Managing Director" instead of their sign-in name; turning on MHRA added made-up certificates; staff import gave away free XP; the quote builder only showed an alert (#71).
