@@ -184,6 +184,7 @@ export async function invoiceOrder(orderId: string, termsDays?: number): Promise
       lines: o.lineValues!.map((l) => ({ description: l.name, quantity: l.quantity, unitPrice: l.unitPrice, vatCode: l.vatCode ?? 'standard' })),
     });
     inv.notes = `Order ${o.orderNumber}.`;
+    if ((o as any).dispatchedAt) inv.supplyDate = String((o as any).dispatchedAt).slice(0, 10);
     await db.invoices.put(inv);
     await orders.update(orderId, { invoiceId: inv.id });
     return inv;

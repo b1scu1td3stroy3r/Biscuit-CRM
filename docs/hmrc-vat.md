@@ -36,7 +36,7 @@ business must tick HMRC's declaration before anything is sent. HMRC's receipt
 - Services supplied outside the UK (`overseas`) count in box 6 with no VAT. Entries `outside_scope` count nowhere.
 - **Supplier bills typed in by hand** keep the invoice date, VAT rate and VAT amount entered. On cash basis the VAT is claimed on the day the bill is paid.
 - **Leaving the cash accounting scheme** adds the VAT on unpaid sales invoices, and on unpaid supplier bills, to the ledger on the day of the switch (`leaveCashAccounting`). Biscuit shows the amounts first. HMRC can allow 6 more months for the sales part (VAT Notice 731, section 6.4); Biscuit doesn't spread it.
-- Biscuit doesn't do the reverse charge, postponed import VAT, partial exemption or the flat rate scheme, and hasn't been reviewed by an accountant.
+- Biscuit doesn't do the reverse charge, postponed import VAT, partial exemption, or the flat rate, retail and margin schemes. An accountant reviewed the VAT rules and ledger on 24 December 2026, using the two-person SharePoint test's figures.
 
 ## Environment variables (Vercel)
 

@@ -80,6 +80,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   const fact = (k: string, v: string) => { text(k, W - M - 150, ry, { size: 9, color: grey }); text(v, W - M, ry, { size: 9, f: bold, right: true }); ry -= 13; };
   fact('Invoice number', inv.number || '(not issued)');
   fact('Invoice date', ukDate(inv.issueDate) || '-');
+  if (inv.supplyDate || inv.status === 'draft') fact('Supply date', ukDate(inv.supplyDate) || 'Same as invoice date');
   fact('Due date', ukDate(inv.dueDate) || `${inv.termsDays} days from issue`);
   fact('Currency', inv.currency);
 
@@ -91,12 +92,14 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
 
   // Lines
   const cols = { desc: M, qty: W - M - 230, price: W - M - 160, vat: W - M - 90, total: W - M };
+  // A business that isn't VAT registered shouldn't show VAT at all, not even 0%.
+  const showVat = !!company.vatNumber?.trim() || inv.lines.some((l) => rateFor(l.vatCode) > 0);
   const head = () => {
     page.drawRectangle({ x: M - 6, y: y - 5, width: W - 2 * M + 12, height: 18, color: rgb(0.96, 0.97, 0.98) });
     text('Description', cols.desc, y, { size: 9, f: bold });
     text('Qty', cols.qty, y, { size: 9, f: bold, right: true });
     text('Unit price', cols.price, y, { size: 9, f: bold, right: true });
-    text('VAT', cols.vat, y, { size: 9, f: bold, right: true });
+    if (showVat) text('VAT', cols.vat, y, { size: 9, f: bold, right: true });
     text('Amount', cols.total, y, { size: 9, f: bold, right: true });
     y -= 20;
   };
@@ -106,7 +109,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
     newPageIfNeeded(desc.length * 12 + 8);
     text(String(l.quantity), cols.qty, y, { size: 9, right: true });
     text(moneyText(Number(l.unitPrice) || 0, inv.currency, formatUnitPrice), cols.price, y, { size: 9, right: true });
-    text(`${rateFor(l.vatCode)}%`, cols.vat, y, { size: 9, right: true });
+    if (showVat) text(`${rateFor(l.vatCode)}%`, cols.vat, y, { size: 9, right: true });
     text(moneyText(lineNet(l), inv.currency), cols.total, y, { size: 9, right: true });
     for (const d of desc) { text(d, cols.desc, y, { size: 9 }); y -= 12; }
     page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: line });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
+import { invoiceGaps, lateInvoiceNote,
   Invoice, addDays, agedDebtors, canTakeOrder, creditStatus, daysOverdue, displayStatus, draftFromDeal, invoiceProblems, invoiceTotals,
   issue, newDraft, nextInvoiceNumber, postingsForIssue, postingsForPayment, recordPayment, reminderDue, reminderEmail, DEFAULT_REMINDERS, FX_ACCOUNT,
 } from '../packages/storage/src/invoicing';
@@ -135,6 +135,45 @@ describe('credit holds', () => {
     expect(a.total).toBe(270);
     expect(a.d61_90).toBe(150);
     expect(a.d1_30).toBe(120);
+  });
+});
+
+describe('what a UK invoice must show', () => {
+  const pdfText = async (inv: any, co: any) => {
+    // pdf-lib writes text as hex strings in compressed streams.
+    const bytes = await invoicePdf(inv, co); const { inflateSync } = await import('node:zlib');
+    const raw = Buffer.from(bytes); let out = '';
+    for (let i = raw.indexOf('stream\n'); i >= 0; i = raw.indexOf('stream\n', i + 7)) {
+      if (raw.subarray(i - 3, i).toString() === 'end') continue;
+      try { out += inflateSync(raw.subarray(i + 7)).toString('latin1'); } catch { /* not compressed text */ }
+    }
+    return [...out.matchAll(/<([0-9A-F]+)> Tj/g)].map((m) => Buffer.from(m[1], 'hex').toString('latin1')).join('|');
+  };
+  it('the supply date, which is the invoice date unless you say otherwise', async () => {
+    expect(issue(draft(), [], '2026-12-26').supplyDate).toBe('2026-12-26');
+    const inv = issue(draft({ supplyDate: '2026-12-20' }), [], '2026-12-26');
+    expect(inv.supplyDate).toBe('2026-12-20');
+    const text = await pdfText(inv, company);
+    expect(text).toContain('Supply date|20 December 2026');
+    // One issued before Biscuit kept it doesn't claim a date nobody gave.
+    expect(await pdfText({ ...inv, supplyDate: undefined }, company)).not.toContain('Supply date');
+  });
+  it('no VAT column at all for a business that isn’t registered', async () => {
+    const plain = issue(draft({ lines: [{ description: 'Garden plan', quantity: 1, unitPrice: 300, vatCode: 'outside_scope' }] }), [], '2026-12-26');
+    const text = await pdfText(plain, { ...company, vatNumber: '' });
+    expect(text).toContain('Garden plan');
+    expect(text).not.toMatch(/VAT|0%/);
+    expect(await pdfText(plain, { ...company, vatNumber: 'GB123456789' })).toContain('VAT');
+  });
+  it('says what’s missing', () => {
+    expect(invoiceGaps({ billingAddress: ' ' }, { name: 'Shah Garden Design' })).toEqual(['your address', 'your email or phone number', 'the customer’s address']);
+    expect(invoiceGaps({ billingAddress: '2 Low St' }, { name: 'A', address: '1 High St', phone: '01632 960000' })).toEqual([]);
+  });
+  it('warns when VAT may belong to an earlier period', () => {
+    const late = draft({ supplyDate: '2026-12-01' });
+    expect(lateInvoiceNote(late, { vatNumber: 'GB1' }, '2026-12-15')).toBeNull();
+    expect(lateInvoiceNote(late, { vatNumber: 'GB1' }, '2026-12-16')).toMatch(/14 days/);
+    expect(lateInvoiceNote(late, {}, '2026-12-31')).toBeNull();
   });
 });
 

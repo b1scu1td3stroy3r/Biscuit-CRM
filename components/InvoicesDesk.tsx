@@ -13,7 +13,7 @@ import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInv
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
   draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
-  reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
+  invoiceGaps, lateInvoiceNote, reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
 import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
@@ -566,6 +566,10 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         <label className="space-y-1 text-[11px] text-slate-400">Billing address
           <textarea className={input} rows={2} value={inv.billingAddress || ''} onChange={e => set({ billingAddress: e.target.value })} />
         </label>
+        <label className="space-y-1 text-[11px] text-slate-400">Supply date
+          <input className={input} type="date" value={inv.supplyDate || ''} onChange={e => set({ supplyDate: e.target.value || undefined })} />
+          <span className="block">When you did the work or delivered the goods. Leave it empty if that’s the invoice date.</span>
+        </label>
         <label className="space-y-1 text-[11px] text-slate-400">Payment terms (days)
           <input className={input} type="number" min={0} max={365} value={inv.termsDays} onChange={e => set({ termsDays: Math.max(0, Number(e.target.value) || 0) })} />
         </label>
@@ -619,6 +623,8 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
       </div>
 
       {vatProblem(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatProblem(inv.lines, company)}</p>}
+      {lateInvoiceNote(inv, company, today()) && <p className="mt-3 text-xs text-amber-300">{lateInvoiceNote(inv, company, today())}</p>}
+      {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">UK invoices must also show {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
       {problems.length > 0 && <p className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Before issuing: {problems.join(' ')}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>

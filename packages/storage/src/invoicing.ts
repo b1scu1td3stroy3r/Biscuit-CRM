@@ -54,6 +54,8 @@ export interface Invoice {
   billingAddress?: string;
   issueDate?: string; // set when issued
   dueDate?: string;
+  /** When the work was done or the goods delivered, which UK invoices must show. The invoice date if left empty. */
+  supplyDate?: string;
   termsDays: number;
   currency: Currency;
   /** GBP per one unit of the invoice currency, fixed at issue. 1 for GBP. */
@@ -247,6 +249,26 @@ export function invoiceProblems(inv: Invoice, opts: { emailOptional?: boolean } 
   return out;
 }
 
+/** What a UK invoice must show that this one hasn't got yet. Worth fixing before it goes out, but it doesn't stop it. */
+export function invoiceGaps(inv: Pick<Invoice, 'billingAddress'>, company: CompanyDetails): string[] {
+  const out: string[] = [];
+  if (!company.name?.trim()) out.push('your business name');
+  if (!company.address?.trim()) out.push('your address');
+  if (!company.email?.trim() && !company.phone?.trim()) out.push('your email or phone number');
+  if (!inv.billingAddress?.trim()) out.push('the customer’s address');
+  return out;
+}
+
+/**
+ * VAT normally belongs to the day of supply unless the invoice follows within
+ * 14 days (VAT Notice 700, tax points). Biscuit records it on the invoice date,
+ * so say so when that could be the wrong VAT period.
+ */
+export function lateInvoiceNote(inv: Pick<Invoice, 'supplyDate' | 'lines'>, company: Pick<CompanyDetails, 'vatNumber'>, today: string): string | null {
+  if (!company.vatNumber?.trim() || !inv.supplyDate || !inv.lines.some((l) => rateFor(l.vatCode) > 0) || daysBetween(inv.supplyDate, today) <= 14) return null;
+  return 'You supplied this more than 14 days ago, so its VAT normally belongs to the supply date. Biscuit records it on the invoice date: if that’s in a different VAT period, check with your accountant.';
+}
+
 /** Issues a draft: fixes number, dates and rate. */
 export function issue(inv: Invoice, all: Pick<Invoice, 'number' | 'status'>[], today: string, prefix = 'INV', opts: { emailOptional?: boolean } = {}): Invoice {
   if (inv.status !== 'draft') return inv;
@@ -257,6 +279,7 @@ export function issue(inv: Invoice, all: Pick<Invoice, 'number' | 'status'>[], t
     number: nextInvoiceNumber(all, prefix),
     issueDate: today,
     dueDate: addDays(today, inv.termsDays),
+    supplyDate: inv.supplyDate || today,
     fxRate: inv.currency === 'GBP' ? 1 : inv.fxRate,
     status: 'issued',
     updatedAt: new Date().toISOString(),

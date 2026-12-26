@@ -98,7 +98,8 @@ html[data-returning] .returning-only {
 html[data-returning] .visitor-only {
   display: none;
 }
-.slab {
+.slab,
+.guide h2 {
   font-family: var(--font-slab), Rockwell, 'Roboto Slab', Georgia, serif;
   letter-spacing: -0.02em;
   text-wrap: balance;
