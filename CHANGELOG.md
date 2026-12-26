@@ -26,6 +26,7 @@
 **Fixed**
 - Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
 - The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
+- Backups on your own server went into one folder whoever made them, so colleagues sharing that folder were offered each other's, and one person's backups could push another's into the bin. Each username now has its own folder.
 - An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**

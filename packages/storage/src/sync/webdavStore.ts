@@ -18,7 +18,7 @@
 import { fail, ok, Result } from '../contract/types';
 import { FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
-import type { BackupTarget, DriveBackupFile } from '../driveBackup';
+import { sha256Hex, type BackupTarget, type DriveBackupFile } from '../driveBackup';
 
 export interface WebDavConfig {
   /** The folder Biscuit may use, e.g. https://cloud.example.co.uk/remote.php/dav/files/alex/ */
@@ -219,36 +219,52 @@ export class WebDavStore extends SignedFileStore {
   }
 }
 
-/** Backups in Biscuit/Backups on the server, each with a .sha256 file; older ones move to Backups/Bin. */
+/**
+ * Where this account's backups go. People often share one server folder (it's
+ * how they share a team space), and a backup holds everything on its owner's
+ * device, so each username has its own: nobody is offered, restores or tidies
+ * away a colleague's. The hash keeps "Alex" and "alex" apart on servers that
+ * ignore capitals, and makes any username safe as a folder name.
+ */
+export async function serverBackupFolder(username: string): Promise<string> {
+  const readable = username.toLowerCase().replace(/[^a-z0-9-]+/g, '_').slice(0, 40);
+  return `Biscuit/Backups/${readable}-${(await sha256Hex(username)).slice(0, 10)}`;
+}
+
+/** Backups on the server, each with a .sha256 file; older ones move to Bin inside the same folder. */
 export function webDavBackupTarget(cfg: WebDavConfig, f?: typeof fetch): BackupTarget {
   const dav = new WebDavClient(cfg, f);
   const host = (() => { try { return new URL(cfg.url).host; } catch { return 'your server'; } })();
+  const home = serverBackupFolder(cfg.username);
   return {
     provider: 'webdav',
     label: host,
     async upload(fileName, body, sha256) {
-      await dav.ensureFolders('Biscuit/Backups');
-      if (!(await dav.putNew(`Biscuit/Backups/${fileName}`, body))) throw new Error('A backup with this name already exists.');
-      await dav.putNew(`Biscuit/Backups/${fileName}.sha256`, sha256);
+      const dir = await home;
+      await dav.ensureFolders(dir);
+      if (!(await dav.putNew(`${dir}/${fileName}`, body))) throw new Error('A backup with this name already exists.');
+      await dav.putNew(`${dir}/${fileName}.sha256`, sha256);
       return { id: fileName };
     },
-    download: (id) => dav.get(`Biscuit/Backups/${id}`),
+    download: async (id) => dav.get(`${await home}/${id}`),
     async list() {
-      const items = (await dav.list('Biscuit/Backups')) || [];
+      const dir = await home;
+      const items = (await dav.list(dir)) || [];
       const files: DriveBackupFile[] = [];
       for (const i of items) {
         const m = !i.folder ? BACKUP.exec(i.name) : null;
         if (!m) continue;
         let sha256: string | undefined;
-        try { sha256 = (await dav.get(`Biscuit/Backups/${i.name}.sha256`)).trim(); } catch {}
+        try { sha256 = (await dav.get(`${dir}/${i.name}.sha256`)).trim(); } catch {}
         files.push({ id: i.name, name: i.name, createdTime: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`, sha256 });
       }
       return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
     },
     async bin(id) {
-      await dav.ensureFolders('Biscuit/Backups/Bin');
-      await dav.move(`Biscuit/Backups/${id}`, `Biscuit/Backups/Bin/${id}`);
-      await dav.move(`Biscuit/Backups/${id}.sha256`, `Biscuit/Backups/Bin/${id}.sha256`);
+      const dir = await home;
+      await dav.ensureFolders(`${dir}/Bin`);
+      await dav.move(`${dir}/${id}`, `${dir}/Bin/${id}`);
+      await dav.move(`${dir}/${id}.sha256`, `${dir}/Bin/${id}.sha256`);
     },
   };
 }

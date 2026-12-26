@@ -69,6 +69,10 @@ location / {
 
 Tools → Team sync → **Own server (WebDAV)**: the folder address, your username and an **app password**. Then **Run a live check**. Backups to the server appear in the Backups panel once it's saved.
 
+**Who can open your backups.** Each username's backups go in their own folder, `Biscuit/Backups/<username>-<code>`, and Biscuit only ever offers you your own. That doesn't stop someone reading the files by hand: a backup is a plain file holding everything on your device, including leave, HR and business set-up, and your server decides who can open it. If colleagues use the same server folder, either give each person a private folder as well and sign in with that, or limit each backup folder to its owner on the server.
+
+Backups made before this change sit directly in `Biscuit/Backups`. Biscuit no longer offers them, because it can't tell whose they are. To use one, move the `.json` file and its `.json.sha256` file into your own folder.
+
 ### 4. Sign in with it
 
 On the sign-in page choose **Sign in with your own server**, then enter the folder address, your username and app password, your name and your role. Biscuit asks the server to open the folder twice: with your password, which must work, and without one, which must be refused. A folder that anyone can open is turned down, because it can't show who you are.

@@ -31,6 +31,7 @@ How Biscuit could be attacked, what protects it today, and what is still open. U
 | Clickjacking, MIME confusion | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS, a narrow Permissions-Policy | None known |
 | Sign-in hijack | State and PKCE (S256) generated server-side for Google, Microsoft and HMRC; state compared in constant time; short-lived cookie | None known |
 | Tampered or malicious backup file | SHA-256 checked against the value recorded at upload; strict validation of tables, keys and shapes; prototype keys rejected | None known |
+| A colleague restoring or reading someone else's backup on a shared server folder | Each username's backups have their own folder, and only that username is offered them | The files aren't encrypted: the server's own permissions decide who can open them |
 | An empty browser overwriting good backups | Empty browsers never back up automatically; new or cleared browsers offer a restore first; 14 daily copies kept as well as the newest five (#59) | None known |
 | Secrets leaking into backups | Allowlist of backed-up keys; tokens and credential settings excluded; tested | None known |
 | Formula injection in spreadsheet exports | All CSV exports go through `csv.ts`, which neutralises leading `=`, `+`, `-`, `@` | None known |

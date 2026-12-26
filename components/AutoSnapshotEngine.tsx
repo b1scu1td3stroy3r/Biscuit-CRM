@@ -399,6 +399,9 @@ export default function AutoSnapshotEngine() {
                             {last ? new Date(last.verifiedAt).toLocaleString('en-GB') : 'Never'}
                           </span>
                         </div>
+                        {provider === 'webdav' && (
+                          <p className="text-slate-500">Each username has its own backup folder. Anyone your server lets into that folder could still read the files, and they hold everything on this device, so sign in with a server folder only you can open, or ask whoever runs the server to limit it.</p>
+                        )}
                         <div className="flex items-center justify-end gap-2">
                           {needsConnect ? (
                             <button
