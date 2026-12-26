@@ -111,9 +111,12 @@ export interface Payable {
   counterparty: string;
   grossAmount: number;
   status: string;
+  /** Money going back to a customer, not a supplier's bill. */
+  refund?: boolean;
 }
 
 export interface MatchCandidate {
+  refund?: boolean;
   kind: 'invoice' | 'payable';
   id: string;
   label: string;
@@ -186,8 +189,9 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       if (ref && refInText(ref, line.description)) { score += 40; reasons.push(`mentions ${ref}`); }
       const ns = nameScore(p.counterparty, line.description);
       if (ns >= 0.5) { score += Math.round(30 * ns); reasons.push(`names ${p.counterparty}`); }
+      if (p.refund && /\b(refund|rfnd)/i.test(line.description)) { score += 10; reasons.push('says it’s a refund'); }
       if (score < 60) continue;
-      out.push({ kind: 'payable', id: p.id, label: `${p.reference} · ${p.counterparty}`, score, reasons, amount: line.amount });
+      out.push({ kind: 'payable', id: p.id, label: `${p.reference} · ${p.counterparty}`, score, reasons, amount: line.amount, ...(p.refund ? { refund: true } : {}) });
     }
   }
   return out.sort((a, b) => b.score - a.score);

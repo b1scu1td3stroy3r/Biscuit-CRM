@@ -6,7 +6,7 @@
 // invoice is in another currency.
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
-import { CompanyDetails, Invoice, formatMoney, invoiceTotals, lineNet, ukDate } from './invoicing';
+import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate } from './invoicing';
 import { rateFor } from './vat';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
@@ -18,8 +18,8 @@ function safe(s: string): string {
     .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF€£¥]/g, '?');
 }
 
-function moneyText(n: number, currency: string): string {
-  const s = formatMoney(n, currency);
+function moneyText(n: number, currency: string, format = formatMoney): string {
+  const s = format(n, currency);
   return /^[\x20-\x7E\xA0-\xFF€£¥]+$/.test(s) ? s : `${currency} ${n.toFixed(2)}`;
 }
 
@@ -105,7 +105,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
     const desc = wrap(l.description, font, 9, cols.qty - cols.desc - 50);
     newPageIfNeeded(desc.length * 12 + 8);
     text(String(l.quantity), cols.qty, y, { size: 9, right: true });
-    text(moneyText(Number(l.unitPrice) || 0, inv.currency), cols.price, y, { size: 9, right: true });
+    text(moneyText(Number(l.unitPrice) || 0, inv.currency, formatUnitPrice), cols.price, y, { size: 9, right: true });
     text(`${rateFor(l.vatCode)}%`, cols.vat, y, { size: 9, right: true });
     text(moneyText(lineNet(l), inv.currency), cols.total, y, { size: 9, right: true });
     for (const d of desc) { text(d, cols.desc, y, { size: 9 }); y -= 12; }

@@ -7,7 +7,7 @@ import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } fr
 import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
-import { allowedActions, approvalFor, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
+import { allowedActions, approvalFor, chargedPrice, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
 import { loadStructure, requestApproval } from './approvals';
 import { randomRef } from './refs';
 import { reserveForOrder } from './stockStore';
@@ -110,7 +110,7 @@ export async function convertToOrder(id: string, by: string): Promise<{ orderNum
     id: `DSP-${Date.now()}`, orderNumber, customer: q.customerName, contactId: q.contactId,
     destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
     status: 'Ready for Picking', paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
-    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: Math.round(l.unitPrice * (1 - l.discountPct / 100) * 100) / 100, vatCode: l.vatCode })),
+    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
     items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
   });
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });
