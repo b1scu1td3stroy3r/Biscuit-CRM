@@ -7,6 +7,8 @@
 
 **Want a look first?** Choose **Look around with sample data** on the sign-in page. It's a made-up business you can try anything in, with no sign-in, and it's deleted when you leave.
 
+**Working alone?** Biscuit opens on a simple view: Customers, Quotes, Invoices, Money and Tasks, on a computer or a phone. The rest is under **More**, and **More → Show everything** turns on every department's screens.
+
 > **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and between two laptops on a shared network drive, and an accountant has reviewed the VAT rules, exchange gains and losses and the ledger, but the shared ledger is new and has had one two-person run on real accounts. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
@@ -60,6 +62,7 @@ What has actually been proven, and how. Updated for every release.
 - Mixed-price orders and refunds (26 December 2026, live site): a quote and its invoice matched at £5,859.95 before VAT with a 31.5p item in it; a £1,406.39 refund on a paid invoice put the goods back in stock, matched its bank line and left the ledger balanced. Faults fixed in #97.
 - Sign in with your own server, on Parrot OS against WsgiDAV (26 December 2026, production build): the server has to accept the password and refuse a request without one, and the password wasn't found in the browser's storage. A passcode protects data opened with only a typed name.
 - First use, from the sign-in page to a first invoice, and the sample business (26 December 2026, Chrome, production build).
+- The simple view at computer and phone widths, every screen under More, and switching views (26 December 2026, Chrome, production build, sample business; not on a real phone).
 - An accountant's review (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
 - Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
@@ -88,7 +91,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 768 tests across 69 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 775 tests across 70 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |

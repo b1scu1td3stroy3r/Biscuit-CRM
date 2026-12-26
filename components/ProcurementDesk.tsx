@@ -519,7 +519,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       {/* Navigation Sub-Tabs & Multi-Timeframe Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-3">
         {/* Sub-Tab Navigation */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'pos', label: `Purchase Orders (${filteredPOs.length})`, icon: FileText },
             { id: 'quotes', label: `Received Quotes (${filteredQuotes.length})`, icon: FileSpreadsheet },
@@ -547,7 +547,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
         </div>
 
         {/* Multi-Timeframe Filter Pill: Day, Week, Month, Quarter, Year, YTD */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
           <Calendar className="w-3.5 h-3.5 text-slate-500 ml-2"/>
           {[
             { id: 'day', label: 'Day (Today)' },

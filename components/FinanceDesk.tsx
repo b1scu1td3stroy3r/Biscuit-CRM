@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
 import { computeVatReturn, defaultVatBasis, postingsForPurchaseInvoice, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
-import {
+import { ChevronLeft,
   PoundSterling,
   FileSpreadsheet,
   CheckCircle2,
@@ -71,8 +71,12 @@ interface FinanceDeskProps {
   currentUser: string;
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
+  /** The tab to start on. */
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc';
+  /** Back to the simple view's Money screen. */
+  onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
-  newInvoice?: boolean;
+  newInvoice?: { for?: number } | null;
   onNewInvoiceOpened?: () => void;
 }
 
@@ -100,6 +104,8 @@ export default function FinanceDesk({
   currentUser,
   currentProfile = null,
   employees = [],
+  startOn,
+  onBack,
   newInvoice,
   onNewInvoiceOpened
 }: FinanceDeskProps) {
@@ -248,7 +254,7 @@ export default function FinanceDesk({
   const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
-    return 'dashboard';
+    return startOn || 'dashboard';
   });
   useEffect(() => { if (newInvoice) setActiveTab('invoices'); }, [newInvoice]);
   const [isGiftAidEnabled, setIsGiftAidEnabled] = useState(false);
@@ -889,6 +895,8 @@ export default function FinanceDesk({
   };
 
   // Filtered contacts and ledger transactions
+  const oneJob = !!startOn && startOn !== 'dashboard';
+
   const filteredContacts = contacts.filter(c => {
     const term = searchTerm.toLowerCase();
     return (
@@ -907,7 +915,10 @@ export default function FinanceDesk({
 
   return (
     <div className="space-y-6">
-                {/* QuickBooks Parity: Accounts Receivable (AR) Aging Horizon */}
+      {/* Opened from the simple view for one job: show that job and nothing above it. */}
+      {oneJob && onBack && <button onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"><ChevronLeft className="h-4 w-4" /> Back to Money</button>}
+      {!oneJob && <>
+        {/* QuickBooks Parity: Accounts Receivable (AR) Aging Horizon */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
@@ -1167,6 +1178,8 @@ export default function FinanceDesk({
           <p className="text-[11px] text-slate-500">Intake minus total outgoings</p>
         </div>
       </div>
+
+      </>}
 
       {/* VIEW 1: DASHBOARD OVERVIEW */}
       {activeTab === 'dashboard' && (

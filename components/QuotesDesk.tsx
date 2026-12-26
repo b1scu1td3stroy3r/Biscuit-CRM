@@ -34,7 +34,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
-export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void }) {
+export default function QuotesDesk({ me, contacts, onAddCustomer, startFor, onStarted, simple }: { me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void; /** Start a quote for this customer straight away. */ startFor?: number | null; onStarted?: () => void; /** One person working alone: no approval talk. */ simple?: boolean }) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [catalog, setCatalog] = useState<InventoryItem[]>([]);
   const [structure, setStructure] = useState<BusinessStructure | null>(null);
@@ -72,16 +72,27 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
   };
 
   const addCustomer = onAddCustomer && (() => onAddCustomer(async (id) => { setMsg(null); setCustomerId(String(id)); await start(await db.contacts.get(id)); }));
+  const blankLine = (): QuoteLine => ({ description: '', quantity: 1, unitPrice: 0, discountPct: 0, vatCode: startingVat(company) });
+  /** Something picked from stock takes the place of a line nobody has filled in. */
+  const filled = (l: QuoteLine) => !!l.description.trim() || l.unitPrice > 0;
+
   const start = async (added?: Contact) => {
     if (!me) return;
     const c = added || contacts.find((x) => String(x.id) === customerId);
     if (!c) return contacts.length || !addCustomer ? setMsg({ ok: false, text: 'Choose a customer first, or add a new one.' }) : addCustomer();
-    setEditing(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' }));
+    setEditing({ ...(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' })), lines: [blankLine()] });
     setViewing(null);
   };
 
+  useEffect(() => {
+    if (startFor == null || !me) return;
+    setCustomerId(String(startFor));
+    start(contacts.find((x) => x.id === startFor));
+    onStarted?.();
+  }, [startFor, me]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing({ ...editing, lines: editing.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
-  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...editing.lines, { description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined }] });
+  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), { description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined }] });
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
   const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules) : null), [editing, structure]);
@@ -103,10 +114,10 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
       <div className="flex flex-wrap items-end justify-between gap-3 bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
         <div>
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2"><FileText className="w-4 h-4 text-amber-400" /> Quotes</h2>
-          <p className="text-xs text-slate-400">Quotes over your discount or value limit go to {structure?.rules.length ? 'the right approver automatically' : 'nobody: this business has no approval rules'}. Change the rules in Management → Business set-up.</p>
+          {!simple && <p className="text-xs text-slate-400">Quotes over your discount or value limit go to {structure?.rules.length ? 'the right approver automatically' : 'nobody: this business has no approval rules'}. Change the rules in Management → Business set-up.</p>}
         </div>
-        <div className="flex items-end gap-2">
-          <label className="text-[11px] text-slate-400">Customer
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-[11px] text-slate-400 w-full sm:w-auto">Customer
             <select aria-label="Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={`${input} min-w-[220px]`}>
               <option value="">Choose…</option>
               {contacts.map((c) => <option key={c.id} value={c.id}>{c.company || c.name}</option>)}
@@ -124,24 +135,24 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
             <h3 className="text-sm font-bold text-slate-100">{editing.number || 'New quote'}{editing.version > 1 ? ` · version ${editing.version}` : ''} · {editing.customerName}</h3>
             <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
               <label>Valid until <input type="date" value={editing.validUntil} onChange={(e) => setEditing({ ...editing, validUntil: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></label>
-              <label>Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
+              <label>Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="max-w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
                 {(structure?.orders.types || ['on_account']).map((t) => <option key={t} value={t}>{ORDER_TYPE_LABEL[t]}</option>)}</select></label>
               <label>Deposit <input type="number" min={0} max={100} value={editing.depositPct} onChange={(e) => setEditing({ ...editing, depositPct: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 py-1 text-slate-200" />%</label>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="stack-on-phone w-full text-xs">
               <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price £</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th><th className="w-24">Cost £</th><th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
               <tbody>
                 {editing.lines.map((l, i) => (
                   <tr key={i} className="border-t border-slate-800">
                     <td className="py-1 pr-1"><input aria-label={`Line ${i + 1} description`} className={input} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
-                    <td className="px-1"><input aria-label={`Line ${i + 1} quantity`} type="number" min={0} className={input} value={l.quantity} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></td>
-                    <td className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })} /></td>
-                    <td className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
-                    <td className="px-1"><select className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
-                    <td className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>
-                    <td className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
+                    <td data-label="Quantity" className="px-1"><input aria-label={`Line ${i + 1} quantity`} type="number" min={0} className={input} value={l.quantity} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></td>
+                    <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })} /></td>
+                    <td data-label="Discount %" className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
+                    <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
+                    <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>
+                    <td data-label="Net" className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
                     <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing({ ...editing, lines: editing.lines.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
                   </tr>
                 ))}
@@ -160,7 +171,7 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
           <textarea aria-label="Notes for the customer" rows={2} placeholder="Notes for the customer (optional)" className={input} value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
           <div className="grid md:grid-cols-2 gap-3 items-start">
             {vatProblem(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatProblem(editing.lines, company)}</p>}
-            <div className={`rounded-xl border p-3 text-xs ${need?.rank ? 'border-amber-500/30 bg-amber-500/5 text-amber-200' : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'}`}>
+            <div hidden={simple && !need?.rank} className={`rounded-xl border p-3 text-xs ${need?.rank ? 'border-amber-500/30 bg-amber-500/5 text-amber-200' : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'}`}>
               {need?.rank ? (<><p className="font-semibold flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Needs approval from {RANK_LABEL[need.rank as 1 | 2 | 3]}</p><ul className="list-disc ml-5 mt-1">{need.reasons.map((r) => <li key={r}>{r}</li>)}</ul><p className="mt-1 text-amber-300/80">If that's you or above, it's approved when you submit.</p></>)
                 : <p className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Within the rules: approved when you submit.</p>}
             </div>
@@ -176,7 +187,7 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
           </div>
           <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
             <button onClick={() => run(async () => { const r = await submitQuote(editing, me); setEditing(null); setViewing(r.quote.id); return r; }, (r) => r.quote.status === 'approved' ? `${r.quote.number} is approved and ready to send.` : `${r.quote.number} is waiting for ${r.waitingFor.join(' or ')} to approve it.`)}
-              className={`${btn} bg-amber-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Submit</button>
+              className={`${btn} bg-amber-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> {simple ? 'Finish quote' : 'Submit'}</button>
             <button onClick={() => run(async () => { const q = await saveDraft(editing); setEditing(q); return q; }, (q) => `Saved as ${q.number}.`)} className={`${btn} border border-slate-700 text-slate-200`}>Save draft</button>
             <button onClick={() => setEditing(null)} className={`${btn} text-slate-400`}>Close</button>
           </div>
@@ -192,13 +203,13 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
               <span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
             </div>
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
-            {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Finance → Invoices.' : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
+            {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
               {acts.includes('send') && <button onClick={() => { printQuote(view); run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); }} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}
               {acts.includes('accept') && <button onClick={() => run(() => markAccepted(view.id), 'Accepted. Turn it into an invoice or an order.')} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Customer accepted</button>}
               {acts.includes('decline') && <button onClick={() => run(() => markDeclined(view.id), 'Marked as declined.')} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Customer declined</button>}
-              {acts.includes('convert') && <button onClick={() => run(() => convertToInvoice(view.id), 'Draft invoice made. Check and issue it in Finance → Invoices.')} className={`${btn} bg-emerald-500 text-slate-950`}>Make invoice</button>}
+              {acts.includes('convert') && <button onClick={() => run(() => convertToInvoice(view.id), 'Draft invoice made. Check and issue it in Invoices.')} className={`${btn} bg-emerald-500 text-slate-950`}>Make invoice</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToOrder(view.id, me.name), (r) => `Order ${r.orderNumber} sent to Operations.${r.shortfalls.length ? ` On back order: ${r.shortfalls.map((s: any) => `${s.short} × ${s.name}`).join(', ')}.` : ''}`)} className={`${btn} border border-emerald-500/40 text-emerald-300`}>Make sales order</button>}
               {acts.includes('revise') && <button onClick={() => run(async () => { const v = await revise(view.id, me); setEditing(v); return v; }, (v) => `Version ${v.version} started.`)} className={`${btn} border border-slate-700 text-slate-200`}><Copy className="w-3.5 h-3.5" /> Revise</button>}
               <button onClick={() => printQuote(view)} className={`${btn} text-slate-400`}><Printer className="w-3.5 h-3.5" /> Print</button>
@@ -211,17 +222,17 @@ export default function QuotesDesk({ me, contacts, onAddCustomer }: { me: Employ
       <div className="flex items-center gap-2 text-xs">
         {(['open', 'all'] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
       </div>
-      <div className="rounded-xl border border-slate-800 overflow-hidden">
-        <table className="w-full text-xs">
+      <div className="rounded-xl border border-slate-800 overflow-x-auto">
+        <table className="stack-on-phone w-full text-xs">
           <thead className="bg-slate-900 text-slate-400"><tr><th className="text-left px-3 py-2">Quote</th><th className="text-left px-3 py-2">Customer</th><th className="text-right px-3 py-2">Total</th><th className="text-left px-3 py-2">Valid until</th><th className="text-left px-3 py-2">Status</th></tr></thead>
           <tbody>
             {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-slate-500">No quotes yet. Choose a customer and start one.</td></tr>}
             {shown.map((q) => { const st = STATUS[statusOf(q)]; return (
               <tr key={q.id} className="border-t border-slate-800 hover:bg-slate-900/60 cursor-pointer" onClick={() => { setViewing(q.id); setEditing(null); setMsg(null); }}>
-                <td className="px-3 py-2 text-slate-100">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</td>
+                <td className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></td>
                 <td className="px-3 py-2 text-slate-300">{q.customerName}</td>
-                <td className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
-                <td className="px-3 py-2 text-slate-400">{q.validUntil}</td>
+                <td data-label="Total" className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
+                <td data-label="Valid until" className="px-3 py-2 text-slate-400">{q.validUntil}</td>
                 <td className="px-3 py-2"><span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span></td>
               </tr>); })}
           </tbody>

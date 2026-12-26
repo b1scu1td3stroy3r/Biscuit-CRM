@@ -1,0 +1,69 @@
+'use client';
+
+// What's owed, what came in and went out, and the way in to the fuller
+// accounts screens. Figures come from the invoices and the ledger.
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { ChevronRight } from 'lucide-react';
+import { db, JournalEntry } from '../packages/storage/src/db';
+import { Invoice, ukDate } from '../packages/storage/src/invoicing';
+import { moneySummary } from '../packages/storage/src/simpleView';
+
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control';
+const MORE: [MoneyScreen, string, string][] = [
+  ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
+  ['payables', 'Bills to pay', 'What you owe suppliers.'],
+  ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
+  ['tax_hmrc', 'VAT and HMRC', 'Work out and send VAT returns, if you’re registered.'],
+  ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
+];
+
+export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => void; onOpen: (s: MoneyScreen) => void }) {
+  const [data, setData] = useState<{ invoices: Invoice[]; ledger: JournalEntry[] } | null>(null);
+  useEffect(() => {
+    const sub = liveQuery(() => Promise.all([db.invoices.toArray(), db.journalEntries.toArray()])).subscribe({ next: ([invoices, ledger]) => setData({ invoices, ledger }), error: () => setData({ invoices: [], ledger: [] }) });
+    return () => sub.unsubscribe();
+  }, []);
+  const m = useMemo(() => data && moneySummary(data.invoices, data.ledger, new Date().toISOString().slice(0, 10)), [data]);
+  if (!m) return <p className="text-sm text-slate-400">Adding it up…</p>;
+  const cards: [string, number, string][] = [
+    ['Owed to you', m.owed, m.overdue > 0 ? `${gbp(m.overdue)} of it is overdue` : 'None of it is overdue'],
+    ['In this month', m.monthIn, 'Money received'],
+    ['Out this month', m.monthOut, 'Money paid'],
+    [m.profit < 0 ? 'Loss this tax year' : 'Profit this tax year', Math.abs(m.profit), `Before tax, since ${ukDate(m.taxYearFrom)}`],
+  ];
+  return (
+    <section aria-label="Money" className="space-y-5">
+      <h2 className="text-lg font-bold">Money</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map(([label, amount, note]) => (
+          <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+            <h3 className="text-sm text-slate-300">{label}</h3>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums">{gbp(amount)}</p>
+            <p className="mt-1 text-xs text-slate-400">{note}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit. Money in and out includes any VAT.</p>
+      {m.late.length > 0 && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-rose-200">Overdue</h3>
+            <button onClick={onInvoices} className="text-sm font-semibold text-amber-300 underline">Chase them in Invoices</button>
+          </div>
+          <ul className="mt-2 space-y-1 text-sm">
+            {m.late.slice(0, 5).map((l) => <li key={l.id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{l.customer} · {l.number} · {l.days} {l.days === 1 ? 'day' : 'days'} late</span><span className="font-semibold tabular-nums">{gbp(l.amount)}</span></li>)}
+          </ul>
+          {m.late.length > 5 && <p className="mt-2 text-xs text-slate-400">And {m.late.length - 5} more.</p>}
+        </div>
+      )}
+      <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
+        {MORE.map(([id, label, text]) => (
+          <li key={id}><button onClick={() => onOpen(id)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-800/60"><span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-400">{text}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
