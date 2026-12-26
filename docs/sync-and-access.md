@@ -18,6 +18,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - Quote, purchase order and invoice numbers carry a short code for the device that made them (`Q-K7Q-0001`), so two people can't give out the same number.
 - Moving to a different space shares everything this browser holds with the new one, except what that space has already deleted.
 - The ledger isn't shared yet, so a colleague's payment shows on the invoice but is only in the ledger of the device that recorded it.
+- Wages recorded in Finance are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
