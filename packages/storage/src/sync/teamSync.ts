@@ -36,6 +36,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   // Staff come straight after contacts: almost everything below points at them.
   { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
   { entityType: 'project', table: 'projects', key: 'auto' },
+  { entityType: 'itTicket', table: 'itTickets', key: 'auto', refs: { assignedTechId: { entityType: 'employee' } } },
+  { entityType: 'customerTicket', table: 'customerTickets', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'template', table: 'templates', key: 'auto' },
   { entityType: 'stockItem', table: 'inventory', key: 'auto', localOnly: COUNT_FIELDS },
   { entityType: 'giftAidClaim', table: 'giftAidClaims', key: 'auto' },
@@ -83,7 +85,7 @@ export async function loadRefIndex(): Promise<RefIndex> {
 }
 
 export const ENTITY_LABELS: Record<string, string> = {
-  contact: 'Contact', project: 'Project', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
+  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', trainingModule: 'Training module', trainingAssignment: 'Training assignment',

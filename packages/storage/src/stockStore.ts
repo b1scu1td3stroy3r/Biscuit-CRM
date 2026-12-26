@@ -6,6 +6,7 @@
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
 import { withoutOldSampleStock } from './sampleData';
+import { advanceCustomer } from './customerStage';
 import { newRecordId } from './contract/ids';
 import {
   MovementType, OrderLine, POLike, POReceipt, SupplierInvoice, allocateBackorders, available, normaliseSku, planReservation,
@@ -91,6 +92,7 @@ export async function dispatchOrder(orderId: string, by?: string) {
   }
   const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
   await db.table('dispatchOrders').put(done);
+  await advanceCustomer(order.contactId, 'dispatched');
   return done;
 }
 

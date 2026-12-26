@@ -34,6 +34,8 @@ import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER
 import { deviceSigner } from '../packages/storage/src/sync/signing';
 import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
+import { nameFor, useDevices } from './deviceNames';
+
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
   const ms = Number(version.split('-')[0]);
@@ -54,6 +56,7 @@ function describeValue(key: string, value: unknown): string {
 }
 
 function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
+  const devices = useDevices();
   const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
@@ -67,7 +70,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
       <div className={`grid gap-2 ${versions.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
         {versions.map((v) => (
           <div key={v.version} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
-            <p className="text-[10px] text-slate-400">{describeVersion(v.version, v.updatedBy)}</p>
+            <p className="text-[10px] text-slate-400">{describeVersion(v.version, nameFor(v.updatedBy, devices))}</p>
             {v.deleted ? (
               <p className="text-xs text-rose-300">Deleted it</p>
             ) : (

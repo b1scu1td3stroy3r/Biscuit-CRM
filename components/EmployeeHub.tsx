@@ -17,6 +17,8 @@ import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
+import HubRequests from './HubRequests';
+import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgChart from './OrgChart';
@@ -238,8 +240,7 @@ export default function EmployeeHub({
     const now = new Date().toISOString();
 
     if (supportType === 'IT') {
-      const count = await db.itTickets.count();
-      const ticketNumber = `IT-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+      const ticketNumber = randomRef('IT', 6);
       await db.itTickets.add({
         ticketNumber,
         title: supportTitle,
@@ -250,7 +251,7 @@ export default function EmployeeHub({
         requesterName: profile?.name || currentRepName || 'Staff Member',
         requesterEmail: profile?.email || '',
         requesterDepartment: profile?.department || 'Sales',
-        targetResolutionHours: 48,
+        targetResolutionHours: ({ 'P1-Critical': 4, 'P2-High': 12, 'P3-Medium': 48, 'P4-Low': 96 } as Record<string, number>)[supportPriority] ?? 48,
         history: [{
           timestamp: now,
           actor: profile?.name || currentRepName || 'Staff Member',
@@ -261,8 +262,7 @@ export default function EmployeeHub({
         updatedAt: now
       });
     } else {
-      const count = await db.internalTickets.count();
-      const ticketNumber = `HR-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+      const ticketNumber = randomRef('HR', 6);
       await db.internalTickets.add({
         ticketNumber,
         type: 'HR',
@@ -281,7 +281,7 @@ export default function EmployeeHub({
 
     setSupportTitle('');
     setSupportDesc('');
-    alert(`${supportType} Ticket logged successfully! Dispatched to department queue.`);
+    alert(supportType === 'IT' ? 'Saved. IT can see it in the IT Helpdesk.' : 'Saved on this computer. It’s confidential, so it isn’t shared: use “Email to HR” below if HR works on another computer.');
   };
 
   const handleExecuteHandover = async (e: React.FormEvent) => {
@@ -721,7 +721,7 @@ export default function EmployeeHub({
                 <LifeBuoy className="w-4 h-4 text-indigo-400" /> Internal Service Desk & Ticketing
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Raise an IT workstation issue or submit a confidential HR request directly to department leads.
+                Raise an IT problem, or write a confidential HR request.
               </p>
             </div>
 
@@ -790,9 +790,10 @@ export default function EmployeeHub({
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
             >
-              <LifeBuoy className="w-4 h-4" /> Dispatch {supportType} Ticket
+              <LifeBuoy className="w-4 h-4" /> Send {supportType} request
             </button>
           </form>
+          <HubRequests me={profile} handlesHr={!!canManageLeave || profile.department === 'HR'} />
         </div>
       )}
 

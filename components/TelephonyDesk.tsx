@@ -4,6 +4,7 @@
 // live call console (timer, outcome, notes, recording), and the connection to
 // the business's own phone system for incoming-call screen pops.
 
+import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, Square } from 'lucide-react';
@@ -181,7 +182,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
       payload: { id: contact.id, internalNotes, lastCallDuration: duration, lastCallTimestamp: now, updatedAt: now },
       timestamp: Date.now(),
     });
-    const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser });
+    const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: await ourBankHolidays() });
     const done = await applyFollowUp(contact.id, plan).catch(() => ({} as { taskId?: string; stage?: Contact['stage'] }));
     const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : ''].filter(Boolean).join('; ');
     setNextStepTouched(false);
