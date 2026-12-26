@@ -676,19 +676,9 @@ export default function FinanceDesk({
       timestamp: new Date().toISOString()
     });
 
-    await db.newsFeed.add({
-      title: `Payroll Disbursed: ${payrollModalEmployee.name}`,
-      content: `Disbursed £${amt.toLocaleString()} (${payrollType}) to ${payrollModalEmployee.name} [${payrollModalEmployee.department}].`,
-      category: 'Payroll',
-      department: 'Finance',
-      actor: currentUser,
-      badgeColor: 'border-indigo-500/30 text-indigo-300 bg-indigo-500/10',
-      createdAt: new Date().toISOString()
-    });
-
     setPayrollModalEmployee(null);
     setPayrollAmount('');
-    alert(`✅ Payroll payment of £${amt.toFixed(2)} completed for ${payrollModalEmployee.name}.`);
+    alert(`Recorded £${amt.toFixed(2)} for ${payrollModalEmployee.name}. Biscuit doesn’t send the money: pay it from your bank. Wages stay on this device and aren’t shared through team sync.`);
   };
 
   // Record Manual Outgoing (Supplier bill / expense)

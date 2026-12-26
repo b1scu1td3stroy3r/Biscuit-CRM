@@ -43,6 +43,8 @@ export interface TableSpec {
    * treated as the same record instead of a second copy.
    */
   matchBy?: string;
+  /** Records that must never leave the device, such as someone's wages. */
+  isPrivate?: (row: Row) => boolean;
 }
 
 export interface RefField {
@@ -171,13 +173,37 @@ export function fingerprint(data: Row): string {
 
 const keyOf = (row: Row) => row.id;
 
+/**
+ * Takes back private records that an earlier version shared. They're removed
+ * from the space, so colleagues' copies go and nobody new receives them. This
+ * device keeps its own as unshared records. A copy received from a colleague is
+ * dropped unless `keepReceived`. Run before anything else is recorded.
+ */
+export async function withdrawPrivate(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, keepReceived: boolean): Promise<number> {
+  if (!spec.isPrivate) return 0;
+  let taken = 0;
+  for (const row of await local.all()) {
+    if (!row.syncId || keyOf(row) == null || !spec.isPrivate(row)) continue;
+    if (row.synced && !keepReceived) await local.remove(keyOf(row));
+    else await local.update(keyOf(row), { syncId: undefined, syncHash: undefined, syncVersion: undefined, synced: undefined, syncRefs: undefined });
+    delete meta.known[row.syncId];
+  }
+  for (const r of engine.list(spec.entityType)) {
+    if (r.spaceId !== spaceId || ![r, ...r.conflicts].some((v) => !v.deleted && spec.isPrivate!(v.data))) continue;
+    engine.remove(spaceId, spec.entityType, r.id);
+    delete meta.known[r.id];
+    taken++;
+  }
+  return taken;
+}
+
 /** Steps 1 and 2: record this table's local edits in the engine. Returns how many. */
 export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
   let recorded = 0;
   const rows = await local.all();
   const present = new Set<string>();
   for (const row of rows) {
-    if (keyOf(row) == null) continue;
+    if (keyOf(row) == null || spec.isPrivate?.(row)) continue;
     // A teammate's record for the same person lives on in their copy: never treat it as deleted here.
     if (Array.isArray(row.syncAliases) && !row.isDeleted) for (const alias of row.syncAliases) present.add(alias);
     let syncId = row.syncId as string | undefined;
@@ -229,7 +255,7 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
 export async function shareMissing(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
   let shared = 0;
   for (const row of await local.all()) {
-    if (keyOf(row) == null || !row.syncId || row.isDeleted || engine.get(row.syncId)) continue;
+    if (keyOf(row) == null || !row.syncId || row.isDeleted || spec.isPrivate?.(row) || engine.get(row.syncId)) continue;
     const data = outgoingData(spec, row, ix);
     const hash = fingerprint(data);
     if (hash !== row.syncHash) continue; // edited meanwhile: the next run records it as usual
@@ -268,6 +294,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       delete meta.known[r.id];
       continue;
     }
+    if (spec.isPrivate?.(r.data)) continue; // from a colleague still on an older version
     // Never take a teammate's device-only fields, such as their local customer numbers.
     const data = syncableData(spec, r.data);
     const hash = fingerprint(data);
