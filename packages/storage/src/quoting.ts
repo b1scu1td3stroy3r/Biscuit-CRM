@@ -3,7 +3,7 @@
 // what a quote becomes once accepted (an invoice or a sales order). Pure rules.
 
 import type { InvoiceLine } from './invoicing';
-import { rateFor, VatCode } from './vat';
+import { rateFor, VatCode, splitNet } from './vat';
 import { ApprovalNeed, approvalNeeded, ApprovalRule, OrderType } from './businessStructure';
 
 export interface QuoteLine {
@@ -54,15 +54,30 @@ export function lineTotals(l: QuoteLine) {
   return { list: r2(gross), net, vat, cost };
 }
 
+/**
+ * The price each once the discount is off. It keeps fractions of a penny: 10% off
+ * 35p is 31.5p, and rounding that to 32p would overcharge by £1.25 on 250.
+ */
+export function chargedPrice(l: Pick<QuoteLine, 'quantity' | 'unitPrice' | 'discountPct' | 'vatCode' | 'unitCost'>): number {
+  if (!l.discountPct) return l.unitPrice;
+  const net = lineTotals(l as QuoteLine).net;
+  const each = Math.round(l.unitPrice * (1 - l.discountPct / 100) * 1e8) / 1e8;
+  return r2(l.quantity * each) === net || !l.quantity ? each : Math.round((net / l.quantity) * 1e8) / 1e8;
+}
+
 export interface QuoteTotals { list: number; discount: number; net: number; vat: number; total: number; discountPct: number; cost: number | null; marginPct: number | null; deposit: number }
 
 export function quoteTotals(q: Pick<Quote, 'lines' | 'depositPct'>): QuoteTotals {
-  let list = 0, net = 0, vat = 0, cost = 0, costKnown = q.lines.length > 0;
+  let list = 0, net = 0, cost = 0, costKnown = q.lines.length > 0;
+  const byCode = new Map<VatCode, number>();
   for (const l of q.lines) {
     const t = lineTotals(l);
-    list += t.list; net += t.net; vat += t.vat;
+    list += t.list; net += t.net;
+    byCode.set(l.vatCode, (byCode.get(l.vatCode) || 0) + t.net);
     if (t.cost == null) costKnown = false; else cost += t.cost;
   }
+  // VAT is worked out on each rate's total, as the invoice does, so the two can't differ by a penny.
+  const vat = [...byCode].reduce((a, [code, n]) => a + splitNet(n, code).vat, 0);
   const total = r2(net + vat);
   const discount = r2(list - net);
   return {
@@ -122,7 +137,7 @@ export function toInvoiceLines(q: Quote): InvoiceLine[] {
   return q.lines.map((l) => ({
     description: l.discountPct ? `${l.description} (${l.discountPct}% discount)` : l.description,
     quantity: l.quantity,
-    unitPrice: Math.round(l.unitPrice * (1 - l.discountPct / 100) * 100) / 100,
+    unitPrice: chargedPrice(l),
     vatCode: l.vatCode,
   }));
 }

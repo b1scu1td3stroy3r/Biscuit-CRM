@@ -27,10 +27,22 @@ Email still works without an account: invoices and reminders are downloaded and 
 
 Things to know:
 
-- After restarting the browser, Chrome asks once for permission to use the folder again (Backups or Team sync → *Allow access again*). Until then, automatic backups to the folder wait.
+- After restarting the browser, Chrome asks once for permission to use the folder again (Team sync → *Allow access again*, or Backups → *Back up now*). Choose *Allow on every visit* if you don't want to be asked each time. Until then, team sync and automatic backups to the folder wait.
 - Who can open the folder is decided by the computer or the network share's permissions. Give each department its own share if they shouldn't see each other's records.
 - A folder doesn't record who wrote each file the way Drive and SharePoint do, so Biscuit **signs** every change instead (see [Who wrote what](#who-wrote-what)).
 - Firefox and Safari can't use folders this way. Use Chrome or Edge, or the own-server option.
+
+### Network drives on Linux
+
+Chrome and Chromium refuse a share opened from the file manager (`smb://…`), saying the folder "contains system files". The file manager puts it under `/run`, which browsers treat as part of the system. Connect it to an ordinary folder instead, such as one in your home folder (Debian, Ubuntu and similar):
+
+```bash
+sudo apt install cifs-utils
+mkdir -p ~/biscuit-share
+sudo mount -t cifs "//server/share" ~/biscuit-share -o username=YOURNAME,uid=$(id -u),gid=$(id -g)
+```
+
+It asks for the share's password. Then choose `biscuit-share` in Biscuit. The connection lasts until you restart the computer; to make it permanent, add it to `/etc/fstab` with a credentials file only root can read, not the password itself.
 
 ## Own server (WebDAV)
 

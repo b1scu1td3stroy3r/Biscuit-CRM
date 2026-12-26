@@ -7,6 +7,7 @@ import { BankLine, MatchCandidate, Payable, planMatches } from './bankMatch';
 import { mirrorToContact, payInvoice } from './invoiceStore';
 import { findRecordedBankEntries, mentions } from './ledger';
 import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
+import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
 import { billReference, SupplierBill, supplierBillPostings } from './supplierBills';
 
 const now = () => new Date().toISOString();
@@ -25,7 +26,7 @@ export async function importBankLines(lines: BankLine[]): Promise<{ added: numbe
 
 export async function loadPayables(): Promise<Payable[]> {
   const rows: any[] = await db.table('financialTransactions').toArray();
-  return rows.filter(r => r.type === 'outgoing' && r.status === 'Pending').map(r => ({ id: r.id, reference: r.reference || '', counterparty: r.counterparty || '', grossAmount: Number(r.grossAmount) || 0, status: r.status }));
+  return rows.filter(r => r.type === 'outgoing' && r.status === 'Pending').map(r => ({ id: r.id, reference: r.reference || '', counterparty: r.counterparty || '', grossAmount: Number(r.grossAmount) || 0, status: r.status, refund: r.category === REFUND_CATEGORY || undefined }));
 }
 
 async function markLine(id: number, matchedTo: BankStatementLine['matchedTo']) {
@@ -40,6 +41,7 @@ async function pendingLine(id: number): Promise<BankStatementLine> {
 
 /** Entries for paying a supplier bill, whether from the Payables tab or a bank line. */
 export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean): Promise<JournalEntry[]> {
+  if ((tx as any).category === REFUND_CATEGORY) return refundPostings(tx as unknown as Refund, date, reconciled);
   const ref = billReference(tx);
   const entries: JournalEntry[] = [];
   // Cash basis: the cost and its VAT count when the money goes out, unless they
@@ -54,7 +56,7 @@ export async function settleSupplierBill(id: string, date: string, basis: VatBas
   const bills = db.table('financialTransactions');
   await db.transaction('rw', bills, db.journalEntries, async () => {
     const tx: any = await bills.get(id);
-    if (!tx || tx.status !== 'Pending') throw new Error('That bill is already paid.');
+    if (!tx || tx.status !== 'Pending') throw new Error(tx?.category === REFUND_CATEGORY ? 'That refund is already paid.' : 'That bill is already paid.');
     await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, date, basis, false));
     await bills.put({ ...tx, ...changes, status: 'Settled', settledAt: date, updatedAt: now() });
   });
