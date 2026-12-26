@@ -17,6 +17,8 @@ interface Props {
   onMicrosoft: () => void;
   /** No cloud account: data stays on this device, or a folder or server chosen later. */
   onLocal: (name: string, role: DepartmentRole, soleTrader: boolean) => void;
+  /** Opens a made-up business to look around. */
+  onSample?: () => void;
   /** An account on the business's own server. Left out where that can't be offered. */
   onServer?: (form: ServerForm) => void;
   /** Opens the server form filled in. `returning` is who is still signed in and only needs to give their password again. */
@@ -71,7 +73,7 @@ function MicrosoftMark() {
   );
 }
 
-export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onServer, server, pending, identity, onChooseRole, onSignOut, error }: Props) {
+export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, onServer, server, pending, identity, onChooseRole, onSignOut, error }: Props) {
   const [local, setLocal] = React.useState<null | { name: string; soleTrader: boolean; role: DepartmentRole }>(null);
   const [own, setOwn] = React.useState<null | ServerForm>(null);
   React.useEffect(() => {
@@ -174,6 +176,12 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onServer, s
                   <p className="text-[11px] text-slate-500">Your password goes only to your own server and is forgotten when this page closes. Roles only shape the screens; your server decides which files you can open.</p>
                 </form>
               ))}
+              {onSample && !own && !local && (
+                <button onClick={onSample} className="w-full px-4 py-2.5 rounded-xl border border-amber-500/50 text-amber-200 font-semibold text-sm hover:bg-amber-500/10">
+                  Look around with sample data
+                  <span className="block text-xs font-normal text-slate-400">No sign-in. A made-up business you can try anything in.</span>
+                </button>
+              )}
               {!local ? (
                 <button onClick={() => { setOwn(null); setLocal({ name: '', soleTrader: true, role: 'Sales' }); }} className="w-full text-xs text-slate-400 hover:text-slate-200 underline">
                   Use without a Google or Microsoft account

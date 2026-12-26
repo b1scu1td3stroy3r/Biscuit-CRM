@@ -13,7 +13,7 @@ import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInv
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
   draftFromDeal, duplicateNumbers, formatMoney, invoiceEmail, invoiceProblems, invoiceTotals, isAlreadyInvoiced, isOpen, lineNet, newDraft,
-  reminderDue, reminderEmail, ukDate,
+  reminderDue, reminderEmail, startingVat, ukDate, vatWithoutNumber,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
 import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -51,9 +51,12 @@ interface Props {
   contacts: Contact[];
   onContactUpdated: () => void;
   canEdit: boolean;
+  /** Open a new invoice straight away, from the setup checklist. Told when it has. */
+  startNew?: boolean;
+  onStarted?: () => void;
 }
 
-export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Props) {
+export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, startNew, onStarted }: Props) {
   const [invoices, setInvoices] = useState<Invoice[] | undefined>(undefined);
   useEffect(() => {
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => setInvoices([]) });
@@ -79,6 +82,19 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
     loadInvoiceSettings().then(setSettings);
     mailStatus().then(setMail).catch(() => {});
   }, []);
+
+  const blank = (s: InvoiceSettings) => {
+    const only = contacts.length === 1 ? contacts[0] : null; // the customer they've just added
+    return newDraft({
+      customerName: only ? only.company || only.name : '', customerEmail: only?.email || '', billingAddress: only?.billingAddress, contactId: only?.id, contactSyncId: (only as any)?.syncId,
+      termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company),
+    });
+  };
+  useEffect(() => {
+    if (!startNew || !settings || !invoices) return;
+    setEditing(blank(settings));
+    onStarted?.();
+  }, [startNew, settings, invoices]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = invoices || [];
   const t = today();
@@ -333,7 +349,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
                 value=""
                 onChange={e => {
                   const c = contacts.find(x => String(x.id) === e.target.value);
-                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays)));
+                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company)));
                 }}
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200"
               >
@@ -341,7 +357,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
                 {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || 'GBP')}</option>)}
               </select>
             )}
-            <button onClick={() => setEditing(newDraft({ customerName: '', customerEmail: '', termsDays: settings.termsDays }))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
+            <button onClick={() => setEditing(blank(settings))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
             <button onClick={() => setShowSettings(true)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Settings className="w-3.5 h-3.5" /> Invoice settings</button>
           </div>
         )}
@@ -422,6 +438,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit }: Pr
         <InvoiceEditor
           invoice={editing}
           contacts={contacts}
+          company={settings.company}
           defaultTerms={settings.termsDays}
           onCancel={() => setEditing(null)}
           onSave={async inv => {
@@ -512,7 +529,7 @@ function termsFor(c: Contact, fallback: number): number {
 
 // ------------------------------------------------------------------ editor
 
-function InvoiceEditor({ invoice, contacts, defaultTerms, onCancel, onSave }: { invoice: Invoice; contacts: Contact[]; defaultTerms: number; onCancel: () => void; onSave: (i: Invoice) => void }) {
+function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onSave }: { invoice: Invoice; contacts: Contact[]; company: InvoiceSettings['company']; defaultTerms: number; onCancel: () => void; onSave: (i: Invoice) => void }) {
   const [inv, setInv] = useState<Invoice>(invoice);
   const [rateMsg, setRateMsg] = useState<string | null>(null);
   const tot = invoiceTotals(inv);
@@ -592,7 +609,7 @@ function InvoiceEditor({ invoice, contacts, defaultTerms, onCancel, onSave }: { 
             <button type="button" disabled={inv.lines.length === 1} onClick={() => set({ lines: inv.lines.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-400 disabled:opacity-30" aria-label="Remove line"><X className="w-4 h-4" /></button>
           </div>
         ))}
-        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: 'standard' }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
+        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: startingVat(company) }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
       </div>
 
       <div className="mt-4 grid md:grid-cols-2 gap-3 items-start">
@@ -607,6 +624,7 @@ function InvoiceEditor({ invoice, contacts, defaultTerms, onCancel, onSave }: { 
         </div>
       </div>
 
+      {vatWithoutNumber(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatWithoutNumber(inv.lines, company)}</p>}
       {problems.length > 0 && <p className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Before issuing: {problems.join(' ')}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>

@@ -327,7 +327,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
 
   const setConsent = async (c: Contact, consent: Consent) => {
     if (!c.id) return;
-    if (consent === 'opted_out') await suppress(c.email, 'manual');
+    if (consent === 'opted_out') { if (c.email) await suppress(c.email, 'manual'); else await db.contacts.update(c.id, { marketingConsent: 'opted_out', updatedAt: new Date().toISOString() }); }
     else if (suppressed.has(String(c.email).toLowerCase())) {
       if (!confirm(`${c.email} unsubscribed before. Only mark them as opted in if they've asked to hear from you again.`)) return;
       await resubscribe(c.email, 'Recorded by hand');

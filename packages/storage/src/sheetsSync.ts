@@ -54,7 +54,11 @@ export async function pullContactsFromGoogleSheet(accessToken: string, folderId:
   let importedCount = 0;
 
   const existingContacts = await db.contacts.toArray();
-  const existingEmails = new Set(existingContacts.map(c => c.email.toLowerCase()));
+  // The same customer: by email, else account number, else exact name. Two blank emails are never a match.
+  const low = (v?: string) => String(v || '').trim().toLowerCase();
+  const keysOf = (c: { email?: string; accountNumber?: string; name?: string; company?: string }) => [low(c.email) && `email:${low(c.email)}`, c.accountNumber && `account:${c.accountNumber}`, `name:${low(c.name)}|${low(c.company)}`].filter(Boolean) as string[];
+  const known = new Map<string, (typeof existingContacts)[number] | null>();
+  for (const c of existingContacts) for (const k of keysOf(c)) if (!known.has(k)) known.set(k, c);
 
   for (const r of rows) {
     if (!r[1]) continue;
@@ -71,7 +75,8 @@ export async function pullContactsFromGoogleSheet(accessToken: string, folderId:
     const internalNotes = r[10] || '';
     const updatedAt = r[11] || new Date().toISOString();
 
-    if (!existingEmails.has(email.toLowerCase())) {
+    const key = keysOf({ email, accountNumber: r[0], name, company })[0];
+    if (!known.has(key)) {
       await db.contacts.add({
         accountNumber,
         name,
@@ -87,10 +92,10 @@ export async function pullContactsFromGoogleSheet(accessToken: string, folderId:
         synced: true,
         updatedAt,
       });
-      existingEmails.add(email.toLowerCase());
+      known.set(key, null);
       importedCount++;
     } else {
-      const existing = existingContacts.find(c => c.email.toLowerCase() === email.toLowerCase());
+      const existing = known.get(key);
       if (existing?.id) {
         await db.contacts.update(existing.id, {
           accountNumber: existing.accountNumber || accountNumber,

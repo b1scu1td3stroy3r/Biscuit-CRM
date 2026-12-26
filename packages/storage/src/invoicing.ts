@@ -155,7 +155,7 @@ export function displayStatus(inv: Invoice, today: string): InvoiceStatus | 'ove
   return daysOverdue(inv, today) > 0 ? 'overdue' : inv.status;
 }
 
-export function newDraft(p: { customerName: string; customerEmail: string; billingAddress?: string; contactId?: number; contactSyncId?: string; currency?: Currency; termsDays?: number; lines?: InvoiceLine[]; source?: string }, now = new Date().toISOString()): Invoice {
+export function newDraft(p: { customerName: string; customerEmail: string; billingAddress?: string; contactId?: number; contactSyncId?: string; currency?: Currency; termsDays?: number; lines?: InvoiceLine[]; source?: string; vatCode?: VatCode }, now = new Date().toISOString()): Invoice {
   return {
     id: globalThis.crypto.randomUUID(),
     number: '',
@@ -167,7 +167,7 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
     termsDays: p.termsDays ?? 30,
     currency: p.currency || 'GBP',
     fxRate: 1,
-    lines: p.lines?.length ? p.lines : [{ description: '', quantity: 1, unitPrice: 0, vatCode: 'standard' }],
+    lines: p.lines?.length ? p.lines : [{ description: '', quantity: 1, unitPrice: 0, vatCode: p.vatCode ?? 'standard' }],
     status: 'draft',
     payments: [],
     reminders: [],
@@ -177,8 +177,18 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
   };
 }
 
+/**
+ * What a new line starts on. Only a VAT-registered business may charge VAT, so
+ * without a VAT number it starts with none.
+ */
+export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
+/** Says so if VAT is about to be charged by a business with no VAT number saved. */
+export function vatWithoutNumber(lines: Pick<InvoiceLine, 'vatCode'>[], company?: Pick<CompanyDetails, 'vatNumber'>): string | null {
+  return company && !company.vatNumber?.trim() && lines.some((l) => rateFor(l.vatCode) > 0) ? 'This adds VAT, but your business details have no VAT number. You can only charge VAT if you’re registered. If you are, add the number; if not, choose “Outside the scope of VAT”.' : null;
+}
+
 /** A draft invoice for a won deal. */
-export function draftFromDeal(contact: { id?: number; syncId?: string; name: string; company?: string; email: string; billingAddress?: string; dealValue?: number; leadSource?: string; source?: string; currency?: string }, termsDays = 30): Invoice {
+export function draftFromDeal(contact: { id?: number; syncId?: string; name: string; company?: string; email: string; billingAddress?: string; dealValue?: number; leadSource?: string; source?: string; currency?: string }, termsDays = 30, vatCode: VatCode = 'standard'): Invoice {
   return newDraft({
     contactId: contact.id,
     contactSyncId: contact.syncId,
@@ -188,7 +198,7 @@ export function draftFromDeal(contact: { id?: number; syncId?: string; name: str
     currency: contact.currency || 'GBP',
     termsDays,
     source: contact.leadSource || contact.source,
-    lines: [{ description: `Services for ${contact.company || contact.name}`, quantity: 1, unitPrice: Number(contact.dealValue) || 0, vatCode: 'standard' }],
+    lines: [{ description: `Services for ${contact.company || contact.name}`, quantity: 1, unitPrice: Number(contact.dealValue) || 0, vatCode }],
   });
 }
 
