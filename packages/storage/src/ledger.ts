@@ -4,6 +4,7 @@
 
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
+import { liveEntries } from './postings';
 import { ACCOUNTS, accountCode } from './vat';
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
@@ -74,7 +75,8 @@ const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(
 export function findRecordedBankEntries(line: BankLine, entries: JournalEntry[]): JournalEntry[] | null {
   const lineDate = toIsoDate(line.date);
   const groups = new Map<string, JournalEntry[]>();
-  for (const e of entries) {
+  // A cancelled payment isn't money: it can't be what this line is.
+  for (const e of liveEntries(entries)) {
     if (e.reconciled) continue;
     if ((line.type === 'CREDIT' ? e.debitAccount : e.creditAccount) !== ACCOUNTS.bank) continue;
     const key = `${e.reference}|${e.entryDate}|${e.createdAt}`;

@@ -5,6 +5,7 @@
 // it's marked as paid or matched to the bank line, so nobody forgets it and its
 // VAT is counted once. Returned goods can go back into stock with it.
 
+import { liveEntries } from './postings';
 import { Contact, db, JournalEntry } from './db';
 import { newRecordId } from './contract/ids';
 import { belongsTo, CompanyDetails, CREDIT_METHOD, formatMoney, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
@@ -156,7 +157,7 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
 /** Ledger entries for paying a refund. The credit itself is posted too if it hasn't been, as on cash basis. */
 export async function refundPostings(r: Refund, date: string, reconciled: boolean): Promise<JournalEntry[]> {
   const memo = `Refund to ${r.counterparty}`;
-  const posted = (await db.journalEntries.where('reference').equals(r.reference).toArray()).some((e) => e.creditAccount === ACCOUNTS.debtors);
+  const posted = liveEntries(await db.journalEntries.where('reference').equals(r.reference).toArray()).some((e) => e.creditAccount === ACCOUNTS.debtors);
   const credit = posted ? [] : (r.refundParts || []).flatMap((x) => postingsForCreditNote({ date, reference: r.reference, memo, ...x }));
   return [...credit, { entryDate: date, reference: r.reference, memo, reconciled, createdAt: new Date().toISOString(), debitAccount: ACCOUNTS.debtors, creditAccount: ACCOUNTS.bank, amount: r.grossAmount } as JournalEntry];
 }

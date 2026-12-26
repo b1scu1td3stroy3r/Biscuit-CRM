@@ -3,6 +3,7 @@
 // The one place stock counts change. Each change updates the item and writes
 // a movement in the same transaction, so counts and history always agree.
 
+import { posting, SOURCE } from './postings';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
 import { withoutOldSampleStock } from './sampleData';
@@ -175,7 +176,7 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
   if (vatBasis === 'invoice') {
     // The label follows the VAT charged; the amount reclaimed is exactly what's on the invoice, whatever mix of rates it has.
     const code = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
-    await db.journalEntries.bulkAdd(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }) as any);
+    await db.journalEntries.bulkAdd(posting(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }), SOURCE.bill(`po-${poId}`)) as any);
   }
   // Orders sent by older versions left an estimated bill behind. The real invoice replaces it, or it would be paid twice.
   const estimates = (await db.table('financialTransactions').toArray()).filter((t: any) => t.type === 'outgoing' && t.status === 'Pending' && t.reference === po.poNumber && t.counterparty === po.vendorName);

@@ -20,6 +20,8 @@ import type { StorageError } from '../contract/types';
 import type { BatchRef, ChangeBatch, ChangeLogStore, RecordChange, RecordStatus, SpaceInfo, SyncedRecord } from './types';
 
 const MAX_BATCH_CHANGES = 5_000;
+/** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
+const CHANGES_PER_FILE = 1_000;
 const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface SyncState {
@@ -267,8 +269,9 @@ export class SyncEngine {
   async push(): Promise<Pick<SyncReport, 'pushed' | 'errors'>> {
     const pushed: Record<string, number> = {};
     const errors: Record<string, StorageError> = {};
-    for (const [spaceId, changes] of Object.entries(this.state.outbox)) {
-      if (!changes.length) continue;
+    for (const spaceId of Object.keys(this.state.outbox)) while (this.state.outbox[spaceId].length) {
+      const changes = this.state.outbox[spaceId].slice(0, CHANGES_PER_FILE);
+      let sent = false;
       for (let attempt = 0; attempt < 5; attempt++) {
         const batch: ChangeBatch = {
           format: 'biscuit-changes',
@@ -285,7 +288,8 @@ export class SyncEngine {
           (this.state.cursors[spaceId] ??= {})[this.state.deviceId] = batch.seq;
           this.state.outbox[spaceId] = this.state.outbox[spaceId].slice(changes.length);
           delete this.state.spaceErrors[spaceId];
-          pushed[spaceId] = changes.length;
+          pushed[spaceId] = (pushed[spaceId] ?? 0) + changes.length;
+          sent = true;
           break;
         }
         if (res.error.kind === 'conflict') {
@@ -297,6 +301,7 @@ export class SyncEngine {
         errors[spaceId] = res.error;
         break;
       }
+      if (!sent) break; // the rest waits, in order, for the next run
     }
     return { pushed, errors };
   }

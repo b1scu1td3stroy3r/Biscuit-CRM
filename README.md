@@ -5,7 +5,7 @@
 
 [![The Biscuit CRM dashboard](docs/screenshot.png)](https://biscuitcrm.app)
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and through a shared network folder, and an accountant has reviewed the VAT rules, exchange gains and losses and the ledger, but the ledger still stays on the device that recorded it. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: team sync has passed two-person tests on real Google accounts, through SharePoint (a whole sale from lead to bank) and through a shared network folder, and an accountant has reviewed the VAT rules, exchange gains and losses and the ledger, but the shared ledger is new and hasn’t been proven on real accounts yet. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -69,7 +69,7 @@ What has actually been proven, and how. Updated for every release.
 **Not yet:**
 
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
-- Team sync for ledger entries and bank lines (milestone 3): until then the ledger stays on the device that recorded it.
+- Proving the shared ledger (milestone 3, built) with two people on real accounts.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
 ## How it's been tested
@@ -78,7 +78,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 687 tests across 62 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 689 tests across 62 files: finance maths and the ledger, VAT, bank parsing and matching, stock, leave, imports, sync conflicts and permissions, a shared ledger on three devices, backups, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox; production approval pending |
@@ -112,7 +112,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 ### Known limits
 
-- The ledger isn't shared between devices. A colleague's payment shows on the invoice, but is only in the ledger of the device that recorded it, so do VAT returns on one device that has every sale and payment.
+- Sharing the ledger and bank lines is off until Finance or the MD switches it on (Tools → Team sync → Share the accounts). Until then each device only has what was recorded on it, so do VAT returns on one device. Once on, everyone who can open the space can read the accounts. It has passed simulated tests with three devices, not yet a run on real accounts.
 - Team sync shares staff, quotes, approvals, training, 1:1s, goals, whiteboards, XP, tasks and call logs, with links between them kept right on every device. The whole journey has passed with two people through SharePoint; Google and a mixed team are still to run. Each person's business set-up, leave and HR records stay on their own device.
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder. If you used a folder for team sync before 24 December 2026, choose a backup folder again.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.

@@ -234,7 +234,7 @@ export function invoiceProblems(inv: Invoice, opts: { emailOptional?: boolean } 
 }
 
 /** Issues a draft: fixes number, dates and rate. */
-export function issue(inv: Invoice, all: Invoice[], today: string, prefix = 'INV', opts: { emailOptional?: boolean } = {}): Invoice {
+export function issue(inv: Invoice, all: Pick<Invoice, 'number' | 'status'>[], today: string, prefix = 'INV', opts: { emailOptional?: boolean } = {}): Invoice {
   if (inv.status !== 'draft') return inv;
   const problems = invoiceProblems(inv, opts);
   if (problems.length) throw new Error(problems.join(' '));
@@ -320,12 +320,13 @@ export function postingsForOutstanding(inv: Invoice, date: string): Omit<Journal
   }));
 }
 
-export function recordPayment(inv: Invoice, p: Omit<InvoicePayment, 'id'>): Invoice {
+/** `id` is given when the payment comes from a bank line, so two people matching the same line record one payment. */
+export function recordPayment(inv: Invoice, p: Omit<InvoicePayment, 'id'> & { id?: string }): Invoice {
   if (!isOpen(inv)) throw new Error('This invoice is not open for payment.');
   const t = invoiceTotals(inv);
   if (!(p.amount > 0)) throw new Error('Enter the amount received.');
   if (pence(p.amount) > pence(t.balance)) throw new Error(`That is more than the ${inv.currency} ${t.balance.toFixed(2)} still owed.`);
-  const payment = { ...p, id: globalThis.crypto.randomUUID() };
+  const payment = { ...p, id: p.id ?? globalThis.crypto.randomUUID() };
   const after = { ...inv, payments: [...inv.payments, payment] };
   const left = invoiceTotals(after).balance;
   return { ...after, status: left > 0 ? 'part_paid' : 'paid', updatedAt: new Date().toISOString() };

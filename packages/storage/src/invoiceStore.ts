@@ -12,6 +12,7 @@ import { supplierBillPostings } from './supplierBills';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
+import { contentOf, liveEntries, posting, SOURCE } from './postings';
 import {
   belongsTo, CREDIT_METHOD, daysOverdue, draftFromDeal, Invoice, invoiceTotals, InvoicePayment, isAlreadyInvoiced, isOpen, issue,
   postingsForIssue, postingsForOutstanding, postingsForPayment, recordPayment, reminderDue, ReminderRule, ReminderStage,
@@ -36,9 +37,10 @@ export async function currentVatBasis(): Promise<VatBasis> {
  * more than the reference, because a supplier can use the same invoice number
  * and cash-basis payments carry it too.
  */
-async function issueEntries(number: string): Promise<JournalEntry[]> {
+async function issueEntries({ id, number }: Pick<Invoice, 'id' | 'number'>): Promise<JournalEntry[]> {
   const all = await db.journalEntries.where('reference').equals(number).toArray();
-  return all.filter((e) => e.debitAccount === ACCOUNTS.debtors && /^(4|2200)/.test(accountCode(e.creditAccount)) && /^Invoice /.test(e.memo || ''));
+  // Entries that say which invoice they're for are only ever that invoice's.
+  return liveEntries(all).filter((e) => (!e.source || e.source === SOURCE.issue(id)) && e.debitAccount === ACCOUNTS.debtors && /^(4|2200)/.test(accountCode(e.creditAccount)) && /^Invoice /.test(e.memo || ''));
 }
 
 const SERIES_KEY = 'biscuit_invoice_series';
@@ -59,6 +61,23 @@ export function invoiceSeries(prefix: string): string {
   return `${prefix}-${code}`;
 }
 
+const LAST_KEY = 'biscuit_invoice_last';
+
+/**
+ * Numbers this device has already given out, even if no invoice holds them now:
+ * when two people issue the same invoice, one number is dropped, and it must
+ * never go on a different invoice. Kept here and found again in the ledger.
+ */
+async function numbersUsed(series: string): Promise<Pick<Invoice, 'number' | 'status'>[]> {
+  const refs = (await db.journalEntries.where('reference').startsWith(`${series}-`).uniqueKeys()) as unknown as string[];
+  let last: string | undefined;
+  try { last = JSON.parse(globalThis.localStorage?.getItem(LAST_KEY) || '{}')[series]; } catch {}
+  return [...refs, ...(last ? [last] : [])].map((number) => ({ number, status: 'issued' as const }));
+}
+function rememberNumber(series: string, number: string) {
+  try { globalThis.localStorage?.setItem(LAST_KEY, JSON.stringify({ ...JSON.parse(globalThis.localStorage.getItem(LAST_KEY) || '{}'), [series]: number })); } catch {}
+}
+
 export interface LeavingCashAccounting { invoices: number; salesVat: number; bills: number; purchaseVat: number }
 
 /**
@@ -75,12 +94,12 @@ export async function leaveCashAccounting(date = isoToday(), preview = false): P
     const vatIn = (es: Omit<JournalEntry, 'id'>[], account: string, side: 'debitAccount' | 'creditAccount') => es.reduce((a, e) => a + (e[side] === account ? Math.round(e.amount * 100) : 0), 0);
     let sales = 0, purchases = 0;
     for (const inv of await db.invoices.toArray()) {
-      if (!isOpen(inv) || (await issueEntries(inv.number)).length) continue;
+      if (!isOpen(inv) || (await issueEntries(inv)).length) continue;
       const es = postingsForOutstanding(inv, date);
       if (!es.length) continue;
       out.invoices++;
       sales += vatIn(es, ACCOUNTS.outputVat, 'creditAccount');
-      add.push(...es);
+      add.push(...posting(es, SOURCE.issue(inv.id)));
     }
     for (const bill of (await bills.toArray()) as any[]) {
       if (bill.type !== 'outgoing' || bill.category !== 'Supplier Payable' || bill.status === 'Settled') continue;
@@ -88,7 +107,7 @@ export async function leaveCashAccounting(date = isoToday(), preview = false): P
       if (!es.length) continue;
       out.bills++;
       purchases += vatIn(es, ACCOUNTS.inputVat, 'debitAccount');
-      add.push(...es);
+      add.push(...posting(es, SOURCE.bill(bill.id)));
     }
     if (!preview && add.length) await db.journalEntries.bulkAdd(add as JournalEntry[]);
     return { ...out, salesVat: sales / 100, purchaseVat: purchases / 100 };
@@ -102,15 +121,16 @@ export async function issueInvoice(draft: Invoice, opts: { prefix?: string; toda
   return db.transaction('rw', db.invoices, db.journalEntries, async () => {
     const latest = (await db.invoices.get(draft.id)) ?? draft;
     if (latest.status !== 'draft') return latest;
-    const done = issue(latest, await db.invoices.toArray(), opts.today ?? isoToday(), series, { emailOptional: opts.emailOptional });
+    const done = issue(latest, [...(await db.invoices.toArray()), ...(await numbersUsed(series))], opts.today ?? isoToday(), series, { emailOptional: opts.emailOptional });
     await db.invoices.put(done);
-    if (basis === 'invoice') await db.journalEntries.bulkAdd(postingsForIssue(done) as JournalEntry[]);
+    rememberNumber(series, done.number);
+    if (basis === 'invoice') await db.journalEntries.bulkAdd(posting(postingsForIssue(done), SOURCE.issue(done.id)) as JournalEntry[]);
     return done;
   });
 }
 
 /** Records money received. `reconciled` marks it as already ticked off against a bank statement. */
-export async function payInvoice(id: string, p: Omit<InvoicePayment, 'id'>, opts: { reconciled?: boolean } = {}): Promise<Invoice> {
+export async function payInvoice(id: string, p: Omit<InvoicePayment, 'id'> & { id?: string }, opts: { reconciled?: boolean } = {}): Promise<Invoice> {
   const after = await recordInvoicePayment(id, p, opts);
   if (after.status === 'paid') creditAccountOwner(after).catch(console.warn);
   return after;
@@ -123,15 +143,16 @@ async function creditAccountOwner(inv: Invoice) {
   await recordWork(contact.ownerId, 'invoice_paid', inv.number || inv.id, `${inv.number} (${contact.company || contact.name})`);
 }
 
-async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'>, opts: { reconciled?: boolean }): Promise<Invoice> {
+async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'> & { id?: string }, opts: { reconciled?: boolean }): Promise<Invoice> {
   const basis = await currentVatBasis();
   return db.transaction('rw', db.invoices, db.journalEntries, async () => {
     const latest = await db.invoices.get(id);
     if (!latest) throw new Error('That invoice no longer exists.');
     const after = recordPayment(latest, p);
     // If the sale was posted at issue, this only clears the debt, even if the VAT scheme has changed since.
-    const posted = (await issueEntries(latest.number)).length > 0;
-    const entries = postingsForPayment(after, after.payments[after.payments.length - 1], posted ? 'invoice' : basis);
+    const posted = (await issueEntries(latest)).length > 0;
+    const paid = after.payments[after.payments.length - 1];
+    const entries = posting(postingsForPayment(after, paid, posted ? 'invoice' : basis), SOURCE.payment(id, paid.id));
     await db.journalEntries.bulkAdd(entries.map((e) => ({ ...e, reconciled: !!opts.reconciled })) as JournalEntry[]);
     await db.invoices.put(after);
     return after;
@@ -147,9 +168,9 @@ export async function voidInvoice(id: string, today = isoToday()): Promise<Invoi
     if (latest.status === 'draft') throw new Error('A draft can be deleted instead.');
     if (invoiceTotals(latest).paid > 0) throw new Error('This invoice has payments or credits: raise a credit note instead.');
     const createdAt = nowIso();
-    const reversal = (await issueEntries(latest.number)).map(({ id: _id, ...e }) => ({
-      ...e, debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${latest.number}`, entryDate: today, createdAt,
-    }));
+    const reversal = posting((await issueEntries(latest)).map((e) => ({
+      ...contentOf(e), debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${latest.number}`, entryDate: today, createdAt,
+    })), SOURCE.void(id));
     if (reversal.length) await db.journalEntries.bulkAdd(reversal as JournalEntry[]);
     const done: Invoice = { ...latest, status: 'void', updatedAt: createdAt };
     await db.invoices.put(done);

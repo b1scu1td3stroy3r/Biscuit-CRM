@@ -21,12 +21,16 @@
 - Your own storage: backups and team sync through a local or network folder (Chrome and Edge) or your own WebDAV server, and use without a Google or Microsoft account (#66).
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
+- Share the accounts (Tools → Team sync, Finance or the MD): ledger entries and bank lines reach every device in the space, so VAT returns and accounts are right wherever a sale or payment was recorded. If two people record the same thing, it counts once.
 - Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
 
 **Fixed**
 - Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
 - The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
 - Backups on your own server went into one folder whoever made them, so colleagues sharing that folder were offered each other's, and one person's backups could push another's into the bin. Each username now has its own folder.
+- Team sync wrote everything waiting to go out as one file, and colleagues' devices refuse files with more than 5,000 changes, for good. It now splits them.
+- When two people made the same edit, Biscuit filed the settled record as an invoice whatever it was, so someone joining later could receive a customer or supplier in the wrong place.
+- With team sync on, an invoice number dropped because two people issued the same invoice could be given to a different invoice.
 - An optional link to chip in towards running costs, on the sign-in page and in Help and support. Every feature stays free.
 
 **Fixed**
