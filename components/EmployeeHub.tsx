@@ -354,8 +354,8 @@ export default function EmployeeHub({
     <section className="space-y-6 mb-8">
       {/* Top Banner */}
       <div className="p-6 rounded-2xl bg-linear-to-b from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 max-w-full">
+          <div className="relative self-start sm:self-auto">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex items-center justify-center text-amber-400 font-extrabold text-2xl shadow-inner">
               {currentRepName.charAt(0)}
             </div>
@@ -365,7 +365,7 @@ export default function EmployeeHub({
           </div>
 
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <input
                 type="text"
                 value={currentRepName}
@@ -382,7 +382,7 @@ export default function EmployeeHub({
                 {profile.tier} ({prog.isLeadership ? '5-Level Ladder' : '10-Level System'})
               </span>
             </div>
-            <p className="text-xs text-slate-400 flex items-center gap-2 mt-1">
+            <p className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-1">
               <span>{profile.role}</span>
               <span>&bull;</span>
               <span className="text-indigo-400 font-medium">{profile.department}</span>
@@ -447,7 +447,7 @@ export default function EmployeeHub({
       </div>
 
       {/* Hub Tabs */}
-      <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
+      <div className="flex flex-wrap bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
         <button
           onClick={() => setActiveTab('profile')}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${

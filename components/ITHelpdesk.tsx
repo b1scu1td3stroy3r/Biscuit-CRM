@@ -388,8 +388,8 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
             <button
               onClick={() => setActiveTab('kanban')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'kanban' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}

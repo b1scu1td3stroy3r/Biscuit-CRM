@@ -51,8 +51,8 @@ interface Props {
   contacts: Contact[];
   onContactUpdated: () => void;
   canEdit: boolean;
-  /** Open a new invoice straight away, from the setup checklist. Told when it has. */
-  startNew?: boolean;
+  /** Open a new invoice straight away, for this customer if given. Told when it has. */
+  startNew?: { for?: number } | null;
   onStarted?: () => void;
 }
 
@@ -83,8 +83,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     mailStatus().then(setMail).catch(() => {});
   }, []);
 
-  const blank = (s: InvoiceSettings) => {
-    const only = contacts.length === 1 ? contacts[0] : null; // the customer they've just added
+  const blank = (s: InvoiceSettings, customer?: number) => {
+    const only = contacts.find((c) => customer != null && c.id === customer) || (contacts.length === 1 ? contacts[0] : null); // or the one customer they have
     return newDraft({
       customerName: only ? only.company || only.name : '', customerEmail: only?.email || '', billingAddress: only?.billingAddress, contactId: only?.id, contactSyncId: (only as any)?.syncId,
       termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company),
@@ -92,7 +92,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   };
   useEffect(() => {
     if (!startNew || !settings || !invoices) return;
-    setEditing(blank(settings));
+    setEditing(blank(settings, startNew.for));
     onStarted?.();
   }, [startNew, settings, invoices]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -371,7 +371,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-800">
-          <table className="w-full text-left text-xs text-slate-300">
+          <table className="stack-on-phone w-full text-left text-xs text-slate-300">
             <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
               <tr>
                 <th className="py-2.5 px-3">Number</th>
@@ -403,18 +403,18 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                       </div>
                       <div className="text-[10px] text-slate-500">{inv.customerEmail}</div>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400">{inv.issueDate ? ukDate(inv.issueDate) : '—'}</td>
-                    <td className="py-2.5 px-3 text-slate-400">
+                    <td data-label="Issued" className="py-2.5 px-3 text-slate-400">{inv.issueDate ? ukDate(inv.issueDate) : '—'}</td>
+                    <td data-label="Due" className="py-2.5 px-3 text-slate-400">
                       {inv.dueDate ? ukDate(inv.dueDate) : `${inv.termsDays} days`}
                       {late > 0 && <div className="text-[10px] text-rose-400">{late} days late</div>}
                       {lastReminder && <div className="text-[10px] text-slate-500">{STAGE_LABELS[lastReminder.stage]} sent {ukDate(lastReminder.sentAt.slice(0, 10))}</div>}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono">
+                    <td data-label="Total" className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(tot.gross, inv.currency)}
                       {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, 'GBP')}</div>}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
-                    <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
+                    <td data-label="Balance" className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
+                    <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
                     <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
                       {inv.status === 'draft' && canEdit && <button onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
                       {inv.status === 'draft' && canEdit && <button onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
@@ -594,15 +594,15 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
       {rateMsg && <p className="text-[11px] text-slate-400 mt-1">{rateMsg}</p>}
 
       <div className="mt-4 space-y-2">
-        <div className="grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
+        <div className="hidden sm:grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
           <span>Description</span><span>Qty</span><span>Unit price</span><span>VAT</span><span className="text-right">Amount</span><span />
         </div>
         {inv.lines.map((l, i) => (
-          <div key={i} className="grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center">
-            <input className={input} value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What you supplied" />
-            <input className={input} type="number" min={0} step="any" value={l.quantity} onChange={e => setLine(i, { quantity: Number(e.target.value) })} />
-            <input className={input} type="number" min={0} step="any" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
-            <select className={input} value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
+          <div key={i} className="grid grid-cols-[1fr_1fr_24px] sm:grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center rounded-lg border border-slate-800 p-2 sm:border-0 sm:p-0">
+            <input className={`${input} col-span-3 sm:col-span-1`} aria-label="Description" value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What you supplied" />
+            <input className={input} aria-label="Quantity" type="number" min={0} step="any" value={l.quantity} onChange={e => setLine(i, { quantity: Number(e.target.value) })} />
+            <input className={`${input} col-span-2 sm:col-span-1`} aria-label="Unit price" type="number" min={0} step="any" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
+            <select className={input} aria-label="VAT" value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
               {VAT_CODES.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
             </select>
             <span className="text-right font-mono text-xs">{formatMoney(lineNet(l), inv.currency)}</span>

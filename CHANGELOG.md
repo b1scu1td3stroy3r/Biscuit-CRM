@@ -25,6 +25,8 @@
 - Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
 - Look around with sample data, from the sign-in page: a made-up business you can try anything in, without signing in. It has its own storage in the browser, can't be backed up or shared with a team, and is deleted when you leave.
 - The setup checklist now leads from your business details to your first customer and first invoice, highlights what's next, and leaves out steps that don't apply to you.
+- A simple view for people who work alone: Customers, Quotes, Invoices, Money and Tasks, with everything else under More. Bigger text, a bar along the bottom on phones, and no sales ladder, ticker or call targets. It's where someone running a business alone starts; an owner with staff starts on the full view. Switch either way with **More → Show everything** or **Simple view** in the MD console: the records are the same.
+- New quotes open with a line ready to fill in, and quotes, invoices, suppliers, the Employee Hub and the helpdesk fit a phone screen.
 
 **Fixed**
 - Team sync said "Syncing…" for minutes when its network drive had gone. It now says within 15 seconds that the drive isn't answering, and that your changes are safe.

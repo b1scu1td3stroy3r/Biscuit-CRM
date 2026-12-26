@@ -7,6 +7,12 @@ import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
 import ManagementHub from '../components/ManagementHub';
 import GettingStarted from '../components/GettingStarted';
+import SimpleNav, { MoreItem } from '../components/SimpleNav';
+import SimpleCustomers from '../components/SimpleCustomers';
+import SimpleMoney, { MoneyScreen } from '../components/SimpleMoney';
+import SimpleTasks from '../components/SimpleTasks';
+import InvoicesDesk from '../components/InvoicesDesk';
+import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../packages/storage/src/simpleView';
 import SampleBanner from '../components/SampleBanner';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
@@ -110,7 +116,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks';
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -412,7 +418,13 @@ function Dashboard() {
   const [isOnline, setIsOnline] = useState(true);
   const [lastSyncedSheetId, setLastSyncedSheetId] = useState<string | null>(null);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewTabType>('kanban');
+  const [viewModeWanted, setViewMode] = useState<ViewTabType>('kanban');
+  const [viewChoice, setViewChoice] = useState(loadViewChoice);
+  /** False until the staff list has loaded, which decides whether this person works alone. */
+  const [rosterReady, setRosterReady] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setRosterReady(true), 4000); return () => clearTimeout(t); }, []);
+  const [quoteFor, setQuoteFor] = useState<number | null>(null);
+  const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
@@ -522,6 +534,7 @@ function Dashboard() {
       setCurrentProfile(activeUser);
       if (!roster.some(r => r.id === activeUser.id)) setRoster([...roster, activeUser]);
     }
+    setRosterReady(true);
 
     // The department comes from who signed in. An MD can also look at another
     // department's screens, so their last choice is kept.
@@ -869,9 +882,14 @@ function Dashboard() {
     setViewMode(DEPARTMENT_CONFIG[dept].defaultTab);
   };
 
+  const isMD = department === 'MD';
+  const simple = isMD && startsSimple({ role: identity?.role, personal: identity?.personal, staff: roster.filter((p) => p.status !== 'Dormant').length, choice: viewChoice });
+  const viewMode = screenFor(viewModeWanted, simple) as ViewTabType;
+  const chooseView = (c: 'simple' | 'full') => { saveViewChoice(c); setViewChoice(c); window.scrollTo(0, 0); };
+
   /** What to do with the next customer added, when another screen asked for one. */
   const afterAddRef = useRef<((id: number) => void) | null>(null);
-  const [newInvoice, setNewInvoice] = useState(false);
+  const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
   const goTo = (view: ViewTabType) => {
@@ -880,8 +898,8 @@ function Dashboard() {
   };
   const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
     if (what === 'customer') return handleOpenAddModal('Lead');
-    if (what === 'invoice') setNewInvoice(true);
-    goTo(what === 'invoice' ? 'finance' : what);
+    if (what === 'invoice') setNewInvoice({});
+    goTo(what === 'invoice' ? (simple ? 'invoices' : 'finance') : what);
   };
 
   const handleOpenAddModal = (presetStage?: StageType, then?: (id: number) => void) => {
@@ -1122,7 +1140,6 @@ function Dashboard() {
 
     const currentPipelineStages: Array<{ key: string; label: string; desc: string; color: string }> =
       applyStageOverrides(PIPELINE_STAGES, stageOverrides);
-  const isMD = department === 'MD';
   const isIT = department === 'IT';
   const isSales = department === 'Sales';
   const isMarketing = department === 'Marketing';
@@ -1150,6 +1167,34 @@ function Dashboard() {
     })),
   ];
 
+  const businessName = isSample() ? 'Sample business' : localStorage.getItem('biscuit_crm_company_name') || '';
+  const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
+  const moreScreens: { title: string; items: MoreItem[] }[] = [
+    { title: 'Selling', items: [
+      more('Calls', 'telephony', 'Dial, and log what was said'),
+      more('Marketing emails', 'mailchimp', 'Campaigns from your own mailbox'),
+      more('Email templates', 'templates'),
+      more('Customer problems', 'customer-services', 'Tickets and complaints'),
+      more('Projects', 'gantt', 'Milestones and dates'),
+    ] },
+    { title: 'Stock and suppliers', items: [
+      more('Suppliers and purchase orders', 'procurement'),
+      more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
+      { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
+      more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
+    ] },
+    { title: 'Your business', items: [
+      more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
+      ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
+      more('Add your team', 'roster', 'When you take someone on'),
+      more('Leave and training', 'hub'),
+      { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
+      more('Help and support', 'it_helpdesk'),
+      { label: 'Show everything', text: 'Every department’s screens. Come back any time.', onPick: () => chooseView('full') },
+      { label: 'Sign out', onPick: handleSignOut },
+    ] },
+  ];
+
   const userTier = currentProfile?.tier || (isMD ? 'Director' : 'Staff');
   const userXP = currentProfile?.xp ?? 0;
   const prog = computeProgression(userTier, userXP);
@@ -1170,15 +1215,25 @@ function Dashboard() {
     );
   }
 
-  if (!localDocsReady) {
+  if (!localDocsReady || !rosterReady) {
     return (
       <main className="max-w-[1540px] mx-auto px-6 py-8 text-sm text-slate-400">Loading your workspace...</main>
     );
   }
 
   return (
-    <main className="max-w-[1540px] mx-auto px-6 py-8">
+    <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <SampleBanner onLeave={handleSignOut} />
+      {simple ? (
+        <>
+          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
+            {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
+            <AutoSnapshotEngine />
+          </SimpleNav>
+          {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
+          <div ref={screenRef} className="scroll-mt-20" />
+        </>
+      ) : (<>
       {/* Top Header */}
       <header className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-800 pb-5 mb-5 gap-4">
         <div>
@@ -1230,6 +1285,7 @@ function Dashboard() {
                 <option value="Marketing">📢 Marketing & Outreach</option>
                 <option value="IT">💻 IT & Systems</option>
               </select>
+              <button onClick={() => chooseView('simple')} className="text-[11px] text-slate-400 hover:text-slate-200 underline">Simple view</button>
               <button onClick={handleSignOut} className="text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
             </div>
         ) : (
@@ -1250,7 +1306,7 @@ function Dashboard() {
           </div>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* IT & MD Exclusive Drive Diagnostics Visibility Toggle */}
           {canViewDriveDetails && (
             <button
@@ -1574,7 +1630,7 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('finance')) && (
             <>
               <button
-            onClick={() => setViewMode('finance')}
+            onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <PoundSterling className="w-3.5 h-3.5 text-emerald-400" /> Finance & Billing Desk
@@ -1675,6 +1731,7 @@ function Dashboard() {
           </button>
         )}
       </div>
+      </>)}
 
       {/* Item 45: Cross-Department Live Stock HUD Modal */}
       <LiveStockHUDModal
@@ -1775,7 +1832,9 @@ function Dashboard() {
           currentProfile={currentProfile}
           employees={roster}
           newInvoice={newInvoice}
-          onNewInvoiceOpened={() => setNewInvoice(false)}
+          onNewInvoiceOpened={() => setNewInvoice(null)}
+          startOn={financeTab}
+          onBack={() => { setFinanceTab(undefined); goTo('money'); }}
         />
       )}
 
@@ -1802,7 +1861,7 @@ function Dashboard() {
 
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
-        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} />
+        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} />
       )}
 
       {/* Screen: Employee Hub */}
@@ -2107,7 +2166,23 @@ function Dashboard() {
       )}
 
       {/* Screen: Tasks (every department) */}
-      {viewMode === 'tasks' && <ProjectBoard currentUser={currentProfile} />}
+      {viewMode === 'tasks' && (simple ? <SimpleTasks me={currentProfile} /> : <ProjectBoard currentUser={currentProfile} />)}
+      {viewMode === 'customers' && (
+        <SimpleCustomers
+          contacts={contacts}
+          onAdd={() => handleOpenAddModal('Lead')}
+          onOpen={setSelectedDealForDrawer}
+          onQuote={(c) => { setQuoteFor(c.id ?? null); goTo('quotes'); }}
+          onInvoice={(c) => { setNewInvoice({ for: c.id }); goTo('invoices'); }}
+        />
+      )}
+      {viewMode === 'invoices' && (
+        <section aria-label="Invoices" className="space-y-4">
+          <h2 className="text-lg font-bold">Invoices</h2>
+          <InvoicesDesk contacts={contacts} onContactUpdated={() => { loadData(); triggerDebouncedSync(); }} canEdit startNew={newInvoice} onStarted={() => setNewInvoice(null)} />
+        </section>
+      )}
+      {viewMode === 'money' && <SimpleMoney onInvoices={() => goTo('invoices')} onOpen={(tab) => { setFinanceTab(tab); goTo('finance'); }} />}
 
       {/* Screen: Template Vault */}
       {viewMode === 'templates' && (isMD || allowedTabs.includes('templates')) && (

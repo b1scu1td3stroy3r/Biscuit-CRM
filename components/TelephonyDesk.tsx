@@ -317,7 +317,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
                 setProtocol(next);
                 localStorage.setItem(PROTOCOL_KEY, next);
               }}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-sky-300 font-mono"
+              className="min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-sky-300 font-mono"
             >
               <option value="tel">tel: (phone, Teams, most softphones)</option>
               <option value="callto">callto: (Skype and some VoIP apps)</option>
