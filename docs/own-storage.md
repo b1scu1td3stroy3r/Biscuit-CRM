@@ -11,7 +11,7 @@ Biscuit normally keeps backups and shared records in your Google Drive or Micros
 
 On the sign-in page choose **Use without a Google or Microsoft account**, enter your name, and say whether it's just you (you get full control, as a sole trader) or you work in a team (pick your department). Your records stay in this browser; add a folder or server for backups and sharing straight away.
 
-**Set a passcode when Biscuit offers.** A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
+**Set a passcode when Biscuit offers.** It's on the setup checklist, and Biscuit asks again the next time you open it with records saved. A typed name proves nothing, so without one anyone using the same browser can type your name and open your data. With one, Biscuit asks for it every time that name signs in. You can set or change it later under Backups → Screen lock. It can't be reset: if you forget it, sign in with a different name and restore your latest backup. It doesn't encrypt your data.
 
 If your business runs its own server, sign in with that instead ([below](#4-sign-in-with-it)): your server checks who you are.
 

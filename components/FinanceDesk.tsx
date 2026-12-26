@@ -70,6 +70,9 @@ interface FinanceDeskProps {
   currentUser: string;
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
+  /** Go to Invoices and open a new one. Told when it has. */
+  newInvoice?: boolean;
+  onNewInvoiceOpened?: () => void;
 }
 
 export interface FinancialTransaction {
@@ -95,7 +98,9 @@ export default function FinanceDesk({
   onContactUpdated,
   currentUser,
   currentProfile = null,
-  employees = []
+  employees = [],
+  newInvoice,
+  onNewInvoiceOpened
 }: FinanceDeskProps) {
 
 
@@ -244,6 +249,7 @@ export default function FinanceDesk({
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return 'dashboard';
   });
+  useEffect(() => { if (newInvoice) setActiveTab('invoices'); }, [newInvoice]);
   const [isGiftAidEnabled, setIsGiftAidEnabled] = useState(false);
   const [giftAidClaims, setGiftAidClaims] = useState<GiftAidClaim[]>([]);
   const [isNewGiftAidModalOpen, setIsNewGiftAidModalOpen] = useState(false);
@@ -1245,7 +1251,7 @@ export default function FinanceDesk({
 
       {/* VIEW 2: CREDIT CONTROL & COMPANIES HOUSE STATUS */}
       {activeTab === 'invoices' && (
-        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit />
+        <InvoicesDesk contacts={contacts} onContactUpdated={onContactUpdated} canEdit startNew={newInvoice} onStarted={onNewInvoiceOpened} />
       )}
 
       {activeTab === 'credit_control' && (

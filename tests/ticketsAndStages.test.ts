@@ -54,11 +54,10 @@ class Table implements LocalTable {
 }
 
 describe('sharing', () => {
-  it('IT and customer tickets reach other computers, pointing at the right people; HR requests and leave never do', async () => {
+  it('IT and customer tickets reach other computers, pointing at the right people; HR requests never do', async () => {
     const shared = SYNCED_TABLES.map((s) => s.table);
     expect(shared).toEqual(expect.arrayContaining(['itTickets', 'customerTickets']));
     expect(shared).not.toEqual(expect.arrayContaining(['internalTickets']));
-    expect(shared).not.toEqual(expect.arrayContaining(['leaveRequests']));
     for (const s of SYNCED_TABLES) expect(ENTITY_LABELS[s.entityType], s.table).toBeTruthy();
 
     const cloud = new MemoryCloud();

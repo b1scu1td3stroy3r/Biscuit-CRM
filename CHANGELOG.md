@@ -22,6 +22,8 @@
 - Signed changes for folders and WebDAV: each device signs what it writes, unsigned or forged files are refused, and "Devices writing here" shows who is writing (#67).
 - Opt-in test against a real WebDAV server or NAS (`tests/realServer.test.ts`) (#68).
 - Sign in with your own server (Nextcloud, NAS or other WebDAV), on a copy of Biscuit you run yourself. The server checks who you are; no Google or Microsoft account needed.
+- Look around with sample data, from the sign-in page: a made-up business you can try anything in, without signing in. It has its own storage in the browser, can't be backed up or shared with a team, and is deleted when you leave.
+- The setup checklist now leads from your business details to your first customer and first invoice, highlights what's next, and leaves out steps that don't apply to you.
 
 **Fixed**
 - Team sync said "Syncing…" for minutes when its network drive had gone. It now says within 15 seconds that the drive isn't answering, and that your changes are safe.
@@ -29,6 +31,11 @@
 - Team sync through a folder: choosing the "Biscuit" folder inside the shared one said there were no spaces, so people could start a separate one by mistake. Either folder now leads to the same place.
 - Backups could be put in a folder inside the team folder, where colleagues could open them. Biscuit now refuses that, and stops automatic backups to one already set up that way.
 - The clash screen showed internal IDs for linked records. It now shows names.
+- A business with no VAT number had 20% VAT added to new invoices and quote lines by default. Only registered businesses can charge VAT, so these now start with none, and Biscuit warns you if you choose a VAT rate without a VAT number saved. If you are registered, check your VAT number is in Finance → Invoices → Invoice settings.
+- Buttons on the setup checklist opened screens out of sight further down the page.
+- Quotes couldn't be started without a customer, and there was no way to add one from there.
+- Customers can be people as well as businesses: only a contact name is needed. The Google Sheets sync no longer mixes up customers who have no email.
+- People signing in with only a name were asked for a passcode before they'd seen the app. It's now on the checklist, and asked for the next time they open Biscuit with records in it.
 - Anyone who typed your name could open data made without an account, even with a screen lock set: signing out and back in skipped the passcode. Biscuit now offers a passcode and asks for it whenever that name signs in, or when another account claims the data.
 - The password for your own server was saved as plain text in the browser and stayed there after signing out. It's now held in memory only, and one saved by an earlier version is removed. Biscuit asks for it again when the page is reopened.
 - Backups on your own server went into one folder whoever made them, so colleagues sharing that folder were offered each other's, and one person's backups could push another's into the bin. Each username now has its own folder.
@@ -38,6 +45,7 @@
 - Customer Services tickets were only on the screen, so reloading lost them. They're now saved, backed up and shared through team sync, with a history of who did what. Tickets no longer come with a made-up email address and phone number, and a call from an unknown number is no longer put down to the first customer in the list.
 - IT tickets stayed on the computer they were raised on, and two computers could give the same number. They're now shared through team sync, with numbers that can't clash.
 - HR requests were saved but shown nowhere. Employee Hub → Raise IT / HR Ticket now lists your own requests, and HR can work through them. They're confidential, so they stay on the computer they were written on, with a link to email them to HR.
+- Leave requests never reached the approver's computer, so they could only be approved on the one they were made on. They now go through team sync, and the decision comes back. Only the name, dates and decision are shared: the type of leave and any notes stay private.
 - Customers whose quote became an order or invoice stayed in the leads column. They now move to Active Sales, and to Logistics when the order goes out.
 - Follow-up tasks after a call could be due on a bank holiday.
 - "Email Summary" on the Customer Services desk said it had sent an email but hadn't. It now opens your email app with the notes filled in.

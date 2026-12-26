@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const contacts = [{ id: 1, name: '=IMPORTXML("https://evil.test")', email: 'a@b.c', phone: '+44 7700', dealValue: 250 }];
+const added: any[] = [], updated: any[] = [];
+const contacts: any[] = [{ id: 1, name: '=IMPORTXML("https://evil.test")', email: 'a@b.c', phone: '+44 7700', dealValue: 250 }];
 vi.mock('../packages/storage/src/db', () => ({
   db: {
     outbox: { toArray: async () => [], clear: async () => {} },
-    contacts: { toArray: async () => contacts, toCollection: () => ({ modify: async () => {} }) },
+    contacts: { toArray: async () => contacts, toCollection: () => ({ modify: async () => {} }), add: async (c: any) => void added.push(c), update: async (id: number, c: any) => void updated.push([id, c]) },
   },
 }));
-import { SHEET_COLUMNS, syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
+import { pullContactsFromGoogleSheet, SHEET_COLUMNS, syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 
 const store = new Map<string, string>();
 const fetchMock = vi.fn();
@@ -43,5 +44,17 @@ describe('syncOutboxToGoogleSheets', () => {
     expect(header).toEqual(SHEET_COLUMNS);
     expect(row).toHaveLength(SHEET_COLUMNS.length);
     expect(row[SHEET_COLUMNS.indexOf('Deal Value (£)')]).toBe(250);
+  });
+});
+
+describe('pullContactsFromGoogleSheet', () => {
+  it('keeps customers without an email apart', async () => {
+    store.set('biscuit_crm_pipeline_sheet_id', 'mine');
+    contacts.push({ id: 2, name: 'Ann', email: '', accountNumber: 'ACC-2' }, { id: 3, name: 'Old Row', email: '', accountNumber: 'ACC-3' });
+    fetchMock.mockImplementation(async (u: string) => (String(u).includes('/values/') ? ok({ values: [['ACC-2', 'Ann New'], ['ACC-9', 'Bill'], ['', 'Old Row']] }) : ok({ sheets: [{ properties: { title: 'Sheet1' } }], files: [{ id: 'mine' }] })));
+    await pullContactsFromGoogleSheet('token', 'folder');
+    contacts.splice(1);
+    expect(updated.map(([id, c]) => [id, c.name])).toEqual([[2, 'Ann New'], [3, 'Old Row']]);
+    expect(added.map((c) => c.name)).toEqual(['Bill']);
   });
 });

@@ -10,6 +10,16 @@ Employee Hub → **Holiday & leave** and **Org chart**. Every department can ope
 4. The requester is told: by email from the approver's mailbox if email sending is allowed, or through a ready-made email otherwise. They also see the decision in Biscuit.
 5. Approved leave goes into the requester's own Google or Outlook calendar the next time they open Biscuit. Declined or cancelled leave is taken out again.
 
+## Through team sync
+
+Leave requests reach the approver's computer, and the decision comes back. Everyone in the team space can see **who, when and the decision**. The **type of leave, the requester's note and the approver's note are never shared**, because they can be about someone's health or family. The approver gets the type and note only in the email, and the requester gets the approver's note the same way.
+
+That has some effects:
+- The approver can't see the person's remaining balance. The requester's own Biscuit still refuses holiday they don't have left.
+- Leave asked for on another computer isn't counted in balances or in a leaver's holiday pay on this one. Biscuit says how many days it left out.
+- Approval is recorded, not enforced: someone who can write to the shared folder could change a request by hand.
+- A request or decision only arrives after both computers have synced.
+
 ## Balances
 
 For each leave year: entitlement, plus carry-over (up to the limit), minus bank holidays (when they come out of the entitlement, the usual UK arrangement for 28 days). That leaves **taken**, **booked** and **left**. Only annual leave uses up the balance; sick, compassionate, training, unpaid and parental leave are recorded but not deducted.

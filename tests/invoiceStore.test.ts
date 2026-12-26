@@ -4,7 +4,7 @@ import { toIsoDate } from '../packages/storage/src/dates';
 import { parseBankCsv } from '../packages/storage/src/bankMatch';
 import {
   CREDIT_METHOD, duplicateNumbers, FX_ACCOUNT, Invoice, invoiceTotals, isAlreadyInvoiced, isOpen, issue, newDraft, nextInvoiceNumber,
-  postingsForIssue, postingsForPayment, recordPayment, DEFAULT_REMINDERS,
+  postingsForIssue, postingsForPayment, recordPayment, DEFAULT_REMINDERS, startingVat, vatWithoutNumber,
 } from '../packages/storage/src/invoicing';
 import { claimReminder, creditInvoices, invoiceForContact, invoiceSeries, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
@@ -23,6 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const registered = () => store.set('biscuit_crm_hmrc_settings', JSON.stringify({ vrn: '123456789' }));
 const scheme = (s: 'Cash Accounting' | 'Standard Accrual') => store.set('biscuit_crm_hmrc_settings', JSON.stringify({ accountingScheme: s }));
 const draft = (p: Partial<Invoice> = {}, price = 1000): Invoice => ({ ...newDraft({ customerName: 'Acme Ltd', customerEmail: 'ap@acme.test', contactId: 1, lines: [{ description: 'Work', quantity: 1, unitPrice: price, vatCode: 'standard' }] }), ...p });
 const ledger = () => db.journalEntries.toArray();
@@ -38,6 +39,7 @@ const addContact = async (p: object = {}) => {
 
 describe('one sale reaches the ledger once', () => {
   it('whichever screens issue it', async () => {
+    registered();
     const c = await addContact();
     const a = (await invoiceForContact(c))!;
     const b = (await invoiceForContact(c))!; // the other button, with the same out-of-date contact
@@ -139,8 +141,22 @@ describe('payments', () => {
   });
 });
 
+describe('a business with no VAT number', () => {
+  it('is never put down as charging VAT unless someone chooses it', async () => {
+    const inv = (await invoiceForContact(await addContact()))!;
+    expect(invoiceTotals(inv)).toMatchObject({ net: 1000, vat: 0, gross: 1000 });
+    expect((await vat()).box1).toBe(0);
+    expect(startingVat({ vatNumber: ' ' })).toBe('outside_scope');
+    expect(startingVat({ vatNumber: 'GB123456789' })).toBe('standard');
+    expect(vatWithoutNumber([{ vatCode: 'standard' }], { vatNumber: '' })).toContain('no VAT number');
+    expect(vatWithoutNumber([{ vatCode: 'standard' }], { vatNumber: 'GB1' })).toBeNull();
+    expect(vatWithoutNumber([{ vatCode: 'outside_scope' }], {})).toBeNull();
+  });
+});
+
 describe('voiding', () => {
   it('reverses the sale and frees the deal to be invoiced again', async () => {
+    registered();
     const c = await addContact();
     const inv = (await invoiceForContact(c))!;
     await mirrorToContact(await voidInvoice(inv.id), [c]);
