@@ -129,10 +129,11 @@ export function saveTeamSyncDraft(patch: TeamSyncDraft) {
  * one chosen, then the account's own cloud. Someone using Biscuit without an
  * account has no Google Drive or SharePoint, so they start on a folder.
  */
-export function initialTeamSyncProvider(settings: Pick<TeamSyncSettings, 'provider'> | null, draft: TeamSyncDraft, identityProvider?: 'google' | 'microsoft' | 'local'): TeamSyncSettings['provider'] {
+export function initialTeamSyncProvider(settings: Pick<TeamSyncSettings, 'provider'> | null, draft: TeamSyncDraft, identityProvider?: 'google' | 'microsoft' | 'server' | 'local'): TeamSyncSettings['provider'] {
   if (settings?.provider) return settings.provider;
   if (draft.provider) return draft.provider;
   if (identityProvider === 'local') return 'folder';
+  if (identityProvider === 'server') return 'webdav';
   return identityProvider === 'microsoft' ? 'microsoft' : 'google';
 }
 

@@ -30,7 +30,7 @@ import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
-import { checkWebDavUrl, loadWebDavConfig, saveWebDavConfig } from '../packages/storage/src/sync/webdavStore';
+import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER_READY_EVENT } from '../packages/storage/src/sync/webdavStore';
 import { deviceSigner } from '../packages/storage/src/sync/signing';
 import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
@@ -145,7 +145,7 @@ export default function TeamSyncPanel() {
   const [siteId, setSiteId] = useState(settings?.siteId || '');
   const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
   const [newSpace, setNewSpace] = useState('Sales');
-  const [actor, setActorState] = useState(() => settings?.actor || loadTeamSyncDraft().actor || (loadIdentity()?.provider === 'local' ? loadIdentity()?.name || '' : ''));
+  const [actor, setActorState] = useState(() => settings?.actor || loadTeamSyncDraft().actor || (['local', 'server'].includes(loadIdentity()?.provider || '') ? loadIdentity()?.name || '' : ''));
   const setActor = (a: string) => { setActorState(a); saveTeamSyncDraft({ actor: a }); };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -166,7 +166,7 @@ export default function TeamSyncPanel() {
     check.then(v => live && setAccess(v), () => live && setAccess(false));
     return () => { live = false; };
   }, [provider, accessTick]);
-  const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', password: '' });
+  const [dav, setDav] = useState(() => loadWebDavConfig() || { url: '', username: '', ...savedServer(), password: '' });
   const pickTeamFolder = () => act(async () => {
     const d = await chooseFolder('team');
     setFolderName(d.name);
@@ -185,6 +185,7 @@ export default function TeamSyncPanel() {
     const url = checkWebDavUrl(dav.url);
     if (!dav.username || !dav.password) throw new Error('Enter the username and an app password for the server.');
     saveWebDavConfig({ ...dav, url });
+    window.dispatchEvent(new Event(SERVER_READY_EVENT));
     setAccessTick(t => t + 1);
     setMessage({ kind: 'ok', text: 'Server saved. Run a live check to make sure it works.' });
   });
@@ -346,7 +347,7 @@ export default function TeamSyncPanel() {
                 <input type="password" value={dav.password} onChange={(e) => setDav({ ...dav, password: e.target.value })} placeholder="App password" aria-label="WebDAV app password" autoComplete="current-password" className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={saveDav} disabled={busy} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">Save</button>
               </div>
-              <p className="text-slate-500">Use an app password that can only reach files, not your main password. It is kept in this browser.</p>
+              <p className="text-slate-500">Use an app password that can only reach files, not your main password. Biscuit forgets it when this page closes, and asks again next time.</p>
             </div>
           )}
           {access === false && (provider === 'google' || provider === 'microsoft') && (

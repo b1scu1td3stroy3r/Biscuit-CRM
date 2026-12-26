@@ -10,7 +10,7 @@ import { forgetLastVerified, type BackupTarget } from './driveBackup';
 import type { Result } from './contract/types';
 import type { BatchRef, ChangeBatch, SpaceInfo } from './sync/types';
 import { DirHandle, FolderStore, folderAccessSupported, folderBackupTarget, folderPermission, pickFolder } from './sync/folderStore';
-import { loadWebDavConfig, WebDavStore, webDavBackupTarget } from './sync/webdavStore';
+import { loadWebDavConfig, savedServer, WebDavStore, webDavBackupTarget } from './sync/webdavStore';
 import type { SpaceDevice } from './sync/signedFileStore';
 
 /** Before 24 Dec 2026 backups and team sync shared one folder setting. */
@@ -110,7 +110,7 @@ export function folderSyncStore(actor?: string) {
 
 export function webDavSyncStore(actor?: string): WebDavStore {
   const cfg = loadWebDavConfig();
-  if (!cfg) throw new Error('Set up your server first (Team sync → Own server).');
+  if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
   return new WebDavStore(cfg, undefined, { actor });
 }
 

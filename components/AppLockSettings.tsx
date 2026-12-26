@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
+import { loadIdentity } from '../packages/storage/src/identity';
 import { IDLE_CHOICES, LockSettings, hashPin, loadLock, pinProblem, saveLock } from '../lib/appLock';
 
 export default function AppLockSettings() {
@@ -56,7 +57,7 @@ export default function AppLockSettings() {
           </>
         )}
       </div>
-      <p className="text-[10px] text-slate-500">Five wrong passcodes sign you out. Forgotten it? Sign out and back in, then set a new one here.</p>
+      <p className="text-[10px] text-slate-500">Five wrong passcodes sign you out. {loadIdentity()?.provider === 'local' ? 'You sign in with just your name, so Biscuit asks for this passcode then too. There’s no way to reset a forgotten one: you’d start again from a backup.' : 'Forgotten it? Sign out and back in, then set a new one here.'}</p>
       <div className="flex items-center gap-3">
         <button type="button" onClick={save} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">Save</button>
         {msg && <p role="status" className={`text-[11px] ${msg.ok ? 'text-emerald-300' : 'text-rose-400'}`}>{msg.text}</p>}
