@@ -17,6 +17,11 @@ export async function saveLeaveSettings(s: LeaveSettings) {
   await db.settings.put({ key: KEY, value: s, updatedAt: new Date().toISOString() } as any);
 }
 
+/** Bank holidays where this business is, for anything that needs the next working day. Empty if they can't be loaded. */
+export async function ourBankHolidays(): Promise<Set<string>> {
+  try { return (await loadBankHolidays((await loadLeaveSettings()).region)).dates; } catch { return new Set(); }
+}
+
 /** Bank holidays for the region: fresh from gov.uk when online (at most daily), otherwise the saved copy. */
 export async function loadBankHolidays(region: LeaveSettings['region']): Promise<{ dates: Set<string>; fetchedAt?: string; error?: string }> {
   const saved: any = (await db.settings.get(BH_KEY).catch(() => null))?.value;

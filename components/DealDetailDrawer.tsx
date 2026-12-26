@@ -1,5 +1,6 @@
 'use client';
 
+import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useState, useEffect } from 'react';
 import { 
@@ -118,7 +119,7 @@ export default function DealDetailDrawer({
       notes: callNotes,
       timestamp: new Date().toISOString(),
     });
-    const plan = planFollowUp(contact, callNext, { today: new Date().toISOString(), dueOn: callFollowOn || undefined, assignee: currentUser || 'Unassigned' });
+    const plan = planFollowUp(contact, callNext, { today: new Date().toISOString(), dueOn: callFollowOn || undefined, assignee: currentUser || 'Unassigned', bankHolidays: await ourBankHolidays() });
     await applyFollowUp(contact.id, plan).catch(() => undefined);
     if (plan.task || plan.stage) onContactUpdated();
     setShowCallLog(false);

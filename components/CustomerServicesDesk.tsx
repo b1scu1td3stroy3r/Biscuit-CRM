@@ -30,21 +30,8 @@ import {
   DollarSign
 } from "lucide-react";
 import { localDocs } from '../packages/storage/src/localDocs';
-import { randomRef } from '../packages/storage/src/refs';
-
-export interface ServiceTicket {
-  id: string;
-  ticketNumber: string;
-  customerName: string;
-  company: string;
-  accountRef: string;
-  type: "Complaint" | "Delivery Delay" | "Damaged Item" | "Invoice Query" | "General";
-  priority: "Urgent" | "High" | "Normal";
-  status: "Open" | "In Investigation" | "Resolved";
-  description: string;
-  openedAt: string;
-  assignedTo: string;
-}
+import { openTicket } from '../packages/storage/src/customerTickets';
+import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -62,21 +49,12 @@ export default function CustomerServicesDesk({
   currentEmployee,
   contacts = [],
   onOpenContact,
-  onWork,
-  onCreateTicket
+  onWork
 }: {
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
-  onCreateTicket?: (ticket: {
-    customerName: string;
-    company: string;
-    accountRef: string;
-    description: string;
-    priority: "Urgent" | "High" | "Normal";
-    type: string;
-  }) => void;
 }) {
   const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders">("calls");
 
@@ -154,11 +132,11 @@ export default function CustomerServicesDesk({
   }, []);
 
   // Screen Pop Target Account derived dynamically from caller match or first available contact
-  const selectedContact = matchedContact || (contacts && contacts.length > 0 ? contacts[0] : null);
+  const selectedContact = matchedContact; // never a guess: it used to fall back to the first customer in the list
 
   const activeAccount = {
-    name: selectedContact ? (selectedContact.contactName || selectedContact.companyName || "Primary Contact") : "No Customer Connected",
-    company: selectedContact ? (selectedContact.companyName || "Independent Account") : "Awaiting Call",
+    name: selectedContact ? selectedContact.name : "No Customer Connected",
+    company: selectedContact ? (selectedContact.company || "Private customer") : "Awaiting Call",
     accountRef: selectedContact ? (selectedContact.accountNumber || `ACC-${selectedContact.id || "0000"}`) : "ACC-NONE",
     phone: selectedContact ? (selectedContact.phone || "No direct dial") : "—",
     email: selectedContact ? (selectedContact.email || "No email registered") : "—",
@@ -167,7 +145,7 @@ export default function CustomerServicesDesk({
   };
 
   // Dynamic Service Tickets
-  const [tickets, setTickets] = useState<ServiceTicket[]>([]);
+  const tickets = useCustomerTickets();
 
   // Dynamically map real client accounts to orders
   const orders: CustomerOrderSummary[] = React.useMemo(() => {
@@ -177,7 +155,7 @@ export default function CustomerServicesDesk({
       .map((c, idx) => ({
         orderId: `ORD-${c.id ? 1000 + c.id : 9000 + idx}`,
         accountRef: c.accountNumber || `ACC-${c.id || 1000 + idx}`,
-        customerName: c.companyName || c.contactName || `Client Account #${idx + 1}`,
+        customerName: c.company || c.name,
         stage: c.stage === 'Logistics' ? "Logistics (Dispatched)" : "Active Sales",
         carrier: "Courier not booked",
         trackingNumber: "No tracking yet",
@@ -219,8 +197,8 @@ export default function CustomerServicesDesk({
     try {
       await db.callLogs.add({
         contactId: matchedContact?.id || 0,
-        contactName: matchedContact?.name || activeAccount.name,
-        companyName: matchedContact?.company || activeAccount.company,
+        contactName: matchedContact?.name || 'Unknown caller',
+        companyName: matchedContact?.company || '',
         phoneNumber: callerPhoneInput,
         callerName: currentEmployee?.name || "Customer Service Agent",
         direction: "Inbound",
@@ -235,12 +213,6 @@ export default function CustomerServicesDesk({
 
 
     setCallNotes("");
-  };
-
-  const handleResolveTicket = (ticketId: string) => {
-    setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: "Resolved" } : t));
-    const t = tickets.find(x => x.id === ticketId);
-    if (t && t.status !== "Resolved") onWork?.('ticket_resolved', `cs:${ticketId}`, `Customer ticket ${ticketId}`);
   };
 
   return (
@@ -500,52 +472,34 @@ export default function CustomerServicesDesk({
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       if (!callNotes.trim()) {
                         alert("Please enter case notes before creating a ticket.");
                         return;
                       }
-                      if (onCreateTicket) {
-                        onCreateTicket({
-                          customerName: activeAccount.name,
-                          company: activeAccount.company,
-                          accountRef: activeAccount.accountRef,
-                          description: callNotes,
-                          priority: ticketPriority,
-                          type: ticketCategory
-                        });
+                      try {
+                        const t = await openTicket({
+                          customerName: matchedContact?.name || (callerPhoneInput.trim() ? `Caller ${callerPhoneInput.trim()}` : 'Unknown caller'), company: matchedContact?.company, accountNumber: matchedContact?.accountNumber, contactId: matchedContact?.id,
+                          type: ticketCategory as any, priority: ticketPriority, description: callNotes,
+                        }, currentEmployee?.name || 'Customer Services');
+                        alert(`Ticket ${t.ticketNumber} saved. It's under Support Tickets.`);
+                      } catch (err: any) {
+                        alert(err?.message || "The ticket couldn't be saved.");
+                        return;
                       }
-                      const newTkt: ServiceTicket = {
-                        ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
-                        customerName: activeAccount.name,
-                        company: activeAccount.company,
-                        accountRef: activeAccount.accountRef,
-                        type: ticketCategory as any,
-                        priority: ticketPriority,
-                        status: "Open",
-                        description: callNotes,
-                        openedAt: "Just now",
-                        assignedTo: currentEmployee?.name || "Customer Support Lead"
-                      };
-                      setTickets([newTkt, ...tickets]);
-                      
-                      alert("Ticket pushed directly to 1. New Tickets on the Customer Services Pipeline!");
                       setCallNotes("");
                     }}
                     className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Push to CS Pipeline (+30 XP)
+                    <Plus className="w-3.5 h-3.5" /> Save as a ticket
                   </button>
                   <button
-                    onClick={() => {
-                      if (callNotes.trim()) {
-                        alert(`Sent confirmation summary to ${activeAccount.email}`);
-                        
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition"
+                    disabled={!callNotes.trim() || !matchedContact?.email}
+                    title={matchedContact?.email ? 'Opens your email app with the notes filled in' : 'Match the caller to a customer with an email address first'}
+                    onClick={() => { window.location.href = `mailto:${encodeURIComponent(matchedContact!.email!)}?subject=${encodeURIComponent('Summary of our call')}&body=${encodeURIComponent(callNotes)}`; }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition disabled:opacity-50"
                   >
-                    <Mail className="w-3.5 h-3.5 text-sky-400" /> Email Summary (+15 XP)
+                    <Mail className="w-3.5 h-3.5 text-sky-400" /> Email a summary
                   </button>
                 </div>
               </div>
@@ -556,93 +510,7 @@ export default function CustomerServicesDesk({
 
       {/* SUB-TAB 2: SERVICE & COMPLAINT TICKETS */}
       {activeSubTab === "tickets" && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xs uppercase tracking-wider font-bold text-slate-400">
-              Active Support & Complaint Tickets
-            </h3>
-            <button
-              onClick={() => {
-                const newTkt: ServiceTicket = {
-                  ...(() => { const ref = randomRef('TKT'); return { id: ref, ticketNumber: ref }; })(),
-                  customerName: selectedContact ? (selectedContact.contactName || selectedContact.companyName || "Valued Customer") : "Inbound Client",
-                  company: selectedContact ? (selectedContact.companyName || "Direct Account") : "General Enquiries",
-                  accountRef: selectedContact ? (selectedContact.accountNumber || `ACC-${selectedContact.id || "000"}`) : "ACC-GEN",
-                  type: "General",
-                  priority: "Normal",
-                  status: "Open",
-                  description: "Customer requested status review on account queries and service levels.",
-                  openedAt: "Just now",
-                  assignedTo: currentEmployee?.name || "Customer Support Lead"
-                };
-                setTickets([newTkt, ...tickets]);
-              }}
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition"
-            >
-              <Plus className="w-3.5 h-3.5" /> Log New Support Case
-            </button>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">Ticket</th>
-                  <th className="py-3 px-4">Account / Company</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Priority</th>
-                  <th className="py-3 px-4">Issue Description</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {tickets.map(ticket => (
-                  <tr key={ticket.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3 px-4 font-mono font-bold text-indigo-300">{ticket.ticketNumber}</td>
-                    <td className="py-3 px-4 font-medium text-white">
-                      <div>{ticket.company}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{ticket.customerName}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-semibold text-slate-200">{ticket.type}</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                        ticket.priority === "Urgent" ? "bg-rose-500/20 text-rose-300 border-rose-500/30" :
-                        ticket.priority === "High" ? "bg-amber-500/20 text-amber-300 border-amber-500/30" :
-                        "bg-slate-800 text-slate-300 border-slate-700"
-                      }`}>
-                        {ticket.priority}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 max-w-xs truncate text-slate-300">{ticket.description}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                        ticket.status === "Resolved" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" :
-                        "bg-sky-500/20 text-sky-300 border-sky-500/30"
-                      }`}>
-                        {ticket.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {ticket.status !== "Resolved" ? (
-                        <button
-                          onClick={() => handleResolveTicket(ticket.id)}
-                          className="px-2.5 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition shadow-sm"
-                        >
-                          <CheckCircle2 className="w-3 h-3" /> Resolve (+25 XP)
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-emerald-400 font-semibold">Closed</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} targetMinutes={csKpis.maxTicketMins} onWork={onWork} />
       )}
 
       {/* SUB-TAB 3: ORDER & LOGISTICS TRACKING */}

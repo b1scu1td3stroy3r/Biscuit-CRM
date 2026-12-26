@@ -3,6 +3,7 @@
 // The one place stock counts change. Each change updates the item and writes
 // a movement in the same transaction, so counts and history always agree.
 
+import { advanceCustomer } from './customerStage';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
 import { withoutOldSampleStock } from './sampleData';
@@ -91,6 +92,7 @@ export async function dispatchOrder(orderId: string, by?: string) {
   }
   const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
   await db.table('dispatchOrders').put(done);
+  await advanceCustomer(order.contactId, 'dispatched');
   return done;
 }
 

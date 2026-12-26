@@ -3,6 +3,8 @@
 
 import type { WorkSource } from '../packages/storage/src/progression';
 import React, { useState, useEffect, useMemo } from 'react';
+import { liveQuery } from 'dexie';
+import { randomRef } from '../packages/storage/src/refs';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { GIFT_AID_BODY_LABEL, GiftAidBody, giftAidProblem, mayAskAboutGiftAid, normaliseGiftAid } from '../packages/storage/src/giftAid';
 import { 
@@ -143,8 +145,13 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
     setEmployees(allEmps);
   };
 
+  // Live, so tickets raised on another computer appear when team sync brings them in.
   useEffect(() => {
-    loadData();
+    const sub = liveQuery(() => Promise.all([db.itTickets.toArray(), db.employees.toArray()])).subscribe({
+      next: ([t, e]) => { setTickets(t); setEmployees(e); setSelectedTicket((open) => (open && t.find((x) => x.id === open.id)) || open); },
+      error: () => {},
+    });
+    return () => sub.unsubscribe();
   }, []);
 
   const itStaff = useMemo(() => {
@@ -212,7 +219,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
 
     await db.itTickets.put(updated);
     if (isResolving && ticket.status !== 'Resolved' && ticket.status !== 'Closed') {
-      onWork?.('ticket_resolved', `it:${ticket.id}`, `IT ticket #${ticket.ticketNumber}`);
+      onWork?.('ticket_resolved', `it:${ticket.ticketNumber}`, `IT ticket #${ticket.ticketNumber}`);
     }
     setResolutionNotes('');
     await loadData();
@@ -224,8 +231,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    const count = await db.itTickets.count();
-    const ticketNumber = `IT-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+    const ticketNumber = randomRef('IT', 6); // counting gave two computers the same number
     const now = new Date().toISOString();
 
     const targetHoursMap: Record<ITTicketPriority, number> = {

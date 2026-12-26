@@ -20,6 +20,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | inventory | `++id` | BiscuitAICopilotDrawer, CPQModal, LiveStockHUDModal, SAPBOMDesk |
 | callLogs | `++id` | CustomerServicesDesk, DealDetailDrawer, ManagementHub, SalesPacingHUD |
 | teamKpis | `++id` | CustomerServicesDesk, EmployeeHub, ManagementHub, SalesPacingHUD |
+| customerTickets | `id` | CustomerServicesDesk, CustomerTickets |
 | itTickets | `++id` | EmployeeHub, ITHelpdesk, ManagementHub |
 | internalTickets, leaveRequests, complianceCertificates, whiteboardNotes | `++id` | EmployeeHub |
 | newsFeed | `++id` | page, DepartmentNewsfeed, FinanceDesk, ProcurementDesk |
