@@ -36,8 +36,10 @@ export async function loadStructure(): Promise<BusinessStructure> {
   return normaliseStructure(s?.value as any);
 }
 
+/** Later than anything saved here before, even if this computer's clock was put back: team sync keeps the newest. */
 export async function saveStructure(s: BusinessStructure) {
-  await db.settings.put({ key: STRUCTURE_KEY, value: s } as any);
+  const was = Date.parse(((await db.settings.get(STRUCTURE_KEY)) as any)?.updatedAt || '') || 0;
+  await db.settings.put({ key: STRUCTURE_KEY, value: s, updatedAt: new Date(Math.max(Date.now(), was + 1)).toISOString() } as any);
 }
 
 /** Can this person decide this request? Named approvers, or anyone at least as senior who outranks the requester. */

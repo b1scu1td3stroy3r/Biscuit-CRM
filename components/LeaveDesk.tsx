@@ -9,8 +9,10 @@ import { liveQuery } from 'dexie';
 import { Calendar, Check, Mail, Settings, Trash2, Users, X } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
-  BALANCE_TYPES, LEAVE_TYPES, fromAllowance, typeIsPrivate, LeaveSettings, validDate, approverFor, canDecide, checkRequest, entitlementFor, isMine, leaveBalance,
+  BALANCE_TYPES, LEAVE_TYPES, fromAllowance, typeIsPrivate, LeaveSettings, validDate, booksOwnLeave, canDecide, leaveDeciders, checkRequest, entitlementFor, isMine, leaveBalance,
 } from '../packages/storage/src/leave';
+import { loadStructure } from '../packages/storage/src/approvals';
+import { DEFAULT_STRUCTURE, LeaveApproval } from '../packages/storage/src/businessStructure';
 import { loadBankHolidays, loadLeaveSettings, saveLeaveSettings } from '../packages/storage/src/leaveSettings';
 import { mailStatus, mailtoLink, sendMail, MailStatus } from '../packages/storage/src/mailer';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -43,6 +45,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [staff, setStaff] = useState<EmployeeProfile[]>([]);
   const [settings, setSettings] = useState<LeaveSettings | null>(null);
+  const [rule, setRule] = useState<LeaveApproval>(DEFAULT_STRUCTURE.leave);
   const [bh, setBh] = useState<{ dates: Set<string>; error?: string }>({ dates: new Set() });
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [form, setForm] = useState({ leaveType: 'Annual Leave', startDate: '', endDate: '', halfStart: false, halfEnd: false, notes: '' });
@@ -53,12 +56,13 @@ export default function LeaveDesk({ me, canManage }: Props) {
   useEffect(() => {
     const a = liveQuery(() => db.leaveRequests.toArray()).subscribe({ next: setRequests, error: () => {} });
     const b = liveQuery(() => db.employees.toArray()).subscribe({ next: setStaff, error: () => {} });
+    const c = liveQuery(loadStructure).subscribe({ next: s => setRule(s.leave), error: () => {} });
     loadLeaveSettings().then(async s => {
       setSettings(s);
       setBh(await loadBankHolidays(s.region));
     });
     mailStatus().then(setMail).catch(() => {});
-    return () => { a.unsubscribe(); b.unsubscribe(); };
+    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); };
   }, []);
 
   // Approved leave goes into the requester's own calendar the next time they open Biscuit;
@@ -92,9 +96,11 @@ export default function LeaveDesk({ me, canManage }: Props) {
   const meNow = staff.find(s => s.id === me.id) || me;
   const balance = useMemo(() => (settings ? leaveBalance(meNow as any, requests, settings, bh.dates, t) : null), [meNow, requests, settings, bh, t]);
   const check = useMemo(() => (settings && validDate(form.startDate) && validDate(form.endDate) ? checkRequest(meNow as any, form, requests, settings, bh.dates, t) : null), [form, meNow, requests, settings, bh, t]);
-  const approver = approverFor(meNow as any, staff as any);
+  const deciders = leaveDeciders(meNow as any, staff as any, rule);
+  const approver = deciders[0];
+  const booksOwn = booksOwnLeave(meNow as any, staff as any, rule);
   const mine = requests.filter(r => isMine(r, meNow)).sort((a, b) => b.startDate.localeCompare(a.startDate));
-  const toDecide = requests.filter(r => canDecide(meNow as any, r, staff as any)).sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const toDecide = requests.filter(r => canDecide(meNow as any, r, staff as any, rule)).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const soon = (() => { const end = new Date(); end.setUTCDate(end.getUTCDate() + 14); return end.toISOString().slice(0, 10); })();
   const off = requests.filter(r => r.status === 'Approved' && r.endDate >= t && r.startDate <= soon).sort((a, b) => a.startDate.localeCompare(b.startDate));
 
@@ -113,7 +119,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
     e.preventDefault();
     if (!settings || !check) return;
     if (check.problems.length) return setMsg({ kind: 'error', text: check.problems.join(' ') });
-    const autoApprove = !approver; // nobody above them (sole trader, MD)
+    const autoApprove = booksOwn; // nobody above them (sole trader, MD)
     const id = await db.leaveRequests.add({
       employeeName: meNow.name,
       employeeId: meNow.id,
@@ -133,12 +139,13 @@ export default function LeaveDesk({ me, canManage }: Props) {
     });
     setForm({ ...form, startDate: '', endDate: '', halfStart: false, halfEnd: false, notes: '' });
     if (autoApprove) return setMsg({ kind: 'ok', text: `Booked: ${fmtDays(check.days)}. Nobody above you needs to approve it.` });
+    if (!approver) return setMsg({ kind: 'ok', text: 'Asked. This computer doesn’t know who your managers are yet, so nobody has been told. It reaches them through team sync.' });
     const link = await notify(approver?.email, `Leave request from ${meNow.name}: ${ukDate(form.startDate)} to ${ukDate(form.endDate)}`, `${meNow.name} has asked for ${form.leaveType.toLowerCase()}: ${fmtDays(check.days)}, ${ukDate(form.startDate)} to ${ukDate(form.endDate)}.${form.notes ? `\n\nNote: ${form.notes}` : ''}\n\nApprove or decline it in Biscuit: Employee Hub → Leave.`);
     setMsg({ kind: 'ok', text: `Sent to ${approver?.name} for approval${id ? '' : ''}.${link ? ' Let them know:' : approver?.email && mail.canSend ? ' They have been emailed.' : ''}`, mailto: link });
   };
 
   const decide = async (r: LeaveRequest, approve: boolean) => {
-    if (!r.id || !canDecide(meNow as any, r, staff as any)) return;
+    if (!r.id || !canDecide(meNow as any, r, staff as any, rule)) return;
     const note = decisionNote[r.id] || '';
     if (approve && settings && fromAllowance(r)) {
       const requester = staff.find(s => isMine(r, s));
@@ -235,8 +242,8 @@ export default function LeaveDesk({ me, canManage }: Props) {
             </div>
           )}
           <p className="text-[10px] text-slate-500">If your team shares through team sync, everyone in it can see your name, these dates and the decision. The type and note stay on this computer and in the email to your approver.</p>
-          <p className="text-[10px] text-slate-500">{approver ? `Goes to ${approver.name} to approve.` : 'Nobody above you, so it’s booked straight away.'}</p>
-          <button disabled={!check || check.problems.length > 0} className={`${btn} w-full justify-center bg-emerald-500 hover:bg-emerald-400 text-slate-950`}>{approver ? 'Send for approval' : 'Book it'}</button>
+          <p className="text-[10px] text-slate-500">{booksOwn ? 'Nobody above you, so it’s booked straight away.' : !approver ? 'Needs approving, but this computer doesn’t know who your managers are yet. Turn on team sync, or ask your manager to add you.' : `Goes to ${approver.name} to approve.${deciders.length > 1 ? ` ${deciders.slice(1, 4).map(d => d.name).join(', ')}${deciders.length > 4 ? ` and ${deciders.length - 4} more` : ''} can decide it too.` : ''}`}</p>
+          <button disabled={!check || check.problems.length > 0} className={`${btn} w-full justify-center bg-emerald-500 hover:bg-emerald-400 text-slate-950`}>{booksOwn ? 'Book it' : 'Send for approval'}</button>
         </form>
 
         {/* Mine */}

@@ -60,7 +60,7 @@ Management → Business set-up picks the shape of the business and suggests rule
 | Small team | Quote discount over 15% and purchase orders over £2,500 need a director |
 | Teams and managers, Matrix, Several sites | Discount over 10% → team leader; over 20% → manager; margin under 20% → manager; quote over £25,000 → director; PO over £1,000 → manager; over £10,000 → director |
 
-Every rule can be changed. Anyone at or above the required level approves their own. If nobody that senior is on the roster, the most senior people approve, so small businesses are never stuck.
+Every rule can be changed, and so can [who approves leave](hr-leave.md#who-can-approve). With team sync on, everyone gets the set-up a director or the MD last saved. Anyone at or above the required level approves their own. If nobody that senior is on the roster, the most senior people approve, so small businesses are never stuck.
 
 Also set here: quote number prefix, validity, usual deposit and terms; which kinds of order you take (on account, pay up front, made to order, recurring, collection); whether to send part orders; and sites for multi-site businesses.
 

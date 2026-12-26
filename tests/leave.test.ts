@@ -1,5 +1,6 @@
+import { normaliseStructure, preset } from '../packages/storage/src/businessStructure';
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_LEAVE_SETTINGS as S, approverFor, canDecide, checkRequest, entitlementFor, leaveBalance, leaveYear, orgTree, parseBankHolidays, workingDays } from '../packages/storage/src/leave';
+import { DEFAULT_LEAVE_SETTINGS as S, approverFor, booksOwnLeave, canDecide, leaveDeciders, checkRequest, entitlementFor, leaveBalance, leaveYear, orgTree, parseBankHolidays, workingDays } from '../packages/storage/src/leave';
 
 const BH = new Set(['2026-12-25', '2026-12-28', '2027-01-01', '2026-05-04']);
 const staff: any[] = [
@@ -59,6 +60,45 @@ describe('approvals', () => {
     expect(canDecide(staff[3], r, staff)).toBe(false);
     expect(canDecide(staff[2], r, staff)).toBe(false);
     expect(canDecide(staff[1], { ...r, status: 'Approved' }, staff)).toBe(false);
+  });
+  describe('follows the business set-up', () => {
+    const people: any[] = [
+      ...staff,
+      { id: 7, name: 'Hannah HR', department: 'HR', tier: 'Staff' }, { id: 8, name: 'Harry HR', department: 'HR', tier: 'Manager' },
+      { id: 9, name: 'Olive Ops', department: 'Operations', tier: 'Staff' }, { id: 10, name: 'Tia Lead', department: 'Sales', tier: 'Team Leader', primaryManagerId: 2 },
+      { id: 11, name: 'Una Under', department: 'Sales', tier: 'Staff', primaryManagerId: 10 }, { id: 12, name: 'Fay Finance', department: 'Finance', tier: 'Director' },
+    ];
+    const who = (id: number, shape: any) => leaveDeciders(people.find((p) => p.id === id), people, preset(shape).leave).map((p) => p.name);
+    it('teams and managers: the manager first, those above, then HR and directors', () => {
+      expect(who(11, 'hierarchical')).toEqual(['Tia Lead', 'Hana Head', 'Mo Director', 'Harry HR', 'Hannah HR', 'Fay Finance']);
+      expect(who(9, 'hierarchical')).toEqual(['Harry HR', 'Hannah HR', 'Mo Director', 'Fay Finance']); // no manager in Operations
+      expect(who(9, 'multi_site')).toEqual(who(9, 'matrix'));
+    });
+    it('small team: HR or the owner, not managers', () => expect(who(11, 'flat')).toEqual(['Harry HR', 'Hannah HR', 'Mo Director', 'Fay Finance']));
+    it('sole trader: only the owner', () => expect(who(9, 'sole_trader')).toEqual(['Mo Director', 'Fay Finance']));
+    it('HR can’t approve HR’s own leave unless they manage them, or a director’s', () => {
+      expect(who(7, 'hierarchical')).toEqual(['Harry HR', 'Mo Director', 'Fay Finance']);
+      expect(who(8, 'hierarchical')).toEqual(['Mo Director', 'Fay Finance']);
+      expect(who(12, 'hierarchical')).toEqual(['Mo Director']);
+    });
+    it('a change to the rules applies to a request already waiting', () => {
+      const r: any = { employeeId: 9, employeeName: 'Olive Ops', status: 'Pending', approverId: 1 };
+      const can = (id: number, leave: any) => canDecide(people.find((p) => p.id === id), r, people, leave);
+      expect([can(7, { managers: true, hr: true }), can(7, { managers: true, hr: false }), can(1, { managers: false, hr: false })]).toEqual([true, false, true]);
+    });
+    it('someone who has left can’t approve, but the managers above them can', () => {
+      const gone = people.map((p) => (p.id === 10 ? { ...p, status: 'Dormant' } : p));
+      expect(approverFor(gone.find((p) => p.id === 11), gone)?.name).toBe('Hana Head');
+    });
+    it('only a director with nobody else books their own leave', () => {
+      expect(booksOwnLeave(staff[0], staff)).toBe(true);
+      expect(booksOwnLeave(staff[2], [staff[2]])).toBe(false); // their Biscuit hasn't met anyone yet
+    });
+    it('a set-up saved before this gets the rule for its shape', () => {
+      expect(normaliseStructure({ shape: 'flat', rules: [] }).leave).toEqual({ managers: false, hr: true });
+      expect(normaliseStructure(null).leave).toEqual({ managers: true, hr: true });
+      expect(normaliseStructure({ shape: 'flat', leave: { managers: true, hr: 'yes' } } as any).leave).toEqual({ managers: true, hr: true });
+    });
   });
   it('checks overlaps and the balance', () => {
     const reqs: any[] = [{ employeeId: 3, employeeName: 'Sam Seller', leaveType: 'Annual Leave', startDate: '2026-07-06', endDate: '2026-07-10', days: 5, status: 'Approved' }];

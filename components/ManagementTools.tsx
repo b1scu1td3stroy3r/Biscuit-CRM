@@ -39,6 +39,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
 
   const load = async () => {
     if (!me) return;
+    const setup = await loadStructure();
     const [people, leave, tasks, training, compliance, o, g, news] = await Promise.all([
       db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), db.trainingAssignments.toArray(),
       db.complianceRecords.toArray(), db.oneToOnes.toArray(), db.goals.toArray(), db.newsFeed.toArray(),
@@ -47,7 +48,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     setOnes(o); setGoals(g);
     setRows(teamOverview(me, people, { leave, tasks, training, compliance, oneToOnes: o, goals: g }, today));
     setApprovals(await pendingFor(me));
-    setLeavePending(leave.filter((r) => r.status === 'Pending' && canDecide(me as any, r, people as any)));
+    setLeavePending(leave.filter((r) => r.status === 'Pending' && canDecide(me as any, r, people as any, setup.leave)));
     setMine(news.filter((n) => n.category === 'Announcement' && n.actor === me.name).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   };
   useEffect(() => { load(); }, [me?.id]);
@@ -334,6 +335,13 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Who can approve leave</h3>
+        <p className="text-[11px] text-slate-400">The MD and directors always can. Nobody approves their own.</p>
+        <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.leave.managers} onChange={(e) => setS({ ...s, leave: { ...s.leave, managers: e.target.checked } })} /> Managers: someone’s own manager, those above, and managers of their department</label>
+        <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.leave.hr} onChange={(e) => setS({ ...s, leave: { ...s.leave, hr: e.target.checked } })} /> HR: for everyone except directors and HR’s own staff</label>
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Quotes</h3>
         <div className="grid md:grid-cols-3 gap-2 text-[11px] text-slate-400">
           <label>Number prefix<input aria-label="Quote prefix" className={input} value={s.quotes.prefix} onChange={(e) => setS({ ...s, quotes: { ...s.quotes, prefix: e.target.value.toUpperCase() } })} /></label>
@@ -352,7 +360,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules, and so does leave. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
     </div>
   );
 }

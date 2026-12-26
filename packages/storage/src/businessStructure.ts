@@ -20,6 +20,15 @@ export interface BusinessStructure {
   quotes: { prefix: string; validityDays: number; depositPct: number; terms: string };
   orders: { types: OrderType[]; partShipments: boolean; customerPoOver?: number };
   rules: ApprovalRule[];
+  leave: LeaveApproval;
+}
+
+/** Who can approve leave. A director or the MD always can. */
+export interface LeaveApproval {
+  /** Someone's own manager and the managers above them, or a manager of their department. */
+  managers: boolean;
+  /** Anyone in HR, for everyone outside HR except directors. */
+  hr: boolean;
 }
 
 export const SHAPE_LABEL: Record<OrgShape, string> = {
@@ -57,12 +66,13 @@ const HIERARCHY_RULES: ApprovalRule[] = [
 ];
 
 export function preset(shape: OrgShape): BusinessStructure {
-  const base = { shape, sites: [] as string[], quotes: { prefix: 'Q', validityDays: 30, depositPct: 0, terms: '' }, orders: { types: ['on_account', 'pay_upfront'] as OrderType[], partShipments: true } };
+  const base = { shape, sites: [] as string[], quotes: { prefix: 'Q', validityDays: 30, depositPct: 0, terms: '' }, orders: { types: ['on_account', 'pay_upfront'] as OrderType[], partShipments: true }, leave: { managers: true, hr: true } };
   switch (shape) {
     case 'sole_trader':
-      return { ...base, orders: { types: ['pay_upfront', 'on_account'], partShipments: false }, rules: [] };
+      return { ...base, orders: { types: ['pay_upfront', 'on_account'], partShipments: false }, rules: [], leave: { managers: false, hr: false } };
     case 'flat':
-      return { ...base, rules: [{ kind: 'quote_discount', threshold: 15, rank: 3 }, { kind: 'po_value', threshold: 2500, rank: 3 }] };
+      // Everyone reports to the owner, so there's no layer of managers to ask.
+      return { ...base, leave: { managers: false, hr: true }, rules: [{ kind: 'quote_discount', threshold: 15, rank: 3 }, { kind: 'po_value', threshold: 2500, rank: 3 }] };
     case 'multi_site':
       return { ...base, sites: ['Head office'], orders: { ...base.orders, types: ['on_account', 'pay_upfront', 'collection'] }, rules: HIERARCHY_RULES };
     default:
@@ -81,6 +91,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     quotes: { ...p.quotes, ...(raw?.quotes || {}) },
     orders: { ...p.orders, ...(raw?.orders || {}), types: raw?.orders?.types?.length ? raw.orders.types.filter((t) => t in ORDER_TYPE_LABEL) : p.orders.types },
     rules: Array.isArray(raw?.rules) ? raw!.rules.filter((r) => r && r.kind in RULE_LABEL && r.threshold >= 0 && [1, 2, 3].includes(r.rank)) : p.rules,
+    leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
   };
 }
 

@@ -31,6 +31,7 @@ import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
+import { followSetup, sharedSetup } from './businessSetupSync';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -399,13 +400,14 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
       }
       await combinePayments(engine, s.spaceId, report);
-      let vatNumber = saved.vatNumber, vatDiffers: string | undefined;
+      let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
         const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
         const who = loadIdentity();
-        const before = sharedVatNumber(engine, s.spaceId);
+        const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId);
         ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
-        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at) {
+        newSetup = await followSetup(engine, s.spaceId, writes);
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at) {
           const sent = await engine.push();
           for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
           Object.assign(report.errors, sent.errors);
@@ -456,7 +458,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
       });
-      if (applied.added + applied.updated + applied.removed + recounted) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
     } catch (err) {
       emit({ running: false, lastRunAt: new Date().toISOString(), error: err instanceof Error ? err.message : 'Sync failed.' });

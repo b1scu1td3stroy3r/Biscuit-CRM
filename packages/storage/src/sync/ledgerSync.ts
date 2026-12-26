@@ -16,6 +16,7 @@ import { bankLineKey, contentOf, SOURCE, stableKey, timesUndone, undoPosting } f
 import type { SyncEngine } from './engine';
 import { stable, TableSpec } from './tableBridge';
 import { latestVatNumber, VAT_NUMBER } from './vatNumberSync';
+import { BUSINESS_SETUP, latestSetup } from './businessSetupSync';
 
 export const LEDGER_TABLES: TableSpec[] = [
   { entityType: 'journalEntry', table: 'journalEntries', key: 'auto', localOnly: ['linkedEntityId'] },
@@ -102,6 +103,13 @@ export function mergeLedger(entityType: string, versions: Version[]): Record<str
   const all = versions.map((v) => v.data).sort((a, b) => stable(a).localeCompare(stable(b)));
   if (entityType === LEDGER_SWITCH) return versions[0].data;
   if (entityType === VAT_NUMBER) return latestVatNumber(all);
+  if (entityType === BUSINESS_SETUP) return latestSetup(all);
+  if (entityType === 'leaveRequest') {
+    // Two people who may decide it reached the same answer: the first counts. A different answer is for a person to settle.
+    const decided = all.filter((d) => d.reviewedAt && (d.status === 'Approved' || d.status === 'Declined'));
+    const rest = (d: any) => { const { reviewedBy: _b, reviewedAt: _a, updatedAt: _u, ...x } = d; return stable(x); };
+    return decided.length === all.length && all.every((d) => rest(d) === rest(all[0])) ? [...all].sort((a, b) => String(a.reviewedAt).localeCompare(String(b.reviewedAt)))[0] : null;
+  }
   if (entityType === 'journalEntry') {
     // Only ticking off against the bank changes an entry, and a tick is never taken back.
     const rest = (d: any) => { const { reconciled: _r, ...x } = d; return stable(x); };

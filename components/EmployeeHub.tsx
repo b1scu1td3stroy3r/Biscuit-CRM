@@ -1,5 +1,8 @@
 'use client';
 
+import { canDecide } from '../packages/storage/src/leave';
+import { loadStructure } from '../packages/storage/src/approvals';
+import { DEFAULT_STRUCTURE } from '../packages/storage/src/businessStructure';
 import React, { useState, useEffect } from 'react';
 import {
   LifeBuoy, 
@@ -70,6 +73,7 @@ export default function EmployeeHub({
 }: EmployeeHubProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
+  const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');
   const [isMhraEnabled, setIsMhraEnabled] = useState(false);
   const [certificates, setCertificates] = useState<ComplianceCertificate[]>([]);
@@ -183,6 +187,7 @@ export default function EmployeeHub({
 
       const allProfiles = await db.employees.toArray();
       setAllEmployees(allProfiles);
+      setLeaveRule((await loadStructure()).leave);
       const mine = await ensureSelfProfile(currentRepName, contacts.filter(c => c.stage === 'Customer Service').length);
       setProfile(mine);
       if (!allProfiles.some(p => p.id === mine.id)) setAllEmployees([...allProfiles, mine]);
@@ -348,7 +353,7 @@ export default function EmployeeHub({
   const progressPercent = Math.min(100, Math.max(0, ((profile.xp - prog.baseXP) / (prog.nextXP - prog.baseXP)) * 100));
 
 
-  const pendingDepartmentLeaves = leaveList.filter(l => l.status === 'Pending' && l.employeeId !== profile.id && (profile.tier === 'Director' || l.approverId === profile.id));
+  const pendingDepartmentLeaves = leaveList.filter(l => l.status === 'Pending' && l.employeeId !== profile.id && canDecide(profile as any, l, allEmployees as any, leaveRule));
 
   return (
     <section className="space-y-6 mb-8">
@@ -542,7 +547,7 @@ export default function EmployeeHub({
           <LifeBuoy className="w-4 h-4" /> Raise IT / HR Ticket
         </button>
 
-        {isLeader && (
+        {(isLeader || pendingDepartmentLeaves.length > 0) && (
           <button
             onClick={() => setActiveTab('approvals')}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${

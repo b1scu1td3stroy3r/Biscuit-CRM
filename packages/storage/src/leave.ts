@@ -8,6 +8,8 @@
 // get the same 5.6 weeks pro rata. The business sets its own leave year.
 
 import type { EmployeeProfile, LeaveRequest } from './db';
+import { DEFAULT_STRUCTURE, LeaveApproval } from './businessStructure';
+import { rank } from './progression';
 
 export interface LeaveSettings {
   /** Leave year starts on this month (1-12) and day. */
@@ -146,25 +148,47 @@ export function leaveBalance(e: LeaveEmployee, requests: LeaveRequest[], s: Leav
   return { year, entitlement, carriedOver, bankHolidays: bh, available, taken, booked, pending, remaining: available - taken - booked, typePrivate };
 }
 
-/** Who approves this person's leave: their manager, else a department head, else a director. Never themselves. */
-export function approverFor(e: LeaveEmployee, staff: LeaveEmployee[]): LeaveEmployee | null {
+const isTop = (e: LeaveEmployee) => e.tier === 'Director' || e.department === 'MD';
+
+/**
+ * Everyone who may approve this person's leave under the business's set-up
+ * (Management → Business set-up), the one to ask first at the front: their own
+ * manager, managers above that, managers of their department, HR, then
+ * directors. Never themselves. HR doesn't approve HR's own leave or a
+ * director's, and a director's leave doesn't go to someone below them.
+ */
+export function leaveDeciders(e: LeaveEmployee, staff: LeaveEmployee[], rule: LeaveApproval = DEFAULT_STRUCTURE.leave): LeaveEmployee[] {
   const others = staff.filter(x => x.id !== e.id && x.status !== 'Dormant');
-  const manager = e.primaryManagerId != null ? others.find(x => x.id === e.primaryManagerId) : undefined;
-  if (manager) return manager;
-  const head = others.find(x => x.department === e.department && (x.tier === 'Manager' || x.tier === 'Director'));
-  if (head) return head;
-  return others.find(x => x.tier === 'Director' || x.department === 'MD') || null;
+  const out: LeaveEmployee[] = [];
+  if (rule.managers) {
+    const seen = new Set<number>();
+    let next = e.primaryManagerId;
+    while (next != null && next !== e.id && !seen.has(next)) {
+      seen.add(next);
+      const above = staff.find(x => x.id === next);
+      if (above && above.status !== 'Dormant') out.push(above);
+      next = above?.primaryManagerId;
+    }
+    if (!isTop(e)) out.push(...others.filter(x => x.department === e.department && (x.tier === 'Manager' || x.tier === 'Director')));
+  }
+  if (rule.hr && !isTop(e) && e.department !== 'HR') {
+    out.push(...others.filter(x => x.department === 'HR').sort((a, b) => rank(b.tier || 'Staff') - rank(a.tier || 'Staff')));
+  }
+  out.push(...others.filter(isTop));
+  return [...new Set(out)];
 }
 
+/** Who to ask first. */
+export const approverFor = (e: LeaveEmployee, staff: LeaveEmployee[], rule?: LeaveApproval): LeaveEmployee | null => leaveDeciders(e, staff, rule)[0] ?? null;
+
+/** Nobody above them: the MD or a sole director. Anyone else has to ask, even before their Biscuit knows who the others are. */
+export const booksOwnLeave = (e: LeaveEmployee, staff: LeaveEmployee[], rule?: LeaveApproval): boolean => isTop(e) && !approverFor(e, staff, rule);
+
 /** Whether `viewer` may approve or decline this request. */
-export function canDecide(viewer: LeaveEmployee, r: LeaveRequest, staff: LeaveEmployee[]): boolean {
+export function canDecide(viewer: LeaveEmployee, r: LeaveRequest, staff: LeaveEmployee[], rule?: LeaveApproval): boolean {
   if (r.status !== 'Pending') return false;
   const requester = staff.find(x => isMine(r, x));
-  if (!requester || requester.id === viewer.id) return false;
-  const approver = approverFor(requester, staff);
-  if (approver?.id === viewer.id) return true;
-  // Directors and the MD can step in for anyone.
-  return viewer.tier === 'Director' || viewer.department === 'MD';
+  return !!requester && requester.id !== viewer.id && leaveDeciders(requester, staff, rule).some(x => x.id === viewer.id);
 }
 
 export interface LeaveCheck {

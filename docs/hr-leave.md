@@ -5,10 +5,27 @@ Employee Hub → **Holiday & leave** and **Org chart**. Every department can ope
 ## Leave, end to end
 
 1. Someone asks for leave. Biscuit counts working days only: their own working week, minus UK bank holidays from gov.uk, with half days at either end. It blocks overlaps, and it blocks holiday they don't have left (counting pending requests).
-2. The request goes to their **manager** (set in Org Roster). If they have no manager, it goes to a manager in their department, then to a director. Nobody approves their own leave. People with nobody above them (a sole trader, the MD) are booked straight away.
+2. The request goes to whoever is first in the list under [Who can approve](#who-can-approve), usually their **manager** (set in Org Roster). Anyone else on the list can decide it too. Nobody approves their own leave. The MD, or a director with nobody above them, is booked straight away.
 3. The approver sees it under **Waiting for you**, with the person's remaining balance and anyone else in the team already off then. They approve or decline, with an optional note.
 4. The requester is told: by email from the approver's mailbox if email sending is allowed, or through a ready-made email otherwise. They also see the decision in Biscuit.
 5. Approved leave goes into the requester's own Google or Outlook calendar the next time they open Biscuit. Declined or cancelled leave is taken out again. The entry only says the person is away: colleagues can often read each other's calendars, so the type of leave and the note stay out of it.
+
+## Who can approve
+
+**Management → Business set-up → Who can approve leave**, saved by a director or the MD:
+
+| Shape of the business | Managers | HR | Directors and the MD |
+| --- | --- | --- | --- |
+| Sole trader | | | Always |
+| Small team | | Yes | Always |
+| Teams and managers, Matrix, Several sites | Yes | Yes | Always |
+
+These are starting points: tick or untick either. They're asked in this order: the person's own manager, the managers above them, managers of their department, HR, then directors.
+
+- HR doesn't approve HR's own leave, or a director's. Someone who manages the HR team still can.
+- A director's leave goes to another director, never to someone below them.
+- A change applies to requests already waiting.
+- If two people give the same answer at once, the first counts. If they disagree, Biscuit asks someone to choose.
 
 ## Through team sync
 
