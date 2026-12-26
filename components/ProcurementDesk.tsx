@@ -32,7 +32,7 @@ import { purchaseOrderFileName, purchaseOrderPdf } from '../packages/storage/src
 import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
 import { mailStatus } from '../packages/storage/src/mailer';
 import { useRecords } from '../packages/storage/src/useRecords';
-import { canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
+import { ApprovalRequest, canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
 import { approvalNeeded } from '../packages/storage/src/businessStructure';
 import { db as approvalDb } from '../packages/storage/src/db';
 import { addRecord } from '../packages/storage/src/recordTables';
@@ -66,6 +66,9 @@ export interface PurchaseOrder {
   status: 'Draft' | 'Approved' | 'Sent' | 'Part received' | 'Received' | 'Cancelled';
   createdAt: string;
   approvedBy?: string;
+  /** Turned down: it stays a draft that can't be sent until someone asks again and it's approved. */
+  declinedBy?: string;
+  approvalNote?: string;
   paymentType?: 'Finance Invoice' | 'Card Upfront';
   isPaidUpfront?: boolean;
 }
@@ -182,12 +185,22 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     return true;
   };
 
+  // Drafts someone senior still has to decide on.
+  const [waiting, setWaiting] = useState<ApprovalRequest[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => approvalDb.approvals.where('status').equals('pending').toArray()).subscribe({ next: setWaiting, error: () => {} });
+    return () => sub.unsubscribe();
+  }, []);
+  const requestFor = (po: PurchaseOrder) => (po.status === 'Draft' ? waiting.find((r) => r.ref === po.id) : undefined);
+  const isDeclined = (po: PurchaseOrder) => po.status === 'Draft' && !requestFor(po) && !!(po.declinedBy || po.approvalNote);
+  const statusOf = (po: PurchaseOrder) => (isDeclined(po) ? 'Declined' : requestFor(po) ? 'Waiting for approval' : po.status);
+
   // Filtered datasets
   const filteredPOs = useMemo(() => {
     return pos.filter(po => {
       if (!isWithinTimeframe(po.createdAt, timeframe)) return false;
       if (selectedVendorFilter !== 'all' && po.vendorName !== selectedVendorFilter) return false;
-      if (statusFilter !== 'all' && po.status !== statusFilter) return false;
+      if (statusFilter !== 'all' && statusOf(po) !== statusFilter) return false;
       if (itemSearchTerm) {
         const term = itemSearchTerm.toLowerCase();
         const matchItem = po.item?.toLowerCase().includes(term);
@@ -197,7 +210,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       }
       return true;
     });
-  }, [pos, timeframe, selectedVendorFilter, statusFilter, itemSearchTerm]);
+  }, [pos, timeframe, selectedVendorFilter, statusFilter, itemSearchTerm, waiting]);
 
   const filteredQuotes = useMemo(() => {
     return quotes.filter(q => {
@@ -214,7 +227,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   }, [quotes, timeframe, selectedVendorFilter, itemSearchTerm]);
 
   // Aggregate metrics
-  const totalPOSpend = filteredPOs.reduce((sum, p) => sum + p.amount, 0);
+  // Drafts, whether waiting or declined, aren't money committed yet.
+  const committedPOs = filteredPOs.filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled');
+  const totalPOSpend = committedPOs.reduce((sum, p) => sum + p.amount, 0);
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + q.totalAmount, 0);
   const activeVendorsCount = new Set(filteredPOs.map(p => p.vendorName)).size;
 
@@ -284,11 +299,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     } else {
       const gate = await needsSignOff(po.id, po.poNumber, vendorName, Number(po.amount) || 0);
       if (!gate.ok) {
-        setPos(pos.map(p => p.id === po.id ? { ...p, vendorName } : p));
+        setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, declinedBy: undefined, approvalNote: undefined } : p));
         return alert(`${po.poNumber} needs approval from ${gate.who}. It's in their Approvals list.`);
       }
     }
-    setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, status: 'Approved', approvedBy: currentEmployee?.name || 'Procurement' } : p));
+    setPos(pos.map(p => p.id === po.id ? { ...p, vendorName, status: 'Approved', approvedBy: currentEmployee?.name || 'Procurement', declinedBy: undefined, approvalNote: undefined } : p));
   };
 
   const handleCreatePO = async (e: React.FormEvent) => {
@@ -458,7 +473,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       ['Status Filter', statusFilter],
       ['', ''],
       ['AUDIT SUMMARY', ''],
-      ['Total Purchase Orders Issued', filteredPOs.length],
+      ['Total Purchase Orders Issued', committedPOs.length],
       ['Total Committed Spend (£)', `£${totalPOSpend.toFixed(2)}`],
       ['Total Received Quotes', filteredQuotes.length],
       ['Quotes Pipeline Value (£)', `£${totalQuotesValue.toFixed(2)}`],
@@ -481,8 +496,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
         net.toFixed(2),
         vat.toFixed(2),
         gross.toFixed(2),
-        p.status,
-        p.approvedBy || 'Automated'
+        statusOf(p),
+        p.approvedBy || (p.status === 'Draft' ? '' : 'Automated')
       ]);
     });
 
@@ -622,7 +637,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             £{totalPOSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] text-slate-500">
-            {filteredPOs.length} POs issued in {timeframe.toUpperCase()}
+            {committedPOs.length} POs issued in {timeframe.toUpperCase()}
           </p>
         </div>
 
@@ -656,7 +671,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <TrendingDown className="w-4 h-4 text-emerald-400"/>
           </div>
           <div className="text-2xl font-black text-emerald-400 font-mono">
-            £{(filteredPOs.length > 0 ? totalPOSpend / filteredPOs.length : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            £{(committedPOs.length > 0 ? totalPOSpend / committedPOs.length : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] text-slate-500">Average transaction size</p>
         </div>
@@ -704,6 +719,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <option value="Sent">Sent</option>
               <option value="Received">Received</option>
               <option value="Draft">Draft</option>
+              <option value="Waiting for approval">Waiting for approval</option>
+              <option value="Declined">Declined</option>
             </select>
           )}
         </div>
@@ -747,14 +764,16 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                       po.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
                       po.status === 'Sent' ? 'bg-sky-500/20 text-sky-300 border-sky-500/30' :
                       po.status === 'Received' ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' :
+                      isDeclined(po) ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
                       'bg-amber-500/20 text-amber-300 border-amber-500/30'
                     }`}>
-                      {po.status}
+                      {statusOf(po)}
                     </span>
+                    {isDeclined(po) && <div className="mt-1 text-[10px] text-rose-300">{po.declinedBy ? `By ${po.declinedBy}` : ''}{po.declinedBy && po.approvalNote ? ': ' : ''}{po.approvalNote}</div>}
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-400">{po.createdAt}</td>
                   <td className="py-3 px-4 text-right">
-                    {po.status === 'Draft' && (
+                    {po.status === 'Draft' && (!requestFor(po) || (currentEmployee && canDecideApproval(currentEmployee, requestFor(po)!))) && (
                       <button
                         onClick={() => {
                           let vendorName = po.vendorName;
@@ -766,7 +785,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                         }}
                         className="mr-1 px-2.5 py-1 rounded-sm bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition"
                       >
-                        Approve
+                        {isDeclined(po) ? 'Ask again' : 'Approve'}
                       </button>
                     )}
                     {po.status !== 'Draft' && po.status !== 'Cancelled' && (
@@ -929,7 +948,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     <div className="font-bold text-white flex items-center gap-2">
                       {p.poNumber} &bull; {p.vendorName}
                       <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded-sm font-mono">
-                        {p.status}
+                        {statusOf(p)}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400">

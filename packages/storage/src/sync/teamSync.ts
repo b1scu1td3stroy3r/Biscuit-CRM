@@ -32,6 +32,7 @@ import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, r
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
+import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -199,6 +200,8 @@ interface Saved {
   scheme?: string;
   /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
   vatNumber?: string;
+  /** The business details this device last agreed with the team (businessDetailsSync.ts). */
+  details?: SeenDetails;
 }
 
 const stateKey = (s: TeamSyncSettings) => `team:${s.provider}:${s.siteId || 'drive'}:${s.spaceId}`;
@@ -280,9 +283,12 @@ export interface TeamSyncStatus {
   ledger: LedgerSharing | null;
   /** The team's VAT number, and this device's if it's a different one. Null until someone shares one. */
   vat: (SharedVatNumber & { differs?: string }) | null;
+  /** Who last changed the team's business details, and which of this device's are different. Null until someone shares some. */
+  details: { by: string; differs: string[] } | null;
 }
 
-let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null, vat: null };
+let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, conflicts: [], ledger: null, vat: null, details: null };
+let detailsChoice: 'team' | 'mine' | undefined;
 const listeners = new Set<(s: TeamSyncStatus) => void>();
 const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
@@ -356,6 +362,12 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** This device's business details differ from the team's: use the team's here, or give the team these. */
+export function chooseDetails(choice: 'team' | 'mine') {
+  detailsChoice = choice;
+  return runTeamSyncNow();
+}
+
 export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
@@ -401,13 +413,19 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       await combinePayments(engine, s.spaceId, report);
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
+      let details = saved.details, detailsDiffer: string[] = [];
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
         const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
         const who = loadIdentity();
         const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId);
         ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
+        const detailsBefore = JSON.stringify(sharedDetails(engine, s.spaceId));
+        const followed = await followDetails(engine, s.spaceId, details, { name: who?.name || 'Someone', email: who?.email, mayChange: writes && ['MD', 'Finance'].includes(who?.role || ''), isMD: who?.role === 'MD' }, detailsChoice);
+        detailsChoice = undefined;
+        details = followed.seen;
+        detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
         newSetup = await followSetup(engine, s.spaceId, writes);
-        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at) {
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
           const sent = await engine.push();
           for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
           Object.assign(report.errors, sent.errors);
@@ -441,8 +459,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       } else scheme = undefined;
       const recounted = await recountStock();
       const conflicts = conflictsFor(engine, s.spaceId);
-      const vat = sharedVatNumber(engine, s.spaceId);
-      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber });
+      const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
+      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
       const errors = Object.values(report.errors);
       const at = new Date().toISOString();
       const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
@@ -457,6 +475,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         conflicts,
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
+        details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
       });
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };

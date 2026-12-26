@@ -2,9 +2,9 @@
 //
 // Shares the business's VAT number through team sync. Biscuit adds VAT to a new
 // quote or invoice only when there's a number, so a colleague without it would
-// leave VAT off. The rest of the business details stay on each device.
+// leave VAT off. businessDetailsSync.ts shares the name, address and bank details.
 
-import { BUSINESS_DETAILS_EVENT, InvoiceSettings, loadInvoiceSettings, plainVatNumber, saveInvoiceSettings } from '../invoiceSettings';
+import { BUSINESS_DETAILS_EVENT, InvoiceSettings, loadInvoiceSettings, patchCompany, plainVatNumber } from '../invoiceSettings';
 import type { SyncEngine } from './engine';
 
 export const VAT_NUMBER = 'vatNumber';
@@ -23,7 +23,7 @@ export const latestVatNumber = (all: Record<string, unknown>[]): Record<string, 
   [...all].sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(b.number).localeCompare(String(a.number)))[0];
 
 async function take(s: InvoiceSettings, number: string) {
-  await saveInvoiceSettings({ ...s, company: { ...s.company, vatNumber: number }, vatRemoved: number ? undefined : s.company.vatNumber });
+  await patchCompany({ vatNumber: number }, undefined, { vatRemoved: number ? undefined : s.company.vatNumber });
   globalThis.dispatchEvent?.(new Event(BUSINESS_DETAILS_EVENT));
 }
 

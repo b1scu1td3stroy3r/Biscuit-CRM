@@ -103,3 +103,15 @@ html[data-returning] .visitor-only {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
+
+/*
+  A form taller than the window scrolls. Centred as Tailwind does it, the top
+  and bottom are cut off with no way to reach them, buttons included; "safe"
+  starts from the top instead when it doesn't fit.
+*/
+.fixed.inset-0.flex:is(.items-center, .items-start) {
+  overflow-y: auto;
+}
+.fixed.inset-0.flex.items-center {
+  align-items: safe center;
+}

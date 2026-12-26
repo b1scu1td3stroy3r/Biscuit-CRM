@@ -503,8 +503,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           settings={settings}
           mail={mail}
           onCancel={() => setShowSettings(false)}
-          onSave={async s => {
-            setSettings(await saveSettingsForm(s, settings));
+          onSave={async (s, opened) => {
+            setSettings(await saveSettingsForm(s, opened));
             setShowSettings(false);
             say('ok', 'Invoice settings saved.');
           }}
@@ -672,8 +672,9 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
 
 // ------------------------------------------------------------------ settings
 
-function SettingsModal({ settings, mail, onCancel, onSave }: { settings: InvoiceSettings; mail: MailStatus; onCancel: () => void; onSave: (s: InvoiceSettings) => void }) {
+function SettingsModal({ settings, mail, onCancel, onSave }: { settings: InvoiceSettings; mail: MailStatus; onCancel: () => void; onSave: (s: InvoiceSettings, opened: InvoiceSettings) => void }) {
   const [s, setS] = useState<InvoiceSettings>(settings);
+  const [opened] = useState(settings); // team sync can change `settings` while this is open
   const co = s.company;
   const setCo = (p: Partial<typeof co>) => setS(x => ({ ...x, company: { ...x.company, ...p } }));
   const field = (label: string, key: keyof typeof co, type = 'text') => (
@@ -728,7 +729,7 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
 
       <div className="mt-5 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
-        <button onClick={() => onSave(s)} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>Save</button>
+        <button onClick={() => onSave(s, opened)} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>Save</button>
       </div>
     </Modal>
   );

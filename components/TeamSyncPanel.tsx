@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
+  chooseDetails,
   loadTeamSyncSettings,
   onTeamSyncStatus,
   resolveConflict,
@@ -311,7 +312,7 @@ export default function TeamSyncPanel() {
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
           <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
-          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The VAT number and the business set-up (approval rules, who can approve leave, quote settings) are shared. Other business details and HR records stay on each person’s own device.</p>
+          <p className="text-[11px] text-slate-500 mt-1">Shared: {SYNCED_TABLES.map((t) => ENTITY_LABELS[t.entityType]?.toLowerCase() + 's').join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
           <label className="flex items-center gap-2 text-xs text-slate-300 shrink-0">
@@ -333,6 +334,17 @@ export default function TeamSyncPanel() {
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
           ) : (
             <p>VAT number: {status.vat.number ? `${status.vat.number}, the same for the whole team.` : 'none, so nobody in the team adds VAT.'} Finance or the MD can change it in Finance → Invoices → Invoice settings.</p>
+          ))}
+          {settings.enabled && status.details && (status.details.differs.length > 0 ? (
+            <div role="alert" className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 space-y-2">
+              <p>Some business details here are different from the team’s, last changed by {status.details.by}: {status.details.differs.join(', ')}. Invoices sent from here use this device’s until you choose.</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => act(async () => { await chooseDetails('team'); })} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Use the team’s here</button>
+                <button onClick={() => act(async () => { await chooseDetails('mine'); })} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Use these for the whole team</button>
+              </div>
+            </div>
+          ) : (
+            <p>Business name, address and bank details: the same for the whole team, last changed by {status.details.by}.</p>
           ))}
           {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}

@@ -19,7 +19,12 @@ export interface InvoiceSettings {
   vatRemoved?: string;
 }
 
-/** Fired when team sync brings in the VAT number, so open screens use it. */
+/** The business details a team shares (sync/businessDetailsSync.ts). The VAT number is shared too, by its own rules. */
+export const SHARED_DETAILS = ['name', 'address', 'email', 'phone', 'companyNumber', 'bankName', 'sortCode', 'accountNumber', 'iban', 'bic', 'footer'] as const;
+export type DetailKey = (typeof SHARED_DETAILS)[number];
+export type BusinessDetails = Record<DetailKey, string>;
+
+/** Fired when team sync brings in business details, so open screens use them. */
 export const BUSINESS_DETAILS_EVENT = 'biscuit:business-details';
 /** "gb 123 4567 89" and "123456789" are the same VAT number. */
 export const plainVatNumber = (n?: string) => (n || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^GB/, '');
@@ -59,22 +64,51 @@ export async function loadInvoiceSettings(): Promise<InvoiceSettings> {
   };
 }
 
+/** Later than the last save, even if this computer's clock was put back: team sync goes by it. */
+const laterThan = (was?: string) => new Date(Math.max(Date.now(), (Date.parse(was || '') || 0) + 1)).toISOString();
+const savedRow = async (): Promise<any> => db.settings.get(KEY);
+
 export async function saveInvoiceSettings(s: InvoiceSettings) {
-  await db.settings.put({ key: KEY, value: s, updatedAt: new Date().toISOString() } as any);
+  await db.settings.put({ key: KEY, value: s, updatedAt: laterThan((await savedRow())?.updatedAt) } as any);
+}
+
+/** The business details as saved here, without the ones Biscuit fills in from elsewhere, and when. */
+export async function savedDetails(): Promise<{ values: BusinessDetails; at: string }> {
+  const row = await savedRow();
+  return { values: Object.fromEntries(SHARED_DETAILS.map((k) => [k, String(row?.value?.company?.[k] ?? '').trim()])) as BusinessDetails, at: String(row?.updatedAt || '') };
+}
+
+/** Changes just these details. With `at`, only if nothing was saved since; returns when it was saved, or null if not. */
+export async function patchCompany(patch: Partial<CompanyDetails>, at?: string, extra: Partial<InvoiceSettings> = {}): Promise<string | null> {
+  const saved = await db.transaction('rw', db.settings, async () => {
+    const row = await savedRow();
+    if (at !== undefined && at !== String(row?.updatedAt || '')) return null;
+    const updatedAt = laterThan(row?.updatedAt);
+    await db.settings.put({ key: KEY, value: { ...row?.value, ...extra, company: { ...row?.value?.company, ...patch } }, updatedAt } as any);
+    return updatedAt;
+  });
+  if (saved && patch.name !== undefined) localStorage.setItem('biscuit_crm_company_name', patch.name);
+  return saved;
 }
 
 /**
- * Saves a settings form. `opened` is what the form started from: if the VAT
- * number wasn't touched, one that arrived from the team meanwhile is kept.
+ * Saves a settings form. `opened` is what the form started from: details that
+ * weren't touched keep what arrived from the team meanwhile.
  */
 export async function saveSettingsForm(s: InvoiceSettings, opened: InvoiceSettings): Promise<InvoiceSettings> {
   const now = await loadInvoiceSettings();
   const touched = (s.company.vatNumber || '') !== (opened.company.vatNumber || '');
   const vatNumber = (touched ? s : now).company.vatNumber?.trim() || '';
   const vatRemoved = vatNumber ? undefined : touched ? opened.company.vatNumber : now.vatRemoved;
-  const next = { ...s, company: { ...s.company, vatNumber }, vatRemoved };
-  await saveInvoiceSettings(next);
-  return next;
+  const row = await savedRow(), company = { ...s.company, vatNumber };
+  for (const k of SHARED_DETAILS) {
+    const typed = s.company[k] || '', untouched = typed === (opened.company[k] || '');
+    // One Biscuit filled in, such as their own email, only becomes the business's on the first save or if they type it.
+    company[k] = !untouched ? typed.trim() : row ? String(row.value?.company?.[k] ?? '') : now.company[k] || '';
+    if (k === 'name' && (!untouched || !row)) localStorage.setItem('biscuit_crm_company_name', company.name);
+  }
+  await saveInvoiceSettings({ ...s, company, vatRemoved });
+  return loadInvoiceSettings();
 }
 
 export async function fetchGbpRate(currency: string, date?: string): Promise<number> {

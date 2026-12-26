@@ -13,7 +13,7 @@ import {
   renderCampaignEmail, segmentContacts, unknownMergeFields,
 } from '../packages/storage/src/marketing';
 import { Invoice, formatMoney } from '../packages/storage/src/invoicing';
-import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { MailStatus, mailStatus, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
@@ -47,7 +47,10 @@ export default function MarketingDesk({ contacts, onDataChanged }: { contacts: C
 
   useEffect(() => {
     mailStatus().then(setMail).catch(() => {});
-    loadInvoiceSettings().then(s => setBusiness({ name: s.company.name, address: s.company.address || '' })).catch(() => {});
+    const read = () => { loadInvoiceSettings().then(s => setBusiness({ name: s.company.name, address: s.company.address || '' })).catch(() => {}); };
+    read();
+    window.addEventListener(BUSINESS_DETAILS_EVENT, read);
+    return () => window.removeEventListener(BUSINESS_DETAILS_EVENT, read);
   }, []);
 
   if (!campaigns || !suppressions || !invoices) return <div className="p-6 text-xs text-slate-400">Loading marketing…</div>;
@@ -170,7 +173,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
     !c.subject.trim() && 'Write a subject line.',
     c.body.replace(/\{\{[^}]*\}\}/g, '').trim().length < 20 && 'Write the message.',
     bad.length > 0 && `Unknown merge fields: ${bad.join(', ')}.`,
-    !business.name && 'Add your business name in Finance → Invoices → Invoice settings: it goes in the footer.',
+    !business.name && 'Your business name goes in the footer, and it’s missing. Finance or the MD can add it in Finance → Invoices → Invoice settings.',
   ].filter(Boolean) as string[];
   const left = Math.max(0, dailyLimit(mail.provider, mail.from) - sentToday());
 

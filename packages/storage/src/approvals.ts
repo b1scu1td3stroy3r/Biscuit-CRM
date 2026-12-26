@@ -81,7 +81,7 @@ export async function decideApproval(id: string, me: EmployeeProfile, approve: b
   } else if (r.kind === 'purchase_order') {
     const po: any = await db.table('purchaseOrders').get(r.ref);
     if (po && po.status === 'Draft') {
-      await db.table('purchaseOrders').put({ ...po, status: approve ? 'Approved' : 'Draft', approvedBy: approve ? me.name : undefined, approvalNote: decided.note });
+      await db.table('purchaseOrders').put({ ...po, status: approve ? 'Approved' : 'Draft', approvedBy: approve ? me.name : undefined, declinedBy: approve ? undefined : me.name, approvalNote: decided.note });
     }
   }
   return decided;

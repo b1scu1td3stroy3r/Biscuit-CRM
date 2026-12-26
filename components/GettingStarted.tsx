@@ -3,11 +3,11 @@
 // First sign-in: a short checklist that gets a business to a working, safe
 // setup. Each step checks the real data, so it ticks itself off.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import { liveQuery } from 'dexie';
 import { db } from '../packages/storage/src/db';
-import { loadInvoiceSettings, saveSettingsForm, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings, saveSettingsForm, InvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import { mailStatus, MailStatus } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -41,6 +41,9 @@ export default function GettingStarted({ identity, onOpen }: Props) {
   }, []);
   const [form, setForm] = useState({ name: '', address: '', vatNumber: '', sortCode: '', accountNumber: '' });
 
+  const open = useRef(false);
+  useEffect(() => { open.current = editing; }, [editing]);
+
   const refresh = useCallback(async () => {
     const saved: any = (await db.settings.get(KEY).catch(() => null))?.value;
     setState({ dismissed: !!saved?.dismissed, skipped: saved?.skipped || {} });
@@ -53,10 +56,11 @@ export default function GettingStarted({ identity, onOpen }: Props) {
 
   useEffect(() => {
     refresh();
-    const again = () => refresh();
+    const again = () => { if (!open.current) refresh(); }; // not over what they're typing
     window.addEventListener('biscuit:backup-verified', again);
     window.addEventListener('focus', again);
-    return () => { window.removeEventListener('biscuit:backup-verified', again); window.removeEventListener('focus', again); };
+    window.addEventListener(BUSINESS_DETAILS_EVENT, again);
+    return () => { window.removeEventListener('biscuit:backup-verified', again); window.removeEventListener('focus', again); window.removeEventListener(BUSINESS_DETAILS_EVENT, again); };
   }, [refresh]);
 
   const persist = async (next: { dismissed?: boolean; skipped: Skips }) => {
@@ -168,7 +172,6 @@ export default function GettingStarted({ identity, onOpen }: Props) {
               if (!form.name.trim()) return;
               const next = { ...settings, company: { ...settings.company, ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) } };
               await saveSettingsForm(next, settings);
-              localStorage.setItem('biscuit_crm_company_name', form.name.trim());
               setEditing(false);
               refresh();
             }}
