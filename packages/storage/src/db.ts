@@ -680,6 +680,9 @@ export class BiscuitDB extends Dexie {
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
   surveys!: Table<import('./surveys').Survey, string>;
+  shifts!: Table<import('./rota').Shift, string>;
+  hireItems!: Table<import('./hire').HireItem, string>;
+  hires!: Table<import('./hire').Hire, string>;
   portalReplies!: Table<import('./portalReplies').PortalReply, string>;
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
@@ -912,8 +915,14 @@ export class BiscuitDB extends Dexie {
     this.version(40).stores({
       stockPlaces: 'id'
     });
-    // Vacancies and the people who apply. Never shared (recruitmentStore.ts).
+    // Who's working when (rota.ts), and things hired out to customers (hire.ts).
     this.version(41).stores({
+      shifts: 'id, date, employeeId',
+      hireItems: 'id',
+      hires: 'id, contactId, status'
+    });
+    // Vacancies and the people who apply. Never shared (recruitmentStore.ts).
+    this.version(42).stores({
       vacancies: 'id',
       applicants: 'id, vacancyId'
     });

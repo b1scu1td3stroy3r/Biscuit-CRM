@@ -5,7 +5,7 @@ import { canDecide } from '../packages/storage/src/leave';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { DEFAULT_STRUCTURE } from '../packages/storage/src/businessStructure';
 import React, { useState, useEffect } from 'react';
-import {
+import { CalendarClock,
   LifeBuoy, 
   Trophy, Award, BookOpen, Phone, Search, Globe, GraduationCap, Flame, UserCheck, Calendar, ArrowRightLeft, 
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
@@ -22,6 +22,7 @@ import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
 import ExpensesDesk from './ExpensesDesk';
 import TimeDesk from './TimeDesk';
+import RotaDesk from './RotaDesk';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
@@ -74,7 +75,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');
@@ -521,6 +522,14 @@ export default function EmployeeHub({
           <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
         <button
+          onClick={() => setActiveTab('rota')}
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+            activeTab === 'rota' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <CalendarClock className="w-4 h-4" /> Rota
+        </button>
+        <button
           onClick={() => setActiveTab('expenses')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -735,6 +744,7 @@ export default function EmployeeHub({
       {/* Tab: Org chart */}
       {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
       {activeTab === 'time' && profile.id != null && <TimeDesk me={profile} />}
+      {activeTab === 'rota' && profile.id != null && <RotaDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
       {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} canHire={canManageUsers(profile)} canContract={canAccessManagerHub(profile) || profile.department === 'Finance'} />}
 

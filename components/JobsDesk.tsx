@@ -16,6 +16,7 @@ import { addPhoto, bookJob, bookQuote, Booking, cancelJob, finishJob, quoteLabel
 import { parseTime, showTime } from '../packages/storage/src/timeTracking';
 import { readReceipt } from './ExpensesDesk';
 import EquipmentDesk from './EquipmentDesk';
+import HireDesk from './HireDesk';
 import type { Equipment, EquipmentLog, WorkKind } from '../packages/storage/src/equipment';
 import { Quote, quoteTotals } from '../packages/storage/src/quoting';
 import { howOften, Unit } from '../packages/storage/src/recurring';
@@ -49,7 +50,7 @@ export default function JobsDesk({ me, seesCosts, fromQuote, onFromQuote }: Prop
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ job?: Job; start?: Start } | null>(null);
-  const [part, setPart] = useState<'jobs' | 'equipment'>('jobs');
+  const [part, setPart] = useState<'jobs' | 'equipment' | 'hire'>('jobs');
   useEffect(() => {
     if (!fromQuote) return;
     db.quotes.get(fromQuote).then((quote) => { if (quote) { setOpen(null); setBooking({ start: { quote } }); } }).finally(() => onFromQuote?.());
@@ -78,12 +79,13 @@ export default function JobsDesk({ me, seesCosts, fromQuote, onFromQuote }: Prop
     <section aria-label="Jobs" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Jobs</h2><p className="text-xs text-slate-400">Work at your customers’ addresses, from booking to invoice.</p></div>
-        <button onClick={() => setBooking({})} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> Book a job</button>
+        {part !== 'hire' && <button onClick={() => setBooking({})} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> Book a job</button>}
       </div>
       <div className="flex gap-4 border-b border-slate-800 text-sm font-semibold">
-        {([['jobs', 'Jobs'], ['equipment', 'Equipment']] as const).map(([k, l]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)} className={`-mb-px border-b-2 px-1 py-2 ${part === k ? 'border-amber-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`}>{l}</button>)}
+        {([['jobs', 'Jobs'], ['equipment', 'Equipment'], ['hire', 'Hire']] as const).map(([k, l]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)} className={`-mb-px border-b-2 px-1 py-2 ${part === k ? 'border-amber-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`}>{l}</button>)}
       </div>
       {part === 'equipment' && <EquipmentDesk equipment={d.equipment} log={d.log} contacts={d.contacts} jobs={d.jobs} by={me?.name} onBook={(equipment) => setBooking({ start: { equipment } })} onOpenJob={setOpen} />}
+      {part === 'hire' && <HireDesk contacts={d.contacts} />}
       {part === 'jobs' && <>
       <div className="flex flex-wrap items-center gap-2">
         {([['coming', 'To do'], ['done', 'Finished'], ['cancelled', 'Cancelled']] as const).map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={show === k ? `${btn} bg-slate-200 text-slate-950` : quiet}>{l}</button>)}
