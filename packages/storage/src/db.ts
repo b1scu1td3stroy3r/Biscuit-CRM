@@ -725,6 +725,15 @@ export class BiscuitDB extends Dexie {
   quickUses!: Table<import('./quickActionStore').QuickUse, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
+  chatChannels!: Table<import('./messages').ChatChannel, string>;
+  chatMessages!: Table<import('./messages').StoredMessage, string>;
+  chatReactions!: Table<import('./messages').StoredReaction, string>;
+  chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
+  chatFiles!: Table<import('./chatFiles').ChatFile, string>;
+  chatDocs!: Table<import('./chatDocs').StoredDoc, string>;
+  chatParts!: Table<import('./chatDocs').StoredPart, string>;
+  chatSignals!: Table<import('./calls').StoredSignal, string>;
+  chatShared!: Table<import('./chatBots').Shared, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
   contractClauses!: Table<import('./contracts').Clause, string>;
@@ -986,6 +995,18 @@ export class BiscuitDB extends Dexie {
       recipes: 'id',
       makes: 'id, status',
       stations: 'id'
+    });
+    // Messages between colleagues (messages.ts). chatRooms holds the keys to private channels, so it's never shared or backed up.
+    this.version(49).stores({
+      chatChannels: 'id',
+      chatMessages: 'id, channelId, [channelId+at]',
+      chatReactions: 'id, messageId',
+      chatRooms: 'id',
+      chatFiles: 'id', // the files themselves, on this computer
+      chatDocs: 'id, channelId',
+      chatParts: 'id, docId',
+      chatSignals: 'id', // setting up calls (calls.ts)
+      chatShared: 'id' // the team's connection and its bots (chatBots.ts)
     });
   }
 }

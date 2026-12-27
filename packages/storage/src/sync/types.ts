@@ -71,6 +71,19 @@ export interface ChangeLogStore {
   readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
 }
 
+/**
+ * Files too big for a change file, such as a clip. They're encrypted before they
+ * get here, and named by an ID the message holds, so nothing trusts who wrote one.
+ */
+export interface SpaceFiles {
+  /** Writes one, or says so if it's already there. */
+  putFile(spaceId: string, id: string, body: string): Promise<Result<void>>;
+  getFile(spaceId: string, id: string): Promise<Result<string>>;
+  /** Fine if it's already gone. */
+  dropFile(spaceId: string, id: string): Promise<Result<void>>;
+}
+export const FILE_ID = /^[0-9a-f-]{36}$/;
+
 export type RecordStatus = 'local_only' | 'pending' | 'synced' | 'conflict' | 'permission_denied' | 'error';
 
 export interface SyncedRecord {

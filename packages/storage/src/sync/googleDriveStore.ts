@@ -16,7 +16,7 @@
 
 import { fail, ok, Result } from '../contract/types';
 import { batchFileName, httpError, plainFetch, safeDeviceId } from './http';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo } from './types';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -25,7 +25,7 @@ const ALL_DRIVES = 'supportsAllDrives=true&includeItemsFromAllDrives=true';
 /** Escape a value for a Drive query: backslashes first, then single quotes. */
 const q = (v: string) => v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-export class GoogleDriveStore implements ChangeLogStore {
+export class GoogleDriveStore implements ChangeLogStore, SpaceFiles {
   /** "space/device/seq" -> Drive file ID, filled by listBatches. */
   private fileIds = new Map<string, string>();
 
@@ -125,6 +125,56 @@ export class GoogleDriveStore implements ChangeLogStore {
     this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, created.id);
     const author = created.lastModifyingUser?.emailAddress || created.lastModifyingUser?.permissionId || 'unknown';
     return ok({ deviceId: batch.deviceId, seq: batch.seq, author });
+  }
+
+  private async fileId(spaceId: string, id: string): Promise<Result<string | null>> {
+    const known = this.fileIds.get(`file/${id}`);
+    if (known) return ok(known);
+    const res = await this.get(`${DRIVE}/files?q=${encodeURIComponent(`'${q(spaceId)}' in parents and trashed = false and appProperties has { key='biscuitFile' and value='${q(id)}' }`)}&fields=files(id)&${ALL_DRIVES}`);
+    if (!res.ok) return httpError(res, 'Finding a file');
+    const found = ((await res.json()) as any).files?.[0]?.id;
+    if (found) this.fileIds.set(`file/${id}`, found);
+    return ok(found ?? null);
+  }
+
+  async putFile(spaceId: string, id: string, body: string): Promise<Result<void>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const had = await this.fileId(spaceId, id);
+    if (!had.ok) return had as Result<never>;
+    if (had.value) return ok(undefined);
+    // In two steps, because Drive refuses more than 5 MB in one.
+    const start = await this.f(`${UPLOAD}/files?uploadType=resumable&supportsAllDrives=true&fields=id`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ name: `file-${id}.bin`, parents: [spaceId], mimeType: 'application/octet-stream', appProperties: { biscuitFile: id } }),
+    });
+    if (!start.ok) return httpError(start, 'Sending a file');
+    const to = start.headers.get('location') ?? '';
+    if (!to.startsWith('https://www.googleapis.com/')) return fail('provider_outage', 'Google Drive didn’t say where to send the file.');
+    const res = await this.f(to, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body });
+    if (!res.ok) return httpError(res, 'Sending a file');
+    this.fileIds.set(`file/${id}`, ((await res.json()) as any).id);
+    return ok(undefined);
+  }
+
+  async getFile(spaceId: string, id: string): Promise<Result<string>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const at = await this.fileId(spaceId, id);
+    if (!at.ok) return at as Result<never>;
+    if (!at.value) return fail('not_found', 'That file isn’t there.');
+    const res = await this.get(`${DRIVE}/files/${encodeURIComponent(at.value)}?alt=media&supportsAllDrives=true`);
+    return res.ok ? ok(await res.text()) : httpError(res, 'Getting a file');
+  }
+
+  async dropFile(spaceId: string, id: string): Promise<Result<void>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const at = await this.fileId(spaceId, id);
+    if (!at.ok) return at as Result<never>;
+    if (!at.value) return ok(undefined);
+    const res = await this.f(`${DRIVE}/files/${encodeURIComponent(at.value)}?supportsAllDrives=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+    if (!res.ok && res.status !== 404) return httpError(res, 'Deleting a file');
+    this.fileIds.delete(`file/${id}`);
+    return ok(undefined);
   }
 
   async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
