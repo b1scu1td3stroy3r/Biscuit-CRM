@@ -22,6 +22,7 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
 import Automations from './Automations';
+import Webhooks from './Webhooks';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
@@ -97,6 +98,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} />}
+      {tab === 'automations' && <Webhooks />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
       {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
 
