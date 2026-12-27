@@ -10,7 +10,7 @@ const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="23 December 2026">
+    <LegalPage title="Privacy notice" updated="27 December 2026">
       <p>
         Biscuit CRM is free, open-source business software. It is built so that your business&apos;s records are not held by
         Biscuit: they stay in your browser and in the Google Workspace or Microsoft 365 storage your business already uses.
@@ -45,7 +45,8 @@ export default function Privacy() {
       <h2>Optional webhook relay</h2>
       <p>
         If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links and website enquiry forms), it runs on
-        your own Cloudflare account. Events are signed, encrypted while waiting, and deleted once your Biscuit collects them.
+        your own Cloudflare account. What it receives is encrypted while waiting, and deleted
+        once your Biscuit collects it, or after 7 days.
       </p>
 
       <h2>Lawful basis</h2>
