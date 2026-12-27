@@ -35,6 +35,8 @@ export interface SurveyResponse {
   receivedAt: string;
   /** Somebody has followed up a low score. */
   handled?: boolean;
+  /** Who's looking after it (customerInbox.ts). */
+  assignedTo?: string;
   updatedAt: string;
 }
 

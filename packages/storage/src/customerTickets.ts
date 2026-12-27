@@ -69,6 +69,10 @@ async function step(id: string, by: string, text: string, change: (t: CustomerTi
 export const recordReply = (id: string, by: string, note = '') =>
   step(id, by, `Replied to the customer${note.trim() ? `: ${note.trim()}` : ''}`, (t, now) => ({ repliedAt: t.repliedAt || now, ...(t.status === 'New' ? { status: 'Ongoing' as const } : {}) }));
 
+/** What the customer wrote back, added by whoever read it. The clock starts again. */
+export const recordTheirs = (id: string, by: string, text: string) =>
+  step(id, by, `The customer wrote: ${text}`, (t, now) => (isWaiting(t) ? { waits: endWait(t, now) } : {}));
+
 /** Stops or restarts the clock while it's the customer's turn. Only once they've been answered. */
 export const setWaiting = (id: string, waiting: boolean, by: string) =>
   step(id, by, waiting ? 'Waiting for the customer' : 'The customer got back to us', (t, now) => {
