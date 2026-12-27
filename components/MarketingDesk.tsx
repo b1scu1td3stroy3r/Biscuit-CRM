@@ -22,6 +22,8 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
 import Automations from './Automations';
+import CustomerGroups from './CustomerGroups';
+import { useGroups } from './useGroups';
 import Webhooks from './Webhooks';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
@@ -49,7 +51,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'forms' | 'surveys' | 'automations' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'forms' | 'surveys' | 'automations' | 'groups' | 'audience' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -73,7 +75,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', Globe], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['audience', 'Audience & consent', Users], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', Globe], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -98,6 +100,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} />}
+      {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
       {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
@@ -169,7 +172,9 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
 
   const stages = useMemo(() => [...new Set(contacts.map(x => x.stage).filter(Boolean))], [contacts]);
   const sources = useMemo(() => [...new Set(contacts.map(x => x.leadSource).filter(Boolean) as string[])], [contacts]);
-  const seg = useMemo(() => segmentContacts(contacts as any, c.segment, suppressions), [contacts, c.segment, suppressions]);
+  const groups = useGroups(contacts), group = groups?.groups.find(g => g.id === c.segment.groupId);
+  // Until the groups have been read, or if this one has gone, nobody: never everybody.
+  const seg = useMemo(() => segmentContacts((c.segment.groupId ? groups?.find(group) || [] : contacts) as any, c.segment, suppressions), [contacts, groups, group, c.segment, suppressions]);
   const reasons = useMemo(() => {
     const m = new Map<string, number>();
     seg.excluded.forEach(e => m.set(e.reason, (m.get(e.reason) || 0) + 1));
@@ -257,7 +262,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
           <div className="space-y-3">
             <div className="grid grid-cols-[1fr_140px] gap-2">
               <label className="space-y-1 text-[11px] text-slate-400">Name (for you)<input disabled={locked} className={input} value={c.name} onChange={e => set({ name: e.target.value })} /></label>
-              <label className="space-y-1 text-[11px] text-slate-400">Lead code<input disabled={locked} className={`${input} font-mono`} placeholder={campaignCode(c.name)} value={c.code} onChange={e => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) })} /></label>
+              <label className="space-y-1 text-[11px] text-slate-400">Lead code<input disabled={locked} className={`${input} font-mono`} placeholder={campaignCode(c.name)} value={c.code} onChange={e => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) })} /><span className="block text-[10px] text-slate-500">Customers can see this in links</span></label>
             </div>
             <label className="block space-y-1 text-[11px] text-slate-400">Subject<input disabled={locked} className={input} value={c.subject} onChange={e => set({ subject: e.target.value })} /></label>
             <label className="block space-y-1 text-[11px] text-slate-400">Message
@@ -267,6 +272,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
 
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
               <div className="text-xs font-bold text-white flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> Who gets it</div>
+              {(!!groups?.groups.length || c.segment.groupId) && <label className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">Group<select disabled={locked} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px]" value={c.segment.groupId || ''} onChange={e => setSeg({ groupId: e.target.value || undefined })}><option value="">Everyone</option>{groups?.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}{c.segment.groupId && !group && <option value={c.segment.groupId}>{groups ? 'A group that’s been deleted' : 'Loading…'}</option>}</select>{groups && c.segment.groupId && !group && <span className="text-amber-300">Nobody gets this until you choose again.</span>}</label>}
               <div className="flex flex-wrap gap-1.5">
                 {stages.map(s => (
                   <label key={s} className={`px-2 py-1 rounded-md border text-[10px] cursor-pointer ${c.segment.stages.includes(s!) ? 'bg-rose-500/20 border-rose-500/40 text-rose-100' : 'border-slate-700 text-slate-400'}`}>
