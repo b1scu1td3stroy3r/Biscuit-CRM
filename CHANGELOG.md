@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**The front page, guides and README brought up to date** (27 December 2026)
+- Two new guides people can find by searching: Making Tax Digital for Income Tax, and CIS deductions and statements. Both say what Biscuit can't send to HMRC.
+- The front page lists what's been added lately, and no longer says Biscuit does nothing for Income Tax. The VAT, invoicing and moving guides are corrected the same way.
+- The README sums up what was new on 27 December, and its notes on what's been proven match the day's tests.
+
 **Fixes from finishing the test list** (27 December 2026)
 - Calls: a competitor's name is spotted however it's written down. Speech recognition splits names, so "Fastprint" came out as "fast print" and was missed.
 - Forms: something that only needs one person to agree no longer says "step 1 of 2".

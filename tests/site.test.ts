@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
 import FrontPage from '../components/FrontPage';
-import { GUIDES } from '../lib/guides';
+import { guideData, GUIDES } from '../lib/guides';
 import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA, WEBSITE_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
@@ -62,8 +62,22 @@ describe('what search engines are told', () => {
       expect(existsSync(`app${g.path}/page.tsx`)).toBe(true);
     }
   });
+  it('every guide is linked from the front page, and dated', () => {
+    const front = renderToStaticMarkup(createElement(FrontPage));
+    for (const g of Object.values(GUIDES)) {
+      expect(front).toContain(`href="${g.path}"`);
+      expect(g.updated >= g.checked).toBe(true);
+      const [page, trail] = guideData(g, 'https://b.example') as any[];
+      expect([page.url, page.dateModified, trail.itemListElement[1].item]).toEqual([`https://b.example${g.path}`, g.updated, `https://b.example${g.path}`]);
+    }
+  });
+  it('says plainly, on the page and in the search result, what HMRC is never sent', () => {
+    expect(GUIDES.incomeTax.description).toMatch(/send it with other software/);
+    expect(readFileSync('app/making-tax-digital-income-tax/page.tsx', 'utf8')).toMatch(/can’t send that file to HMRC/);
+    expect(readFileSync('app/cis-deductions-statements/page.tsx', 'utf8')).toMatch(/Verify subcontractors or send your return/);
+  });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/moving-from-xero-or-quickbooks', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/privacy', '/terms']);
   });
 });

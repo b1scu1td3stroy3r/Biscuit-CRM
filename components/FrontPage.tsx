@@ -15,14 +15,18 @@ const SALE: [string, string][] = [
   ['See where you stand', 'What you’re owed, what came in and went out, and your profit since April.'],
 ];
 
-const DOES: [string, string][] = [
-  ['Accounts and VAT', 'Double-entry ledger, profit and loss, balance sheet, supplier bills, credit notes and VAT returns worked out on either basis.'],
+const DOES: [string, React.ReactNode][] = [
+  ['Accounts and VAT', <>Double-entry ledger, profit and loss, balance sheet, supplier bills, expenses and mileage, and VAT returns worked out on either basis. <a href={GUIDES.incomeTax.path}>Income Tax totals</a> for sole traders.</>],
   ['Customers', 'Everyone you deal with, what they’ve bought and what they owe, from first enquiry onwards.'],
-  ['Stock and buying', 'Purchase orders, goods in, picking and dispatch, with counts that update as you go.'],
-  ['Calls', 'Click a number to dial, note what was said and choose what happens next. Biscuit adds it to your tasks.'],
-  ['Marketing emails', 'Campaigns from your own mailbox, with consent and unsubscribes kept properly.'],
-  ['Your team', 'Leave requests, training, one-to-ones, goals and an org chart, when you take people on.'],
-  ['Customer problems', 'Tickets with a history of who did what.'],
+  ['Stock and buying', 'Purchase orders, goods in, picking and dispatch. Scan barcodes, follow batches and make things from recipes.'],
+  ['Jobs and hire', 'Book work at customers’ addresses with photos, hours and a signature, hire out equipment, and invoice when it’s done.'],
+  ['Builders and trades', <>Hold back the right amount from subcontractors, with <a href={GUIDES.cis.path}>CIS statements</a> and the figures for your monthly return.</>],
+  ['A till', 'Sell over the counter for cash or on your own card machine, give refunds, and count up at the end of the day.'],
+  ['Your website', 'Enquiry forms, live chat, meeting booking and surveys. They run on a free Cloudflare account of your own, which you set up.'],
+  ['Marketing', 'Emails from your own mailbox, follow-ups that run while Biscuit is open, and social posts to plan and check, with consent kept properly.'],
+  ['Customer problems', 'Tickets with a history of who did what, and targets for answering in time.'],
+  ['Your team', 'Rota, leave, training, hiring, messages and a handbook, when you take people on.'],
+  ['Projects', 'Boards with your own columns, forms to fill in on a phone, and dashboards.'],
   ['Moving in', 'Bring customers, invoices, products and opening balances from Xero, QuickBooks or a spreadsheet.'],
 ];
 
@@ -30,10 +34,10 @@ const QUESTIONS: [string, React.ReactNode][] = [
   ['Is it really free?', <>Yes. There’s no paid plan and no trial that runs out. The code is open source under the MIT licence. If Biscuit is useful to you, you can <a href={DONATE_URL} target="_blank" rel="noopener noreferrer">chip in towards running costs</a>, but it unlocks nothing.</>],
   ['Do I need a Google or Microsoft account?', 'No. With one, Biscuit can keep backups in your own Drive or OneDrive and send invoices from your mailbox. Without one, type your name, set a passcode and back up to a folder in Chrome or Edge.'],
   ['Can it send my VAT return to HMRC?', <>It’s built for Making Tax Digital, and HMRC’s test system has accepted its returns. To file real ones, your business <a href={`${REPO}/blob/main/docs/hmrc-own-credentials.md`} target="_blank" rel="noopener noreferrer">registers its own application with HMRC</a> and adds it to Biscuit. Nobody has filed a real return this way yet, so keep your current way of filing for now. <a href={GUIDES.vat.path}>More about VAT and Biscuit</a>.</>],
-  ['What about Making Tax Digital for Income Tax?', 'Biscuit doesn’t do it. Since April 2026, sole traders and landlords with more than £50,000 of income from self-employment and property have needed software HMRC recognises for it. The limit drops to £30,000 in April 2027 and £20,000 in April 2028.'],
+  ['What about Making Tax Digital for Income Tax?', <>Biscuit adds up your year so far under HMRC’s headings and makes a file, but it can’t send it. You bring the file into software from HMRC’s list. Since April 2026, sole traders and landlords with more than £50,000 of income from self-employment and property have had to do this. The limit drops to £30,000 in April 2027 and £20,000 in April 2028. <a href={GUIDES.incomeTax.path}>Who has to, and when</a>.</>],
   ['Can I move from Xero or QuickBooks?', <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={GUIDES.moving.path}>The guide</a> lists what to export and what doesn’t come across. Run both side by side until you’re happy the figures agree.</>],
   ['What happens if my computer breaks?', 'You restore your latest backup in a new browser. Records live in the browser you use, so anything that hasn’t been backed up or shared goes with it. Switch backups on in your first few minutes.'],
-  ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a Google Drive folder, a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same thing.'],
+  ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a Google Drive folder, a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same detail.'],
   ['Does it work on a phone?', 'It runs in your phone’s browser and the main screens are laid out for a small one. Your records don’t follow you between devices by themselves: use team sync for that.'],
 ];
 
@@ -83,7 +87,7 @@ export default function FrontPage() {
           {DOES.map(([title, text]) => (
             <div key={title} className="py-5 border-t border-slate-700">
               <dt className="text-lg font-semibold">{title}</dt>
-              <dd className="mt-1 text-slate-300 leading-relaxed">{text}</dd>
+              <dd className="mt-1 text-slate-300 leading-relaxed [&_a]:text-amber-400 [&_a]:underline">{text}</dd>
             </div>
           ))}
         </dl>
@@ -92,7 +96,7 @@ export default function FrontPage() {
       <section className={`${wide} pb-20 sm:pb-28 grid lg:grid-cols-[1fr_1.6fr] gap-6 lg:gap-16`}>
         <h2 className={heading}>Before you rely on it</h2>
         <div className="space-y-4 text-slate-300 leading-relaxed max-w-2xl">
-          <p>Biscuit is an early release. An accountant has checked its VAT rules and ledger, and whole sales have been run from first enquiry to money in the bank by two people on real accounts, using made-up data. No business has run on it for a full month yet.</p>
+          <p>Biscuit is an early release. An accountant has checked its VAT rules and ledger, and whole sales have been run from first enquiry to money in the bank by up to nine people on real accounts, using made-up data. A lot was added in December 2026 and is newer than that. No business has run on it for a full month yet.</p>
           <p>So use it alongside what you have now, keep your backups switched on, and move over when it has earned it. <a href={`${REPO}#capability-register`} target="_blank" rel="noopener noreferrer" className="text-amber-400 underline">See exactly what’s been tested and what hasn’t</a>.</p>
         </div>
       </section>
