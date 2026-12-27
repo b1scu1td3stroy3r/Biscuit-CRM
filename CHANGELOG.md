@@ -16,6 +16,12 @@
 - Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error. The same could list a member of staff or an IT ticket twice.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
 
+**Sharing out new leads** (27 December 2026)
+- Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
+- Share them by who has the fewest open leads, or strictly in turn.
+- Set how soon new leads should have a reply. Quotes shows who's still waiting, what's late, and how quickly each person replied over the last 30 days.
+- If whoever has a new lead is off, or hasn't replied in time, Biscuit can give it to somebody else. It never moves one that somebody has replied to, or that a person chose to give someone.
+
 **A faster first team sync, that carries on if it's interrupted** (27 December 2026)
 - Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
 - If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.

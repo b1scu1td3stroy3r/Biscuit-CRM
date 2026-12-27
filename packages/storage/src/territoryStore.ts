@@ -9,12 +9,13 @@ export type Picker = (c: Partial<Contact>) => Given | null;
 
 /** Null for a business with no territories, so nothing else has to be read. */
 export async function loadPicker(territories?: Territory[], contacts?: Contact[]): Promise<Picker | null> {
-  const list = territories ?? (await loadStructure()).territories ?? [];
+  const setup = await loadStructure(), list = territories ?? setup.territories ?? [];
   if (!list.length) return null;
   const [roster, leave, all] = await Promise.all([db.employees.toArray(), db.leaveRequests.toArray(), contacts ?? db.contacts.toArray()]);
-  return leadPicker({ territories: list, roster, leave, contacts: all, today: new Date().toISOString().slice(0, 10) });
+  return leadPicker({ territories: list, roster, leave, contacts: all, today: new Date().toISOString().slice(0, 10), turns: setup.leadSharing?.turns });
 }
 
+/** A person chose this, so Biscuit's own sharing out (leadSharing.ts) leaves it alone. */
 export const givenTo = (g: Given): Pick<Contact, 'accountManager' | 'ownerId'> => ({ accountManager: g.person.name, ownerId: g.person.id });
 
 /** 'unowned' has nobody, or somebody who isn't on the roster any more. */

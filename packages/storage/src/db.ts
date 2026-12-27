@@ -489,6 +489,8 @@ export interface Contact {
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
   referredById?: number;
   referredBy?: string;
+  /** Set when Biscuit gave them to someone by itself (leadSharing.ts): who, when, why, and who had them before. */
+  sharedOut?: { to: string; at: string; why: string; had?: string[] };
   /** What whoever sent them was given for it. */
   referralReward?: { amount: number; at: string; by: string; note?: string };
   [key: string]: any;

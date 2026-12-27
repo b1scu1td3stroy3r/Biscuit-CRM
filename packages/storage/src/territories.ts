@@ -117,27 +117,65 @@ const OPEN: Contact['stage'][] = ['Prospect', 'Lead', 'Callback', 'Procurement']
 const same = (a?: string, b?: string) => !!a?.trim() && a.trim().toLowerCase() === b?.trim().toLowerCase();
 
 export interface Given { territory: Territory; person: EmployeeProfile }
+type Away = Pick<LeaveRequest, 'employeeId' | 'status' | 'startDate' | 'endDate'>;
+export interface Team {
+  roster: EmployeeProfile[];
+  leave: Away[];
+  contacts: Pick<Contact, 'accountManager' | 'stage' | 'isDeleted' | 'sharedOut'>[];
+  today: string;
+  /** Strictly in turn, instead of whoever has the fewest open leads. */
+  turns?: boolean;
+}
+export const isOpenStage = (stage?: Contact['stage']) => !stage || OPEN.includes(stage);
+/** Whether someone's off today: on approved leave, marked as on leave, or left. */
+export function offToday(leave: Away[], today: string): (p: EmployeeProfile) => boolean {
+  const away = new Set(leave.filter((l) => l.status === 'Approved' && l.startDate <= today && l.endDate >= today).map((l) => l.employeeId));
+  return (p) => p.status === 'On Leave' || p.status === 'Dormant' || (p.id != null && away.has(p.id));
+}
+
 /**
- * Who a customer goes to. With several people on a territory, it's whoever has
- * the fewest open leads, counting the ones handed out as it goes. Someone on
- * leave today is passed over unless nobody else is there.
+ * Chooses between the people who could have a lead, counting the ones handed
+ * out as it goes. Whose turn it is comes from when each person was last given
+ * one, so every computer agrees without keeping a list. Someone off today is
+ * passed over; `hereOnly` says what happens if they all are.
  */
-export function leadPicker(o: { territories: Territory[]; roster: EmployeeProfile[]; leave: Pick<LeaveRequest, 'employeeId' | 'status' | 'startDate' | 'endDate'>[]; contacts: Pick<Contact, 'accountManager' | 'stage' | 'isDeleted'>[]; today: string }) {
-  const find = territoryFinder(o.territories);
-  const open = new Map<string, number>();
+export function chooser(o: Team) {
   const key = (n: string) => n.trim().toLowerCase();
-  for (const c of o.contacts) if (c.accountManager && !c.isDeleted && OPEN.includes(c.stage)) open.set(key(c.accountManager), (open.get(key(c.accountManager)) || 0) + 1);
-  const away = new Set(o.leave.filter((l) => l.status === 'Approved' && l.startDate <= o.today && l.endDate >= o.today).map((l) => l.employeeId));
-  const off = (p: EmployeeProfile) => p.status === 'On Leave' || (p.id != null && away.has(p.id));
+  const open = new Map<string, number>(), last = new Map<string, number>();
+  for (const c of o.contacts) {
+    if (c.accountManager && !c.isDeleted && OPEN.includes(c.stage)) open.set(key(c.accountManager), (open.get(key(c.accountManager)) || 0) + 1);
+    const at = Date.parse(c.sharedOut?.at ?? '');
+    if (typeof c.sharedOut?.to === 'string' && at > (last.get(key(c.sharedOut.to)) ?? 0)) last.set(key(c.sharedOut.to), at);
+  }
+  const off = offToday(o.leave, o.today);
+  const count = (p: EmployeeProfile) => open.get(key(p.name)) || 0, turn = (p: EmployeeProfile) => last.get(key(p.name)) ?? 0;
+  return {
+    choose(names: string[], hereOnly = false): EmployeeProfile | null {
+      const people = names.map((n) => o.roster.find((p) => same(p.name, n) && p.status !== 'Dormant')).filter((p): p is EmployeeProfile => !!p);
+      const here = people.filter((p) => !off(p));
+      const from = here.length || hereOnly ? here : people;
+      if (!from.length) return null;
+      return from.reduce((a, b) => ((o.turns ? turn(b) < turn(a) : count(b) < count(a)) ? b : a));
+    },
+    gave(p: EmployeeProfile, stage: Contact['stage'] | undefined, at: number) {
+      if (isOpenStage(stage)) open.set(key(p.name), count(p) + 1);
+      last.set(key(p.name), Math.max(at, turn(p)));
+    },
+  };
+}
+
+/**
+ * Who a customer goes to by area. With several people on a territory, it's
+ * whoever has the fewest open leads, or whose turn it is. Someone off today is
+ * passed over unless nobody else is there.
+ */
+export function leadPicker(o: Team & { territories: Territory[] }) {
+  const find = territoryFinder(o.territories), pick = chooser(o);
+  let at = Date.now();
   return (c: Partial<Contact>): Given | null => {
-    const territory = find(whereIs(c));
-    if (!territory) return null;
-    const people = territory.people.map((n) => o.roster.find((p) => same(p.name, n) && p.status !== 'Dormant')).filter((p): p is EmployeeProfile => !!p);
-    const here = people.filter((p) => !off(p));
-    const from = here.length ? here : people;
-    if (!from.length) return null;
-    const person = from.reduce((a, b) => ((open.get(key(b.name)) || 0) < (open.get(key(a.name)) || 0) ? b : a));
-    if (!c.stage || OPEN.includes(c.stage)) open.set(key(person.name), (open.get(key(person.name)) || 0) + 1);
+    const territory = find(whereIs(c)), person = territory && pick.choose(territory.people);
+    if (!territory || !person) return null;
+    pick.gave(person, c.stage, at++);
     return { territory, person };
   };
 }
