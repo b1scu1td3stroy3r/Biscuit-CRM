@@ -47,7 +47,10 @@ describe.skipIf(!sqlite)('ordering in the customer portal', () => {
     expect([check.status, await p.orders()]).toEqual([200, []]);
     expect((await p.press(check.html, '/order', { po: ' PO\u202e 7 ', note: 'Ring\r\nfirst' }))).toMatchObject({ status: 303, rang: null });
     const [o, ...rest] = await p.orders();
-    expect(rest).toEqual([]); expect(o.raw).not.toMatch(/shelf|PO|Ring/);
+    // Whole phrases with a space or a line break: locked text is only letters, digits, - and _, so "PO" alone turns up in it by chance.
+    const readable = /Oak shelf|PO 7|Ring\\nfirst/;
+    expect(JSON.stringify(o.body)).toMatch(readable);
+    expect(rest).toEqual([]); expect(o.raw).not.toMatch(readable);
     expect(o.body).toEqual({
       kind: 'order', at: NOW, po: 'PO 7', note: 'Ring\nfirst', shown: { net: 413, vat: 80, total: 493 },
       lines: [{ id: shelf.id, ref: await itemRef(p.customer, shelf), name: 'Oak shelf', qty: 10, each: 40, vat: 'standard' }, { id: book.id, ref: await itemRef(p.customer, book), name: 'Book', qty: 2, each: 6.5, vat: 'zero' }],
