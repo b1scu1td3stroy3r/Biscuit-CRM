@@ -19,45 +19,43 @@ export default function About() {
 
       <h2>Who I am</h2>
       <p>
-        I&apos;m {MAINTAINER}, a final-year Computing and IT student at The Open University, a member of the British Computer Society (MBCS) and an ethical hacker.
-        You can see my work <a href="https://github.com/b1scu1td3stroy3r">on GitHub</a>.
+        I&rsquo;m {MAINTAINER}, the developer behind Biscuit CRM. I&rsquo;m in the final year of a Computing and IT degree at The Open University, a member of the British
+        Computer Society (MBCS) and an ethical hacker specialising in penetration testing. You can see my work <a href="https://github.com/b1scu1td3stroy3r">on GitHub</a>.
       </p>
 
-      <h2>Why it&apos;s called Biscuit</h2>
+      <h2>Why I built Biscuit</h2>
+      <p>I had the idea in 2024 and began building it in the summer of 2026.</p>
       <p>
-        It&apos;s named for my son, who is a biscuit addict. When he was learning to walk, he&apos;d only do it if there was a bourbon waiting at the end of the waddle.
+        In different jobs I&rsquo;ve used SAP, Odoo, HubSpot, Dynamics, Salesforce and several in-house systems. Many are excellent, but moving between them was
+        exhausting. The same feature had a different name in each one, and the feature I needed was often in another system.
+      </p>
+      <p>
+        I also know many people starting a business. They pay for customer, accounting and project software on top of the cloud storage and work accounts they already have.
+        The cost of software shouldn&rsquo;t be a barrier to earning a living, and nobody should pay more than once to store their own data.
       </p>
 
-      <h2>Why I built it</h2>
-      <p>I had the idea in 2024 and started putting it together in the summer of 2026.</p>
+      <h2>Built with security in mind</h2>
       <p>
-        Over the years I&apos;ve used a lot of business software in different jobs: SAP, Odoo, HubSpot, Dynamics, Salesforce and systems companies had built for themselves. Many of them are
-        great. But it was exhausting hunting through each one for a feature that did the same thing under another name, or finding that the one I needed was in a different system.
+        My degree gave me the skills to build Biscuit, and penetration testing shapes how I protect it: I look for weaknesses the way an attacker would. Biscuit is also
+        private by design. I don&rsquo;t know who uses it unless they tell me.
       </p>
       <p>
-        I also know a lot of people trying to start a business. HubSpot, Xero, QuickBooks and monday.com all cost money, on top of the cloud storage and
-        work accounts they already pay for. It became ridiculous that the barrier to earning a living was spending money. And it&apos;s absurd that people pay more than once to store their own data.
-      </p>
-      <p>
-        My degree gave me the skills to build something better. It&apos;s also where I got hooked on penetration testing, which means breaking into systems, with permission, to find the
-        weak spots first. That became my speciality, and it&apos;s how I work on keeping Biscuit secure.
-      </p>
-      <p>
-        Then there were Microsoft&apos;s outages in 2026. I wanted a business to be able to keep going when a big provider goes down. Your records are on your own computer, so
-        if Biscuit is already open you can carry on working, and your changes are shared once the service is back.
-      </p>
-      <p>
-        Security and being easy to use are at the heart of Biscuit. It&apos;s private enough that I&apos;ll never know who uses it, unless they tell me. Your biscuits, your tin.
+        Microsoft&rsquo;s outages in 2026 showed how quickly work can stop when one provider does. Biscuit keeps your records on your own computer, so if it&rsquo;s already open
+        you can carry on working, and your changes are shared once the service is back.
       </p>
 
-      <h2>You can be part of it</h2>
+      <h2>Where the name comes from</h2>
       <p>
-        Biscuit draws on my own experience, and on what I&apos;ve heard from focus groups, company directors, cybersecurity researchers and people in all sorts of jobs and industries.
-        I&apos;ve worked tirelessly to make it as easy to use and as secure as I can, and I&apos;m extremely proud of it.
+        Biscuit is named for my son, a devoted biscuit fan. When he was learning to walk, he would only set off if there was a bourbon waiting at the other end.
+      </p>
+
+      <h2>Help shape it</h2>
+      <p>
+        Biscuit draws on my own experience and on feedback from focus groups, company directors, cybersecurity researchers and employees across different roles and industries.
+        I&rsquo;m extremely proud of it, and I want it to keep getting better.
       </p>
       <p>
-        It has a lot of potential, and you can help shape it. If there&apos;s anything you don&apos;t like, or anything that feels wrong, <a href={`mailto:${SUPPORT_EMAIL}`}>let me know</a>.
-        Your data and your success are what I care about. Think of Biscuit as a community of anonymous users.
+        If something doesn&rsquo;t work for you, or doesn&rsquo;t feel right, <a href={`mailto:${SUPPORT_EMAIL}`}>please tell me</a>. Your data and your success are what matter most to me.
       </p>
 
       <h2>What it stands by</h2>
@@ -66,16 +64,16 @@ export default function About() {
         <li><strong>Everything is free.</strong> No paid plan, no add-ons, and no features held back.</li>
         <li><strong>No trackers.</strong> No analytics, no adverts, and no list of who uses it.</li>
         <li><strong>Security you can check.</strong> The code is public, and so is the <a href={`${REPO}/blob/main/docs/threat-model.md`}>threat model</a>, including the gaps that are still open.</li>
-        <li><strong>Honest about what&apos;s proven.</strong> The <a href={`${REPO}#capability-register`}>capability register</a> lists what has been tested, how, and what hasn&apos;t.</li>
+        <li><strong>Honest about what&rsquo;s proven.</strong> The <a href={`${REPO}#capability-register`}>capability register</a> lists what has been tested, how, and what hasn&rsquo;t.</li>
       </ul>
 
       <h2>How it stays free</h2>
       <p>
-        Because your records sit in your own storage, Biscuit costs little to run: mostly hosting, the web address and general upkeep. There&apos;s no company or investors behind it, just me. If it&apos;s useful to you, you
-        can <a href={DONATE_URL}>chip in towards that</a>. It&apos;s optional and unlocks nothing.
+        Because your records sit in your own storage, Biscuit costs little to run: mostly hosting, the web address and general upkeep. There&rsquo;s no company or investors behind it, just me. If it&rsquo;s useful to you, you
+        can <a href={DONATE_URL}>chip in towards that</a>. It&rsquo;s optional and unlocks nothing.
       </p>
 
-      <h2>Where it&apos;s up to</h2>
+      <h2>Where it&rsquo;s up to</h2>
       <p>
         This is version {pkg.version}, an early release. A made-up business of nine people has taken a sale from first enquiry to money in the bank on real Microsoft 365 accounts. The first outside business started trying it on 26 December 2026.
       </p>
