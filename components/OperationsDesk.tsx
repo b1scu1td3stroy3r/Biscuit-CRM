@@ -8,12 +8,14 @@ import type { WorkSource } from '../packages/storage/src/progression';
 import { printHtml } from "../lib/printWindow";
 import React, { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
-import { Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircle2, X, Printer, PoundSterling, AlertTriangle, Ban } from "lucide-react";
+import { MessagesSquare, Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircle2, X, Printer, PoundSterling, AlertTriangle, Ban } from "lucide-react";
 import { db } from "../packages/storage/src/db";
 import { addRecord } from "../packages/storage/src/recordTables";
 import { OrderLine, packProblems } from "../packages/storage/src/stock";
 import { PickStock } from './WarehouseDesk';
 import { holdings, movesOf, placeName, StockPart, StockPlace } from '../packages/storage/src/warehouse';
+import { RecordTalkWindow } from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { cancelOrder, dispatchOrder, findItem } from "../packages/storage/src/stockStore";
 
 export type OrderItem = OrderLine;
@@ -52,6 +54,8 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
   const [orders, setOrders] = useState<DispatchOrder[] | null>(null);
   const [filter, setFilter] = useState<"open" | "dispatched" | "all">("open");
   const [active, setActive] = useState<DispatchOrder | null>(null);
+  const [talk, setTalk] = useState<{ id: string; name: string } | null>(null);
+  useOpenRecord('order', (id) => { setFilter('all'); void db.table('dispatchOrders').get(id).then((o: any) => o && setTalk({ id, name: o.orderNumber })); });
   const [address, setAddress] = useState("");
   const [carrier, setCarrier] = useState("Royal Mail");
   const [tracking, setTracking] = useState("");
@@ -165,6 +169,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
         ))}
       </div>
 
+      {talk && <RecordTalkWindow key={talk.id} kind="order" id={talk.id} name={talk.name} onClose={() => setTalk(null)} />}
       {shown.length === 0 ? (
         <div className="p-10 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-400">{filter === "open" ? "No orders to fulfil. Sales orders appear here when they're raised." : "Nothing here yet."}</div>
       ) : (
@@ -176,7 +181,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {shown.map(o => (
                 <tr key={o.id} className="hover:bg-slate-800/40 align-top">
-                  <td className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}{o.customerPo && <span className="block font-sans text-[11px] font-normal text-slate-400">Their number: {o.customerPo}</span>}</td>
+                  <td className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}<button onClick={() => setTalk({ id: o.id, name: o.orderNumber })} aria-label={`Messages about ${o.orderNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button>{o.customerPo && <span className="block font-sans text-[11px] font-normal text-slate-400">Their number: {o.customerPo}</span>}</td>
                   <td className="py-3 px-4"><div className="font-bold text-white">{o.customer}</div>{o.destination && <div className="text-[11px] text-slate-400 flex gap-1 mt-0.5"><MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />{o.destination}</div>}</td>
                   <td className="py-3 px-4">
                     <div className="space-y-1.5">

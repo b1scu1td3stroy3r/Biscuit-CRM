@@ -7,6 +7,7 @@
 // its backups. The figures themselves are never saved.
 
 import type { Doc } from './documents';
+import type { SocialPost } from './socialPosts';
 import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, LeaveRequest } from './db';
 import { bankBalance } from './cashFlow';
 import { agedDebtors, invoiceTotals, isOpen, daysOverdue } from './invoicing';
@@ -35,6 +36,8 @@ export interface Records extends ForecastRecords {
   pattern: Pattern;
   targets?: TicketTargets;
   documents?: Doc[];
+  /** Only for people who do the marketing. */
+  posts?: SocialPost[];
 }
 
 export interface Row { label: string; value: number; text: string }

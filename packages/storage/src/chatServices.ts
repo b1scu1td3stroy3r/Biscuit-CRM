@@ -6,6 +6,7 @@ import { cleanShared, collectBots, passCommands, startLink } from './chatBots';
 import { startCallHub } from './callHub';
 import { sendFiles } from './chatFiles';
 import { runChatRules } from './chatRules';
+import { clearOld } from './chatKeep';
 import { loadChat } from './messageStore';
 import { automationDevice } from './automationRunner';
 import { syncSoon } from './sync/teamSync';
@@ -21,6 +22,7 @@ export async function chatRound(): Promise<void> {
     const looksAfter = (await db.chatShared.toArray()).map(cleanShared).some((b) => b?.kind === 'bot' && b.command && !b.off && b.host === automationDevice());
     if (looksAfter) { const chat = await loadChat(); if (chat) await passCommands(chat.messages, (id) => chat.rooms.find((r) => r.id === id)?.name ?? '').catch(() => 0); }
     if (await runChatRules().catch(() => 0)) syncSoon(200);
+    if (await clearOld().catch(() => 0)) syncSoon();
   } finally { busy = false; }
 }
 export function startChatServices(everyMs = 20_000): () => void {

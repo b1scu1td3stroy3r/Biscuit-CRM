@@ -14,13 +14,15 @@ import type { Ref } from './workBoards';
 
 export const GENERAL = 'general';
 export const MAX_MESSAGE = 4000;
-export const LINK_KINDS = ['customer', 'invoice', 'quote', 'job', 'ticket', 'purchase'] as const;
+export const LINK_KINDS = ['customer', 'invoice', 'quote', 'job', 'ticket', 'purchase', 'order', 'approval'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
-export const LINK_NAME: Record<LinkKind, string> = { customer: 'Customer', invoice: 'Invoice', quote: 'Quote', job: 'Job', ticket: 'Ticket', purchase: 'Purchase order' };
+export const LINK_NAME: Record<LinkKind, string> = { customer: 'Customer', invoice: 'Invoice', quote: 'Quote', job: 'Job', ticket: 'Ticket', purchase: 'Purchase order', order: 'Sales order', approval: 'Approval' };
 /** A record a message is about. `id` is its sync ID, which is the same on every computer. */
 export interface RecordLink { kind: LinkKind; id: string; name: string }
 
-export interface ChatChannel { id: string; name: string; about?: string; createdBy: Ref; createdAt: string; closed?: boolean }
+export interface ChatChannel { id: string; name: string; about?: string; createdBy: Ref; createdAt: string; closed?: boolean;
+  /** Shared with one customer or supplier, who sees everything said in it (outsideChat.ts). */
+  outside?: { kind: 'customer' | 'supplier'; id: string; name: string } }
 
 /** Something sent with a message. The key opens the encrypted file in the shared space (chatFiles.ts). */
 export type FileKind = 'file' | 'voice' | 'video' | 'screen';
@@ -36,6 +38,9 @@ export interface Said {
 }
 /** Bots and automations write under an ID that starts like this, so nobody can mistake one for a person. */
 export const BOT = 'bot:';
+/** A customer or supplier writing from their page in the portal. */
+export const OUTSIDER = 'out:';
+export const isOutsider = (r: Ref) => r.id.startsWith(OUTSIDER);
 export const isBot = (r: Ref) => r.id.startsWith(BOT);
 /** A message as it's stored: readable in an open channel, sealed in a private one. */
 export interface StoredMessage extends Partial<Said> {
@@ -56,7 +61,7 @@ export interface Message extends Said { id: string; room: string; at: string; au
 export interface Reaction { id: string; room: string; messageId: string; by: Ref; kind: string }
 
 /** A channel as one person sees it. A private one has the people in it, and whose it is. */
-export interface Room { id: string; channelId: string; name: string; about?: string; kind: 'open' | 'private' | 'direct'; closed?: boolean; members?: Ref[]; mine?: boolean; removed?: boolean }
+export interface Room { id: string; channelId: string; name: string; about?: string; kind: 'open' | 'private' | 'direct'; closed?: boolean; members?: Ref[]; mine?: boolean; removed?: boolean; outside?: ChatChannel['outside'] }
 
 export const DECISION = 'decision';
 export const EMOJI = ['👍', '✅', '👀', '🎉', '❤️', '😂'];
@@ -91,7 +96,10 @@ export function cleanSaid(v: any): Said | null {
 export const cleanStored = (v: any): StoredMessage | null => (v && typeof v === 'object' && typeof v.id === 'string' && typeof v.channelId === 'string' && when(v.at) ? v : null);
 export function cleanChannel(v: any): ChatChannel | null {
   if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !text(v.name, 80).trim() || v.id === GENERAL) return null;
-  return { id: v.id, name: text(v.name, 80).trim(), about: text(v.about, 300) || undefined, createdBy: cleanRef(v.createdBy) ?? { id: '', name: 'Someone' }, createdAt: when(v.createdAt) ? v.createdAt : '', closed: v.closed === true || undefined };
+  const o = cleanRef(v.outside), outside = o && o.id && (v.outside.kind === 'customer' || v.outside.kind === 'supplier') ? { kind: v.outside.kind, id: o.id, name: o.name } : undefined;
+  // One that says it's shared but not properly who with is dropped, not shown as an ordinary channel.
+  if (v.outside && !outside) return null;
+  return { ...(outside ? { outside } : {}), id: v.id, name: text(v.name, 80).trim(), about: text(v.about, 300) || undefined, createdBy: cleanRef(v.createdBy) ?? { id: '', name: 'Someone' }, createdAt: when(v.createdAt) ? v.createdAt : '', closed: v.closed === true || undefined };
 }
 export function cleanReaction(v: any): { by: Ref; kind: string } | null {
   const by = cleanRef(v?.by);
@@ -130,25 +138,27 @@ export function unreadIn(messages: Message[], room: string, seen: Seen, mine: (r
   return messages.reduce((n, m) => n + (m.room === room && isUnread(m, seen, mine) ? 1 : 0), 0);
 }
 
-export type ForMe = { message: Message; why: 'mention' | 'direct' | 'reply' };
+export type ForMe = { message: Message; why: 'mention' | 'direct' | 'reply' | 'outside' };
 /** What's waiting for this person: mentions, direct messages, and replies in threads they're part of. Newest first. */
 export function forMe(messages: Message[], rooms: Room[], seen: Seen, mine: (r: Ref) => boolean): ForMe[] {
   const kind = new Map(rooms.map((r) => [r.id, r]));
   const done = new Set(seen.ids);
   const partOf = new Set<string>();
   for (const m of messages) if (mine(m.by) || m.to?.some(mine)) partOf.add(`${m.room} ${m.replyTo ?? m.id}`);
+  // What a customer writes is for whoever made the channel, and whoever's written in it.
+  const talkingTo = new Set(rooms.filter((r) => r.outside && (r.mine || messages.some((m) => m.room === r.id && mine(m.by)))).map((r) => r.id));
   const out: ForMe[] = [];
   for (const m of messages) {
     if (mine(m.by) || m.at < seen.since || done.has(m.id) || !kind.has(m.room)) continue;
-    const reason = m.to?.some(mine) ? 'mention' : kind.get(m.room)!.kind === 'direct' ? 'direct' : m.replyTo && partOf.has(`${m.room} ${m.replyTo}`) ? 'reply' : null;
+    const reason = isOutsider(m.by) ? (talkingTo.has(m.room) ? 'outside' : null) : m.to?.some(mine) ? 'mention' : kind.get(m.room)!.kind === 'direct' ? 'direct' : m.replyTo && partOf.has(`${m.room} ${m.replyTo}`) ? 'reply' : null;
     // A direct message has been dealt with once the conversation has been opened.
-    if (reason && (reason !== 'direct' || isUnread(m, seen, mine))) out.push({ message: m, why: reason });
+    if (reason && ((reason !== 'direct' && reason !== 'outside') || isUnread(m, seen, mine))) out.push({ message: m, why: reason });
   }
   return out.sort((a, b) => inOrder(b.message, a.message));
 }
 
 export interface Search { words: string; room?: string; by?: string; kind?: LinkKind; from?: string; to?: string }
-const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+export const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 /** Messages with every word in them: what was said, who said it, or the record, file or document it's about. Newest first. */
 export function search(messages: Message[], q: Search, docs: Map<string, string> = new Map()): Message[] {
   const words = fold(q.words).split(/\s+/).filter(Boolean);

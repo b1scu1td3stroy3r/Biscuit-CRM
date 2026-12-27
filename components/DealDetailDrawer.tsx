@@ -5,7 +5,7 @@ import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
+  Handshake, X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
@@ -29,6 +29,8 @@ import RecordTalk from './RecordTalk';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
+  /** Opens the channel shared with them, making it the first time. */
+  onTalk?: (contact: Contact) => void;
   contact: Contact | null;
   isOpen: boolean;
   onClose: () => void;
@@ -59,6 +61,7 @@ export default function DealDetailDrawer({
   onClose,
   onAdvanceStage,
   onMoveTo,
+  onTalk,
   onContactUpdated,
   onOrder,
   currentUser = '',
@@ -290,6 +293,7 @@ export default function DealDetailDrawer({
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
+                      {onTalk && contact.id != null && <button type="button" onClick={() => onTalk(contact)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"><Handshake className="h-3.5 w-3.5" /> Message them on their page</button>}
                       {contact.id != null && <RecordTalk key={contact.id} kind="customer" id={contact.id} />}
 
                       <div>

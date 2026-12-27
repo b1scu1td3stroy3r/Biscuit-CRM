@@ -15,6 +15,8 @@ import { newRecordId } from './contract/ids';
 import type { Job } from './jobs';
 import { DECISION, isBot, LinkKind, Message, Reaction, RecordLink } from './messages';
 import { Chat, linkTo, loadChat, sayAs } from './messageStore';
+import { cleanShared, SharedRule } from './chatBots';
+import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { needsReorder } from './stock';
 import { happened, Happenings } from './webhooks';
 import { findRef } from './workBoardStore';
@@ -50,7 +52,12 @@ export type RuleWhen =
   /** `on` is the weekday, Sunday 0, or the day of the month. */
   | { kind: 'time'; unit: 'day' | 'weekday' | 'week' | 'month'; on: number; at: string };
 export type RuleThen = { kind: 'post'; room: string; text: string } | { kind: 'task'; title: string; who: Ref | null; dueIn: number };
-export interface ChatRule { id: string; when: RuleWhen; then: RuleThen; enabled: boolean; deviceId?: string; since?: string; seen: string[]; log: { at: string; text: string; bad?: boolean }[]; createdAt: string }
+export interface ChatRule {
+  /** Shared, so whichever of the team's computers is open runs it. One that uses a private channel stays on one computer. */
+  team?: boolean; by?: Ref;
+  /** When a stand-in first noticed something the first computer hasn't done yet. */
+  noticed?: Record<string, number>;
+  id: string; when: RuleWhen; then: RuleThen; enabled: boolean; deviceId?: string; since?: string; seen: string[]; log: { at: string; text: string; bad?: boolean }[]; createdAt: string }
 
 const text = (v: unknown, n: number) => typeof v === 'string' && v.length <= n;
 export function cleanRule(v: any): ChatRule | null {
@@ -60,12 +67,12 @@ export function cleanRule(v: any): ChatRule | null {
   const then = t.kind === 'post' ? text(t.room, 300) && text(t.text, 2000) : t.kind === 'task' ? text(t.title, 200) && Number.isInteger(t.dueIn) : false;
   return when && then ? { ...v, enabled: v.enabled === true, seen: Array.isArray(v.seen) ? v.seen : [], log: Array.isArray(v.log) ? v.log : [] } : null;
 }
-export function ruleProblem(r: Pick<ChatRule, 'when' | 'then'>, rooms: { id: string; closed?: boolean; removed?: boolean }[]): string | null {
+export function ruleProblem(r: Pick<ChatRule, 'when' | 'then'>, rooms: { id: string; closed?: boolean; removed?: boolean; outside?: unknown }[]): string | null {
   const gone = (id: string) => !rooms.some((x) => x.id === id && !x.closed && !x.removed);
   if (r.when.kind === 'says' && !r.when.words.trim()) return 'Say which word or words to look for.';
   if ((r.when.kind === 'says' || r.when.kind === 'decided') && gone(r.when.room)) return 'Choose a channel to watch.';
   if (r.when.kind === 'time' && r.when.unit === 'month' && (r.when.on < 1 || r.when.on > 31)) return 'Choose a day of the month.';
-  if (r.then.kind === 'post') { if (!r.then.text.trim()) return 'Say what to post.'; if (gone(r.then.room)) return 'Choose a channel to post in.'; }
+  if (r.then.kind === 'post') { if (!r.then.text.trim()) return 'Say what to post.'; if (gone(r.then.room)) return 'Choose a channel to post in.'; if (rooms.some((x) => x.id === (r.then as any).room && x.outside)) return 'Automations can’t write to customers or suppliers. Choose one of your team’s channels.'; }
   if (r.then.kind === 'task') { if (!r.then.title.trim()) return 'Say what the task is.'; if (r.then.dueIn < 0 || r.then.dueIn > 365) return 'Tasks can be due in up to a year.'; }
   return null;
 }
@@ -119,19 +126,43 @@ export const sayThen = (t: RuleThen, room: (id: string) => string) => (t.kind ==
 
 // ---------------------------------------------------------------- running
 
-const read = async () => { const v = (await db.settings.get(CHAT_RULES))?.value; return (Array.isArray(v) ? v : []).map(cleanRule).filter((r): r is ChatRule => !!r); };
-const change = (f: (all: ChatRule[]) => ChatRule[]) => db.transaction('rw', db.settings, async () => { await db.settings.put({ key: CHAT_RULES, value: f(await read()), updatedAt: new Date().toISOString() } as any); });
-const patch = (id: string, p: (r: ChatRule) => ChatRule) => change((all) => all.map((r) => (r.id === id ? p(r) : r)));
+const own = async () => { const v = (await db.settings.get(CHAT_RULES))?.value; return (Array.isArray(v) ? v : []).map(cleanRule).filter((r): r is ChatRule => !!r); };
+const shared = async () => (await db.chatShared.toArray()).map(cleanShared).filter((x): x is SharedRule => x?.kind === 'rule');
+/** Shared ones come from the team, with what this computer remembers about each. */
+async function read(): Promise<ChatRule[]> {
+  const [mine, all] = await Promise.all([own(), shared()]);
+  const team = all.flatMap((s) => {
+    const was = mine.find((r) => r.id === s.id), same = !!was && was.since === s.since;
+    return cleanRule({ id: s.id, when: s.when, then: s.then, enabled: s.enabled, since: s.since, deviceId: s.host, by: s.by, createdAt: s.at, team: true, seen: same ? was!.seen : undefined, noticed: same ? was!.noticed : undefined, log: was?.log }) ?? [];
+  });
+  return [...mine.filter((r) => !r.team), ...team].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+/** Changes what this computer remembers. */
+const patch = (id: string, p: (r: ChatRule) => ChatRule) => db.transaction('rw', db.settings, db.chatShared, async () => {
+  const r = (await read()).find((x) => x.id === id);
+  if (!r) return;
+  const next = p(r), mine = await own();
+  if (r.team && next.enabled !== r.enabled) await db.chatShared.update(id, { enabled: next.enabled } as any);
+  await db.settings.put({ key: CHAT_RULES, value: [...mine.filter((x) => x.id !== id), next], updatedAt: new Date().toISOString() } as any);
+});
+/** Whether this computer is the one that switched it on. */
 export const rulesHere = (r: ChatRule) => r.enabled && r.deviceId === automationDevice();
 export const loadRules = read;
+const roomsOf = (r: Pick<ChatRule, 'when' | 'then'>) => [r.when.kind === 'says' || r.when.kind === 'decided' ? r.when.room : '', r.then.kind === 'post' ? r.then.room : ''].filter(Boolean);
+/** A private channel's name and words mustn't be put where the whole team could read them. */
+export const isPrivateRule = async (r: Pick<ChatRule, 'when' | 'then'>) => (await db.chatRooms.bulkGet(roomsOf(r))).some(Boolean);
 
 /** Saved switched off, so it's looked at before it does anything. */
-export async function saveChatRule(r: Pick<ChatRule, 'when' | 'then'> & { id?: string }): Promise<string> {
-  const id = r.id ?? newRecordId();
-  await change((all) => { const was = all.find((x) => x.id === id), next: ChatRule = { log: [], createdAt: new Date().toISOString(), ...was, id, when: r.when, then: r.then, enabled: false, seen: [] }; return was ? all.map((x) => (x.id === id ? next : x)) : [...all, next]; });
+export async function saveChatRule(r: Pick<ChatRule, 'when' | 'then'> & { id?: string }, by: Ref = { id: '', name: 'Someone' }): Promise<string> {
+  const id = r.id ?? newRecordId(), at = new Date().toISOString(), secret = await isPrivateRule(r);
+  await db.transaction('rw', db.settings, db.chatShared, async () => {
+    const was = (await read()).find((x) => x.id === id), next: ChatRule = { id, when: r.when, then: r.then, enabled: false, seen: [], log: was?.log ?? [], createdAt: was?.createdAt ?? at, by, ...(secret ? {} : { team: true }) };
+    if (secret) await db.chatShared.delete(id); else await db.chatShared.put({ ...(await db.chatShared.get(id)), id, kind: 'rule', when: r.when, then: r.then, enabled: false, since: undefined, host: undefined, by, at: next.createdAt } as any);
+    await db.settings.put({ key: CHAT_RULES, value: [...(await own()).filter((x) => x.id !== id), next], updatedAt: at } as any);
+  });
   return id;
 }
-export const removeChatRule = (id: string) => change((all) => all.filter((r) => r.id !== id));
+export const removeChatRule = (id: string) => db.transaction('rw', db.settings, db.chatShared, async () => { await db.chatShared.delete(id); await db.settings.put({ key: CHAT_RULES, value: (await own()).filter((r) => r.id !== id), updatedAt: new Date().toISOString() } as any); });
 
 async function world(): Promise<World> {
   const [contacts, quotes, invoices, tickets, jobs, stock] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.jobs.toArray(), db.inventory.toArray()]);
@@ -147,7 +178,9 @@ export async function switchChatRule(id: string, on: boolean, rooms: Chat['rooms
   const wrong = ruleProblem(r, rooms);
   if (wrong) throw new Error(wrong);
   const seen = r.when.kind === 'happens' ? hits(r.when.event, await world(), today(now)).map((h) => h.key) : [];
-  await patch(id, (x) => ({ ...x, enabled: true, deviceId: automationDevice(), since: now.toISOString(), seen }));
+  const since = now.toISOString(), host = automationDevice();
+  if (r.team) await db.chatShared.update(id, { enabled: true, since, host } as any);
+  await patch(id, (x) => ({ ...x, enabled: true, deviceId: host, since, seen, noticed: undefined }));
 }
 
 function found(r: ChatRule, chat: Pick<Chat, 'messages' | 'reactions'>, w: World, now: Date): { fresh: Hit[]; seen: string[] } {
@@ -174,7 +207,8 @@ async function idFor(r: ChatRule, key: string): Promise<string> {
 }
 const TEAMS = ['sales', 'operations', 'procurement', 'customer services', 'finance', 'hr', 'marketing', 'it'];
 
-async function act(r: ChatRule, h: Hit, chat: Chat, now: Date): Promise<string> {
+/** What it did, or null if another computer had already done it. */
+async function act(r: ChatRule, h: Hit, chat: Chat, now: Date): Promise<string | null> {
   // Stock can run low again after being topped up, so the day counts too.
   const id = await idFor(r, r.when.kind === 'happens' && r.when.event === 'stock.low' ? `${h.key}|${today(now)}` : h.key), fill = h.fill;
   if (r.then.kind === 'post') {
@@ -182,48 +216,71 @@ async function act(r: ChatRule, h: Hit, chat: Chat, now: Date): Promise<string> 
     // An answer to something said there goes underneath it.
     const under = r.when.kind !== 'happens' && r.when.kind !== 'time' && r.when.room === r.then.room ? h.replyTo : undefined;
     const said = fillIn(r.then.text, fill);
-    await sayAs({ id: 'biscuit', name: 'Biscuit' }, r.then.room, said, id, { links, replyTo: under });
+    if (!(await sayAs({ id: 'biscuit', name: 'Biscuit' }, r.then.room, said, id, { links, replyTo: under }))) return null;
     return `Posted “${said.slice(0, 80)}”`;
   }
-  const who: EmployeeProfile = (r.then.who && findRef(chat.people.filter((p) => p.status !== 'Dormant'), r.then.who)) || chat.me, team = who.department?.toLowerCase();
+  const who: EmployeeProfile = [r.then.who, r.by].map((x) => x && findRef(chat.people.filter((p) => p.status !== 'Dormant'), x)).find(Boolean) || chat.me, team = who.department?.toLowerCase();
   const title = fillIn(r.then.title, fill).trim().slice(0, 200) || 'From an automation', due = new Date(Date.parse(today(now)) + r.then.dueIn * 86_400_000).toISOString().slice(0, 10);
   const task: BoardTask = { id, projectId: TEAMS.includes(team) ? team : 'operations', title, assignee: who.name, status: 'Backlog', startDate: today(now), dueDate: due, priority: 'Medium', progress: 0, dependencies: [], durationDays: 1 };
-  if (!(await db.tasks.get(id))) await db.tasks.add(task).catch((e) => { if (e?.name !== 'ConstraintError') throw e; });
+  if (await db.tasks.get(id)) return null;
+  await db.tasks.add({ ...task, syncId: id } as BoardTask).catch((e) => { if (e?.name !== 'ConstraintError') throw e; });
   return `Added a task for ${who.name}: “${title.slice(0, 80)}”`;
 }
 
-let busy = false;
+/** Another computer gives the first one this long, and a little more so that two of them don't go at once. */
+const STAND_IN_MS = 180_000;
+const spread = (device: string) => [...device].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 300, 0) * 1000;
+const caughtUp = () => { const s = loadTeamSyncSettings(), t = teamSyncStatus(); return !s?.enabled || (!!t.lastRunAt && !t.error); };
+
+let busy = false, stoodIn = 0;
 /** One pass over every automation. Returns how many things were done. */
-export async function runChatRules(now = new Date()): Promise<number> {
+export async function runChatRules(now = new Date(), ready: () => boolean = caughtUp): Promise<number> {
   if (busy || !workspaceIsCurrent()) return 0;
   busy = true;
   let done = 0;
   try {
-    const rules = (await read()).filter(rulesHere);
+    // Once a minute is plenty for ones another computer looks after.
+    const others = Math.abs(now.getTime() - stoodIn) >= 60_000 && ready();
+    if (others) stoodIn = now.getTime();
+    const rules = (await read()).filter((r) => r.enabled && (rulesHere(r) || (others && r.team)));
     if (!rules.length) return 0;
     const chat = await loadChat();
     if (!chat) return 0;
     const w = await world();
     for (const r of rules) {
-      const log = (text: string, bad = false) => (x: ChatRule): ChatRule => ({ ...x, log: [{ at: now.toISOString(), text, ...(bad ? { bad } : {}) }, ...x.log].slice(0, 30) });
+      const first = rulesHere(r), log = (text: string, bad = false) => (x: ChatRule): ChatRule => ({ ...x, log: [{ at: now.toISOString(), text, ...(bad ? { bad } : {}) }, ...x.log].slice(0, 30) });
       const wrong = ruleProblem(r, chat.rooms);
-      if (wrong) { await patch(r.id, (x) => ({ ...log(`Switched off: ${wrong}`, true)(x), enabled: false })); continue; }
-      const { fresh, seen } = found(r, chat, w, now);
-      if (!fresh.length) { if (seen.length !== r.seen.length || r.when.kind === 'time') await patch(r.id, (x) => (x.since === r.since ? { ...x, seen } : x)); continue; }
+      if (wrong) { if (first) await patch(r.id, (x) => ({ ...log(`Switched off: ${wrong}`, true)(x), enabled: false })); continue; }
+      const keep = (f: (x: ChatRule) => ChatRule) => patch(r.id, (x) => (x.since === r.since ? f(x) : x));
+      let { fresh, seen } = found(r, chat, w, now);
+      if (!first) {
+        // The first time here, what's already happened is the first computer's to do.
+        if (!r.noticed) { await keep((x) => ({ ...x, seen, noticed: {} })); continue; }
+        // An import could be counted differently on each computer, so that's left to the first one too.
+        if (fresh.length > FLOOD) { await keep((x) => ({ ...x, seen, noticed: {} })); continue; }
+        const at = now.getTime(), noticed = Object.fromEntries(fresh.map((h) => [h.key, r.noticed![h.key] ?? at])), wait = STAND_IN_MS + spread(automationDevice());
+        const due = fresh.filter((h) => at - noticed[h.key] >= wait), later = new Set(fresh.filter((h) => !due.includes(h)).map((h) => h.key));
+        fresh = due; seen = seen.filter((k) => !later.has(k));
+        const left = Object.fromEntries(Object.entries(noticed).filter(([k]) => later.has(k)));
+        if (JSON.stringify(left) !== JSON.stringify(r.noticed)) await keep((x) => ({ ...x, noticed: left, ...(fresh.length ? {} : { seen }) }));
+        // A set time has one key, so it can't be ticked off until it's done.
+        if (r.when.kind === 'time' && later.size) continue;
+      }
+      if (!fresh.length) { if (first && (seen.length !== r.seen.length || r.when.kind === 'time')) await keep((x) => ({ ...x, seen })); continue; }
       try {
-        let said: string;
+        let said = '';
         if (fresh.length > FLOOD) {
           said = `${fresh.length} at once, so it only said so`;
           if (r.then.kind === 'post') await sayAs({ id: 'biscuit', name: 'Biscuit' }, r.then.room, `${sayWhen(r.when, () => 'here')}: ${fresh.length} at once, so they’re not listed one by one.`, await idFor(r, fresh.map((f) => f.key).sort().join()));
           done++;
         } else {
           const all: string[] = [];
-          for (const h of fresh) { all.push(await act(r, h, chat, now)); done++; }
+          for (const h of fresh) { const did = await act(r, h, chat, now); if (did) { all.push(did); done++; } }
           said = all.join('. ');
         }
         // Only once it's done: a crash before this does it again, to no effect.
-        await patch(r.id, (x) => (x.since === r.since ? log(said.slice(0, 400))({ ...x, seen }) : x));
-      } catch (e: any) { await patch(r.id, (x) => ({ ...log(`Switched off: ${String(e?.message || e).slice(0, 200)}`, true)(x), enabled: false })); }
+        await keep((x) => (said ? log(`${said.slice(0, 400)}${first ? '' : ', as the first computer was closed'}`)({ ...x, seen }) : { ...x, seen }));
+      } catch (e: any) { if (first) await patch(r.id, (x) => ({ ...log(`Switched off: ${String(e?.message || e).slice(0, 200)}`, true)(x), enabled: false })); }
     }
   } finally { busy = false; }
   return done;

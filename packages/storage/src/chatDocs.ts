@@ -64,7 +64,8 @@ export const DOC_TEMPLATES: { id: string; name: string; parts: [PartKind, string
 const now = () => new Date().toISOString();
 const pack = async (secret: PrivateRoom | undefined, what: 'doc' | 'part', base: { id: string; channelId: string }, plain: Record<string, unknown>): Promise<Record<string, unknown>> => (secret ? sealFor(secret, what, base, plain) : plain);
 
-export async function makeDoc(by: Ref, room: { channelId: string; secret?: PrivateRoom }, title: string, template = 'blank'): Promise<string> {
+export async function makeDoc(by: Ref, room: { channelId: string; secret?: PrivateRoom; outside?: boolean }, title: string, template = 'blank'): Promise<string> {
+  if (room.outside) throw new Error('Documents stay inside the team. Send a file instead.');
   const t = title.trim().slice(0, 200);
   if (!t) throw new Error('Give the document a name.');
   const doc = { id: newRecordId(), channelId: room.channelId, at: now() };
@@ -129,6 +130,13 @@ export const asText = (title: string, parts: Part[]) => [title, '', ...parts.map
 export async function keepBoth(engine: SyncEngine, spaceId: string, rooms: PrivateRoom[]): Promise<boolean> {
   let changed = false;
   for (const r of engine.conflicts()) {
+    // Two computers did the same automatic thing before hearing from each other. Either will do.
+    if (r.spaceId === spaceId && !r.deleted && ((r.entityType === 'task' && r.id.startsWith('auto-')) || (r.entityType === 'chatMessage' && /^(auto|bot|portal)-/.test(r.id)))) {
+      if (!r.conflicts.some((c) => c.version.endsWith(`-${engine.deviceId}`))) continue;
+      engine.put(spaceId, r.entityType, r.id, r.data, { resolves: [r.version, ...r.conflicts.map((c) => c.version)] });
+      changed = true;
+      continue;
+    }
     if (r.spaceId !== spaceId || r.entityType !== 'chatPart') continue;
     const mine = r.conflicts.filter((c) => !c.deleted && c.version.endsWith(`-${engine.deviceId}`)).at(-1);
     if (!mine) continue;

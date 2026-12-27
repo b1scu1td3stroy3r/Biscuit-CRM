@@ -6,11 +6,24 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { MessagesSquare } from 'lucide-react';
+import { MessagesSquare, X } from 'lucide-react';
 import { about, GENERAL, LinkKind } from '../packages/storage/src/messages';
 import { idsOf, linkTo } from '../packages/storage/src/messageStore';
 import { Composer, input, MessageRow, useAct } from './MessageParts';
 import { useChat } from './useChat';
+
+/** The same, in a window, for screens that are one long table. */
+export function RecordTalkWindow({ kind, id, name, onClose }: { kind: LinkKind; id: number | string; name: string; onClose: () => void }) {
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Messages about ${name}`} className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4">
+      <div className="mt-10 w-full max-w-xl space-y-2 rounded-2xl border border-slate-700 bg-slate-950 p-3 shadow-2xl">
+        <div className="flex items-center justify-between px-1"><h2 className="text-sm font-bold text-white">{name}</h2><button aria-label="Close" onClick={onClose} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800"><X className="h-4 w-4" /></button></div>
+        <RecordTalk kind={kind} id={id} />
+      </div>
+    </div>
+  );
+}
 
 export default function RecordTalk({ kind, id }: { kind: LinkKind; id: number | string }) {
   const chat = useChat();
@@ -20,7 +33,7 @@ export default function RecordTalk({ kind, id }: { kind: LinkKind; id: number | 
   useEffect(() => { const s = liveQuery(() => idsOf(kind, id)).subscribe({ next: setIds, error: () => {} }); return () => s.unsubscribe(); }, [kind, id]);
   if (!chat) return null;
   const said = [...new Set(ids.flatMap((x) => about(chat.messages, kind, x)))];
-  const rooms = chat.rooms.filter((r) => !r.closed && !r.removed), to = rooms.find((r) => r.id === room) ?? rooms[0];
+  const rooms = chat.rooms.filter((r) => !r.closed && !r.removed && !r.outside), to = rooms.find((r) => r.id === room) ?? rooms[0];
   const none = { rows: {}, kinds: [], money: false };
   const name = (id: string) => { const r = chat.rooms.find((x) => x.id === id); return r ? (r.kind === 'direct' ? `your conversation with ${r.name}` : r.name) : 'another channel'; };
   return (
