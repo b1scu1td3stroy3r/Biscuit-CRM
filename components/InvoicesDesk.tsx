@@ -6,7 +6,7 @@
 // and the business's own cloud.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bell, Check, Download, FileText, Mail, Plus, Settings, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, Plus, Settings, Trash2, X } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInvoice, OrderToInvoice } from '../packages/storage/src/quoteStore';
@@ -22,6 +22,9 @@ import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storag
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { VAT_CODES } from '../packages/storage/src/vat';
+import { useStripeAccount } from './StripeConnection';
+import { canHaveLink, checkPayLinks, withPayLink } from '../packages/storage/src/payLinks';
+import { draftFromTime, showTime, TimeEntry, toBill } from '../packages/storage/src/timeTracking';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -59,6 +62,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const sub = liveQuery(() => db.table('dispatchOrders').toArray()).subscribe({ next: setOrders, error: () => setOrders([]) });
     return () => sub.unsubscribe();
   }, []);
+  const [time, setTime] = useState<TimeEntry[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: setTime, error: () => setTime([]) });
+    return () => sub.unsubscribe();
+  }, []);
+  const [stripe] = useStripeAccount();
+  const [cardProblems, setCardProblems] = useState<string[]>([]);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -112,6 +122,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const contactFor = useCallback((inv: Invoice) => contacts.find(c => belongsTo(inv, c as any)), [contacts]);
   const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all));
   const unbilled = invoices ? ordersToInvoice(orders, all) : [];
+  const unbilledTime = useMemo(() => toBill(time, all), [time, all]);
   const duplicates = useMemo(() => duplicateNumbers(all), [all]);
 
   const say = (kind: 'ok' | 'error', text: string) => {
@@ -159,6 +170,33 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const handlePdf = async (inv: Invoice) => {
     if (!settings) return;
     downloadPdf(await invoicePdf(inv, settings.company), invoiceFileName(inv, settings.company));
+  };
+
+  /** Records anything customers have paid by card link. Asked for whenever Invoices opens with Stripe connected. */
+  const checkCards = async (quiet: boolean) => {
+    try {
+      const r = await checkPayLinks();
+      for (const i of r.changed) await mirror(i);
+      setCardProblems(r.look);
+      if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, 'GBP')}`).join('; ')}.`);
+      else if (!quiet && !r.look.length) say('ok', 'No new card payments.');
+    } catch (e: any) { if (!quiet) say('error', e.message); }
+  };
+  const linked = stripe?.connected && canEdit && !!invoices?.some((i) => i.payLink && !i.payLink.closed);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => { if (linked && !asked) { setAsked(true); checkCards(true); } }, [linked, asked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const makeLink = async (inv: Invoice) => {
+    setBusy(inv.id);
+    try {
+      const ready = await withPayLink(inv);
+      await navigator.clipboard.writeText(ready.payLink!.url).then(() => say('ok', `The card link for ${inv.number} is copied. It also goes in the invoice email and reminders from now on.`), () => say('ok', `Card link for ${inv.number}: ${ready.payLink!.url}`));
+    } catch (e: any) { say('error', e.message); } finally { setBusy(null); }
+  };
+  const billTime = async (contactId: number) => {
+    const c = contacts.find((x) => x.id === contactId);
+    if (!c || !settings) return;
+    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
   };
 
   const handleSend = async (inv: Invoice) => {
@@ -268,6 +306,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         </div>
       )}
 
+      {cardProblems.length > 0 && <div role="alert" className="space-y-1 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{cardProblems.map((p) => <p key={p}>{p}</p>)}</div>}
+
       {duplicates.length > 0 && (
         <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -337,6 +377,13 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
               >
                 <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
                 {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), 'GBP')} + VAT</option>)}
+              </select>
+            )}
+            {stripe?.connected && all.some((i) => i.payLink && !i.payLink.closed) && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
+            {unbilledTime.length > 0 && (
+              <select value="" aria-label="Bill time" onChange={(e) => e.target.value && billTime(Number(e.target.value))} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200">
+                <option value="">Bill time…</option>
+                {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, 'GBP')}</option>)}
               </select>
             )}
             {wonDeals.length > 0 && (
@@ -418,6 +465,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                         <button disabled={busy === inv.id} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
                       )}
                       {canEdit && isOpen(inv) && <button onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
+                      {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
                       {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
                       {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                     </td>

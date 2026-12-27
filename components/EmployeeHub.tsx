@@ -11,7 +11,7 @@ import {
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
   XCircle, Crown, X, Users,
-  ClipboardCheck, Target, Receipt } from 'lucide-react';
+  ClipboardCheck, Target, Receipt, Timer } from 'lucide-react';
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
@@ -21,6 +21,7 @@ import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, Leave
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
 import ExpensesDesk from './ExpensesDesk';
+import TimeDesk from './TimeDesk';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
@@ -72,7 +73,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');
@@ -526,6 +527,14 @@ export default function EmployeeHub({
         >
           <Receipt className="w-4 h-4" /> Expenses
         </button>
+        <button
+          onClick={() => setActiveTab('time')}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            activeTab === 'time' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Timer className="w-4 h-4" /> Time
+        </button>
         {canManagePeople && (
           <button
             onClick={() => setActiveTab('people')}
@@ -724,6 +733,7 @@ export default function EmployeeHub({
 
       {/* Tab: Org chart */}
       {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
+      {activeTab === 'time' && profile.id != null && <TimeDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
       {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} />}
 

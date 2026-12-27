@@ -659,6 +659,7 @@ export class BiscuitDB extends Dexie {
   webForms!: Table<import('./webForms').WebForm, string>;
   enquiries!: Table<import('./webFormStore').Enquiry, string>;
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
+  timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
   expenseReceipts!: Table<import('./expenseStore').Receipt, string>;
 
@@ -802,6 +803,10 @@ export class BiscuitDB extends Dexie {
     this.version(26).stores({
       expenseClaims: 'id, status, createdAt',
       expenseReceipts: 'id, claimId'
+    });
+    // Time spent on customers' work (timeTracking.ts).
+    this.version(27).stores({
+      timeEntries: 'id, date, contactId, employeeId'
     });
   }
 }

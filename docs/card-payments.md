@@ -6,13 +6,23 @@ Each business takes card payments through **its own Stripe account**. Biscuit ha
 
 Finance → **Connect Stripe** (MD, or a finance manager), in each browser that takes payments.
 
-1. In Stripe, open **Developers → API keys** and create a secret key with one permission: **Payment Intents: Write**. It starts with `rk_live_`.
+1. In Stripe, open **Developers → API keys** and create a secret key with **Payment Intents: Write** (and the two below for payment links). It starts with `rk_live_`.
 2. Paste it with the publishable key (`pk_live_`) into Biscuit. Biscuit asks Stripe whether the key works, without creating a payment.
 3. Keep the key in a password manager. Stripe shows a live key once, and signing out of Biscuit disconnects it.
 
 Full-access live keys (`sk_live_`) are refused. To try it out, use test keys (`pk_test_` with `rk_test_` or `sk_test_`) and card `4242 4242 4242 4242`. Test payments still mark invoices as paid in Biscuit, so use test data.
 
 If a device is lost, expire the key in Stripe.
+
+## Links to pay an invoice
+
+On an open invoice in pounds, **Card link** makes a page on Stripe where that invoice can be paid once, for what's still owed. The link goes in the invoice email and reminders from then on. If the amount owed changes, press it again: the old link is switched off and a new one made.
+
+The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If it doesn't have them, Biscuit shows what Stripe asked for.
+
+Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
+
+Stripe takes its fee before paying out, so the payout on the bank statement is less than the invoice. Biscuit doesn't record the fee yet: post the difference as a cost.
 
 ## Phone payments (MOTO)
 

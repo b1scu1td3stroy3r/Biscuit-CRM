@@ -67,6 +67,8 @@ export interface Invoice {
   sentAt?: string;
   sentTo?: string;
   notes?: string;
+  /** Where the customer can pay by card (payLinks.ts). */
+  payLink?: import('./payLinks').PayLink;
   /** Lead source carried from the deal, for campaign attribution. */
   source?: string;
   /** Moved in from another system: its sale was already in that system's books, so Biscuit doesn't post it again. */
@@ -487,7 +489,8 @@ function payLine(inv: Invoice, c: CompanyDetails): string {
   const bits = [`Please pay by bank transfer quoting ${inv.number}`];
   if (c.sortCode && c.accountNumber && inv.currency === 'GBP') bits.push(`to sort code ${c.sortCode}, account ${c.accountNumber}${c.bankName ? ` (${c.bankName})` : ''}`);
   else if (c.iban) bits.push(`to IBAN ${c.iban}${c.bic ? `, BIC ${c.bic}` : ''}`);
-  return `${bits.join(' ')}.`;
+  const card = inv.payLink && !inv.payLink.closed && inv.payLink.amount === invoiceTotals(inv).balance ? `\n\nOr pay by card: ${inv.payLink.url}` : '';
+  return `${bits.join(' ')}.${card}`;
 }
 
 export function ukDate(iso?: string): string {

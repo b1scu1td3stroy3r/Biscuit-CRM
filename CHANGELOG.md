@@ -23,6 +23,10 @@
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
 
 **New**
+- Fill in an expense or a supplier's bill from a photo. It's read on your own computer, free, and nothing is sent anywhere. Check what it fills in.
+- Time (Employee Hub → Time): a timer or typed hours for customers' work, and **Bill time…** in Invoices turns what's unbilled into a draft invoice.
+- Budgets (Finance → Budgets): a monthly amount for each kind of income or cost, against what happened.
+- Card links on invoices: with your own Stripe account connected, customers can pay an invoice by card, once. The link goes in the invoice email, and Biscuit records the payment when Invoices is next opened. Your Stripe key needs two more permissions: Payment Links (Write) and Checkout Sessions (Read).
 - Expenses and mileage (Employee Hub → Expenses): claim what you paid for yourself, with a photo of the receipt, and business miles at HMRC's rate for that date. A manager approves it, and it waits with the bills to pay, where the bank statement can match it. Possible repeats are pointed out.
 - Assets (Finance → Assets): put vans, machines and computers on the balance sheet, charge depreciation month by month, and record a sale. The earlier register couldn't be opened from any menu.
 - Cash flow (Finance → Cash Flow): the next 13 weeks from unpaid invoices, bills and your regular payments, and the lowest your balance is likely to get.
