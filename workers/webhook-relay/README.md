@@ -2,8 +2,9 @@
 
 A Cloudflare Worker that gives services like Stripe or a phone provider
 somewhere to send events, without Biscuit running a database. Each business
-deploys its own copy on its own Cloudflare account; the free tier covers
-100,000 requests a day.
+deploys its own copy on its own Cloudflare account. It fits the free plan, which
+allows 100,000 requests a day. Biscuit checks every 5 seconds while it's on
+screen, about 6,000 requests for each computer over an 8-hour day.
 
 ## What it does
 
@@ -36,8 +37,26 @@ Biscuit's settings.
 
 ## Deploy
 
-See `wrangler.toml.example`. The code and its tests are in
-`packages/storage/src/edgeWorkerRelay.ts` and `tests/edgeWorkerRelay.test.ts`.
+You need a free Cloudflare account, Node.js 22 or later, and a copy of this
+repository. In `workers/webhook-relay`:
+
+1. `cp wrangler.toml.example wrangler.toml`
+2. `npx wrangler login`
+3. `npx wrangler deploy`. It prints your relay's address, ending in `.workers.dev`.
+4. Make the secrets. Each command asks for the value; paste it there, never in a file you share.
+   - `openssl rand -hex 24`, then `npx wrangler secret put SIGNING_SECRET` (for Stripe, use its `whsec_...` instead)
+   - `openssl rand -hex 24`, then `npx wrangler secret put PULL_TOKEN`
+   - `openssl rand -base64 32`, then `npx wrangler secret put STORAGE_KEY`
+   - `openssl rand -hex 24`, then `npx wrangler secret put INBOUND_TOKEN` (only for phone systems)
+5. In Biscuit, Telephony → Incoming call pop-ups: enter the address, `PULL_TOKEN` and `STORAGE_KEY`, then **Connect relay**.
+
+**Deployed one before 27 December 2026?** Browsers couldn't read it, and it kept
+events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
+secrets stay. You can then delete the old KV namespace.
+
+Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
+are in `packages/storage/src/edgeWorkerRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)

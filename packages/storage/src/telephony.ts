@@ -150,6 +150,9 @@ export function parseCallEvent(body: string, contentType = ''): CallEvent | null
   };
 }
 
+/** A call that rang while Biscuit was closed. The relay keeps it for up to 7 days, but nobody is on the line now. */
+export const isMissedCall = (receivedAt: string, now = Date.now()) => now - Date.parse(receivedAt) > 2 * 60_000;
+
 /** Whether an event should pop a screen: a new inbound call that isn't already over. */
 export function shouldScreenPop(e: CallEvent): boolean {
   return e.direction !== 'outbound' && e.status !== 'ended';

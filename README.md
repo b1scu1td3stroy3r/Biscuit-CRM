@@ -86,7 +86,8 @@ What has actually been proven, and how. Updated for every release.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud, for storage and for signing in, and servers at their own web address. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).
-- Incoming-call pop-ups through a deployed relay, and call recording on a real call.
+- Incoming-call pop-ups: simulated calls went through the relay on Cloudflare's own runtime, run locally, into a production build in Chrome (27 December 2026). Not yet through a relay deployed to Cloudflare, or from a real phone system.
+- Call recording on a real call.
 
 **Not yet:**
 

@@ -10,8 +10,9 @@ import { Contact, db } from '../packages/storage/src/db';
 import { pullRelayEvents } from '../packages/storage/src/edgeWorkerRelay';
 import { applyUnsubscribeEvent } from '../packages/storage/src/unsubscribes';
 import { emit, loadRelaySettings, relayStatus } from '../packages/storage/src/relayClient';
-import { findContactByNumber, parseCallEvent, shouldScreenPop } from '../packages/storage/src/telephony';
+import { findContactByNumber, isMissedCall, parseCallEvent, shouldScreenPop } from '../packages/storage/src/telephony';
 import { randomRef } from '../packages/storage/src/refs';
+import { isSample, workspaceIsCurrent } from '../packages/storage/src/workspace';
 
 interface Pop {
   key: string;
@@ -21,6 +22,7 @@ interface Pop {
   contact?: Contact;
   at: string;
   test?: boolean;
+  missed?: boolean;
 }
 
 interface Props {
@@ -47,11 +49,14 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
 
   const poll = useCallback(async () => {
     const settings = loadRelaySettings();
+    // Collecting an event deletes it from the relay, so never into the sample business or, if another tab has switched account, the wrong one.
+    if (isSample() || !workspaceIsCurrent()) return;
     if (!settings || busy.current || document.visibilityState !== 'visible') return;
     busy.current = true;
     try {
       let lastEventAt = relayStatus().lastEventAt;
       await pullRelayEvents(settings, (event) => {
+        if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
         lastEventAt = event.receivedAt;
         // Unsubscribe link clicks from campaign emails come through the same relay.
         if (event.source === 'unsubscribe') return applyUnsubscribeEvent(event.body, event.receivedAt).then(() => {});
@@ -62,7 +67,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
           if (call.callId) setPops((list) => list.filter((x) => x.callId !== call.callId));
           return;
         }
-        if (shouldScreenPop(call)) addPop({ callId: call.callId, phone: call.from, callerName: call.callerName, at: event.receivedAt });
+        if (shouldScreenPop(call)) addPop({ callId: call.callId, phone: call.from, callerName: call.callerName, at: event.receivedAt, missed: isMissedCall(event.receivedAt) });
       });
       emit({ configured: true, lastPollAt: new Date().toISOString(), lastEventAt, error: null });
     } catch (err) {
@@ -102,8 +107,8 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
       callerName: currentUser,
       direction: 'Inbound',
       durationSeconds: 0,
-      outcome: 'Spoke with DM',
-      notes: 'Inbound call answered from screen pop.',
+      outcome: pop.missed ? 'Busy / No Answer' : 'Spoke with DM',
+      notes: pop.missed ? 'Rang while Biscuit was closed.' : 'Inbound call answered from screen pop.',
       timestamp: pop.at,
     });
   };
@@ -144,7 +149,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
               <PhoneIncoming className="w-4 h-4" />
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">{p.test ? 'Test call' : 'Incoming call'}</span>
+              <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">{p.test ? 'Test call' : p.missed ? `Missed call, ${new Date(p.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Incoming call'}</span>
               <h4 className="text-sm font-bold text-white truncate">{p.contact?.name || p.callerName || 'Unknown caller'}</h4>
               <p className="text-xs text-slate-400 font-mono truncate">
                 {p.phone}

@@ -53,6 +53,9 @@
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
 - Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
 **Fixed**
+- The webhook relay couldn't be read by a browser, so incoming-call pop-ups and one-click unsubscribe links never reached Biscuit. It now works, and keeps events in storage that suits checking every few seconds. If you've deployed a relay, deploy it again (`workers/webhook-relay/README.md`).
+- Calls that rang while Biscuit was closed would have shown as ringing now, and been logged as answered. They show as missed, with the time.
+- Nothing is collected from the relay into the sample business, or into another account's records after a switch in another tab.
 - If your calendar refused to delete a leave entry, Biscuit forgot the leave anyway and left the entry behind without a word. It now asks before cancelling, and tells you which entry to delete yourself. For declined leave it keeps trying.
 - When several bookings were approved at once, the same leave could go into your calendar twice.
 - When team sync stopped, because a network drive had gone, the browser needed the folder allowed again, or someone had been taken out of the space, only the Team sync panel said so. A notice now shows on every screen until it’s working again.

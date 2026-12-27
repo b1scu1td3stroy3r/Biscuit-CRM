@@ -29,6 +29,9 @@ number offers **Add as new contact**. Calls reported as over remove their pop,
 and outbound events are ignored. **Show a test pop-up** checks the screen side
 without a real call.
 
+If a call came in while Biscuit was closed, it shows as a **Missed call** with
+the time when you next open it, up to 7 days later.
+
 The relay settings are kept in this browser only.
 
 Biscuit's security policy lets it reach relays on `*.workers.dev`, the address

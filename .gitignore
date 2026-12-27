@@ -7,3 +7,8 @@ out/
 *.log
 dist/
 *.tsbuildinfo
+
+# The webhook relay: your own settings and secrets
+workers/webhook-relay/wrangler.toml
+.dev.vars*
+.wrangler/

@@ -121,7 +121,7 @@ export async function openEvent(keyB64: string, sealed: SealedEvent): Promise<Re
   return event;
 }
 
-/** Minimal Workers KV surface the relay needs, so tests can supply a fake. */
+/** What the relay needs from its storage (relayStore.ts), so tests can supply a fake. */
 export interface RelayKV {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
@@ -155,8 +155,15 @@ const page = (inner: string, status = 200) =>
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", 'Referrer-Policy': 'no-referrer' } }
   );
 
+/**
+ * Biscuit runs in a browser on another address, which refuses to read these
+ * answers without this. Any site may ask, because asking gets nothing: the pull
+ * token is what opens the queue, and no cookies are involved.
+ */
+const CORS = { 'Access-Control-Allow-Origin': '*' };
+
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
 
 /**
  * Events are stored under ev:<id>. The ID starts with the time and a counter,
@@ -181,6 +188,11 @@ export const unsubscribeSeal = (storageKey: string, campaign: string, email: str
 export async function handleRelayRequest(request: Request, env: RelayEnv, nowSeconds = Math.floor(Date.now() / 1000)): Promise<Response> {
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
   const url = new URL(request.url);
+
+  // The browser's question before it sends the pull token. It never carries the token itself.
+  if (request.method === 'OPTIONS' && /^\/events(\/|$)/.test(url.pathname)) {
+    return new Response(null, { status: 204, headers: { ...CORS, 'Access-Control-Allow-Methods': 'GET, DELETE', 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Max-Age': '86400' } });
+  }
 
   // Inbound: POST /in/<source>
   const inbound = url.pathname.match(/^\/in\/([a-z0-9-]{1,32})(?:\/([A-Za-z0-9_-]{32,128}))?$/);
