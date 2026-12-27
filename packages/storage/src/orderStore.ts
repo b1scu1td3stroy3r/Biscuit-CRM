@@ -11,7 +11,9 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { addRecord } from './recordTables';
 import { randomRef } from './refs';
 import { reserveForOrder } from './stockStore';
-import { splitNet, VatCode } from './vat';
+import { orderTotals, VatCode } from './vat';
+
+export { orderTotals };
 
 /** What's billed. */
 export interface OrderValue { name: string; quantity: number; unitPrice: number; vatCode: VatCode }
@@ -28,14 +30,6 @@ export interface NewOrder {
   goods: OrderGoods[];
 }
 export interface Raised { id: string; orderNumber: string; shortfalls: { name: string; short: number }[] }
-
-/** With VAT, worked out on each rate's total as the invoice does. */
-export function orderTotals(lines: OrderValue[]): { net: number; total: number } {
-  const by = new Map<VatCode, number>();
-  for (const l of lines) by.set(l.vatCode, (by.get(l.vatCode) || 0) + Math.round(l.quantity * l.unitPrice * 100) / 100);
-  const all = [...by].map(([code, net]) => splitNet(net, code)), add = (k: 'net' | 'gross') => Math.round(all.reduce((t, x) => t + x[k], 0) * 100) / 100;
-  return { net: add('net'), total: add('gross') };
-}
 
 export function orderProblem(o: Pick<NewOrder, 'lines' | 'goods'>): string | null {
   if (!o.lines.length) return 'Add something to the order.';

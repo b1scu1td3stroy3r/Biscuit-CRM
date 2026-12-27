@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
+
 **Orders, VAT and portal fixes** (27 December 2026)
 - New: **New sales order** on a customer's panel, for an order without a quote. The form existed but no button ever opened it. It uses the customer's own prices, and anything over your approval limits has to be a quote instead.
 - New: stock items can say what VAT they're sold with (Procurement → Live Stock Levels → Edit). Quotes and orders start with it.

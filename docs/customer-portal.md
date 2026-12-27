@@ -98,6 +98,7 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 | Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
 | Signature on a contract | The contract, its version, a fingerprint of exactly what was shown, a typed name, a code and the time | Checks all of it, and the code. A person confirms |
 | Change to a contract | Up to 2,000 characters | Shows it with the contract |
+| Order ([not offered yet](online-ordering.md)) | Which items and how many, a fingerprint of each as it was shown, what it came to, their order number and a note | Nothing yet. It waits in a list of its own that older versions can't see |
 | New link | The email they typed | Shows the request to a person |
 
 Nothing else. Customers can't change their address, email or anything on their record.
@@ -148,6 +149,6 @@ Nothing else. Customers can't change their address, email or anything on their r
 
 Added since: [signing contracts](contract-signing.md).
 
-Agreed, not built: [ordering](online-ordering.md).
+Partly built: [ordering](online-ordering.md). The portal can take an order, but Biscuit doesn't offer it to anyone yet.
 
 Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.

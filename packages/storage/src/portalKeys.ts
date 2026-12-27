@@ -129,6 +129,12 @@ export async function contractRef(customer: string, contract: { ref: string; our
   return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|contract|${customer}|${JSON.stringify(shown)}`))));
 }
 
+/** Names an item exactly as one customer was shown it: its name, prices and VAT. Stock words change too often to count. */
+export async function itemRef(customer: string, item: { id: string; name: string; prices: [number, number][]; vat: string }): Promise<string> {
+  const shown = [item.id, item.name, item.prices, item.vat];
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|item|${customer}|${JSON.stringify(shown)}`))).subarray(0, 16));
+}
+
 /**
  * Names exactly what a customer was shown. The portal can't make one, only pass
  * it back; Biscuit works it out again, so a yes to anything different won't match.
