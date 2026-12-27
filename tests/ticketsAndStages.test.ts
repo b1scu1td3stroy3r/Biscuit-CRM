@@ -130,3 +130,10 @@ it('a clash names the colleague, with the start of their key as proof', () => {
   expect(nameFor('pat@example.test', devices)).toBe('pat@example.test');
   expect(nameFor(undefined, devices)).toBeUndefined();
 });
+it('a clash on Google or Microsoft names the colleague, and keeps the email as proof', () => {
+  const people = [{ name: 'Pat Lee', email: 'Pat@Example.test' }, { name: 'Sam', email: 'sam@example.test' }, { name: 'Sam Two', email: 'sam@example.test' }, { name: 'No email' }];
+  expect(nameFor('pat@example.test', [], people)).toBe('Pat Lee (pat@example.test)');
+  expect(nameFor('sam@example.test', [], people)).toBe('sam@example.test'); // two people, so it doesn't guess
+  expect(nameFor('someone@example.test', [], people)).toBe('someone@example.test');
+  expect(nameFor('Terry', [], people)).toBe('Terry');
+});

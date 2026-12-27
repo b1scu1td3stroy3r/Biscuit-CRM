@@ -23,7 +23,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import { folderSyncStore, webDavSyncStore } from '../ownStorage';
-import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
+import type { ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
@@ -87,14 +87,33 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'shift', table: 'shifts', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (s) => !s.publishedAt },
   { entityType: 'hireItem', table: 'hireItems', key: 'text' },
   { entityType: 'hire', table: 'hires', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  // Ones kept on this computer, and handbook pages that aren't published, stay here.
+  { entityType: 'document', table: 'documents', key: 'text', refs: { contactId: { entityType: 'contact' } }, isPrivate: (d) => d.onlyHere === true },
+  { entityType: 'documentFile', table: 'docFiles', key: 'text', isPrivate: (f) => f.onlyHere === true },
+  { entityType: 'handbookPage', table: 'handbook', key: 'text', isPrivate: (p) => !p.publishedAt },
+  { entityType: 'handbookRead', table: 'handbookReads', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'portalReply', table: 'portalReplies', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
+  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true } } },
+  { entityType: 'bundle', table: 'bundles', key: 'text' },
+  // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
+  { entityType: 'quickAction', table: 'quickActions', key: 'text', isPrivate: (a) => a.scope === 'mine' },
+  { entityType: 'quickList', table: 'quickLists', key: 'text' },
+  { entityType: 'quickUse', table: 'quickUses', key: 'text', isPrivate: (u) => u.mine === true },
+  { entityType: 'recipe', table: 'recipes', key: 'text' },
+  { entityType: 'make', table: 'makes', key: 'text' },
+  { entityType: 'station', table: 'stations', key: 'text' },
   { entityType: 'stockPlace', table: 'stockPlaces', key: 'text' },
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
   // People and management (#71): shared once records could point at staff by a shared ID.
   { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
+  // What was said on a call stays on the computer it was made on until someone shares it. The score can be shared without the words.
+  { entityType: 'callReview', table: 'callReviews', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' }, madeById: { entityType: 'employee' } }, localOnly: ['callLogId'], isPrivate: (r) => r.shared !== 'all' },
+  { entityType: 'callScore', table: 'callScores', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } }, isPrivate: (r) => r.shared !== 'all' && r.shared !== 'score' },
+  { entityType: 'callExample', table: 'callExamples', key: 'text' },
+  { entityType: 'callSetup', table: 'callSetup', key: 'text' },
   { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
-  { entityType: 'approval', table: 'approvals', key: 'text', refs: { requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } },
+  { entityType: 'approval', table: 'approvals', key: 'text', refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } },
   // Who, when and the decision, so it reaches the approver. The type of leave and any notes can be about someone's health or family, so they stay private.
   { entityType: 'leaveRequest', table: 'leaveRequests', key: 'auto', refs: { employeeId: { entityType: 'employee' }, approverId: { entityType: 'employee' } },
     only: ['employeeName', 'employeeId', 'department', 'startDate', 'endDate', 'halfStart', 'halfEnd', 'days', 'status', 'approverId', 'approverName', 'reviewedBy', 'reviewedAt', 'createdAt'] },
@@ -103,6 +122,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'trainingAssignment', table: 'trainingAssignments', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } },
   { entityType: 'goal', table: 'goals', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'target', table: 'teamKpis', key: 'auto', refs: { managerId: { entityType: 'employee' }, targetEmployeeId: { entityType: 'employee' } } },
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
@@ -112,6 +132,10 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'chatChannel', table: 'chatChannels', key: 'text' },
   { entityType: 'chatMessage', table: 'chatMessages', key: 'text', localOnly: ['author', 'authorOf', 'gotAt'] },
   { entityType: 'chatReaction', table: 'chatReactions', key: 'text' },
+  { entityType: 'chatDoc', table: 'chatDocs', key: 'text' },
+  { entityType: 'chatPart', table: 'chatParts', key: 'text' },
+  { entityType: 'chatSignal', table: 'chatSignals', key: 'text' },
+  { entityType: 'chatShared', table: 'chatShared', key: 'text' },
   { entityType: 'xpEvent', table: 'xpEvents', key: 'auto', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'task', table: 'tasks', key: 'text' },
 ];
@@ -135,13 +159,13 @@ export async function loadRefIndex(): Promise<RefIndex> {
 }
 
 export const ENTITY_LABELS: Record<string, string> = {
-  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', giftAidClaim: 'Gift Aid claim',
+  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
-  shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire',
+  shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal',
-  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -206,7 +230,7 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   restartTeamSync();
 }
 
-export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
+export type StoreWithSpaces = ChangeLogStore & SpaceFiles & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
@@ -672,8 +696,8 @@ export function syncSoon(ms = 1500) {
   soon = setTimeout(() => { soon = null; runTeamSyncNow(); }, ms);
 }
 /** Looks for colleagues' changes more often while a conversation is on screen. Returns how to stop. */
-export function syncClosely(): () => void {
-  const t = setInterval(() => { if (document.visibilityState === 'visible' && !status.running && loadTeamSyncSettings()?.enabled) runTeamSyncNow(); }, CLOSE_EVERY_MS);
+export function syncClosely(everyMs = CLOSE_EVERY_MS): () => void {
+  const t = setInterval(() => { if (document.visibilityState === 'visible' && !status.running && loadTeamSyncSettings()?.enabled) runTeamSyncNow(); }, everyMs);
   return () => clearInterval(t);
 }
 

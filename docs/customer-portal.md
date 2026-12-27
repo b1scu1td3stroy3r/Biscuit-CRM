@@ -33,6 +33,7 @@ Built from a list of allowed fields, never by removing fields from a record.
 | Quotes that have been sent: lines, prices, discount, VAT, deposit, expiry, and the notes and terms written for the customer | Drafts, costs, margins, discount rules, approvals |
 | Issued invoices: number, dates, lines, VAT, paid and owed | Bank details, reminders sent, credit holds, ledger entries |
 | Card payment links, only on `https://buy.stripe.com` | Stripe IDs or keys |
+| Contracts you've asked them to sign, one at a time ([how](contract-signing.md)) | Every other contract, and the code they need |
 | Visits: date, time, job title, status | Job notes, photos, signatures, what the job cost, staff phone numbers |
 | The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
 
@@ -95,6 +96,8 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 | :--- | :--- | :--- |
 | Yes or no to a quote | The quote, its version, a fingerprint of exactly what was shown, a typed name and the time | Refuses it if the quote has changed, expired or been answered. Otherwise shows "the customer says yes" for a person to confirm |
 | Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
+| Signature on a contract | The contract, its version, a fingerprint of exactly what was shown, a typed name, a code and the time | Checks all of it, and the code. A person confirms |
+| Change to a contract | Up to 2,000 characters | Shows it with the contract |
 | New link | The email they typed | Shows the request to a person |
 
 Nothing else. Customers can't change their address, email or anything on their record.
@@ -142,5 +145,7 @@ Nothing else. Customers can't change their address, email or anything on their r
 1. The Worker: access links, devices, keys, and an empty page. All the cross-customer tests.
 2. Biscuit: choosing customers, publishing invoices and quotes, removing access, the privacy notice.
 3. Accepting quotes, messages and card links.
+
+Added since: [signing contracts](contract-signing.md).
 
 Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.

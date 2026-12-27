@@ -19,7 +19,7 @@ import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved' };
+const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here' };
 const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
@@ -251,7 +251,7 @@ function CountModal({ item, by, onClose, onSaved }: { item: InventoryItem; by: s
   return (
     <Modal title={`Count ${item.name}`} onClose={onClose}>
       <p className="text-xs text-slate-400">Biscuit thinks there are <b className="text-white">{item.onHand}</b> on hand ({item.reserved} reserved for orders).</p>
-      <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Math.round(Number(e.target.value))))} /></label>
+      <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} step="any" value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} /></label>
       <label className="block space-y-1 text-[11px] text-slate-400">Reason<select className={input} value={reason} onChange={e => setReason(e.target.value)}>{['Stock count', 'Damaged', 'Lost or stolen', 'Found', 'Used internally', 'Correction'].map(r => <option key={r}>{r}</option>)}</select></label>
       {diff !== 0 && <p className={`text-xs ${diff < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>Adjustment: {diff > 0 ? '+' : ''}{diff}</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}

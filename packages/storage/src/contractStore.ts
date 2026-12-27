@@ -18,7 +18,7 @@ const tidy = (t: Terms): Terms => ({ ...t, title: t.title.replace(/\s+/g, ' ').t
 const entry = (c: Pick<Contract, 'id' | 'onlyHere'>, by: string, what: string, extra: Partial<ContractLog> = {}): ContractLog => ({ id: newRecordId(), contractId: c.id, at: now(), by: by || 'Someone', what, onlyHere: c.onlyHere, ...extra });
 
 /** Changes one contract, with its history, all or nothing. */
-async function change(id: string, by: string, from: Contract['status'][], refuse: string, make: (c: Contract) => { next: Contract; what: string; extra?: Partial<ContractLog> }): Promise<Contract> {
+export async function change(id: string, by: string, from: Contract['status'][], refuse: string, make: (c: Contract) => { next: Contract; what: string; extra?: Partial<ContractLog> }): Promise<Contract> {
   return db.transaction('rw', db.contracts, db.contractLog, async () => {
     const c = await db.contracts.get(id);
     if (!c) throw new Error('That contract no longer exists.');
@@ -57,12 +57,12 @@ export const lockContract = (id: string, us: string, by: string) => change(id, b
   const problem = lockProblem(c, us);
   if (problem) throw new Error(problem);
   const version = c.version + 1, final = fill(c.text, c, us);
-  return { next: { ...c, status: 'locked', version, final, ourName: us.trim(), ours: undefined, theirs: undefined }, what: `Locked version ${version}`, extra: { id: `${c.id}-v${version}`, version, text: final } };
+  return { next: { ...c, status: 'locked', version, final, ourName: us.trim(), ours: undefined, theirs: undefined, ask: undefined }, what: `Locked version ${version}`, extra: { id: `${c.id}-v${version}`, version, text: final } };
 });
 
 /** Back to a draft. Anyone who had signed agreed to the old words, so their signature goes. */
 export const unlockContract = (id: string, by: string) => change(id, by, ['locked'], 'Only a contract that’s waiting to be signed can be unlocked.', (c) => ({
-  next: { ...c, status: 'draft', final: undefined, ourName: undefined, ours: undefined, theirs: undefined },
+  next: { ...c, status: 'draft', final: undefined, ourName: undefined, ours: undefined, theirs: undefined, ask: undefined },
   what: `Unlocked to change it${c.ours || c.theirs ? `. Signature removed: ${[c.ours?.name, c.theirs?.name].filter(Boolean).join(', ')}` : ''}`,
 }));
 

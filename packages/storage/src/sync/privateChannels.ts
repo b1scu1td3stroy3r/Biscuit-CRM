@@ -27,7 +27,7 @@ import type { Ref } from '../workBoards';
 export const CHAT_KEY = 'chatKey';
 export const CHAT_GRANT = 'chatGrant';
 /** Never shown as a clash: the newest counts, and only one computer ever writes each. */
-export const CHAT_TYPES = new Set([CHAT_KEY, CHAT_GRANT, 'chatMessage', 'chatReaction', 'chatChannel']);
+export const CHAT_TYPES = new Set([CHAT_KEY, CHAT_GRANT, 'chatMessage', 'chatReaction', 'chatChannel', 'chatDoc', 'chatPart', 'chatSignal', 'chatShared']);
 
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const te = new TextEncoder(), td = new TextDecoder();
@@ -73,13 +73,14 @@ async function between(mine: ChatKey, theirs: JsonWebKey): Promise<CryptoKey> {
   return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('biscuit-channel-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
+export type Sealed = 'message' | 'reaction' | 'doc' | 'part' | 'signal';
 const label = (what: string, r: { id: string; channelId: string }, kid: string) => `${what}|${r.channelId}|${r.id}|${kid}`;
-export async function sealFor(room: Pick<PrivateRoom, 'keys' | 'kid'>, what: 'message' | 'reaction', r: { id: string; channelId: string }, value: unknown): Promise<{ kid: string; box: string }> {
+export async function sealFor(room: Pick<PrivateRoom, 'keys' | 'kid'>, what: Sealed, r: { id: string; channelId: string }, value: unknown): Promise<{ kid: string; box: string }> {
   const raw = room.keys[room.kid];
   if (!raw) throw new Error('This computer doesn’t have the key to that channel.');
   return { kid: room.kid, box: await seal(await aes(unb64u(raw)), value, label(what, r, room.kid)) };
 }
-export async function openWith(room: Pick<PrivateRoom, 'keys'>, what: 'message' | 'reaction', r: { id: string; channelId: string; kid?: string; box?: string }): Promise<any> {
+export async function openWith(room: Pick<PrivateRoom, 'keys'>, what: Sealed, r: { id: string; channelId: string; kid?: string; box?: string }): Promise<any> {
   const raw = r.kid && Object.hasOwn(room.keys, r.kid) ? room.keys[r.kid] : '';
   return raw ? unseal(await aes(unb64u(raw)), r.box, label(what, r, r.kid!)) : null;
 }

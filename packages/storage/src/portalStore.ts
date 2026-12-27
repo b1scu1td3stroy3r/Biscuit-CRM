@@ -107,7 +107,8 @@ export class PortalStore {
   /** What the customer has already said, for their page. Only yes or no and the quote's random-looking name are kept. */
   said(ref: string): 'yes' | 'no' | null { const n = this.state(`quote|${ref}`); return n === 1 ? 'yes' : n === 2 ? 'no' : null; }
   messaged(access: string): number | undefined { return this.state(`message|${access}`) ?? undefined; }
-  forgetAnswer(ref: string) { if (this.has('state')) this.run('DELETE FROM state WHERE key = ?', `quote|${ref}`); }
+  saidAt(ref: string): number | undefined { return this.state(`when|${ref}`) ?? undefined; }
+  forgetAnswer(ref: string) { if (this.has('state')) this.run('DELETE FROM state WHERE key = ? OR key = ?', `quote|${ref}`, `when|${ref}`); }
 
   /** Takes something a customer sent. Nothing here waits, so two at the same moment can't both use one form. */
   send(s: { id: string; access: string; turn: number; body: Locked; answer?: { ref: string; yes: boolean } }): 'sent' | 'stale' | 'full' | 'answered' {
@@ -120,7 +121,7 @@ export class PortalStore {
     this.run('INSERT INTO sends (id, access, body, at) VALUES (?, ?, ?, ?)', s.id, s.access, JSON.stringify(s.body), this.now());
     this.setState(day, today + 1, 2 * DAY);
     this.setState(`turn|${s.access}`, s.turn + 1, DEVICE_LIFE + 10 * DAY); // outlives the device, so it never starts again
-    if (s.answer) this.setState(`quote|${s.answer.ref}`, s.answer.yes ? 1 : 2, DEVICE_LIFE);
+    if (s.answer) { this.setState(`quote|${s.answer.ref}`, s.answer.yes ? 1 : 2, DEVICE_LIFE); this.setState(`when|${s.answer.ref}`, this.now(), DEVICE_LIFE); }
     else this.setState(`message|${s.access}`, this.now(), SEND_LIFE);
     return 'sent';
   }

@@ -11,6 +11,10 @@
 // whichever is connected. Nothing goes to Biscuit's server.
 
 export interface ActiveRecording {
+  /** The sound itself, for writing the call down (callTranscriber.ts). */
+  sound: { ctx: AudioContext; us: MediaStream; them?: MediaStream };
+  /** False if it's only being listened to: nothing is kept, and stop() gives an empty file. */
+  keepsAudio: boolean;
   /** True if the other side's audio (system or tab sound) is being captured. */
   bothSides: boolean;
   mimeType: string;
@@ -33,7 +37,7 @@ export function recordingSupported(): boolean {
  * or tab audio as well as the microphone. If the person declines or the
  * browser can't, recording carries on with the microphone only.
  */
-export async function startCallRecording(includeComputerSound: boolean): Promise<ActiveRecording> {
+export async function startCallRecording(includeComputerSound: boolean, keepAudio = true): Promise<ActiveRecording> {
   if (!recordingSupported()) throw new Error('This browser cannot record audio.');
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   let shared: MediaStream | null = null;
@@ -52,8 +56,14 @@ export async function startCallRecording(includeComputerSound: boolean): Promise
 
   const ctx = new AudioContext();
   const out = ctx.createMediaStreamDestination();
-  ctx.createMediaStreamSource(mic).connect(out);
-  if (shared) ctx.createMediaStreamSource(new MediaStream(shared.getAudioTracks())).connect(out);
+  const them = shared ? new MediaStream(shared.getAudioTracks()) : undefined;
+  if (them) {
+    // You on the left and them on the right, so a recording can be told apart later.
+    const merge = ctx.createChannelMerger(2), mono = () => { const g = ctx.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; return g; };
+    ctx.createMediaStreamSource(mic).connect(mono()).connect(merge, 0, 0);
+    ctx.createMediaStreamSource(them).connect(mono()).connect(merge, 0, 1);
+    merge.connect(out);
+  } else ctx.createMediaStreamSource(mic).connect(out);
 
   const mimeType = pickMime();
   const recorder = new MediaRecorder(out.stream, mimeType ? { mimeType } : undefined);
@@ -61,7 +71,7 @@ export async function startCallRecording(includeComputerSound: boolean): Promise
   recorder.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
-  recorder.start(1000);
+  if (keepAudio) recorder.start(1000);
 
   const release = () => {
     mic.getTracks().forEach((t) => t.stop());
@@ -70,6 +80,8 @@ export async function startCallRecording(includeComputerSound: boolean): Promise
   };
 
   return {
+    sound: { ctx, us: mic, them },
+    keepsAudio: keepAudio,
     bothSides: !!shared,
     mimeType: recorder.mimeType || mimeType || 'audio/webm',
     startedAt: new Date(),

@@ -30,6 +30,26 @@ export interface PublicForm {
   chat?: boolean;
   /** Offer times to book as well (bookingRelay.ts). */
   booking?: Booking;
+  /** A second version to try against this one (abTest.ts). */
+  test?: FormTest;
+}
+
+/** What's different in version B. */
+export interface FormTest {
+  /** Made when it's published. Empty until then. */
+  id: string;
+  title: string;
+  intro: string;
+  points: string[];
+  button: string;
+  /** Questions version B leaves out. */
+  hide: string[];
+}
+
+/** The form as people who get version B see it. */
+export function versionB(form: PublicForm): PublicForm {
+  const { test: t, ...rest } = form;
+  return t ? { ...rest, title: t.title, intro: t.intro, points: t.points, button: t.button, fields: form.fields.filter((f) => !t.hide.includes(f.key)) } : rest;
 }
 
 export interface WebForm extends PublicForm {
@@ -44,12 +64,14 @@ export interface WebForm extends PublicForm {
   publishedAt?: string;
   createdAt: string;
   updatedAt: string;
+  /** Tests that have finished, newest first (abTest.ts). */
+  pastTests?: { endedAt: string; kept: 'a' | 'b'; a: { opened: number; enquiries: number }; b: { opened: number; enquiries: number }; was: { a: string; b: string } }[];
 }
 
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
 export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string }
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string; /** Which version of the page they had, during a test (abTest.ts). */ version?: string }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -68,6 +90,9 @@ export const STANDARD_FIELDS: FormField[] = [
   { key: 'company', label: 'Business name', type: 'text', required: false },
   { key: 'message', label: 'How can we help?', type: 'long', required: true },
 ];
+
+/** Offered when adding a question. Territories (territories.ts) send the lead to whoever covers it. */
+export const POSTCODE_FIELD: FormField = { key: 'postcode', label: 'Your postcode', type: 'text', required: false };
 
 /** A form fit to publish, or why it isn't. The relay runs this on whatever it's sent. */
 export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] } {
@@ -103,6 +128,16 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
     if (!f.label) problems.push(`Question ${i + 1} is empty.`);
     if (f.type === 'choice' && (f.options?.length || 0) < 2) problems.push(`“${f.label || `Question ${i + 1}`}” needs at least two choices.`);
   });
+  if (r.test && typeof r.test === 'object') {
+    const t = r.test as Record<string, unknown>;
+    form.test = {
+      id: /^[0-9a-f]{8}$/.test(String(t.id)) ? String(t.id) : '', title: line(t.title, 120), intro: long(t.intro, 1500), points: list(t.points).slice(0, 6).map((p) => line(p, 160)).filter(Boolean), button: line(t.button, 40) || 'Send',
+      hide: list(t.hide).map(String).filter((k) => fields.some((f) => f.key === k)),
+    };
+    const b = versionB(form), { test: _, ...a } = form;
+    if (JSON.stringify([a.title, a.intro, a.points, a.button, a.fields]) === JSON.stringify([b.title, b.intro, b.points, b.button, b.fields])) problems.push('Version B is the same as version A. Change something, or untick it.');
+    else problems.push(...cleanForm(b).problems.filter((p) => !problems.includes(p)).map((p) => `Version B: ${p}`));
+  }
   return { form, problems };
 }
 
@@ -143,6 +178,8 @@ export interface PageOptions {
   token?: string;
   /** Where they came from, to go with what they send. */
   from?: string;
+  /** Which version this is, during a test (abTest.ts). */
+  version?: string;
   values?: Record<string, string>;
   marketing?: boolean;
   errors?: Record<string, string>;
@@ -181,7 +218,7 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
   }).join('');
   const notice = o.notice || (Object.keys(errors).length ? 'Some answers need another look.' : '');
   const privacy = `${esc(form.business)} will use your details to reply to you.${form.privacyUrl ? ` <a href="${esc(form.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}`;
-  const body = `${o.embed && !o.heading ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><input type="hidden" name="from" value="${esc(o.from || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form>${o.after || ''}</div>`;
+  const body = `${o.embed && !o.heading ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><input type="hidden" name="from" value="${esc(o.from || '')}">${o.version ? `<input type="hidden" name="version" value="${esc(o.version)}">` : ''}<button type="submit">${esc(form.button)}</button><small>${privacy}</small></form>${o.after || ''}</div>`;
   return shell(`${form.title} | ${form.business}`, form.colour, !!o.embed, body);
 }
 

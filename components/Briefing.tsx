@@ -30,7 +30,7 @@ export default function Briefing({ records, money, today, onGo }: { records: Rec
         {shown.map((p) => { const go = onGo?.(p.area); return (
           <li key={p.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-2.5">
             <div className="min-w-0 flex-1 basis-64"><p className="flex items-start gap-1.5 text-sm font-semibold"><span className={`mt-0.5 shrink-0 ${p.level === 'now' ? 'text-rose-300' : 'text-amber-300'}`}>{p.level === 'now' ? <CircleAlert className="h-3.5 w-3.5" aria-label="Now" /> : <Clock className="h-3.5 w-3.5" aria-label="Soon" />}</span>{p.what}</p><p className="text-xs text-slate-400">{p.why}</p><p className="text-xs text-slate-200">{p.next}</p></div>
-            <span className="flex gap-2">{go && <button onClick={go} className={quiet}>{AREA_LABEL[p.area]}</button>}<button aria-label={`Put off for a week: ${p.what}`} onClick={() => save(putOff(later, p.id, today))} className={quiet}>Not this week</button></span>
+            <span className="flex gap-2">{go && <button onClick={go} className={quiet}>{AREA_LABEL[p.area]}</button>}<button aria-label={`Not this week: ${p.what}`} onClick={() => save(putOff(later, p.id, today))} className={quiet}>Not this week</button></span>
           </li>); })}
       </ul>
       {(on.length > FIRST || off > 0 || said) && <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">

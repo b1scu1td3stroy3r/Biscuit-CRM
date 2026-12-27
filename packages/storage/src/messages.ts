@@ -22,8 +22,21 @@ export interface RecordLink { kind: LinkKind; id: string; name: string }
 
 export interface ChatChannel { id: string; name: string; about?: string; createdBy: Ref; createdAt: string; closed?: boolean }
 
+/** Something sent with a message. The key opens the encrypted file in the shared space (chatFiles.ts). */
+export type FileKind = 'file' | 'voice' | 'video' | 'screen';
+export interface FileRef { id: string; name: string; type: string; size: number; key: string; kind: FileKind; secs?: number }
+export const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 5;
+
 /** What a message says. In a private channel this is what's encrypted. */
-export interface Said { by: Ref; text: string; replyTo?: string; to?: Ref[]; links?: RecordLink[]; editedAt?: string }
+export interface Said {
+  by: Ref; text: string; replyTo?: string; to?: Ref[]; links?: RecordLink[]; editedAt?: string;
+  files?: FileRef[];
+  /** The call it announces (calls.ts), or the document (chatDocs.ts). */
+  call?: string; doc?: string;
+}
+/** Bots and automations write under an ID that starts like this, so nobody can mistake one for a person. */
+export const BOT = 'bot:';
+export const isBot = (r: Ref) => r.id.startsWith(BOT);
 /** A message as it's stored: readable in an open channel, sealed in a private one. */
 export interface StoredMessage extends Partial<Said> {
   id: string;
@@ -57,12 +70,22 @@ export const cleanRef = (v: any): Ref | null => (v && typeof v === 'object' && t
 const refs = (v: unknown): Ref[] => (Array.isArray(v) ? v.slice(0, 200).map(cleanRef).filter((r): r is Ref => !!r) : []);
 const cleanLink = (v: any): RecordLink | null => { const r = cleanRef(v); return r && LINK_KINDS.includes(v.kind) ? { kind: v.kind, ...r } : null; };
 
+const KINDS_OF_FILE: FileKind[] = ['file', 'voice', 'video', 'screen'];
+/** A file name that can't lead anywhere or hide what it is. */
+export const cleanFileName = (n: string) => n.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(-120) || 'file';
+function cleanFile(v: any): FileRef | null {
+  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !/^[0-9a-f-]{36}$/.test(v.id) || typeof v.key !== 'string' || !/^[\w-]{43}$/.test(v.key) || !KINDS_OF_FILE.includes(v.kind)) return null;
+  return { id: v.id, key: v.key, kind: v.kind, name: cleanFileName(text(v.name, 300)), type: /^[\w.+-]{1,60}\/[\w.+-]{1,80}$/.test(v.type) ? v.type : 'application/octet-stream', size: Number.isFinite(v.size) && v.size >= 0 ? v.size : 0, ...(Number.isFinite(v.secs) && v.secs > 0 ? { secs: Math.min(v.secs, 3600) } : {}) };
+}
 export function cleanSaid(v: any): Said | null {
   if (!v || typeof v !== 'object' || typeof v.text !== 'string') return null;
+  const files = (Array.isArray(v.files) ? v.files.slice(0, MAX_FILES) : []).map(cleanFile).filter((f: FileRef | null): f is FileRef => !!f);
+  const id = (x: unknown) => (typeof x === 'string' && /^[\w-]{1,80}$/.test(x) ? x : undefined);
   const to = refs(v.to), links = (Array.isArray(v.links) ? v.links.slice(0, 10) : []).map(cleanLink).filter((l: RecordLink | null): l is RecordLink => !!l);
   return {
     by: cleanRef(v.by) ?? { id: '', name: 'Someone' }, text: text(v.text, MAX_MESSAGE),
     ...(typeof v.replyTo === 'string' ? { replyTo: v.replyTo } : {}), ...(to.length ? { to } : {}), ...(links.length ? { links } : {}), ...(when(v.editedAt) ? { editedAt: v.editedAt } : {}),
+    ...(files.length ? { files } : {}), ...(id(v.call) ? { call: v.call } : {}), ...(id(v.doc) ? { doc: v.doc } : {}),
   };
 }
 export const cleanStored = (v: any): StoredMessage | null => (v && typeof v === 'object' && typeof v.id === 'string' && typeof v.channelId === 'string' && when(v.at) ? v : null);
@@ -126,15 +149,15 @@ export function forMe(messages: Message[], rooms: Room[], seen: Seen, mine: (r: 
 
 export interface Search { words: string; room?: string; by?: string; kind?: LinkKind; from?: string; to?: string }
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-/** Messages with every word in them: what was said, who said it, or the record it's about. Newest first. */
-export function search(messages: Message[], q: Search): Message[] {
+/** Messages with every word in them: what was said, who said it, or the record, file or document it's about. Newest first. */
+export function search(messages: Message[], q: Search, docs: Map<string, string> = new Map()): Message[] {
   const words = fold(q.words).split(/\s+/).filter(Boolean);
   if (!words.length && !q.by && !q.kind && !q.from && !q.to) return [];
   return messages.filter((m) => {
     if ((q.room && m.room !== q.room) || (q.by && m.by.id !== q.by) || (q.kind && !m.links?.some((l) => l.kind === q.kind))) return false;
     const day = m.at.slice(0, 10);
     if ((q.from && day < q.from) || (q.to && day > q.to)) return false;
-    const all = fold([m.text, m.by.name, ...(m.links ?? []).map((l) => l.name)].join(' '));
+    const all = fold([m.text, m.by.name, ...(m.links ?? []).map((l) => l.name), ...(m.files ?? []).map((f) => f.name), (m.doc && docs.get(m.doc)) || ''].join(' '));
     return words.every((w) => all.includes(w));
   }).sort((a, b) => inOrder(b, a));
 }
@@ -160,6 +183,13 @@ export function catchUp(messages: Message[], reactions: Reaction[], everything: 
     questions: sorted.filter((m) => /\?\s*$/m.test(m.text) && !m.replyTo && !answered.has(at(m, m.id))),
     records: [...records.values()],
   };
+}
+
+/** A message in one line, for lists. Some have no words: a clip, a call, a document. */
+export function inShort(m: Pick<Message, 'text' | 'files' | 'call' | 'doc'>): string {
+  if (m.text.trim()) return m.text;
+  const f = m.files ?? [];
+  return m.call ? 'Started a call' : m.doc ? 'Made a document' : f.length > 1 ? `Sent ${f.length} files` : f[0]?.kind === 'voice' ? 'Sent a voice clip' : f[0]?.kind === 'video' ? 'Sent a video clip' : f[0]?.kind === 'screen' ? 'Sent a screen recording' : f[0] ? `Sent ${f[0].name}` : '';
 }
 
 /** A task's title from a message: its first line, without the names it was sent to. */

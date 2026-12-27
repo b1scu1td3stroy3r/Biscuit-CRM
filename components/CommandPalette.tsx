@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { MessagesSquare, Search, Building2, Calendar, BookOpen, LayoutGrid, Plus, ArrowRight } from 'lucide-react';
 import { Contact } from '../packages/storage/src/db';
-import { Message, search } from '../packages/storage/src/messages';
+import { inShort, Message, search } from '../packages/storage/src/messages';
 import { useChat } from './useChat';
 
 interface CommandPaletteProps {
@@ -76,7 +76,7 @@ export default function CommandPalette({
     said.forEach((m) => {
       list.push({
         id: `message-${m.room}-${m.id}`,
-        label: m.text.replace(/\s+/g, ' ').slice(0, 80),
+        label: inShort(m).replace(/\s+/g, ' ').slice(0, 80),
         sublabel: `${m.by.name}, ${chat?.rooms.find((r) => r.id === m.room)?.name ?? ''}`,
         icon: MessagesSquare,
         category: 'Messages',
@@ -102,7 +102,7 @@ export default function CommandPalette({
       },
       {
         id: 'act-template',
-        label: 'Create Custom Sales Battlecard',
+        label: 'Write a quick action',
         category: 'Quick Actions',
         icon: BookOpen,
         action: onOpenNewTemplate,
@@ -123,7 +123,7 @@ export default function CommandPalette({
       },
       {
         id: 'nav-templates',
-        label: 'Jump to Template Vault',
+        label: 'Jump to Quick actions',
         category: 'Switch Views',
         icon: BookOpen,
         action: () => onSelectView('templates'),

@@ -6,10 +6,10 @@ Money, or the Finance dashboard. Type a question in your own words:
 - What did I spend on fuel last month?
 - Am I making a profit this quarter?
 - How much has Harbour Café paid since September?
-- What bills do I need to pay? How much VAT do I owe?
+- What bills do I need to pay? How much VAT do I owe? What do I owe HMRC?
 - Will I run out of money?
 
-It can answer about sales, costs (all of them or one kind), profit, VAT, who owes you, what's overdue, bills to pay, your biggest customers and costs, one customer or supplier, the bank balance and the cash-flow forecast. Each answer says what it counted and for which dates, and has a link to the screen it came from. If you don't say when, it uses your business year so far.
+It can answer about sales, costs (all of them or one kind), profit, VAT, what's owed to HMRC, who owes you, what's overdue, bills and wages to pay, your biggest customers and costs, one customer or supplier, the bank balance and the cash-flow forecast. Each answer says what it counted and for which dates, and has a link to the screen it came from. If you don't say when, it uses your business year so far.
 
 It doesn't give advice, and it says so when it can't answer.
 

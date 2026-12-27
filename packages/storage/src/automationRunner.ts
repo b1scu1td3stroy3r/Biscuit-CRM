@@ -8,6 +8,7 @@
 // through a send, nobody can tell whether it went, so that run stops and asks
 // a person to look in their Sent folder instead of trying again.
 
+import { moveCustomer } from './salesStepStore';
 import { db, BoardTask, Contact } from './db';
 import { newRecordId } from './contract/ids';
 import { workspaceIsCurrent } from './workspace';
@@ -19,7 +20,7 @@ import { countSend, dailyLimit, sentToday } from './campaignSender';
 import { loadRelaySettings } from './relayClient';
 import { groupFinder, groupProblems } from './customerGroups';
 import {
-  Automation, AutomationRun, automationProblems, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, stopReason, SURGE, waitMs, whoStarts, World,
+  Automation, AutomationRun, automationProblems, cantTell, describeCondition, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, stopReason, SURGE, waitMs, whoStarts, World,
 } from './automation';
 
 const DEVICE_KEY = 'biscuit_automation_device';
@@ -157,6 +158,21 @@ async function stopEarly(now: Date): Promise<void> {
   });
 }
 
+/** Anyone waiting at a split for something that has now happened goes on without waiting out the time. */
+async function noticeSplits(now: Date): Promise<void> {
+  const at = now.toISOString();
+  const waiting = (r: AutomationRun) => r.status === 'waiting' && !!r.deadline && r.dueAt > at;
+  if (!(await db.automationRuns.where('status').equals('waiting').filter(waiting).count())) return;
+  await db.transaction('rw', [db.automations, db.automationRuns, ...WORLD()], async () => {
+    const w = await world(now), people = new Map(w.contacts.map(c => [c.id!, c]));
+    const autos = new Map((await db.automations.toArray()).filter(runsHere).map(a => [a.id, a]));
+    for (const r of await db.automationRuns.where('status').equals('waiting').filter(waiting).toArray()) {
+      const a = autos.get(r.automationId), c = people.get(r.contactId), step = r.steps[r.at];
+      if (a && c && step?.kind === 'split' && holds(step.condition, c, r, w, a.trigger)) await db.automationRuns.update(r.id, { dueAt: at });
+    }
+  });
+}
+
 /** Takes the next step for this tab, or null if there's none due or another tab has it. */
 async function claim(runId: string, at: string): Promise<{ run: AutomationRun; automation: Automation } | null> {
   return db.transaction('rw', db.automationRuns, db.automations, async () => {
@@ -219,7 +235,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
   if (!contact || contact.isDeleted) return ended(run, 'stopped', 'The customer was deleted', at);
   const step = run.steps[run.at];
   const on = (text: string, wait = 0): AutomationRun => {
-    const next: AutomationRun = { ...note(run, text, at), at: run.at + 1, status: 'waiting', claimedAt: undefined, approved: undefined, approvedTo: undefined, dueAt: new Date(now.getTime() + wait).toISOString() };
+    const next: AutomationRun = { ...note(run, text, at), at: run.at + 1, status: 'waiting', claimedAt: undefined, approved: undefined, approvedTo: undefined, deadline: undefined, dueAt: new Date(now.getTime() + wait).toISOString() };
     return next.at >= run.steps.length ? { ...next, status: 'done' } : next;
   };
   const later = (text: string): AutomationRun => ({ ...(run.log.at(-1)?.text === text ? run : note(run, text, at)), status: 'waiting', claimedAt: undefined, dueAt: new Date(now.getTime() + HOUR).toISOString() });
@@ -227,8 +243,22 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
   switch (step.kind) {
     case 'wait': return on(`Waiting ${step.amount} ${step.amount === 1 ? step.unit.slice(0, -1) : step.unit}`, waitMs(step));
     case 'only_if': {
-      return holds(step.condition, contact, run.ref, await world(now)) ? on('Checked, and carried on') : ended(run, 'done', 'Finished here: the check didn’t match', at);
+      return holds(step.condition, contact, run, await world(now), a.trigger) ? on('Checked, and carried on') : ended(run, 'done', 'Finished here: the check didn’t match', at);
     }
+    case 'split': {
+      const w = await world(now), lost = cantTell(step.condition, run, w, a.trigger);
+      if (lost) return ended(run, 'stopped', `Stopped here: ${lost}`, at);
+      const yes = holds(step.condition, contact, run, w, a.trigger);
+      if (!yes && step.within) {
+        const deadline = run.deadline || new Date(now.getTime() + waitMs(step.within)).toISOString();
+        if (deadline > at) return { ...(run.deadline ? run : note(run, `Waiting to see if ${describeCondition(step.condition)}`, at)), status: 'waiting', claimedAt: undefined, deadline, dueAt: deadline };
+      }
+      // The side they take goes in after the split, so it's one list again.
+      const ahead = [...run.steps.slice(0, run.at), { ...step, yes: [], no: [] }, ...(yes ? step.yes : step.no), ...run.steps.slice(run.at + 1)];
+      const next = on(`Checked if ${describeCondition(step.condition)}: ${yes ? 'yes' : 'no'}`);
+      return { ...next, steps: ahead, status: next.at >= ahead.length ? 'done' : 'waiting' };
+    }
+    case 'finish': return ended(run, 'done', 'Finished', at);
     case 'task': {
       const today = at.slice(0, 10);
       const task: BoardTask = {
@@ -241,8 +271,8 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
     }
     case 'move': {
       if (contact.stage === step.stage) return on(`Already in ${step.stage}`);
-      await db.contacts.update(run.contactId, { stage: step.stage, synced: false, updatedAt: at });
-      await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: run.contactId, stage: step.stage, updatedAt: at }, timestamp: now.getTime() });
+      const { moved, left } = await moveCustomer(run.contactId, step.stage, 'An automation');
+      if (!moved) return on(`Not moved to ${step.stage}: ${left.join(', ')} still to do`);
       globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return on(`Moved to ${step.stage}`);
     }
@@ -284,6 +314,7 @@ export async function runAutomations(now = new Date()): Promise<{ started: numbe
   try {
     await recover(now);
     await stopEarly(now);
+    await noticeSplits(now);
     const started = await look(now);
     const at = now.toISOString();
     let done = 0;

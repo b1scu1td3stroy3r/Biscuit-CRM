@@ -8,11 +8,14 @@ import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } fr
 import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
-import { allowedActions, approvalFor, chargedPrice, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
+import { allowedActions, approvalFor, chargedPrice, lineText, lineTotals, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
 import { loadStructure, requestApproval } from './approvals';
 import { randomRef } from './refs';
 import { reserveForOrder } from './stockStore';
+import { discountBeyondRules, sharePrice } from './pricing';
+import { loadPriceBook } from './pricingStore';
 import { addRecord } from './recordTables';
+import { rivalsNow, setRivals } from './competitorStore';
 
 const now = () => new Date().toISOString();
 const today = () => now().slice(0, 10);
@@ -41,7 +44,7 @@ export async function submitQuote(q: Quote, by: EmployeeProfile): Promise<{ quot
   if (errs.length) throw new Error(errs.join(' '));
   const saved = await saveDraft(q);
   const s = await loadStructure();
-  const need = approvalFor(saved, s.rules);
+  const need = approvalFor(saved, s.rules, discountBeyondRules(saved.lines, await loadPriceBook(), saved.contactId, today()));
   const req = need.rank ? await requestApproval('quote', saved.id, `${saved.number} v${saved.version} · ${saved.customerName}`, quoteTotals(saved).net, need, by) : null;
   const next: Quote = req
     ? { ...saved, status: 'awaiting_approval', approval: { rank: need.rank, reasons: need.reasons, requestedAt: now() }, updatedAt: now() }
@@ -61,8 +64,15 @@ async function move(id: string, action: ReturnType<typeof allowedActions>[number
 }
 
 export const markSent = (id: string) => move(id, 'send', { status: 'sent', sentAt: now() });
-export const markAccepted = (id: string) => move(id, 'accept', { status: 'accepted', decidedOn: today() });
-export const markDeclined = (id: string) => move(id, 'decline', { status: 'declined', decidedOn: today() });
+/** The customer's answer. Who you were up against is kept with it (competitors.ts). */
+async function answered(id: string, action: 'accept' | 'decline', status: 'accepted' | 'declined'): Promise<Quote> {
+  const q = await move(id, action, { status, decidedOn: today(), rivals: await rivalsNow((await db.quotes.get(id))?.contactId) });
+  // Answered, so nobody is competing for it now. Another quote still out keeps them listed.
+  if (q.rivals && !(await db.quotes.where('contactId').equals(q.contactId!).toArray()).some((x) => x.status === 'sent')) await setRivals(q.contactId!, []);
+  return q;
+}
+export const markAccepted = (id: string) => answered(id, 'accept', 'accepted');
+export const markDeclined = (id: string) => answered(id, 'decline', 'declined');
 
 /** A new version as a draft; the old one is kept as superseded. */
 export async function revise(id: string, by: EmployeeProfile): Promise<Quote> {
@@ -72,10 +82,12 @@ export async function revise(id: string, by: EmployeeProfile): Promise<Quote> {
   const s = await loadStructure();
   await db.quotes.put({ ...q, status: 'superseded', updatedAt: now() });
   const next: Quote = {
-    ...q, id: newRecordId(), version: q.version + 1, status: 'draft', approval: undefined, sentAt: undefined, decidedOn: undefined,
+    ...q, id: newRecordId(), version: q.version + 1, status: 'draft', approval: undefined, sentAt: undefined, decidedOn: undefined, rivals: undefined, lostWhy: undefined, lostTo: undefined,
     validUntil: addDays(today(), s.quotes.validityDays), createdBy: by.name, createdById: by.id, createdAt: now(), updatedAt: now(),
   };
   await db.quotes.put(next);
+  // Trying again after a no: the same competitors are back in it.
+  if (q.status === 'declined' && q.rivals && q.contactId != null && !(await rivalsNow(q.contactId))) await setRivals(q.contactId, q.rivals);
   return next;
 }
 
@@ -107,12 +119,18 @@ export async function convertToOrder(id: string, by: string): Promise<{ orderNum
     if (!check.ok) throw new Error(`${q.customerName} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
   }
   const orderNumber = randomRef('ORD');
-  const plan = await reserveForOrder(orderNumber, q.lines.map((l, i) => ({ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity })), by);
+  // A bundle is billed as one line, but each part of it is reserved, picked and returned as itself.
+  const goods = q.lines.flatMap((l, i): { id: string; sku?: string; name: string; quantity: number; paidEach?: number; vatCode?: VatCode; bundle?: string }[] => {
+    if (!l.bundle?.parts.length) return [{ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity }];
+    const each = sharePrice(l.bundle, l.quantity, lineTotals(l).net);
+    return l.bundle.parts.map((p, n) => ({ id: `line-${i + 1}-${n + 1}`, sku: p.sku, name: p.name, quantity: p.quantity * l.quantity, paidEach: each[n], vatCode: l.vatCode, bundle: l.description }));
+  });
+  const plan = await reserveForOrder(orderNumber, goods, by);
   await addRecord('dispatchOrders', {
     id: `DSP-${Date.now()}`, orderNumber, customer: q.customerName, contactId: q.contactId,
     destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
     status: 'Ready for Picking', paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
-    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
+    lineValues: q.lines.map((l) => ({ name: lineText(l), quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
     items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
   });
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });

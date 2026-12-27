@@ -15,6 +15,8 @@ import { ukDate } from '../packages/storage/src/invoicing';
 import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
 import { readReceipt } from './ExpensesDesk';
 import { SignPad } from './JobsDesk';
+import { Asked, AskToSign, ContractAnswers } from './PortalSigning';
+import { canOffer } from '../packages/storage/src/portalSigning';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -84,7 +86,7 @@ function Words({ text }: { text: string }) {
 
 function View({ c, log, us, by, onBack, onEdit }: { c: Contract; log: ContractLog[]; us: string; by: string; onBack: () => void; onEdit: (c: Contract) => void }) {
   const t = today(), k = keyDates(c, t);
-  const [panel, setPanel] = useState<'sign' | 'attach' | 'notice' | null>(null);
+  const [panel, setPanel] = useState<'sign' | 'attach' | 'notice' | 'ask' | null>(null);
   const [error, setError] = useState('');
   const [said, setSaid] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,6 +107,7 @@ function View({ c, log, us, by, onBack, onEdit }: { c: Contract; log: ContractLo
         <div className="flex flex-wrap gap-2">
           {c.status === 'draft' && <><button disabled={busy} onClick={() => run(() => lockContract(c.id, us, by))} className={main}><Lock className="h-4 w-4" /> Lock it for signing</button><button onClick={() => onEdit(c)} className={quiet}>Change</button></>}
           {c.status === 'locked' && <button onClick={() => setPanel(panel === 'sign' ? null : 'sign')} className={main}><PenLine className="h-4 w-4" /> Sign on this screen</button>}
+          {canOffer(c) && !c.ask && <button onClick={() => setPanel(panel === 'ask' ? null : 'ask')} className={quiet}><PenLine className="h-4 w-4" /> Ask them to sign in their portal</button>}
           {c.final && <button disabled={busy} onClick={() => run(async () => setSaid((await sendDocument({ to: c.partyEmail, ...contractEmail(c), pdf: await contractPdf(c), filename: contractFileName(c) })).message))} className={quiet}><Mail className="h-4 w-4" /> Email it</button>}
           {c.final && <button disabled={busy} onClick={() => run(async () => downloadPdf(await contractPdf(c), contractFileName(c)))} className={quiet}><Download className="h-4 w-4" /> PDF</button>}
           {c.status !== 'signed' && <button onClick={() => setPanel(panel === 'attach' ? null : 'attach')} className={quiet}><Upload className="h-4 w-4" /> Add a signed copy</button>}
@@ -116,12 +119,15 @@ function View({ c, log, us, by, onBack, onEdit }: { c: Contract; log: ContractLo
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {said && <p role="status" className="text-sm text-emerald-300">{said}</p>}
+        <ContractAnswers c={c} by={by} />
+        {c.status === 'locked' && c.ask && !c.theirs && <Asked key={c.ask.at} c={c} by={by} />}
+        {panel === 'ask' && canOffer(c) && !c.ask && <AskToSign c={c} by={by} onDone={() => setPanel(null)} />}
         {panel === 'sign' && <Sign c={c} by={by} busy={busy} run={run} />}
         {panel === 'attach' && <Attach onSave={(p) => run(() => attachSigned(c.id, p, by, today()))} busy={busy} onError={setError} />}
         {panel === 'notice' && <Notice c={c} busy={busy} onSave={(p) => run(() => giveNotice(c.id, p, by))} />}
       </div>
       {(c.final || c.text.trim()) && <div className={card}><Words text={c.final ?? fill(c.text, c, us)} />
-        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="text-xs text-slate-400"><img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" /><figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
+        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="max-w-xs text-xs text-slate-400">{c[w]!.portal ? <p className="rounded-lg border border-slate-700 p-2">Typed their name and agreed in the customer portal, signed in with a link sent to {c[w]!.portal!.sentTo}. {c[w]!.portal!.code === 'matched' ? 'They gave the right code.' : 'No code was asked for.'} Checked by {c[w]!.portal!.confirmedBy}.</p> : <img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" />}<figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
       </div>}
       {copy && <p className="text-sm"><a href={copy.data} download={copy.name || 'Signed copy'} className="inline-flex items-center gap-1.5 font-semibold text-amber-300 underline"><Download className="h-4 w-4" /> The signed copy{copy.name ? ` (${copy.name})` : ''}</a></p>}
       {versions.length > 1 && <Compare versions={versions} />}

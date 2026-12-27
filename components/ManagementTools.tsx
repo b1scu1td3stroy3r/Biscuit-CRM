@@ -8,7 +8,7 @@
 // announcements, KPIs, and (directors) how the business is set up.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -17,16 +17,21 @@ import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVote
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ClaimDetails } from './ExpensesDesk';
+import { SalesStepsForm } from './SalesSteps';
+import { CompetitorsForm } from './Competitors';
+import { ReferralForm } from './Referrals';
+import { TerritoriesForm } from './Territories';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import AppraisalsDesk from './AppraisalsDesk';
 import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
 import { TargetsForm } from './TicketTargets';
 
-type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
+type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -79,6 +84,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     { id: 'workload', label: 'Workload', icon: <Gauge className="w-3.5 h-3.5" /> },
     { id: 'estimates', label: 'Estimates & departments', icon: <Timer className="w-3.5 h-3.5" /> },
     { id: 'people', label: '1:1s, goals & XP', icon: <Target className="w-3.5 h-3.5" /> },
+    { id: 'appraisals', label: 'Appraisals', icon: <NotebookPen className="w-3.5 h-3.5" /> },
     { id: 'approvals', label: `Approvals${inbox ? ` (${inbox})` : ''}`, icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
@@ -141,6 +147,8 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
 
       {tab === 'people' && <PeopleTab me={me} rows={rows} ones={ones} goals={goals} run={run} />}
 
+      {tab === 'appraisals' && <AppraisalsDesk me={me} />}
+
       {tab === 'approvals' && (
         <div className="space-y-3">
           {leavePending.length > 0 && (
@@ -167,7 +175,7 @@ function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: bool
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-100">{APPROVAL_LABEL[a.kind] ?? 'Request'}: {a.title} · {gbp(a.amount)}</p>
+        <p className="text-xs font-semibold text-slate-100">{APPROVAL_LABEL[a.kind] ?? 'Request'}: {a.title}{a.kind === 'sales_steps' && !a.amount ? '' : ` · ${gbp(a.amount)}`}</p>
         <span className="text-[10px] text-slate-500">from {a.requestedBy} · {a.createdAt.slice(0, 10)}</span>
       </div>
       <ul className="text-[11px] text-amber-200 list-disc ml-5">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -205,6 +213,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
         <div className="space-y-4">
           <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-100">1:1 with {person.name}</h3>
+            <p className="text-[11px] text-slate-400">With team sync on, anyone who can open the shared space can read these notes. Keep anything private in Appraisals, which stay on this computer.</p>
             <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
             <textarea aria-label="1:1 notes" rows={3} className={input} placeholder="How it went, wins, worries, support needed" value={note.notes} onChange={(e) => setNote({ ...note, notes: e.target.value })} />
             {note.actions.map((a, i) => (
@@ -312,7 +321,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, salesSteps: s.salesSteps, territories: s.territories, competitors: s.competitors, referralReward: s.referralReward, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -360,6 +369,14 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         <TwoPeople run={run} setup={s} onSetup={setS} />
       </section>
 
+      <SalesStepsForm value={s.salesSteps} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
+
+      <CompetitorsForm value={s.competitors} onChange={(competitors) => setS({ ...s, competitors })} />
+
+      <ReferralForm value={s.referralReward} onChange={(referralReward) => setS({ ...s, referralReward })} />
+
+      <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />
+
       <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
@@ -381,7 +398,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules, and so does leave. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes, purchase orders, leave, sales steps and territories follow these rules. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
     </div>
   );
 }

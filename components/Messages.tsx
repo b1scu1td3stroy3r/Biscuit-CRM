@@ -4,16 +4,20 @@
 // threads, what's waiting for you, search and a catch-up. See docs/messages.md.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AtSign, Bell, ChevronLeft, Hash, Lock, MessagesSquare, Plus, Search, ShieldAlert, Sparkles, User, Users, X } from 'lucide-react';
+import { AtSign, Bell, ChevronLeft, FileText, Hash, Phone, Zap, Lock, MessagesSquare, Plus, Search, ShieldAlert, Sparkles, User, Users, X } from 'lucide-react';
 import { AiState, aiState, summariseWithAi } from '../packages/storage/src/askAi';
-import { catchUp, forMe, GENERAL, isUnread, LINK_KINDS, LINK_NAME, LinkKind, Message, Room, search, Tell, threads, unreadIn } from '../packages/storage/src/messages';
+import { catchUp, forMe, GENERAL, isUnread, LINK_KINDS, LINK_NAME, LinkKind, Message, Room, inShort, search, Tell, threads, unreadIn } from '../packages/storage/src/messages';
 import { addChannel, addPrivateChannel, addToRoom, canClose, Chat, closeChannel, confirmComputer, directWith, isMine, markRead, setTell, standing, takeOut } from '../packages/storage/src/messageStore';
 import { loadTeamSyncSettings, syncClosely, syncSoon } from '../packages/storage/src/sync/teamSync';
 import { findRef } from '../packages/storage/src/workBoardStore';
+import { canManage } from '../packages/storage/src/messageStore';
+import { callIn, joinCall, useHub } from './CallBar';
+import { DocList, DocView } from './ChatDocs';
+import ChatSetup from './ChatSetup';
 import { Act, btn, Composer, dayOf, input, MessageRow, quiet, RecordChip, Records, useAct, why } from './MessageParts';
 import { useChat, useRecordRows } from './useChat';
 
-type View = { room: string; thread?: string; at?: string } | 'forme' | 'search' | 'catchup' | 'new';
+type View = { room: string; thread?: string; at?: string; /** A document, or the list of them. */ doc?: string } | 'setup' | 'forme' | 'search' | 'catchup' | 'new';
 interface Props { records: Omit<Records, 'rows'>; onTeamSync: () => void; /** A message to go straight to. */ start?: { room: string; id: string } | null; onStarted?: () => void }
 
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
@@ -25,7 +29,7 @@ const counted = (chat: Chat, r: Room) => ((chat.tell[r.id] ?? 'mentions') === 'n
 export default function Messages({ records: r, onTeamSync, start, onStarted }: Props) {
   const chat = useChat();
   const rows = useRecordRows(r.kinds);
-  const records: Records = { ...r, rows };
+  const records: Records = { ...r, rows, onDoc: (room, doc) => go({ room, doc }) };
   const [view, setView] = useState<View>({ room: GENERAL });
   /** On a phone the list and the conversation are separate screens. */
   const [list, setList] = useState(true);
@@ -61,6 +65,7 @@ export default function Messages({ records: r, onTeamSync, start, onStarted }: P
             <li><button onClick={() => go('catchup')} className={item(view === 'catchup')}><Sparkles className="h-4 w-4 text-slate-400" /> Catch up</button></li>
             <li><button onClick={() => go('search')} className={item(view === 'search')}><Search className="h-4 w-4 text-slate-400" /> Search</button></li>
             <li><button onClick={() => go('new')} className={item(view === 'new')}><Plus className="h-4 w-4 text-slate-400" /> New channel or message</button></li>
+            {canManage(chat.me) && <li><button onClick={() => go('setup')} className={item(view === 'setup')}><Zap className="h-4 w-4 text-slate-400" /> Automations and bots</button></li>}
           </ul>
           {group('Channels', live.filter((x) => x.kind === 'open'))}
           {group('Private', live.filter((x) => x.kind === 'private'))}
@@ -71,12 +76,13 @@ export default function Messages({ records: r, onTeamSync, start, onStarted }: P
         <div className={`${list ? 'hidden' : ''} min-w-0 md:block`}>
           <button onClick={() => setList(true)} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-300 md:hidden"><ChevronLeft className="h-4 w-4" /> All conversations</button>
           {error && <p role="alert" className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-200">{error}</p>}
-          {room && typeof view === 'object' && <Conversation key={room.id} room={room} chat={chat} records={records} act={act} thread={view.thread} at={view.at} onThread={(thread) => setView({ room: room.id, thread })} />}
+          {room && typeof view === 'object' && <Conversation key={room.id} room={room} chat={chat} records={records} act={act} thread={view.thread} at={view.at} doc={view.doc} onDoc={(doc) => setView({ room: room.id, doc })} onThread={(thread) => setView({ room: room.id, thread })} />}
+          {view === 'setup' && canManage(chat.me) && <ChatSetup chat={chat} act={act} shared={shared} />}
           {view === 'forme' && (
             <div className={`${card} space-y-2`}>
               <div className="flex items-center justify-between gap-2"><h2 className="font-bold">For you</h2>{waiting.length > 0 && <button className={quiet} onClick={() => act(async () => { for (const id of new Set(waiting.filter((w) => w.why === 'direct').map((w) => w.message.room))) await markRead(id); await markRead(null, waiting.map((w) => w.message.id)); })}>Mark all as seen</button>}</div>
               {!waiting.length ? <p className="text-sm text-slate-400">Nothing’s waiting. Mentions, direct messages and replies to you show here.</p>
-                : <ul className="space-y-1">{waiting.map(({ message: m, why: w }) => <li key={`${m.room}${m.id}`}><button onClick={() => { markRead(null, [m.id]); jump(m); }} className="w-full rounded-xl px-2.5 py-2 text-left hover:bg-slate-800"><span className="block text-xs text-slate-400">{w === 'mention' ? `${m.by.name} mentioned you in ${placeOf(chat, m.room)}` : w === 'reply' ? `${m.by.name} replied in ${placeOf(chat, m.room)}` : `${m.by.name} sent you a message`}</span><span className="line-clamp-2 text-sm">{m.text}</span></button></li>)}</ul>}
+                : <ul className="space-y-1">{waiting.map(({ message: m, why: w }) => <li key={`${m.room}${m.id}`}><button onClick={() => { markRead(null, [m.id]); jump(m); }} className="w-full rounded-xl px-2.5 py-2 text-left hover:bg-slate-800"><span className="block text-xs text-slate-400">{w === 'mention' ? `${m.by.name} mentioned you in ${placeOf(chat, m.room)}` : w === 'reply' ? `${m.by.name} replied in ${placeOf(chat, m.room)}` : `${m.by.name} sent you a message`}</span><span className="line-clamp-2 text-sm">{inShort(m)}</span></button></li>)}</ul>}
             </div>
           )}
           {view === 'search' && <Find chat={chat} records={records} act={act} onJump={jump} />}
@@ -88,8 +94,9 @@ export default function Messages({ records: r, onTeamSync, start, onStarted }: P
   );
 }
 
-function Conversation({ room, chat, records, act, thread, at, onThread }: { room: Room; chat: Chat; records: Records; act: Act; thread?: string; at?: string; onThread: (id?: string) => void }) {
+function Conversation({ room, chat, records, act, thread, at, doc, onDoc, onThread }: { doc?: string; onDoc: (id?: string) => void; room: Room; chat: Chat; records: Records; act: Act; thread?: string; at?: string; onThread: (id?: string) => void }) {
   const [people, setPeople] = useState(false);
+  const hub = useHub(), going = callIn(chat, room.id, hub), docs = chat.docs.filter((d) => d.room === room.id), shownDoc = doc && docs.find((d) => d.id === doc);
   const mine = isMine(chat.me);
   /** What had been read when this was opened, to show where the new ones start. */
   const [before] = useState(chat.seen);
@@ -97,19 +104,21 @@ function Conversation({ room, chat, records, act, thread, at, onThread }: { room
   const [shown, setShown] = useState(60);
   const place = at ? all.findIndex((t) => t.message.id === (thread ?? at)) : -1;
   const from = Math.max(0, Math.min(all.length - shown, place >= 0 ? place - 5 : Infinity));
-  const open = thread ? all.find((t) => t.message.id === thread) : undefined;
+  const open = thread && !doc ? all.find((t) => t.message.id === thread) : undefined;
   const box = useRef<HTMLDivElement>(null), last = all.at(-1)?.message.id, atEnd = useRef(true);
+  /** A picture or clip that's just loaded pushes the newest message off the bottom. */
+  const pin = () => { const el = box.current; if (el && atEnd.current) el.scrollTop = el.scrollHeight; };
   useEffect(() => { const el = box.current; if (el && !at && (atEnd.current || chat.messages.some((m) => m.id === last && mine(m.by)))) el.scrollTop = el.scrollHeight; }, [last, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (at) document.getElementById(`msg-${at}`)?.scrollIntoView({ block: 'center' }); }, [at]);
   // Seen once it's on screen. A reply only counts once its thread is open.
   const newOnes = chat.messages.filter((m) => m.room === room.id && isUnread(m, chat.seen, mine)).length;
   const toMe = forMe(chat.messages, chat.rooms, chat.seen, mine).filter((w) => w.message.room === room.id && (!w.message.replyTo || w.message.replyTo === thread)).map((w) => w.message.id).join();
   useEffect(() => {
-    const look = () => { if (document.visibilityState === 'visible' && (newOnes || toMe)) markRead(room.id, toMe ? toMe.split(',') : []).catch(() => {}); };
+    const look = () => { if (!doc && document.visibilityState === 'visible' && (newOnes || toMe)) markRead(room.id, toMe ? toMe.split(',') : []).catch(() => {}); };
     look();
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
-  }, [newOnes, toMe, room.id]);
+  }, [newOnes, toMe, room.id, doc]);
   const I = icon(room), tell = chat.tell[room.id] ?? 'mentions';
   const waiting = room.mine ? standing(chat, room).reduce((n, s) => n + s.waiting.length, 0) : 0;
   let day = '', marked = false;
@@ -120,13 +129,16 @@ function Conversation({ room, chat, records, act, thread, at, onThread }: { room
           <div className="min-w-0"><h2 className="flex items-center gap-2 font-bold"><I className="h-4 w-4 shrink-0 text-amber-300" /> <span className="truncate">{room.name}</span></h2>
             <p className="text-xs text-slate-400">{room.kind === 'open' ? `${room.about ? `${room.about}. ` : ''}Everyone in your team can read this.` : `Encrypted for ${room.members!.length === 1 ? 'you' : `the ${room.members!.length} people in it`}.${room.mine ? '' : ` Made by ${chat.private.find((x) => x.id === room.id)?.owner.startsWith('key:') ? room.members![0].name : chat.private.find((x) => x.id === room.id)?.owner}.`}`}</p></div>
           <div className="flex flex-wrap items-center gap-2">
+            {!room.closed && !room.removed && hub.call?.room !== room.id && <button disabled={hub.busy} onClick={() => void joinCall(chat, room.id, going)} className={going ? `${btn} bg-emerald-500 text-slate-950` : quiet}><Phone className="h-3.5 w-3.5" /> {hub.busy ? 'Joining…' : going ? `Join the call (${going.people.length})` : 'Call'}</button>}
+            <button aria-pressed={!!doc} onClick={() => onDoc(doc ? undefined : 'list')} className={`${quiet} aria-pressed:text-amber-300`}><FileText className="h-3.5 w-3.5" /> Documents{docs.length ? ` (${docs.length})` : ''}</button>
             <label className="flex items-center gap-1 text-xs text-slate-300"><Bell className="h-3.5 w-3.5" /><span className="sr-only">Tell me about</span><select className={`${input} !w-auto !py-1.5 text-xs`} value={tell} onChange={(e) => setTell(room.id, e.target.value as Tell)}><option value="all">Everything</option><option value="mentions">Mentions and replies</option><option value="none">Nothing</option></select></label>
             {room.members && <button aria-expanded={people} onClick={() => setPeople(!people)} className={quiet}><Users className="h-3.5 w-3.5" /> {room.members.length}{waiting > 0 && <span className="text-amber-300">, {waiting} to check</span>}</button>}
             {canClose(room, chat.me) && <button className={quiet} onClick={() => { if (room.closed || confirm('Close this channel? Nobody can write in it, but it can still be read, and you can open it again.')) act(() => closeChannel(chat.me, room.id, !room.closed)); }}>{room.closed ? 'Open again' : 'Close channel'}</button>}
           </div>
         </header>
         {people && <People room={room} chat={chat} act={act} />}
-        <div ref={box} onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} role="log" aria-label={`Messages in ${room.name}`} tabIndex={0} className="max-h-[58vh] min-h-48 overflow-y-auto">
+        {shownDoc ? <DocView key={shownDoc.id} doc={shownDoc} room={room} chat={chat} records={records} act={act} onBack={() => onDoc('list')} /> : doc ? <DocList room={room} chat={chat} act={act} onOpen={onDoc} /> : <>
+        <div ref={box} onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} onLoadCapture={pin} onLoadedMetadataCapture={pin} role="log" aria-label={`Messages in ${room.name}`} tabIndex={0} className="max-h-[58vh] min-h-48 overflow-y-auto">
           {from > 0 && <button onClick={() => { atEnd.current = false; setShown(all.length - from + 60); }} className={`${quiet} mx-auto mb-2 block`}>Show earlier messages</button>}
           {!all.length && <p className="p-4 text-sm text-slate-400">{room.kind === 'open' ? 'Nothing here yet. Say what’s going on, and link the customer, job or invoice it’s about.' : 'Nothing here yet. Only the people in it can read what’s said.'}</p>}
           {all.slice(from).map(({ message: m, replies, orphan }) => {
@@ -143,6 +155,7 @@ function Conversation({ room, chat, records, act, thread, at, onThread }: { room
           })}
         </div>
         {room.removed ? <p className="text-sm text-slate-400">You’re no longer in this channel. You can still read what was said while you were.</p> : room.closed ? <p className="text-sm text-slate-400">This channel is closed.</p> : <Composer room={room} chat={chat} records={records} act={act} />}
+        </>}
       </div>
       {open && (
         <aside aria-label="Replies" className={`${card} flex min-w-0 flex-col gap-3`}>
@@ -219,16 +232,17 @@ function NewRoom({ chat, shared, act, onMade, onTeamSync }: { chat: Chat; shared
   );
 }
 
+const docWords = (chat: Chat) => new Map(chat.docs.map((d) => [d.id, [d.title, ...chat.parts.filter((p) => p.docId === d.id).map((p) => p.text)].join(' ')]));
 function Find({ chat, records, act, onJump }: { chat: Chat; records: Records; act: Act; onJump: (m: Message) => void }) {
   const [q, setQ] = useState<{ words: string; room: string; by: string; kind: string; from: string; to: string }>({ words: '', room: '', by: '', kind: '', from: '', to: '' });
-  const found = search(chat.messages, { words: q.words, room: q.room || undefined, by: q.by || undefined, kind: (q.kind || undefined) as LinkKind | undefined, from: q.from, to: q.to });
+  const found = search(chat.messages, { words: q.words, room: q.room || undefined, by: q.by || undefined, kind: (q.kind || undefined) as LinkKind | undefined, from: q.from, to: q.to }, docWords(chat));
   const people = [...new Map(chat.messages.map((m) => [m.by.id, m.by])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const some = `${input} !w-auto !py-1.5 text-xs`;
   const asked = !!(q.words.trim() || q.by || q.kind || q.from || q.to);
   return (
     <div className={`${card} space-y-3`}>
       <h2 className="font-bold">Search messages</h2>
-      <input autoFocus type="search" aria-label="Words to find" className={input} placeholder="What was said, who said it, or the record it was about" value={q.words} onChange={(e) => setQ({ ...q, words: e.target.value })} />
+      <input autoFocus type="search" aria-label="Words to find" className={input} placeholder="What was said, who said it, or a record, file or document" value={q.words} onChange={(e) => setQ({ ...q, words: e.target.value })} />
       <div className="flex flex-wrap gap-2">
         <select aria-label="Channel" className={some} value={q.room} onChange={(e) => setQ({ ...q, room: e.target.value })}><option value="">Anywhere</option>{chat.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
         <select aria-label="From" className={some} value={q.by} onChange={(e) => setQ({ ...q, by: e.target.value })}><option value="">Anyone</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
@@ -250,8 +264,8 @@ function CatchUpView({ chat, records, onJump }: { chat: Chat; records: Records; 
   const some = chat.messages.filter((m) => m.at >= since && (!room || m.room === room)).sort((a, b) => a.at.localeCompare(b.at));
   const c = catchUp(some, chat.reactions, chat.messages);
   const again = (f: () => void) => { setSummary(''); f(); };
-  const ask = async () => { setBusy(true); try { setSummary((await summariseWithAi(some.map((m) => `${m.by.name}: ${m.text.replace(/\s+/g, ' ')}`))) || 'It couldn’t sum these up. Try fewer messages.'); } catch (e) { setSummary(why(e)); } setBusy(false); };
-  const part = (title: string, list: Message[], none: string) => <section><h3 className="text-sm font-bold">{title}</h3>{!list.length ? <p className="text-xs text-slate-400">{none}</p> : <ul>{list.map((m) => <li key={`${m.room}${m.id}`}><button onClick={() => onJump(m)} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-800"><b>{m.by.name}</b>: <span className="text-slate-200">{m.text}</span> <span className="text-xs text-slate-400">in {placeOf(chat, m.room)}</span></button></li>)}</ul>}</section>;
+  const ask = async () => { setBusy(true); try { setSummary((await summariseWithAi(some.map((m) => `${m.by.name}: ${inShort(m).replace(/\s+/g, ' ')}`))) || 'It couldn’t sum these up. Try fewer messages.'); } catch (e) { setSummary(why(e)); } setBusy(false); };
+  const part = (title: string, list: Message[], none: string) => <section><h3 className="text-sm font-bold">{title}</h3>{!list.length ? <p className="text-xs text-slate-400">{none}</p> : <ul>{list.map((m) => <li key={`${m.room}${m.id}`}><button onClick={() => onJump(m)} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-800"><b>{m.by.name}</b>: <span className="text-slate-200">{inShort(m)}</span> <span className="text-xs text-slate-400">in {placeOf(chat, m.room)}</span></button></li>)}</ul>}</section>;
   return (
     <div className={`${card} space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Catch up</h2>
@@ -299,7 +313,7 @@ export function MessagesButton({ onOpen, on }: { onOpen: (m?: Message) => void; 
       if (first || !canTell() || Notification.permission !== 'granted' || (on && document.visibilityState === 'visible' && document.hasFocus())) continue;
       const room = chat.rooms.find((r) => r.id === m.room);
       // Pop-ups can show on a locked screen, so a private one doesn't say what it says.
-      try { const n = new Notification(room?.kind === 'open' ? `${m.by.name} in ${room.name}` : `${m.by.name} sent a private message`, { body: room?.kind === 'open' ? m.text.slice(0, 140) : 'Open Biscuit to read it.', tag: m.id }); n.onclick = () => { window.focus(); onOpen(m); n.close(); }; } catch { /* some phones don't allow these */ }
+      try { const n = new Notification(room?.kind === 'open' ? `${m.by.name} in ${room.name}` : `${m.by.name} sent a private message`, { body: room?.kind === 'open' ? inShort(m).slice(0, 140) : 'Open Biscuit to read it.', tag: m.id }); n.onclick = () => { window.focus(); onOpen(m); n.close(); }; } catch { /* some phones don't allow these */ }
     }
   }, [chat]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = waiting.length;

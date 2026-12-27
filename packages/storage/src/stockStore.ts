@@ -18,6 +18,8 @@ import { postingsForPurchaseInvoice, splitNet } from './vat';
 import { batchKey, holdings, loose, movesOf, partsProblem, StockPart, suggest } from './warehouse';
 
 const now = () => new Date().toISOString();
+/** Things measured in kg or metres: 0.1 + 0.2 is 0.3 here. */
+const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function withStatus(i: InventoryItem): InventoryItem {
   const level = { sku: i.sku, name: i.name, onHand: Number(i.onHand) || 0, reserved: Number(i.reserved) || 0, reorderPoint: i.reorderPoint, reorderQty: i.reorderQty };
@@ -41,7 +43,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
       const id = await db.inventory.add(withStatus({ sku, name: p.name || sku, category: 'General', binLocation: p.location || '', onHand: 0, reserved: 0, availableToSell: 0, status: 'Critical', updatedAt: now() }));
       item = await db.inventory.get(id);
     }
-    const next = withStatus({ ...item!, onHand: (Number(item!.onHand) || 0) + p.onHandDelta, reserved: Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta), binLocation: p.location || item!.binLocation });
+    const next = withStatus({ ...item!, onHand: tidy((Number(item!.onHand) || 0) + p.onHandDelta), reserved: tidy(Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta)), binLocation: p.location || item!.binLocation });
     if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
     let parts: StockPart[] | undefined = p.parts?.map((x) => ({ place: x.place || undefined, batch: x.batch?.trim() ? batchKey(x.batch) : undefined, expires: x.expires || undefined, qty: x.qty }));
     if (parts?.length || (!parts && p.onHandDelta < 0 && !item!.tracks)) {
@@ -53,7 +55,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
     await db.inventory.update(item!.id!, next);
     await db.stockMovements.add({ id: p.id ?? newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
       // What actually changed: reserved never goes below zero, and history must add up to the count.
-      reservedDelta: next.reserved - (Number(item!.reserved) || 0), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });
+      reservedDelta: tidy(next.reserved - (Number(item!.reserved) || 0)), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });
   });
 }
 
@@ -61,7 +63,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
 export async function countStock(sku: string, counted: number, reason: string, by?: string) {
   const item = await findItem(sku);
   if (!item) throw new Error('Item not found.');
-  const delta = Math.round(counted) - (Number(item.onHand) || 0);
+  const delta = tidy(counted - (Number(item.onHand) || 0));
   if (delta === 0) return;
   if (counted < (Number(item.reserved) || 0)) throw new Error(`${item.reserved} are reserved for orders: release those first, or count again.`);
   await moveStock({ sku, type: 'adjust', onHandDelta: delta, reservedDelta: 0, note: reason, by });
@@ -157,7 +159,7 @@ export async function receiveGoods(poId: string, delivered: { index: number; qty
 export async function fillBackorders(sku: string, by?: string) {
   const item = await findItem(sku);
   if (!item) return;
-  const free = available({ onHand: item.onHand, reserved: item.reserved });
+  const free = tidy(available({ onHand: item.onHand, reserved: item.reserved }));
   if (free <= 0) return;
   const orders: any[] = await db.table('dispatchOrders').toArray();
   const plan = allocateBackorders(orders, sku, free);

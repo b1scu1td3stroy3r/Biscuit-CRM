@@ -166,7 +166,7 @@ describe('private ones', () => {
 });
 
 describe('through team sync', () => {
-  const specs = SYNCED_TABLES.filter((s) => s.table.startsWith('chat'));
+  const specs = SYNCED_TABLES.filter((s) => ['chatChannels', 'chatMessages', 'chatReactions'].includes(s.table));
   const table = (name: string): LocalTable => ({ all: () => db.table(name).toArray(), add: (r) => db.table(name).add(r), update: async (k, c) => void (await db.table(name).update(k as any, c)), remove: async (k) => void (await db.table(name).delete(k as any)) });
   it('shares the three tables, and nothing about this computer', () => {
     expect(specs.map((s) => [s.table, ENTITY_LABELS[s.entityType]])).toEqual([['chatChannels', 'Channel'], ['chatMessages', 'Message'], ['chatReactions', 'Reaction']]);

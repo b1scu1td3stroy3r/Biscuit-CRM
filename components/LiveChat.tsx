@@ -127,7 +127,7 @@ export default function LiveChat({ contacts, onOpenContact, currentUser }: { con
             {lines.map(l => <div key={l.id} className={`max-w-[85%] w-fit px-2.5 py-1.5 rounded-xl whitespace-pre-wrap break-words ${l.from === 'us' ? 'ml-auto bg-emerald-800 text-white' : 'bg-slate-800'} ${l.sending ? 'opacity-60' : ''}`}><span className="block text-[10px] text-slate-300">{l.name} · {l.sending ? 'sending' : time(l.at)}</span>{l.text}</div>)}
           </div>
           <form onSubmit={send} className="flex items-end gap-2 p-3 border-t border-slate-800">
-            <textarea aria-label={`Reply to ${chat.name}`} rows={2} maxLength={1000} value={drafts[chat.id] || ''} onChange={e => setDrafts(d => ({ ...d, [chat.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5" />
+            <textarea data-quick-customer={known?.id} aria-label={`Reply to ${chat.name}`} rows={2} maxLength={1000} value={drafts[chat.id] || ''} onChange={e => setDrafts(d => ({ ...d, [chat.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5" />
             <button aria-label="Send" className="p-2.5 rounded-lg bg-emerald-600 text-white"><Send className="w-4 h-4" /></button>
           </form>
         </>

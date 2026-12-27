@@ -26,7 +26,7 @@ Set **Keep track of** on the item (Procurement → Live Stock Levels → Edit).
 | By serial number | One number for each item. The same one can't be in stock twice |
 
 - **Picking an order** asks which shelf and batch. It suggests the soonest to expire and won't use anything that's expired. Scan to check, and it says if you've picked up the wrong item.
-- **Batches and dates** lists what's about to expire. It also follows a batch from the delivery it came in on to every customer who had some, for a recall.
+- **Batches and dates** lists what's about to expire. It also follows a batch from the delivery it came in on to every customer who had some, for a recall, including through things you [make](making.md).
 
 **Biscuit never guesses a batch or serial number.** If stock goes out without anyone saying which (materials used on a job, for example), the item says how many, so a recall list isn't wrong without you knowing. It's a record to help you. It doesn't know which rules on traceability apply to you.
 

@@ -4,6 +4,10 @@
 // sales order it takes. Pure rules; saved under one settings key.
 
 import { rank, Tier } from './progression';
+import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
+import { cleanReward, ReferralReward, rewardProblem } from './referrals';
+import { cleanTerritories, territoriesProblem, Territory } from './territories';
+import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
 export type OrgShape = 'sole_trader' | 'flat' | 'hierarchical' | 'matrix' | 'multi_site';
@@ -26,6 +30,14 @@ export interface BusinessStructure {
   twoForPayments?: boolean;
   /** How quickly customers' tickets should be answered and sorted out (ticketTargets.ts). None until someone sets them. */
   tickets?: TicketTargets;
+  /** What has to happen before a customer moves on (salesSteps.ts). None until someone adds them. */
+  salesSteps?: SalesStep[];
+  /** Competitors, and what to say when they come up (competitors.ts). */
+  competitors?: Competitor[];
+  /** What someone gets for sending a new customer (referrals.ts). None until someone sets it. */
+  referralReward?: ReferralReward;
+  /** Who looks after which area (territories.ts). None until someone adds them. */
+  territories?: Territory[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -91,6 +103,10 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const shape = (raw?.shape && raw.shape in SHAPE_LABEL ? raw.shape : 'hierarchical') as OrgShape;
   const p = preset(shape);
   const tickets = cleanTargets(raw?.tickets);
+  const salesSteps = cleanSteps(raw?.salesSteps);
+  const competitors = cleanCompetitors(raw?.competitors);
+  const referralReward = cleanReward(raw?.referralReward);
+  const territories = cleanTerritories(raw?.territories);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -100,6 +116,10 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
     ...(tickets ? { tickets } : {}),
+    ...(salesSteps.length ? { salesSteps } : {}),
+    ...(competitors.length ? { competitors } : {}),
+    ...(referralReward ? { referralReward } : {}),
+    ...(territories.length ? { territories } : {}),
   };
 }
 
@@ -112,6 +132,14 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (s.shape === 'multi_site' && !s.sites.length) errs.push('Add at least one site.');
   const late = s.tickets && targetsProblem(s.tickets);
   if (late) errs.push(late);
+  const steps = s.salesSteps && stepsProblem(s.salesSteps);
+  if (steps) errs.push(steps);
+  const rivals = s.competitors && competitorsProblem(s.competitors);
+  if (rivals) errs.push(rivals);
+  const reward = s.referralReward && rewardProblem(s.referralReward);
+  if (reward) errs.push(reward);
+  const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
+  if (areas) errs.push(areas);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

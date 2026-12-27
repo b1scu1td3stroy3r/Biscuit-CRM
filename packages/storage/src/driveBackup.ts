@@ -41,7 +41,9 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Tables that hold secrets and must never leave the browser in a backup. */
 // syncState is this device's sync identity and position; restoring it elsewhere would clash.
 // chatRooms holds the keys to private channels, which would open the sealed messages in the same backup.
-export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms']);
+// The files sent with messages are in the shared space already, and could be hundreds of megabytes. Call
+// signals mean nothing later, and chatShared holds the team's key to its relay.
+export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms', 'chatFiles', 'chatSignals', 'chatShared']);
 
 /** settings rows whose key looks like a credential are left out too. */
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
@@ -51,7 +53,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open. Left out of backups, and kept through a restore.
  */
-export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell']);
+export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell']);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
@@ -136,7 +138,7 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
 }
 
 // Tables Biscuit fills in by itself. A browser with only these has no business data in it.
-const HOUSEKEEPING = new Set(['settings', 'localDocs', 'newsFeed', 'auditLogs', 'templates', 'outbox', 'mutationLog', 'employees']);
+const HOUSEKEEPING = new Set(['settings', 'localDocs', 'newsFeed', 'auditLogs', 'templates', 'outbox', 'mutationLog', 'employees', 'quickUses']);
 
 /** Business records in a snapshot. The person's own roster entry doesn't count. */
 export function businessRecords(s: BackupSnapshot): number {

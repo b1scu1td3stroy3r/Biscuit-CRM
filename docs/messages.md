@@ -12,16 +12,99 @@ It needs [team sync](sync-and-access.md) to reach anyone else. Without it, open 
 - **Messages about this:** customers, invoices, jobs and customer tickets show everything said about them, with a box to say more. It's the same message in both places.
 - **Replies, mentions and reactions:** write `@` and a name to point someone out. Edit or delete your own messages.
 - **For you:** mentions, direct messages, and replies in conversations you're part of.
+- **Calls:** talk, use cameras or share a screen with up to 6 people, from any channel or direct message.
+- **Files and clips:** attach or paste files, or record your voice, a video or your screen for up to 3 minutes.
+- **Documents:** write notes or a plan together in a channel, with what people say about it alongside. Two people can change it at once.
+- **Commands:** type `/` to ask Biscuit things such as who's off today or how an invoice stands.
+- **Automations and bots:** for managers. Post when an invoice is paid, make a task when someone says "refund", or let your website post in a channel.
 - **Decisions and tasks:** mark a message as decided, or turn it into a task with a name and a date.
 - **Catch up:** what was decided, the questions nobody's answered, and the records that came up, for the last day, week or month. That part has no AI. Where Chrome has its own AI on the computer, it can also write a summary, and nothing is sent anywhere.
-- **Search:** by word, person, channel, date, or what kind of record it was about. Customer names work too. The quick search (⌘K or Ctrl K) finds messages as well.
+- **Search:** by word (in messages, documents and file names), person, channel, date, or what kind of record it was about. Customer names work too. The quick search (⌘K or Ctrl K) finds messages as well.
 - **Pop-ups:** press **Tell me on this computer**, then choose for each channel: everything, mentions and replies, or nothing. They only appear while Biscuit is open. A private message's pop-up doesn't say what it says.
 
 ## How quickly messages arrive
 
 Messages travel through your own Google Drive, SharePoint, folder or server, not a chat service. With Messages open, Biscuit sends about 2 seconds after you press Send and checks for new ones every 12 seconds, so expect 5 to 20 seconds. On other screens it checks once a minute. If Biscuit isn't open, they wait until it is.
 
-That's quick enough to sort out an order, but it isn't a phone call.
+**To make it a second or two,** connect your free [webhook relay](../workers/webhook-relay/README.md), then a manager opens **Messages → Automations and bots** and presses **Switch on for the team**. If you set the relay up before Messages was added, deploy it again first. The relay only says "there's something new"; the messages still go through your own storage. If it's down, Messages goes back to its usual speed.
+
+## Calls
+
+Press **Call** in a channel or direct message. A direct message rings on the other person's screen, on whatever screen of Biscuit they're on. A channel shows **Join the call**, and rings only for people who've chosen to hear about everything there. The call carries on while you work on something else.
+
+- Sound, cameras and screens go straight between your computers, encrypted by the browser. They're never recorded or kept.
+- Without a relay, it can take 10 to 20 seconds to ring and as long again to connect. With one it's a second or two.
+- Up to 6 people. Each person sends to every other, so more would need a server in the middle.
+- Phones and tablets can join from a browser, but can't share their screen.
+- Biscuit has to be open to ring. It isn't a phone line, so don't rely on it for emergencies.
+
+**If a call says it couldn't connect,** one of the networks is blocking direct calls. Some offices and mobile networks do. Another network often works, such as a phone's hotspot. To fix it for everyone, add a call relay to your webhook relay: Cloudflare's TURN service, which passes on the encrypted call. It includes 1,000 GB a month free, then costs $0.05 a GB (checked 27 December 2026), so set a billing alert. The steps are in [the relay's guide](../workers/webhook-relay/README.md#a-call-relay-optional).
+
+**What others can see:** people in a call can see each other's IP address, as with most direct calls. So can Cloudflare, whose free service tells each computer its own public address. Colleagues who can open your shared folder can see that a private call happened and when, but not who was in it by name or what was said.
+
+## Files and clips
+
+Up to 20 MB each, 5 to a message. Each is encrypted with its own key, which is in the message. So a file in a private channel can only be opened by the people in it, and one in an open channel by anyone in your team. They're kept in your own storage, and count towards its space.
+
+Deleting the message deletes the shared copy too, moving it to the bin in Google Drive or SharePoint. Someone who's already opened it may still have it.
+
+Biscuit doesn't check files for viruses. Pictures and clips show in Biscuit; everything else is only ever downloaded.
+
+## Documents in a channel
+
+Press **Documents** in a channel. Start with a blank page or a template. It saves as you go, and each paragraph is saved separately, so people can work on different parts without getting in each other's way. If two people change the same paragraph at once, Biscuit keeps both changes, on separate lines where it can't join them.
+
+It isn't Google Docs: you see each other's changes every few seconds, not letter by letter, and there are no tables, pictures or old versions. For insurance, certificates and forms, use [Documents](documents-and-handbook.md) in Tools & Analytics instead.
+
+## Commands
+
+Type `/` in any message box. Only you see the answer, until you press **Share**. You're only offered what your role can see.
+
+| Type | For |
+|---|---|
+| `/owed` or `/owed Hughes` | What you're owed, and who by |
+| `/invoice 1042` | How an invoice stands |
+| `/customer Hughes` | Their phone, email and stage |
+| `/jobs`, `/jobs tomorrow` or `/jobs Sam` | Who's where |
+| `/stock boiler` | How many are free to sell |
+| `/ticket 12` | How a customer's problem stands |
+| `/off` | Who's on leave today |
+| `/task Ring the supplier` | Adds a task for you, due in a week |
+
+Your [quick actions](quick-actions.md) work here too, such as `/thanks`. If a command and a quick action start the same way, the command comes first at the start of a message, and the quick action anywhere else in it.
+
+## Automations
+
+**Messages → Automations and bots**, for managers. Each has one thing that sets it off and one thing it does.
+
+- **When:** something happens in the business (an invoice is paid or overdue, a quote is accepted, a job is finished, stock runs low and others), it's a set time, someone says certain words, or something's marked as decided.
+- **Then:** post a message or add a task.
+
+An automation runs on the computer that switched it on, while Biscuit is open there. If it was closed, it catches up when it's opened, and posts one line if a lot happened. It never posts the same thing twice. Amounts posted in an open channel can be read by everyone in the team, and Biscuit says so.
+
+## Bots, for your own programs
+
+A bot lets another program post in one open channel, through your own relay. Bots can't be in private channels, and can't read anything. Make one under **Automations and bots**; **How to use it** gives you its address and token.
+
+```bash
+curl -X POST 'https://your-relay.workers.dev/bot/BOT_ID' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"New order from the website"}'
+```
+
+It answers `202` once the message is waiting. A computer that's connected to the relay collects it, usually in a second or two if Biscuit is open. The most is 4,000 characters, 30 posts a minute and 1,000 a day.
+
+**Commands.** Give the bot a command, such as `/deploy`, and an `https://` address. When someone types it in the bot's channel, Biscuit sends this, [signed the same way as webhooks](webhooks.md):
+
+```json
+{ "id": "…", "event": "message.command", "created": "2026-12-27T10:00:00.000Z",
+  "data": { "command": "deploy", "text": "the site", "message_id": "…", "channel": "General", "from": "Sam Smith" } }
+```
+
+Post back with `"reply_to": "<message_id>"` to answer underneath. The name is whoever typed it, but anyone who can write to your shared folder could fake one, so don't let a command do anything dangerous by itself.
+
+**If a token leaks,** press **Change the token**. The relay may still answer `202` to the old one, but Biscuit throws those posts away.
 
 ## How private channels work
 
@@ -39,7 +122,7 @@ Your shared folder lets everyone in the team read every file in it. So hiding a 
 
 ### What it doesn't hide
 
-- That a private channel exists, how many computers are in it, and which account sent something and when.
+- That a private channel, call, file or document exists, how many computers are in it, and which account sent something and when.
 - Anything from someone who can use your unlocked computer.
 - A task made from a private message. Tasks are shared with the team, and Biscuit says so first.
 
@@ -55,7 +138,7 @@ Someone could delete a colleague's message the same way. Don't use Messages as y
 
 ## Limits
 
-- 4,000 characters a message. No files, voice or video yet: link a file in your own Drive or SharePoint instead.
+- 4,000 characters a message. Files up to 20 MB: link to bigger ones in your own Drive or SharePoint.
 - Messages stay until they're deleted. In a test, a check with nothing new took half a second with 20,000 messages, before the time to reach your storage. There's no automatic clearing of old ones yet.
 - Customers and suppliers can't join a channel. Customers can write to you through [their own page](customer-portal.md).
 - Quotes and purchase orders can be linked to, but don't show their messages on their own screens yet.
@@ -67,7 +150,11 @@ Someone could delete a colleague's message the same way. Don't use Messages as y
 | What a message is, threads, unread, search, catch-up | `packages/storage/src/messages.ts` |
 | Saving, opening private ones, following them through sync | `packages/storage/src/messageStore.ts` |
 | Keys, grants and encryption | `packages/storage/src/sync/privateChannels.ts` |
-| Screens | `components/Messages.tsx`, `MessageParts.tsx`, `RecordTalk.tsx` |
-| Tests | `tests/messages.test.ts`, `tests/privateChannels.test.ts` |
+| Files, and documents with two people's changes put together | `chatFiles.ts`, `chatDocs.ts` in `packages/storage/src` |
+| Calls: who's in one, connecting, and the one this computer's in | `calls.ts`, `callHub.ts` |
+| Commands, automations, bots | `chatCommands.ts`, `chatRules.ts`, `chatBots.ts` |
+| The relay's side: the bell, call set-up, bots' posts | `teamRelay.ts` |
+| Screens | `components/Messages.tsx`, `MessageParts.tsx`, `RecordTalk.tsx`, `CallBar.tsx`, `ChatDocs.tsx`, `ChatMedia.tsx`, `ChatSetup.tsx` |
+| Tests | `tests/messages.test.ts`, `privateChannels.test.ts`, `chatExtras.test.ts`, `calls.test.ts`, `teamRelay.test.ts` |
 
 ECDH P-256 between computers, HKDF-SHA-256, and AES-256-GCM with the channel, record and key bound in as additional data. A channel is known by its owner's account and its ID together, so a grant from anyone else is a different channel and can't replace a key. There is no forward secrecy: someone who gets a channel's key can read everything sent with it.

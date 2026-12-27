@@ -2,6 +2,84 @@
 
 ## Unreleased
 
+**Competitors and referrals** (27 December 2026)
+- Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
+- When a quote is turned down, record why and who they chose. It can be filled in later.
+- Won and lost (Quotes): how many quotes you win, why the rest are lost, and how you do against each competitor.
+- Referrals (Marketing → Referrals): who sent you each customer, what those customers have been invoiced, and who's owed a reward. Set the reward in Business set-up. Biscuit keeps a note once it's given; it doesn't move money.
+
+**Targets and orders show what really happened** (27 December 2026)
+- Fixed: Sales this month, on the pipeline, counted a customer as a sale whenever their record was edited, lost sales once the order moved on, and compared every call ever logged with this month's sales.
+- Fixed: Management → KPIs & targets worked out money as £1,250 for every deal, and counted all time against a daily, weekly or monthly target. Any figures it showed for money were wrong.
+- Fixed: a target the MD set for a department was saved for the MD, so nobody's screen used it. Those old ones now show as Whole business. Delete and set them again if they were meant for a department.
+- Fixed: Orders, in Customer Services, made up order numbers and values from the customer list. It now shows the real orders from Operations.
+- Fixed: Customer Services showed answer-speed, ticket and refund limits that nobody had set.
+- Fixed: a sales order's announcement always said it was by the Managing Director. It says who raised it.
+- Sales, value, calls and tickets are counted from your records, once each. Targets can be for a person, a department or the whole business, show in Employee Hub, leave out bank holidays, and are shared by team sync.
+
+**Charge a saved card for repeat invoices** (27 December 2026)
+- For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
+- Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
+- Repeat invoices ask who's buying. New UK rules for selling subscriptions to people start on 1 January 2027, so Biscuit doesn't keep a person's card.
+**Fixes from two people testing on Microsoft 365** (27 December 2026)
+- Org Roster: a Team Leader or above can be chosen as someone's manager straight away. You had to raise their clearance level as well, and nothing said so.
+- Org Roster: Customer Services is in the list of departments when you add someone.
+- When two people change the same thing, a colleague's version shows their name as well as their email.
+
+**Try two versions of a website form** (27 December 2026)
+- Show each version to about half your visitors and see which brings in more enquiries. No cookies. ([guide](docs/marketing.md#trying-two-versions-of-a-form)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
+- Biscuit only names a winner when the gap is much bigger than chance usually makes, so checking every day doesn't fool you.
+
+**Automations that split** (27 December 2026)
+- Send people two ways depending on what they do, such as thanking those who accept a quote and reminding those who don't. ([guide](docs/marketing.md#automations))
+- A split can wait for something to happen: the yes side runs as soon as it does, and the no side when the time is up.
+- Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
+- If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
+- A new starting point: **Thank or remind after a quote**.
+**Biscuit Intelligence** (27 December 2026)
+- Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
+- Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
+- During a call: what you haven't asked yet, and what to say when price or a competitor comes up.
+- Deals at risk, which also lower the lead score, with the reason.
+- A library of best calls with the customer's details taken out, and training made from them.
+- For managers: scores over time, what to coach, and whether better calls lead to sales.
+- Private to your computer unless you share a call, and deleted after 90 days unless you change that. See [call-intelligence.md](docs/call-intelligence.md).
+- Call recordings now have you on the left and the other person on the right.
+- A call's length no longer includes the time spent saving its recording.
+
+**Making things** (27 December 2026)
+- New Making screen: recipes, what's being made, what's short, and a timetable. ([guide](docs/making.md))
+- Starting something keeps its parts. Recording some made takes the parts off stock, puts the finished ones on, and gives them to customers waiting.
+- See what each one really cost: parts, time and the ones that went wrong.
+- What's short counts parts inside parts, and drafts a purchase order for each supplier.
+- Batches can be followed from a part into what it was made into, and on to who had it.
+- Stock can be counted in parts of a unit, such as 2.5 kg. Before, a count was rounded to a whole number.
+- Removed: an old bill of materials screen that nothing opened.
+
+**Sales territories** (27 December 2026)
+- Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
+- With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.
+- Share out customers you already have, after seeing who'd go where.
+- Website forms: a ready-made postcode question, and enquiries say who they're with.
+- Fixed: changing a customer's account manager left the last person able to see them on their own computer, and getting the credit when they paid.
+
+**CIS tax in the cash forecast** (27 December 2026)
+- Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
+- "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.
+**Sales steps** (27 December 2026)
+- Choose what has to happen before a customer moves to each stage, such as a visit booked or a budget confirmed, in Management → Business set-up. Off until you add some. ([guide](docs/sales-steps.md))
+- Biscuit checks what it can see, such as calls, visits, quotes and signed contracts. Someone ticks the rest.
+- Skipping needs a reason, and someone senior enough to agree. Requests go to Management → Approvals.
+- The board, a logged call and automations follow the same steps. An order still moves a customer on, and any steps missed go in the audit log.
+- Fixed: a customer's panel kept showing their old stage after they'd moved, Callback was missing from its list of stages, and an MD had no Pipeline button to get back to the board.
+
+**Ask about your money could be wrong once there was a payday** (27 December 2026)
+- "Will I run out of money?" left out wages, PAYE and pensions waiting in Payroll, so it could say you were fine when Cash coming up said you weren't. Both now use the same forecast.
+- "Do I owe HMRC anything?" said there were no bills to pay, whatever you owed. It now adds up PAYE, CIS and VAT so far, and says what it leaves out.
+- "What do I owe?" includes unpaid wages, PAYE and pensions.
+- "How much did I invoice in November?" is understood.
+- Escape closes the shift form in the rota.
+
 **Small fixes from testing on the live site** (27 December 2026)
 - Boards: Escape closes an item while you're in one of its boxes. If you'd changed that box, the first press still undoes the change.
 - Paying a bill: the suggested bank reference is the invoice number, without a cut-off `[PO: Di` on the end.
@@ -14,6 +92,7 @@
 - Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
 - Google backups only ever go to a folder you own. Biscuit found its folder by name, so once team sync was allowed, someone could share a folder with the same name and a new browser could have sent its backups there. A remembered folder is checked too.
 - The cross-site check and security headers can't be skipped by adding a prefetch header to a request.
+- An email address with `?bcc=` hidden in it can't add a recipient to an email that opens in your mail app.
 - A device's signing key is left out of backups and kept through a restore. Restoring used to replace it with a dead copy, which stopped team sync through folders and servers.
 - A malformed record from a colleague can't crash everyone's screens, and record IDs that name built-in object parts are refused.
 - Wrong passcodes on the screen lock are counted across reloads.
@@ -29,6 +108,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Notes on a customer or deal: a second note added without closing the panel wiped the first. Notes added during a call, or by a colleague while the panel was open, could be lost the same way. Notes already lost can't be brought back, except from a backup.
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
 - People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
 - Card payments: if the tab closed just after a card was charged, the invoice stayed unpaid and could be charged again. Biscuit now finds these at Stripe, asks before recording them, and won't charge a card again for an invoice with one waiting.
@@ -50,9 +130,16 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Quick actions (More → Quick actions): type `/` and a word in almost any box, and Biscuit writes the text with the customer's details in it. They can ask questions, pick from lists, do sums, change what they say, fill in other boxes on a form, and add a note or task. Share them with the team, and see which get used. A free extension uses them on other websites. This replaces Template Vault, which could only be read. See [quick-actions.md](docs/quick-actions.md).
+- Write an email from a customer or deal, sent from your own Gmail or Outlook and added to their notes. Emailing someone now counts as being in touch in their lead score.
+- Contracts can be signed in the customer portal (experimental): the customer types their name and a code you give them by phone, and nothing changes until someone at your end confirms it. **Deploy your portal again first.** Not for deeds. See [contracts.md](docs/contracts.md#ask-a-customer-to-sign-on-their-own-device).
+- Prices and bundles (Quotes → Prices and bundles): prices for chosen customers, for bigger orders or between two dates, and stock items sold together. Quotes fill them in and keep them right as the quantity changes. A bundle is one line for the customer, and its parts are reserved, picked and refunded as themselves. **Approval:** lowering the price of a stock item now counts as a discount, so it can't get round your discount rule. See [prices-and-bundles.md](docs/prices-and-bundles.md).
+- Documents (Tools & Analytics → Documents): keep small files, link to the rest in your own Drive, OneDrive or SharePoint, and be told before insurance or a certificate runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
+- Staff handbook (Employee Hub → Handbook): how things are done, for your team only, with a record of who's read the pages that matter.
 - Hiring (Employee Hub → Hiring, starters & compliance → Vacancies): a page to apply on, applications scored side by side, interviews, letters to start from, and hiring someone straight onto a starter's checklist. Applications stay on one computer, never become customers, and are deleted when their time is up. Biscuit points out questions that can break equality law. See [recruitment.md](docs/recruitment.md).
 - Customer inbox (Customer service → Inbox): enquiries, chats, bookings, tickets, portal answers and unhappy surveys in one list, longest wait first. Give each to someone, reply from your own mailbox, and see what's happened with that customer before. Biscuit can't read your mailbox, so you add what they write back. See [customer-inbox.md](docs/customer-inbox.md).
-- Messages: channels, replies, mentions, reactions and direct messages inside Biscuit, in the menu for everyone. Link a customer, invoice, quote, job, ticket or purchase order to a message and it shows how that record stands now; customers, invoices, jobs and tickets show what's been said about them. Private channels and direct messages are encrypted, so others who can open your shared folder can't read them. Also a catch-up, search, tasks from messages and pop-ups. See [messages.md](docs/messages.md).
+- Messages: channels, replies, mentions, reactions and direct messages inside Biscuit, in the menu for everyone. Link a customer, invoice, quote, job, ticket or purchase order to a message and it shows how that record stands now; customers, invoices, jobs and tickets show what's been said about them. Private channels and direct messages are encrypted, so others who can open your shared folder can't read them. Also calls with cameras and screen sharing for up to 6, files, voice and video clips, documents written together, `/` commands, automations, bots for your own programs, a catch-up, search, tasks from messages and pop-ups. Your own free relay makes messages arrive in a second or two; deploy it again if you have one. See [messages.md](docs/messages.md).
+- Appraisals (Management → Appraisals): look back on goals, agree new ones, and give each person a PDF to sign. They stay on the manager's computer and are never shared by team sync; a locked file passes them to a new manager. The 1:1 form now says who can read those notes. See [people-and-management.md](docs/people-and-management.md#appraisals).
 - Bank statements from a folder: choose a folder once in Bank Reconciliation, save your bank's CSV or OFX files there, and Biscuit brings them in and matches them. It asks about each new layout first, and about files that look like payments you already have. Chrome and Edge only. ([how](docs/bank-matching.md#from-a-folder))
 - Warehouse: shelves across buildings and vans, scanning by camera or USB scanner, printed labels, batches, serial numbers and expiry dates, and tracing a batch to everyone who had it. Picking says when it's the wrong item. Deliveries and dispatches now go through completely or not at all. Biscuit's pages may now ask to use the camera, only when you press Camera. See [warehouse.md](docs/warehouse.md).
 - Corporation Tax in Tax & HMRC is now a rough estimate from the profit in your ledger for your own year, with the right rates, and only for limited companies. It charged 25% on everything over £50,000, on money in less money out with VAT in it. Several labels there and on the printed profit and balance sheet claimed more than they should, and now say what they are.

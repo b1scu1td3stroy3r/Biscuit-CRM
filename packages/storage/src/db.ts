@@ -493,6 +493,13 @@ export interface Contact {
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
+  /** Competitors you're up against for this customer now (competitors.ts). */
+  rivals?: string[];
+  /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
+  referredById?: number;
+  referredBy?: string;
+  /** What whoever sent them was given for it. */
+  referralReward?: { amount: number; at: string; by: string; note?: string };
   [key: string]: any;
 }
 
@@ -599,6 +606,8 @@ export interface CallLog {
   outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number';
   notes: string;
   timestamp: string;
+  /** Kinds of thing that came up that put the deal at risk (callReview.ts). Never what was said. */
+  risks?: string[];
 }
 
 export interface ComplianceCertificate {
@@ -659,6 +668,9 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  recipes!: Table<import('./making').Recipe, string>;
+  makes!: Table<import('./making').Make, string>;
+  stations!: Table<import('./making').Station, string>;
   stockPlaces!: Table<import('./warehouse').StockPlace, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
   xpEvents!: Table<XpEvent, number>;
@@ -666,6 +678,11 @@ export class BiscuitDB extends Dexie {
   quotes!: Table<import('./quoting').Quote, string>;
   approvals!: Table<import('./approvals').ApprovalRequest, string>;
   oneToOnes!: Table<import('./management').OneToOne, string>;
+  appraisals!: Table<import('./appraisals').Appraisal, string>;
+  documents!: Table<import('./documents').Doc, string>;
+  docFiles!: Table<import('./documents').DocFile, string>;
+  handbook!: Table<import('./handbook').Page, string>;
+  handbookReads!: Table<import('./handbook').PageRead, string>;
   goals!: Table<import('./management').Goal, string>;
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
@@ -697,12 +714,26 @@ export class BiscuitDB extends Dexie {
   workItems!: Table<import('./workBoards').WorkItem, string>;
   staffSkills!: Table<import('./skills').StaffSkill, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
+  priceRules!: Table<import('./pricing').PriceRule, string>;
+  bundles!: Table<import('./pricing').Bundle, string>;
+  callReviews!: Table<import('./callReviewStore').CallReview, string>;
+  callScores!: Table<import('./callReviewStore').CallScore, string>;
+  callExamples!: Table<import('./callReviewStore').CallExample, string>;
+  callSetup!: Table<import('./callReview').Scorecard | import('./callReview').CallRules, string>;
+  quickActions!: Table<import('./quickActions').QuickAction, string>;
+  quickLists!: Table<import('./quickActions').QuickList, string>;
+  quickUses!: Table<import('./quickActionStore').QuickUse, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
   chatChannels!: Table<import('./messages').ChatChannel, string>;
   chatMessages!: Table<import('./messages').StoredMessage, string>;
   chatReactions!: Table<import('./messages').StoredReaction, string>;
   chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
+  chatFiles!: Table<import('./chatFiles').ChatFile, string>;
+  chatDocs!: Table<import('./chatDocs').StoredDoc, string>;
+  chatParts!: Table<import('./chatDocs').StoredPart, string>;
+  chatSignals!: Table<import('./calls').StoredSignal, string>;
+  chatShared!: Table<import('./chatBots').Shared, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
   contractClauses!: Table<import('./contracts').Clause, string>;
@@ -930,12 +961,52 @@ export class BiscuitDB extends Dexie {
       vacancies: 'id',
       applicants: 'id, vacancyId'
     });
-    // Messages between colleagues (messages.ts). chatRooms holds the keys to private channels, so it's never shared or backed up.
+    // Appraisals. Team sync never shares these (appraisals.ts).
     this.version(43).stores({
+      appraisals: 'id, employeeId'
+    });
+    // What customers pay, and things sold together.
+    this.version(44).stores({
+      priceRules: 'id',
+      bundles: 'id'
+    });
+    // The business's documents and their files (documents.ts), and the staff handbook (handbook.ts).
+    this.version(45).stores({
+      documents: 'id, contactId',
+      docFiles: 'id, docId',
+      handbook: 'id',
+      handbookReads: 'id, pageId'
+    });
+    // Text to put in with a shortcut, lists to choose from, and how often each is used (quickActionStore.ts).
+    this.version(46).stores({
+      quickActions: 'id',
+      quickLists: 'id',
+      quickUses: 'id'
+    });
+    // What was said on calls, and how they went (callReviewStore.ts).
+    this.version(47).stores({
+      callReviews: 'id',
+      callScores: 'id',
+      callExamples: 'id',
+      callSetup: 'id'
+    });
+    // What you make, what's being made, and where (making.ts).
+    this.version(48).stores({
+      recipes: 'id',
+      makes: 'id, status',
+      stations: 'id'
+    });
+    // Messages between colleagues (messages.ts). chatRooms holds the keys to private channels, so it's never shared or backed up.
+    this.version(49).stores({
       chatChannels: 'id',
       chatMessages: 'id, channelId, [channelId+at]',
       chatReactions: 'id, messageId',
-      chatRooms: 'id'
+      chatRooms: 'id',
+      chatFiles: 'id', // the files themselves, on this computer
+      chatDocs: 'id, channelId',
+      chatParts: 'id, docId',
+      chatSignals: 'id', // setting up calls (calls.ts)
+      chatShared: 'id' // the team's connection and its bots (chatBots.ts)
     });
   }
 }

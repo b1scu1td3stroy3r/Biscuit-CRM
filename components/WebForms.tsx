@@ -9,12 +9,13 @@ import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Globe, Inbox, Plus, Refr
 import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
-import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, STANDARD_FIELDS, WebForm } from '../packages/storage/src/webForms';
+import { newTest, Openings, Side, SideResult, testResult } from '../packages/storage/src/abTest';
+import { cleanForm, FieldType, FormTest, FormField, MAX_FIELDS, renderForm, POSTCODE_FIELD, STANDARD_FIELDS, versionB, WebForm } from '../packages/storage/src/webForms';
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { tagOf } from '../packages/storage/src/visits';
-import { bookingLink, chatCode, collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
+import { bookingLink, chatCode, collectEnquiries, embedCode, endTest, Enquiry, loadOpenings, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -42,6 +43,10 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
   const [show, setShow] = useState<'new' | 'done' | 'spam'>('new');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openings, setOpenings] = useState<{ list: Openings[] | null; problem: string }>({ list: null, problem: '' });
+  const testing = (forms || []).filter(f => f.url && f.test?.id).map(f => f.test!.id).join();
+  const fetchOpenings = () => { if (loadRelaySettings()) loadOpenings().then(list => setOpenings({ list, problem: '' }), e => setOpenings({ list: null, problem: e.message })); };
+  useEffect(() => { if (testing) fetchOpenings(); }, [testing]);
   if (!forms || !enquiries) return <div className="text-xs text-slate-400">Loading website forms…</div>;
 
   const act = async (f: () => Promise<string | void>) => {
@@ -68,7 +73,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && 'with chat', f.booking && 'with bookings'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && 'with chat', f.booking && 'with bookings', f.test?.id && 'trying two versions'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
@@ -83,6 +88,8 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                   </div>
                 </div>
               ) : <button onClick={() => { if (confirm(`Delete “${f.name}”? Enquiries you already have are kept.`)) db.webForms.delete(f.id); }} className={`${btn} text-slate-400 hover:text-rose-300`}><Trash2 className="w-3.5 h-3.5" /> Delete</button>}
+              {f.url && f.test?.id && <TestCard f={f} enquiries={enquiries} openings={openings} busy={busy} onUpdate={fetchOpenings} onKeep={side => act(async () => { await endTest(f.id, side, openings.list || []); return `Everyone now gets version ${side.toUpperCase()}.`; })} />}
+              {!!f.pastTests?.length && <details className="text-[11px] text-slate-400"><summary className="cursor-pointer">Finished tests ({f.pastTests.length})</summary><ul className="mt-1.5 space-y-1.5">{f.pastTests.map(t => <li key={t.endedAt}><b className="text-slate-300">{when(t.endedAt)}: kept version {t.kept.toUpperCase()}</b><br />A, “{t.was.a}”: {t.a.enquiries} from {t.a.opened.toLocaleString('en-GB')} openings. B, “{t.was.b}”: {t.b.enquiries} from {t.b.opened.toLocaleString('en-GB')}.</li>)}</ul></details>}
             </article>
           ))}
         </div>
@@ -110,6 +117,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                       {e.status !== 'spam' && <button onClick={() => act(async () => ((await markSpam(e.id)).removed ? `Marked as spam, and ${e.name} is off your customer list.` : 'Marked as spam.'))} className={`${btn} text-slate-400 hover:text-rose-300`}>Spam</button>}
                     </div>
                   </div>
+                  {c?.accountManager && <p className="text-[11px] text-slate-400">With {c.accountManager}</p>}
                   {!e.added && <p className="text-[11px] text-amber-200 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5" /> Matches a customer you already have. Nothing about them was changed, as anyone can type someone’s details.</p>}
                   <dl className="grid sm:grid-cols-[160px_1fr] gap-x-3 gap-y-1 text-xs">{e.answers.filter(a => a.key !== 'name').map(a => <React.Fragment key={a.key}><dt className="text-slate-500">{a.label}</dt><dd className="text-slate-200 whitespace-pre-wrap break-words">{a.value}</dd></React.Fragment>)}{e.marketing && <><dt className="text-slate-500">Ticked</dt><dd className="text-slate-200">{e.marketing}</dd></>}</dl>
                   {e.booking && <p className={`text-xs font-bold ${e.booking.cancelledAt ? 'text-slate-400' : 'text-emerald-300'}`}>{e.booking.cancelledAt ? <><s>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))}</s> · they cancelled</> : <>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))} to {sayTime(Date.parse(e.booking.end))}{e.booking.calendarId ? ' · in the calendar' : ''}{e.booking.link && <> · <a className="underline" href={e.booking.link} target="_blank" rel="noopener noreferrer">change or cancel</a></>}</>}</p>}
@@ -122,6 +130,45 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
       </section>
       {editing && <Editor initial={editing} relay={relay} campaigns={campaigns} onClose={() => setEditing(null)} onLive={text => setNote({ ok: true, text })} />}
     </div>
+  );
+}
+
+/** How the two versions are doing, and ending it. */
+function TestCard({ f, enquiries, openings, busy, onUpdate, onKeep }: { f: WebForm; enquiries: Enquiry[]; openings: { list: Openings[] | null; problem: string }; busy: boolean; onUpdate: () => void; onKeep: (s: Side) => void }) {
+  if (openings.problem) return <p role="alert" className="text-[11px] text-amber-200">{openings.problem}</p>;
+  if (!openings.list) return <p className="text-[11px] text-slate-500">Counting how the two versions are doing…</p>;
+  const r = testResult(openings.list.find(o => o.form === f.id && o.id === f.test!.id), f.id, f.test!.id, enquiries);
+  const better = r.verdict === 'a' || r.verdict === 'b' ? r.verdict : null;
+  const says = r.verdict === 'early' ? 'Too early to say. It needs at least 100 openings of each, and 20 enquiries between them.'
+    : better ? `Version ${better.toUpperCase()} is bringing in more enquiries, by more than chance is likely to explain.`
+    : r.verdict === 'same' ? 'After this many openings, they’re doing about the same. Keep whichever you like.'
+    : `No clear winner yet: a gap this size could easily be chance.${r.more ? ` If it stays like this, about ${r.more.toLocaleString('en-GB')} more openings would settle it.` : ''}`;
+  const row = (side: Side, title: string, x: SideResult) => <tr key={side}><th scope="row" className="py-1.5 pr-2 text-left font-semibold text-slate-200 break-words">{side.toUpperCase()}: {title}</th><td className="py-1.5 px-2 text-right tabular-nums">{x.opened.toLocaleString('en-GB')}</td><td className="py-1.5 px-2 text-right tabular-nums">{x.enquiries}</td><td className="py-1.5 pl-2 text-right tabular-nums">{x.opened ? `${x.rate}%` : '–'}</td></tr>;
+  return (
+    <section aria-label={`Two versions of ${f.name}`} className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-[11px] text-slate-300">
+      <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">Trying two versions</h4><button onClick={onUpdate} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className="w-3 h-3" /> Update</button></div>
+      <table className="w-full"><thead className="text-slate-500"><tr><th className="text-left font-normal">Version</th><th className="px-2 text-right font-normal">Opened</th><th className="px-2 text-right font-normal">Enquiries</th><th className="pl-2 text-right font-normal">Rate</th></tr></thead><tbody className="divide-y divide-slate-800">{row('a', f.title, r.a)}{row('b', f.test!.title, r.b)}</tbody></table>
+      <p role="status" className={better ? 'text-emerald-300' : 'text-slate-300'}>{says}</p>
+      <div className="flex flex-wrap gap-2">{(['a', 'b'] as const).map(s => <button key={s} disabled={busy} onClick={() => { if (confirm(`End the test and show everyone version ${s.toUpperCase()}?${better && better !== s ? `\n\nVersion ${better.toUpperCase()} is doing better.` : r.verdict === 'early' || r.verdict === 'close' ? '\n\nIt’s too soon to know which is better.' : ''}`)) onKeep(s); }} className={`${btn} ${better === s ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`}>Keep version {s.toUpperCase()}</button>)}</div>
+    </section>
+  );
+}
+
+/** Version B: starts as a copy, so you change only what you're trying. */
+function TestEditor({ f, set }: { f: WebForm; set: (p: Partial<WebForm>) => void }) {
+  const t = f.test, put = (p: Partial<FormTest>) => set({ test: { ...t!, ...p } });
+  return (
+    <section aria-label="Version B" className="p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300 space-y-2">
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={!!t} onChange={e => set({ test: e.target.checked ? newTest(f) : undefined })} /><span><b className="text-white">Try two versions</b><span className="block text-[10px] text-slate-500">About half your visitors get this version instead, and Biscuit shows which brings in more enquiries. Change one thing at a time, so you know what made the difference.</span></span></label>
+      {t && <>
+        <label className="block space-y-1">Heading in version B<input className={input} value={t.title} onChange={e => put({ title: e.target.value })} /></label>
+        <label className="block space-y-1">Introduction in version B<textarea rows={3} className={input} value={t.intro} onChange={e => put({ intro: e.target.value })} /></label>
+        <label className="block space-y-1">Reasons in version B, one on each line<textarea rows={3} className={input} value={t.points.join('\n')} onChange={e => put({ points: e.target.value.split('\n').slice(0, 6) })} /></label>
+        <label className="block space-y-1">Button in version B<input className={input} value={t.button} onChange={e => put({ button: e.target.value })} /></label>
+        <fieldset className="space-y-1"><legend>Questions version B leaves out</legend><div className="flex flex-wrap gap-x-4 gap-y-1">{f.fields.filter(x => x.key !== 'name').map(x => <label key={x.key} className="flex items-center gap-1.5"><input type="checkbox" checked={t.hide.includes(x.key)} onChange={e => put({ hide: e.target.checked ? [...t.hide, x.key] : t.hide.filter(k => k !== x.key) })} /> {x.label || 'New question'}</label>)}</div></fieldset>
+        <p className="text-[10px] text-slate-500">On your website, visitors only see the questions and the button, so only those are tried there. Changing either version starts the count again. There are no cookies, so someone who comes back may see the other one.</p>
+      </>}
+    </section>
   );
 }
 
@@ -174,6 +221,7 @@ export function ConnectRelay({ onDone }: { onDone: () => void }) {
 function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebForm; relay: boolean; campaigns: Campaign[]; onClose: () => void; onLive: (text: string) => void }) {
   const [f, setF] = useState(initial);
   const [embed, setEmbed] = useState(false);
+  const [seeB, setSeeB] = useState(false);
   const [cal, setCal] = useState(() => calendarChoices()[initial.id] || null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -181,7 +229,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
   const set = (p: Partial<WebForm>) => setF(x => ({ ...x, ...p }));
   const setField = (key: string, p: Partial<FormField>) => set({ fields: f.fields.map(x => (x.key === key ? { ...x, ...p } : x)) });
   const shift = (i: number, by: number) => { const l = [...f.fields]; [l[i], l[i + by]] = [l[i + by], l[i]]; set({ fields: l }); };
-  const spare = STANDARD_FIELDS.filter(s => !f.fields.some(x => x.key === s.key));
+  const spare = [...STANDARD_FIELDS, POSTCODE_FIELD].filter(s => !f.fields.some(x => x.key === s.key));
   const save = async () => { await db.webForms.put({ ...f, name: f.name.trim() || 'Untitled form', updatedAt: new Date().toISOString() }); onClose(); };
   const live = async () => {
     setBusy(true); setError('');
@@ -240,13 +288,14 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
             </div>
             <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit has said they’re here. The rest of the time it opens this form.</span></span></label>
             <BookingEditor f={f} set={set} cal={cal} setCal={setCal} />
+            <TestEditor f={f} set={set} />
             <label className="block space-y-1">What they see afterwards<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between"><span className="text-xs font-bold text-white">Preview</span><span className="flex gap-1">{[[false, 'Its own page'], [true, 'On your website']].map(([v, label]) => <button key={String(v)} aria-pressed={embed === v} onClick={() => setEmbed(v as boolean)} className={`${btn} ${embed === v ? 'bg-slate-700 text-white' : 'text-slate-400'}`}>{label as string}</button>)}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-bold text-white">Preview</span><span className="flex flex-wrap gap-1">{f.test && (['A', 'B'] as const).map(v => <button key={v} aria-pressed={seeB === (v === 'B')} onClick={() => setSeeB(v === 'B')} className={`${btn} ${seeB === (v === 'B') ? 'bg-slate-700 text-white' : 'text-slate-400'}`}>Version {v}</button>)}{[[false, 'Its own page'], [true, 'On your website']].map(([v, label]) => <button key={String(v)} aria-pressed={embed === v} onClick={() => setEmbed(v as boolean)} className={`${btn} ${embed === v ? 'bg-slate-700 text-white' : 'text-slate-400'}`}>{label as string}</button>)}</span></div>
             {/* No scripts, forms or links work in here: it's a picture of the page. */}
-            <iframe title="Preview" sandbox="" srcDoc={renderForm(form, { embed })} className="w-full h-[640px] rounded-xl bg-white" />
+            <iframe title="Preview" sandbox="" srcDoc={renderForm(f.test && seeB ? versionB(form) : form, { embed })} className="w-full h-[640px] rounded-xl bg-white" />
             {problems.length > 0 && <p className="text-[11px] text-amber-300">Before it goes live: {problems.join(' ')}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <button onClick={save} className={`${btn} bg-slate-800 text-slate-200`}>{f.url ? 'Save, publish later' : 'Save, not live yet'}</button>

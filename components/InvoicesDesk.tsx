@@ -443,7 +443,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         )}
       </div>
 
-      {canEdit && <RecurringInvoices contacts={contacts} settings={settings} onMade={() => setFilter('draft')} />}
+      {canEdit && <RecurringInvoices contacts={contacts} settings={settings} invoices={invoices ?? []} stripe={!!stripe?.connected} onMade={() => setFilter('draft')} onPaid={onContactUpdated} />}
 
       {/* List */}
       {shown.length === 0 ? (
@@ -656,7 +656,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
 
   return (
     <Modal title={inv.number ? `Invoice ${inv.number}` : 'Draft invoice'} onClose={onCancel} wide>
-      <div className="grid md:grid-cols-2 gap-3">
+      <div className="grid md:grid-cols-2 gap-3" data-quick-customer={inv.contactId}>
         <label className="space-y-1 text-[11px] text-slate-400">Customer from your contacts
           <select className={input} value={inv.contactId ?? ''} onChange={e => pickCustomer(e.target.value)}>
             <option value="">Choose…</option>
@@ -718,7 +718,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
 
       <div className="mt-4 grid md:grid-cols-2 gap-3 items-start">
         <label className="space-y-1 text-[11px] text-slate-400">Note on the invoice (optional)
-          <textarea className={input} rows={3} value={inv.notes || ''} onChange={e => set({ notes: e.target.value })} />
+          <textarea data-quick-customer={inv.contactId} className={input} rows={3} value={inv.notes || ''} onChange={e => set({ notes: e.target.value })} />
         </label>
         <div className="text-xs space-y-1 font-mono">
           <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{formatMoney(tot.net, inv.currency)}</span></div>

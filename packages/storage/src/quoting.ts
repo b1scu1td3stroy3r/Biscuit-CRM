@@ -4,6 +4,7 @@
 
 import type { InvoiceLine } from './invoicing';
 import { rateFor, VatCode, splitNet } from './vat';
+import { type BundleLine, saysParts } from './pricing';
 import { ApprovalNeed, approvalNeeded, ApprovalRule, OrderType } from './businessStructure';
 
 export interface QuoteLine {
@@ -15,6 +16,10 @@ export interface QuoteLine {
   vatCode: VatCode;
   /** Unit cost, for margin. Optional. */
   unitCost?: number;
+  /** What's in it, if it's a bundle (pricing.ts). */
+  bundle?: BundleLine;
+  /** Biscuit set the price, and keeps it right as the quantity changes: the rule's name, or empty for the usual price. Gone once someone types a price. */
+  priced?: string;
 }
 
 export type QuoteStatus = 'draft' | 'awaiting_approval' | 'approved' | 'sent' | 'accepted' | 'declined' | 'superseded' | 'converted';
@@ -39,6 +44,10 @@ export interface Quote {
   approval?: { rank: number; reasons: string[]; requestedAt: string; decidedBy?: string; decidedAt?: string; note?: string; approved?: boolean };
   sentAt?: string;
   decidedOn?: string;
+  /** Who you were up against when it was answered, why they said no, and who they chose (competitors.ts). */
+  rivals?: string[];
+  lostWhy?: import('./competitors').LostWhy;
+  lostTo?: string;
   convertedTo?: { kind: 'invoice' | 'order' | 'job'; ref: string };
   createdAt: string;
   updatedAt: string;
@@ -103,9 +112,10 @@ export function quoteProblems(q: Quote): string[] {
   return errs;
 }
 
-export function approvalFor(q: Quote, rules: ApprovalRule[]): ApprovalNeed {
+/** `beyondRules` is how much is off what the price rules say (pricing.ts), so lowering a price counts the same as a discount. */
+export function approvalFor(q: Quote, rules: ApprovalRule[], beyondRules?: number): ApprovalNeed {
   const t = quoteTotals(q);
-  return approvalNeeded(rules, { discountPct: t.discountPct, value: t.net, marginPct: t.marginPct });
+  return approvalNeeded(rules, { discountPct: beyondRules ?? t.discountPct, value: t.net, marginPct: t.marginPct });
 }
 
 export function isExpired(q: Pick<Quote, 'validUntil' | 'status'>, today: string) {
@@ -132,10 +142,13 @@ export function nextQuoteNumber(existing: Pick<Quote, 'number'>[], prefix = 'Q')
   return `${prefix}-${String(max + 1).padStart(4, '0')}`;
 }
 
+/** What a line says on paper: a bundle says what's in it. */
+export const lineText = (l: Pick<QuoteLine, 'description' | 'bundle'>) => (l.bundle ? `${l.description} (${saysParts(l.bundle)})` : l.description);
+
 /** Lines for an invoice: the discount is folded into the unit price so VAT is worked on what's charged. */
 export function toInvoiceLines(q: Quote): InvoiceLine[] {
   return q.lines.map((l) => ({
-    description: l.discountPct ? `${l.description} (${l.discountPct}% discount)` : l.description,
+    description: l.discountPct ? `${lineText(l)} (${l.discountPct}% discount)` : lineText(l),
     quantity: l.quantity,
     unitPrice: chargedPrice(l),
     vatCode: l.vatCode,

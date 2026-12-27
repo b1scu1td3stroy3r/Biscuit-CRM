@@ -10,6 +10,7 @@ import { db, InventoryItem } from '../packages/storage/src/db';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 import { available, StockMovement } from '../packages/storage/src/stock';
 import { barcodeSvg, batchKey, code128, expiring, findScan, Held, holdings, lessPicks, loose, movesOf, placeName, readScan, Scan, StockPart, StockPlace, suggest, trace } from '../packages/storage/src/warehouse';
+import { Make, wentInto } from '../packages/storage/src/making';
 import { countAt, moveTo, retirePlace, savePlace, setBarcode } from '../packages/storage/src/warehouseStore';
 import { printHtml } from '../lib/printWindow';
 import BarcodeCamera from './BarcodeCamera';
@@ -45,13 +46,13 @@ export function ScanBox({ onScan, hint, auto }: { onScan: (s: Scan) => void; hin
   );
 }
 
-interface Data { items: InventoryItem[]; moves: StockMovement[]; places: StockPlace[]; orders: any[]; jobs: { number?: string; customerName?: string }[] }
+interface Data { items: InventoryItem[]; moves: StockMovement[]; places: StockPlace[]; orders: any[]; jobs: { number?: string; customerName?: string }[]; makes: Make[] }
 function useWarehouse(): Data | null | 'error' {
   const [d, setD] = useState<Data | null | 'error'>(null);
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [items, moves, places, orders, jobs] = await Promise.all([db.inventory.toArray(), db.stockMovements.toArray(), db.stockPlaces.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray()]);
-      return { items, moves, orders, jobs, places: places.filter((p) => typeof p.name === 'string' && typeof p.site === 'string' && typeof p.barcode === 'string').sort((a, b) => placeName(a).localeCompare(placeName(b), undefined, { numeric: true })) };
+      const [items, moves, places, orders, jobs, makes] = await Promise.all([db.inventory.toArray(), db.stockMovements.toArray(), db.stockPlaces.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.makes.toArray()]);
+      return { items, moves, orders, jobs, makes, places: places.filter((p) => typeof p.name === 'string' && typeof p.site === 'string' && typeof p.barcode === 'string').sort((a, b) => placeName(a).localeCompare(placeName(b), undefined, { numeric: true })) };
     }).subscribe({ next: setD, error: () => setD('error') });
     return () => s.unsubscribe();
   }, []);
@@ -179,6 +180,7 @@ function Batches({ d }: { d: Data }) {
             <div key={i.id} className="space-y-2 border-t border-slate-800 pt-3 text-sm">
               <p><b>{i.name}</b>, {key}. {left.length ? `Still here: ${left.map((h) => `${h.qty} at ${h.place ? placeName(d.places.find((p) => p.id === h.place)) : 'no shelf'}`).join(', ')}.` : 'None left in stock.'}</p>
               {out.length > 0 && <p className="rounded-lg bg-amber-500/10 p-2 text-amber-200">Who had it: {out.join(', ')}</p>}
+              {wentInto(d.makes, i.sku, key).map((w) => <p key={w.number} className="rounded-lg bg-amber-500/10 p-2 text-amber-200">Went into {w.good} × {w.name} ({w.number}). {w.batches.length ? <>Follow {w.batches.map((b) => <button key={b} onClick={() => setFind(b)} className="mr-2 font-bold underline">{b}</button>)} to see who had them.</> : 'They have no batch number, so check everyone who’s had one since.'}</p>)}
               <ul className="divide-y divide-slate-800 text-xs">{steps.map((s, n) => <li key={n} className="flex flex-wrap justify-between gap-2 py-1.5"><span>{WHAT[s.what]}{s.ref ? `, ${s.ref}` : ''}{who(s.ref) ? `, ${who(s.ref)}` : ''}{s.note ? <span className="text-slate-400"> · {s.note}</span> : ''}</span><span className="text-slate-400">{s.qty > 0 ? '+' : ''}{s.qty} on {ukDate(s.at.slice(0, 10))}</span></li>)}</ul>
             </div>
           );

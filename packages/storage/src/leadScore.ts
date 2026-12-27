@@ -11,6 +11,7 @@
 import type { CallLog, Contact } from './db';
 import { belongsTo, Invoice } from './invoicing';
 import type { Quote } from './quoting';
+import { RISK_LABEL } from './callReview';
 
 export type Band = 'hot' | 'warm' | 'cold';
 export interface Reason { points: number; text: string }
@@ -34,7 +35,7 @@ const daysAgo = (iso: string | undefined, now: number) => { const t = Date.parse
 const ago = (d: number) => (d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
 
 /** Notes typed on the customer's panel are stamped "[NOTE 2026-12-27 10:15]". */
-const noteDates = (notes?: string) => [...String(notes || '').matchAll(/\[NOTE (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\]/g)].map(m => `${m[1]}T${m[2]}:00Z`);
+const noteDates = (notes?: string) => [...String(notes || '').matchAll(/\[(?:NOTE|EMAIL) (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\]/g)].map(m => `${m[1]}T${m[2]}:00Z`);
 
 export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadScore {
   const reasons: Reason[] = [];
@@ -46,6 +47,9 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   if (spoke && spoke.ago <= 30) add(20, `You spoke to them ${ago(spoke.ago)}`);
   const rang = calls.find(k => k.direction === 'Inbound' && k.outcome !== 'Wrong Number');
   if (rang && rang.ago <= 30) add(15, `They rang you ${ago(rang.ago)}`);
+  // What came up last time, if the call was written down (callReview.ts).
+  const risks = spoke && spoke.ago <= 30 && Array.isArray(spoke.risks) ? spoke.risks.filter((r) => Object.hasOwn(RISK_LABEL, r)) : [];
+  if (risks.length) add(-Math.min(20, risks.length * 7), `On your last call: ${risks.map((r) => RISK_LABEL[r].toLowerCase()).join(', ')}`);
   const sinceSpoke = calls.filter(k => k.direction === 'Outbound' && k.outcome !== 'Spoke with DM' && k.ago <= 60 && (!spoke || Date.parse(k.timestamp) > Date.parse(spoke.timestamp)));
   if (sinceSpoke.length >= 3) add(-15, `${times(sinceSpoke.length, 'call')} without getting through`);
 

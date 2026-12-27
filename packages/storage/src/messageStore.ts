@@ -6,7 +6,11 @@
 
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { cleanChannel, cleanReaction, cleanSaid, cleanStored, ChatChannel, DECISION, GENERAL, LinkKind, MAX_MESSAGE, Message, Reaction, RecordLink, Room, Said, Seen, StoredMessage, StoredReaction, taskTitle, Tell } from './messages';
+import { BOT, FileRef, isBot, cleanChannel, cleanReaction, cleanSaid, cleanStored, ChatChannel, DECISION, GENERAL, LinkKind, MAX_MESSAGE, Message, Reaction, RecordLink, Room, Said, Seen, StoredMessage, StoredReaction, taskTitle, Tell } from './messages';
+import { cleanShared, Bot, Shared } from './chatBots';
+import { cleanDoc, cleanPart, Doc, keepBoth, Part, StoredDoc, StoredPart } from './chatDocs';
+import { cleanSignal, Heard, StoredSignal } from './calls';
+import { dropFiles } from './chatFiles';
 import { rank } from './progression';
 import { findSelf } from './selfProfile';
 import { loadIdentity } from './identity';
@@ -14,7 +18,7 @@ import { findRef, refTo } from './workBoardStore';
 import { mentioned } from './workComments';
 import type { Ref } from './workBoards';
 import type { SyncEngine } from './sync/engine';
-import { belongs, ChatKey, Computer, followPrivate, makeChatKey, Member, newRoom, openWith, PrivateRoom, sealFor, Team, withMember, withoutMember } from './sync/privateChannels';
+import { belongs, ChatKey, Computer, followPrivate, makeChatKey, Member, newRoom, openWith, PrivateRoom, Sealed, sealFor, Team, withMember, withoutMember } from './sync/privateChannels';
 
 /** This computer's private-message key, who's been checked, and what's been read. None of it means anything elsewhere, so it's left out of backups. */
 export const CHAT_KEY_SETTING = 'biscuit_chat_key', CHECKED_KEY = 'biscuit_chat_checked', TEAM_KEY = 'biscuit_chat_team', SEEN_KEY = 'biscuit_chat_seen', TELL_KEY = 'biscuit_chat_tell';
@@ -44,20 +48,21 @@ async function current(p: EmployeeProfile): Promise<EmployeeProfile> {
 
 // ---- everything, as this person sees it ----
 
-export interface Raw { people: EmployeeProfile[]; channels: unknown[]; messages: unknown[]; reactions: unknown[]; rooms: PrivateRoom[]; seen: Seen | null; tell: Record<string, Tell>; team: Team | null; checked: string[] }
+export interface Raw { docs: StoredDoc[]; parts: StoredPart[]; signals: StoredSignal[]; shared: Shared[]; people: EmployeeProfile[]; channels: unknown[]; messages: unknown[]; reactions: unknown[]; rooms: PrivateRoom[]; seen: Seen | null; tell: Record<string, Tell>; team: Team | null; checked: string[] }
 /** Reads the tables in one go. Kept apart from opening the messages, so a live query sees every change. */
 export async function readRaw(): Promise<Raw> {
-  const [people, channels, messages, reactions, rooms, seen, tell, team, checked] = await Promise.all([
+  const [people, channels, messages, reactions, rooms, seen, tell, team, checked, docs, parts, signals, shared] = await Promise.all([
     db.employees.toArray(), db.chatChannels.toArray(), db.chatMessages.toArray(), db.chatReactions.toArray(), db.chatRooms.toArray(),
-    db.settings.get(SEEN_KEY), db.settings.get(TELL_KEY), db.settings.get(TEAM_KEY), db.settings.get(CHECKED_KEY)]);
-  return { people, channels, messages, reactions, rooms, seen: (seen?.value as Seen) ?? null, tell: (tell?.value as Raw['tell']) ?? {}, team: (team?.value as Team) ?? null, checked: Array.isArray(checked?.value) ? checked!.value as string[] : [] };
+    db.settings.get(SEEN_KEY), db.settings.get(TELL_KEY), db.settings.get(TEAM_KEY), db.settings.get(CHECKED_KEY),
+    db.chatDocs.toArray(), db.chatParts.toArray(), db.chatSignals.toArray(), db.chatShared.toArray()]);
+  return { docs, parts, signals, shared: shared.map(cleanShared).filter((x): x is Shared => !!x), people, channels, messages, reactions, rooms, seen: (seen?.value as Seen) ?? null, tell: (tell?.value as Raw['tell']) ?? {}, team: (team?.value as Team) ?? null, checked: Array.isArray(checked?.value) ? checked!.value as string[] : [] };
 }
 
-export interface Chat { me: EmployeeProfile; people: EmployeeProfile[]; rooms: Room[]; private: PrivateRoom[]; messages: Message[]; reactions: Reaction[]; seen: Seen; tell: Record<string, Tell>; team: Team | null; checked: string[] }
+export interface Chat { docs: Doc[]; parts: Part[]; signals: Heard[]; bots: Bot[]; me: EmployeeProfile; people: EmployeeProfile[]; rooms: Room[]; private: PrivateRoom[]; messages: Message[]; reactions: Reaction[]; seen: Seen; tell: Record<string, Tell>; team: Team | null; checked: string[] }
 
 // Opened messages, so each is only decrypted once while Biscuit is open.
 const opened = new Map<string, unknown>();
-async function open(room: PrivateRoom, what: 'message' | 'reaction', r: { id: string; channelId: string; kid?: string; box?: string }) {
+async function open(room: PrivateRoom, what: Sealed, r: { id: string; channelId: string; kid?: string; box?: string }) {
   const key = `${r.id} ${r.box}`;
   if (!opened.has(key)) opened.set(key, await openWith(room, what, r));
   return opened.get(key);
@@ -96,14 +101,26 @@ export async function openChat(raw: Raw): Promise<Chat | null> {
     const r = cleanReaction(room ? await open(room, 'reaction', x) : x);
     if (r) reactions.push({ ...r, id: x.id, messageId: x.messageId, room: room?.id ?? x.channelId });
   }
+  // The same for everything else that can be in a private channel.
+  const plain = async (x: { id: string; channelId: string; kid?: string; box?: string }, what: Sealed) => {
+    if (!x || typeof x.id !== 'string' || typeof x.channelId !== 'string') return null;
+    const room = x.kid ? byKey.get(x.kid) : undefined;
+    if (x.kid ? !room || room.channelId !== x.channelId : !openRooms.has(x.channelId)) return null;
+    return { room: room?.id ?? x.channelId, said: room ? await open(room, what, x) : x as any };
+  };
+  const docs: Doc[] = [], parts: Part[] = [], signals: Heard[] = [];
+  for (const x of raw.docs) { const p = await plain(x, 'doc'), d = p && cleanDoc(x, p.said, p.room); if (d) docs.push(d); }
+  const inDocs = new Set(docs.map((d) => d.id));
+  for (const x of raw.parts) { const p = inDocs.has(x?.docId) && await plain(x, 'part'), d = p && cleanPart(x, p.said); if (d) parts.push(d); }
+  for (const x of raw.signals) { const p = await plain(x, 'signal'), s = p && cleanSignal(p.said?.s); if (s && typeof x.at === 'string') signals.push({ id: x.id, room: p.room, at: x.at, s }); }
   const seen = raw.seen && typeof raw.seen.since === 'string' ? raw.seen : { since: now(), rooms: {}, ids: [] };
-  return { me, people: raw.people, rooms, private: raw.rooms, messages, reactions, seen, tell: raw.tell, team: raw.team, checked: raw.checked };
+  return { docs, parts, signals, bots: raw.shared.filter((x): x is Bot => x.kind === 'bot'), me, people: raw.people, rooms, private: raw.rooms, messages, reactions, seen, tell: raw.tell, team: raw.team, checked: raw.checked };
 }
 export const loadChat = async () => openChat(await readRaw());
 
 // ---- saying things ----
 
-async function roomFor(id: string): Promise<{ channelId: string; secret?: PrivateRoom }> {
+export async function roomFor(id: string): Promise<{ channelId: string; secret?: PrivateRoom }> {
   if (id === GENERAL) return { channelId: GENERAL };
   const secret = await db.chatRooms.get(id);
   if (secret) {
@@ -140,36 +157,51 @@ async function nextTime(channelId: string): Promise<string> {
   return new Date(Math.max(t, last ? Date.parse(last.at) + 1 : 0)).toISOString();
 }
 
-export async function sendMessage(me: EmployeeProfile, room: string, raw: string, o: { replyTo?: string; links?: RecordLink[] } = {}): Promise<string> {
-  const text = raw.trim(), wrong = problem(text);
+export async function sendMessage(me: EmployeeProfile, room: string, raw: string, o: { replyTo?: string; links?: RecordLink[]; files?: FileRef[]; call?: string; doc?: string } = {}): Promise<string> {
+  const text = raw.trim(), wrong = !text && (o.files?.length || o.call || o.doc) ? null : problem(text);
   if (wrong) throw new Error(wrong);
   const { channelId, secret } = await roomFor(room);
-  const said: Said = { ...(await saidBy(me, text, secret)), ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.links?.length ? { links: o.links.slice(0, 10) } : {}) };
+  const said: Said = { ...(await saidBy(me, text, secret)), ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.links?.length ? { links: o.links.slice(0, 10) } : {}), ...(o.files?.length ? { files: o.files } : {}), ...(o.call ? { call: o.call } : {}), ...(o.doc ? { doc: o.doc } : {}) };
   const base = { id: newRecordId(), channelId, at: await nextTime(channelId) };
   await db.chatMessages.add(secret ? { ...base, ...(await sealFor(secret, 'message', base, said)) } : { ...base, ...said });
   return base.id;
 }
 
+/** Something said by a bot or an automation. The ID is worked out from what set it off, so it's only ever said once, whichever computers saw it. */
+export async function sayAs(bot: { id: string; name: string }, room: string, raw: string, id: string, o: { replyTo?: string; links?: RecordLink[]; at?: string } = {}): Promise<boolean> {
+  const { channelId, secret } = await roomFor(room), text = raw.trim().slice(0, MAX_MESSAGE);
+  if (!text || (await db.chatMessages.get(id))) return false;
+  const base = { id, channelId, at: o.at ?? await nextTime(channelId) }, said: Said = { by: { id: `${BOT}${bot.id}`, name: bot.name }, text, ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.links?.length ? { links: o.links } : {}) };
+  const row = { ...base, ...(secret ? await sealFor(secret, 'message', base, said) : said), syncId: id };
+  try { await db.chatMessages.add(row); return true; } catch (e: any) { if (e?.name === 'ConstraintError') return false; throw e; }
+}
+
+export const canManage = (me: EmployeeProfile) => rank(me.tier) >= 1 || me.department === 'MD' || me.department === 'IT';
 async function mineOnly(me: EmployeeProfile, id: string, what: string) {
   const row = cleanStored(await db.chatMessages.get(id));
   if (!row) throw new Error('That message has been deleted.');
   const secret = row.kid ? (await db.chatRooms.toArray()).find((r) => Object.hasOwn(r.keys, row.kid!)) : undefined;
   if (row.kid && !secret) throw new Error('This computer can’t open that message.');
   const said = cleanSaid(secret ? await openWith(secret, 'message', row) : row);
-  if (!said || !isMine(await current(me))(said.by)) throw new Error(`Only whoever wrote a message can ${what} it.`);
+  const now = await current(me);
+  // Nobody wrote a bot's messages, so anyone who manages people can clear them up.
+  const tidying = what === 'delete' && !!said && isBot(said.by) && canManage(now);
+  if (!said || (!isMine(now)(said.by) && !tidying)) throw new Error(`Only whoever wrote a message can ${what} it.`);
   return { row, secret, said };
 }
 
 export async function editMessage(me: EmployeeProfile, id: string, raw: string): Promise<void> {
-  const text = raw.trim(), wrong = problem(text);
-  if (wrong) throw new Error(wrong);
+  const text = raw.trim();
   const { row, secret, said } = await mineOnly(me, id, 'change');
+  const wrong = !text && said.files?.length ? null : problem(text);
+  if (wrong) throw new Error(wrong);
   if (secret?.removed) throw new Error('You’re no longer in that channel.');
   const next: Said = { ...said, to: undefined, ...(await saidBy(me, text, secret)), editedAt: now() };
   await db.chatMessages.update(id, secret ? await sealFor(secret, 'message', row, next) : { ...next });
 }
 export async function deleteMessage(me: EmployeeProfile, id: string): Promise<void> {
-  await mineOnly(me, id, 'delete');
+  const { said } = await mineOnly(me, id, 'delete');
+  await dropFiles(said.files ?? []);
   await db.transaction('rw', db.chatMessages, db.chatReactions, async () => {
     await db.chatMessages.delete(id);
     await db.chatReactions.where('messageId').equals(id).delete();
@@ -370,7 +402,7 @@ export async function followChat(engine: SyncEngine, spaceId: string, writes: bo
   const team = JSON.stringify(r.team);
   if (team !== JSON.stringify(await setting(TEAM_KEY))) await put(TEAM_KEY, r.team);
   await stampAuthors(engine);
-  return r.changed;
+  return (await keepBoth(engine, spaceId, await db.chatRooms.toArray())) || r.changed;
 }
 
 /** Notes which account really wrote each message, and when it got here. */

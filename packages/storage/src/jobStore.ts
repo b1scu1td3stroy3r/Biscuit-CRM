@@ -6,6 +6,7 @@
 
 import { Contact, db } from './db';
 import { newRecordId } from './contract/ids';
+import { normaliseSku } from './stock';
 import { randomRef } from './refs';
 import { Invoice, newDraft } from './invoicing';
 import { advanceCustomer } from './customerStage';
@@ -52,6 +53,7 @@ export const quoteLabel = (q: Pick<Quote, 'number' | 'version'>) => `${q.number}
 /** Books an accepted quote as a job, at the price the customer agreed. The quote is then done, so it can't be billed another way as well. */
 export async function bookQuote(quoteId: string, b: Booking): Promise<Job> {
   const settings = await loadInvoiceSettings();
+  const costs = new Map((await db.inventory.toArray()).map((i) => [normaliseSku(i.sku), i.unitCost]));
   const job = await db.transaction('rw', db.jobs, db.quotes, db.invoices, db.contacts, async () => {
     const q = await db.quotes.get(quoteId);
     if (!q || !allowedActions(q, now().slice(0, 10)).includes('convert')) throw new Error('Only an accepted quote that hasn’t been used can become a job.');
@@ -66,7 +68,7 @@ export async function bookQuote(quoteId: string, b: Booking): Promise<Job> {
       ...newJob({ ...b, pricing: 'quote', fixedPrice: undefined }, `quote-${q.id}`),
       quote: { id: q.id, label: quoteLabel(q), lines: toInvoiceLines(q), depositPct: q.depositPct, deposit: quoteTotals(q).deposit },
       // Stock items on the quote are what the job is likely to use. They're already in the price.
-      materials: q.lines.filter((l) => l.sku).map((l) => ({ id: newRecordId(), sku: l.sku, description: l.description, quantity: l.quantity, unitPrice: 0, unitCost: l.unitCost })),
+      materials: q.lines.flatMap((l) => (l.bundle ? l.bundle.parts.map((p) => ({ id: newRecordId(), sku: p.sku, description: p.name, quantity: p.quantity * l.quantity, unitPrice: 0, unitCost: costs.get(p.sku) })) : l.sku ? [{ id: newRecordId(), sku: l.sku, description: l.description, quantity: l.quantity, unitPrice: 0, unitCost: l.unitCost }] : [])),
     };
     const problem = bookingProblem(job);
     if (problem) throw new Error(problem);
