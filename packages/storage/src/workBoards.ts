@@ -40,6 +40,8 @@ export interface WorkBoard {
   id: string;
   name: string;
   about?: string;
+  /** The app it was made with (boardApps.ts), so its boards are listed together. */
+  app?: string;
   /** Who it's for: the same groups as the whiteboard. 'personal:' boards never leave this computer. */
   scope: BoardScope;
   fields: Field[];
@@ -130,7 +132,7 @@ export function cleanFields(raw: unknown): Field[] {
 
 export function cleanBoard(x: any): WorkBoard | null {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.scope !== 'string') return null;
-  return { ...x, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, fields: cleanFields(x.fields), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
+  return { ...x, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields: cleanFields(x.fields), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
 }
 
 export function cleanItem(x: any, fields: Field[]): WorkItem | null {
@@ -257,7 +259,7 @@ export function fieldsProblem(name: string, fields: Field[]): string | null {
 
 // ----------------------------------------------------------------- templates
 
-type Draft = [name: string, type: FieldType, extra?: string[] | 'deadline'];
+export type Draft = [name: string, type: FieldType, extra?: string[] | 'deadline' | `>${string}`];
 export interface Template { id: string; name: string; about: string; columns: Draft[] }
 
 // Choices are "Label:tone", with ! in front of the tone if it means finished.
@@ -274,10 +276,14 @@ export const TEMPLATES: Template[] = [
   { id: 'bugs', name: 'Bug tracker', about: 'What’s broken, how badly, and who’s on it.', columns: [['Status', 'status', ['New:grey', 'Confirmed:purple', 'Fixing:blue', 'Fixed:!green', 'Won’t fix:!grey']], ['How bad', 'status', ['Critical:red', 'High:amber', 'Normal:blue', 'Low:grey']], ['Reported by', 'customer'], ['Developer', 'person'], ['Fix by', 'date', 'deadline'], ['Hours of work', 'hours'], ['Steps to see it', 'notes']] },
 ];
 
-export function fromTemplate(t: Template, newId: () => string): Field[] {
-  return t.columns.map(([name, type, extra]) => ({
+export const fromTemplate = (t: Template, newId: () => string): Field[] => fromColumns(t.columns, newId);
+
+/** `boardFor` turns `>key` into the ID of another board made at the same time. */
+export function fromColumns(columns: Draft[], newId: () => string, boardFor: (key: string) => string | undefined = () => undefined): Field[] {
+  return columns.map(([name, type, extra]) => ({
     id: newId(), name, type,
     ...(Array.isArray(extra) ? { options: extra.map((o) => { const at = o.lastIndexOf(':'); const tone = o.slice(at + 1); return { id: newId(), label: o.slice(0, at), tone: tone.replace('!', '') as Tone, ...(tone.startsWith('!') ? { done: true } : {}) }; }) } : {}),
     ...(extra === 'deadline' ? { deadline: true } : {}),
+    ...(typeof extra === 'string' && extra.startsWith('>') ? { boardId: boardFor(extra.slice(1)) } : {}),
   }));
 }

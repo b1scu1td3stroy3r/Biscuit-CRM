@@ -6,6 +6,8 @@
 
 import { Contact, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
+import { BoardApp, planApp } from './boardApps';
+import { cleanDashboards, DASH_KEY, MAX_DASHBOARDS, starter } from './dashboards';
 import { rank } from './progression';
 import { BoardScope, canUseBoard } from './whiteboard';
 import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, MAX_ITEMS, Ref, WorkBoard, WorkItem } from './workBoards';
@@ -56,6 +58,24 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workItems.where('boardId').equals(b.id).modify((i) => { delete i.personal; });
     if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workComments.where('boardId').equals(b.id).modify((c) => { delete c.personal; });
     return b;
+  });
+}
+
+/** Makes every board of an app, and its dashboard if they have dashboards, or nothing at all. */
+export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardScope, dashboard?: { money: boolean }): Promise<{ boards: WorkBoard[]; dashboardId?: string }> {
+  return db.transaction('rw', db.workBoards, db.employees, db.settings, async () => {
+    if (!canOpen(scope, me, await db.employees.toArray())) throw new Error('You can’t make boards for that group.');
+    const plan = planApp(app, { scope, taken: (await db.workBoards.toArray()).flatMap((b) => [String(b.name ?? ''), String(b.app ?? '')]), newId: newRecordId, at: now(), by: me.name, byId: me.id });
+    for (const b of plan.boards) { const problem = fieldsProblem(b.name, b.fields); if (problem) throw new Error(problem); }
+    await db.workBoards.bulkAdd(plan.boards);
+    if (!dashboard) return { boards: plan.boards };
+    const saved = cleanDashboards((await db.settings.get(DASH_KEY))?.value);
+    // The one everybody starts with is only kept once it's changed, so keep it now or it would vanish.
+    const all = saved.length ? saved : [starter(dashboard.money, newRecordId)];
+    if (all.length >= MAX_DASHBOARDS) return { boards: plan.boards };
+    const mine = { id: newRecordId(), name: plan.boards[0].app!.slice(0, 60), tiles: plan.charts.map((chart) => ({ id: newRecordId(), chart })) };
+    await db.settings.put({ key: DASH_KEY, value: [...all, mine], updatedAt: now() });
+    return { boards: plan.boards, dashboardId: mine.id };
   });
 }
 

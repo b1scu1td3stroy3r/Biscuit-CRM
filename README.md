@@ -49,7 +49,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
-  - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. See [boards-and-workload.md](docs/boards-and-workload.md).
+  - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. See [boards-and-workload.md](docs/boards-and-workload.md).
   - **Dashboards:** sales, profit, stock, delivery and the team side by side, with charts made from any board. See [dashboards.md](docs/dashboards.md).
   - **Workload:** how full each person's weeks are, and whether there's room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
@@ -124,6 +124,7 @@ What has actually been proven, and how. Updated for every release.
 - Help articles: automated tests, plus a run in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): two published, found by search on a phone-sized page, one marked as helpful, and one suggested on a ticket. Not yet on a relay deployed to Cloudflare, or read by real customers.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
+- Board apps: automated tests that every app's links and charts work, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet used by a real business.
 - Board comments and roadmap: automated tests, including two computers through a simulated cloud, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through real team sync.
 - Ticket targets: automated tests, including weekends, bank holidays and the clocks changing, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet with a manager being told on a second computer.
 - Dashboards: automated tests that money tiles match their own screens, plus a run in Chrome at desktop and phone sizes on a production build with the sample business (27 December 2026). Not yet with a real business's figures.
@@ -209,7 +210,6 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
-| Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 

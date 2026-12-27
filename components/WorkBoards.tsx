@@ -5,16 +5,17 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, AtSign, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { scopeOf } from '../packages/storage/src/progression';
+import { APPS, BoardApp, pointingAt, suggestApps } from '../packages/storage/src/boardApps';
 import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
 import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
-import { addItem, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
+import { addItem, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -29,13 +30,16 @@ type Loaded = { board: WorkBoard; items: WorkItem[] };
 interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[] }
 type Act = (f: () => Promise<unknown>) => Promise<boolean>;
 
-export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
+export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | null; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   /** An item to go straight to, from a mention. */
   const [goto, setGoto] = useState<string | null>(null);
   const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | null>(null);
+  const [app, setApp] = useState<BoardApp | null>(null);
+  /** An app that's just been made. */
+  const [made, setMade] = useState<{ name: string; count: number; dashboardId?: string } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!me) return;
@@ -57,15 +61,17 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
   if (design && design !== 'pick') {
     return <Designer me={me} people={d.people} boards={d.boards} start={design} onClose={(id) => { setDesign(null); if (id) setOpen(id); }} />;
   }
-  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} />;
+  if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); } }} />;
+  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
 
   const waiting = waitingFor(d.people.find((p) => p.id === me.id) ?? me, d.comments, d.seen);
   return (
     <section aria-label="Boards" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Boards</h2><p className="text-xs text-slate-400">Keep track of anything, with the columns your work needs.</p></div>
-        {design !== 'pick' && <button onClick={() => setDesign('pick')} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}
+        {design !== 'pick' && <button onClick={() => { setMade(null); setDesign('pick'); }} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}
       </div>
+      {made && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><span><b>{made.name}</b> is ready: {made.count} boards{made.dashboardId ? ' and a dashboard' : ''}. They’re yours to change.</span>{made.dashboardId && dashboards && <button onClick={() => dashboards.onOpen(made.dashboardId!)} className={quiet}>Open the dashboard</button>}</div>}
       {waiting.length > 0 && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><AtSign className="h-4 w-4 text-amber-300" /> People have mentioned you</h3>
@@ -78,7 +84,9 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
       )}
       {(design === 'pick' || !d.boards.length) && (
         <div className={card}>
-          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Start with</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
+          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">What do you need to keep track of?</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
+          <AppPicker onPick={setApp} />
+          <h4 className="mb-2 mt-5 text-sm font-bold">Or just one board</h4>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {TEMPLATES.map((t) => (
               <li key={t.id}><button onClick={() => setDesign({ name: t.id === 'blank' ? '' : t.name, about: t.id === 'blank' ? '' : t.about, fields: fromTemplate(t, newRecordId) })} className="h-full w-full rounded-xl border border-slate-700 p-3 text-left hover:border-amber-400">
@@ -88,22 +96,25 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
           </ul>
         </div>
       )}
-      {d.boards.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {d.boards.map(({ board, items }) => {
-            const s = summarise(board, items, today());
-            return (
-              <li key={board.id}><button onClick={() => { setDesign(null); setOpen(board.id); }} className={`${card} h-full w-full space-y-2 text-left hover:border-slate-600`}>
-                <span className="block text-sm font-bold">{board.name}</span>
-                {board.about && <span className="block text-xs text-slate-400">{board.about}</span>}
-                <span className="block text-xs text-slate-300">{s.items} {s.items === 1 ? 'item' : 'items'}{s.done ? `, ${s.done} finished` : ''}{s.dueSoon ? `, ${s.dueSoon} due this week` : ''}{s.late ? <b className="text-rose-300">, {s.late} late</b> : ''}</span>
-                {s.items > 0 && statusFields(board).some((f) => f.options?.some((o) => o.done)) && <span className="block h-1.5 overflow-hidden rounded-full bg-slate-800"><span className="block h-full bg-emerald-500" style={{ width: `${(s.done / s.items) * 100}%` }} /></span>}
-                <span className="block text-xs text-slate-500">{scopeLabel(board.scope, d.people)}</span>
-              </button></li>
-            );
-          })}
-        </ul>
-      )}
+      {[...new Set(d.boards.map((b) => b.board.app ?? ''))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b)).map((app) => (
+        <div key={app} className="space-y-2">
+          {app ? <h3 className="flex items-center gap-2 text-sm font-bold"><Boxes className="h-4 w-4 text-amber-300" /> {app}</h3> : d.boards.some((b) => b.board.app) && <h3 className="text-sm font-bold">Other boards</h3>}
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {d.boards.filter((b) => (b.board.app ?? '') === app).map(({ board, items }) => {
+              const s = summarise(board, items, today());
+              return (
+                <li key={board.id}><button onClick={() => { setDesign(null); setOpen(board.id); }} className={`${card} h-full w-full space-y-2 text-left hover:border-slate-600`}>
+                  <span className="block text-sm font-bold">{board.name}</span>
+                  {board.about && <span className="block text-xs text-slate-400">{board.about}</span>}
+                  <span className="block text-xs text-slate-300">{s.items} {s.items === 1 ? 'item' : 'items'}{s.done ? `, ${s.done} finished` : ''}{s.dueSoon ? `, ${s.dueSoon} due this week` : ''}{s.late ? <b className="text-rose-300">, {s.late} late</b> : ''}</span>
+                  {s.items > 0 && statusFields(board).some((f) => f.options?.some((o) => o.done)) && <span className="block h-1.5 overflow-hidden rounded-full bg-slate-800"><span className="block h-full bg-emerald-500" style={{ width: `${(s.done / s.items) * 100}%` }} /></span>}
+                  <span className="block text-xs text-slate-500">{scopeLabel(board.scope, d.people)}</span>
+                </button></li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }
@@ -112,7 +123,7 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
 
 type View = 'table' | 'cards' | 'dates' | 'roadmap';
 
-function BoardView({ me, d, board, items, first, error, act, onBack, onDesign }: { me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
+function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, onGo }: { onGo: (boardId: string, itemId: string) => void; me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
   const choices = statusFields(board), dates = board.fields.filter((f) => f.type === 'date');
   const [view, setView] = useState<View>(() => (window.innerWidth < 640 && choices.length ? 'cards' : 'table'));
   const [look, setLook] = useState<Look>({});
@@ -229,7 +240,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign }:
 
       {now === 'roadmap' && shown.length > 0 && <RoadmapView board={board} items={shown} onOpen={setItemId} />}
 
-      {item && <ItemPanel comments={said(item.id)} board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
+      {item && <ItemPanel key={item.id} onGo={onGo} comments={said(item.id)} board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
     </section>
   );
 }
@@ -297,7 +308,7 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   );
 }
 
-function ItemPanel({ comments, board, item, d, error, set, act, me, onClose }: { comments: WorkComment[]; board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
+function ItemPanel({ onGo, comments, board, item, d, error, set, act, me, onClose }: { onGo: (boardId: string, itemId: string) => void; comments: WorkComment[]; board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     document.getElementById('board-item-close')?.focus();
@@ -313,12 +324,74 @@ function ItemPanel({ comments, board, item, d, error, set, act, me, onClose }: {
           <button id="board-item-close" aria-label="Close" onClick={onClose} className={`${quiet} ml-auto`}><X className="h-4 w-4" /></button>
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} /></div>)}
+        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
+        {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
       </div>
     </div>
+  );
+}
+
+/** Items on another board that point at this one, and a box to add another. */
+function Linked({ p, many, onGo, onAdd }: { p: ReturnType<typeof pointingAt>[number]; /** Two columns on that board could point here, so say which. */ many: boolean; onGo: (boardId: string, itemId: string) => void; onAdd: (name: string) => Promise<boolean> }) {
+  const [name, setName] = useState('');
+  const [all, setAll] = useState(false);
+  const status = statusFields(p.board)[0];
+  return (
+    <section aria-label={p.board.name} className="space-y-2 border-t border-slate-800 pt-3">
+      <h3 className="text-sm font-bold">{p.board.name}{many ? ` (${p.field.name.toLowerCase()})` : ''} <span className="font-normal text-slate-400">({p.items.length}{p.totals.map((t) => `, ${t.name.toLowerCase()} ${t.text}`).join('')})</span></h3>
+      {p.items.length > 0 && <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800">{p.items.slice(0, all ? undefined : 8).map((i) => { const o = optionOf(status, i), due = dueOn(p.board, i); return <li key={i.id}><button onClick={() => onGo(p.board.id, i.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-800/50"><span className="min-w-0 flex-1 truncate">{i.name}</span>{due && <span className={`text-xs ${isLate(p.board, i, today()) ? 'text-rose-300' : 'text-slate-400'}`}>{due.split('-').reverse().join('/')}</span>}{o && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[o.tone]}`}>{o.label}</span>}</button></li>; })}</ul>}
+      {!all && p.items.length > 8 && <button onClick={() => setAll(true)} className="text-xs text-amber-300 underline">Show all {p.items.length}</button>}
+      <form onSubmit={async (e) => { e.preventDefault(); if (await onAdd(name)) setName(''); }} className="flex gap-2"><input aria-label={`Add to ${p.board.name}`} className={`${input} !py-1.5`} maxLength={200} placeholder={`Add to ${p.board.name}`} value={name} onChange={(e) => setName(e.target.value)} /><button disabled={!name.trim()} className={quiet}>Add</button></form>
+    </section>
+  );
+}
+
+function AppPicker({ onPick }: { onPick: (a: BoardApp) => void }) {
+  const [text, setText] = useState('');
+  const found = suggestApps(text);
+  const typed = text.trim().length > 2;
+  const list = typed && found.length ? found : APPS;
+  return (
+    <div className="space-y-3">
+      <input type="search" aria-label="Describe what you need" className={`${input} max-w-xl`} maxLength={200} placeholder="Such as: maintenance for my delivery vans" value={text} onChange={(e) => setText(e.target.value)} />
+      <p role="status" className="text-xs text-slate-400">{!typed ? 'Each of these is a few boards that work together. Pick the closest, then change whatever you like.' : found.length ? `Closest to that:` : 'Nothing here is close to that. Here’s everything, or start with one board below.'}</p>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {list.map((a) => <li key={a.id}><button onClick={() => onPick(a)} className="h-full w-full rounded-xl border border-slate-700 p-3 text-left hover:border-amber-400"><span className="block text-sm font-semibold">{a.name}</span><span className="block text-xs text-slate-400">{a.about}</span><span className="mt-1 block text-xs text-slate-500">{a.boards.length} boards</span></button></li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** Which groups someone can make a board for. */
+const scopesFor = (me: EmployeeProfile, people: EmployeeProfile[]) => ['company', me.department as string, ...(me.id != null && scopeOf(me, people).length ? [`team:${me.id}`] : []), ...(me.primaryManagerId ? [`team:${me.primaryManagerId}`] : []), ...(me.id != null ? [`personal:${me.id}`] : [])];
+
+function AppSetup({ me, people, app, dashboards, onClose }: { me: EmployeeProfile; people: EmployeeProfile[]; app: BoardApp; dashboards?: { money: boolean }; onClose: (made?: { name: string; count: number; dashboardId?: string }) => void }) {
+  // Nothing about people is shared with everyone unless somebody chooses that.
+  const [scope, setScope] = useState(app.careful ? '' : 'company');
+  const [dash, setDash] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const make = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scope) return setError('Choose who it’s for.');
+    setBusy(true); setError('');
+    try { const r = await makeApp(me, app, scope, dash ? dashboards : undefined); onClose({ name: r.boards[0].app!, count: r.boards.length, dashboardId: r.dashboardId }); } catch (err) { setError(why(err)); setBusy(false); }
+  };
+  return (
+    <form onSubmit={make} aria-label={app.name} className="max-w-3xl space-y-4 text-slate-100">
+      <div><h2 className="text-lg font-bold">{app.name}</h2><p className="text-xs text-slate-400">{app.about}</p></div>
+      <ul className="space-y-2">{app.boards.map((b) => <li key={b.key} className={card}><h3 className="text-sm font-bold">{b.name}</h3><p className="text-xs text-slate-400">{b.about}</p><p className="mt-1 text-xs text-slate-300">{b.columns.map(([n, , x]) => (typeof x === 'string' && x.startsWith('>') ? `${n} (from ${app.boards.find((o) => o.key === x.slice(1))!.name})` : n)).join(', ')}</p></li>)}</ul>
+      <div className={`${card} space-y-3`}>
+        <label className={label}>Who it’s for<select className={input} value={scope} onChange={(e) => setScope(e.target.value)}>{app.careful && <option value="">Choose…</option>}{[...new Set(scopesFor(me, people))].map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
+        {app.careful && <p className="text-xs text-amber-200">{app.careful} With team sync on, everyone in your shared space receives the records, whatever you choose here, unless it’s Just me.</p>}
+        {dashboards && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} /> Make me a dashboard for it too</label>}
+      </div>
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Make it</button><button type="button" onClick={() => onClose()} className={quiet}>Back</button></div>
+    </form>
   );
 }
 
@@ -422,7 +495,8 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
   const move = (n: number, by: number) => setFields((fs) => { const next = [...fs]; const [f] = next.splice(n, 1); next.splice(n + by, 0, f); return next; });
   const used = (f: Field) => boards.find((b) => b.board.id === was?.id)?.items.filter((i) => i.values[f.id] !== undefined).length ?? 0;
   const saved = (f: Field) => !!was?.fields.some((x) => x.id === f.id);
-  const scopes = [...new Set([...(was ? [was.scope] : []), 'company', me.department, ...(me.id != null && scopeOf(me, people).length ? [`team:${me.id}`] : []), ...(me.primaryManagerId ? [`team:${me.primaryManagerId}`] : []), ...(me.id != null && (!was || was.scope.startsWith('personal:')) ? [`personal:${me.id}`] : [])])];
+  // A shared board can't become a personal one.
+  const scopes = [...new Set([...(was ? [was.scope] : []), ...scopesFor(me, people).filter((s) => !was || was.scope.startsWith('personal:') || !s.startsWith('personal:'))])];
   const others = boards.filter((b) => b.board.id !== was?.id);
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
