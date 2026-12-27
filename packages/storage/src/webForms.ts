@@ -7,6 +7,8 @@
 // Everything a visitor types is untrusted. It's checked here on the relay, and
 // again in Biscuit when it's collected (webFormStore.ts).
 
+import { Booking, cleanBooking } from './booking';
+
 export type FieldType = 'text' | 'email' | 'phone' | 'long' | 'choice';
 export interface FormField { key: string; label: string; type: FieldType; required: boolean; options?: string[] }
 
@@ -26,6 +28,8 @@ export interface PublicForm {
   colour: string;
   /** Offer live chat, with the form as what people get when nobody's here (chatRelay.ts). */
   chat?: boolean;
+  /** Offer times to book as well (bookingRelay.ts). */
+  booking?: Booking;
 }
 
 export interface WebForm extends PublicForm {
@@ -45,7 +49,7 @@ export interface WebForm extends PublicForm {
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
 export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[] }
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string } }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -81,6 +85,9 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
     ...(r.chat === true ? { chat: true } : {}),
   };
   const problems: string[] = [];
+  const meet = cleanBooking(r.booking, line);
+  if (meet.booking) form.booking = meet.booking;
+  problems.push(...meet.problems);
   if (!form.title) problems.push('Give the form a heading.');
   if (!form.business) problems.push('Add your business name, so people know who they’re writing to.');
   if (form.privacyUrl) {
@@ -140,9 +147,13 @@ export interface PageOptions {
   notice?: string;
   /** They came for a chat and nobody's here. */
   away?: boolean;
+  /** Show the heading even inside another website. */
+  heading?: boolean;
+  /** Ready-made HTML to go under the form. Never anything a visitor typed. */
+  after?: string;
 }
 
-const shell = (title: string, colour: string, embed: boolean, body: string) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${embed ? '<meta name="robots" content="noindex">' : ''}<title>${esc(title)}</title><style>
+export const shell = (title: string, colour: string, embed: boolean, body: string) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${embed ? '<meta name="robots" content="noindex">' : ''}<title>${esc(title)}</title><style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:${embed ? 'transparent' : '#f3f4f6'}}
 main{max-width:36rem;margin:0 auto;padding:${embed ? '.25rem' : '2.5rem 1.25rem'}}${embed ? '' : '.card{background:#fff;border-radius:.75rem;padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.12)}'}
 h1{font-size:1.75rem;line-height:1.2;margin:0 0 .75rem}ul{padding-left:1.25rem}label,.l{display:block;font-weight:600;margin:1rem 0 .25rem}.o{font-weight:400;color:#4b5563}
@@ -150,7 +161,8 @@ input,textarea,select{width:100%;font:inherit;padding:.6rem .7rem;border:1px sol
 .e{color:#b91c1c;font-size:.9rem;margin:.25rem 0 0}.n{border:2px solid #b91c1c;border-radius:.5rem;padding:.75rem 1rem;margin:0 0 1rem}
 .t{display:flex;gap:.6rem;font-weight:400;align-items:flex-start}.t input{width:1.15rem;height:1.15rem;margin-top:.2rem;flex:none}
 button{font:inherit;font-weight:700;margin-top:1.25rem;padding:.75rem 1.5rem;border:0;border-radius:.5rem;background:${colour};color:${textOn(colour)};cursor:pointer}
-:focus-visible{outline:3px solid #2563eb;outline-offset:2px}small{display:block;margin-top:1rem;color:#4b5563}.x{position:absolute;left:-9999px}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.q{background:none;color:#b91c1c;border:1px solid #b91c1c}details{border-top:1px solid #d1d5db;padding:.6rem 0}summary{font-weight:600;cursor:pointer}.ts{display:flex;flex-wrap:wrap;gap:.5rem}.ti{padding:.5rem .9rem;border:1px solid ${colour};border-radius:.5rem;color:#111827;text-decoration:none}
+small{display:block;margin-top:1rem;color:#4b5563}.x{position:absolute;left:-9999px}
 </style></head><body><main>${body}</main></body></html>`;
 
 /** The whole page, without any script. */
@@ -167,8 +179,8 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
   }).join('');
   const notice = o.notice || (Object.keys(errors).length ? 'Some answers need another look.' : '');
   const privacy = `${esc(form.business)} will use your details to reply to you.${form.privacyUrl ? ` <a href="${esc(form.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}`;
-  const body = `${o.embed ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form></div>`;
+  const body = `${o.embed && !o.heading ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form>${o.after || ''}</div>`;
   return shell(`${form.title} | ${form.business}`, form.colour, !!o.embed, body);
 }
 
-export const renderMessage = (title: string, text: string, colour = '#1f2937', embed = false) => shell(title, colour, embed, `<div class="card" role="status"><h1>${esc(title)}</h1>${paras(text)}</div>`);
+export const renderMessage = (title: string, text: string, colour = '#1f2937', embed = false, more = '') => shell(title, colour, embed, `<div class="card" role="status"><h1>${esc(title)}</h1>${paras(text)}${more}</div>`);

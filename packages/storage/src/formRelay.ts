@@ -25,7 +25,7 @@ export const PER_ADDRESS = 5, PER_ADDRESS_SECONDS = 600, PER_FORM_DAY = 200, MAX
 export const TOKEN_MAX_SECONDS = 6 * 3600, DAY = 86_400;
 const MAX_POST = 32 * 1024, TOKEN_MIN_SECONDS = 2, LEASE_SECONDS = 120;
 
-const html = (body: string, status: number, embed: boolean) =>
+export const html = (body: string, status: number, embed: boolean) =>
   new Response(body, {
     status,
     headers: {
@@ -62,7 +62,7 @@ export async function addressKey(request: Request, key: string): Promise<string>
 export async function handleFormRequest(request: Request, env: FormEnv, now = Math.floor(Date.now() / 1000)): Promise<Response | null> {
   const url = new URL(request.url);
   const [, area, id, extra] = url.pathname.split('/');
-  if (!['f', 'forms', 'submissions'].includes(area) || extra !== undefined) return null;
+  if (!['f', 'forms', 'submissions'].includes(area) || (extra !== undefined && !(extra === 'busy' && request.method === 'OPTIONS'))) return null;
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
   const kv = env.RELAY_KV;
 
@@ -82,7 +82,7 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
       if (problems.length) return json({ error: problems.join(' ') }, 400);
       if (!(await kv.get(`form:${id}`)) && (await kv.list({ prefix: 'form:', limit: MAX_FORMS })).keys.length >= MAX_FORMS) return json({ error: `A relay can hold ${MAX_FORMS} forms. Take one down first.` }, 409);
       await kv.put(`form:${id}`, JSON.stringify(form));
-      return json({ published: true, chat: !!form.chat });
+      return json({ published: true, chat: !!form.chat, booking: !!form.booking });
     }
   }
 
