@@ -7,6 +7,7 @@
 // changes a customer who's already here. It's kept as an enquiry linked to them,
 // and a person decides.
 
+import type { Said } from './customerInbox';
 import { db, Contact } from './db';
 import { newRecordId } from './contract/ids';
 import { sameCustomers } from './customerChecks';
@@ -49,6 +50,10 @@ export interface Enquiry {
   /** The form added this customer, rather than matching one already here. */
   added: boolean;
   status: 'new' | 'done' | 'spam';
+  /** Who's looking after it (customerInbox.ts). */
+  assignedTo?: string;
+  /** What's been said since. */
+  said?: Said[];
   updatedAt: string;
 }
 
