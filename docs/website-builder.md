@@ -1,6 +1,6 @@
 # A website for your business: design
 
-**Status, 27 December 2026: agreed, all eight decisions as suggested. Nothing here is built yet.**
+**Status, 27 December 2026: agreed, all eight decisions as suggested. Part 1 is built: see [Your own website](website.md). The rest isn't.**
 
 Make a proper website in Biscuit: a home page, ordinary pages with a menu and pictures, news, and events people can book. It becomes plain files that you own and put on your own hosting. Nothing is hosted by Biscuit, and it's free apart from your own web address.
 
@@ -117,7 +117,7 @@ A website is public, and may be copied for ever. So:
 
 | Attack | Defence | What's left |
 | :--- | :--- | :--- |
-| Code hidden in a page, by a colleague or pasted in | All words are made safe, there's no box for code, and the site tells browsers to run none | Some paid hosts ignore that last setting |
+| Code hidden in a page, by a colleague or pasted in | All words are made safe, there's no box for code, and the site tells browsers to run none | Each page says so itself, so it works on any host. A few of the other safety settings depend on the host |
 | The publishing password is stolen | It can only replace this website, and the address limits guesses | They could put up a fake page asking for card details. Biscuit will show if the site isn't what it last published |
 | Someone in the team publishes something they shouldn't | Only people the MD chose, and it's recorded | Biscuit's roles tidy screens. Anyone with the publishing password on their computer could use it |
 | Flooding the publishing address | It refuses early, before doing any work | It shares the daily allowance, so a big flood could still stop your forms that day. Turning the address off fixes it |

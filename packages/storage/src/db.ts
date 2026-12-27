@@ -684,6 +684,9 @@ export class BiscuitDB extends Dexie {
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
+  website!: Table<import('./website').SiteRow, string>;
+  webPages!: Table<import('./website').WebPage, string>;
+  webPics!: Table<import('./website').WebPic, string>;
   trainingPics!: Table<import('./courses').TrainingPic, string>;
   automations!: Table<import('./automation').Automation, string>;
   automationRuns!: Table<import('./automation').AutomationRun, string>;
@@ -1037,8 +1040,14 @@ export class BiscuitDB extends Dexie {
     this.version(55).stores({
       trainingPics: 'id, moduleId'
     });
-    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
+    // The business's own website: how it looks, its pages and its pictures (website.ts).
     this.version(56).stores({
+      website: 'id',
+      webPages: 'id',
+      webPics: 'id'
+    });
+    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
+    this.version(57).stores({
       lockedValues: 'id, rec, detail'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.

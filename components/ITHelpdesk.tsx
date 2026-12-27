@@ -2,6 +2,7 @@
 'use client';
 
 import type { WorkSource } from '../packages/storage/src/progression';
+import { saveShown } from '../packages/storage/src/saveShown';
 import React, { useState, useEffect, useMemo } from 'react';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
@@ -139,7 +140,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
       updatedAt: now
     };
 
-    await db.itTickets.put(updated);
+    await saveShown(db.itTickets, updated);
     await loadData();
     if (selectedTicket?.id === ticket.id) setSelectedTicket(updated);
   };
@@ -175,7 +176,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
       updatedAt: now
     };
 
-    await db.itTickets.put(updated);
+    await saveShown(db.itTickets, updated);
     if (isResolving && ticket.status !== 'Resolved' && ticket.status !== 'Closed') {
       onWork?.('ticket_resolved', `it:${ticket.ticketNumber}`, `IT ticket #${ticket.ticketNumber}`);
     }

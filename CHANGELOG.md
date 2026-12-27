@@ -9,6 +9,31 @@
 - Nothing can be locked until every computer your team has used in the last 30 days is up to date.
 - Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
 
+**Your own website** (27 December 2026)
+- Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
+- Download it as plain files and put it on your own hosting. Biscuit doesn't host it.
+- It checks what's missing first, including the business details the law asks for, and shows what's changed since last time.
+- It has no code, no cookies and no tracking, so it needs no cookie banner.
+
+**Fixes from finishing the test list** (27 December 2026)
+- Calls: a competitor's name is spotted however it's written down. Speech recognition splits names, so "Fastprint" came out as "fast print" and was missed.
+- Forms: something that only needs one person to agree no longer says "step 1 of 2".
+- Boards: "snagging", "timber deliveries" and other building words now suggest Building projects.
+- Messages: changing a bot's token says that its address changes too.
+- Team sync lists what's shared in proper English ("time entries", not "time entrys").
+- Vacancies: a note such as "too old" or "in her fifties" now gets the warning about age. Only questions about age did before.
+- Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
+- Till: if two computers refund the same receipt while one is offline, Biscuit now says so. The guide says to keep the tab open if the internet goes.
+- Repeat invoices only say + VAT if the business has a VAT number.
+- Courses: a picture that's chosen but not put in yet is no longer lost when you press Save or Publish. Biscuit asks you to finish it first.
+- Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error. The same could list a member of staff or an IT ticket twice.
+- Contracts: hidden characters are named as that, rather than printed where nobody can see them.
+
+**Before you ring** (27 December 2026)
+- On a customer's record, and beside a live call: what to be careful about, what you and they said you'd do, what's open, what's worth asking, and what happened lately. ([guide](docs/call-intelligence.md#before-you-ring))
+- Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
+- It's worked out from your records on your computer. Invoices, quotes and jobs only show to people who have those screens.
+
 **Sharing out new leads** (27 December 2026)
 - Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
 - Share them by who has the fewest open leads, or strictly in turn.
@@ -83,7 +108,6 @@
 - A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
 - Orders wait where older versions of Biscuit can't find or delete them.
 
-
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
 - Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.
@@ -108,7 +132,6 @@
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
-
 
 **Forms for your team** (27 December 2026)
 - Make a form from any board: a van check, a purchase request, an accident report. Each one sent becomes an item there. ([guide](docs/team-forms.md))
@@ -237,6 +260,8 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- **Finance's Companies House check called companies in administration, receivership or a voluntary arrangement “clean”.** It only looked for dissolved, liquidation and insolvent. Any status other than trading normally now counts and puts them on credit hold. Ones checked before show the right status in Finance → Money in → Credit control, but aren't put on hold until you press **Check again**.
+- Removed a made-up line saying every customer had been vetted at Companies House. It was in a history panel that no button opened, so nobody will have seen it.
 - Notes on a customer or deal: a second note added without closing the panel wiped the first. Notes added during a call, or by a colleague while the panel was open, could be lost the same way. Notes already lost can't be brought back, except from a backup.
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
 - People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
@@ -259,6 +284,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Company details: look a customer up at Companies House from their panel, Finance or when adding them. See whether it's trading, about to be struck off, late with its accounts, newly set up or renamed, with its trade and registered address. Empty details are filled in; nothing you've typed is replaced.
 - Quick actions (More → Quick actions): type `/` and a word in almost any box, and Biscuit writes the text with the customer's details in it. They can ask questions, pick from lists, do sums, change what they say, fill in other boxes on a form, and add a note or task. Share them with the team, and see which get used. A free extension uses them on other websites. This replaces Template Vault, which could only be read. See [quick-actions.md](docs/quick-actions.md).
 - Write an email from a customer or deal, sent from your own Gmail or Outlook and added to their notes. Emailing someone now counts as being in touch in their lead score.
 - Contracts can be signed in the customer portal (experimental): the customer types their name and a code you give them by phone, and nothing changes until someone at your end confirms it. **Deploy your portal again first.** Not for deeds. See [contracts.md](docs/contracts.md#ask-a-customer-to-sign-on-their-own-device).

@@ -75,6 +75,14 @@ const says = (text: string, phrases: string[]) => phrases.some((p) => pattern(p)
 const WHEN = /(?:^| )(?:(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)s?|tonight|this (?:morning|afternoon|evening|week|month)|next (?:week|month|year)|end of (?:the |this )?(?:day|week|month)|in (?:an?|one|two|three|a few|a couple of|\d+) (?:minutes?|hours?|days?|weeks?)|within (?:an?|one|two|three|\d+) (?:minutes?|hours?|days?|weeks?)|january|february|march|april|june|july|august|september|october|november|december|(?:of|in|\d+(?:st|nd|rd|th)?) may|\d{1,2}(?:st|nd|rd|th)|(?:at|by) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|lunch(?:time)?))(?= |$)/;
 export const words = (s: string) => { const p = plain(s); return p ? p.split(' ').length : 0; };
 
+/** A name, however speech recognition splits it: “Fastprint” is often written down as “fast print”. Short ones have to match as they are. */
+function namesIt(text: string, name: string): boolean {
+  if (says(text, [name])) return true;
+  const want = plain(name).replace(/ /g, ''), heard = text.split(' ');
+  if (want.length < 6) return false;
+  return heard.some((_, i) => { let run = ''; for (let n = i; n < heard.length && run.length < want.length; n++) run += heard[n]; return run === want; });
+}
+
 // ------------------------------------------------------------------- signals
 
 export const SIGNALS = {
@@ -103,7 +111,7 @@ export function findSignals(lines: Line[], competitors: string[] = []): Signal[]
     const t = plain(l.text);
     if (l.who !== 'us') for (const k of Object.keys(THEY_SAY) as (keyof typeof THEY_SAY)[]) if (says(t, THEY_SAY[k])) out.push({ kind: k, line });
     // Whoever brought them up. Asking “who else are you looking at?” gets a name back.
-    const name = competitors.find((n) => n.trim() && says(t, [n.replace(/\*/g, '')]));
+    const name = competitors.find((n) => n.trim() && namesIt(t, n.replace(/\*/g, '')));
     if (name) out.push({ kind: 'competitor', line, word: name });
   });
   return out;

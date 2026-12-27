@@ -14,7 +14,7 @@ import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/s
 import type { PriceRule } from '../packages/storage/src/pricing';
 import { basketTotal, cardLeft, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, giveBack, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, TILL_VAT, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
-import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
+import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, refundedTwice, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
 import { PURCHASE_VAT_CODES, rateFor, VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { batchKey, findScan, Held, holdings, movesOf, readScan, Scan } from '../packages/storage/src/warehouse';
 import { printHtml } from '../lib/printWindow';
@@ -268,6 +268,13 @@ function Receipt({ sale, d, original }: { sale: TillSale; d: Data; original?: Ti
 
 // ---------------------------------------------------------------- refunds
 
+/** Two computers that couldn't reach each other both gave the money back. */
+function Twice({ sales }: { sales: TillSale[] }) {
+  const [list, setList] = useState<Awaited<ReturnType<typeof refundedTwice>>>([]), of = sales.map((s) => s.id).join();
+  useEffect(() => { const x = liveQuery(() => refundedTwice(sales)).subscribe({ next: setList, error: () => {} }); return () => x.unsubscribe(); }, [of]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length) return null;
+  return <div role="alert" className="space-y-1 rounded-lg border border-rose-500/40 p-3 text-xs text-rose-200">{list.map(({ sale, extra }) => <p key={sale.id}><b>{sale.number} was refunded twice.</b> {gbp(extra)} more was given back than they paid. It happens when two computers refund the same receipt while one is offline. If the money only went back once, tell whoever does your books, and count the stock.</p>)}</div>;
+}
 function Back({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
   const [find, setFind] = useState(''), [list, setList] = useState<TillSale[]>([]), [on, setOn] = useState<string | null>(null);
   const q = find.trim().toUpperCase().replace(/\s+/g, '');
@@ -278,6 +285,7 @@ function Back({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
   return (
     <div className="max-w-3xl space-y-3">
       <input aria-label="Find a receipt" placeholder="Receipt number, what they bought, or a customer" className={input} value={find} onChange={(e) => setFind(e.target.value)} />
+      <Twice sales={list} />
       {!list.length && <p className="text-sm text-slate-400">No receipts{q ? ' like that' : ' yet'}.</p>}
       <ul className="space-y-2">{list.map((s) => <li key={s.id} className={card}><button aria-expanded={on === s.id} className="flex w-full items-start justify-between gap-3 text-left text-sm" onClick={() => setOn(on === s.id ? null : s.id)}><span className="min-w-0"><b>{s.number}</b>{s.refundOf && <span className="text-amber-300"> refund</span>}<span className="block text-xs text-slate-400">{ukDate(s.day)} {clock(s.at)}, {s.by}. {s.lines.map((l) => `${l.quantity} × ${l.name}`).join(', ')}</span></span><b>{gbp(s.total)}</b></button>{on === s.id && <One key={s.id} s={s} d={d} shift={shift} by={by} />}</li>)}</ul>
     </div>
@@ -338,6 +346,7 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
       <form aria-label="Close the till" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try { await closeTill(shift.id, { counted: n, banked: banked.trim() === '' ? 0 : num(banked), note, by }); onClosed(); } catch (x) { setError(why(x)); } finally { setBusy(false); } }}>
         <h2 className="font-bold">Count up and close</h2>
         <p className="text-sm text-slate-300">{r.sales} sale{r.sales === 1 ? '' : 's'}{r.refunds > 0 && `, ${r.refunds} refund${r.refunds === 1 ? '' : 's'}`}. Your card machine should say <b>{gbp(r.card)}</b>.</p>
+        <Twice sales={sales} />
         <label className={label}>Cash in the drawer (£)<input required type="number" min="0" step="0.01" className={input} value={counted} onChange={(e) => setCounted(e.target.value)} /></label>
         {diff !== null && <p role="status" className={`text-sm font-semibold ${diff ? 'text-amber-200' : 'text-emerald-300'}`}>{diff ? `${gbp(Math.abs(diff))} ${diff < 0 ? 'short' : 'over'}. There should be ${gbp(should)}.` : 'It matches.'}</p>}
         {diff !== null && diff !== 0 && <label className={label}>What happened, if you know<input required className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Don’t know" /></label>}
