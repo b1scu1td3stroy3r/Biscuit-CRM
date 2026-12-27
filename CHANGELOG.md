@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Charge a saved card for repeat invoices** (27 December 2026)
+- For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
+- Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
+- Repeat invoices ask who's buying. New UK rules for selling subscriptions to people start on 1 January 2027, so Biscuit doesn't keep a person's card.
+
 **Try two versions of a website form** (27 December 2026)
 - Show each version to about half your visitors and see which brings in more enquiries. No cookies. ([guide](docs/marketing.md#trying-two-versions-of-a-form)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
 - Biscuit only names a winner when the gap is much bigger than chance usually makes, so checking every day doesn't fool you.

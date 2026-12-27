@@ -22,6 +22,40 @@ The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If 
 
 Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
 
+## Charging a saved card for repeat invoices
+
+For a business customer on a [repeat invoice](jobs-and-repeat-invoices.md), you can keep their card and charge it each time instead of waiting to be paid.
+
+1. On the repeat invoice, press **Change** and set **Who's buying** to a business.
+2. Issue one of its invoices, then press **Card link that keeps their card** and send them the link. Beside the pay button, Stripe's page shows who'll keep the card, how much, how often, what for and how to cancel. Paying is how they agree.
+3. When Biscuit next checks card payments, the card shows on the repeat invoice.
+
+From then on, **Charge £60.00 for INV-0012** issues the invoice if it's still a draft, charges the card and records the payment. Stripe emails them a receipt when the account is live. Send the invoice itself from the list.
+
+**Charge it when it's due, without asking me** is off until you tick it. It works while Biscuit is open on a computer with Stripe connected, and catches up when it's next opened. It leaves it to you if:
+
+- the card was turned down. It isn't tried again by itself
+- more than one invoice is waiting, or one is over two weeks old.
+
+Your key also needs **Payment Methods: Write** and **Customers: Read**.
+
+**What stops the wrong charge**
+
+- **Once per invoice:** before each charge, Biscuit asks Stripe what it has already taken for that invoice, so a second computer or a lost connection can't charge twice.
+- **Never more than they agreed:** if the price goes up, send a new card link so they can agree to it.
+- **No more than four tries** on one invoice.
+- An ordinary **Card link** never keeps a card.
+
+**Remove card** takes it out of Stripe for good. Ending the repeat does this too. Pausing stops the charges and keeps the card. They can also stop it through their bank.
+
+**Costs:** Stripe's usual card fee. It doesn't use Stripe Billing, which charges extra.
+
+### Selling to people, not businesses
+
+Biscuit won't keep a person's card. From 1 January 2027, contracts that renew by themselves and are sold to consumers have their own rules under the Digital Markets, Competition and Consumers Act 2024: key information before they sign up, reminders, cooling-off notices, and a way to leave online if they joined online. An email address alone isn't enough for that. Biscuit doesn't do these for you yet.
+
+**They can apply to repeat invoices without a card too.** Read the [government's guidance](https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance) or ask a solicitor if you bill people this way. This isn't legal advice.
+
 ## Typing a card in
 
 Finance → **Take payments** lists what customers owe, one row for each unpaid invoice. **Take card payment** opens Stripe's card box with the amount filled in.
