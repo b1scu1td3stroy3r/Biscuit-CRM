@@ -1,9 +1,12 @@
 'use client';
-import { MoreHorizontal, ChevronDown, Send, ShieldAlert } from 'lucide-react';
+import { MoreHorizontal, ChevronDown, Send, ShieldAlert,
+  TrendingUp
+} from 'lucide-react';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import Dashboards from '../components/Dashboards';
 import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
@@ -122,7 +125,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'boards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'boards' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -1176,6 +1179,8 @@ function Dashboard() {
     DEPARTMENT_CONFIG[department].allowedTabs,
     deptExtraTabs
   ) as ViewTabType[];
+  const seesMoney = isMD || allowedTabs.includes('finance');
+  const seesDashboards = seesMoney || canAccessManagerHub(currentProfile);
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
 
   const allTemplates = [
@@ -1208,6 +1213,7 @@ function Dashboard() {
       more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
     ] },
     { title: 'Your business', items: [
+      ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
@@ -1502,7 +1508,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1534,6 +1540,17 @@ function Dashboard() {
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" /> Tasks
                 </button>
+
+                {seesDashboards && (
+                  <button
+                    onClick={() => { setViewMode('dashboards'); setToolsMenuOpen(false); }}
+                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                      viewMode === 'dashboards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                    }`}
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 text-slate-400" /> Dashboards
+                  </button>
+                )}
 
                 <button
                   onClick={() => { setViewMode('boards'); setToolsMenuOpen(false); }}
@@ -1931,6 +1948,9 @@ function Dashboard() {
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} />}
+
+      {/* Screen: Dashboards */}
+      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} />}
 
       {/* Screen: Employee Hub */}
       {viewMode === 'hub' && (isMD || allowedTabs.includes('hub')) && (

@@ -30,6 +30,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
+  - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
@@ -46,6 +47,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards or by date. See [boards-and-workload.md](docs/boards-and-workload.md).
+  - **Dashboards:** sales, profit, stock, delivery and the team side by side, with charts made from any board. See [dashboards.md](docs/dashboards.md).
   - **Workload:** how full each person's weeks are, and whether there's room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
@@ -104,6 +106,7 @@ What has actually been proven, and how. Updated for every release.
 
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
+- Books for an accountant, and Stripe payouts: automated tests, plus the whole round trip between two separate browsers, and a payout with its fee, in Chrome on a production build with the sample business (27 December 2026). No accountant has used it yet, and no real Stripe payout has been matched.
 - CIS, kinds of cost and reports: automated tests, plus a subcontractor's bill from logging to payment, tax kept by a customer, and both reports in Chrome on a production build with the sample business (27 December 2026). Not yet on a real bill, or checked by an accountant. Returns are sent on HMRC's own service, not from Biscuit.
 - Reading receipts, time and budgets: automated tests, plus a run in Chrome on a production build (27 December 2026). The receipts read were drawn to look photographed; real, creased ones are still to try.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
@@ -115,6 +118,7 @@ What has actually been proven, and how. Updated for every release.
 - Surveys: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): put live, asked, answered on a phone-sized page, refused a second time, collected, and a ticket opened. Not yet on a relay deployed to Cloudflare, sent from a real mailbox, or with real customers.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
+- Dashboards: automated tests that money tiles match their own screens, plus a run in Chrome at desktop and phone sizes on a production build with the sample business (27 December 2026). Not yet with a real business's figures.
 - Boards and workload: automated tests, including two computers sharing a board through a simulated cloud, plus one person's run in Chrome on a production build with the sample business and two made-up colleagues (27 December 2026). Not yet by two people through real team sync, or on a real phone.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.

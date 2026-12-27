@@ -30,6 +30,7 @@ export default function Privacy() {
         <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, nothing about you reaches Biscuit&apos;s servers except the hosting logs below.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
+        <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
       </ul>
 
@@ -47,10 +48,12 @@ export default function Privacy() {
       <p>
         If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, meeting bookings, customer surveys and live chat), it runs on
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
-        once your Biscuit collects it, or after 7 days. A live chat is kept there, encrypted, until it ends. If you use your calendar
+        once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends. If you use your calendar
         for bookings, the times you’re busy are sent to it, but never what you’re doing.
         It also counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for
-        that and keeps nothing about who they were.
+        that and keeps nothing about who they were. Cloudflare handles each request, so it sees visitors’ IP addresses. The relay’s set-up turns off
+        Cloudflare’s request logs, which would otherwise keep those and page addresses for up to 7 days. If your relay was set up before
+        this was added, its guide says how to turn them off.
       </p>
 
       <h2>Lawful basis</h2>
