@@ -5,6 +5,7 @@
 // business's declaration. In the sandbox it can also create a test business.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { OpenTills } from './TillDesk';
 import HmrcAppConnection from './HmrcAppConnection';
 import { CheckCircle2, Landmark, Loader2, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 import { hmrc, HmrcError, HmrcLiability, HmrcObligation, HmrcPayment, HmrcReceipt, HmrcStatus, HmrcSubmittedReturn, lastYearRange } from '../packages/storage/src/hmrcClient';
@@ -295,6 +296,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
                 </tbody>
               </table>
               {vatReturn.warnings.map((w) => <p key={w} className="text-[11px] text-amber-400">{w}</p>)}
+              <OpenTills to={selected.end} />
               {problems.filter((p) => !p.includes('declaration')).map((p) => <p key={p} className="text-[11px] text-rose-400">{p}</p>)}
               <label className="flex items-start gap-2 text-xs text-slate-300">
                 <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5" disabled={!canSubmit} />

@@ -30,6 +30,8 @@ export interface BusinessStructure {
   leave: LeaveApproval;
   /** One person enters a supplier's bank details, and a different one confirms them (bankVotes.ts). */
   twoForPayments?: boolean;
+  /** They sell over the counter, so everyone sees the till (till.ts). */
+  till?: boolean;
   /** How quickly customers' tickets should be answered and sorted out (ticketTargets.ts). None until someone sets them. */
   tickets?: TicketTargets;
   /** What has to happen before a customer moves on (salesSteps.ts). None until someone adds them. */
@@ -125,6 +127,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     rules: Array.isArray(raw?.rules) ? raw!.rules.filter((r) => r && r.kind in RULE_LABEL && r.threshold >= 0 && [1, 2, 3].includes(r.rank)) : p.rules,
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
+    ...(raw?.till === true ? { till: true } : {}),
     ...(tickets ? { tickets } : {}),
     ...(salesSteps.length ? { salesSteps } : {}),
     ...(competitors.length ? { competitors } : {}),

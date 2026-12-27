@@ -12,6 +12,7 @@ import { orderReference } from '../packages/storage/src/portalOrder';
 import { offerProblem, ordersFor, pricesFor, shopFor, stockWord } from '../packages/storage/src/portalShop';
 import { collectReplies } from '../packages/storage/src/portalReplies';
 import { cancelOrder } from '../packages/storage/src/stockStore';
+import { mergeCustomer } from '../packages/storage/src/sync/customerMerge';
 import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
 import { applyRemoteChanges, BridgeMeta, LocalTable, recordLocalChanges, Row } from '../packages/storage/src/sync/tableBridge';
@@ -91,6 +92,20 @@ describe.skipIf(!sqlite)('orders from the customer portal', () => {
     const all = await Promise.allSettled([go(), go(), go()]); expect(all.filter((x) => x.status === 'fulfilled').length).toBe(1); expect([(await orders()).length, (await db.inventory.get(1))!.reserved]).toEqual([1, 2]);
     // Even if the note that it's done was lost, the order itself stops a second.
     await db.portalOrders.update(r.id, { state: 'new' }); await expect(go()).rejects.toThrow('already confirmed'); expect((await db.inventory.get(1))!.reserved).toBe(2);
+  });
+  it('won’t confirm one a colleague turns down at the last moment', async () => {
+    const p = await ready(); await p.order({ 'Oak shelf': 2 }); await collect(); const [r] = await waiting(), total = (await look(r.id)).today.total;
+    // After every check on the way in, just before the order is saved.
+    let reads = 0; const spy = vi.spyOn(db.employees, 'toArray').mockImplementation((async () => { reads++; await db.portalOrders.update(r.id, { state: 'declined', why: 'no' }); return [BOSS, REP]; }) as any);
+    await db.priceRules.clear(); await db.inventory.update(1, { unitPrice: 60 }); await expect(confirmOrder(r.id, { price: 'shown', route: 'Invoice Terms', total }, BOSS, 'Jo')).rejects.toThrow('already dealt with');
+    spy.mockRestore(); expect([reads > 0, (await orders()).length, (await db.inventory.get(1))!.reserved]).toEqual([true, 0, 0]);
+  });
+  it('drops an order from access that ended because their email changed, even if the portal hasn’t heard', async () => {
+    const p = await ready(); await p.order({ 'Oak shelf': 1 }); await db.portalAccess.toCollection().modify({ ended: 'email', cleared: false }); await collect(); expect(await db.portalOrders.count()).toBe(0);
+  });
+  it('asks if one person lets them order while another changes where it goes', () => {
+    const was = { name: 'Pat', shippingAddress: 'A' }, v = (o: object) => ({ deleted: false, data: { ...was, ...o } });
+    expect(mergeCustomer(was, [v({ ordering: { by: 'Jo', at } }), v({ shippingAddress: 'B', addressChangedOn: '2026-12-28' })])).toBeNull(); expect(mergeCustomer(was, [v({ phone: '1' }), v({ shippingAddress: 'B', addressChangedOn: '2026-12-28' })])).toMatchObject({ phone: '1', shippingAddress: 'B', addressChangedOn: '2026-12-28' });
   });
   it('shows both prices when one has changed, and charges the one a person chooses', async () => {
     const p = await ready(); await p.order({ 'Oak shelf': 2 }); await collect(); const [r] = await waiting();

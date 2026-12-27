@@ -151,6 +151,8 @@ export interface InventoryItem {
   offered?: boolean;
   /** A random name for it in the portal, so its stock code never goes there. */
   orderKey?: string;
+  /** What it costs in the shop, VAT included (till.ts). */
+  tillPrice?: number;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -657,6 +659,8 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  tillSales!: Table<import('./till').TillSale, string>;
+  tillShifts!: Table<import('./till').TillShift, string>;
   recipes!: Table<import('./making').Recipe, string>;
   makes!: Table<import('./making').Make, string>;
   stations!: Table<import('./making').Station, string>;
@@ -1003,8 +1007,14 @@ export class BiscuitDB extends Dexie {
     this.version(50).stores({
       teamForms: 'id, boardId'
     });
-    // Orders customers send in the portal (portalOrderStore.ts). A table of its own, because older versions can't show one.
+    // Selling over the counter, and each till's day (till.ts).
     this.version(51).stores({
+      tillSales: 'id, number, shiftId, refundOf, day',
+      tillShifts: 'id',
+      stockMovements: 'id, sku, type, at, itemSyncId'
+    });
+    // Orders customers send in the portal (portalOrderStore.ts). A table of its own, because older versions can't show one.
+    this.version(52).stores({
       portalOrders: 'id, contactId, state'
     });
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
