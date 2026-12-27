@@ -6,6 +6,8 @@
 // file, or the same bill into two.
 
 import { db } from './db';
+import { loadStructure } from './approvals';
+import { storedBook, teamBankState } from './bankVotes';
 import { buildPaymentCsv, buildStandard18, BuiltBatch, PayerAccount, SupplierPayment } from './bacs';
 import { bankState, isHeld, storedBanksAndChecks, supplierKey, tidyBank } from './paymentGuard';
 import { billReference, SupplierBill } from './supplierBills';
@@ -27,13 +29,14 @@ export const waitingToPay = (t: { category?: string; status?: string }) => PAYAB
 
 export async function makePaymentFile(o: { ids: string[]; payer: PayerAccount; format: 'std18' | 'csv'; references?: Record<string, string> }): Promise<BuiltBatch & { batchRef: string }> {
   const bills = db.table<PayableBill, string>('financialTransactions');
-  return db.transaction('rw', bills, db.localDocs, async () => {
+  return db.transaction('rw', bills, db.localDocs, db.settings, async () => {
+    const two = !!(await loadStructure()).twoForPayments, book = await storedBook();
     const rows = await bills.bulkGet([...new Set(o.ids)]);
     const { banks, checks } = await storedBanksAndChecks();
     const payments = rows.map((b): SupplierPayment => {
       if (!b || !waitingToPay(b)) throw new Error('One of these bills has been paid or removed since you opened this. Look at the list again.');
       if (b.bacsBatchRef) throw new Error(`${b.counterparty}: this bill is already in payment file ${b.bacsBatchRef}.`);
-      if (isHeld(bankState(b.counterparty, banks, checks))) throw new Error(`${b.counterparty}: their bank details haven’t been confirmed, so this payment is on hold.`);
+      if (isHeld(two ? teamBankState(b.counterparty, banks, book) : bankState(b.counterparty, banks, checks))) throw new Error(`${b.counterparty}: their bank details haven’t been confirmed${two ? ' by a second person' : ''}, so this payment is on hold.`);
       const key = supplierKey(b.counterparty);
       const bank = tidyBank(Object.hasOwn(banks, key) ? banks[key] : undefined) || { sortCode: '', accountNumber: '' };
       return { id: b.id, payeeName: b.counterparty, ...bank, amount: b.grossAmount, reference: o.references?.[b.id] ?? billReference(b) };
