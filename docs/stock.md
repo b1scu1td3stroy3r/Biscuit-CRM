@@ -18,7 +18,7 @@ Under Live Stock Levels → **Supplier invoice check**, enter the supplier's inv
 - a price more than 2% above the agreed price is a mismatch
 - lines that weren't on the order are a mismatch
 
-A matching invoice can be **approved for payment**. It goes to Finance → Received Invoices & Payables (and to the ledger on invoice-basis VAT). A mismatch stays on hold unless someone approves it with a written reason, which is kept with the order.
+A matching invoice can be **approved for payment**. It goes to Finance → Bills to pay (and to the ledger on invoice-basis VAT). A mismatch stays on hold unless someone approves it with a written reason, which is kept with the order.
 
 ## Moving from the old stock list
 

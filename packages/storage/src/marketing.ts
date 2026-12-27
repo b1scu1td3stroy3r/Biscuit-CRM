@@ -206,9 +206,10 @@ export function renderCampaignEmail(campaign: Pick<Campaign, 'subject' | 'body'>
   const v = mergeValues(c, ctx);
   const subject = fillMerge(campaign.subject, v).replace(/[\r\n]+/g, ' ').trim();
   const body = tagLinks(fillMerge(campaign.body, v).trim(), campaign.code);
+  const mailbox = (ctx.unsubscribeMailto || '').replace(/^mailto:/, '').split('?')[0];
   const unsubText = ctx.unsubscribeUrl
     ? `To stop getting these emails, unsubscribe here: ${ctx.unsubscribeUrl}`
-    : `To stop getting these emails, reply with "unsubscribe" in the subject${ctx.unsubscribeMailto ? ` or email ${ctx.unsubscribeMailto.replace(/^mailto:/, '').split('?')[0]}` : ''}.`;
+    : `To stop getting these emails, reply with "unsubscribe" in the subject${mailbox ? ` or email ${mailbox}` : ''}.`;
   const footer = [ctx.businessName, ctx.businessAddress].filter(Boolean).join(', ');
   const text = `${body}\n\n--\n${footer ? `${footer}\n` : ''}${unsubText}`;
   const paras = body.split(/\n{2,}/).map(p => `<p>${linkify(escapeHtml(p)).replace(/\n/g, '<br>')}</p>`).join('');

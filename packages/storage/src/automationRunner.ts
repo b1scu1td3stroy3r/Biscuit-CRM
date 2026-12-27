@@ -17,8 +17,9 @@ import { mailStatus, sendMail } from './mailer';
 import { fillMerge, mergeValues, MergeContext, renderCampaignEmail, unsubscribeUrl } from './marketing';
 import { countSend, dailyLimit, sentToday } from './campaignSender';
 import { loadRelaySettings } from './relayClient';
+import { groupFinder, groupProblems } from './customerGroups';
 import {
-  Automation, AutomationRun, automationProblems, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, SURGE, waitMs, World,
+  Automation, AutomationRun, automationProblems, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, stopReason, SURGE, waitMs, whoStarts, World,
 } from './automation';
 
 const DEVICE_KEY = 'biscuit_automation_device';
@@ -34,20 +35,25 @@ export function automationDevice(): string {
 
 export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
 
-async function world(): Promise<World> {
-  const [contacts, quotes, invoices, tickets, calls] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray()]);
-  return { contacts, quotes, invoices, tickets, calls };
+async function world(now: Date): Promise<World> {
+  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray()]);
+  let find: ReturnType<typeof groupFinder> | null = null; // only worked out if something asks
+  const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses }, now.getTime()))(g) : null; };
+  return { contacts, quotes, invoices, tickets, calls, enquiries, inGroup };
 }
+/** Everything `world` reads, for a transaction. */
+const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses];
 
 /** Switches it on here. Only what happens from now on sets it off. */
 export async function switchOn(id: string, now = new Date()): Promise<void> {
   const a = await db.automations.get(id);
   if (!a) throw new Error('That automation no longer exists.');
-  const problems = automationProblems(a);
+  const groups = (await db.customerGroups.toArray()).filter(g => !groupProblems(g).length);
+  const problems = automationProblems(a, groups);
   if (problems.length) throw new Error(problems.join(' '));
   const at = now.toISOString();
-  const seen = matches(a, await world(), at).map(m => m.key);
-  await db.automations.update(id, { enabled: true, deviceId: automationDevice(), enabledAt: at, seen, held: [], updatedAt: at });
+  const seen = matches(a, await world(now), at).map(m => m.key);
+  await db.automations.update(id, { enabled: true, deviceId: automationDevice(), enabledAt: at, seen, held: [], groupAt: groups.find(g => g.id === a.trigger.groupId)?.updatedAt, updatedAt: at });
 }
 
 /** Switches it off, and stops everyone part-way through. */
@@ -78,10 +84,10 @@ async function startRuns(a: Automation, list: Match[], at: string): Promise<numb
     const c = await db.contacts.get(m.contactId);
     if (!c || c.isDeleted) continue;
     // Stages and scores go up and down, and one automation can move someone into another's trigger.
-    if ((a.trigger.kind === 'stage' || a.trigger.kind === 'lead_hot') && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
+    if (['stage', 'lead_hot', 'joins_group'].includes(a.trigger.kind) && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
     await db.automationRuns.add({
       id: newRecordId(), automationId: a.id, automationName: a.name, contactId: m.contactId, contactName: c.name, ref: m.ref,
-      steps: a.steps, at: 0, status: 'waiting', dueAt: at, log: [{ at, text: 'Started' }], startedAt: at, updatedAt: at,
+      steps: a.steps, at: 0, status: 'waiting', dueAt: at, log: [{ at, text: m.key === 'by-hand' ? 'You started it' : 'Started' }], startedAt: at, updatedAt: at,
     });
     n++;
   }
@@ -93,15 +99,20 @@ async function look(now: Date): Promise<number> {
   const at = now.toISOString();
   let started = 0;
   for (const { id } of await db.automations.toArray()) {
-    started += await db.transaction('rw', [db.automations, db.automationRuns, db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs], async () => {
+    started += await db.transaction('rw', [db.automations, db.automationRuns, ...WORLD()], async () => {
       const a = await db.automations.get(id);
-      if (!a || !runsHere(a)) return 0;
-      const all = matches(a, await world(), at);
+      if (!a || !runsHere(a) || a.trigger.kind === 'by_hand') return 0;
+      const w = await world(now);
+      const group = a.trigger.kind === 'joins_group' ? await db.customerGroups.get(a.trigger.groupId || '') : undefined;
+      // A deleted or broken group has nobody in it. Leave what's been seen alone, or putting it right would start everyone in it.
+      if (a.trigger.kind === 'joins_group' && !w.inGroup!(a.trigger.groupId || '')) return 0;
+      const changed = !!group && group.updatedAt !== a.groupAt;
+      const all = matches(a, w, at);
       const seen = new Set(a.seen), keys = all.map(m => m.key);
       const fresh = all.filter(m => !seen.has(m.key));
-      if (!fresh.length && keys.length === seen.size) return 0;
-      const surge = fresh.length > SURGE || (fresh.length > 0 && a.held.length > 0);
-      await db.automations.update(id, { seen: keys, ...(surge ? { held: [...a.held, ...fresh] } : {}) });
+      if (!fresh.length && keys.length === seen.size && !changed) return 0;
+      const surge = fresh.length > SURGE || (changed && fresh.length > 0) || (fresh.length > 0 && a.held.length > 0);
+      await db.automations.update(id, { seen: keys, ...(changed ? { groupAt: group!.updatedAt } : {}), ...(surge ? { held: [...a.held, ...fresh] } : {}) });
       return surge ? 0 : startRuns(a, fresh, at);
     });
   }
@@ -115,6 +126,34 @@ export async function settleHeld(id: string, start: boolean, now = new Date()): 
     if (!a) return 0;
     await db.automations.update(id, { held: [] });
     return start && a.enabled ? startRuns(a, a.held, now.toISOString()) : 0;
+  });
+}
+
+/** Starts it for people you've picked. Checked again here, so pressing twice can't start anyone twice. */
+export async function startFor(id: string, contactIds: number[], o: { busyToo: boolean }, now = new Date()): Promise<number> {
+  return db.transaction('rw', db.automations, db.automationRuns, db.contacts, db.marketingSuppressions, async () => {
+    const a = await db.automations.get(id);
+    if (!a || !runsHere(a)) throw new Error('Switch it on here first.');
+    const [found, runs, stopped] = await Promise.all([db.contacts.bulkGet(contactIds), db.automationRuns.toArray(), db.marketingSuppressions.toArray()]);
+    const { start } = whoStarts(a, found.filter((c): c is Contact => !!c), runs, new Set(stopped.map(s => s.id)), o, now.getTime());
+    // The 30-day rest has been checked, whatever usually sets it off.
+    return startRuns({ ...a, trigger: { kind: 'by_hand' } }, start.map(c => ({ key: 'by-hand', contactId: c.id! })), now.toISOString());
+  });
+}
+
+/** Ends it for anyone who's bought or been in touch since they started, including those with an email waiting to be checked. */
+async function stopEarly(now: Date): Promise<void> {
+  const mine = (await db.automations.toArray()).filter(a => runsHere(a) && a.stopWhen?.length);
+  if (!mine.length) return;
+  const at = now.toISOString();
+  await db.transaction('rw', [db.automations, db.automationRuns, ...WORLD()], async () => {
+    const w = await world(now), people = new Map(w.contacts.map(c => [c.id!, c]));
+    for (const a of mine) for (const r of await db.automationRuns.where('automationId').equals(a.id).toArray()) {
+      const c = people.get(r.contactId);
+      if ((r.status !== 'waiting' && r.status !== 'review') || !c) continue;
+      const why = stopReason(a, r, c, w);
+      if (why) await db.automationRuns.put(ended(r, 'done', `${why}, so it stopped here`, at));
+    }
   });
 }
 
@@ -188,8 +227,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
   switch (step.kind) {
     case 'wait': return on(`Waiting ${step.amount} ${step.amount === 1 ? step.unit.slice(0, -1) : step.unit}`, waitMs(step));
     case 'only_if': {
-      const [quotes, invoices] = await Promise.all([db.quotes.toArray(), db.invoices.toArray()]);
-      return holds(step.condition, contact, run.ref, { quotes, invoices }) ? on('Checked, and carried on') : ended(run, 'done', 'Finished here: the check didn’t match', at);
+      return holds(step.condition, contact, run.ref, await world(now)) ? on('Checked, and carried on') : ended(run, 'done', 'Finished here: the check didn’t match', at);
     }
     case 'task': {
       const today = at.slice(0, 10);
@@ -209,6 +247,9 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
       return on(`Moved to ${step.stage}`);
     }
     case 'email': {
+      // Sending to a lot of people takes a while, so this is checked for each one as well as at the start.
+      const why = a.stopWhen?.length ? stopReason(a, run, contact, await world(now)) : null;
+      if (why) return ended(run, 'done', `${why}, so it stopped here`, at);
       // Checked right before sending: they may have unsubscribed while this was waiting.
       const suppressed = new Set((await db.marketingSuppressions.toArray()).map(s => s.id));
       const block = emailBlock(a, step, contact, suppressed);
@@ -242,6 +283,7 @@ export async function runAutomations(now = new Date()): Promise<{ started: numbe
   busy = true;
   try {
     await recover(now);
+    await stopEarly(now);
     const started = await look(now);
     const at = now.toISOString();
     let done = 0;
