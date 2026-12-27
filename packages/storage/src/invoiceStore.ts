@@ -149,6 +149,8 @@ async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'> & 
   return db.transaction('rw', db.invoices, db.journalEntries, async () => {
     const latest = await db.invoices.get(id);
     if (!latest) throw new Error('That invoice no longer exists.');
+    // Already recorded, by another window or by a check with Stripe.
+    if (p.id && latest.payments.some((x) => x.id === p.id)) return latest;
     const after = recordPayment(latest, p);
     // If the sale was posted at issue, this only clears the debt, even if the VAT scheme has changed since.
     const posted = (await issueEntries(latest)).length > 0;

@@ -116,3 +116,6 @@ html[data-returning] .visitor-only {
 .fixed.inset-0.flex.items-center {
   align-items: safe center;
 }
+
+/* Scrollbars that match the dark screens. */
+* { scrollbar-color: #334155 transparent; }
