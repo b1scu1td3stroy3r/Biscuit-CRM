@@ -10,10 +10,9 @@ import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadLeaveSettings, ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { rank, scopeOf } from '../packages/storage/src/progression';
 import { findRef, loadWorkBoards } from '../packages/storage/src/workBoardStore';
-import { canTakeOn, collectWork, Load, loadOf, Pattern, planWorkload, Source, Week, weeksTo } from '../packages/storage/src/workload';
+import { canTakeOn, collectWork, HOURS_KEY, Load, loadOf, Pattern, planWorkload, Source, Week, weeksTo } from '../packages/storage/src/workload';
 import type { LeaveRequest } from '../packages/storage/src/db';
 
-const HOURS_KEY = 'biscuit_hours_per_day';
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const card = 'rounded-xl border border-slate-800 bg-slate-950/60 p-4';
 const BAR: Record<Load, string> = { away: 'bg-slate-700', free: 'bg-emerald-500', busy: 'bg-sky-500', full: 'bg-amber-500', over: 'bg-rose-500' };
