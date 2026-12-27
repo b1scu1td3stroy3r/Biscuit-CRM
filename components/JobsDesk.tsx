@@ -365,7 +365,7 @@ function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: I
 }
 
 /** Draw with a finger, pen or mouse. Gives the drawing as a picture, or null when it's blank. */
-function SignPad({ onChange }: { onChange: (data: string | null) => void }) {
+export function SignPad({ onChange }: { onChange: (data: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const point = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 600, ((e.clientY - r.top) / r.height) * 180]; };

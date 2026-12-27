@@ -65,6 +65,9 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'equipmentLog', table: 'equipmentLog', key: 'text' },
   { entityType: 'qualityCheck', table: 'qualityChecks', key: 'text' },
   { entityType: 'recurringInvoice', table: 'recurringInvoices', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'contract', table: 'contracts', key: 'text', refs: { contactId: { entityType: 'contact' } }, isPrivate: (c) => c.onlyHere === true || c.side === 'staff' },
+  { entityType: 'contractLog', table: 'contractLog', key: 'text', isPrivate: (l) => l.onlyHere === true },
+  { entityType: 'contractClause', table: 'contractClauses', key: 'text' },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
   { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
@@ -119,7 +122,7 @@ export async function loadRefIndex(): Promise<RefIndex> {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
+  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
   oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };

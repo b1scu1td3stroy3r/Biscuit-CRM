@@ -6,6 +6,7 @@ import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
 import { TicketNotice } from '../components/TicketTargets';
 import CustomerTickets from '../components/CustomerTickets';
@@ -38,6 +39,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
@@ -87,7 +89,6 @@ import type { WorkSource } from '../packages/storage/src/progression';
 import FinanceDesk from '../components/FinanceDesk';
 import ProjectBoard from '../components/ProjectBoard';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
-import CryptoSignatureModal from '../components/CryptoSignatureModal';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import { addRecord, migrateLegacyRecords } from '../packages/storage/src/recordTables';
@@ -127,7 +128,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'boards' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'boards' | 'contracts' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -281,7 +282,6 @@ function Dashboard() {
   const [showIndustryWizard, setShowIndustryWizard] = useState(false);
   const [showOpenBankingModal, setShowOpenBankingModal] = useState(false);
   const [showAuditDrawer, setShowAuditDrawer] = useState(false);
-  const [showCryptoSignModal, setShowCryptoSignModal] = useState(false);
   const [showCSVModal, setShowCSVModal] = useState(false);
   const [showSyncModal, setShowSyncModal] = useState(false);
 
@@ -661,6 +661,8 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+  // The same for boards (Boards → Automations), as whoever's signed in.
+  useEffect(() => (identity && currentProfile?.id != null ? startBoardRules(currentProfile) : undefined), [!!identity, currentProfile?.id, currentProfile?.tier, currentProfile?.department]);
 
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
@@ -1188,6 +1190,8 @@ function Dashboard() {
   ) as ViewTabType[];
   const seesMoney = isMD || allowedTabs.includes('finance');
   const seesDashboards = seesMoney || canAccessManagerHub(currentProfile);
+  /** Prices and terms, so the same people as the money, and managers. */
+  const seesContracts = seesDashboards;
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
 
   const allTemplates = [
@@ -1222,6 +1226,7 @@ function Dashboard() {
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
+      ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
@@ -1515,7 +1520,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1567,6 +1572,17 @@ function Dashboard() {
                 >
                   <List className="w-3.5 h-3.5 text-slate-400" /> Boards
                 </button>
+
+                {seesContracts && (
+                  <button
+                    onClick={() => { setViewMode('contracts'); setToolsMenuOpen(false); }}
+                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                      viewMode === 'contracts' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 text-slate-400" /> Contracts
+                  </button>
+                )}
 
                 {(isMD || allowedTabs.includes('gantt')) && (
                   <button
@@ -1956,6 +1972,10 @@ function Dashboard() {
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
+
+      {/* Screen: Contracts */}
+      {viewMode === 'contracts' && seesContracts && <ContractsDesk by={currentProfile?.name || senderName || ''} />}
+      {seesContracts && viewMode !== 'contracts' && <ContractNotice onOpen={() => goTo('contracts')} />}
 
       <TicketNotice me={currentProfile} onOpen={isMD || allowedTabs.includes('customer-services') ? () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } : undefined} />
 
@@ -2716,7 +2736,6 @@ function Dashboard() {
       <OpenBankingSyncModal isOpen={showOpenBankingModal} onClose={() => setShowOpenBankingModal(false)} />
       <TimeMachineAuditDrawer isOpen={showAuditDrawer} onClose={() => setShowAuditDrawer(false)} />
 
-          <CryptoSignatureModal isOpen={showCryptoSignModal} onClose={() => setShowCryptoSignModal(false)} />
           <UniversalCSVOnboardingModal isOpen={showCSVModal} onClose={() => setShowCSVModal(false)} />
       <SyncDiagnosticsModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
       <HMRCComplianceBridgeModal isOpen={showHMRCModal} onClose={() => setShowHMRCModal(false)} />

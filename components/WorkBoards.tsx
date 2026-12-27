@@ -5,12 +5,16 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X, Zap } from 'lucide-react';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { scopeOf } from '../packages/storage/src/progression';
 import { APPS, BoardApp, pointingAt, suggestApps } from '../packages/storage/src/boardApps';
+import { isProjectBoard } from '../packages/storage/src/portfolio';
+import { runBoardRules } from '../packages/storage/src/boardRules';
+import BoardRules from './BoardRules';
+import Portfolio from './Portfolio';
 import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
@@ -38,6 +42,7 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
   const [goto, setGoto] = useState<string | null>(null);
   const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | null>(null);
   const [app, setApp] = useState<BoardApp | null>(null);
+  const [portfolio, setPortfolio] = useState(false);
   /** An app that's just been made. */
   const [made, setMade] = useState<{ name: string; count: number; dashboardId?: string } | null>(null);
   const [error, setError] = useState('');
@@ -51,7 +56,7 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
-  const act: Act = async (f) => { setError(''); try { await f(); return true; } catch (e) { setError(why(e)); return false; } };
+  const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { setError(why(e)); return false; } };
 
   if (!me) return <p className="text-sm text-slate-400">Boards need your name on the team list first. Add yourself under your profile, then come back.</p>;
   if (failed) return <p role="alert" className="text-sm text-rose-300">Boards couldn’t be loaded. Reload the page to try again.</p>;
@@ -62,14 +67,17 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
     return <Designer me={me} people={d.people} boards={d.boards} start={design} onClose={(id) => { setDesign(null); if (id) setOpen(id); }} />;
   }
   if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); } }} />;
-  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
+  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} fromPortfolio={portfolio} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
+
+  if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;
 
   const waiting = waitingFor(d.people.find((p) => p.id === me.id) ?? me, d.comments, d.seen);
   return (
     <section aria-label="Boards" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Boards</h2><p className="text-xs text-slate-400">Keep track of anything, with the columns your work needs.</p></div>
-        {design !== 'pick' && <button onClick={() => { setMade(null); setDesign('pick'); }} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}
+        <div className="flex flex-wrap gap-2">{design !== 'pick' && d.boards.some((b) => b.items.length && isProjectBoard(b.board)) && <button onClick={() => { setMade(null); setPortfolio(true); }} className={quiet}>All projects</button>}
+        {design !== 'pick' && <button onClick={() => { setMade(null); setDesign('pick'); }} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}</div>
       </div>
       {made && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><span><b>{made.name}</b> is ready: {made.count} boards{made.dashboardId ? ' and a dashboard' : ''}. They’re yours to change.</span>{made.dashboardId && dashboards && <button onClick={() => dashboards.onOpen(made.dashboardId!)} className={quiet}>Open the dashboard</button>}</div>}
       {waiting.length > 0 && (
@@ -123,7 +131,7 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
 
 type View = 'table' | 'cards' | 'dates' | 'roadmap';
 
-function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, onGo }: { onGo: (boardId: string, itemId: string) => void; me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
+function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, onGo, fromPortfolio }: { fromPortfolio: boolean; onGo: (boardId: string, itemId: string) => void; me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
   const choices = statusFields(board), dates = board.fields.filter((f) => f.type === 'date');
   const [view, setView] = useState<View>(() => (window.innerWidth < 640 && choices.length ? 'cards' : 'table'));
   const [look, setLook] = useState<Look>({});
@@ -132,6 +140,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
   const [itemId, setItemId] = useState<string | null>(first);
   const said = (id: string) => d.comments.filter((c) => c.itemId === id);
   const [name, setName] = useState('');
+  const [rules, setRules] = useState(false);
   const t = today();
   const shown = useMemo(() => arrange(board, items, look), [board, items, look]);
   const sums = totals(board, shown);
@@ -153,16 +162,19 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
     <section aria-label={board.name} className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> All boards</button>
+          <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> {fromPortfolio ? 'All projects' : 'All boards'}</button>
           <h2 className="text-lg font-bold">{board.name}</h2>
           <p className="text-xs text-slate-400">{board.about ? `${board.about} ` : ''}{scopeLabel(board.scope, d.people)}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => downloadCsv(toRows(board, shown), `${board.name.replace(/[^\w -]/g, '').trim() || 'board'}.csv`)} className={quiet}><Download className="h-3.5 w-3.5" /> Spreadsheet</button>
+          {canDesign(board, me) && <button aria-pressed={rules} onClick={() => setRules(!rules)} className={rules ? `${btn} bg-slate-200 text-slate-950` : quiet}><Zap className="h-3.5 w-3.5" /> Automations</button>}
           {canDesign(board, me) && <button onClick={onDesign} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Columns</button>}
           {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
+
+      {rules && <BoardRules me={me} board={board} boards={d.boards} people={d.people} />}
 
       <div className="flex flex-wrap items-center gap-2">
         {views.map(([v, l]) => <button key={v} aria-pressed={now === v} onClick={() => setView(v)} className={now === v ? `${btn} bg-slate-200 text-slate-950` : quiet}>{l}</button>)}
@@ -181,7 +193,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
       {!shown.length && <p className={`${card} text-sm text-slate-400`}>{items.length ? 'Nothing matches.' : 'Nothing here yet. Add the first item above.'}</p>}
 
       {now === 'table' && shown.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-800">
+        <div className="relative overflow-x-auto rounded-2xl border border-slate-800">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-slate-900 text-xs text-slate-400"><tr>
               <th scope="col" aria-sort={look.sort?.field === 'name' ? (look.sort.down ? 'descending' : 'ascending') : undefined} className="min-w-48 bg-slate-900 px-3 py-2 text-left sm:sticky sm:left-0 sm:z-10">{head('name', 'Name')}</th>
@@ -201,7 +213,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
       )}
 
       {now === 'cards' && by && shown.length > 0 && (
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div className="relative flex gap-3 overflow-x-auto pb-2">
           {[...by.options!.map((o) => ({ id: o.id, label: o.label, tone: o.tone })), { id: '', label: 'Not set', tone: 'grey' as Tone }].map((o) => {
             const mine = shown.filter((i) => (optionOf(by, i)?.id ?? '') === o.id);
             if (!o.id && !mine.length) return null;
