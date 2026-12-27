@@ -34,7 +34,7 @@ const daysAgo = (iso: string | undefined, now: number) => { const t = Date.parse
 const ago = (d: number) => (d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
 
 /** Notes typed on the customer's panel are stamped "[NOTE 2026-12-27 10:15]". */
-const noteDates = (notes?: string) => [...String(notes || '').matchAll(/\[NOTE (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\]/g)].map(m => `${m[1]}T${m[2]}:00Z`);
+const noteDates = (notes?: string) => [...String(notes || '').matchAll(/\[(?:NOTE|EMAIL) (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\]/g)].map(m => `${m[1]}T${m[2]}:00Z`);
 
 export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadScore {
   const reasons: Reason[] = [];
