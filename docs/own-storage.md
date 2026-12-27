@@ -63,17 +63,24 @@ You don't need Google, Microsoft or HMRC settings unless you use them.
 
 ### 2. Let Biscuit reach your server
 
-**Easiest: same address.** Serve Biscuit and your WebDAV folder from one address with a reverse proxy, for example `https://biscuit.yourcompany.co.uk/` for Biscuit and `https://biscuit.yourcompany.co.uk/dav/` proxied to Nextcloud or the NAS. The browser treats it as Biscuit's own address, so no CORS or extra settings are needed. nginx example:
+**Easiest: same address.** Serve Biscuit and your WebDAV folder from one address with a reverse proxy, for example `https://biscuit.yourcompany.co.uk/` for Biscuit and `https://biscuit.yourcompany.co.uk/biscuit/` proxied to a shared folder called `biscuit` on the NAS. The browser treats it as Biscuit's own address, so no CORS or extra settings are needed. nginx example:
 
 ```nginx
-location /dav/ {
-    proxy_pass https://nas.internal:5006/;   # your WebDAV server
-    proxy_set_header Host nas.internal;
+location /biscuit/ {                         # the same path as on the WebDAV server
+    proxy_pass https://nas.internal:5006;    # no / at the end
+    proxy_set_header Host $http_host;        # the address people use
+    client_max_body_size 200m;               # nginx refuses uploads over 1 MB otherwise
+    # Check it's really your NAS (nginx doesn't by default):
+    proxy_ssl_verify on;
+    proxy_ssl_name nas.internal;
+    proxy_ssl_trusted_certificate /etc/nginx/nas.crt;   # its certificate, or the CA that signed it
 }
 location / {
     proxy_pass http://127.0.0.1:3000;        # Biscuit
 }
 ```
+
+**Keep the path and the host the same on both sides**, as above. When Biscuit moves a file (an old backup to the bin, a forged change to `rejected/`), the new name travels in a `Destination` header, which proxies don't rewrite. If the proxy changes the path or host, moves fail: old backups pile up, and a forged file can block someone's changes. The example here did that before 27 December 2026, so if you copied it, please update yours and enter the new address in Biscuit. For Nextcloud, proxy `/remote.php/dav/` and add Biscuit's address to `trusted_domains`.
 
 **Or a separate address.** Add the server to `NEXT_PUBLIC_CSP_CONNECT_EXTRA` before building (for example `NEXT_PUBLIC_CSP_CONNECT_EXTRA="https://cloud.yourcompany.co.uk"`), and allow Biscuit's address in the server's CORS settings: methods `GET PUT PROPFIND MKCOL MOVE DELETE OPTIONS`, headers `Authorization Content-Type Depth Destination Overwrite If-None-Match`. Nextcloud needs an app for CORS on WebDAV (for example *WebAppPassword*); many NAS WebDAV servers can't do CORS, so use the same-address method.
 
@@ -101,11 +108,15 @@ On the sign-in page choose **Sign in with your own server**, then enter the fold
 | Nextcloud / ownCloud | `https://cloud.example.co.uk/remote.php/dav/files/<username>/` |
 | Synology (WebDAV Server package) | `https://nas.example.co.uk:5006/<shared folder>/` |
 | QNAP | `https://nas.example.co.uk/webdav/<shared folder>/` |
-| Same-address proxy | `https://biscuit.example.co.uk/dav/` |
+| TrueNAS (WebDAV app) | `https://nas.example.co.uk:30036/<share name>/` |
+| Same-address proxy | `https://biscuit.example.co.uk/<the server's own path>/` |
 
 Things to know:
 
 - Use an app password limited to files, not your main password. Biscuit forgets it when the page closes.
+- Leave the username and password out of the address, and enter the folder's final address: Biscuit doesn't follow redirects, so a backup can't be sent on to another server.
+- Some servers have one login for everyone (the TrueNAS WebDAV app does). Then anyone can open anyone's backups, and signing in with the server can't tell people apart. [Encrypt your backups](encrypted-backups.md), or use a server with an account each.
+- Not every server slows down password guessing. Use a long random app password, and don't open the server to the internet.
 - Files are never overwritten: uploads ask the server to refuse a file that already exists.
 - As with a folder, the server's accounts and folder permissions decide who sees what, and every change is signed by the device that made it.
 
@@ -116,11 +127,12 @@ Google Drive and SharePoint record who wrote every file, and Biscuit relies on t
 - Each browser has its own signing key (ECDSA P-256). The private half is created so it can't be copied out of the browser.
 - The first time a device writes to a space it publishes its public key in `keys/`, once. Files are never overwritten, so that key is the device's key for good.
 - Every change file is signed. A file that isn't signed by its device's key (forged, edited afterwards, or written by hand) is never listed or applied; it's ignored and noted in the browser console.
+- What's signed includes the space's name, so a genuine change copied from one space into another is refused. That also means **don't rename a space's folder**: create a new space instead.
 - Someone who plants a fake file to block a device's next change finds it moved to `rejected/` when that device writes the real one.
 - Each person's Biscuit remembers the key it first saw for every device. Even if someone with delete rights replaces a device's key file, colleagues who already know that device reject what follows.
 - Team sync → **Devices writing here** lists each device with its owner's name and a short key. Read keys out to each other to be sure.
 
-What signing can't do: someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
+What signing can't do: changes written by versions before 27 December 2026 don't name their space, so one of those could still be copied into a space where its device hasn't written since; someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
 
 ## How it fits
 
@@ -134,6 +146,8 @@ Beyond the in-memory tests in `tests/ownStorage.test.ts`, the WebDAV and folder 
 | --- | --- | --- |
 | Apache 2.4 `mod_dav` (the WebDAV engine used by Synology's WebDAV Server package), basic auth | Refuses requests without a password; refuses a second upload to the same name (`If-None-Match: *` → 412); live check; backup, verify and restore of 502 records; two devices syncing; a forged change file ignored and moved to `rejected/` | All passed |
 | WsgiDAV 4 | Same as above | All passed |
+| TrueNAS 27.0.1 in a virtual machine, its WebDAV app over HTTPS, from another computer over Wi-Fi (27 December 2026) | Same as above, plus a backup reaching the bin and a 3 MB file, run directly rather than in a browser | All passed |
+| The nginx example above in front of Apache `mod_dav` (27 December 2026) | Same as above, plus old backups reaching the bin and a backup over 1 MB, run directly rather than in a browser | All passed |
 | Apache on HTTPS serving `/dav` and proxying Biscuit on the same address (the reverse-proxy set-up above), driven in real Chrome | No-account sign-in, saving the server, live check in the browser, creating a space, **Back up now**, then restoring that backup into a fresh browser profile | All passed, no CSP or console errors |
 | Real Chrome, folder option (Chrome's private file system standing in for the folder picker; same File System Access API) | Live check, creating a space, a signed change file and key file written to disk with no private key in it, **Devices writing here**, **Back up now**, and the same signing key still present after Chrome was restarted | All passed |
 

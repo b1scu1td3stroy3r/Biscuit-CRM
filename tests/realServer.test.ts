@@ -2,7 +2,7 @@
 // Opt-in: skipped unless REAL_DAV_URL (plus REAL_DAV_USER / REAL_DAV_PASS) points at a real server, e.g. a NAS.
 // REAL_DAV_URL=https://nas.local:5006/biscuit/ REAL_DAV_USER=you REAL_DAV_PASS=app-password npx vitest run tests/realServer.test.ts
 import { describe, it, expect } from 'vitest';
-import { WebDavStore, webDavBackupTarget, WebDavClient } from '../packages/storage/src/sync/webdavStore';
+import { serverBackupFolder, WebDavStore, webDavBackupTarget, WebDavClient } from '../packages/storage/src/sync/webdavStore';
 import { runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { backupTo, fetchLatestFrom } from '../packages/storage/src/driveBackup';
 import { memorySigner, signPayload } from '../packages/storage/src/sync/signing';
@@ -18,7 +18,7 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     const r = await runLiveCheck(new WebDavStore(cfg, realFetch, { signer: await memorySigner() }), { batches: 10 });
     for (const s of r.steps) console.log(`[${label}] ${s.ok ? 'PASS' : 'FAIL'} ${s.name}: ${s.detail} (${s.ms} ms)`);
     expect(r.ok).toBe(true);
-  }, 60000);
+  }, 180000);
 
   it('backup, verify, restore, and bin older copies', async () => {
     const t = webDavBackupTarget(cfg, realFetch);
@@ -28,7 +28,15 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     const latest = await fetchLatestFrom(t);
     console.log(`[${label}] restore: ${(latest.snapshot.tables as any).contacts.length} contacts from ${latest.file.name}`);
     expect((latest.snapshot.tables as any).contacts.length).toBe(502);
-  }, 60000);
+    // Moving is what a misconfigured proxy breaks, and Biscuit only warns about it.
+    const dav = new WebDavClient(cfg, realFetch);
+    const id = latest.file.name;
+    await t.bin(id);
+    expect((await dav.list(`${await serverBackupFolder(cfg.username)}/Bin`))?.some((x) => x.name === id)).toBe(true);
+    // Bigger than the 1 MB some proxies allow by default.
+    await dav.putNew(`${await serverBackupFolder(cfg.username)}/Bin/size-check-${base}.json`, 'x'.repeat(3_000_000));
+    await dav.remove(`${await serverBackupFolder(cfg.username)}/Bin/size-check-${base}.json`);
+  }, 180000);
 
   it('two people sync through it, and a hand-planted forgery is ignored', async () => {
     const tKey = await memorySigner(), sKey = await memorySigner();
@@ -53,5 +61,5 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     console.log(`[${label}] after Alex's next change, Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
     expect(sam.list('contact').map(r => r.data.name).sort()).toEqual(['Acme', 'Brightside', 'Clarke']);
     await new WebDavStore(cfg, realFetch, { signer: tKey }).removeSpace(space);
-  }, 60000);
+  }, 180000);
 });
