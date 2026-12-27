@@ -22,9 +22,20 @@ The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If 
 
 Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
 
+## Typing a card in
+
+Finance → **Take payments** lists what customers owe, one row for each unpaid invoice. **Take card payment** opens Stripe's card box with the amount filled in.
+
+If the tab is closed or the connection drops just after a card is charged, Stripe has the money but the invoice still says unpaid. Biscuit looks for these when Invoices or Take payments opens, when you press **Check card payments**, and before it charges any card. It goes back 30 days, or a thousand payments if that's sooner. It shows what it found and asks:
+
+- **Record it** puts the payment against its invoice, once.
+- **Not needed** is for one you've refunded in Stripe, or already recorded by hand. Biscuit can't tell, so it doesn't guess.
+
+It won't charge a card again for an invoice with a payment waiting to be recorded. This works for payments taken since this was added.
+
 ## Payouts and fees
 
-Card links and Virtual MOTO Card payments go to an account called **1210 Stripe Balance**, not the bank, because that's where the money is. Stripe takes its fee and pays out the rest, often several payments at once.
+Card links and **Take card payment** both go to an account called **1210 Stripe Balance**, not the bank, because that's where the money is. Stripe takes its fee and pays out the rest, often several payments at once.
 
 Import your bank statement as usual. On a line that says Stripe, Biscuit lists the card payments not paid out yet and ticks the ones it most likely covers. Check them and press **Record payout**: the bank gets what arrived, and the difference goes to **7901 Bank and Card Charges**. It refuses a fee above 5% plus 50p a payment, because that usually means the wrong payments are ticked. Fees are recorded without VAT; if Stripe sends you a VAT invoice for some other service, log that as a bill.
 
@@ -32,7 +43,7 @@ A payout that also holds a refund, or card payments Biscuit doesn't know about, 
 
 ## Phone payments (MOTO)
 
-A customer reading out a card can't answer their bank's security check. Stripe can treat these as mail or telephone orders, which are exempt, but **Stripe has to switch that on for your account first** and checks that you handle cards securely (PCI). Ask Stripe support, then tick the MOTO box when connecting. Until then, phone payments may be declined, or the customer asked to approve them in their banking app.
+A customer reading out a card can't answer their bank's security check. Stripe can treat these as mail or telephone orders, which are exempt, but **Stripe has to switch that on for your account first** and checks that you handle cards securely (PCI). Ask Stripe support, then tick the MOTO box in the Stripe panel. You can untick it again without reconnecting. Until then, phone payments may be declined, or the customer asked to approve them in their banking app.
 
 Never write card numbers down or put them in notes.
 

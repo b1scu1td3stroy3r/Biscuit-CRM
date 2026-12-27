@@ -116,6 +116,34 @@ describe('taking a payment', () => {
     expect(calls[0].idem).toBe(calls[1].idem);
     expect(calls[0].idem).toContain(ATTEMPT);
   });
+  it('marks a payment with its invoice, and nothing that is not an invoice ID', async () => {
+    const { cookie } = await connect();
+    calls = [];
+    answer = () => reply(200, { id: 'pi_1', client_secret: 's', status: 'requires_payment_method' });
+    await pay(req('payment-intent', { ...body, invoice: ATTEMPT }, cookie));
+    await pay(req('payment-intent', { ...body, invoice: 'x&confirm=true' }, cookie));
+    expect(calls[0].body.get('metadata[biscuit_invoice]')).toBe(ATTEMPT);
+    expect(calls[1].body.has('metadata[biscuit_invoice]')).toBe(false);
+    expect(calls[1].body.has('confirm')).toBe(false);
+  });
+  it('finds what went through, page by page, and passes on only finished payments in pounds for an invoice', async () => {
+    const { cookie } = await connect();
+    calls = [];
+    const p = { id: 'pi_1234567890', status: 'succeeded', currency: 'gbp', amount_received: 28800, created: 1798286400, metadata: { biscuit_invoice: ATTEMPT } };
+    answer = (n) => (calls.length === 1 ? reply(200, { has_more: true, data: [p, { ...p, status: 'requires_action' }, { ...p, currency: 'eur' }, { ...p, metadata: {} }, { ...p, metadata: { biscuit_invoice: '<x>' } }] }) : reply(200, { has_more: false, data: [{ ...p, id: 'pi_0987654321', amount_received: 100 }] }));
+    const said = await (await pay(req('payment-intent', { check: true }, cookie))).json();
+    expect(said.payments).toEqual([{ id: 'pi_1234567890', invoice: ATTEMPT, amount: 288, date: new Date(1798286400000).toISOString().slice(0, 10) }, expect.objectContaining({ id: 'pi_0987654321', amount: 1 })]);
+    expect(calls[0].url).toContain('/payment_intents?limit=100&created[gte]=');
+    expect(calls[1].url).toContain('starting_after=pi_1234567890');
+    expect(calls.every((c) => [...c.body.keys()].length === 0)).toBe(true); // only looks: creates nothing
+  });
+  it('never says nothing was found when Stripe could not be asked', async () => {
+    const { cookie } = await connect();
+    expect((await pay(req('payment-intent', { check: true }))).status).toBe(401);
+    for (const status of [403, 429, 500]) { answer = () => reply(status, {}); expect((await pay(req('payment-intent', { check: true }, cookie))).status).toBe(502); }
+    answer = () => { throw new TypeError('network'); };
+    expect((await pay(req('payment-intent', { check: true }, cookie))).status).toBe(502);
+  });
   it.each([[0], [-5], [0.29], ['abc'], [1e9]])('refuses the amount %s', async (amount) => {
     const { cookie } = await connect();
     calls = [];
