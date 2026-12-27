@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**Fixes from finishing the test list** (27 December 2026)
+- Calls: a competitor's name is spotted however it's written down. Speech recognition splits names, so "Fastprint" came out as "fast print" and was missed.
+- Forms: something that only needs one person to agree no longer says "step 1 of 2".
+- Boards: "snagging", "timber deliveries" and other building words now suggest Building projects.
+- Messages: changing a bot's token says that its address changes too.
+- Team sync lists what's shared in proper English ("time entries", not "time entrys").
+- Vacancies: a note such as "too old" or "in her fifties" now gets the warning about age. Only questions about age did before.
+- Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
+- Till: if two computers refund the same receipt while one is offline, Biscuit now says so. The guide says to keep the tab open if the internet goes.
+- Repeat invoices only say + VAT if the business has a VAT number.
+- Courses: a picture that's chosen but not put in yet is no longer lost when you press Save or Publish. Biscuit asks you to finish it first.
+- Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error. The same could list a member of staff or an IT ticket twice.
+- Contracts: hidden characters are named as that, rather than printed where nobody can see them.
+
 **Before you ring** (27 December 2026)
 - On a customer's record, and beside a live call: what to be careful about, what you and they said you'd do, what's open, what's worth asking, and what happened lately. ([guide](docs/call-intelligence.md#before-you-ring))
 - Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
@@ -81,7 +95,6 @@
 - A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
 - Orders wait where older versions of Biscuit can't find or delete them.
 
-
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
 - Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.
@@ -106,7 +119,6 @@
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
-
 
 **Forms for your team** (27 December 2026)
 - Make a form from any board: a van check, a purchase request, an accident report. Each one sent becomes an item there. ([guide](docs/team-forms.md))

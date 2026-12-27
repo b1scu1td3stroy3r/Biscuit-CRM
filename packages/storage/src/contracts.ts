@@ -9,7 +9,7 @@
 // afterwards shows. When it ends, and the last day to give notice, are worked
 // out from its terms, so nobody has to keep them up to date.
 
-import { blocks } from './contractWords';
+import { blocks, HIDDEN } from './contractWords';
 import { addDays, ukDate } from './invoicing';
 import { safe } from './invoicePdf';
 import { occurrence } from './recurring';
@@ -195,7 +195,7 @@ export function lockProblem(c: Terms, us: string): string | null {
   const final = fill(c.text, c, us), left = [...new Set(final.match(/\{\{[^}]*\}\}/g) || [])];
   if (left.length) return `Fill these in first: ${left.join(', ')}.`;
   const lost = lostLetters([c.title, c.partyName, us, final].join('\n'));
-  if (lost.length) return `The PDF can’t show ${lost.slice(0, 8).join(' ')}. Replace ${lost.length === 1 ? 'it' : 'them'} first, so nobody signs something with letters missing.`;
+  if (lost.length) return lost.some((c) => HIDDEN.test(c)) ? 'There are hidden characters in this, which can come from copying out of another program or change how the words read. Type that part again, so nobody signs something they can’t see.' : `The PDF can’t show ${lost.slice(0, 8).join(' ')}. Replace ${lost.length === 1 ? 'it' : 'them'} first, so nobody signs something with letters missing.`;
   return null;
 }
 
