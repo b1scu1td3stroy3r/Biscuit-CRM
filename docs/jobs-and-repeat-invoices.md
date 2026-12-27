@@ -1,4 +1,4 @@
-# Jobs, equipment and repeat invoices
+# Jobs, equipment, hire and repeat invoices
 
 ## Jobs
 
@@ -36,6 +36,22 @@ Jobs → **Equipment**: things you service for customers, and your own. Each has
 It's a record to help you plan. It isn't a safety certificate, and doesn't know what the law or a manufacturer requires.
 
 **Not yet:** more than one person on a job, or a job sheet to print.
+
+## Hire
+
+Jobs → **Hire**: things you hire out, such as tools, plant or furniture.
+
+- Add each thing with how many you have, its price a day and, if you like, its price a week.
+- **Book a hire** shows how many are free on every day of the booking, and won't book more than you have. Something that's late back counts as out until it's returned.
+- The first and last day are both charged. Part of a week never costs more than a full one: at £95 a day or £380 a week, five days is £380.
+- A booking keeps the prices from when it was made.
+- **They've got it** and **It's back** track where things are. Handing something over early starts the hire that day, if it's free. Bringing it back early doesn't change the price.
+- **Make the invoice** makes a draft for you to check, up to the last day booked. If it comes back late, **Invoice the extra** bills only the days that weren't on the first one.
+- Deposits are a note of what you took and gave back. They aren't on the invoice or in your accounts.
+
+If two people book the last one on different computers before team sync runs, both bookings go through, and Biscuit shows which day is short. If each makes the invoice for the same hire, it comes out as one.
+
+**Not yet:** hire by the hour, customers booking online, a hire agreement to sign (you can write one in [Contracts](contracts.md)), or taking hired items out of stock.
 
 ## Repeat invoices
 
