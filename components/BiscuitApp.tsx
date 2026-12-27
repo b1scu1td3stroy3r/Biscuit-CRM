@@ -2,6 +2,7 @@
 import { MoreHorizontal, ChevronDown, Send, ShieldAlert } from 'lucide-react';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
+import JobsDesk from '../components/JobsDesk';
 import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
@@ -120,7 +121,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -128,7 +129,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Crown, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/30', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'quotes', 'table', 'gantt', 'templates', 'hub', 'finance', 'roster', 'telephony', 'mailchimp', 'import', 'it_helpdesk', 'management']
+    allowedTabs: ['kanban', 'quotes', 'jobs', 'table', 'gantt', 'templates', 'hub', 'finance', 'roster', 'telephony', 'mailchimp', 'import', 'it_helpdesk', 'management']
   },
   Sales: { 
     label: 'Sales & Commercial', 
@@ -142,7 +143,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
@@ -156,7 +157,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Headphones,
     color: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'quotes', 'telephony', 'customer-services', 'table', 'hub']
+    allowedTabs: ['kanban', 'quotes', 'jobs', 'telephony', 'customer-services', 'table', 'hub']
   },
   HR: { 
     label: 'People & HR', 
@@ -1191,6 +1192,7 @@ function Dashboard() {
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
   const moreScreens: { title: string; items: MoreItem[] }[] = [
     { title: 'Selling', items: [
+      more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Email templates', 'templates'),
@@ -1656,6 +1658,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('jobs')) && (
+          <button
+            onClick={() => setViewMode('jobs')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'jobs' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <CalendarIcon className="w-3.5 h-3.5 text-sky-400" /> Jobs
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('finance')) && (
             <>
               <button
@@ -1899,6 +1910,11 @@ function Dashboard() {
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
         <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} />
+      )}
+
+      {/* Screen: Jobs */}
+      {viewMode === 'jobs' && (isMD || allowedTabs.includes('jobs')) && (
+        <JobsDesk me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
       )}
 
       {/* Screen: Employee Hub */}

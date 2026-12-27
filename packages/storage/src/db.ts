@@ -659,6 +659,9 @@ export class BiscuitDB extends Dexie {
   webForms!: Table<import('./webForms').WebForm, string>;
   enquiries!: Table<import('./webFormStore').Enquiry, string>;
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
+  jobs!: Table<import('./jobs').Job, string>;
+  jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
   expenseReceipts!: Table<import('./expenseStore').Receipt, string>;
@@ -807,6 +810,12 @@ export class BiscuitDB extends Dexie {
     // Time spent on customers' work (timeTracking.ts).
     this.version(27).stores({
       timeEntries: 'id, date, contactId, employeeId'
+    });
+    // Jobs at customers' addresses, their photos (kept apart, so a change to a job doesn't send them again), and repeat invoices.
+    this.version(28).stores({
+      jobs: 'id, date, status, contactId, employeeId',
+      jobPhotos: 'id, jobId',
+      recurringInvoices: 'id, contactId, status'
     });
   }
 }

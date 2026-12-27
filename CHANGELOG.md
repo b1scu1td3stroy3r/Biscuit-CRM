@@ -26,6 +26,8 @@
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
 
 **New**
+- Jobs: book work at a customer's address for a person and a time, with a warning if they're already busy or on leave. On the day, add photos, hours, materials and the customer's signature. Materials can come out of stock, managers see what the job made, and **Bill a job…** in Invoices turns it into a draft.
+- Repeat invoices (Invoices → Repeat invoices): subscriptions, retainers and service plans by the week, month or year. Biscuit makes a draft for each one due, for you to check and send.
 - Fill in an expense or a supplier's bill from a photo. It's read on your own computer, free, and nothing is sent anywhere. Check what it fills in.
 - Time (Employee Hub → Time): a timer or typed hours for customers' work, and **Bill time…** in Invoices turns what's unbilled into a draft invoice.
 - Budgets (Finance → Budgets): a monthly amount for each kind of income or cost, against what happened.

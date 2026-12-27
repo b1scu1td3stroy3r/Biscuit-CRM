@@ -26,6 +26,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Expenses and mileage:** staff claim with a photo of the receipt, a manager approves, and the repayment matches the bank. Mileage at HMRC's approved rates.
   - **Receipts read for you:** fill in an expense or a supplier's bill from a photo, on your own computer.
   - **Time and budgets:** hours on customers' work turned into invoices, and monthly budgets against the ledger. See [time-budgets-receipts.md](docs/time-budgets-receipts.md).
+  - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
@@ -35,6 +36,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit has said they're here, and each chat becomes an enquiry.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; three-way match before paying suppliers.
+- **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
@@ -93,6 +95,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
 - Reading receipts, time and budgets: automated tests, plus a run in Chrome on a production build (27 December 2026). The receipts read were drawn to look photographed; real, creased ones are still to try.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
 - Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). Not yet a claim approved by a second person on another computer, or checked by an accountant.

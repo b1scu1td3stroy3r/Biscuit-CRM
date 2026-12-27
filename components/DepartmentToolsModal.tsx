@@ -14,6 +14,7 @@ const TAB_LABELS: Record<string, string> = {
   procurement: 'Procurement',
   'customer-services': 'Customer Service',
   operations: 'Operations',
+  jobs: 'Jobs',
 };
 
 interface DeptInfo { role: string; label: string; defaultTabs: string[]; }

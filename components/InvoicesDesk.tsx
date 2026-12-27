@@ -25,6 +25,9 @@ import { VAT_CODES } from '../packages/storage/src/vat';
 import { useStripeAccount } from './StripeConnection';
 import { canHaveLink, checkPayLinks, withPayLink } from '../packages/storage/src/payLinks';
 import { draftFromTime, showTime, TimeEntry, toBill } from '../packages/storage/src/timeTracking';
+import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
+import { draftFromJob } from '../packages/storage/src/jobStore';
+import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -65,6 +68,11 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const [time, setTime] = useState<TimeEntry[]>([]);
   useEffect(() => {
     const sub = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: setTime, error: () => setTime([]) });
+    return () => sub.unsubscribe();
+  }, []);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  useEffect(() => {
+    const sub = liveQuery(() => db.jobs.toArray()).subscribe({ next: setJobs, error: () => setJobs([]) });
     return () => sub.unsubscribe();
   }, []);
   const [stripe] = useStripeAccount();
@@ -123,6 +131,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all));
   const unbilled = invoices ? ordersToInvoice(orders, all) : [];
   const unbilledTime = useMemo(() => toBill(time, all), [time, all]);
+  const unbilledJobs = useMemo(() => jobsToBill(jobs, all), [jobs, all]);
   const duplicates = useMemo(() => duplicateNumbers(all), [all]);
 
   const say = (kind: 'ok' | 'error', text: string) => {
@@ -197,6 +206,14 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const c = contacts.find((x) => x.id === contactId);
     if (!c || !settings) return;
     try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
+  };
+
+  const billJob = async (id: string) => {
+    const j = unbilledJobs.find((x) => x.id === id);
+    const c = j && contacts.find((x) => x.id === j.contactId);
+    if (!j || !settings) return;
+    if (!c) return say('error', `${j.customerName} isn’t in your customers any more, so add them again first.`);
+    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
   };
 
   const handleSend = async (inv: Invoice) => {
@@ -386,6 +403,12 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, 'GBP')}</option>)}
               </select>
             )}
+            {unbilledJobs.length > 0 && (
+              <select value="" aria-label="Bill a job" onChange={(e) => e.target.value && billJob(e.target.value)} className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200">
+                <option value="">Bill a job…</option>
+                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), 'GBP')} + VAT</option>)}
+              </select>
+            )}
             {wonDeals.length > 0 && (
               <select
                 value=""
@@ -404,6 +427,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           </div>
         )}
       </div>
+
+      {canEdit && <RecurringInvoices contacts={contacts} settings={settings} onMade={() => setFilter('draft')} />}
 
       {/* List */}
       {shown.length === 0 ? (
