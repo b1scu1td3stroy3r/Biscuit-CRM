@@ -8,6 +8,8 @@
 - Customers own their Google Workspace or Microsoft 365 accounts, data and storage costs.
 - Google Workspace and Microsoft 365 are equal first-class providers.
 - Customer business data must not be persisted on Biscuit-owned infrastructure.
+- Each business brings its own data, storage, accounts and permissions. Biscuit's own hosting is only the app and the short-lived requests it needs for sign-in and similar.
+- Anything that needs a server running all the time, messages sent or a paid service runs on an account the business owns. What it costs, if anything, is said before it's switched on. A feature that could only work with Biscuit paying for it isn't built.
 - Operational metadata must be minimised and kept separate from business data.
 - Security follows CIA: confidentiality, integrity and availability.
 - Security accountability follows AAA: authentication, authorisation and accounting/accountability.

@@ -141,6 +141,10 @@ export interface InventoryItem {
   preferredVendor?: string;
   /** Hold deliveries of this until someone has checked them (qualityChecks.ts). */
   checkOnArrival?: boolean;
+  /** The manufacturer's barcode, or your own. */
+  barcode?: string;
+  /** Follow it by batch, or by each one's serial number (warehouse.ts). */
+  tracks?: import('./warehouse').Tracks;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -655,6 +659,7 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  stockPlaces!: Table<import('./warehouse').StockPlace, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
   xpEvents!: Table<XpEvent, number>;
   tasks!: Table<BoardTask, string>;
@@ -885,6 +890,10 @@ export class BiscuitDB extends Dexie {
       contracts: 'id, contactId',
       contractLog: 'id, contractId',
       contractClauses: 'id'
+    });
+    // Shelves and bays, for knowing where stock is.
+    this.version(37).stores({
+      stockPlaces: 'id'
     });
   }
 }
