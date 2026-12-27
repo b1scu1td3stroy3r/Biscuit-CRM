@@ -599,6 +599,8 @@ export interface CallLog {
   outcome: 'Spoke with DM' | 'Left Voicemail' | 'Gatekeeper Block' | 'Busy / No Answer' | 'Wrong Number';
   notes: string;
   timestamp: string;
+  /** Kinds of thing that came up that put the deal at risk (callReview.ts). Never what was said. */
+  risks?: string[];
 }
 
 export interface ComplianceCertificate {
@@ -704,6 +706,10 @@ export class BiscuitDB extends Dexie {
   workComments!: Table<import('./workComments').WorkComment, string>;
   priceRules!: Table<import('./pricing').PriceRule, string>;
   bundles!: Table<import('./pricing').Bundle, string>;
+  callReviews!: Table<import('./callReviewStore').CallReview, string>;
+  callScores!: Table<import('./callReviewStore').CallScore, string>;
+  callExamples!: Table<import('./callReviewStore').CallExample, string>;
+  callSetup!: Table<import('./callReview').Scorecard | import('./callReview').CallRules, string>;
   quickActions!: Table<import('./quickActions').QuickAction, string>;
   quickLists!: Table<import('./quickActions').QuickList, string>;
   quickUses!: Table<import('./quickActionStore').QuickUse, string>;
@@ -957,6 +963,13 @@ export class BiscuitDB extends Dexie {
       quickActions: 'id',
       quickLists: 'id',
       quickUses: 'id'
+    });
+    // What was said on calls, and how they went (callReviewStore.ts).
+    this.version(47).stores({
+      callReviews: 'id',
+      callScores: 'id',
+      callExamples: 'id',
+      callSetup: 'id'
     });
   }
 }
