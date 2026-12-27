@@ -38,6 +38,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 - A device's read position only moves after a file has been applied. If a file isn't visible yet, the engine waits for it rather than skipping it.
 - All state is plain JSON, so it can be saved and resumed after a reload.
 
+Proposed, not built: [details only some people can see](field-permissions.md).
+
 ## What is built
 
 | Piece | File | Status |
