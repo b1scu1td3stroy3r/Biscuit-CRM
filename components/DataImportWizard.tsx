@@ -6,6 +6,7 @@ import {
   AlertCircle, Download, Database, ShieldCheck, ArrowRight, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
+import { useOwnFields } from './OwnFields';
 import { parseContactsCSV, parseStaffCSV } from '../packages/storage/src/importUtils';
 import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppliersCSV, QuoteImport, SupplierRow } from '../packages/storage/src/importRecords';
 import { quoteTotals } from '../packages/storage/src/quoting';
@@ -50,6 +51,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
   };
 
   const [activeTrack, setActiveTrack] = useState<Track>('contacts');
+  const own = useOwnFields('customer') ?? [];
   const [parsedSuppliers, setParsedSuppliers] = useState<SupplierRow[]>([]);
   const [parsedQuotes, setParsedQuotes] = useState<QuoteImport[]>([]);
   const [fileContent, setFileContent] = useState<string>('');
@@ -74,7 +76,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
       setFileContent(text);
 
       if (activeTrack === 'contacts') {
-        const res = parseContactsCSV(text);
+        const res = parseContactsCSV(text, own);
         setParsedContacts(res.valid);
         setParseErrors(res.errors);
       } else if (activeTrack === 'suppliers') {
@@ -169,6 +171,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             accountManager: item.accountManager || currentUser,
             ownerId: owner?.id,
             ...(given ? givenTo(given) : {}),
+            ...(item.customFields ? { customFields: item.customFields } : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
             internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
@@ -319,7 +322,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           <div className="flex items-center justify-between">
             <div>
               <h4 className="font-bold text-slate-100 text-sm">Preview: {parsedContacts.length} Customer Records Detected</h4>
-              <p className="text-xs text-slate-400 mt-0.5">Verify column alignments before saving to local database and Drive</p>
+              <p className="text-xs text-slate-400 mt-0.5">Check they look right before you save them.{own.length > 0 && (() => { const found = own.filter((f) => parsedContacts.some((c) => c.customFields?.[f.id] !== undefined)); return found.length ? ` Your own fields found: ${found.map((f) => f.label).join(', ')}.` : ''; })()}</p>
             </div>
             <button
               onClick={handleCommitImport}

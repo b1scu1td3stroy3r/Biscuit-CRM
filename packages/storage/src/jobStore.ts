@@ -4,6 +4,8 @@
 // leaves when a job is finished, in the same transaction, and comes back if
 // it's reopened. A job counts as billed while its invoice exists.
 
+import { stillToFill } from './ownFields';
+import { ownFields } from './ownFieldStore';
 import { Contact, db } from './db';
 import { newRecordId } from './contract/ids';
 import { normaliseSku } from './stock';
@@ -115,13 +117,15 @@ export interface Finish { minutes: number; materials: JobMaterial[]; workDone?: 
 
 export async function finishJob(id: string, f: Finish): Promise<Job & { next?: Job }> {
   if (f.signature && (!f.signature.name.trim() || receiptKind(f.signature.data) !== 'image')) throw new Error('Add the name of the person who signed.');
+  const fields = await ownFields('job');
   const done = await db.transaction('rw', db.jobs, db.inventory, db.stockMovements, db.equipmentLog, async () => {
     const j = await db.jobs.get(id);
     if (!j) throw new Error('That job no longer exists.');
     if (j.status !== 'booked' && j.status !== 'started') throw new Error('This job is already closed.');
     const next: Job = { ...j, minutes: f.minutes, materials: usedMaterials(f.materials), workDone: f.workDone?.trim() || undefined, finishedOn: f.finishedOn, finishedBy: f.by, signature: f.signature, status: 'done', updatedAt: now() };
-    const problem = finishProblem(next);
+    const problem = finishProblem(next), empty = stillToFill(fields, j.customFields);
     if (problem) throw new Error(problem);
+    if (empty.length) throw new Error(`Fill in ${empty.map((x) => x.label).join(', ')} first, under Your own fields.`);
     for (const [sku, qty] of stockUsed(next)) {
       const item = await findItem(sku);
       const free = item ? available(item) : 0;

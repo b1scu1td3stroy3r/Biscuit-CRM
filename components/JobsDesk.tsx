@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
+import { OwnFieldsCard } from './OwnFields';
 import { AlertTriangle, Camera, ChevronLeft, MapPin, Phone, Plus, Trash2, X } from 'lucide-react';
 import { Contact, db, EmployeeProfile, InventoryItem, LeaveRequest } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -232,6 +233,7 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
         </div>
       </div>
       {live && clashes(job, d.jobs, d.leave).map((c) => <p key={c} className="flex items-start gap-1.5 text-xs text-amber-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {c}</p>)}
+      <OwnFieldsCard on="job" id={job.id} values={job.customFields} />
       <Photos job={job} onError={(text) => setMsg({ ok: false, text })} />
       <RecordTalk kind="job" id={job.id} />
       {live && !finishing && (

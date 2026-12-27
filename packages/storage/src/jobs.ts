@@ -69,6 +69,8 @@ export interface Job {
   workDone?: string;
   signature?: { name: string; at: string; data: string };
   invoiceId?: string;
+  /** The business's own fields (ownFields.ts). A repeat visit starts with them empty. */
+  customFields?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }

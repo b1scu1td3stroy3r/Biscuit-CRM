@@ -10,6 +10,8 @@ import { Contact, db } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { CustomerGroup, groupProblems, MAX_RULES, newGroup, Rule, RuleKind, ruleProblem, RULES, sayGroup, STARTERS } from '../packages/storage/src/customerGroups';
 import type { Campaign } from '../packages/storage/src/marketing';
+import { OwnField, ownCells, ownHeads, startTest } from '../packages/storage/src/ownFields';
+import { OwnTestPick } from './OwnFields';
 import { useGroups } from './useGroups';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -29,7 +31,7 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
     const autos = (await db.automations.toArray()).filter(a => a.trigger.groupId === g.id || groupsUsed(a.steps).includes(g.id)).map(a => `“${a.name || 'Untitled'}”`);
     if (confirm(`Delete “${g.name}”? The customers in it aren’t touched.${used ? `\n\n${used} draft ${used === 1 ? 'campaign goes' : 'campaigns go'} to it, and will go to nobody until you choose someone else.` : ''}${autos.length ? `\n\nAutomations use it too: ${autos.join(', ')}. Nobody will start or get past a check on it.` : ''}`)) await db.customerGroups.delete(g.id);
   };
-  const download = (g: CustomerGroup, list: Contact[]) => downloadCsv([['Name', 'Company', 'Email', 'Phone', 'Stage', 'Marketing consent'], ...list.map(c => [c.name, c.company || '', c.email, c.phone || '', c.stage, c.marketingConsent || 'unknown'])], `${g.name.replace(/[^\w -]+/g, '').trim() || 'group'}.csv`);
+  const download = (g: CustomerGroup, list: Contact[]) => downloadCsv([['Name', 'Company', 'Email', 'Phone', 'Stage', 'Marketing consent', ...ownHeads(d.fields)], ...list.map(c => [c.name, c.company || '', c.email, c.phone || '', c.stage, c.marketingConsent || 'unknown', ...ownCells(d.fields, c.customFields)])], `${g.name.replace(/[^\w -]+/g, '').trim() || 'group'}.csv`);
 
   return (
     <div className="space-y-4">
@@ -46,11 +48,11 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
       )}
 
       <ul className="space-y-2">{d.groups.map(g => {
-        const list = d.find(g), broken = groupProblems(g)[0], shown = open === g.id;
+        const list = d.find(g), broken = groupProblems(g, d.fields)[0], shown = open === g.id;
         return (
           <li key={g.id} className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0"><h3 className="break-words text-sm font-bold text-white">{g.name} <span className="font-normal text-slate-400">· {people(list.length)}</span></h3><p className="break-words text-[11px] text-slate-400">{sayGroup(g)}</p>{broken && <p className="text-[11px] text-amber-300">Nobody’s in this until it’s fixed: {broken}</p>}</div>
+              <div className="min-w-0"><h3 className="break-words text-sm font-bold text-white">{g.name} <span className="font-normal text-slate-400">· {people(list.length)}</span></h3><p className="break-words text-[11px] text-slate-400">{sayGroup(g, d.fields)}</p>{broken && <p className="text-[11px] text-amber-300">Nobody’s in this until it’s fixed: {broken}</p>}</div>
               <div className="flex flex-wrap gap-1">
                 <button aria-expanded={shown} disabled={!list.length} onClick={() => setOpen(shown ? '' : g.id)} className={`${btn} bg-slate-800 text-slate-200`}>{shown ? 'Hide' : 'See who'}</button>
                 <button disabled={!list.length} onClick={() => onEmail(g)} className={`${btn} bg-slate-800 text-slate-200`}><Mail className="w-3 h-3" /> Email them</button>
@@ -63,7 +65,7 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
           </li>
         );
       })}</ul>
-      {editing && <Editor initial={editing} contacts={contacts} sources={sources} find={d.find} onOpenContact={onOpenContact} onClose={() => setEditing(null)} />}
+      {editing && <Editor initial={editing} fields={d.fields} contacts={contacts} sources={sources} find={d.find} onOpenContact={onOpenContact} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -77,10 +79,10 @@ function Members({ list, onOpenContact }: { list: Contact[]; onOpenContact?: (c:
   );
 }
 
-function Editor({ initial, contacts, sources, find, onClose }: { initial: CustomerGroup; contacts: Contact[]; sources: string[]; find: Find; onOpenContact?: (c: Contact) => void; onClose: () => void }) {
+function Editor({ initial, fields, contacts, sources, find, onClose }: { initial: CustomerGroup; fields: OwnField[]; contacts: Contact[]; sources: string[]; find: Find; onOpenContact?: (c: Contact) => void; onClose: () => void }) {
   const [g, setG] = useState(initial), [error, setError] = useState('');
   const list = useMemo(() => find(g), [find, g]);
-  const problems = groupProblems(g), dirty = JSON.stringify(g) !== JSON.stringify(initial);
+  const problems = groupProblems(g, fields), dirty = JSON.stringify(g) !== JSON.stringify(initial);
   const stages = useMemo(() => [...new Set(contacts.map(c => c.stage).filter(Boolean) as string[])].sort(), [contacts]);
   const from = useMemo(() => [...new Set([...sources, ...contacts.map(c => c.leadSource).filter(Boolean) as string[]])].sort(), [contacts, sources]);
   const put = (i: number, r: Rule) => setG(x => ({ ...x, rules: x.rules.map((y, j) => (j === i ? r : y)) }));
@@ -94,11 +96,11 @@ function Editor({ initial, contacts, sources, find, onClose }: { initial: Custom
         {g.rules.length > 1 && <label className="flex flex-wrap items-center gap-2 text-xs text-slate-300">They need to match<select className={box} value={g.match} onChange={e => setG({ ...g, match: e.target.value as CustomerGroup['match'] })}><option value="all">every rule</option><option value="any">any one rule</option></select></label>}
         <ul className="space-y-2">{g.rules.map((r, i) => (
           <li key={i} aria-label={`Rule ${i + 1}`} className="space-y-1 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <div className="flex items-start justify-between gap-2"><div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-300"><RuleFields r={r} stages={stages} sources={from} onChange={x => put(i, x)} /></div><button onClick={() => setG({ ...g, rules: g.rules.filter((_, j) => j !== i) })} aria-label={`Remove rule ${i + 1}`} className="p-1 text-slate-400 hover:text-rose-400"><Trash2 className="h-3.5 w-3.5" /></button></div>
-            {ruleProblem(r) && <p className="text-[11px] text-amber-300">{ruleProblem(r)}</p>}
+            <div className="flex items-start justify-between gap-2"><div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-300"><RuleFields r={r} fields={fields} stages={stages} sources={from} onChange={x => put(i, x)} /></div><button onClick={() => setG({ ...g, rules: g.rules.filter((_, j) => j !== i) })} aria-label={`Remove rule ${i + 1}`} className="p-1 text-slate-400 hover:text-rose-400"><Trash2 className="h-3.5 w-3.5" /></button></div>
+            {ruleProblem(r, fields) && <p className="text-[11px] text-amber-300">{ruleProblem(r, fields)}</p>}
           </li>
         ))}</ul>
-        {g.rules.length < MAX_RULES && <label className="flex items-center gap-2 text-xs text-slate-300">Add a rule<select className={box} value="" onChange={e => { const s = RULES.find(x => x.kind === (e.target.value as RuleKind)); if (s) setG({ ...g, rules: [...g.rules, { ...s.start }] }); }}><option value="">Choose…</option>{RULES.map(x => <option key={x.kind} value={x.kind}>{x.label}</option>)}</select></label>}
+        {g.rules.length < MAX_RULES && <label className="flex items-center gap-2 text-xs text-slate-300">Add a rule<select className={box} value="" onChange={e => { const s = RULES.find(x => x.kind === (e.target.value as RuleKind)); if (s) setG({ ...g, rules: [...g.rules, s.kind === 'own' ? { kind: 'own', ...startTest(fields[0]) } : { ...s.start }] }); }}><option value="">Choose…</option>{RULES.map(x => <option key={x.kind} value={x.kind}>{x.label}</option>)}</select></label>}
         <div className="space-y-2 border-t border-slate-800 pt-3">
           <p role="status" className="text-xs text-slate-300"><b className="text-white">{people(list.length)}</b> in it now{list.length ? `: ${list.slice(0, 5).map(nameOf).join(', ')}${list.length > 5 ? ` and ${(list.length - 5).toLocaleString('en-GB')} more` : ''}.` : '.'}</p>
           {dirty && problems.length > 0 && <p className="text-[11px] text-amber-300">{problems.join(' ')}</p>}
@@ -119,7 +121,7 @@ function When({ days, ever, onChange }: { days: number | null; ever: string; onC
   return <><Pick label="When" value={days === null ? 'ever' : 'days'} options={[['days', 'in the last'], ['ever', ever]]} onChange={v => onChange(v === 'ever' ? null : 365)} />{days !== null && <><input aria-label="Days" type="number" min={1} max={3650} className={`${box} w-20`} value={shown(days)} onChange={e => onChange(num(e.target.value))} /> days</>}</>;
 }
 
-function RuleFields({ r, stages, sources, onChange }: { r: Rule; stages: string[]; sources: string[]; onChange: (r: Rule) => void }) {
+function RuleFields({ r, fields, stages, sources, onChange }: { r: Rule; fields: OwnField[]; stages: string[]; sources: string[]; onChange: (r: Rule) => void }) {
   const least = (r: { at: 'least' | 'most' }, few: string) => <Pick label="More or less" value={r.at} options={[['least', 'or more'], ['most', few]]} onChange={v => onChange({ ...r, at: v } as Rule)} />;
   const yes = (r: { is: boolean }, a: string, b: string) => <Pick label="Is or isn’t" value={r.is ? 'yes' : 'no'} options={[['yes', a], ['no', b]]} onChange={v => onChange({ ...r, is: v === 'yes' } as Rule)} />;
   switch (r.kind) {
@@ -135,6 +137,7 @@ function RuleFields({ r, stages, sources, onChange }: { r: Rule; stages: string[
     case 'score': return <>Are a<Pick label="Lead score" value={r.band} options={[['hot', 'hot'], ['warm', 'warm'], ['cold', 'cold']]} onChange={v => onChange({ ...r, band: v as 'hot' })} />lead</>;
     case 'added': return <>Added{yes(r, 'in the last', 'more than')}<input aria-label="Days" type="number" min={1} max={3650} className={`${box} w-20`} value={shown(r.days)} onChange={e => onChange({ ...r, days: num(e.target.value) })} /> days{r.is ? '' : ' ago'}</>;
     case 'survey': return <Pick label="What they said" value={r.said} options={[['unhappy', 'Gave you 1 or 2 in their last survey'], ['happy', 'Gave you 4 or 5 in their last survey']]} onChange={v => onChange({ ...r, said: v as 'happy' })} />;
+    case 'own': return <OwnTestPick t={r} fields={fields} className={box} onChange={t => onChange({ kind: 'own', ...t })} />;
     default: return <>A rule this version of Biscuit doesn’t know</>;
   }
 }
