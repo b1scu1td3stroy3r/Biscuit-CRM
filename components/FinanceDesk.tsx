@@ -69,8 +69,8 @@ import ReadReceipt from './ReadReceipt';
 import { readReceipt } from './ExpensesDesk';
 import { EXPENSE_CATEGORY } from '../packages/storage/src/expenses';
 import { liveQuery } from 'dexie';
-import { CURRENCIES, Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
-import { invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
+import { AmountDue, CURRENCIES, Invoice, agedDebtors, amountsDue, creditStatus, formatMoney, invoiceTotals, isOpen, paymentSplit, startingVat } from '../packages/storage/src/invoicing';
+import { invoiceForContact, issueInvoice, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { CreditNote, isRefundTo, Refund, REFUND_CATEGORY } from '../packages/storage/src/creditNotes';
@@ -123,6 +123,8 @@ export interface FinancialTransaction {
   paymentMethod: 'Stripe Card' | 'BACS / Direct Debit' | 'Bank Transfer' | 'Direct Payroll' | 'Credit Offset';
   timestamp: string;
 }
+
+const DUE_STATUS: Record<AmountDue<Contact>['status'], string> = { draft: 'Draft', not_invoiced: 'Not invoiced', issued: 'Issued', sent: 'Sent', part_paid: 'Part paid', overdue: 'Overdue', paid: 'Paid', void: 'Void' };
 
 export default function FinanceDesk({
   contacts,
@@ -246,9 +248,10 @@ export default function FinanceDesk({
   // Real invoices, for credit control balances and holds.
   const [salesInvoices, setSalesInvoices] = useState<Invoice[]>([]);
   const [holdAfterDays, setHoldAfterDays] = useState(30);
+  const [dealVat, setDealVat] = useState<VatCode>('standard');
   useEffect(() => {
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setSalesInvoices, error: () => {} });
-    loadInvoiceSettings().then(s => setHoldAfterDays(s.credit.holdAfterDaysOverdue)).catch(() => {});
+    loadInvoiceSettings().then(s => { setHoldAfterDays(s.credit.holdAfterDaysOverdue); setDealVat(startingVat(s.company)); }).catch(() => {});
     return () => sub.unsubscribe();
   }, []);
   // Aged debtors from real sales invoices (GBP), bucketed by days past due.
@@ -388,8 +391,7 @@ export default function FinanceDesk({
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   // MOTO Phone Terminal Modal
-  const [phonePaymentContact, setPhonePaymentContact] = useState<Contact | null>(null);
-  const [motoInitialAmount, setMotoInitialAmount] = useState('');
+  const [cardFor, setCardFor] = useState<AmountDue<Contact> | null>(null);
 
   // Credit Note Modal State
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
@@ -843,41 +845,47 @@ export default function FinanceDesk({
     alert('✅ Supplier invoice received and queued for payment.');
   };
 
-  /** The customer's invoice, issued if it hasn't been. Null if it was issued before invoices had their own records. */
-  const issueFor = async (contact: Contact) => {
+  /** The invoice in this row, issued if it hasn't been. Null if it was issued before invoices had their own records. */
+  const issueDue = async (due: AmountDue<Contact>) => {
     const { prefix, termsDays } = await loadInvoiceSettings();
-    return invoiceForContact(contact, { prefix, termsDays });
+    if (!due.invoice) return due.contact ? invoiceForContact(due.contact, { prefix, termsDays }) : null;
+    const inv = await issueInvoice(due.invoice, { prefix, emailOptional: true });
+    await mirrorToContact(inv);
+    return inv;
   };
 
-  const handleIssueInvoice = async (contact: Contact) => {
+  const handleIssueInvoice = async (due: AmountDue<Contact>) => {
     try {
-      await issueFor(contact);
+      await issueDue(due);
     } catch (err) {
       alert(`This invoice wasn't issued: ${err instanceof Error ? err.message : err}`);
     }
     onContactUpdated();
   };
 
-  const handleMarkDirectSettled = async (contact: Contact) => {
-    if (!contact.id) return;
+  const handleMarkDirectSettled = async (due: AmountDue<Contact>) => {
+    if (!confirm(`Record ${formatMoney(due.owed, due.currency)} from ${due.customer} as paid by bank transfer?`)) return;
     // Paying an invoice that was never issued makes the payment the tax point,
     // so issue it first. Reconciling the bank line later ticks this payment off.
+    let split = splitGross(due.owed, 'standard');
+    let reference = due.number || `INV-${due.contact?.accountNumber ?? ''}`;
     try {
-      const inv = await issueFor(contact);
-      if (inv && isOpen(inv)) {
+      const inv = await issueDue(due);
+      if (inv) {
+        // Paid in another window since this row was drawn.
+        if (!isOpen(inv)) return onContactUpdated();
         const owed = invoiceTotals(inv).balance;
+        split = paymentSplit(inv, owed);
+        reference = inv.number;
         const paid = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
-        await mirrorToContact(paid, [contact]);
+        await mirrorToContact(paid);
       }
-      contact = (await db.contacts.get(contact.id!)) ?? contact;
     } catch (err) {
       alert(`This wasn't marked as paid: ${err instanceof Error ? err.message : err}`);
       return;
     }
-    const amt = Number(contact.dealValue) || 0;
-    const money = splitNet(amt, 'standard');
 
-    await db.contacts.update(contact.id, {
+    if (due.contact?.id) await db.contacts.update(due.contact.id, {
       invoiceStatus: 'Paid',
       paymentMethod: 'BACS / Bank Transfer',
       updatedAt: new Date().toISOString()
@@ -886,19 +894,19 @@ export default function FinanceDesk({
     recordTransaction({
       type: 'incoming',
       category: 'Customer Settlement',
-      reference: contact.invoiceNumber || `INV-${contact.accountNumber}`,
-      counterparty: contact.company || contact.name,
-      grossAmount: money.gross,
-      vatAmount: money.vat,
-      netAmount: money.net,
+      reference,
+      counterparty: due.customer,
+      grossAmount: split.gross,
+      vatAmount: split.vat,
+      netAmount: split.net,
       status: 'Settled',
       paymentMethod: 'BACS / Direct Debit',
       timestamp: new Date().toISOString()
     });
 
     await db.newsFeed.add({
-      title: `Invoice Settled: ${contact.company || contact.name}`,
-      content: `Finance marked £${amt.toLocaleString()} paid in full via BACS Direct Debit for ${contact.name}.`,
+      title: `Invoice Settled: ${due.customer}`,
+      content: `Finance marked ${formatMoney(split.gross, 'GBP')} from ${due.customer} as paid by bank transfer.`,
       category: 'Invoice Paid',
       department: 'Finance',
       actor: currentUser,
@@ -983,6 +991,8 @@ export default function FinanceDesk({
     );
   });
 
+  const due = useMemo(() => amountsDue(contacts, salesInvoices, new Date().toISOString().slice(0, 10), dealVat), [contacts, salesInvoices, dealVat]);
+
   const displayTransactions = transactions.filter(t => {
     if (!isWithinTimeframe(t.timestamp, timeframe)) return false;
     if (ledgerFilter === 'incomings') return t.type === 'incoming';
@@ -995,6 +1005,7 @@ export default function FinanceDesk({
       {/* Opened from the simple view for one job: show that job and nothing above it. */}
       {oneJob && onBack && <button onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"><ChevronLeft className="h-4 w-4" /> Back to Money</button>}
       {!oneJob && <>
+        {activeTab === 'dashboard' && <>
         {/* QuickBooks Parity: Accounts Receivable (AR) Aging Horizon */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1099,6 +1110,8 @@ export default function FinanceDesk({
           </div>
         </div>
 
+        </>}
+
       {/* Top Banner & Stripe Key Bar */}
       <div className="p-5 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -1106,10 +1119,10 @@ export default function FinanceDesk({
             <PoundSterling className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
+            <h3 className="font-bold text-slate-100 text-sm flex flex-wrap items-center gap-2">
               Financial Operations, Credit Control & Treasury Desk
               {stripeAccount && (
-                <button type="button" onClick={() => setStripeOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1 border ${!stripeAccount.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : stripeAccount.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
+                <button type="button" onClick={() => setStripeOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 border ${!stripeAccount.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : stripeAccount.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
                   <CreditCard className="w-3 h-3" /> {!stripeAccount.connected ? 'Connect Stripe' : stripeAccount.mode === 'live' ? 'Stripe live' : 'Stripe test mode'}
                 </button>
               )}
@@ -1138,14 +1151,14 @@ export default function FinanceDesk({
       </div>
 
       {/* Navigation Sub-Tabs & Timeframe Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-3">
-        {/* Desk View Switcher */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+      <div className="space-y-3 border-b border-slate-800 pb-3">
+        {/* Desk View Switcher: every tab in view on a computer, swiped along on a phone. */}
+        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap">
           {[
-            { id: 'dashboard', label: 'Financial Dashboard', icon: TrendingUp },
+            { id: 'dashboard', label: 'Dashboard', icon: TrendingUp },
             { id: 'invoices', label: 'Invoices', icon: FileText },
-            { id: 'credit_control', label: 'Credit Control & Terms', icon: ShieldCheck },
-            { id: 'payments', label: 'Receive Incomings', icon: ArrowDownLeft },
+            { id: 'credit_control', label: 'Credit control', icon: ShieldCheck },
+            { id: 'payments', label: 'Take payments', icon: ArrowDownLeft },
             { id: 'payables', label: 'Received Invoices & Payables', icon: ArrowUpRight },
             { id: 'expenses', label: 'Expenses', icon: Receipt },
             { id: 'payroll', label: 'Staff Payroll & Outgoings', icon: Users },
@@ -1153,7 +1166,7 @@ export default function FinanceDesk({
             { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
             { id: 'budgets', label: 'Budgets', icon: PoundSterling },
             { id: 'time', label: 'Time', icon: Clock },
-            { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
+            { id: 'ledger', label: 'Ledger', icon: FileSpreadsheet },
             { id: 'reports', label: 'Reports', icon: FileText },
             { id: 'cis', label: 'CIS', icon: Users },
             { id: 'assets', label: 'Assets', icon: Building2 },
@@ -1167,13 +1180,13 @@ export default function FinanceDesk({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shrink-0 whitespace-nowrap transition ${
                   active
                     ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/20'
                     : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 {tab.label}
               </button>
             );
@@ -1181,7 +1194,7 @@ export default function FinanceDesk({
         </div>
 
         {/* Multi-Timeframe Filter Pill */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        {(activeTab === 'dashboard' || activeTab === 'ledger') && <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] bg-slate-950 p-1 rounded-xl border border-slate-800">
           <Calendar className="w-3.5 h-3.5 text-slate-500 ml-2" />
           {[
             { id: 'day', label: 'Day (Today)' },
@@ -1203,11 +1216,11 @@ export default function FinanceDesk({
               {tf.label}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {/* KPI Cards: Dynamic across Day / Week / Month / Quarter / Year / Last Year */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {(activeTab === 'dashboard' || activeTab === 'ledger') && <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Gross Intake */}
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
@@ -1262,7 +1275,7 @@ export default function FinanceDesk({
           </div>
           <p className="text-[11px] text-slate-500">Intake minus total outgoings</p>
         </div>
-      </div>
+      </div>}
 
       </>}
 
@@ -1503,81 +1516,57 @@ export default function FinanceDesk({
 
       {/* VIEW 3: RECEIVE PAYMENTS (INCOMINGS) */}
       {activeTab === 'payments' && (
-        <div className="space-y-4">
+        due.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">Nobody owes you anything right now.</p> : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
+            {/* On a phone each row becomes a card, so the buttons are never off the side. */}
+            <table className="w-full max-md:block text-left text-sm text-slate-300">
+              <thead className="max-md:hidden bg-slate-950 text-xs text-slate-400 border-b border-slate-800">
                 <tr>
-                  <th className="py-3 px-4">Invoice / Account</th>
                   <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Deal Value (£)</th>
-                  <th className="py-3 px-4">20% Output VAT</th>
-                  <th className="py-3 px-4">Gross Due</th>
-                  <th className="py-3 px-4">Invoice Status</th>
-                  <th className="py-3 px-4 text-right">Payment Capture</th>
+                  <th className="py-3 px-4">Invoice</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Owed</th>
+                  <th className="py-3 px-4"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {filteredContacts.map(contact => {
-                  const dealVal = Number(contact.dealValue) || 0;
-                  const { vat, gross } = splitNet(dealVal, 'standard');
-
+              <tbody className="max-md:block divide-y divide-slate-800/60 bg-slate-900/60">
+                {due.map(row => {
+                  const unissued = row.status === 'draft' || row.status === 'not_invoiced';
+                  const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition';
                   return (
-                    <tr key={contact.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 font-mono font-bold text-purple-300">
-                        {contact.invoiceNumber || `INV-${contact.accountNumber}`}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-white">{contact.company || contact.name}</div>
-                        <div className="text-[10px] text-slate-400">{contact.email}</div>
-                      </td>
-                      <td className="py-3 px-4 font-mono">£{dealVal.toLocaleString()}</td>
-                      <td className="py-3 px-4 font-mono text-slate-400">£{vat.toLocaleString()}</td>
-                      <td className="py-3 px-4 font-mono font-bold text-emerald-400">£{gross.toLocaleString()}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          contact.invoiceStatus === 'Paid'
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                            : contact.invoiceStatus === 'Issued'
-                            ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    <tr key={row.key} className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:p-4 hover:bg-slate-800/40 transition">
+                      <td className="md:py-3 md:px-4 font-bold text-white">{row.customer}</td>
+                      <td className="md:py-3 md:px-4 max-md:order-2 font-mono text-purple-300 whitespace-nowrap">{row.number || '—'}</td>
+                      <td className="md:py-3 md:px-4 max-md:order-3 max-md:text-right">
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold border whitespace-nowrap ${
+                          row.status === 'overdue' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                            : unissued ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                            : 'bg-sky-500/20 text-sky-300 border-sky-500/30'
                         }`}>
-                          {contact.invoiceStatus || 'Draft'}
+                          {DUE_STATUS[row.status]}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right space-x-2">
-                        {contact.invoiceStatus !== 'Paid' ? (
-                          <>
-                            {contact.invoiceStatus !== 'Issued' && contact.invoiceStatus !== 'Sent' && (
-                              <button
-                                onClick={() => handleIssueInvoice(contact)}
-                                title={vatBasis === 'invoice' ? 'Fix the invoice number and date, and record the VAT' : 'Fix the invoice number and date'}
-                                className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
-                              >
-                                <FileText className="w-3.5 h-3.5" /> Issue
-                              </button>
-                            )}
+                      <td className="md:py-3 md:px-4 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">{formatMoney(row.owed, row.currency)}</td>
+                      <td className="md:py-3 md:px-4 max-md:order-4 max-md:col-span-2">
+                        <div className="flex flex-wrap md:justify-end gap-2">
+                          {unissued && (
                             <button
-                              onClick={() => handleMarkDirectSettled(contact)}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
+                              onClick={() => handleIssueInvoice(row)}
+                              title={vatBasis === 'invoice' ? 'Fix the invoice number and date, and record the VAT' : 'Fix the invoice number and date'}
+                              className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Direct BACS Paid
+                              <FileText className="w-3.5 h-3.5" /> Issue
                             </button>
-                            <button
-                              onClick={() => {
-                                setMotoInitialAmount(gross.toString());
-                                setPhonePaymentContact(contact);
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-[11px] inline-flex items-center gap-1 transition"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" /> Virtual MOTO Card
+                          )}
+                          <button onClick={() => handleMarkDirectSettled(row)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}>
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Paid by bank
+                          </button>
+                          {row.currency === 'GBP' && (
+                            <button onClick={() => setCardFor(row)} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>
+                              <CreditCard className="w-3.5 h-3.5" /> Take card payment
                             </button>
-                          </>
-                        ) : (
-                          <span className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Settled in Full
-                          </span>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1585,7 +1574,7 @@ export default function FinanceDesk({
               </tbody>
             </table>
           </div>
-        </div>
+        )
       )}
 
             {/* VIEW: RECEIVED SUPPLIER INVOICES & PAYABLES */}
@@ -3047,45 +3036,52 @@ export default function FinanceDesk({
       )}
 
       {/* MODAL 5: MOTO VIRTUAL PHONE TERMINAL */}
-      {phonePaymentContact && (
+      {cardFor && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-4">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <PhoneCall className="w-5 h-5 text-purple-400" /> Over-the-Phone (MOTO) Virtual Terminal
+                  <CreditCard className="w-5 h-5 text-purple-400" /> Take a card payment
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Capturing payment for {phonePaymentContact.company || phonePaymentContact.name}
+                  {cardFor.customer}{cardFor.number && ` · ${cardFor.number}`} · {formatMoney(cardFor.owed, 'GBP')} owed
                 </p>
               </div>
-              <button onClick={() => setPhonePaymentContact(null)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setCardFor(null)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <MotoPaymentForm
-              contact={phonePaymentContact}
+              contact={{ name: cardFor.customer, company: cardFor.customer, accountNumber: cardFor.contact?.accountNumber ?? '' }}
               canManage={canEditTax}
-              initialAmount={motoInitialAmount}
-              onClose={() => setPhonePaymentContact(null)}
+              initialAmount={cardFor.owed.toFixed(2)}
+              onClose={() => setCardFor(null)}
               onPaid={async (amount) => {
                 // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
                 // The card has been charged by now, so a problem here must not hide the payment.
                 let settled = true;
+                let split = splitGross(amount, 'standard');
+                let reference = cardFor.number || `CARD-${cardFor.contact?.accountNumber ?? ''}`;
                 try {
-                  const inv = await issueFor(phonePaymentContact);
-                  if (inv && isOpen(inv) && inv.currency === 'GBP') {
-                    const take = Math.min(amount, invoiceTotals(inv).balance);
-                    const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)' });
-                    await mirrorToContact(after, [phonePaymentContact]);
-                    settled = !isOpen(after);
+                  const inv = await issueDue(cardFor);
+                  if (inv) {
+                    split = paymentSplit(inv, amount);
+                    reference = inv.number;
+                    const take = isOpen(inv) ? Math.min(amount, invoiceTotals(inv).balance) : 0;
+                    if (take > 0) {
+                      const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)' });
+                      await mirrorToContact(after);
+                      settled = !isOpen(after);
+                    }
                     if (amount > take) alert(`The card was charged £${amount.toFixed(2)}, but only £${take.toFixed(2)} was owed on ${inv.number}. Refund the difference or raise another invoice for it.`);
                   }
                 } catch (err) {
+                  settled = false;
                   alert(`The card payment went through, but it couldn't be put against an invoice: ${err instanceof Error ? err.message : err} Record it on the Invoices tab.`);
                 }
-                await db.contacts.update(phonePaymentContact.id!, {
+                if (cardFor.contact?.id) await db.contacts.update(cardFor.contact.id, {
                   ...(settled ? { invoiceStatus: 'Paid' as const } : {}),
                   paymentMethod: 'Stripe Card',
                   updatedAt: new Date().toISOString(),
@@ -3093,18 +3089,17 @@ export default function FinanceDesk({
                 recordTransaction({
                   type: 'incoming',
                   category: 'Customer Settlement',
-                  reference: `MOTO-${phonePaymentContact.accountNumber}`,
-                  counterparty: phonePaymentContact.company || phonePaymentContact.name,
-                  // The card charge is the gross amount, VAT included.
-                  grossAmount: splitGross(amount, 'standard').gross,
-                  vatAmount: splitGross(amount, 'standard').vat,
-                  netAmount: splitGross(amount, 'standard').net,
+                  reference,
+                  counterparty: cardFor.customer,
+                  grossAmount: split.gross,
+                  vatAmount: split.vat,
+                  netAmount: split.net,
                   status: 'Settled',
                   paymentMethod: 'Stripe Card',
                   timestamp: new Date().toISOString(),
                 });
                 setTimeout(() => {
-                  setPhonePaymentContact(null);
+                  setCardFor(null);
                   onContactUpdated();
                 }, 1200);
               }}

@@ -24,6 +24,12 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Card payments and card links work on new Stripe accounts. Stripe had retired a setting Biscuit sent, and some accounts have Stripe's Managed Payments on by default. Biscuit now asks for one fixed version of Stripe's API, so every business gets the same behaviour. Checked against a real Stripe sandbox.
+- Finance → Take payments (was Receive Incomings) shows what each customer's invoices say they owe. It went by the deal value on the customer's record, so someone owing £288 could show as £0.
+- A payment goes against the invoice you picked. With two unpaid invoices for one customer, either could be chosen.
+- Paid by bank and card payments show the invoice's own amount and VAT in the transactions list, not the deal value or a flat 20%.
+- The Finance tabs fit on the screen, and each tab opens at its own work instead of below the summaries. Those, and your bank details, are on the Dashboard tab.
+- Phone payments (MOTO) can be switched on and off while Stripe is connected, without pasting the keys again.
 - Scam check: the listening section stays open after the speech download, and when listening stops. It used to fold shut, hiding what had happened.
 - Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.

@@ -265,7 +265,8 @@ export async function mirrorToContact(inv: Invoice, contacts?: Contact[]): Promi
  */
 export async function invoiceForContact(contact: Contact, opts: { prefix?: string; termsDays?: number } = {}): Promise<Invoice | null> {
   const fresh = (contact.id && (await db.contacts.get(contact.id))) || contact;
-  const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void');
+  // Oldest first: they're stored by random ID, so with two unpaid it would otherwise be a toss-up.
+  const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void').sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || (a.number || '').localeCompare(b.number || ''));
   const existing = mine.find((i) => isOpen(i)) ?? mine.find((i) => i.status === 'draft') ?? mine[0];
   if (!existing && isAlreadyInvoiced(fresh, [])) return null;
   const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company)), { prefix: opts.prefix, emailOptional: true });
