@@ -11,12 +11,15 @@ import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { moneySummary } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],
+  ['expenses', 'Expenses and mileage', 'What you paid for yourself, and business miles.'],
+  ['cash_flow', 'Cash coming up', 'What the bank balance should do over the next 13 weeks.'],
   ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
   ['tax_hmrc', 'VAT and HMRC', 'Work out and send VAT returns, if you’re registered.'],
+  ['accountant', 'For your accountant', 'A trial balance and every entry, to download.'],
   ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
 ];
 

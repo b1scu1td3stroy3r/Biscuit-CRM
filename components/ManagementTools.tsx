@@ -13,10 +13,16 @@ import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../package
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
 import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
+<<<<<<< HEAD
 import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVotes';
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
+=======
+import { ClaimDetails } from './ExpensesDesk';
+import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
+import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
+>>>>>>> origin/main
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
@@ -158,10 +164,11 @@ function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: bool
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-100">{a.kind === 'quote' ? 'Quote' : 'Purchase order'}: {a.title} · {gbp(a.amount)}</p>
+        <p className="text-xs font-semibold text-slate-100">{APPROVAL_LABEL[a.kind] ?? 'Request'}: {a.title} · {gbp(a.amount)}</p>
         <span className="text-[10px] text-slate-500">from {a.requestedBy} · {a.createdAt.slice(0, 10)}</span>
       </div>
       <ul className="text-[11px] text-amber-200 list-disc ml-5">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+      {a.kind === 'expense' && <ClaimDetails id={a.ref} />}
       <div className="flex flex-wrap gap-2 items-center">
         <input aria-label="Note" className={`${input} max-w-sm`} placeholder="Note (needed to send it back)" value={note} onChange={(e) => setNote(e.target.value)} />
         <button onClick={() => onDecide(true, note)} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Approve</button>

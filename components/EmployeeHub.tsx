@@ -11,8 +11,7 @@ import {
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
   XCircle, Crown, X, Users,
-  ClipboardCheck, Target,
-} from 'lucide-react';
+  ClipboardCheck, Target, Receipt } from 'lucide-react';
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
@@ -21,6 +20,7 @@ import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
 import LeaveDesk from './LeaveDesk';
+import ExpensesDesk from './ExpensesDesk';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
@@ -72,7 +72,7 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses'>('profile');
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');
@@ -518,6 +518,14 @@ export default function EmployeeHub({
         >
           <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
+        <button
+          onClick={() => setActiveTab('expenses')}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Receipt className="w-4 h-4" /> Expenses
+        </button>
         {canManagePeople && (
           <button
             onClick={() => setActiveTab('people')}
@@ -715,6 +723,7 @@ export default function EmployeeHub({
       )}
 
       {/* Tab: Org chart */}
+      {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
       {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} />}
 

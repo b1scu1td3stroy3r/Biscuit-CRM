@@ -23,6 +23,8 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Customer service and IT:** tickets for customers and staff, with a history of who did what, shared with the team. HR requests stay private to the computer they're written on.
 - **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes and refunds, supplier bills and Bacs payment files. VAT is only added once your VAT number is saved.
   - **Bank reconciliation:** import CSV or OFX statements from UK banks; payments that clearly match an invoice or supplier bill settle themselves, the rest are one-click suggestions.
+  - **Expenses and mileage:** staff claim with a photo of the receipt, a manager approves, and the repayment matches the bank. Mileage at HMRC's approved rates.
+  - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
@@ -88,6 +90,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). Not yet a claim approved by a second person on another computer, or checked by an accountant.
 - Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points for warm and cold are a sensible starting guess, not worked out from real sales.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. Not yet on Google or SharePoint.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
@@ -115,7 +118,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 1075 tests across 87 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 1103 tests across 90 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |

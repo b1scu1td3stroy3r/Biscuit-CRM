@@ -26,6 +26,10 @@
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
 
 **New**
+- Expenses and mileage (Employee Hub → Expenses): claim what you paid for yourself, with a photo of the receipt, and business miles at HMRC's rate for that date. A manager approves it, and it waits with the bills to pay, where the bank statement can match it. Possible repeats are pointed out.
+- Assets (Finance → Assets): put vans, machines and computers on the balance sheet, charge depreciation month by month, and record a sale. The earlier register couldn't be opened from any menu.
+- Cash flow (Finance → Cash Flow): the next 13 weeks from unpaid invoices, bills and your regular payments, and the lowest your balance is likely to get.
+- For your accountant (Finance): a trial balance and every ledger entry for a period, to download.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
 - Encrypted backups (Backups → Encrypt my backups): a passphrase or a printed recovery key opens them, and nothing else does. It isn't switched on until both have opened a test backup. While it's on, customers aren't copied to the Google Sheet unless you ask for that.
 - Restore from a file: a downloaded backup can be opened again from Backups, including ones made before.
