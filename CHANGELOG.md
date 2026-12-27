@@ -7,6 +7,10 @@
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
+**Promo codes and loyalty** (27 December 2026)
+- Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
+- A code for everything also comes off lines typed by hand, such as labour. What it takes off doesn't need approving.
+- Loyalty (Marketing → Loyalty): customers who've paid you enough earn a code of their own that works once. Set how much in Management → Business set-up. ([guide](docs/loyalty.md))
 
 **Competitors and referrals** (27 December 2026)
 - Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
@@ -27,6 +31,13 @@
 - For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
 - Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
 - Repeat invoices ask who's buying. New UK rules for selling subscriptions to people start on 1 January 2027, so Biscuit doesn't keep a person's card.
+
+**Your own fields** (27 December 2026)
+- Add your own fields to customers, jobs, stock and suppliers in Management → Business set-up. ([guide](docs/your-own-fields.md))
+- On customers they work in groups, automations, sales steps, website forms, imports and downloads. A renewal date coming up can start a reminder by itself.
+- A job can need one filled in before it's finished.
+- Removed: two unfinished IT screens that nothing opened, for custom fields and automations. Neither did anything.
+- Fixed: two people adding a supplier at the same time could overwrite each other's.
 
 **Fixes from two people testing on Microsoft 365** (27 December 2026)
 - Org Roster: a Team Leader or above can be chosen as someone's manager straight away. You had to raise their clearance level as well, and nothing said so.

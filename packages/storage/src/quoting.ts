@@ -20,6 +20,8 @@ export interface QuoteLine {
   bundle?: BundleLine;
   /** Biscuit set the price, and keeps it right as the quantity changes: the rule's name, or empty for the usual price. Gone once someone types a price. */
   priced?: string;
+  /** The discount came from the quote's promo code, so it goes if the code does. */
+  promo?: boolean;
 }
 
 export type QuoteStatus = 'draft' | 'awaiting_approval' | 'approved' | 'sent' | 'accepted' | 'declined' | 'superseded' | 'converted';
@@ -36,6 +38,8 @@ export interface Quote {
   validUntil: string;
   depositPct: number;
   orderType: OrderType;
+  /** The promo code on it (promos.ts). */
+  promo?: { id: string; code: string };
   notes?: string;
   terms?: string;
   status: QuoteStatus;

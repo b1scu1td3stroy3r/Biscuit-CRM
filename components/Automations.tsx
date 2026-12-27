@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, Check, Clock, Filter, Flag, GitBranch, ListChecks, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Clock, Filter, Flag, GitBranch, ListChecks, PencilLine, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   Automation, AutomationRun, automationProblems, allSteps, canStartByHand, canWaitFor, Condition, MAX_DEPTH, describeStep, newAutomation, newStep, STARTERS, Step, STOPS, SURGE, TriggerKind, TRIGGERS, whoStarts,
@@ -13,6 +13,7 @@ import {
 import { approveEmail, deleteAutomation, draftEmail, retryRun, runAutomations, runsHere, settleHeld, skipEmail, startFor, stopRun, switchOff, switchOn } from '../packages/storage/src/automationRunner';
 import { CustomerGroup, groupProblems } from '../packages/storage/src/customerGroups';
 import { MERGE_FIELDS } from '../packages/storage/src/marketing';
+import type { OwnField } from '../packages/storage/src/ownFields';
 import { useGroups } from './useGroups';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -21,10 +22,10 @@ const STAGES: Contact['stage'][] = ['Prospect', 'Lead', 'Callback', 'Sales', 'Lo
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const ICONS: Record<Step['kind'], React.ReactNode> = {
   wait: <Clock className="w-3.5 h-3.5 text-sky-300" />, only_if: <Filter className="w-3.5 h-3.5 text-amber-300" />, email: <Mail className="w-3.5 h-3.5 text-rose-300" />,
-  task: <ListChecks className="w-3.5 h-3.5 text-emerald-300" />, move: <MoveRight className="w-3.5 h-3.5 text-indigo-300" />,
+  task: <ListChecks className="w-3.5 h-3.5 text-emerald-300" />, move: <MoveRight className="w-3.5 h-3.5 text-indigo-300" />, fill: <PencilLine className="w-3.5 h-3.5 text-teal-300" />,
   split: <GitBranch className="w-3.5 h-3.5 text-fuchsia-300" />, finish: <Flag className="w-3.5 h-3.5 text-slate-400" />,
 };
-const ADD: [Step['kind'], string][] = [['wait', 'Wait'], ['only_if', 'Check'], ['email', 'Email'], ['task', 'Task'], ['move', 'Move stage'], ['split', 'Split'], ['finish', 'Finish']];
+const ADD: [Step['kind'], string][] = [['wait', 'Wait'], ['only_if', 'Check'], ['email', 'Email'], ['task', 'Task'], ['move', 'Move stage'], ['fill', 'Fill in a field'], ['split', 'Split'], ['finish', 'Finish']];
 type GroupName = (id: string) => string;
 const triggerText = (a: Automation, group: GroupName) => (a.trigger.kind === 'by_hand' ? 'For people you choose' : a.trigger.kind === 'joins_group' ? `Someone comes into ${group(a.trigger.groupId || '')}` : a.trigger.kind === 'stage' ? `Someone moves to ${a.trigger.stage || '…'}` : TRIGGERS.find(t => t.kind === a.trigger.kind)!.label);
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -111,7 +112,7 @@ export default function Automations({ sources, canSend, contacts }: { sources: s
                     {!a.enabled && <button onClick={() => { if (confirm(`Delete “${a.name}” and its history?`)) act(() => deleteAutomation(a.id)); }} aria-label={`Delete ${a.name}`} className={`${btn} bg-slate-800 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                   </div>
                 </div>
-                <StepChips steps={a.steps} group={groupName} />
+                <StepChips steps={a.steps} group={groupName} fields={groups?.fields} />
                 {here && a.held.length > 0 && (
                   <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2">
                     <span>{a.trigger.kind === 'joins_group' ? `${people(a.held.length)} came into the group at once, or since its rules were changed` : `${a.held.length} things set this off at once, which looks like an import or a first sync`}, so nobody has been contacted.</span>
@@ -144,7 +145,7 @@ export default function Automations({ sources, canSend, contacts }: { sources: s
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">Start from: {STARTERS.map(s => <button key={s.title} onClick={() => setEditing(s.make())} title={s.about} className={`${btn} bg-slate-900 border border-slate-800 text-slate-300`}>{s.title}</button>)}</div>
         </div>
       )}
-      {editing && <Editor initial={editing} sources={sources} groups={groups.groups} onClose={() => setEditing(null)} />}
+      {editing && <Editor initial={editing} sources={sources} groups={groups.groups} fields={groups.fields} onClose={() => setEditing(null)} />}
       {starting && <StartFor a={starting} contacts={contacts} groups={groups} runs={runs} onClose={() => setStarting(null)} onStarted={n => { setStarting(null); setSaid(`Started for ${people(n)}.`); runAutomations().catch(() => {}); }} />}
     </div>
   );
@@ -218,7 +219,7 @@ function ReviewCard({ run, automation, act }: { run: AutomationRun; automation?:
 }
 
 /** A list of steps to edit. A split holds two more of them. */
-function Steps({ steps, onChange, sources, groups, depth = 1, before = '' }: { steps: readonly Step[]; onChange: (s: Step[]) => void; sources: string[]; groups: CustomerGroup[]; depth?: number; before?: string }) {
+function Steps({ steps, onChange, sources, groups, fields, depth = 1, before = '' }: { steps: readonly Step[]; onChange: (s: Step[]) => void; sources: string[]; groups: CustomerGroup[]; fields: OwnField[]; depth?: number; before?: string }) {
   const setStep = (id: string, p: object) => onChange(steps.map(s => (s.id === id ? { ...s, ...p } as Step : s)));
   const shift = (i: number, by: number) => { const l = [...steps]; [l[i], l[i + by]] = [l[i + by], l[i]]; onChange(l); };
   return (
@@ -242,6 +243,7 @@ function Steps({ steps, onChange, sources, groups, depth = 1, before = '' }: { s
                 </div>
               )}
               {s.kind === 'move' && <StagePick value={s.stage} onChange={stage => setStep(s.id, { stage })} />}
+              {s.kind === 'fill' && <FillPick field={s.field} value={s.value} fields={fields} onChange={p => setStep(s.id, p)} />}
               {s.kind === 'only_if' && <ConditionPick c={s.condition} sources={sources} groups={groups} onChange={condition => setStep(s.id, { condition })} />}
               {s.kind === 'task' && (
                 <div className="grid grid-cols-[1fr_110px] gap-2">
@@ -264,7 +266,7 @@ function Steps({ steps, onChange, sources, groups, depth = 1, before = '' }: { s
                     <section key={side} aria-label={`Step ${before}${i + 1}, ${side}`} className={`border-l-2 pl-3 space-y-2 ${side === 'yes' ? 'border-emerald-500/60' : 'border-amber-500/60'}`}>
                       <h4 className={`text-[11px] font-bold ${side === 'yes' ? 'text-emerald-300' : 'text-amber-300'}`}>{side === 'yes' ? (s.within ? 'Yes, as soon as it happens' : 'Yes') : s.within ? 'No, once the time is up' : 'No'}</h4>
                       {!s[side].length && <p className="text-[11px] text-slate-500">Nothing extra.</p>}
-                      <Steps steps={s[side]} onChange={list => setStep(s.id, { [side]: list })} sources={sources} groups={groups} depth={depth + 1} before={`${before}${i + 1}, ${side}, `} />
+                      <Steps steps={s[side]} onChange={list => setStep(s.id, { [side]: list })} sources={sources} groups={groups} fields={fields} depth={depth + 1} before={`${before}${i + 1}, ${side}, `} />
                     </section>
                   ))}
                   <p className="text-[10px] text-slate-500">Both sides then carry on with the steps below, unless they reach a Finish.</p>
@@ -289,23 +291,23 @@ function Steps({ steps, onChange, sources, groups, depth = 1, before = '' }: { s
   );
 }
 
-function StepChips({ steps, group, before = '' }: { steps: readonly Step[]; group: GroupName; before?: string }) {
+function StepChips({ steps, group, fields, before = '' }: { steps: readonly Step[]; group: GroupName; fields?: OwnField[]; before?: string }) {
   return (
     <ol className="flex flex-wrap items-start gap-1.5">
       {steps.map((s, i) => (
         <li key={s.id} className={`text-[11px] text-slate-300 px-2 py-1 rounded-md bg-slate-950 border border-slate-800 ${s.kind === 'split' ? 'w-full space-y-1.5' : ''}`}>
-          <span className="flex items-center gap-1.5">{ICONS[s.kind]}<span>{before}{i + 1}. {describeStep(s, group)}</span></span>
-          {s.kind === 'split' && (['yes', 'no'] as const).map(side => <div key={side} className={`border-l-2 pl-2 space-y-1 ${side === 'yes' ? 'border-emerald-500/60' : 'border-amber-500/60'}`}><span className="text-slate-400">{side === 'yes' ? 'Yes' : 'No'}{s[side].length ? '' : ': nothing extra'}</span>{s[side].length > 0 && <StepChips steps={s[side]} group={group} />}</div>)}
+          <span className="flex items-center gap-1.5">{ICONS[s.kind]}<span>{before}{i + 1}. {describeStep(s, group, fields)}</span></span>
+          {s.kind === 'split' && (['yes', 'no'] as const).map(side => <div key={side} className={`border-l-2 pl-2 space-y-1 ${side === 'yes' ? 'border-emerald-500/60' : 'border-amber-500/60'}`}><span className="text-slate-400">{side === 'yes' ? 'Yes' : 'No'}{s[side].length ? '' : ': nothing extra'}</span>{s[side].length > 0 && <StepChips fields={fields} steps={s[side]} group={group} />}</div>)}
         </li>
       ))}
     </ol>
   );
 }
 
-function Editor({ initial, sources, groups, onClose }: { initial: Automation; sources: string[]; groups: CustomerGroup[]; onClose: () => void }) {
+function Editor({ initial, sources, groups, fields, onClose }: { initial: Automation; sources: string[]; groups: CustomerGroup[]; fields: OwnField[]; onClose: () => void }) {
   const [a, setA] = useState(initial);
   const [error, setError] = useState('');
-  const problems = useMemo(() => automationProblems(a, groups.filter(g => !groupProblems(g).length)), [a, groups]);
+  const problems = useMemo(() => automationProblems(a, groups.filter(g => !groupProblems(g, fields).length), fields), [a, groups, fields]);
   const set = (p: Partial<Automation>) => setA(x => ({ ...x, ...p }));
   const save = async (on: boolean) => {
     setError('');
@@ -339,7 +341,7 @@ function Editor({ initial, sources, groups, onClose }: { initial: Automation; so
           <p className="text-[10px] text-slate-500">{a.trigger.kind === 'by_hand' ? '' : 'Only from when you switch it on. '}{TRIGGERS.find(t => t.kind === a.trigger.kind)!.hint}</p>
         </div>
 
-        <Steps steps={a.steps} onChange={steps => set({ steps })} sources={sources} groups={groups} />
+        <Steps steps={a.steps} onChange={steps => set({ steps })} sources={sources} groups={groups} fields={fields} />
 
         <fieldset className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3"><legend className="px-1 text-xs font-bold text-white">Stop early for someone if</legend>{STOPS.map(s => <label key={s.kind} className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!a.stopWhen?.includes(s.kind)} onChange={e => set({ stopWhen: STOPS.map(x => x.kind).filter(k => (k === s.kind ? e.target.checked : a.stopWhen?.includes(k))) })} /><span>{s.label}<span className="block text-[10px] text-slate-500">{s.hint}</span></span></label>)}</fieldset>
 
@@ -352,6 +354,20 @@ function Editor({ initial, sources, groups, onClose }: { initial: Automation; so
           <button onClick={() => save(true)} disabled={problems.length > 0} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Play className="w-3.5 h-3.5" /> Save and switch on</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function FillPick({ field, value, fields, onChange }: { field: string; value: string; fields: OwnField[]; onChange: (p: { field?: string; value: string }) => void }) {
+  const f = fields.find(x => x.id === field);
+  return (
+    <div className="grid sm:grid-cols-2 gap-2">
+      <label className="space-y-1 text-[11px] text-slate-400">Field<select className={input} value={field} onChange={e => { const n = fields.find(x => x.id === e.target.value); onChange({ field: e.target.value, value: n?.type === 'tick' ? 'yes' : n?.type === 'choice' ? n.options?.[0]?.id ?? '' : n?.type === 'date' ? '0' : '' }); }}>{!f && <option value={field}>{field ? 'A field that’s been taken away' : fields.length ? 'Choose a field…' : 'Add one in Business set-up first'}</option>}{fields.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+      {f && <label className="space-y-1 text-[11px] text-slate-400">{f.type === 'date' ? 'Days from then (0 is that day)' : 'What to put'}
+        {f.type === 'choice' ? <select className={input} value={value} onChange={e => onChange({ value: e.target.value })}><option value="">Nothing (empty it)</option>{f.options?.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+          : f.type === 'tick' ? <select className={input} value={value} onChange={e => onChange({ value: e.target.value })}><option value="yes">Tick it</option><option value="">Untick it</option></select>
+          : <input className={input} type={f.type === 'date' || f.type === 'number' || f.type === 'money' ? 'number' : 'text'} step="any" placeholder="Leave empty to clear it" value={value} onChange={e => onChange({ value: e.target.value })} />}
+      </label>}
     </div>
   );
 }

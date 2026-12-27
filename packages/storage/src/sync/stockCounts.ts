@@ -62,7 +62,7 @@ export async function recountStock(): Promise<number> {
       const onHand = tidy((Number(i.countStart.onHand) || 0) + s.onHand);
       const reserved = Math.max(0, tidy((Number(i.countStart.reserved) || 0) + s.reserved));
       if (i.onHand === onHand && i.reserved === reserved) continue;
-      await db.inventory.update(i.id!, withStatus({ ...i, onHand, reserved }));
+      await db.inventory.update(i.id!, { ...withStatus({ ...i, onHand, reserved }) });
       changed++;
     }
   });

@@ -19,6 +19,8 @@ import { fillMerge, mergeValues, MergeContext, renderCampaignEmail, unsubscribeU
 import { countSend, dailyLimit, sentToday } from './campaignSender';
 import { loadRelaySettings } from './relayClient';
 import { groupFinder, groupProblems } from './customerGroups';
+import { fillWith, ownValue } from './ownFields';
+import { ownFields, saveOwn } from './ownFieldStore';
 import {
   Automation, AutomationRun, automationProblems, cantTell, describeCondition, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, stopReason, SURGE, waitMs, whoStarts, World,
 } from './automation';
@@ -37,20 +39,20 @@ export function automationDevice(): string {
 export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
 
 async function world(now: Date): Promise<World> {
-  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray()]);
+  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses, fields] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray(), ownFields('customer')]);
   let find: ReturnType<typeof groupFinder> | null = null; // only worked out if something asks
-  const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses }, now.getTime()))(g) : null; };
+  const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g, fields).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses, fields }, now.getTime()))(g) : null; };
   return { contacts, quotes, invoices, tickets, calls, enquiries, inGroup };
 }
 /** Everything `world` reads, for a transaction. */
-const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses];
+const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses, db.settings];
 
 /** Switches it on here. Only what happens from now on sets it off. */
 export async function switchOn(id: string, now = new Date()): Promise<void> {
   const a = await db.automations.get(id);
   if (!a) throw new Error('That automation no longer exists.');
-  const groups = (await db.customerGroups.toArray()).filter(g => !groupProblems(g).length);
-  const problems = automationProblems(a, groups);
+  const fields = await ownFields('customer'), groups = (await db.customerGroups.toArray()).filter(g => !groupProblems(g, fields).length);
+  const problems = automationProblems(a, groups, fields);
   if (problems.length) throw new Error(problems.join(' '));
   const at = now.toISOString();
   const seen = matches(a, await world(now), at).map(m => m.key);
@@ -275,6 +277,13 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
       if (!moved) return on(`Not moved to ${step.stage}: ${left.join(', ')} still to do`);
       globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return on(`Moved to ${step.stage}`);
+    }
+    case 'fill': {
+      const f = (await ownFields('customer')).find(x => x.id === step.field), v = f && fillWith(f, step.value, now);
+      if (!f || v === null) return on('A field wasn’t filled in: it’s been changed or taken away');
+      if (ownValue(f, contact.customFields) === v) return on(`${f.label} was already right`);
+      await saveOwn('customer', run.contactId, { [f.id]: v });
+      return on(v === undefined ? `Emptied ${f.label}` : `Filled in ${f.label}`);
     }
     case 'email': {
       // Sending to a lot of people takes a while, so this is checked for each one as well as at the start.

@@ -29,6 +29,21 @@ Stock items sold together, at a percentage off or a price of their own.
 
 **VAT:** a bundle has one VAT rate on a quote. If the things in it have different rates, quote them separately. Ask your accountant if you're not sure.
 
+## Promo codes
+
+**New promo code**, under the price rules. A code is a price that counts only on a quote it's been put on, so you choose who gets it.
+
+- **What it gives:** a percentage off everything, a category or a bundle, or a percentage or a price for one item.
+- **Limits:** a start and last day, a least spend, how many times in all, and once for each customer. The least spend is before VAT, at your usual prices.
+- **Using it:** on a quote, type it in the Promo code box. Biscuit says what it takes off, or why it doesn't work.
+- **It never adds to another price.** Someone whose own price is already lower keeps that instead.
+- **Lines typed by hand**, such as labour, get the percentage off if the code is for everything and they have no other discount. A price you've typed over a stock item's is left alone.
+- **Approval:** what a code takes off doesn't need approving, because a manager made the code. Any more off does.
+- **What uses one up:** a quote that's accepted, or still waiting for an answer. One that's turned down or runs out gives it back.
+- A quote already sent keeps its price if the code ends before the customer answers.
+
+Codes are used by your staff on quotes. Customers can't type one in themselves yet, and codes don't work on invoices typed by hand. There's no code for a set amount off, such as £10.
+
 ## On a quote
 
 Add something from stock, or a bundle, and Biscuit fills in the price for that customer. It changes with the quantity, says which rule it came from, and says when a few more would be cheaper. Type over it and Biscuit leaves your price alone, and offers the usual one back.

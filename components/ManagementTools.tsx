@@ -20,7 +20,10 @@ import { ClaimDetails } from './ExpensesDesk';
 import { SalesStepsForm } from './SalesSteps';
 import { CompetitorsForm } from './Competitors';
 import { ReferralForm } from './Referrals';
+import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
+import { OwnFieldsForm } from './OwnFields';
+import { fieldsOn } from '../packages/storage/src/ownFields';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -321,7 +324,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, salesSteps: s.salesSteps, territories: s.territories, competitors: s.competitors, referralReward: s.referralReward, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...s, ...p, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -369,11 +372,15 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         <TwoPeople run={run} setup={s} onSetup={setS} />
       </section>
 
-      <SalesStepsForm value={s.salesSteps} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
+      <OwnFieldsForm value={s.ownFields} onChange={(ownFields) => setS({ ...s, ownFields })} />
+
+      <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer')} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
 
       <CompetitorsForm value={s.competitors} onChange={(competitors) => setS({ ...s, competitors })} />
 
       <ReferralForm value={s.referralReward} onChange={(referralReward) => setS({ ...s, referralReward })} />
+
+      <LoyaltyForm value={s.loyalty} onChange={(loyalty) => setS({ ...s, loyalty })} />
 
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />
 
