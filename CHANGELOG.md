@@ -40,6 +40,7 @@
 - Assets (Finance → Assets): put vans, machines and computers on the balance sheet, charge depreciation month by month, and record a sale. The earlier register couldn't be opened from any menu.
 - Cash flow (Finance → Cash Flow): the next 13 weeks from unpaid invoices, bills and your regular payments, and the lowest your balance is likely to get.
 - For your accountant (Finance): a trial balance and every ledger entry for a period, to download.
+- Meeting booking: tick **Let people book a meeting** on a website form for a page where they choose a free time. It can use your Google or Outlook calendar, leaves out bank holidays, takes each time once, and lets them cancel. Each booking becomes an enquiry. If you have a webhook relay, deploy it again first.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
 - Encrypted backups (Backups → Encrypt my backups): a passphrase or a printed recovery key opens them, and nothing else does. It isn't switched on until both have opened a test backup. While it's on, customers aren't copied to the Google Sheet unless you ask for that.
 - Restore from a file: a downloaded backup can be opened again from Backups, including ones made before.

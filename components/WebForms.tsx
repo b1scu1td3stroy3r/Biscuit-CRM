@@ -10,7 +10,10 @@ import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
 import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, STANDARD_FIELDS, WebForm } from '../packages/storage/src/webForms';
-import { chatCode, collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
+import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
+import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
+import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
+import { bookingLink, chatCode, collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -64,7 +67,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? (f.chat ? 'Live, with chat' : 'Live') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? ['Live', f.chat && 'with chat', f.booking && 'with bookings'].filter(Boolean).join(', ') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
@@ -72,6 +75,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                   <div className="flex flex-wrap gap-2">
                     <a href={f.url} target="_blank" rel="noopener noreferrer" className={`${btn} bg-slate-800 text-slate-200`}><ExternalLink className="w-3 h-3" /> Open the page</a>
                     <CopyButton label="Copy the link" text={f.url} /><CopyButton label="Copy the code for my website" text={embedCode(f)} />
+                    {f.booking && f.publishedAt && <><a href={bookingLink(f)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-slate-800 text-slate-200`}><ExternalLink className="w-3 h-3" /> Open the booking page</a><CopyButton label="Copy the booking link" text={bookingLink(f)} /></>}
                     {f.chat && f.publishedAt && <CopyButton label="Copy the chat button code" text={chatCode(f)} />}
                     <button disabled={busy} onClick={() => { if (confirm(`Take “${f.name}” off the web? Anyone with the link will see that it’s gone. Enquiries you already have are kept.`)) act(async () => { await takeDown(f.id); return 'It’s off the web.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take down</button>
                   </div>
@@ -97,7 +101,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
               return (
                 <li key={e.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs"><b className="text-white">{e.name}</b> <span className="text-slate-500">· {e.chat ? `Chat, ${e.formName}` : e.formName} · {when(e.receivedAt)}</span></div>
+                    <div className="text-xs"><b className="text-white">{e.name}</b> <span className="text-slate-500">· {e.chat ? `Chat, ${e.formName}` : e.booking ? `Meeting, ${e.formName}` : e.formName} · {when(e.receivedAt)}</span></div>
                     <div className="flex gap-1">
                       {c && onOpenContact && <button onClick={() => onOpenContact(c)} className={`${btn} bg-slate-800 text-slate-200`}>Open customer</button>}
                       {e.status !== 'done' && <button onClick={() => db.enquiries.update(e.id, { status: 'done', updatedAt: new Date().toISOString() })} className={`${btn} bg-emerald-600 text-white`}><Check className="w-3 h-3" /> Dealt with</button>}
@@ -106,6 +110,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                   </div>
                   {!e.added && <p className="text-[11px] text-amber-200 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5" /> Matches a customer you already have. Nothing about them was changed, as anyone can type someone’s details.</p>}
                   <dl className="grid sm:grid-cols-[160px_1fr] gap-x-3 gap-y-1 text-xs">{e.answers.filter(a => a.key !== 'name').map(a => <React.Fragment key={a.key}><dt className="text-slate-500">{a.label}</dt><dd className="text-slate-200 whitespace-pre-wrap break-words">{a.value}</dd></React.Fragment>)}{e.marketing && <><dt className="text-slate-500">Ticked</dt><dd className="text-slate-200">{e.marketing}</dd></>}</dl>
+                  {e.booking && <p className={`text-xs font-bold ${e.booking.cancelledAt ? 'text-slate-400' : 'text-emerald-300'}`}>{e.booking.cancelledAt ? <><s>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))}</s> · they cancelled</> : <>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))} to {sayTime(Date.parse(e.booking.end))}{e.booking.calendarId ? ' · in the calendar' : ''}{e.booking.link && <> · <a className="underline" href={e.booking.link} target="_blank" rel="noopener noreferrer">change or cancel</a></>}</>}</p>}
                   {e.chat && <details className="text-xs" open={e.chat.length < 5}><summary className="cursor-pointer text-slate-400">What was said ({e.chat.length})</summary><ol className="mt-1.5 space-y-1">{e.chat.map(l => <li key={l.id} className="text-slate-200 whitespace-pre-wrap break-words"><b className={l.from === 'us' ? 'text-emerald-300' : 'text-slate-400'}>{l.name}:</b> {l.text}</li>)}</ol></details>}
                 </li>
               );
@@ -152,6 +157,7 @@ function ConnectRelay({ onDone }: { onDone: () => void }) {
 function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebForm; relay: boolean; campaigns: Campaign[]; onClose: () => void; onLive: (text: string) => void }) {
   const [f, setF] = useState(initial);
   const [embed, setEmbed] = useState(false);
+  const [cal, setCal] = useState(() => calendarChoices()[initial.id] || null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const { form, problems } = useMemo(() => cleanForm(f), [f]);
@@ -162,7 +168,16 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
   const save = async () => { await db.webForms.put({ ...f, name: f.name.trim() || 'Untitled form', updatedAt: new Date().toISOString() }); onClose(); };
   const live = async () => {
     setBusy(true); setError('');
-    try { await publishForm(f); onLive(`“${f.name}” is live.`); onClose(); } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    try {
+      chooseCalendar(f.id, f.booking?.calendar && cal ? cal : null);
+      const today = new Date().toISOString().slice(0, 10);
+      const holidays = f.booking?.skipHolidays ? [...await ourBankHolidays()].filter(d => d >= today) : [];
+      if (f.booking?.skipHolidays && !holidays.length) throw new Error('The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.');
+      const saved = await publishForm(f.booking ? { ...f, booking: { ...f.booking, holidays, daysOff: f.booking.daysOff.filter(d => d >= today) } } : f);
+      onLive(`“${f.name}” is live.`);
+      if (saved.booking?.calendar) await sendBusyNow(saved).catch(() => { onLive(`“${f.name}” is live, but your calendar couldn’t be read, so the booking page isn’t offering times yet. Biscuit will keep trying.`); });
+      onClose();
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
   const codes = campaigns.filter(c => c.code);
 
@@ -207,6 +222,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
               <label className="space-y-1">Colour<input className="block w-full h-8 rounded-lg bg-slate-950 border border-slate-800" type="color" value={f.colour} onChange={e => set({ colour: e.target.value })} /></label>
             </div>
             <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit has said they’re here. The rest of the time it opens this form.</span></span></label>
+            <BookingEditor f={f} set={set} cal={cal} setCal={setCal} />
             <label className="block space-y-1">What they see afterwards<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
           </div>
 
@@ -222,6 +238,39 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const mins = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m || 0; };
+
+/** Times people can book, and whose calendar they go in. */
+function BookingEditor({ f, set, cal, setCal }: { f: WebForm; set: (p: Partial<WebForm>) => void; cal: ReturnType<typeof calendarChoices>[string] | null; setCal: (c: ReturnType<typeof calendarChoices>[string] | null) => void }) {
+  const b = f.booking, here = calendarHere();
+  const [off, setOff] = useState('');
+  const put = (p: Partial<Booking>) => set({ booking: { ...b!, ...p } });
+  return (
+    <div className="p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300 space-y-2">
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={!!b} onChange={e => set({ booking: e.target.checked ? newBooking() : undefined })} /><span><b className="text-white">Let people book a meeting</b><span className="block text-[10px] text-slate-500">A page of its own to link to, where they choose a free time.</span></span></label>
+      {b && <>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">Length<select className={input} value={b.minutes} onChange={e => put({ minutes: Number(e.target.value) })}>{LENGTHS.map(n => <option key={n} value={n}>{n} minutes</option>)}</select></label>
+          <label className="space-y-1">Gap after each (minutes)<input className={input} type="number" min={0} max={120} value={b.gap} onChange={e => put({ gap: Number(e.target.value) })} /></label>
+          <label className="space-y-1">Notice you need (hours)<input className={input} type="number" min={0} max={336} value={b.noticeHours} onChange={e => put({ noticeHours: Number(e.target.value) })} /></label>
+          <label className="space-y-1">How many days ahead<input className={input} type="number" min={1} max={60} value={b.aheadDays} onChange={e => put({ aheadDays: Number(e.target.value) })} /></label>
+        </div>
+        <label className="block space-y-1">Where or how you’ll meet<input className={input} value={b.where} onChange={e => put({ where: e.target.value })} /></label>
+        <div className="space-y-1">{DAYS.map((d, i) => <div key={d} className="flex items-center gap-2"><label className="flex items-center gap-2 w-28"><input type="checkbox" checked={!!b.week[i]} onChange={e => put({ week: b.week.map((x, j) => (j === i ? (e.target.checked ? [540, 1020] : null) : x)) })} /> {d}</label>{b.week[i] && <><input aria-label={`${d} from`} type="time" className={`${input} w-28!`} value={hm(b.week[i]![0])} onChange={e => put({ week: b.week.map((x, j) => (j === i ? [mins(e.target.value), x![1]] : x)) })} /> to <input aria-label={`${d} until`} type="time" className={`${input} w-28!`} value={hm(b.week[i]![1])} onChange={e => put({ week: b.week.map((x, j) => (j === i ? [x![0], mins(e.target.value)] : x)) })} /></>}</div>)}</div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={b.skipHolidays} onChange={e => put({ skipHolidays: e.target.checked })} /> Not on bank holidays</label>
+        <div className="flex flex-wrap items-center gap-1.5"><label className="flex items-center gap-2">Add a day off<input type="date" className={`${input} w-36!`} value={off} onChange={e => setOff(e.target.value)} /></label><button type="button" disabled={!off} onClick={() => { put({ daysOff: [...new Set([...b.daysOff, off])].sort() }); setOff(''); }} className={`${btn} bg-slate-800 text-slate-200`}>Add</button>{b.daysOff.map(d => <button key={d} type="button" aria-label={`Remove ${d}`} onClick={() => put({ daysOff: b.daysOff.filter(x => x !== d) })} className={`${btn} bg-slate-800 text-slate-300`}>{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} <X className="w-3 h-3" /></button>)}</div>
+        {here || b.calendar ? <>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={b.calendar} disabled={!here} onChange={e => { put({ calendar: e.target.checked }); setCal(e.target.checked && here ? { provider: here, invite: false } : null); }} /><span>Use my {here === 'microsoft' ? 'Outlook' : 'Google'} calendar<span className="block text-[10px] text-slate-500">Busy times aren’t offered, and bookings are added to it. Only when you’re busy goes to your relay, never what you’re doing. It’s kept up to date while Biscuit is open on this computer. After 7 days without it, the page stops offering times.</span></span></label>
+          {b.calendar && cal && <label className="flex items-start gap-2 pl-5"><input type="checkbox" className="mt-0.5" checked={cal.invite} onChange={e => setCal({ ...cal, invite: e.target.checked })} /><span>Send them a calendar invitation<span className="block text-[10px] text-slate-500">It comes from your account to whatever email they typed, once Biscuit has collected the booking.</span></span></label>}
+          {b.calendar && !cal && <p className="text-amber-300 text-[11px]">Somebody else’s calendar is used for this, from their computer. Tick it off and on again to use yours.</p>}
+        </> : <p className="text-[10px] text-slate-500">Sign in with Google or Microsoft to leave out times you’re busy.</p>}
+      </>}
     </div>
   );
 }

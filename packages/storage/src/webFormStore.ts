@@ -16,6 +16,17 @@ import { loadRelaySettings } from './relayClient';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
 import { isSample, workspaceIsCurrent } from './workspace';
 
+export interface MeetingBooked {
+  start: string;
+  end: string;
+  where: string;
+  /** The visitor's own page, where they can cancel. */
+  link: string;
+  cancelledAt?: string;
+  /** The event in the calendar of whoever's page it is (bookings.ts). */
+  calendarId?: string;
+}
+
 export interface Enquiry {
   /** The relay's own ID, so the same one collected twice is still one. */
   id: string;
@@ -26,6 +37,8 @@ export interface Enquiry {
   answers: Answer[];
   /** What was said, if it was a live chat. */
   chat?: ChatLine[];
+  /** A meeting they booked. */
+  booking?: MeetingBooked;
   /** The marketing wording they ticked, or empty. */
   marketing: string;
   contactId?: number;
@@ -67,9 +80,10 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   if (!s) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
   const told = await ask(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
+  if (form.booking && !told?.booking) throw new Error('Your relay is an older version without bookings. Deploy it again, then publish. The form itself has gone live.');
   // A relay from before live chat takes the form and says nothing about the chat.
   if (form.chat && !told?.chat) throw new Error('Your relay is an older version without live chat. Deploy it again, then publish. The form itself has gone live.');
-  const saved: WebForm = { ...f, chat: undefined, ...form, url: `${base(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
+  const saved: WebForm = { ...f, chat: undefined, booking: undefined, ...form, url: `${base(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
   await db.webForms.put(saved);
   return saved;
 }
@@ -87,6 +101,15 @@ export const embedCode = (f: Pick<WebForm, 'url' | 'title' | 'fields' | 'marketi
   return `<iframe src="${f.url}?embed=1" title="${f.title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" style="width:100%;height:${height}px;border:0"></iframe>`;
 };
 
+/** Where people choose a time. */
+export const bookingLink = (f: Pick<WebForm, 'url'>) => f.url!.replace(/\/f\/([^/]*)$/, '/b/$1');
+
+function cleanMeeting(raw: any): MeetingBooked | undefined {
+  const start = Date.parse(raw?.start), end = Date.parse(raw?.end), link = line(raw?.link, 500);
+  if (!(end > start) || end - start > 86_400_000) return undefined;
+  return { start: new Date(start).toISOString(), end: new Date(end).toISOString(), where: line(raw.where, 200), link: /^https:\/\//.test(link) ? link : '' };
+}
+
 /** One line for the business's website: a button that opens the chat, or the form when nobody's here. */
 export const chatCode = (f: Pick<WebForm, 'url' | 'id'>) => `<script src="${f.url!.replace(/\/f\/[^/]*$/, '')}/c/${f.id}/widget.js" async></script>`;
 
@@ -101,7 +124,9 @@ function cleanChat(raw: unknown, visitor: string): ChatLine[] {
 export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedAt'>): Promise<Enquiry | null> {
   let raw: any;
   try { raw = JSON.parse(event.body); } catch { return null; }
-  if (!raw || !FORM_ID.test(String(raw.form)) || !Array.isArray(raw.answers)) return null;
+  if (!raw || !FORM_ID.test(String(raw.form))) return null;
+  if (typeof raw.cancel === 'string') return cancelled(raw.cancel, raw.form, event.receivedAt);
+  if (!Array.isArray(raw.answers)) return null;
   const rows: any[] = raw.answers.slice(0, 20).filter((a: any) => a && typeof a === 'object' && /^[a-z0-9]{1,24}$/.test(String(a.key)));
   const at = Number.isNaN(Date.parse(event.receivedAt)) ? new Date().toISOString() : new Date(event.receivedAt).toISOString();
 
@@ -133,10 +158,42 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
       await db.outbox.add({ type: 'INSERT', table: 'contacts', payload: { accountNumber: fresh.accountNumber }, timestamp: Date.now() });
     }
     const chat = cleanChat(raw.chat, who.name);
-    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), marketing, contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
+    const booking = cleanMeeting(raw.booking);
+    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
     await db.enquiries.add(enquiry);
     return enquiry;
   });
+}
+
+const WAITING = 'biscuit_waiting_cancellations';
+const waitingCancels = async (): Promise<{ id: string; form: string; at: string }[]> => { const v = (await db.settings.get(WAITING))?.value; return Array.isArray(v) ? (v as any) : []; };
+/** Applies any cancellation whose booking has arrived since. */
+export async function applyWaitingCancels(): Promise<number> {
+  const waiting = await waitingCancels();
+  if (!waiting.length) return 0;
+  const left: typeof waiting = [];
+  let done = 0;
+  for (const w of waiting) {
+    if (await db.enquiries.get(w.id)) { if (await cancelled(w.id, w.form, w.at)) done++; }
+    else if (Date.now() - Date.parse(w.at) < 60 * 86_400_000) left.push(w);
+  }
+  await db.settings.put({ key: WAITING, value: left, updatedAt: new Date().toISOString() } as any);
+  return done;
+}
+
+/** The visitor cancelled. The enquiry comes back as new, so somebody sees. */
+async function cancelled(id: string, form: string, at: string): Promise<Enquiry | null> {
+  const e = await db.enquiries.get(id);
+  if (!e && /^[0-9a-z]{13}-[0-9a-f-]{36}$/.test(id)) {
+    // A colleague's computer collected the booking, and team sync hasn't brought it here yet. Keep this until it does.
+    const waiting = await waitingCancels();
+    await db.settings.put({ key: WAITING, value: [...waiting.filter((w) => w.id !== id), { id, form, at }].slice(-200), updatedAt: new Date().toISOString() } as any);
+    return null;
+  }
+  if (!e?.booking || e.formId !== form || e.booking.cancelledAt) return null;
+  const now = new Date().toISOString(), when = Number.isNaN(Date.parse(at)) ? now : new Date(at).toISOString();
+  await db.enquiries.update(id, { booking: { ...e.booking, cancelledAt: when }, status: e.status === 'spam' ? 'spam' : 'new', updatedAt: now });
+  return (await db.enquiries.get(id)) || null;
 }
 
 /** Marks it as spam. If it added a customer nobody has done anything with, they go too. */
@@ -182,7 +239,7 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
 
 /** Every minute while Biscuit is open and there's a form. Returns a function that stops it. */
 export function startCollecting(everyMs = 60_000): () => void {
-  const run = async () => { if (loadRelaySettings() && (await db.webForms.count())) await collectEnquiries(); };
+  const run = async () => { if (loadRelaySettings() && (await db.webForms.count())) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
   const go = () => { run().catch(() => {}); };
   const first = setTimeout(go, 5_000), timer = setInterval(go, everyMs);
   return () => { clearTimeout(first); clearInterval(timer); };
