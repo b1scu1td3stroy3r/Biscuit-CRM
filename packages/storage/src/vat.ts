@@ -242,6 +242,8 @@ export function computeVatReturn(entries: Partial<JournalEntry>[], period: { fro
     if (dr === '2200') { box1 -= amount; counted = true; }
     if (dr === '2201') { box4 += amount; counted = true; }
     if (cr === '2201') { box4 -= amount; counted = true; }
+    // Reverse charge on services from abroad. Cancelling it swaps the two sides.
+    if (e.box6 && (cr === '2200' || dr === '2200')) box6 += (cr === '2200' ? 1 : -1) * toPence(Number(e.box6) || 0);
     if (isSale && inScope) { box6 += amount; counted = true; }
     if (isSaleReversal && inScope) { box6 -= amount; counted = true; }
     if (isPurchase && inScope) { box7 += amount; counted = true; }

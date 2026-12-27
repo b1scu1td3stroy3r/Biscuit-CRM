@@ -6,9 +6,21 @@ A board is a list of anything you need to keep track of: vehicles, vacancies, bu
 
 1. **New board:** start with a template (projects, building sites, vehicles, recruitment, new customers, content plan, cases, software sprints, bug tracker) or a blank one.
 2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
-3. **Work on it:** as a table, as cards you drag between choices, or by date. Search, sort, show one person's items, and download a spreadsheet.
+3. **Work on it:** as a table, as cards you drag between choices, by date, or as a roadmap. Search, sort, show one person's items, and download a spreadsheet.
 
 A column's type can't be changed once it's saved. Add a new column instead.
+
+### Roadmap
+
+A bar from when each item starts to when it's due, with today marked. Choose which dates to use, and group by any choice, person, customer or text column, such as sprint or release. An item with one date shows as a point. It covers a year back and two years ahead, and says how many items it left out.
+
+Boards made before 27 December 2026 may have no start date. Add a date column called **Starts** and the roadmap picks it up.
+
+### Comments
+
+Open an item to comment on it. Write @ and a name, or use **Mention someone**, and it's waiting at the top of that person's **Boards** screen until they open it. Only people who can open the board can be mentioned. Nothing is emailed, and on other computers it arrives with the next team sync.
+
+Comments can't be edited. Whoever wrote one, or anyone who manages people, can delete it. Deleting an item or a board deletes its comments.
 
 ### Who can see a board
 

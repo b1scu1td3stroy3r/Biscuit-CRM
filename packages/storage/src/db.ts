@@ -195,6 +195,8 @@ export interface JournalEntry {
   source?: string;
   posting?: string;
   line?: number;
+  /** Services bought from abroad also count as a sale in box 6 of the VAT return, though nothing was sold. */
+  box6?: number;
   /** The posting this one cancels or puts back. */
   undoes?: string;
 }
@@ -680,6 +682,7 @@ export class BiscuitDB extends Dexie {
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
+  workComments!: Table<import('./workComments').WorkComment, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
@@ -857,6 +860,10 @@ export class BiscuitDB extends Dexie {
     this.version(32).stores({
       helpArticles: 'id',
       helpSite: 'id'
+    });
+    // What people say about an item on a board.
+    this.version(33).stores({
+      workComments: 'id, itemId, boardId'
     });
   }
 }

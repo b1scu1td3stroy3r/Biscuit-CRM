@@ -34,6 +34,8 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Suppliers' bills in other currencies: log one in any of 20 currencies at the rate for its date. When it's paid, say what left your bank and Biscuit records the exchange gain or loss. A bank line close to the amount is suggested as a match.
+- Services bought from abroad: the reverse charge now goes in the right boxes of the VAT return (1, 4, 6 and 7).
 - Help articles (Customer Services → Help articles): write answers once, on a page of your own that customers can search. See how often each is opened and whether it helped. A ticket suggests articles that might answer it. No scripts or cookies. **Deploy your relay again** first.
 - Your accountant can look at the books (Finance → For Your Accountant): save one locked file, and they open it at biscuitcrm.app/accountant with a code. They need no account and can't change anything. They can send back questions and suggested entries, and you decide what goes in the ledger.
 - Stripe's fees: card payments wait in a Stripe balance until they're paid out. When the payout is on your bank statement, Biscuit suggests the payments it covers and records the fee as a cost.
@@ -61,6 +63,7 @@
 - For your accountant (Finance): a trial balance and every ledger entry for a period, to download.
 - Meeting booking: tick **Let people book a meeting** on a website form for a page where they choose a free time. It can use your Google or Outlook calendar, leaves out bank holidays, takes each time once, and lets them cancel. Each booking becomes an enquiry. If you have a webhook relay, deploy it again first.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
+- Boards: comment on an item and mention colleagues with @, and see a board as a roadmap with bars from start to deadline, grouped by stage, person, sprint or release.
 - Ticket targets (Management → Business set-up): how quickly customers' tickets should be answered and sorted out, by priority, counted in your opening hours. Record a reply, stop the clock while you wait for the customer, and hand a ticket to someone else. Whoever has it is told as time runs out, then their manager, then directors.
 - Dashboards: put sales, profit, what you're owed, stock, jobs, boards and how full the team is side by side, and make charts from any board. Money only shows for people who can open Finance.
 - Boards: keep track of anything, with the columns your work needs. Start from ten templates, such as vehicles, recruitment, building sites or a bug tracker, and work as a table, cards or by date.
