@@ -8,6 +8,10 @@
 - Stock items can have a shop price, VAT included. Price rules work at the till.
 - Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
 - Moving stock is much quicker once there's a long history.
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
 
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.

@@ -15,7 +15,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
 import { buildCopy } from './portalCopy';
 import { toPortal } from './portalContracts';
-import { contractRef, linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
+import { contractRef, itemRef, linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
 import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
@@ -105,7 +105,8 @@ export async function withActs(copy: PortalCopy, portalId: string, replyTo?: str
   if (!replyTo) return copy;
   const today = londonDay(copy.updated);
   return { ...copy, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))),
-    contracts: await Promise.all(copy.contracts.map(async (c) => (canSign({ ...c, ref: 'x' }, today) ? { ...c, ref: await contractRef(portalId, c) } : c))) };
+    contracts: await Promise.all(copy.contracts.map(async (c) => (canSign({ ...c, ref: 'x' }, today) ? { ...c, ref: await contractRef(portalId, c) } : c))),
+    shop: copy.shop && { ...copy.shop, items: await Promise.all(copy.shop.items.map(async (i) => ({ ...i, ref: await itemRef(portalId, i) }))) } };
 }
 
 async function publish(s: PortalSettings, a: PortalAccess, copy: PortalCopy, print: string, fetchImpl: typeof fetch): Promise<void> {

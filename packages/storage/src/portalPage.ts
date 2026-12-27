@@ -7,6 +7,10 @@
 // else, so a new field on an invoice can't reach a customer by accident.
 
 import { blocks, HIDDEN } from './contractWords';
+import { clock, date, esc, hidden, londonDay, money, row } from './portalHtml';
+import { cleanOrders, cleanShop, shopHtml, type PortalOrder, type PortalShop } from './portalOrder';
+
+export { esc, londonDay };
 
 export interface PortalLine { what: string; qty: number; each: number; off: number; net: number }
 export interface PortalQuote { number: string; version: number; accepted: boolean; validUntil: string; lines: PortalLine[]; net: number; vat: number; total: number; deposit: number; notes: string; terms: string; /** Names what's shown (quoteRef), if it can be answered. */ ref: string }
@@ -39,6 +43,9 @@ export interface PortalCopy {
   invoices: PortalInvoice[];
   visits: PortalVisit[];
   contracts: PortalContract[];
+  /** What they can order, if ordering is switched on for them. */
+  shop: PortalShop | null;
+  orders: PortalOrder[];
 }
 
 export const MAX_QUOTES = 50, MAX_INVOICES = 200, MAX_VISITS = 100, MAX_LINES = 200;
@@ -86,26 +93,20 @@ export function cleanCopy(raw: unknown): PortalCopy {
     invoices: list(r.invoices, MAX_INVOICES, (i) => ({ number: text(i.number, 40), issued: day(i.issued), due: day(i.due), currency: /^[A-Z]{3}$/.test(i.currency) ? i.currency : 'GBP', lines: list(i.lines, MAX_LINES, line), net: num(i.net), vat: num(i.vat), total: num(i.total), paid: num(i.paid), owed: num(i.owed), pay: matching(i.pay, PAY_LINK) })),
     visits: list(r.visits, MAX_VISITS, (v) => ({ date: day(v.date), time: /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '', title: text(v.title), status: STATUSES.includes(v.status) ? v.status : 'booked' })),
     contracts: (Array.isArray(r.contracts) ? r.contracts : []).slice(0, MAX_CONTRACTS).flatMap((c) => cleanPortalContract(c) ?? []),
+    shop: cleanShop(r.shop), orders: cleanOrders(r.orders),
   };
 }
 
-export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const STYLE = 'h3{font-size:1rem;margin:1.25rem 0 .25rem}.tick{display:flex;gap:.6rem;align-items:flex-start;margin:0 0 1rem}.tick input{width:auto;margin:.3rem 0 0;flex:none}body{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}h1{font-size:1.5rem;overflow-wrap:anywhere}h2{font-size:1.15rem;margin:2rem 0 .5rem}input,textarea{font:inherit;display:block;width:100%;box-sizing:border-box;margin:.25rem 0 1rem;padding:.6rem;border:1px solid #6b7280;border-radius:.5rem}button.no{background:#fff;color:#1f2937;border:1px solid #6b7280;margin-left:.5rem}.said{background:#ecfdf5;border-radius:.5rem;padding:.6rem .8rem}button{font:inherit;padding:.7rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}details{border:1px solid #d1d5db;border-radius:.5rem;margin:.5rem 0;overflow-wrap:anywhere}summary{padding:.8rem 1rem;cursor:pointer}summary b{margin-right:.5rem}details>div{padding:0 1rem 1rem}.wide{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem .4rem 0;border-bottom:1px solid #e5e7eb;vertical-align:top}.n{text-align:right;white-space:nowrap}.pre{white-space:pre-wrap}.late{color:#b91c1c;font-weight:600}ul{padding:0;list-style:none}li{padding:.5rem 0;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}footer{margin-top:3rem;border-top:1px solid #d1d5db;padding-top:1rem;color:#4b5563}';
+const STYLE = 'h3{font-size:1rem;margin:1.25rem 0 .25rem}.tick{display:flex;gap:.6rem;align-items:flex-start;margin:0 0 1rem}.tick input{width:auto;margin:.3rem 0 0;flex:none}body{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}h1{font-size:1.5rem;overflow-wrap:anywhere}h2{font-size:1.15rem;margin:2rem 0 .5rem}input,textarea{font:inherit;display:block;width:100%;box-sizing:border-box;margin:.25rem 0 1rem;padding:.6rem;border:1px solid #6b7280;border-radius:.5rem}button.no{background:#fff;color:#1f2937;border:1px solid #6b7280;margin-left:.5rem}.said{background:#ecfdf5;border-radius:.5rem;padding:.6rem .8rem}.wide+button{margin-top:1rem}input.many{width:5rem;margin:0 0 0 auto;text-align:right}button{font:inherit;padding:.7rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}details{border:1px solid #d1d5db;border-radius:.5rem;margin:.5rem 0;overflow-wrap:anywhere}summary{padding:.8rem 1rem;cursor:pointer}summary b{margin-right:.5rem}details>div{padding:0 1rem 1rem}.wide{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem .4rem 0;border-bottom:1px solid #e5e7eb;vertical-align:top}.n{text-align:right;white-space:nowrap}.pre{white-space:pre-wrap}.late{color:#b91c1c;font-weight:600}ul{padding:0;list-style:none}li{padding:.5rem 0;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}footer{margin-top:3rem;border-top:1px solid #d1d5db;padding-top:1rem;color:#4b5563}';
 
 /** The whole page. `title` is escaped here; `body` is HTML, so anything put in it must be already. */
 export const pageHtml = (title: string, body: string, nonce = '') =>
   `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style nonce="${nonce}">${STYLE}</style></head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
 
-const money = (n: number, currency = 'GBP') => { try { return esc(n.toLocaleString('en-GB', { style: 'currency', currency })); } catch { return esc(`${currency} ${n.toFixed(2)}`); } };
-const date = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
-export const londonDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-const row = (a: string, b: string) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
 const linesTable = (lines: PortalLine[], cur: string) => (lines.length ? `<div class="wide"><table><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Net</th></tr>${lines.map((l) => `<tr><td>${esc(l.what)}${l.off ? ` (${l.off}% off)` : ''}</td><td class="n">${l.qty}</td><td class="n">${money(l.each, cur)}</td><td class="n">${money(l.net, cur)}</td></tr>`).join('')}</table></div>` : '<p>For what it covers, see the one we emailed you.</p>');
 
 /** What the customer can do here, and what they've done already. */
-export interface PortalActs { token: string; answers: Record<string, 'yes' | 'no'>; /** When they answered. */ answered?: Record<string, number>; /** When they last sent a message. */ messaged?: number }
-const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
-const clock = (ms: number) => esc(new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short' }));
+export interface PortalActs { token: string; answers: Record<string, 'yes' | 'no'>; /** When they answered. */ answered?: Record<string, number>; /** When they last sent a message. */ messaged?: number; /** Orders sent from here. */ ordered?: { id: string; at: number }[] }
 /** Whether a quote can still be answered. The portal checks this again when the answer comes. */
 export const canAnswer = (q: PortalQuote, today: string) => !!q.ref && !q.accepted && !!q.lines.length && q.validUntil >= today;
 
@@ -154,6 +155,7 @@ export function copyHtml(c: PortalCopy, now: number, extra = '', acts?: PortalAc
   const visit = (v: PortalVisit) => `<li><b>${date(v.date)}${v.time ? `, ${v.time}` : ''}</b><br>${esc(v.title)} · ${VISIT[v.status]}</li>`;
   return `<p>For ${esc(c.customer)}. Last updated ${clock(c.updated)}, so a payment made since then may not show yet.</p>${reach ? `<p>Questions? Contact ${reach}.</p>` : ''}`
     + (c.contracts.length ? part('Contracts', c.contracts.map((k) => contractHtml(k, today, who, acts)).join(''), '') : '')
+    + shopHtml(c.shop, c.orders, c.updated, now, who, reach, acts && { token: acts.token, ordered: acts.ordered ?? [] })
     + part('Invoices', c.invoices.map((i) => invoiceHtml(i, today)).join(''), 'No invoices.')
     + part('Quotes', c.quotes.map((q) => quoteHtml(q, today, who, acts)).join(''), 'No quotes.')
     + part('Visits', [...next, ...past].length ? `<ul>${[...next, ...past].map(visit).join('')}</ul>` : '', 'No visits booked.')

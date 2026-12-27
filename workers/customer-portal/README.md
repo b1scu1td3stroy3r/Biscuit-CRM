@@ -32,6 +32,7 @@ If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run 
 | `GET /` | A signed-in device | The customer's page |
 | `POST /sign-out` | A signed-in device | Signs it out |
 | `POST /answer`, `POST /message` | A signed-in device | Says yes or no to a quote, or sends a message |
+| `POST /order/check`, `POST /order` | A signed-in device | Shows what an order comes to, then sends it. Only if Biscuit has switched ordering on, which it can't yet |
 | `GET, POST /new-link` | Anyone | Asks for a new link. The answer is the same whoever asks |
 | `GET /in/<link>` | Anyone with an unused link | A page with one button. Opening it uses nothing up |
 | `POST /in/<link>` | Anyone with an unused link | Signs the device in and uses the link up |
@@ -39,6 +40,7 @@ If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run 
 | `PUT, DELETE /api/customers/<id>/access/<id>` | Biscuit | Adds a link, or removes a link or device |
 | `PUT /api/customers/<id>/access/<id>/copy` | Biscuit | Replaces the locked copy for one link or device |
 | `GET, DELETE /api/customers/<id>/sends…`, `DELETE …/answers/<quote>` | Biscuit | Collects what a customer sent, or lets them answer a quote again |
+| `GET, DELETE /api/customers/<id>/orders…` | Biscuit | Collects orders. Separate, so an older Biscuit can't delete one it doesn't understand |
 | `GET, DELETE /api/inbox…` | Biscuit | Which customers have sent something, and requests for new links |
 
 Biscuit's requests carry the publishing token. It can't read a copy or open a link.
