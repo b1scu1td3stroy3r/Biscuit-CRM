@@ -41,7 +41,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.
 - **When storage says to slow down** (a 429, or SharePoint's 503 with a wait), the run stops there, keeps what arrived, and doesn't ask again until the time it was given. If it gives no time that the browser can read, the next run is a minute later as usual.
 
-Proposed, not built: [details only some people can see](field-permissions.md).
+Single details can be locked for a group of people, so nobody else who can open the space can read them: [details only some people can see](field-permissions.md).
 
 ## What is built
 

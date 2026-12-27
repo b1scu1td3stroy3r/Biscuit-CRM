@@ -740,6 +740,7 @@ export class BiscuitDB extends Dexie {
   chatChannels!: Table<import('./messages').ChatChannel, string>;
   chatMessages!: Table<import('./messages').StoredMessage, string>;
   chatReactions!: Table<import('./messages').StoredReaction, string>;
+  lockedValues!: Table<import('./locks').LockedValue, string>;
   chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
   chatFiles!: Table<import('./chatFiles').ChatFile, string>;
   chatDocs!: Table<import('./chatDocs').StoredDoc, string>;
@@ -1053,8 +1054,12 @@ export class BiscuitDB extends Dexie {
       webPages: 'id',
       webPics: 'id'
     });
-    // What the phone system says about incoming calls (missedCalls.ts), and lists of people to ring (callCampaigns.ts).
+    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
     this.version(57).stores({
+      lockedValues: 'id, rec, detail'
+    });
+    // What the phone system says about incoming calls (missedCalls.ts), and lists of people to ring (callCampaigns.ts).
+    this.version(58).stores({
       phoneEvents: 'id, at',
       phoneSetup: 'id',
       callCampaigns: 'id',

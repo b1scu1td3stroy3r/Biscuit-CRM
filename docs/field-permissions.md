@@ -1,20 +1,42 @@
-# Details only some people can see or change: design
+# Details only some people can see or change
 
-**Status, 27 December 2026: a proposal. Nothing here is built.** It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
+**Status, 27 December 2026: step 1 is built, and experimental.** You can lock your own fields, and keep a private note on each customer. What items cost, and details that only some can change, aren't built. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
 
 You choose a detail, such as what an item costs you, and the people who can see it. Everyone else's Biscuit never receives it, so there's nothing on their computer to find.
 
-## Where things stand
+## Using it
 
-- Everything in a shared space reaches every computer in the team. Any Biscuit user can read all of it, whatever their department, with the browser's own tools.
+You need team sync, and yourself on the team list.
+
+1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it.
+2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. Google and Microsoft say whose account it is, so there's no code.
+3. Under **What's locked**, choose **Lock for…** beside a detail. Biscuit says who'll see it and who won't.
+4. You'll find it on the record, with who else can see it. Everyone else sees "Hidden from you", and who to ask.
+
+| To | Do this |
+| :--- | :--- |
+| Take someone out | **Take out**, in the group. It's removed from their computer at their next sync, and they get nothing new |
+| Move a detail | **Move to…** People who aren't in the new group lose it |
+| Share it with everyone again | **Unlock**, by whoever locked it. A private note can move, but can't be unlocked |
+| Follow a new owner | If someone says a detail is theirs now, Biscuit asks you first. Check with them |
+
+**You can't lock** a field that's needed to finish a job, or used by a customer group, an automation, a website form or a sales step. Take it out of there first. Once it's locked, none of them offer it, and imports and downloads leave it out.
+
+**If two people in the group change the same one while apart,** the later one shows, with the other beside it to choose from.
+
+**Before you lock a field,** ask everyone to sync. If someone in the group had changed it without syncing, both versions are shown. If someone outside had, their change is lost.
+
+## Where things stood
+
+- Everything else in a shared space reaches every computer in the team. Any Biscuit user can read all of it, whatever their department, with the browser's own tools.
 - Roles in Biscuit tidy the screens. They don't protect anything, and the [threat model](threat-model.md) says so.
 - There's no Biscuit server holding the data that could say no. Hiding a box on screen would look like a permission without being one.
 
 So there are only two real protections: **don't send it**, which needs a separate shared folder, or **lock it before it's sent**.
 
-## To decide
+## What was decided
 
-| # | Question | Suggested |
+| # | Question | Decision |
 | :--- | :--- | :--- |
 | 1 | How is it enforced? | **By locking the detail for chosen people before it leaves the computer.** It works on Google, Microsoft, a folder and your own server, with nothing for an admin to set up |
 | 2 | Which details first? | **Your own fields, and a new private note on customers.** What items cost you comes next. See [Which details](#which-details) |
@@ -39,7 +61,7 @@ So there are only two real protections: **don't send it**, which needs a separat
 - **A locked detail leaves the shared record.** It's kept beside it in a record of its own, so someone who can't see it can still edit the rest without wiping it.
 - **Each computer writes its own copy.** Readers take the newest from someone in the group. Who wrote it comes from the storage, never from the record.
 - Lengths are rounded up, so the size of a note says little about it.
-- On a group member's computer the detail is stored as it is now. Someone taken out has it deleted from their computer. That's tidying up, not protection: they could have copied it.
+- On a group member's computer it's kept in a table of its own, not on the record. So search, exports, automations, the portal and anything added later can't come across it by accident. Someone taken out has it deleted from their computer. That's tidying up, not protection: they could have copied it.
 
 ### What was tried
 
@@ -61,8 +83,8 @@ A detail can only be hidden if nothing else gives it away. That rules out more t
 
 | Detail | How far it spreads | When |
 | :--- | :--- | :--- |
-| **Your own fields** on customers, jobs, stock and suppliers | Kept together on each record. Also used by customer groups, automations, sales steps and website forms, which would refuse a locked one | First |
-| **A private note** on a customer | New, so it has no past to leak | First |
+| **Your own fields** on customers, jobs, stock and suppliers | Kept together on each record. Also used by customer groups, automations, sales steps and website forms, which refuse a locked one | **Built** |
+| **A private note** on a customer | New, so it has no past to leak | **Built** |
 | **What items cost you,** and margins | Used in 25 files. Copied onto quotes, jobs, purchase orders and what you make. Stock value and profit on dashboards give it away too | Second, by itself |
 | Customer notes as they are now | Calls, handovers and stage changes all write into them, whoever makes them, and lead scores read them | Not suggested. Use the private note |
 | Credit limits | Refusing an order gives the limit away, and hiding it means nobody else can check one | Not suggested |
@@ -87,25 +109,25 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 | :--- | :--- | :--- |
 | Reading it with the browser's tools, or from the shared folder | It never arrives, and what's in the folder is locked | Copies from before it was locked |
 | Changing your role in Biscuit | Roles have no say. A key goes to a computer, by account | None known |
-| Someone who can write to the space says a detail now belongs to **their** group, so colleagues lock it for them | Each computer follows the first owner it saw for a detail, and takes changes only from them, as for bank approval | A new computer trusts the first it sees, so the screen shows the owner's account |
+| Someone who can write to the space says a detail now belongs to **their** group, so colleagues lock it for them | Each computer follows the first owner it saw for a detail, and takes changes only from them, as for bank approval | Someone could lock a detail nobody has locked yet, and it would go from everyone else's computers. They could already have deleted it, and old versions stay in the shared folder. A new computer trusts the first it sees, so the screen shows the owner's account |
 | Someone says a detail isn't locked any more | The same. And Biscuit never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
-| Writing over or deleting locked copies | Ignored, and put back by whoever wrote them | It's missing for others until that computer is next on |
+| Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them | A new computer may have to wait until one of those is next on |
 | Someone in the group passes it on | None | Anyone who can see it can copy it |
 | Working it out from something else, such as profit | Those figures are hidden with it | One that's been missed, so each is tested. A total for a single item can still give it away |
 | Whoever runs the Google or Microsoft account | They can read the files, but not what's locked | They could reset a colleague's password and sign in as them. A new computer would then be let in by account |
 | A group member's lost or shared computer | Take the computer out of the group | What's on it, unless the disk is encrypted |
 | Knowing that something is there | Lengths are rounded | Which records have a locked detail, who wrote it and when |
-| Old backups | Only group members' backups hold it | Those aren't encrypted unless [that's switched on](encrypted-backups.md) |
+| Backups | Only group members' backups hold it, never the keys | Those aren't encrypted unless [that's switched on](encrypted-backups.md) |
 
 ## If the owner leaves
 
 Keys are only in browsers, and are left out of backups. If the owner goes, people in the group can still read and write, but nobody can be added.
 
-Anyone in the group can make a new one and move the details to it, because they can read them. Every colleague's Biscuit asks a person before following the new owner. So **put at least two people in every group**, and Biscuit should warn about a group of one: if that computer is lost, only their backup has the details.
+Anyone in the group can make a new one and move the details to it, because they can read them. Every colleague's Biscuit asks a person before following the new owner. So **put at least two people in every group**, and Biscuit warns about a group of one: if that computer is lost, only their backup has the details. Restored on a new computer, it shows them, and you can move them to a new group.
 
 ## Things to know before switching it on
 
-- **It only starts from now.** Every change ever sent is still in the shared folder. To be rid of old copies, move everyone to a new space and delete the old folder. Colleagues may still have their own copies and backups.
+- **It only starts from now.** Every change ever sent is still in the shared folder, and team sync keeps some earlier versions on each colleague's computer. To be rid of old copies, move everyone to a new space and delete the old folder. Colleagues may still have their own copies and backups.
 - **People can still ask to see what you hold about them.** Locking a note about a person doesn't take it out of a subject access request, so whoever answers those needs to be in the group. The time limit is normally one month ([ICO](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/subject-access-requests/a-guide-to-subject-access/)). This isn't legal advice.
 - **Someone has to be there.** If only one person can see costs, only they can answer a question about them.
 - It needs team sync. On one computer with no colleagues there's nobody to hide it from. Two people sharing a computer and a sign-in see the same things.
@@ -118,18 +140,24 @@ The better answer is the one team sync was designed around: **a separate shared 
 
 ## Proving it
 
+**Tested automatically,** with whole copies of Biscuit syncing through a pretend Google Drive, and one test with a folder's codes: everything under "Using it"; reading, writing over, deleting, claiming and "unlocking" locked details from outside the group; someone outside editing the same customer 40 times; edits made before hearing of a lock; removal and return; new computers; lost owners; backups; and a browser that can't keep a key. A marker phrase was looked for in the shared folder and in every table on the outsider's computer. Then each safeguard was switched off in turn, to check a test noticed.
+
+**In Chrome** (27 December 2026): three separate browsers with made-up data, sharing through a simple WebDAV server on one computer, with a code checked between two of them. One locked a field and wrote a note, the second read and changed them, and the third saw "Hidden from you". The note and the changed value were in no file on the server. Then the second was taken out, and the field unlocked.
+
+**Still to do:**
+
 - Three people, one outside the group, trying every row of the attacks table on each kind of storage.
 - A marker word in every locked detail, and a check that it's in no shared file, export, log, message, webhook or portal page.
 - Someone outside the group editing the same customer hundreds of times. Nothing locked is ever lost.
 - Two people in the group changing the same detail while apart.
 - An older version joining after something's been locked.
 - Someone taken out, put back, and using a new computer.
-- Every total that includes a hidden figure says so.
+- Every total that includes a hidden figure says so (step 2).
 - Then two people on real Google and Microsoft accounts, and somebody outside the project trying to break it.
 
 ## Order of work
 
-1. Groups, the locked record, and the check that everyone is up to date. Used for your own fields and the private note.
+1. **Built.** Groups, the locked record, and the check that everyone is up to date. Used for your own fields and the private note.
 2. What items cost you, with margins, dashboards and approvals.
 3. Details everyone sees but only some can change.
 4. A design for separate spaces, if you need to hide whole customers.

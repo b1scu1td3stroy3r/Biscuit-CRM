@@ -35,7 +35,7 @@ export function whoAmI(people: EmployeeProfile[]): EmployeeProfile | undefined {
 }
 export const isMine = (me: EmployeeProfile) => (r: Ref) => !!findRef([me], r);
 export const samePerson = (people: EmployeeProfile[]) => (a: Ref, b: Ref) => a.id === b.id || (findRef(people, a) !== undefined && findRef(people, a)?.id === findRef(people, b)?.id);
-async function meRef(me: EmployeeProfile): Promise<Ref> {
+export async function meRef(me: EmployeeProfile): Promise<Ref> {
   if (me.id == null) throw new Error('Add yourself to the team list first.');
   return refTo('person', me.id);
 }
@@ -267,17 +267,17 @@ export async function closeChannel(me: EmployeeProfile, id: string, closed: bool
   await db.chatChannels.update(id, { closed: closed || undefined });
 }
 
-async function teamAccount(): Promise<string> {
+export async function teamAccount(): Promise<string> {
   const t = (await setting(TEAM_KEY)) as Team | undefined;
   if (!t?.account) throw new Error('Private messages need team sync, and it hasn’t finished its first sync yet. Try again in a minute.');
   return t.account;
 }
 /** The account goes with them only where the storage has accounts, so later changes to the team list can't let someone in. */
-async function member(p: EmployeeProfile, owner: string): Promise<Member> {
+export async function member(p: EmployeeProfile, owner: string): Promise<Member> {
   const email = p.email?.trim().toLowerCase();
   return { ...(await refTo('person', p.id!)), ...(owner.includes('@') && email ? { account: email } : {}) };
 }
-async function self(me: EmployeeProfile, owner: string): Promise<Member> { return { ...(await meRef(me)), ...(owner.includes('@') ? { account: owner } : {}) }; }
+export async function self(me: EmployeeProfile, owner: string): Promise<Member> { return { ...(await meRef(me)), ...(owner.includes('@') ? { account: owner } : {}) }; }
 
 export async function addPrivateChannel(me: EmployeeProfile, raw: string, people: EmployeeProfile[]): Promise<string> {
   const name = raw.trim();
