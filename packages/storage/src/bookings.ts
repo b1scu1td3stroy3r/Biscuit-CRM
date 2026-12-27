@@ -124,6 +124,8 @@ export async function settleBookings(a: Access, f: typeof fetch = fetch, now = D
   return changed;
 }
 
+const signedIn = (p: 'google' | 'microsoft') => (p === 'google' ? getGoogleAccessToken() : getMicrosoftAccessToken()).catch(() => { throw new Error(`Biscuit can’t reach your calendar, because your ${p === 'google' ? 'Google' : 'Microsoft'} sign-in has run out. Sign out of Biscuit and in again, and it’ll catch up within a minute.`); });
+
 let running = false, sentAt = 0;
 /** Every minute, with the enquiries. Busy times go every ten, or at once if something changed. */
 export async function keepCalendar(now = Date.now()): Promise<void> {
@@ -131,7 +133,7 @@ export async function keepCalendar(now = Date.now()): Promise<void> {
   if (running || !here || isSample() || !workspaceIsCurrent() || !Object.values(mine).some((c) => c.provider === here)) return;
   running = true;
   try {
-    const a: Access = { provider: here, token: here === 'google' ? await getGoogleAccessToken() : await getMicrosoftAccessToken() };
+    const a: Access = { provider: here, token: await signedIn(here) };
     const changed = await settleBookings(a, fetch, now);
     if (!changed && now - sentAt < BUSY_EVERY) return;
     for (const f of await db.webForms.toArray()) if (mine[f.id]?.provider === here) await sendBusy(f, a, fetch, now);
@@ -142,5 +144,5 @@ export async function keepCalendar(now = Date.now()): Promise<void> {
 export async function sendBusyNow(form: WebForm): Promise<void> {
   const here = calendarHere();
   if (!here || !calendarChoices()[form.id]) return;
-  await sendBusy(form, { provider: here, token: here === 'google' ? await getGoogleAccessToken() : await getMicrosoftAccessToken() });
+  await sendBusy(form, { provider: here, token: await signedIn(here) });
 }
