@@ -29,7 +29,7 @@ import {
   ShieldCheck,
   DollarSign, BookOpen, KeyRound } from "lucide-react";
 import HelpArticles from './HelpArticles';
-import CustomerPortal from './CustomerPortal';
+import CustomerPortal, { PortalWaiting } from './CustomerPortal';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
@@ -335,7 +335,7 @@ export default function CustomerServicesDesk({
               activeSubTab === "portal" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
             }`}
           >
-            <KeyRound className="w-3.5 h-3.5" /> Customer portal
+            <KeyRound className="w-3.5 h-3.5" /> Customer portal<PortalWaiting />
           </button>
         </div>
       </div>

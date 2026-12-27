@@ -14,17 +14,17 @@ export const TICKET_STATUSES: CustomerTicketStatus[] = ['New', 'Ongoing', 'Dispu
 
 const table = () => db.customerTickets;
 
-export async function openTicket(t: Pick<CustomerTicket, 'customerName' | 'type' | 'priority' | 'description'> & Partial<Pick<CustomerTicket, 'contactId' | 'company' | 'accountNumber'>>, by: string): Promise<CustomerTicket> {
+export async function openTicket(t: Pick<CustomerTicket, 'customerName' | 'type' | 'priority' | 'description'> & Partial<Pick<CustomerTicket, 'contactId' | 'company' | 'accountNumber'>>, by: string, id = newRecordId()): Promise<CustomerTicket> {
   const description = t.description.trim(), customerName = t.customerName.trim();
   if (!customerName) throw new Error('Say who the customer is.');
   if (!description) throw new Error('Say what the customer needs.');
   const now = new Date().toISOString();
   const ticket: CustomerTicket = {
-    id: newRecordId(), ticketNumber: randomRef('TKT', 6), status: 'New', ...t, customerName, description,
+    id, ticketNumber: randomRef('TKT', 6), status: 'New', ...t, customerName, description,
     openedAt: now, updatedAt: now, history: [{ at: now, by, text: 'Opened' }],
   };
-  await table().add(ticket);
-  return ticket;
+  // One that came from outside has an ID already, so collecting it twice makes one ticket.
+  return db.transaction('rw', table(), async () => (await table().get(id)) ?? (await table().add(ticket), ticket));
 }
 
 /** Moves a ticket along. Resolving needs a line on what was done, so the next person can see it. */

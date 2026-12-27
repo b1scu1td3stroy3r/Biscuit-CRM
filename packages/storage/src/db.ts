@@ -675,6 +675,7 @@ export class BiscuitDB extends Dexie {
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
   surveys!: Table<import('./surveys').Survey, string>;
+  portalReplies!: Table<import('./portalReplies').PortalReply, string>;
   portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
@@ -895,6 +896,10 @@ export class BiscuitDB extends Dexie {
     // What each person can do, and until when (skills.ts).
     this.version(38).stores({
       staffSkills: 'id, employeeId'
+    });
+    // What customers have said in the portal, waiting for a person (portalReplies.ts).
+    this.version(39).stores({
+      portalReplies: 'id, contactId, state'
     });
   }
 }

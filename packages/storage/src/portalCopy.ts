@@ -37,6 +37,8 @@ export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
     trimmed: ordered.length > MAX_INVOICES || quotes.length > MAX_QUOTES || visits.length > MAX_VISITS,
     invoices: ordered.map(({ i, t }) => ({
       number: i.number, issued: i.issueDate, due: i.dueDate, currency: i.currency, net: t.net, vat: t.vat, total: t.gross, paid: t.paid, owed: t.balance,
+      // Only while the link is for exactly what's owed. A different amount means it's about to be replaced.
+      pay: i.payLink && !i.payLink.closed && i.currency === 'GBP' && i.payLink.amount === t.balance ? i.payLink.url : '',
       // Part of a list would look like all of it, so a very long one is left to the emailed invoice.
       lines: i.lines.length > MAX_LINES ? [] : i.lines.map((l) => ({ what: l.description, qty: n(l.quantity), each: n(l.unitPrice), off: 0, net: lineNet(l) })),
     })),

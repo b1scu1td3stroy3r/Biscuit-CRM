@@ -78,21 +78,52 @@ export async function relockForDevice(customer: string, id: string, key: Locked,
 const copyKey = async (mine: CryptoKey, theirs: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) =>
   derive(new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, EC, false, []) }, mine, 256)), 'copy', salt);
 
+/** Locks something so that only the holder of the private half can open it. */
+async function lockFor(publicKey: string, about: string, value: unknown): Promise<Locked> {
+  const pair = (await crypto.subtle.generateKey(EC, true, ['deriveBits'])) as CryptoKeyPair;
+  const from = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  return { ...(await lock(await copyKey(pair.privateKey, fromB64Url(publicKey), from), about, enc.encode(JSON.stringify(value)))), from: toB64Url(from) };
+}
+async function openFor(pkcs8: Uint8Array<ArrayBuffer>, about: string, locked: Locked): Promise<unknown> {
+  const mine = await crypto.subtle.importKey('pkcs8', pkcs8, EC, false, ['deriveBits']), from = fromB64Url(locked.from || '');
+  return JSON.parse(new TextDecoder().decode(await unlock(await copyKey(mine, from, from), about, locked)));
+}
+
 /**
  * Locks a customer's copy for one link or device. `publicKey` must come from
  * Biscuit's own records, never from the portal: someone who could add a key
  * there would be sent the next copy.
  */
-export async function lockCopy(customer: string, id: string, publicKey: string, copy: unknown): Promise<Locked> {
-  const pair = (await crypto.subtle.generateKey(EC, true, ['deriveBits'])) as CryptoKeyPair;
-  const from = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
-  return { ...(await lock(await copyKey(pair.privateKey, fromB64Url(publicKey), from), `${customer}|${id}|copy`, enc.encode(JSON.stringify(copy)))), from: toB64Url(from) };
-}
+export const lockCopy = (customer: string, id: string, publicKey: string, copy: unknown) => lockFor(publicKey, `${customer}|${id}|copy`, copy);
 
 /** Opens a copy with the secret from the device's cookie. */
 export async function openCopy(customer: string, id: string, key: Locked, deviceSecret: string, copy: Locked): Promise<unknown> {
   const pkcs8 = await unlock(await derive(enc.encode(deviceSecret), 'key|device'), `${customer}|${id}|device`, key);
-  const mine = await crypto.subtle.importKey('pkcs8', pkcs8, EC, false, ['deriveBits']);
-  const from = fromB64Url(copy.from || '');
-  return JSON.parse(new TextDecoder().decode(await unlock(await copyKey(mine, from, from), `${customer}|${id}|copy`, copy)));
+  return openFor(pkcs8, `${customer}|${id}|copy`, copy);
+}
+
+/**
+ * The keys for what comes back on one link. Biscuit keeps the private half. The
+ * public half goes inside the locked copy, so only the customer's own device can
+ * use it: the publishing token alone can't write a reply, or read one.
+ */
+export async function newReplyKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  const pair = (await crypto.subtle.generateKey(EC, true, ['deriveBits'])) as CryptoKeyPair;
+  return { publicKey: toB64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), privateKey: toB64Url(new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey))) };
+}
+const reply = (customer: string, access: string, id: string) => `${customer}|${access}|${id}|reply`;
+export const lockReply = (customer: string, access: string, id: string, publicKey: string, value: unknown) => lockFor(publicKey, reply(customer, access, id), value);
+export const openReply = (customer: string, access: string, id: string, privateKey: string, locked: Locked) => openFor(fromB64Url(privateKey), reply(customer, access, id), locked);
+
+/** Someone asking for a new link isn't signed in, so theirs is locked with a key made from the publishing token. It's never in the portal's storage. */
+export const lockAsk = async (token: string, id: string, value: unknown) => lock(await derive(enc.encode(token), 'key|inbox'), `${id}|ask`, enc.encode(JSON.stringify(value)));
+export const openAsk = async (token: string, id: string, locked: Locked): Promise<unknown> => JSON.parse(new TextDecoder().decode(await unlock(await derive(enc.encode(token), 'key|inbox'), `${id}|ask`, locked)));
+
+/**
+ * Names exactly what a customer was shown. The portal can't make one, only pass
+ * it back; Biscuit works it out again, so a yes to anything different won't match.
+ */
+export async function quoteRef(customer: string, quote: { ref?: string }): Promise<string> {
+  const { ref: _, ...shown } = quote;
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|quote|${customer}|${JSON.stringify(shown)}`))).subarray(0, 16));
 }
