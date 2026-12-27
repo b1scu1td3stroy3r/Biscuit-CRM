@@ -36,7 +36,7 @@ export interface DirHandle {
 export interface FileHandle {
   kind: 'file';
   name: string;
-  getFile(): Promise<{ text(): Promise<string>; lastModified: number }>;
+  getFile(): Promise<{ text(): Promise<string>; lastModified: number; size?: number }>;
   createWritable(opts?: { keepExistingData?: boolean }): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
 }
 

@@ -16,6 +16,7 @@ import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { OWED, OWED_KINDS, owedIn, owedTo, stillOwed } from '../packages/storage/src/payroll';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import StatementFolder from './StatementFolder';
 
 export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
@@ -84,6 +85,8 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
           <input type="file" accept=".csv,.ofx,.qfx,.txt" onChange={onFile} className="hidden" disabled={busy} aria-label="Import bank statement" />
         </label>
       </div>
+
+      <StatementFolder full onPicked={onMatched} />
 
       {notice && <div role="status" className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">{notice}</div>}
       {error && <div role="alert" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">{error}</div>}

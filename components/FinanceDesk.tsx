@@ -63,6 +63,7 @@ import BudgetsPanel from './BudgetsPanel';
 import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
 import IncomeTaxPanel from './IncomeTaxPanel';
+import StatementFolder from './StatementFolder';
 import PayrollPanel, { PayeOwed, PayrollDue } from './PayrollPanel';
 import { payrollPaid } from '../packages/storage/src/payroll';
 import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
@@ -1305,6 +1306,7 @@ export default function FinanceDesk({
       </>}
 
       {/* VIEW 1: DASHBOARD OVERVIEW */}
+      {activeTab !== 'reconciliation' && <StatementFolder onOpen={() => setActiveTab('reconciliation')} onPicked={onContactUpdated} />}
       {activeTab === 'dashboard' && <PayrollDue onOpen={() => setActiveTab('payroll')} />}
       {activeTab === 'dashboard' && <AskBiscuit onOpen={setActiveTab} />}
       {activeTab === 'dashboard' && (
