@@ -150,8 +150,11 @@ export function QuestionEditor({ q, name, onChange, onRemove }: { q: QuizQuestio
 }
 export const newQuestion = (): QuizQuestion => ({ q: '', options: ['', '', ''], answer: 0 });
 
-export function LessonsEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+export function LessonsEditor({ draft, onChange, onWaiting }: { draft: Draft; onChange: (d: Draft) => void; onWaiting: (lesson: string | null) => void }) {
   const lessons = draft.lessons ?? [], [open, setOpen] = useState<string | null>(null), [pic, setPic] = useState<{ lesson: string; data: string; alt: string } | null>(null), [error, setError] = useState('');
+  // A picture chosen but not put in yet would be lost if the course were saved now.
+  const waiting = pic ? `${lessons.findIndex((l) => l.id === pic.lesson) + 1}` : null;
+  useEffect(() => { onWaiting(waiting); return () => onWaiting(null); }, [waiting, onWaiting]);
   const put = (to: Lesson[]) => onChange({ ...draft, lessons: to }), set = (id: string, x: Partial<Lesson>) => put(lessons.map((l) => (l.id === id ? { ...l, ...x } : l)));
   const shift = (i: number, by: number) => { const to = [...lessons]; [to[i], to[i + by]] = [to[i + by], to[i]]; put(to); };
   return (
@@ -160,7 +163,7 @@ export function LessonsEditor({ draft, onChange }: { draft: Draft; onChange: (d:
       {lessons.map((l, i) => <div key={l.id} className="rounded-xl border border-slate-800">
         <div className="flex items-center gap-1 p-2"><button type="button" aria-expanded={open === l.id} className="min-w-0 flex-1 truncate px-1 py-1 text-left text-sm text-slate-100" onClick={() => setOpen(open === l.id ? null : l.id)}>{i + 1}. {l.title || 'No title yet'}{gaps({ ...draft, title: '', summary: '', body: '', quiz: [], lessons: [l] }).length > 0 && draft.origin ? <span className="ml-2 text-xs text-amber-300">to fill in</span> : ''}</button>
           <button type="button" className="p-2 text-slate-400 disabled:opacity-30" disabled={!i} aria-label={`Move ${l.title || `lesson ${i + 1}`} up`} onClick={() => shift(i, -1)}><ArrowUp className="h-4 w-4" /></button><button type="button" className="p-2 text-slate-400 disabled:opacity-30" disabled={i === lessons.length - 1} aria-label={`Move ${l.title || `lesson ${i + 1}`} down`} onClick={() => shift(i, 1)}><ArrowDown className="h-4 w-4" /></button>
-          <button type="button" className="p-2 text-slate-400 hover:text-rose-300" aria-label={`Delete ${l.title || `lesson ${i + 1}`}`} onClick={() => { if (!l.body.trim() || window.confirm(`Take “${l.title}” out of the course?`)) put(lessons.filter((x) => x.id !== l.id)); }}><Trash2 className="h-4 w-4" /></button></div>
+          <button type="button" className="p-2 text-slate-400 hover:text-rose-300" aria-label={`Delete ${l.title || `lesson ${i + 1}`}`} onClick={() => { if (!l.body.trim() || window.confirm(`Take “${l.title}” out of the course?`)) { put(lessons.filter((x) => x.id !== l.id)); if (pic?.lesson === l.id) setPic(null); } }}><Trash2 className="h-4 w-4" /></button></div>
         {open === l.id && <div className="space-y-3 border-t border-slate-800 p-3">
           <label className={label}>Title<input className={input} maxLength={150} value={l.title} onChange={(e) => set(l.id, { title: e.target.value })} /></label>
           <label className={label}>The lesson<textarea rows={12} className={input} value={l.body} onChange={(e) => set(l.id, { body: e.target.value })} /><span className="block text-slate-400">Leave a blank line between paragraphs. ## starts a heading, - a bullet, 1. a step, and ** goes either side of bold words.</span></label>

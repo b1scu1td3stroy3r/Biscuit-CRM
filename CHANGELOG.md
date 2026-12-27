@@ -12,6 +12,8 @@
 - Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
 - Till: if two computers refund the same receipt while one is offline, Biscuit now says so. The guide says to keep the tab open if the internet goes.
 - Repeat invoices only say + VAT if the business has a VAT number.
+- Courses: a picture that's chosen but not put in yet is no longer lost when you press Save or Publish. Biscuit asks you to finish it first.
+- Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
 
 **Courses for staff** (27 December 2026)
