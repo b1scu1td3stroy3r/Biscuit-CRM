@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**CIS tax in the cash forecast** (27 December 2026)
+- Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
+- "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.
 **Sales steps** (27 December 2026)
 - Choose what has to happen before a customer moves to each stage, such as a visit booked or a budget confirmed, in Management → Business set-up. Off until you add some. ([guide](docs/sales-steps.md))
 - Biscuit checks what it can see, such as calls, visits, quotes and signed contracts. Someone ticks the rest.
