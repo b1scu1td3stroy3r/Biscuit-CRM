@@ -8,6 +8,7 @@ import { liveQuery } from 'dexie';
 import { ChevronRight } from 'lucide-react';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
+import AskBiscuit from './AskBiscuit';
 import { moneySummary } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -44,6 +45,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
   return (
     <section aria-label="Money" className="space-y-5">
       <h2 className="text-lg font-bold">Money</h2>
+      <AskBiscuit onOpen={(s) => (s === 'invoices' ? onInvoices() : onOpen(s))} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(([label, amount, note]) => (
           <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">

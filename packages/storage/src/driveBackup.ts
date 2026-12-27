@@ -16,6 +16,7 @@
 //   - If the person has turned encryption on (backupLock.ts), a readable backup is
 //     never written: with no usable key, backing up fails instead.
 
+import { WEBHOOK_KEYS } from './webhooks';
 import { isSample, workspaceIsCurrent } from './workspace';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
@@ -49,7 +50,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open. Left out of backups, and kept through a restore.
  */
-const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder']);
+const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', WEBHOOK_KEYS]);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
@@ -233,7 +234,7 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
 export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
   const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined);
   let rows = 0;
-  await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns])], async () => {
+  await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends])], async () => {
     for (const table of targets) {
       let data = snapshot.tables[table.name];
       if (table.name === 'settings') {
@@ -247,6 +248,8 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
     // The backup is behind what has been sent since, so automations would email people again. A person switches them back on.
     const at = new Date().toISOString();
     await db.automations.toCollection().modify({ enabled: false, held: [] });
+    await db.webhooks.toCollection().modify({ enabled: false, stopped: 'Switched off because a backup was restored. Switch it on when you’re ready.' });
+    await db.webhookSends.where('status').anyOf('waiting', 'sending', 'held').modify({ status: 'failed', result: 'Not sent: a backup was restored' });
     await db.automationRuns.where('status').anyOf('waiting', 'working', 'review').modify((r) => {
       r.status = 'stopped';
       r.log = [...(r.log || []), { at, text: 'Stopped: a backup was restored' }];

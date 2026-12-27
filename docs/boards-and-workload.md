@@ -10,6 +10,31 @@ A board is a list of anything you need to keep track of: vehicles, vacancies, bu
 
 A column's type can't be changed once it's saved. Add a new column instead.
 
+### Apps: several boards that work together
+
+Press **New board** and describe what you need, or choose from the list. Each app is a few boards linked to each other, and a dashboard if you have the Dashboards screen.
+
+| App | Boards |
+|---|---|
+| Vehicle maintenance | Vehicles, repairs and services, checks |
+| Property lettings | Properties, tenancies, repairs |
+| Building projects | Sites, materials, inspections, snags |
+| Hiring | Vacancies, applicants |
+| Events | Events, jobs, costs |
+| Software development | Releases, features, bugs |
+| Lending and hiring out | Things to lend, loans |
+| Health and safety | Risks, accidents and near misses, safety jobs |
+
+The description is matched against words for each app, on your computer. There's no AI, and nothing is sent anywhere. If nothing's close, it says so.
+
+Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. **Approved** in Vehicle maintenance is a stage anyone on the board can choose, not a manager's approval.
+
+Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
+
+### Links between boards
+
+An **Item on another board** column works from both ends. Open a van and you see its repairs, what they've cost, and a box to add another. Open a repair and you can go to its van. This works on boards you make yourself too. If someone can't open the other board, they don't see its items.
+
 ### Roadmap
 
 A bar from when each item starts to when it's due, with today marked. Choose which dates to use, and group by any choice, person, customer or text column, such as sprint or release. An item with one date shows as a point. It covers a year back and two years ahead, and says how many items it left out.

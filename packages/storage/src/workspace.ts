@@ -197,16 +197,21 @@ export function startSampleWorkspace(a: Account) {
 /** Whether this page has the sample business open. */
 export const isSample = () => !!LOADED.sample;
 
-/** After the current workspace's database has been deleted: forget its settings and owners too. */
+/**
+ * After the database this page opened has been deleted: forget that workspace's
+ * settings and owners too. It goes by the page, not by what's current now:
+ * another tab may have done the same a moment ago and moved on, and then what's
+ * current is somebody's real business.
+ */
 export function forgetWorkspace() {
   const r = read();
   const s = ls();
-  if (s) for (const k of keys(s).filter(movable)) s.removeItem(k);
-  const rest = r.list.filter((w) => w.id !== r.current && w.id !== 'main');
-  const main = r.current === 'main' ? { ...MAIN, owners: [] } : r.list.find((w) => w.id === 'main') || { ...MAIN, owners: [] };
-  s?.removeItem(STASH + r.current);
-  write({ current: 'main', list: [main, ...rest] });
-  if (r.current !== 'main') restore('main');
+  const gone = LOADED.id, here = r.current === gone;
+  if (s && here) for (const k of keys(s).filter(movable)) s.removeItem(k);
+  s?.removeItem(STASH + gone);
+  const main = gone === 'main' ? { ...MAIN, owners: [] } : r.list.find((w) => w.id === 'main') || { ...MAIN, owners: [] };
+  write({ current: here ? 'main' : r.current, list: [main, ...r.list.filter((w) => w.id !== gone && w.id !== 'main')] });
+  if (here && gone !== 'main') restore('main');
   clearTabState();
 }
 

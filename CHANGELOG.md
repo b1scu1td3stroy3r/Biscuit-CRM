@@ -24,6 +24,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Leaving the sample business with Biscuit open in two tabs could wipe your real workspace's settings: who it belongs to, the relay connection and your preferences. Records weren't touched. The same could happen when removing your data from a computer.
 - Card payments and card links work on new Stripe accounts. Stripe had retired a setting Biscuit sent, and some accounts have Stripe's Managed Payments on by default. Biscuit now asks for one fixed version of Stripe's API, so every business gets the same behaviour. Checked against a real Stripe sandbox.
 - Finance → Take payments (was Receive Incomings) shows what each customer's invoices say they owe. It went by the deal value on the customer's record, so someone owing £288 could show as £0.
 - A payment goes against the invoice you picked. With two unpaid invoices for one customer, either could be chosen.
@@ -40,9 +41,12 @@
 
 **New**
 - Contracts: write one from your own clauses, lock it, sign it on screen or keep the signed copy, compare versions, and be told before one renews by itself. Staff contracts never leave the computer. See [contracts.md](docs/contracts.md). It replaces an unused signature screen that nothing could open.
+- Webhooks (Marketing → Automations → Tell other apps): send a signed message to Zapier, Make or your own code when a customer is added, a quote is sent or accepted, an invoice is issued, paid or overdue, or a ticket is opened or resolved. Off until you switch one on, and you see exactly what's sent. **It needs your webhook relay: if you already have one, deploy it again.**
+- Ask about your money (Money, or the Finance dashboard): type a question such as “who owes me the most?” or “what did I spend on fuel last month?”. Biscuit works out the answer from your records and says what it counted. It works in any browser. In Chrome on a capable computer, the browser's own AI can help with wording Biscuit doesn't recognise; it only sees the question.
 - Suppliers' bills in other currencies: log one in any of 20 currencies at the rate for its date. When it's paid, say what left your bank and Biscuit records the exchange gain or loss. A bank line close to the amount is suggested as a match.
 - Services bought from abroad: the reverse charge now goes in the right boxes of the VAT return (1, 4, 6 and 7).
 - Help articles (Customer Services → Help articles): write answers once, on a page of your own that customers can search. See how often each is opened and whether it helped. A ticket suggests articles that might answer it. No scripts or cookies. **Deploy your relay again** first.
+- Customer portal, part 1 of 3, **not ready to use**: a separate Worker with single-use sign-in links, devices, and a copy for each device that the portal's own storage can't open. Biscuit can't publish to it yet ([design](docs/customer-portal.md), [Worker](workers/customer-portal/README.md)).
 - Your accountant can look at the books (Finance → For Your Accountant): save one locked file, and they open it at biscuitcrm.app/accountant with a code. They need no account and can't change anything. They can send back questions and suggested entries, and you decide what goes in the ledger.
 - Stripe's fees: card payments wait in a Stripe balance until they're paid out. When the payout is on your bank statement, Biscuit suggests the payments it covers and records the fee as a cost.
 - Subcontractors and CIS (Finance → CIS): tick **Subcontractor, under CIS** on a bill, and Biscuit works out what to hold back on the labour, what to pay them and what HMRC is owed. Each tax month has the figures for your return and a statement for each subcontractor. If you're the subcontractor, enter the tax your customer kept when you record their payment. Returns and verification are still done with HMRC.
@@ -69,6 +73,7 @@
 - For your accountant (Finance): a trial balance and every ledger entry for a period, to download.
 - Meeting booking: tick **Let people book a meeting** on a website form for a page where they choose a free time. It can use your Google or Outlook calendar, leaves out bank holidays, takes each time once, and lets them cancel. Each booking becomes an enquiry. If you have a webhook relay, deploy it again first.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
+- Apps (Boards → New board): describe what you need, such as looking after your vans, and get a few linked boards and a dashboard to change as you like. Items on linked boards show from both ends, so a van lists its repairs and what they've cost.
 - Boards: comment on an item and mention colleagues with @, and see a board as a roadmap with bars from start to deadline, grouped by stage, person, sprint or release.
 - Ticket targets (Management → Business set-up): how quickly customers' tickets should be answered and sorted out, by priority, counted in your opening hours. Record a reply, stop the clock while you wait for the customer, and hand a ticket to someone else. Whoever has it is told as time runs out, then their manager, then directors.
 - Dashboards: put sales, profit, what you're owed, stock, jobs, boards and how full the team is side by side, and make charts from any board. Money only shows for people who can open Finance.

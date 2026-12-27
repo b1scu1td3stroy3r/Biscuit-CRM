@@ -1,0 +1,50 @@
+// packages/storage/src/askAi.ts
+//
+// The browser's own AI, where it has one (Chrome 148 and later on a capable
+// computer). It runs on the computer and is only asked which question someone
+// meant, from a fixed list. It's given the question and nothing else: no
+// figures, no names from the records. Its answer is checked like anything typed.
+
+import { KIND_CODES, KIND_WORDS, Question, readPeriod, Records, TOPICS } from './ask';
+
+interface Session { prompt(text: string, o: object): Promise<string>; destroy(): void }
+interface Model { availability(o: object): Promise<string>; create(o: object): Promise<Session> }
+const model = (): Model | null => { const m = (globalThis as { LanguageModel?: Model }).LanguageModel; return typeof m?.availability === 'function' && typeof m.create === 'function' ? m : null; };
+const LANGUAGE = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+
+export type AiState = 'none' | 'ready' | 'needs_download';
+export async function aiState(): Promise<AiState> {
+  const found = await model()?.availability(LANGUAGE).catch(() => 'unavailable');
+  return found === 'available' ? 'ready' : found === 'downloadable' || found === 'downloading' ? 'needs_download' : 'none';
+}
+
+/** Needs a click, and can take a long time: the browser fetches several gigabytes. */
+export async function getAi(onProgress: (part: number) => void): Promise<void> {
+  const m = model();
+  if (!m) throw new Error('This browser doesn’t have its own AI.');
+  const s = await m.create({ ...LANGUAGE, monitor: (t: EventTarget) => t.addEventListener('downloadprogress', (e) => onProgress(Number((e as ProgressEvent).loaded) || 0)) });
+  s.destroy();
+}
+
+const PERIODS = ['none', 'today', 'this week', 'last week', 'this month', 'last month', 'this quarter', 'last quarter', 'this year', 'last year', 'this tax year', 'last tax year'];
+const SCHEMA = { type: 'object', additionalProperties: false, required: ['topic', 'period', 'kind'], properties: { topic: { type: 'string', enum: [...TOPICS.filter((t) => t !== 'customer' && t !== 'supplier'), 'none'] }, period: { type: 'string', enum: PERIODS }, kind: { type: 'string', enum: ['none', ...KIND_CODES] } } };
+const ABOUT = `You sort questions a small business owner asks about their money. Reply with JSON only. Never answer the question.
+topic: owed (money customers owe the business), late (customers' overdue invoices), bills (money the business owes), sales (income), costs (spending), profit (profit or loss), customers (who the best customers are), biggest_costs (what costs the most), bank (money in the bank now), cash (whether money will run out later), vat (VAT due), none (anything else, including advice).
+period: the time asked about, or none.
+kind: only for costs, one of ${KIND_WORDS}, or none.`;
+
+/** Which question the AI thinks it is, or null. */
+export async function understandWithAi(question: string, r: Pick<Records, 'today' | 'startMonth'>, signal?: AbortSignal): Promise<Question | null> {
+  const m = model();
+  if (!m) return null;
+  let s: Session | undefined;
+  try {
+    s = await m.create({ ...LANGUAGE, initialPrompts: [{ role: 'system', content: ABOUT }], signal });
+    const said = JSON.parse(await s.prompt(question.slice(0, 300), { responseConstraint: SCHEMA, signal }));
+    if (!TOPICS.includes(said?.topic) || said.topic === 'customer' || said.topic === 'supplier') return null;
+    const period = PERIODS.includes(said.period) && said.period !== 'none' ? said.period : '';
+    // Dates in the person's own words count for more than the AI's choice.
+    const when = readPeriod(question, r.today, r.startMonth) ?? readPeriod(period, r.today, r.startMonth) ?? readPeriod('this year', r.today, r.startMonth)!;
+    return { topic: said.topic, period: when, ...(said.topic === 'costs' && KIND_CODES.includes(said.kind) ? { kind: said.kind } : {}) };
+  } catch { return null; } finally { s?.destroy(); }
+}

@@ -39,6 +39,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
   ShieldCheck, Zap, Database, Building2, Headphones, Calendar as CalendarIcon, 
@@ -660,6 +661,9 @@ function Dashboard() {
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
 
+  // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
+  useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
+
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
 
@@ -910,6 +914,7 @@ function Dashboard() {
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const [ticketsAsked, setTicketsAsked] = useState(0);
+  const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
   const goTo = (view: ViewTabType) => {
@@ -1963,7 +1968,7 @@ function Dashboard() {
       )}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
-      {viewMode === 'boards' && <WorkBoards me={currentProfile} />}
+      {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
 
       {/* Screen: Contracts */}
       {viewMode === 'contracts' && seesContracts && <ContractsDesk by={currentProfile?.name || senderName || ''} />}
@@ -1972,7 +1977,7 @@ function Dashboard() {
       <TicketNotice me={currentProfile} onOpen={isMD || allowedTabs.includes('customer-services') ? () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } : undefined} />
 
       {/* Screen: Dashboards */}
-      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} />}
+      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} first={firstDashboard} />}
 
       {/* Screen: Employee Hub */}
       {viewMode === 'hub' && (isMD || allowedTabs.includes('hub')) && (

@@ -38,6 +38,9 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   website, and costs one request each time a page with it is opened. Visitors and Biscuit each keep a
   WebSocket open, which costs nothing while it's quiet. Biscuit gets a one-use pass for its own from
   `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`.
+- **POST `/out`**: passes one of Biscuit's webhooks on to the address you chose ([docs/webhooks.md](../../docs/webhooks.md)),
+  with `PULL_TOKEN`. Only to public `https://` addresses, without following redirects. Nothing is stored, and Biscuit
+  is told only the other app's status number.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
