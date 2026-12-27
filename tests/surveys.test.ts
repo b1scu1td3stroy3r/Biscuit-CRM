@@ -121,7 +121,8 @@ describe('who to ask', () => {
     const s = await live(), [a, b] = await Promise.allSettled([inviteCustomer(s.id, 5, 'JOB-1'), inviteCustomer(s.id, 5, 'JOB-1')]);
     expect([a.status, b.status].sort()).toEqual(['fulfilled', 'rejected']);
     await expect(inviteCustomer(s.id, 6, undefined)).rejects.toThrow(/not to be emailed/);
-    await (a as any).value.forget();
+    // Either press can win: what matters is that only one does.
+    await ((a.status === 'fulfilled' ? a : b) as PromiseFulfilledResult<Awaited<ReturnType<typeof inviteCustomer>>>).value.forget();
     await inviteCustomer(s.id, 5, 'JOB-1');
   });
 });
