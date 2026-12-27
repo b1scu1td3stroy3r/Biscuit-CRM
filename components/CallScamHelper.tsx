@@ -24,6 +24,8 @@ export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
   const [state, setState] = useState<'off' | 'busy' | 'on'>('off');
   const [note, setNote] = useState('');
   const [words, setWords] = useState(false);
+  // Kept open once opened: it used to fold shut when a download or the listening ended, hiding what happened.
+  const [showListen, setShowListen] = useState(false);
   const listener = useRef<Listener | null>(null);
   const gone = useRef(false);
   const close = useRef<HTMLButtonElement>(null);
@@ -125,7 +127,7 @@ export default function CallScamHelper({ who, numberHeld, onClose }: Props) {
           </ul>
         </details>
 
-        <details className="rounded-xl border border-slate-800 p-3" open={state !== 'off' || undefined}>
+        <details className="rounded-xl border border-slate-800 p-3" open={showListen || state !== 'off'} onToggle={(e) => setShowListen(e.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold text-slate-200">Listen for warning signs (optional)</summary>
           <div className="mt-2 space-y-2 text-xs text-slate-300">
             {!support && <p>Checking this browser…</p>}
