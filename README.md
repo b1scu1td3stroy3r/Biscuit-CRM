@@ -19,6 +19,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 
 - **Sales and customers:** pipeline from lead to customer service, Companies House lookup, sales templates, projects (Kanban and Gantt).
   - **Lead scores:** hot when they've had the price, said they'll order and have no objections; warm or cold from calls, quotes, past purchases and source, with every point explained.
+  - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
 - **Customer service and IT:** tickets for customers and staff, with a history of who did what, shared with the team. HR requests stay private to the computer they're written on.
 - **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes and refunds, supplier bills and Bacs payment files. VAT is only added once your VAT number is saved.
@@ -104,6 +105,7 @@ What has actually been proven, and how. Updated for every release.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
 - Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). Not yet a claim approved by a second person on another computer, or checked by an accountant.
 - Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points for warm and cold are a sensible starting guess, not worked out from real sales.
+- Sales forecast: automated tests, plus a run in Chrome on a production build with the sample business and a made-up year of quotes (27 December 2026). It hasn't been compared with how a real business's months turned out.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. Not yet on Google or SharePoint.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
@@ -131,7 +133,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 1178 tests across 98 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 1194 tests across 99 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |

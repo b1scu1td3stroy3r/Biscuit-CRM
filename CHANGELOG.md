@@ -31,6 +31,7 @@
 - Domestic reverse charge on a supplier's bill, in both boxes of the VAT return.
 - Say what a bill, bank line or outgoing was for (rent, insurance, fuel and so on), so budgets and profit and loss are split by kind. Biscuit remembers the last kind for each supplier.
 - Reports (Finance → Reports): profit and loss or a balance sheet, by month, quarter or year, or against the same dates last year, to download.
+- Sales forecast (Quotes → Sales forecast): what's agreed, what's likely and the most it could be, for this month and the next two. It goes by how often your own quotes are accepted, and says so when there aren't enough to tell.
 - Accepted quotes can be booked as a job. The invoice is exactly what the customer agreed, and the quote can't be billed twice.
 - Repeat visits: a job can say how often to go back, and the next visit is booked when one is finished.
 - Equipment (Jobs → Equipment): customers' and your own, with a service schedule, warranty and history. Finishing a service job sets when it's next due.

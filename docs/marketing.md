@@ -111,3 +111,21 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit: it c
 - Give leads a source: a campaign's code (such as `SPRINGOFFE`) or Website, Referral, Event and so on. Do it when adding the contact or under Audience.
 - **Results** traces each campaign from emailed, to leads, to customers, to invoiced and paid. It also shows return per £1 when you enter what the campaign cost, plus conversion by lead source.
 - Invoices made from a deal carry its lead source, so revenue is attributed even when the customer pays later.
+
+## Sales forecast
+
+**Quotes → Sales forecast** adds up sales still to come this month and the next two, before VAT. It gives three figures, each including the one before:
+
+| Figure | What's in it |
+| --- | --- |
+| Agreed | Accepted quotes, jobs and orders not invoiced yet, draft invoices, and repeat invoices due |
+| Likely | Agreed, plus people who've said they'll order at 95%, plus open quotes at the rate your own quotes are accepted |
+| At most | All of it, if every open quote is accepted |
+
+- **Your own rate, or none.** The rate comes from quotes sent in the last year. One that ran out without an answer counts as a no. Until ten have been answered there's no likely figure for a month with open quotes in it, because a guess would look as sure as a real one. Biscuit also shows how far out the rate could be.
+- **When.** Open quotes go in the month they'd usually be accepted, going by how long past customers took, or the month they run out until ten have been accepted. Everything else goes by its own date, and anything overdue is in this month.
+- **Once each.** A sale is counted from its quote, job, order or draft, whichever it has got to, and moves to **Already invoiced** when it's issued.
+- **Not counted.** Leads with a value but no quote, orders paid for up front, and visits after the next one on a repeating job.
+- **Who sees it.** Someone who can open Quotes but not Finance sees quotes and people who've said yes, without the business's jobs, orders or invoices.
+
+It's an estimate from what's recorded, so it can't see a sale nobody has quoted for.
