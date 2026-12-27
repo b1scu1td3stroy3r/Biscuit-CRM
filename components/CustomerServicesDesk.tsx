@@ -27,8 +27,8 @@ import {
   Target,
   Timer,
   ShieldCheck,
-  DollarSign
-} from "lucide-react";
+  DollarSign, BookOpen } from "lucide-react";
+import HelpArticles from './HelpArticles';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
@@ -56,7 +56,7 @@ export default function CustomerServicesDesk({
   onOpenContact?: (contact: Contact) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders">("calls");
+  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders" | "help">("calls");
 
   // Inbound Caller Matcher
   const [callerPhoneInput, setCallerPhoneInput] = useState<string>("");
@@ -218,7 +218,7 @@ export default function CustomerServicesDesk({
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6">
       {/* Header and Sub-tabs */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="flex flex-col gap-4 border-b border-slate-800 pb-5">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
@@ -234,7 +234,7 @@ export default function CustomerServicesDesk({
         </div>
 
         {/* Customer Services Target & SLA Performance Ribbon */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs">
           {/* Operational SLA: Avg Call Wait Time */}
           <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
             <div className="flex items-center justify-between text-slate-400 text-xs">
@@ -289,7 +289,7 @@ export default function CustomerServicesDesk({
           </div>
         </div>
 
-        <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+        <div className="flex flex-wrap self-start bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
           <button
             onClick={() => setActiveSubTab("calls")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
@@ -313,6 +313,14 @@ export default function CustomerServicesDesk({
             }`}
           >
             <Truck className="w-3.5 h-3.5" /> Order & Dispatch Tracker
+          </button>
+          <button
+            onClick={() => setActiveSubTab("help")}
+            className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+              activeSubTab === "help" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" /> Help articles
           </button>
         </div>
       </div>
@@ -509,6 +517,7 @@ export default function CustomerServicesDesk({
       )}
 
       {/* SUB-TAB 2: SERVICE & COMPLAINT TICKETS */}
+      {activeSubTab === "help" && <HelpArticles />}
       {activeSubTab === "tickets" && (
         <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} targetMinutes={csKpis.maxTicketMins} onWork={onWork} />
       )}

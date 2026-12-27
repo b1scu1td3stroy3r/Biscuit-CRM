@@ -51,6 +51,8 @@ export default function Privacy() {
         for bookings, the times you’re busy are sent to it, but never what you’re doing.
         It also counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for
         that and keeps nothing about who they were.
+        If you publish help articles, it counts how often each is opened and whether people say it helped. So that each address gets one answer a day, it
+        keeps a scrambled version of the address for a day.
       </p>
 
       <h2>Lawful basis</h2>

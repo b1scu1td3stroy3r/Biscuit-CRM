@@ -23,6 +23,9 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   `PUT /forms/<form>` and collects what's sent with `GET /submissions`, both with
   `PULL_TOKEN`. Visitors' addresses are counted to limit spam, as a keyed hash that
   expires after 10 minutes. The pages have no scripts.
+- **`/help`**: your help articles, open to anyone, with a search and "Did this help?". No scripts, and searches aren't kept. Biscuit
+  publishes with `PUT /articles/<id>` and reads the counts with `GET /articles`, both with `PULL_TOKEN`. To take one answer a day from
+  each address, a keyed hash of the address is kept for a day.
 - **GET `/visits`**: how often each form and booking page was opened, with `PULL_TOKEN`. It's a total for each day and
   each place people came from (a name in the link, or the website that linked), kept 190 days. Nothing about the visitor is kept.
 - **`/b/<form>`**: meeting booking, for forms that have it on. No scripts. Biscuit sends the calendar's busy

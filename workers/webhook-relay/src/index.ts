@@ -1,11 +1,12 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
 // All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
 // formRelay.ts, chatRelay.ts, bookingRelay.ts,
-// surveyRelay.ts and relayStore.ts.
+// surveyRelay.ts, helpRelay.ts and relayStore.ts.
 import { handleBookingRequest } from '../../../packages/storage/src/bookingRelay';
 import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRelay';
 import { handleRelayRequest, type RelayEnv } from '../../../packages/storage/src/edgeWorkerRelay';
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
+import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
 import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
@@ -52,7 +53,7 @@ export class Relay {
       await this.chat.joined(ours);
       return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
     }
-    return (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
+    return (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
   webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
     return this.chat.said(ws, data);

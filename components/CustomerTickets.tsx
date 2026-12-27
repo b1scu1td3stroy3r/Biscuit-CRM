@@ -4,6 +4,7 @@
 // Used on the Customer Services desk and as that department's board.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { SuggestedArticles } from './HelpArticles';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
 import { Contact, CustomerTicket, CustomerTicketStatus, db } from '../packages/storage/src/db';
@@ -148,6 +149,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
               <button type="button" aria-label="Close ticket" onClick={() => setOpenId(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
             </div>
             <p className="text-xs text-slate-200 whitespace-pre-wrap">{shown.description}</p>
+            {shown.status !== 'Resolved' && <SuggestedArticles text={shown.description} />}
             <ol className="space-y-1 border-l border-slate-800 pl-3 text-[11px] text-slate-400">
               {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
             </ol>
