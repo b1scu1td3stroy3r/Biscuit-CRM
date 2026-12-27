@@ -66,6 +66,7 @@ describe('tax months', () => {
   });
   it('escapes names in a statement', () => {
     expect(statementHtml({ name: '<img onerror=x>', rate: 20, paid: 1, materials: 0, deducted: 0.2, bills: [] }, '2027-01', {}, '"><b>')).not.toMatch(/<img|"><b>/);
+    expect(statementHtml({ name: 'A', rate: 20, paid: 1, materials: 0, deducted: 0.2, bills: [] }, '</title><script>', {}, '')).not.toContain('<script>');
   });
 });
 

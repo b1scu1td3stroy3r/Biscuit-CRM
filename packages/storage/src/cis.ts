@@ -115,16 +115,16 @@ export function sufferedIn(ledger: JournalEntry[], from: string, to: string): nu
   return liveEntries(ledger).reduce((t, e) => t + (e.debitAccount === CIS_ACCOUNTS.suffered && e.entryDate >= from && e.entryDate <= to ? pence(e.amount) : 0), 0) / 100;
 }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 
 /** The payment and deduction statement a contractor must give a subcontractor. */
 export function statementHtml(r: CisRow, tm: string, contractor: { name?: string; address?: string }, employerRef: string): string {
   const row = (a: string, b: string) => `<tr><th>${a}</th><td>${b}</td></tr>`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CIS statement ${esc(r.name)} ${tm}</title><style>body{font:14px system-ui,sans-serif;margin:40px;color:#111}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{text-align:left;padding:8px;border-bottom:1px solid #ccc}td{text-align:right}h1{font-size:20px}</style></head><body>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CIS statement ${esc(r.name)} ${esc(tm)}</title><style>body{font:14px system-ui,sans-serif;margin:40px;color:#111}table{border-collapse:collapse;width:100%;margin:16px 0}th,td{text-align:left;padding:8px;border-bottom:1px solid #ccc}td{text-align:right}h1{font-size:20px}</style></head><body>
 <h1>Construction Industry Scheme: payment and deduction statement</h1>
 <p><b>${esc(contractor.name || 'Contractor')}</b><br>${esc(contractor.address || '').replace(/\n/g, '<br>')}</p>
-<table>${row('Contractor’s employer’s reference', esc(employerRef) || '')}${row('Payment made in the tax month ended', `5 ${new Date(`${tm}-05T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`)}${row('Subcontractor', esc(r.name))}${row('Subcontractor’s unique taxpayer reference (UTR)', esc(r.utr || ''))}${r.rate === 30 ? row('Verification number', esc(r.verification || '')) : ''}${row('Gross amount paid, without VAT (A)', gbp(r.paid))}${row('Less cost of materials (B)', gbp(r.materials))}${row('Amount liable to deduction', gbp((pence(r.paid) - pence(r.materials)) / 100))}${row(`Amount deducted, at ${r.rate}% (C)`, gbp(r.deducted))}${row('Amount payable, without VAT (A less C)', gbp((pence(r.paid) - pence(r.deducted)) / 100))}</table>
+<table>${row('Contractor’s employer’s reference', esc(employerRef) || '')}${row('Payment made in the tax month ended', esc(`5 ${new Date(`${tm}-05T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`))}${row('Subcontractor', esc(r.name))}${row('Subcontractor’s unique taxpayer reference (UTR)', esc(r.utr || ''))}${r.rate === 30 ? row('Verification number', esc(r.verification || '')) : ''}${row('Gross amount paid, without VAT (A)', gbp(r.paid))}${row('Less cost of materials (B)', gbp(r.materials))}${row('Amount liable to deduction', gbp((pence(r.paid) - pence(r.materials)) / 100))}${row(`Amount deducted, at ${r.rate}% (C)`, gbp(r.deducted))}${row('Amount payable, without VAT (A less C)', gbp((pence(r.paid) - pence(r.deducted)) / 100))}</table>
 <p>Keep this safe. You’ll need it to claim the deduction against your tax.</p></body></html>`;
 }
 
