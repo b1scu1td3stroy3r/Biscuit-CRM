@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const res = await fetch(`https://api.company-information.service.gov.uk/${number ? `company/${number}` : `search/companies?q=${encodeURIComponent(q || '')}`}`, {
+    const res = await fetch(`https://api.company-information.service.gov.uk/${number ? `company/${encodeURIComponent(number)}` : `search/companies?q=${encodeURIComponent(q || '')}`}`, {
       headers: {
         Authorization: `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}`,
       },
