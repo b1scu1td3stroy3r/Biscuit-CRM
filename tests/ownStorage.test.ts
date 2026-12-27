@@ -1,14 +1,14 @@
 // Own storage: a local or network folder, and a WebDAV server. Each runs the
 // same live check as Google and Microsoft, plus backups and edge cases.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { DirHandle, FileHandle, FolderStore, folderBackupTarget } from '../packages/storage/src/sync/folderStore';
-import { WebDavStore, checkWebDavUrl, parsePropfind, serverBackupFolder, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
+import { WebDavClient, WebDavStore, checkWebDavUrl, parsePropfind, serverBackupFolder, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 import { runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { backupTo, backupsToBin, fetchLatestFrom } from '../packages/storage/src/driveBackup';
 import { loadIdentity, localIdentity, saveIdentity } from '../packages/storage/src/identity';
 import type { ChangeBatch } from '../packages/storage/src/sync/types';
-import { memorySigner, signPayload } from '../packages/storage/src/sync/signing';
-import { SyncEngine, newSyncState } from '../packages/storage/src/sync/engine';
+import { memorySigner, openSigned, signPayload } from '../packages/storage/src/sync/signing';
+import { SyncEngine, newSyncState, validateBatch } from '../packages/storage/src/sync/engine';
 
 // ---- an in-memory folder, shaped like the browser's File System Access API
 type Node = { dir: true; children: Map<string, Node> } | { dir: false; text: string; modified: number };
@@ -209,6 +209,65 @@ describe('signed change files (folders and WebDAV record no author)', () => {
     expect(count).toBe(1);
   });
 
+  // ---- changes copied from one space to another
+  const read = async (root: DirHandle, path: string) => { const { dir, name } = await raw(root, path); return (await (await dir.getFileHandle(name)).getFile()).text(); };
+  const seqs = async (s: FolderStore, space: string) => { const l = await s.listBatches(space); return l.ok ? l.value.map(r => r.seq).sort() : l.error; };
+  /** Finance and Sales, with the MD in both, and a way to write as a version from before files named their space. */
+  async function twoSpaces() {
+    const shared = newFolder(), signer = await memorySigner();
+    const md = () => new FolderStore(shared, { signer, actor: 'MD' });
+    const sam = new FolderStore(shared, { signer: await memorySigner(), actor: 'Sam' });
+    for (const x of ['Finance', 'Sales']) await md().createSpace(x);
+    const old = async (space: string, seq: number) => plant(shared, `Biscuit/Team/${space}/mdDev.${seq}.json`, await signPayload(JSON.stringify(batch('mdDev', seq)), signer));
+    const copy = async (what: string, to = what) => plant(shared, `Biscuit/Team/Sales/${to}`, await read(shared, `Biscuit/Team/Finance/${what}`));
+    return { shared, md, sam, old, copy };
+  }
+
+  it('refuses a genuine change copied in from another space', async () => {
+    const { md, sam, copy } = await twoSpaces();
+    await md().appendBatch('Finance', batch('mdDev', 1));
+    await copy('keys/mdDev.json');
+    await copy('mdDev.1.json');
+    expect(await seqs(sam, 'Finance')).toEqual([1]);
+    expect(await seqs(sam, 'Sales')).toEqual([]);
+    // And it can't hold up the real one.
+    expect((await md().appendBatch('Sales', batch('mdDev', 1))).ok).toBe(true);
+    expect(await seqs(sam, 'Sales')).toEqual([1]);
+  });
+
+  it('still reads changes from before files named their space, up to the first that does', async () => {
+    const { md, sam, old, copy } = await twoSpaces();
+    await md().appendBatch('Finance', batch('mdDev', 1)); // publishes the key
+    await copy('keys/mdDev.json');
+    for (const n of [1, 2]) await old('Sales', n);
+    expect(await seqs(sam, 'Sales')).toEqual([1, 2]);
+    await md().appendBatch('Sales', batch('mdDev', 3)); // after updating
+    expect(await seqs(sam, 'Sales')).toEqual([1, 2, 3]);
+    await old('Sales', 4); // an old file copied in
+    expect(await seqs(sam, 'Sales')).toEqual([1, 2, 3]);
+    const direct = await sam.readBatch('Sales', { deviceId: 'mdDev', seq: 4, author: ((await sam.listBatches('Sales')) as any).value[0].author });
+    expect(direct.ok).toBe(false);
+    // A page that has only just opened decides the same way, so the real number 4 gets through.
+    expect((await md().appendBatch('Sales', batch('mdDev', 4))).ok).toBe(true);
+    expect(await seqs(sam, 'Sales')).toEqual([1, 2, 3, 4]);
+  });
+
+  it('a colleague on an older version can still read new changes', async () => {
+    const { shared, md } = await twoSpaces();
+    const change = { ...batch('mdDev', 1), changes: [{ ...batch('mdDev', 1).changes[0], version: '000001766484000-000000-mdDev' }] };
+    await md().appendBatch('Sales', change);
+    const key = JSON.parse(await read(shared, 'Biscuit/Team/Sales/keys/mdDev.json'));
+    const payload = await openSigned(await read(shared, 'Biscuit/Team/Sales/mdDev.1.json'), key); // all the older version checks
+    expect(validateBatch(JSON.parse(payload!), { deviceId: 'mdDev', seq: 1, author: '' })?.changes).toHaveLength(1);
+  });
+
+  it('capitals in the space’s name don’t matter, as some drives ignore them', async () => {
+    const { shared, md, sam } = await twoSpaces();
+    await md().appendBatch('Finance', batch('mdDev', 1));
+    for (const f of ['keys/mdDev.json', 'mdDev.1.json']) await plant(shared, `Biscuit/Team/FINANCE/${f}`, await read(shared, `Biscuit/Team/Finance/${f}`));
+    expect(await seqs(sam, 'FINANCE')).toEqual([1]);
+  });
+
   it('a replaced key file can’t take over a device a colleague already knows', async () => {
     const shared = newFolder();
     const alexKey = await memorySigner();
@@ -307,6 +366,48 @@ describe('own server (WebDAV)', () => {
     expect(parsePropfind(nextcloud, 'https://cloud.x/remote.php/dav/files/alex/Biscuit/Team/')).toEqual([{ name: 'Sales Team', folder: true }]);
     const apache = `<D:multistatus xmlns:D="DAV:"><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/</D:href><D:propstat><D:prop><D:resourcetype><D:collection /></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>https://nas.local/webdav/Biscuit/Backups/biscuit_backup_x.json</D:href><D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response></D:multistatus>`;
     expect(parsePropfind(apache, 'https://nas.local/webdav/Biscuit/Backups/')).toEqual([{ name: 'biscuit_backup_x.json', folder: false }]);
+  });
+});
+
+describe('own server: names, proxies and redirects', () => {
+  const reply = (...hrefs: string[]) => `<d:multistatus xmlns:d="DAV:">${hrefs.map(h => `<d:response><d:href>${h}</d:href>${h.endsWith('/') ? '<d:collection/>' : ''}</d:response>`).join('')}</d:multistatus>`;
+  const names = (url: string, ...hrefs: string[]) => parsePropfind(reply(...hrefs), url).map(x => x.name);
+
+  it('one unreadable name doesn’t hide the rest', () => {
+    expect(names('https://x/dav/S/', '/dav/S/', '/dav/S/caf%E9.txt', '/dav/S/bad%', '/dav/S/a%2Fb.json', '/dav/S/a.1.json')).toEqual(['a.1.json']);
+  });
+  it('reads names with escaped characters', () => {
+    expect(names('https://x/dav/', '/dav/', '/dav/Alex&#39;s%20team/', '/dav/R&amp;D/', '/dav/A&apos;B/', '/dav/O&#x27;K/')).toEqual(['Alex\'s team', 'R&D', 'A\'B', 'O\'K']);
+  });
+  it('doesn’t list a folder inside itself when a proxy changes the path', () => {
+    expect(names('https://x/dav/biscuit/Biscuit/Team/', '/biscuit/Biscuit/Team/', '/biscuit/Biscuit/Team/Sales/')).toEqual(['Sales']);
+    expect(names('https://x/dav/biscuit/Biscuit/Team/', '/biscuit/Biscuit/Team/')).toEqual([]);
+    // A space that really is called Team stays.
+    expect(names('https://x/dav/Biscuit/Team/', '/dav/Biscuit/Team/', '/dav/Biscuit/Team/Team/')).toEqual(['Team']);
+  });
+  it.each([301, 302, 307, 308, 'opaqueredirect'])('never follows a redirect (%s), and says why', async (kind) => {
+    const f = vi.fn(async (_u: any, _o: any) => (typeof kind === 'number' ? new Response(null, { status: kind, headers: { Location: 'https://elsewhere.example/' } }) : ({ type: kind, status: 0, ok: false } as any)));
+    const cfg = { url: 'https://x/dav/', username: 'a', password: 'b' };
+    await expect(new WebDavClient(cfg, f as any).putNew('backup.json', 'everything')).rejects.toThrow(/different address/);
+    expect(f.mock.calls.map(([, o]) => o.redirect)).toEqual(['manual']);
+    const r = await new WebDavStore(cfg, f as any).listSpaces();
+    expect(!r.ok && r.error.message).toMatch(/different address/);
+  });
+  it('refuses an address with a login, a ? or a # in it', () => {
+    const ok = 'https://nas.example.co.uk';
+    for (const u of ['https://alex:pw@nas.example.co.uk/dav/', 'https://alex@nas.example.co.uk/dav/']) expect(() => checkWebDavUrl(u, ok)).toThrow(/out of the address/);
+    for (const u of ['https://nas.example.co.uk/dav?x=1', 'https://nas.example.co.uk/dav/#a']) expect(() => checkWebDavUrl(u, ok)).toThrow(/anything after/);
+  });
+  it('reads several files at once, but never more than six', async () => {
+    const dav = davServer(); const signer = await memorySigner();
+    const mine = new WebDavStore(dav.cfg, dav.fetchImpl, { signer });
+    await mine.createSpace('Sales');
+    for (let i = 1; i <= 15; i++) await mine.appendBatch('Sales', batch('devA', i));
+    let now = 0, most = 0;
+    const slow = (async (u: any, o: any) => { most = Math.max(most, ++now); await new Promise(r => setTimeout(r, 5)); now--; return dav.fetchImpl(u, o); }) as unknown as typeof fetch;
+    const l = await new WebDavStore(dav.cfg, slow).listBatches('Sales');
+    expect(l.ok && l.value).toHaveLength(15);
+    expect(most).toBe(6);
   });
 });
 

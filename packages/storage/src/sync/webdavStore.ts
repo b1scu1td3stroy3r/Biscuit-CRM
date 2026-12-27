@@ -16,7 +16,7 @@
 // (signedFileStore.ts); access is decided by the server's accounts.
 
 import { fail, ok, Result } from '../contract/types';
-import { FileBackend, SignedFileStore } from './signedFileStore';
+import { eachAtOnce, FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
 import { sha256Hex, type BackupTarget, type DriveBackupFile } from '../driveBackup';
 
@@ -40,12 +40,23 @@ export function holdServerPassword(c: WebDavConfig | null) {
   held = c ? { url: c.url, username: c.username, password: c.password } : null;
 }
 
+/** Earlier versions accepted https://name:password@server/, which browsers refuse to open, and saved it. Take the login out. */
+function withoutLogin(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!u.username && !u.password) return url;
+    u.username = ''; u.password = '';
+    return u.toString();
+  } catch { return url; }
+}
+
 /** The server set up here, whether or not its password has been entered since the page opened. */
 export function savedServer(): SavedServer | null {
   try {
     const c = JSON.parse(globalThis.localStorage?.getItem(SETTINGS_KEY) || 'null');
     if (!c?.url) return null;
-    const server = { url: String(c.url), username: String(c.username || '') };
+    const server = { url: withoutLogin(String(c.url)), username: String(c.username || '') };
+    if (server.url !== c.url && !('password' in c)) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(server));
     if ('password' in c) {
       // Saved by a version that kept the password: use it until this page closes, and take it out of storage.
       if (!held && c.password) holdServerPassword({ ...server, password: String(c.password) });
@@ -78,9 +89,10 @@ export const SERVER_READY_EVENT = 'biscuit:server-ready';
 export async function proveServerLogin(c: WebDavConfig, f: typeof fetch = ((i: any, o: any) => fetch(i, o)) as typeof fetch): Promise<void> {
   if (!c.username || !c.password) throw new Error('Enter your username and app password.');
   if (c.username.includes(':')) throw new Error('A username can’t contain a colon.');
-  const ask = (headers: Record<string, string>) => f(c.url, { method: 'PROPFIND', headers: { Depth: '0', ...headers }, credentials: 'omit', cache: 'no-store' });
+  const ask = (headers: Record<string, string>) => f(c.url, { method: 'PROPFIND', headers: { Depth: '0', ...headers }, credentials: 'omit', cache: 'no-store', redirect: 'manual' });
   let mine: Response, anyone: Response;
   try { mine = await ask({ Authorization: basicAuth(c) }); } catch { throw new Error('Your server couldn’t be reached. Check the address, and that the server is on.'); }
+  if (isRedirect(mine)) throw new Error(REDIRECTED);
   if (mine.status === 401) throw new Error('Your server refused that username or app password.');
   if (mine.status === 403) throw new Error('Your server knows that account, but it isn’t allowed to open this folder.');
   if (mine.status === 404) throw new Error('Your server has no folder at that address.');
@@ -88,6 +100,11 @@ export async function proveServerLogin(c: WebDavConfig, f: typeof fetch = ((i: a
   try { anyone = await ask({}); } catch { throw new Error('Biscuit couldn’t confirm that the folder needs a password. If your server has its own address, its CORS settings must cover refused requests (401) too.'); }
   if (anyone.status !== 401) throw new Error('That folder opens without a password, so it can’t show who you are. Make the server ask for one, then sign in.');
 }
+
+// Never followed: a redirect could carry a whole backup to a different server.
+// Browsers hide the details of one they were told not to follow (opaqueredirect, status 0).
+const isRedirect = (r: Response) => r.type === 'opaqueredirect' || [301, 302, 303, 307, 308].includes(r.status);
+const REDIRECTED = 'Your server tried to send Biscuit to a different address, so nothing was sent on. Enter the folder’s final address.';
 
 const basicAuth = (c: WebDavConfig) => 'Basic ' + btoa(unescape(encodeURIComponent(`${c.username}:${c.password}`)));
 
@@ -101,6 +118,9 @@ export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string):
   let u: URL;
   try { u = new URL(url.trim()); } catch { throw new Error('Enter the full address of the folder, starting https://'); }
   if (u.protocol !== 'https:') throw new Error('The server must use https.');
+  // The address is saved in the browser; the password never is.
+  if (u.username || u.password) throw new Error('Leave the username and password out of the address. Enter them in their own boxes.');
+  if (u.search || u.hash) throw new Error('Enter just the folder’s address, without anything after a ? or #.');
   // Served from Biscuit's own address (a reverse proxy, the recommended set-up): always allowed.
   const own = ownOrigin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   if (u.origin !== own && !allowedServerOrigins(extra).includes(u.origin)) {
@@ -112,21 +132,40 @@ export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string):
 const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
 const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-encrypted)?\.json$/;
 
-/** Names in a PROPFIND (Depth: 1) reply, folders marked. Tolerates any namespace prefix. */
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s: string) => s.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (all, dec, hex, name) => {
+  if (name) return ENTITIES[name.toLowerCase()];
+  const n = dec ? Number(dec) : parseInt(hex, 16);
+  return n <= 0x10ffff ? String.fromCodePoint(n) : all;
+});
+
+/**
+ * Names in a PROPFIND (Depth: 1) reply, folders marked. Tolerates any namespace
+ * prefix. A name that isn't valid UTF-8 (an old Latin-1 file, or one planted to
+ * cause trouble) is left out: Biscuit never writes one, and it mustn't stop the rest.
+ */
 export function parsePropfind(xml: string, folderPath: string): { name: string; folder: boolean; version?: string }[] {
-  const out: { name: string; folder: boolean; version?: string }[] = [];
+  const found: { path: string; name: string; folder: boolean; version?: string }[] = [];
   const base = decodeURIComponent(new URL(folderPath, 'https://x').pathname).replace(/\/+$/, '');
   for (const m of xml.matchAll(/<(?:[\w-]+:)?response\b[\s\S]*?<\/(?:[\w-]+:)?response>/g)) {
     const href = /<(?:[\w-]+:)?href>\s*([^<]+?)\s*<\//.exec(m[0])?.[1];
     if (!href) continue;
-    const path = decodeURIComponent(new URL(href.replace(/&amp;/g, '&'), 'https://x').pathname).replace(/\/+$/, '');
-    if (path === base) continue; // the folder itself
-    const name = path.slice(path.lastIndexOf('/') + 1);
+    let path: string, name: string;
+    try {
+      const raw = new URL(unescapeXml(href), 'https://x').pathname.replace(/\/+$/, '');
+      path = decodeURIComponent(raw);
+      name = decodeURIComponent(raw.slice(raw.lastIndexOf('/') + 1));
+    } catch { continue; }
+    if (name.includes('/')) continue; // an escaped slash: not a name inside this folder
     const tag = (t: string) => new RegExp(`<(?:[\\w-]+:)?${t}>\\s*([^<]+?)\\s*</`).exec(m[0])?.[1];
     const version = tag('getetag') || tag('getlastmodified');
-    if (name) out.push({ name, folder: /<(?:[\w-]+:)?collection\s*\/?>/.test(m[0]), ...(version ? { version } : {}) });
+    found.push({ path, name, folder: /<(?:[\w-]+:)?collection\s*\/?>/.test(m[0]), ...(version ? { version } : {}) });
   }
-  return out;
+  // The reply includes the folder itself. Behind a proxy that changes the path it goes by
+  // the server's own path, so then it's the folder of the same name that holds all the others.
+  const self = found.find((x) => x.path === base)
+    ?? found.find((x) => x.folder && x.name === base.slice(base.lastIndexOf('/') + 1) && found.every((y) => y === x || y.path.startsWith(`${x.path}/`)));
+  return found.filter((x) => x !== self && x.path !== base && x.name).map(({ path: _, ...x }) => x);
 }
 
 export class WebDavClient {
@@ -136,7 +175,9 @@ export class WebDavClient {
 
   async req(method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}): Promise<Response> {
     // No cookies: a session the server set for someone else must never decide who is writing.
-    return this.f(this.url(path), { method, body: init.body, credentials: 'omit', headers: { Authorization: basicAuth(this.cfg), ...init.headers } });
+    const res = await this.f(this.url(path), { method, body: init.body, credentials: 'omit', redirect: 'manual', headers: { Authorization: basicAuth(this.cfg), ...init.headers } });
+    if (isRedirect(res)) throw new DavError(REDIRECTED, 400);
+    return res;
   }
 
   /** Creates each folder along the path; existing ones are fine. */
@@ -144,7 +185,7 @@ export class WebDavClient {
     const parts = path.split('/').filter(Boolean);
     for (let i = 1; i <= parts.length; i++) {
       const res = await this.req('MKCOL', parts.slice(0, i).join('/') + '/');
-      if (!res.ok && res.status !== 405 && res.status !== 301) throw status(res, `Creating ${parts.slice(0, i).join('/')}`);
+      if (!res.ok && res.status !== 405) throw status(res, `Creating ${parts.slice(0, i).join('/')}`);
     }
   }
 
@@ -179,6 +220,8 @@ export class WebDavClient {
 
   async move(from: string, to: string) {
     const res = await this.req('MOVE', from, { headers: { Destination: this.url(to), Overwrite: 'F' } });
+    // The new name travels in a header that a proxy which changes the path or host leaves wrong.
+    if (res.status === 409 || res.status === 500 || res.status === 502) throw new DavError(`Moving ${from}: the server answered ${res.status}. If it’s behind a proxy, the proxy must keep the same path and host: see docs/own-storage.md.`, res.status);
     if (!res.ok && res.status !== 404) throw status(res, `Moving ${from}`);
   }
 }
@@ -251,13 +294,13 @@ export function webDavBackupTarget(cfg: WebDavConfig, f?: typeof fetch): BackupT
       const dir = await home;
       const items = (await dav.list(dir)) || [];
       const files: DriveBackupFile[] = [];
-      for (const i of items) {
+      await eachAtOnce(items, async (i) => {
         const m = !i.folder ? BACKUP.exec(i.name) : null;
-        if (!m) continue;
+        if (!m) return;
         let sha256: string | undefined;
         try { sha256 = (await dav.get(`${dir}/${i.name}.sha256`)).trim(); } catch {}
         files.push({ id: i.name, name: i.name, createdTime: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`, sha256 });
-      }
+      });
       return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
     },
     async bin(id) {

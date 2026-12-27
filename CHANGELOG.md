@@ -3,6 +3,9 @@
 ## Unreleased
 
 **Security** (audit of 27 December 2026)
+- Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.
+- Own servers: a file with an unreadable name no longer stops a space or your backups from loading; redirects aren't followed, so a backup can't be sent on to another server; an address with a username and password in it is refused, and taken out of storage if it was saved before.
+- Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
 - Google backups only ever go to a folder you own. Biscuit found its folder by name, so once team sync was allowed, someone could share a folder with the same name and a new browser could have sent its backups there. A remembered folder is checked too.
 - The cross-site check and security headers can't be skipped by adding a prefetch header to a request.
 - A device's signing key is left out of backups and kept through a restore. Restoring used to replace it with a dead copy, which stopped team sync through folders and servers.
