@@ -8,7 +8,7 @@ import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { GoogleDriveStore } from '../packages/storage/src/sync/googleDriveStore';
 import { batchFileName } from '../packages/storage/src/sync/http';
 import { SharePointStore } from '../packages/storage/src/sync/sharePointStore';
-import type { ChangeLogStore } from '../packages/storage/src/sync/types';
+import type { ChangeLogStore, SpaceFiles } from '../packages/storage/src/sync/types';
 
 type Role = 'write' | 'read';
 interface Folder { id: string; name: string; members: Map<string, Role> }
@@ -19,6 +19,8 @@ class FakeCloud {
   folders = new Map<string, Folder>();
   files = new Map<string, File>();
   next: { status: number; headers?: Record<string, string>; body?: unknown }[] = [];
+  /** Uploads begun but not finished. */
+  waiting = new Map<string, File>();
   private n = 0;
   id() { return `id${++this.n}`; }
   space(name: string, members: Record<string, Role>) {
@@ -48,6 +50,18 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
     if (fail) return fail;
     const user = userOf(init);
     const u = new URL(url);
+    if (u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'resumable') {
+      const at = u.searchParams.get('upload_id');
+      if (!at) {
+        const meta = JSON.parse(init.body);
+        if (cloud.role(user, meta.parents[0]) !== 'write') return json({ error: { message: 'no' } }, 403);
+        const id = cloud.id();
+        cloud.waiting.set(id, { id, parent: meta.parents[0], name: meta.name, appProperties: meta.appProperties, body: '', author: user });
+        return new Response('', { status: 200, headers: { location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}` } });
+      }
+      cloud.files.set(at, { ...cloud.waiting.get(at)!, body: init.body });
+      return json({ id: at });
+    }
     if (u.pathname === '/upload/drive/v3/files' && init.method === 'POST') {
       const boundary = /boundary=(.+)$/.exec(init.headers['Content-Type'])![1];
       const parts = (init.body as string).split(`--${boundary}`);
@@ -67,6 +81,8 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
       }
       const parent = /'((?:[^'\\]|\\.)*)' in parents/.exec(q)![1];
       if (!cloud.role(user, parent)) return json({ files: [] }); // Drive just shows nothing
+      const file = /key='biscuitFile' and value='([^']*)'/.exec(q)?.[1];
+      if (file) return json({ files: [...cloud.files.values()].filter((f) => f.parent === parent && f.appProperties?.biscuitFile === file).map((f) => ({ id: f.id })) });
       const dev = /key='deviceId' and value='([^']*)'/.exec(q)?.[1];
       const seq = /key='seq' and value='([^']*)'/.exec(q)?.[1];
       const files = [...cloud.files.values()]
@@ -80,6 +96,7 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
       if (!role) return json({ error: { message: `File not found: ${one[1]}.` } }, 404);
       return json({ id: one[1], name: cloud.folders.get(one[1])!.name, trashed: false, capabilities: { canAddChildren: role === 'write' } });
     }
+    if (one && init.method === 'PATCH') { const f = cloud.files.get(one[1]); if (!f || cloud.role(user, f.parent) !== 'write') return json({}, 404); if (JSON.parse(init.body).trashed) cloud.files.delete(one[1]); return json({}); }
     const media = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
     if (media && u.searchParams.get('alt') === 'media') {
       const f = cloud.files.get(decodeURIComponent(media[1]));
@@ -99,6 +116,15 @@ function fakeGraph(cloud: FakeCloud): typeof fetch {
     const path = decodeURIComponent(new URL(url).pathname).replace('/v1.0/sites/site-1/drive', '');
     if (path === '/root:/Biscuit:/children') {
       return json({ value: [...cloud.folders.values()].filter((f) => cloud.role(user, f.id)).map((f) => ({ id: f.id, name: f.name, folder: {} })) });
+    }
+    const file = /^\/items\/([^/:]+):\/files\/([^/:]+)(:\/content)?$/.exec(path);
+    if (file) {
+      const [, parent, name] = file, role = cloud.role(user, parent), f = [...cloud.files.values()].find((x) => x.parent === `${parent}/files` && x.name === name);
+      if (!role || (init.method && role !== 'write')) return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
+      if (init.method === 'PUT') { if (f) return json({ error: { code: 'nameAlreadyExists', message: 'exists' } }, 409); const id = cloud.id(); cloud.files.set(id, { id, parent: `${parent}/files`, name, appProperties: {}, body: init.body, author: user }); return json({ id }); }
+      if (!f) return json({ error: { message: 'not found' } }, 404);
+      if (init.method === 'DELETE') { cloud.files.delete(f.id); return new Response(null, { status: 204 }); }
+      return new Response(f.body);
     }
     const put = /^\/items\/([^/:]+):\/(.+):\/content$/.exec(path);
     if (put && init.method === 'PUT') {
@@ -152,6 +178,19 @@ for (const p of providers) {
       const dev = (user: string, id: string) => new SyncEngine(p.store(cloud, user), newSyncState(id, user), () => (t += 1000));
       return { cloud, sales, finance, dev };
     };
+
+    it('files go in once, come back whole, stay out of the changes, and follow the space’s sharing', async () => {
+      const { cloud, sales, dev } = setup(), priya = p.store(cloud, 'priya@acme.test') as ChangeLogStore & SpaceFiles, sam = p.store(cloud, 'sam@acme.test') as typeof priya, id = crypto.randomUUID();
+      expect(await sam.getFile(sales, id)).toMatchObject({ ok: false, error: { kind: 'not_found' } });
+      expect([(await priya.putFile(sales, id, 'sealed')).ok, (await priya.putFile(sales, id, 'again')).ok]).toEqual([true, true]);
+      expect(await sam.getFile(sales, id)).toMatchObject({ ok: true, value: 'sealed' });
+      expect(await sam.listBatches(sales)).toMatchObject({ ok: true, value: [] });
+      expect((await dev('sam@acme.test', 'sam-1').sync(sales)).errors).toEqual({});
+      expect((await (p.store(cloud, 'mo@acme.test') as typeof priya).putFile(sales, crypto.randomUUID(), 'x')).ok).toBe(false);
+      expect((await (p.store(cloud, 'fay@acme.test') as typeof priya).getFile(sales, id)).ok).toBe(false);
+      for (const bad of ['../x', "a' or '1'='1", '']) expect((await priya.putFile(sales, bad, 'x')).ok).toBe(false);
+      expect([(await priya.dropFile(sales, id)).ok, (await priya.dropFile(sales, id)).ok, (await priya.getFile(sales, id)).ok]).toEqual([true, true, false]);
+    });
 
     it('says so when a person has been removed, instead of reporting a clean sync', async () => {
       const { cloud, sales, dev } = setup();

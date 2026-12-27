@@ -15,6 +15,7 @@ import { reserveForOrder } from './stockStore';
 import { discountBeyondRules, sharePrice } from './pricing';
 import { loadPriceBook } from './pricingStore';
 import { addRecord } from './recordTables';
+import { rivalsNow, setRivals } from './competitorStore';
 
 const now = () => new Date().toISOString();
 const today = () => now().slice(0, 10);
@@ -63,8 +64,15 @@ async function move(id: string, action: ReturnType<typeof allowedActions>[number
 }
 
 export const markSent = (id: string) => move(id, 'send', { status: 'sent', sentAt: now() });
-export const markAccepted = (id: string) => move(id, 'accept', { status: 'accepted', decidedOn: today() });
-export const markDeclined = (id: string) => move(id, 'decline', { status: 'declined', decidedOn: today() });
+/** The customer's answer. Who you were up against is kept with it (competitors.ts). */
+async function answered(id: string, action: 'accept' | 'decline', status: 'accepted' | 'declined'): Promise<Quote> {
+  const q = await move(id, action, { status, decidedOn: today(), rivals: await rivalsNow((await db.quotes.get(id))?.contactId) });
+  // Answered, so nobody is competing for it now. Another quote still out keeps them listed.
+  if (q.rivals && !(await db.quotes.where('contactId').equals(q.contactId!).toArray()).some((x) => x.status === 'sent')) await setRivals(q.contactId!, []);
+  return q;
+}
+export const markAccepted = (id: string) => answered(id, 'accept', 'accepted');
+export const markDeclined = (id: string) => answered(id, 'decline', 'declined');
 
 /** A new version as a draft; the old one is kept as superseded. */
 export async function revise(id: string, by: EmployeeProfile): Promise<Quote> {
@@ -74,10 +82,12 @@ export async function revise(id: string, by: EmployeeProfile): Promise<Quote> {
   const s = await loadStructure();
   await db.quotes.put({ ...q, status: 'superseded', updatedAt: now() });
   const next: Quote = {
-    ...q, id: newRecordId(), version: q.version + 1, status: 'draft', approval: undefined, sentAt: undefined, decidedOn: undefined,
+    ...q, id: newRecordId(), version: q.version + 1, status: 'draft', approval: undefined, sentAt: undefined, decidedOn: undefined, rivals: undefined, lostWhy: undefined, lostTo: undefined,
     validUntil: addDays(today(), s.quotes.validityDays), createdBy: by.name, createdById: by.id, createdAt: now(), updatedAt: now(),
   };
   await db.quotes.put(next);
+  // Trying again after a no: the same competitors are back in it.
+  if (q.status === 'declined' && q.rivals && q.contactId != null && !(await rivalsNow(q.contactId))) await setRivals(q.contactId, q.rivals);
   return next;
 }
 

@@ -15,11 +15,14 @@ import { findSelf } from '../packages/storage/src/selfProfile';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
+import { CustomerRivals } from './Competitors';
+import { ReferredBy } from './Referrals';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
 import { addCustomerNote } from '../packages/storage/src/customerNotes';
 import EmailCustomer from './EmailCustomer';
 import { QuickButton } from './QuickType';
+import RecordTalk from './RecordTalk';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
@@ -158,7 +161,7 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
-      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, internalNotes: __, ...details } = formData; // changed by their own buttons since the panel opened
+      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, internalNotes: __, rivals: _r, referredById: _i, referredBy: _b, referralReward: _w, ...details } = formData; // changed by their own buttons since the panel opened
       const to = formData.stage;
       if (to && to !== contact.stage) {
         const left = await stepsLeft(contact.id, to);
@@ -286,9 +289,12 @@ export default function DealDetailDrawer({
 
                       <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
+                      <CustomerRivals contact={contact} onChanged={onContactUpdated} />
+                      <ReferredBy contact={contact} onChanged={onContactUpdated} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
+                      {contact.id != null && <RecordTalk key={contact.id} kind="customer" id={contact.id} />}
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

@@ -45,6 +45,11 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 - **POST `/out`**: passes one of Biscuit's webhooks on to the address you chose ([docs/webhooks.md](../../docs/webhooks.md)),
   with `PULL_TOKEN`. Only to public `https://` addresses, without following redirects. Nothing is stored, and Biscuit
   is told only the other app's status number.
+- **`/team/…`**: quicker messages and calls for your team ([docs/messages.md](../../docs/messages.md)). `GET /team/key` gives Biscuit
+  the team's key, with `PULL_TOKEN`; colleagues get it through your shared space. It opens only a WebSocket that says "there's something
+  new" and passes on call set-up, and `POST /team/turn`, below. It can't read enquiries, calls or anything else here. Nothing is kept.
+- **POST `/bot/<id>`**: lets one of your programs post in Messages, with that bot's own token. Biscuit collects the posts from
+  `/botposts` with `PULL_TOKEN`. They're encrypted while waiting, and go after 7 days.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -57,6 +62,7 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 | `PULL_TOKEN` | A long random string Biscuit uses to collect events. |
 | `STORAGE_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Biscuit needs the same key to read events. |
 | `INBOUND_TOKEN` | Optional. 32+ random characters (`openssl rand -hex 24`), for senders that can't sign. |
+| `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Optional. A Cloudflare TURN key, for calls between networks that block direct ones. |
 
 Keep `PULL_TOKEN` and `STORAGE_KEY` out of chat and email; enter them once in
 Biscuit's settings.
@@ -99,6 +105,17 @@ enabled = false
 Then open the Worker's **Observability** page in the dashboard and check nothing new appears. Anything
 already logged goes within 7 days.
 
+## A call relay (optional)
+
+Only needed if calls in Messages say they couldn't connect.
+
+1. In the Cloudflare dashboard, open **Realtime → TURN Server** and create a key. Save its ID and secret: the secret is only shown once.
+2. `npx wrangler secret put TURN_KEY_ID`, and paste the ID.
+3. `npx wrangler secret put TURN_KEY_API_TOKEN`, and paste the secret.
+
+Biscuit asks for a pass that lasts 12 hours at the start of each call, up to 500 a day. Cloudflare includes 1,000 GB a month, then
+charges $0.05 a GB (checked 27 December 2026). It needs a payment method if you go over, so set a billing alert.
+
 ## What Cloudflare keeps
 
 - **Logs:** Cloudflare can log each request's address and the visitor's IP address for up to 7 days. Unsubscribe links
@@ -108,14 +125,14 @@ already logged goes within 7 days.
 - **Deleted data:** Cloudflare can restore this kind of storage to any point in the past 30 days. So
   something Biscuit has collected, or that ran out, can still be recovered by whoever controls your
   Cloudflare account for up to 30 days more. There's no setting to turn that off.
-- **What's readable in storage:** enquiries, bookings' details, survey answers, chats, calls, payment events,
+- **What's readable in storage:** enquiries, bookings' details, survey answers, chats, bots' posts, calls, payment events,
   unsubscribes and busy times are encrypted with `STORAGE_KEY`, which isn't kept with them. Your published forms,
   surveys and help articles, the times that are booked, and daily counts aren't.
 - Whoever controls the Cloudflare account can change the relay's code, so turn on two-factor sign-in.
 
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `helpRelay.ts`, `relayStore.ts` and
-`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/relayStore.test.ts`.
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `helpRelay.ts`, `teamRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/teamRelay.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)

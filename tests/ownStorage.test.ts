@@ -423,3 +423,19 @@ describe('no cloud account', () => {
     expect(loadIdentity()).toMatchObject({ provider: 'local', name: 'Alex', role: 'MD' });
   });
 });
+
+describe('files sent with messages', () => {
+  it.each(['folder', 'server'])('go in once, come back whole and can be taken out (%s)', async (kind) => {
+    const dav = davServer(), root = newFolder(), signer = await memorySigner();
+    const open = () => (kind === 'folder' ? new FolderStore(root, { signer }) : new WebDavStore(dav.cfg, dav.fetchImpl, { signer })), s = open(), id = crypto.randomUUID();
+    await s.createSpace('Sales');
+    expect(await s.getFile('Sales', id)).toMatchObject({ ok: false, error: { kind: 'not_found' } });
+    expect([(await s.putFile('Sales', id, 'sealed')).ok, (await s.putFile('Sales', id, 'again')).ok]).toEqual([true, true]);
+    expect(await open().getFile('Sales', id)).toMatchObject({ ok: true, value: 'sealed' });
+    expect(await s.listBatches('Sales')).toMatchObject({ ok: true, value: [] });
+    expect((await s.appendBatch('Sales', batch('devA', 1))).ok).toBe(true); // changes still work beside them
+    for (const bad of ['../keys/devA', 'x', '']) expect((await s.putFile('Sales', bad, 'x')).ok).toBe(false);
+    expect((await s.putFile('Nowhere', id, 'x')).ok).toBe(false);
+    expect([(await s.dropFile('Sales', id)).ok, (await s.dropFile('Sales', id)).ok, (await s.getFile('Sales', id)).ok]).toEqual([true, true, false]);
+  });
+});

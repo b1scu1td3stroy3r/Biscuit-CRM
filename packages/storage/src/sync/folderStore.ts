@@ -135,6 +135,7 @@ export function folderBackend(root: DirHandle): FileBackend {
       const { dir, name } = await parent(path, false);
       try { await dir.removeEntry(name, { recursive: true }); } catch (e) { if (!isNotFound(e)) throw e; }
     },
+    async removeFile(path) { const { dir, name } = await parent(path, false); await dir.removeEntry(name); },
     fail: (e, what) => denied(e, what),
   };
 }

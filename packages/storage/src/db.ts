@@ -493,6 +493,13 @@ export interface Contact {
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
+  /** Competitors you're up against for this customer now (competitors.ts). */
+  rivals?: string[];
+  /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
+  referredById?: number;
+  referredBy?: string;
+  /** What whoever sent them was given for it. */
+  referralReward?: { amount: number; at: string; by: string; note?: string };
   [key: string]: any;
 }
 
@@ -718,6 +725,15 @@ export class BiscuitDB extends Dexie {
   quickUses!: Table<import('./quickActionStore').QuickUse, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
+  chatChannels!: Table<import('./messages').ChatChannel, string>;
+  chatMessages!: Table<import('./messages').StoredMessage, string>;
+  chatReactions!: Table<import('./messages').StoredReaction, string>;
+  chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
+  chatFiles!: Table<import('./chatFiles').ChatFile, string>;
+  chatDocs!: Table<import('./chatDocs').StoredDoc, string>;
+  chatParts!: Table<import('./chatDocs').StoredPart, string>;
+  chatSignals!: Table<import('./calls').StoredSignal, string>;
+  chatShared!: Table<import('./chatBots').Shared, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
   contractClauses!: Table<import('./contracts').Clause, string>;
@@ -979,6 +995,18 @@ export class BiscuitDB extends Dexie {
       recipes: 'id',
       makes: 'id, status',
       stations: 'id'
+    });
+    // Messages between colleagues (messages.ts). chatRooms holds the keys to private channels, so it's never shared or backed up.
+    this.version(49).stores({
+      chatChannels: 'id',
+      chatMessages: 'id, channelId, [channelId+at]',
+      chatReactions: 'id, messageId',
+      chatRooms: 'id',
+      chatFiles: 'id', // the files themselves, on this computer
+      chatDocs: 'id, channelId',
+      chatParts: 'id, docId',
+      chatSignals: 'id', // setting up calls (calls.ts)
+      chatShared: 'id' // the team's connection and its bots (chatBots.ts)
     });
   }
 }

@@ -75,7 +75,7 @@ export const tryAgain = (id: string) => db.webhookSends.where('id').equals(id).f
 export const settleHeldSends = (hookId: string, send: boolean) => db.webhookSends.where('hookId').equals(hookId).filter((s) => s.status === 'held').modify(send ? { status: 'waiting', dueAt: new Date().toISOString() } : { status: 'failed', result: 'Left out' });
 
 /** One message through the relay. The status is the other app's, or 0 if it couldn't be reached. */
-async function pass(k: WebhookKey, id: string, event: EventId, body: string, f: typeof fetch): Promise<{ status: number; why: string }> {
+export async function passOn(k: WebhookKey, id: string, event: string, body: string, f: typeof fetch = (u, o) => fetch(u, o)): Promise<{ status: number; why: string }> {
   const relay = loadRelaySettings();
   if (!relay) return { status: 0, why: 'Your relay isn’t connected on this computer' };
   let res: Response;
@@ -95,7 +95,7 @@ export async function sendTest(id: string, event?: EventId, f: typeof fetch = (u
   const h = await db.webhooks.get(id), k = await webhookKey(id);
   if (!h || !k) throw new Error('Its address isn’t on this computer. Edit it and paste the address again.');
   const e = event ?? h.events[0], sid = crypto.randomUUID();
-  const r = await pass(k, sid, e, message(sid, e, new Date().toISOString(), example(e, h.contactDetails), true), f);
+  const r = await passOn(k, sid, e, message(sid, e, new Date().toISOString(), example(e, h.contactDetails), true), f);
   if (verdict(r.status) !== 'sent') throw new Error(`${r.why}.`);
   return 'The test message arrived.';
 }
@@ -142,7 +142,7 @@ export async function runWebhooks(now = new Date(), f: typeof fetch = (u, o) => 
       const got = await claim(id, at);
       if (!got) continue;
       const k = await webhookKey(got.h.id);
-      const r = k ? await pass(k, id, got.s.event, got.s.body, f) : { status: 400, why: 'Its address isn’t on this computer' };
+      const r = k ? await passOn(k, id, got.s.event, got.s.body, f) : { status: 400, why: 'Its address isn’t on this computer' };
       const v = verdict(r.status), tries = got.s.tries + 1, wait = WAITS_MIN[tries - 1];
       if (v === 'sent') { sent++; await db.webhookSends.update(id, { status: 'sent', tries, sentAt: at, claimedAt: undefined, result: undefined }); }
       else if (v === 'retry' && wait) await db.webhookSends.update(id, { status: 'waiting', tries, claimedAt: undefined, result: r.why, dueAt: new Date(now.getTime() + wait * 60_000).toISOString() });
