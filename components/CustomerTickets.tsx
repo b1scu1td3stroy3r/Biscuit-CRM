@@ -4,10 +4,13 @@
 // Used on the Customer Services desk and as that department's board.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { SuggestedArticles } from './HelpArticles';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
 import { Contact, CustomerTicket, CustomerTicketStatus, db } from '../packages/storage/src/db';
-import { moveTicket, openTicket, overdue, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
+import { giveTicket, moveTicket, openTicket, overdue, recordReply, setWaiting, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
+import { isWaiting, nextClock, standing } from '../packages/storage/src/ticketTargets';
+import { TicketClocks, TicketDue, TicketResults, useTicketTargets } from './TicketTargets';
 import type { WorkSource } from '../packages/storage/src/progression';
 
 /** Every ticket, newest first, kept up to date as team sync brings changes in. */
@@ -44,6 +47,10 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
   const tickets = useCustomerTickets();
+  const clock = useTicketTargets();
+  const [people, setPeople] = useState<string[]>([]);
+  useEffect(() => { db.employees.toArray().then((all) => setPeople(all.filter((p) => p.status !== 'Dormant').map((p) => p.name).sort())).catch(() => {}); }, []);
+  const dueAt = (t: CustomerTicket) => { const s = standing(t, clock.targets, clock.holidays, clock.now); return s ? nextClock(s).due : Infinity; };
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -77,6 +84,8 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
     } catch (err: any) { setError(err?.message || 'That change couldn’t be saved.'); }
   };
 
+  const act = async (f: () => Promise<unknown>) => { setError(''); try { await f(); setNote(''); } catch (err: any) { setError(err?.message || 'That change couldn’t be saved.'); } };
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center gap-3">
@@ -85,6 +94,8 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
           <Plus className="w-3.5 h-3.5" /> New ticket
         </button>
       </div>
+
+      <TicketResults tickets={tickets} clock={clock} />
 
       {adding && (
         <form onSubmit={add} aria-label="New customer ticket" className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-xl border border-slate-800 bg-slate-950/40">
@@ -111,6 +122,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         {TICKET_STATUSES.map((s) => {
           const mine = tickets.filter((t) => t.status === s);
+          if (clock.targets && s !== 'Resolved') mine.sort((a, b) => { const x = dueAt(a), y = dueAt(b); return x === y ? 0 : x - y; }); // soonest due first
           return (
             <section key={s} aria-label={`${s} tickets`} className="rounded-xl border border-slate-800 bg-slate-900/40 p-2.5 min-h-[180px]">
               <div className="flex items-center justify-between">
@@ -127,7 +139,9 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
                     </span>
                     <span className="block text-xs font-semibold text-slate-100">{t.company || t.customerName}</span>
                     <span className="block text-[11px] text-slate-400 line-clamp-2">{t.type}: {t.description}</span>
-                    {targetMinutes != null && overdue(t, targetMinutes) && <span className="block text-[10px] text-rose-300">Past the {targetMinutes} minute target</span>}
+                    <TicketDue ticket={t} clock={clock} />
+                    {t.assignedTo && s !== 'Resolved' && <span className="block text-[11px] text-slate-500">With {t.assignedTo}</span>}
+                    {!clock.targets && targetMinutes != null && overdue(t, targetMinutes) && <span className="block text-[10px] text-rose-300">Past the {targetMinutes} minute target</span>}
                   </button>
                 ))}
               </div>
@@ -148,6 +162,9 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
               <button type="button" aria-label="Close ticket" onClick={() => setOpenId(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
             </div>
             <p className="text-xs text-slate-200 whitespace-pre-wrap">{shown.description}</p>
+            <TicketClocks ticket={shown} clock={clock} />
+            {shown.status !== 'Resolved' && <label className="flex items-center gap-2 text-xs text-slate-400">With <select value={shown.assignedTo || ''} onChange={(e) => { if (e.target.value) act(() => giveTicket(shown.id, e.target.value, me)); }} className={`${field} !w-auto`}>{!shown.assignedTo && <option value="">Nobody yet</option>}{[...new Set([...(shown.assignedTo ? [shown.assignedTo] : []), ...people])].map((p) => <option key={p}>{p}</option>)}</select></label>}
+            {shown.status !== 'Resolved' && <SuggestedArticles text={shown.description} />}
             <ol className="space-y-1 border-l border-slate-800 pl-3 text-[11px] text-slate-400">
               {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
             </ol>
@@ -155,6 +172,10 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
               <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
             </label>
             {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+            {shown.status !== 'Resolved' && <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => act(() => recordReply(shown.id, me, note))} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white">{shown.repliedAt ? 'Replied again' : 'I’ve replied to them'}</button>
+              {(shown.repliedAt || isWaiting(shown)) && <button type="button" onClick={() => act(() => setWaiting(shown.id, !isWaiting(shown), me))} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 text-slate-200">{isWaiting(shown) ? 'They’ve got back to us' : 'Waiting for the customer'}</button>}
+            </div>}
             <div className="flex flex-wrap gap-2">
               {TICKET_STATUSES.filter((s) => s !== shown.status).map((s) => (
                 <button key={s} type="button" onClick={() => move(s)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${COLUMN[s].color}`}>{s === 'Resolved' ? 'Resolve' : shown.status === 'Resolved' ? `Reopen as ${s}` : `Move to ${s}`}</button>

@@ -23,6 +23,9 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   `PUT /forms/<form>` and collects what's sent with `GET /submissions`, both with
   `PULL_TOKEN`. Visitors' addresses are counted to limit spam, as a keyed hash that
   expires after 10 minutes. The pages have no scripts.
+- **`/help`**: your help articles, open to anyone, with a search and "Did this help?". No scripts, and searches aren't kept. Biscuit
+  publishes with `PUT /articles/<id>` and reads the counts with `GET /articles`, both with `PULL_TOKEN`. To take one answer a day from
+  each address, a keyed hash of the address is kept for a day.
 - **GET `/visits`**: how often each form and booking page was opened, with `PULL_TOKEN`. It's a total for each day and
   each place people came from (a name in the link, or the website that linked), kept 190 days. Nothing about the visitor is kept.
 - **`/b/<form>`**: meeting booking, for forms that have it on. No scripts. Biscuit sends the calendar's busy
@@ -99,12 +102,12 @@ already logged goes within 7 days.
   something Biscuit has collected, or that ran out, can still be recovered by whoever controls your
   Cloudflare account for up to 30 days more. There's no setting to turn that off.
 - **What's readable in storage:** enquiries, bookings' details, survey answers, chats, calls, payment events,
-  unsubscribes and busy times are encrypted with `STORAGE_KEY`, which isn't kept with them. Your published forms and
-  surveys, the times that are booked, and daily counts aren't.
+  unsubscribes and busy times are encrypted with `STORAGE_KEY`, which isn't kept with them. Your published forms,
+  surveys and help articles, the times that are booked, and daily counts aren't.
 - Whoever controls the Cloudflare account can change the relay's code, so turn on two-factor sign-in.
 
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `relayStore.ts` and
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `helpRelay.ts`, `relayStore.ts` and
 `tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/relayStore.test.ts`.
 
 

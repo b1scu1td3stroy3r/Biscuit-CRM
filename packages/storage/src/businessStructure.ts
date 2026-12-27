@@ -4,6 +4,7 @@
 // sales order it takes. Pure rules; saved under one settings key.
 
 import { rank, Tier } from './progression';
+import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
 export type OrgShape = 'sole_trader' | 'flat' | 'hierarchical' | 'matrix' | 'multi_site';
 export type OrderType = 'on_account' | 'pay_upfront' | 'made_to_order' | 'recurring' | 'collection';
@@ -23,6 +24,8 @@ export interface BusinessStructure {
   leave: LeaveApproval;
   /** One person enters a supplier's bank details, and a different one confirms them (bankVotes.ts). */
   twoForPayments?: boolean;
+  /** How quickly customers' tickets should be answered and sorted out (ticketTargets.ts). None until someone sets them. */
+  tickets?: TicketTargets;
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -87,6 +90,7 @@ export const DEFAULT_STRUCTURE = preset('hierarchical');
 export function normaliseStructure(raw: Partial<BusinessStructure> | undefined | null): BusinessStructure {
   const shape = (raw?.shape && raw.shape in SHAPE_LABEL ? raw.shape : 'hierarchical') as OrgShape;
   const p = preset(shape);
+  const tickets = cleanTargets(raw?.tickets);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -95,6 +99,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     rules: Array.isArray(raw?.rules) ? raw!.rules.filter((r) => r && r.kind in RULE_LABEL && r.threshold >= 0 && [1, 2, 3].includes(r.rank)) : p.rules,
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
+    ...(tickets ? { tickets } : {}),
   };
 }
 
@@ -105,6 +110,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (!(s.quotes.depositPct >= 0 && s.quotes.depositPct <= 100)) errs.push('Deposit must be 0 to 100%.');
   if (!/^[A-Z0-9-]{1,6}$/i.test(s.quotes.prefix)) errs.push('Quote prefix: up to 6 letters, numbers or dashes.');
   if (s.shape === 'multi_site' && !s.sites.length) errs.push('Add at least one site.');
+  const late = s.tickets && targetsProblem(s.tickets);
+  if (late) errs.push(late);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

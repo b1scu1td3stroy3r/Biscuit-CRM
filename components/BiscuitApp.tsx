@@ -7,6 +7,7 @@ import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
 import Dashboards from '../components/Dashboards';
+import { TicketNotice } from '../components/TicketTargets';
 import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
@@ -909,6 +910,7 @@ function Dashboard() {
   /** What to do with the next customer added, when another screen asked for one. */
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
+  const [ticketsAsked, setTicketsAsked] = useState(0);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
   const goTo = (view: ViewTabType) => {
@@ -1203,7 +1205,7 @@ function Dashboard() {
       more('Calls', 'telephony', 'Dial, and log what was said'),
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Email templates', 'templates'),
-      more('Customer problems', 'customer-services', 'Tickets and complaints'),
+      { label: 'Customer problems', text: 'Tickets and complaints', view: 'customer-services', onPick: () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } },
       more('Projects', 'gantt', 'Milestones and dates'),
     ] },
     { title: 'Stock and suppliers', items: [
@@ -1884,6 +1886,7 @@ function Dashboard() {
       {viewMode === 'customer-services' && (
         <div className="mt-4">
           <CustomerServicesDesk
+            ticketsAsked={ticketsAsked}
             currentEmployee={currentProfile}
             contacts={contacts}
             onOpenContact={(contact) => {
@@ -1948,6 +1951,8 @@ function Dashboard() {
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} />}
+
+      <TicketNotice me={currentProfile} onOpen={isMD || allowedTabs.includes('customer-services') ? () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } : undefined} />
 
       {/* Screen: Dashboards */}
       {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} />}

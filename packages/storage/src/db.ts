@@ -370,6 +370,12 @@ export interface CustomerTicket {
   history: { at: string; by: string; text: string }[];
   openedAt: string;
   updatedAt: string;
+  /** The first time someone got back to them. */
+  repliedAt?: string;
+  /** Times spent waiting for the customer, when the clock stops. The last is still going if it has no end. */
+  waits?: { from: string; to?: string }[];
+  /** If it came back after being resolved. */
+  reopenedAt?: string;
   resolvedAt?: string;
 }
 
@@ -673,6 +679,8 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
+  helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
@@ -846,6 +854,11 @@ export class BiscuitDB extends Dexie {
     this.version(31).stores({
       workBoards: 'id',
       workItems: 'id, boardId'
+    });
+    // Help articles for customers, and whose help page it is (helpStore.ts).
+    this.version(32).stores({
+      helpArticles: 'id',
+      helpSite: 'id'
     });
   }
 }
