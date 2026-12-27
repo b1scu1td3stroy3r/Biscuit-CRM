@@ -22,7 +22,7 @@ const VERSION = 1;
 export const MAX_FILE = 100 * 1024 * 1024;
 const MAX_ITEMS = 500;
 
-export type BookEntry = Pick<JournalEntry, 'entryDate' | 'reference' | 'memo' | 'debitAccount' | 'creditAccount' | 'amount' | 'reconciled' | 'createdAt' | 'vatCode' | 'vatRate' | 'undoes'>;
+export type BookEntry = Pick<JournalEntry, 'entryDate' | 'reference' | 'memo' | 'debitAccount' | 'creditAccount' | 'amount' | 'reconciled' | 'createdAt' | 'vatCode' | 'vatRate' | 'box6' | 'undoes'>;
 export interface BookInvoice { number: string; customer: string; date: string; due: string; currency: string; total: number; owed: number; status: string }
 export interface BookBill { supplier: string; reference: string; date: string; net: number; vat: number; total: number; paid: boolean }
 export interface Suggested { date: string; debit: string; credit: string; amount: number }
@@ -119,7 +119,7 @@ export async function openBooks(text: string, code: string): Promise<Books> {
   const m = num(b?.startMonth);
   return {
     id: str(b?.id, 60), business: str(b?.business, 200) || 'Unnamed business', vatNumber: str(b?.vatNumber, 20) || undefined, madeAt: str(b?.madeAt, 30), startMonth: m >= 1 && m <= 12 ? Math.trunc(m) : 4,
-    entries: list(b?.entries).map((e) => ({ entryDate: str(e.entryDate, 30), reference: str(e.reference, 200), memo: str(e.memo, 500), debitAccount: str(e.debitAccount, 100), creditAccount: str(e.creditAccount, 100), amount: num(e.amount), reconciled: e.reconciled === true, createdAt: str(e.createdAt, 30), ...(e.vatCode ? { vatCode: str(e.vatCode, 20) as any } : {}), ...(typeof e.vatRate === 'number' ? { vatRate: num(e.vatRate) } : {}), ...(e.undoes ? { undoes: str(e.undoes, 200) } : {}) })),
+    entries: list(b?.entries).map((e) => ({ entryDate: str(e.entryDate, 30), reference: str(e.reference, 200), memo: str(e.memo, 500), debitAccount: str(e.debitAccount, 100), creditAccount: str(e.creditAccount, 100), amount: num(e.amount), reconciled: e.reconciled === true, createdAt: str(e.createdAt, 30), ...(e.vatCode ? { vatCode: str(e.vatCode, 20) as any } : {}), ...(typeof e.vatRate === 'number' ? { vatRate: num(e.vatRate) } : {}), ...(e.box6 ? { box6: num(e.box6) } : {}), ...(e.undoes ? { undoes: str(e.undoes, 200) } : {}) })),
     invoices: list(b?.invoices).map((i) => ({ number: str(i.number, 60), customer: str(i.customer, 200), date: str(i.date, 10), due: str(i.due, 10), currency: str(i.currency, 3), total: num(i.total), owed: num(i.owed), status: str(i.status, 20) })),
     bills: list(b?.bills).map((i) => ({ supplier: str(i.supplier, 200), reference: str(i.reference, 100), date: str(i.date, 10), net: num(i.net), vat: num(i.vat), total: num(i.total), paid: i.paid === true })),
     items: readItems(b?.items),
@@ -152,7 +152,7 @@ export async function buildBooks(startMonth: number): Promise<Books> {
   const [entries, invoices, bills] = await Promise.all([db.journalEntries.toArray(), db.invoices.toArray() as Promise<Invoice[]>, db.table('financialTransactions').toArray() as Promise<any[]>]);
   return {
     id: s.id, business: company.name || '', vatNumber: company.vatNumber || undefined, madeAt: new Date().toISOString(), startMonth,
-    entries: entries.map((e) => ({ entryDate: toIsoDate(e.entryDate) || String(e.entryDate ?? ''), reference: e.reference, memo: e.memo, debitAccount: e.debitAccount, creditAccount: e.creditAccount, amount: Number(e.amount) || 0, reconciled: !!e.reconciled, createdAt: e.createdAt, vatCode: e.vatCode, vatRate: e.vatRate, undoes: e.undoes })),
+    entries: entries.map((e) => ({ entryDate: toIsoDate(e.entryDate) || String(e.entryDate ?? ''), reference: e.reference, memo: e.memo, debitAccount: e.debitAccount, creditAccount: e.creditAccount, amount: Number(e.amount) || 0, reconciled: !!e.reconciled, createdAt: e.createdAt, vatCode: e.vatCode, vatRate: e.vatRate, box6: e.box6, undoes: e.undoes })),
     invoices: invoices.filter((i) => i.status !== 'draft').map((i) => { const t = invoiceTotals(i); return { number: i.number, customer: i.customerName, date: i.issueDate ?? '', due: i.dueDate ?? '', currency: i.currency, total: t.gross, owed: i.status === 'void' ? 0 : t.balance, status: i.status }; }),
     bills: bills.filter((b) => b.category === 'Supplier Payable').map((b) => ({ supplier: b.counterparty ?? '', reference: b.invoiceNumber || b.reference || '', date: toIsoDate(b.invoiceDate || b.timestamp) || '', net: Number(b.netAmount) || 0, vat: Number(b.vatAmount) || 0, total: Number(b.cis?.billed ?? b.grossAmount) || 0, paid: b.status === 'Settled' })),
     items: s.items,

@@ -113,6 +113,8 @@ export interface Payable {
   status: string;
   /** Money going back to a customer, not a supplier's bill. */
   refund?: boolean;
+  /** Set if the bill isn't in pounds, so what leaves the bank is only near `grossAmount`. */
+  currency?: string;
 }
 
 export interface MatchCandidate {
@@ -183,8 +185,9 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       if (p.status !== 'Pending') continue;
       const reasons: string[] = [];
       let score = 0;
-      if (!near(line.amount, Number(p.grossAmount) || 0, 0.01)) continue;
-      score += 45; reasons.push('exact amount due');
+      const due = Number(p.grossAmount) || 0;
+      if (p.currency ? Math.abs(line.amount - due) > Math.max(2, due * 0.08) : !near(line.amount, due, 0.01)) continue;
+      score += p.currency ? 35 : 45; reasons.push(p.currency ? `about the ${p.currency} amount in pounds` : 'exact amount due');
       const ref = String(p.reference || '').split(/[\s[]/)[0];
       if (ref && refInText(ref, line.description)) { score += 40; reasons.push(`mentions ${ref}`); }
       const ns = nameScore(p.counterparty, line.description);
