@@ -26,6 +26,18 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
+/** Phone payments on or off, without pasting the keys again. */
+export async function PATCH(req: NextRequest) {
+  const account = readAccount(req);
+  if (!account) return NextResponse.json({ error: 'Connect your Stripe account first.' }, { status: 401, ...noStore });
+  const input = await req.json().catch(() => null);
+  if (typeof input?.moto !== 'boolean') return NextResponse.json({ error: 'Say whether phone payments are on or off.' }, { status: 400, ...noStore });
+  const next = { ...account, moto: input.moto };
+  const res = NextResponse.json(describeAccount(next), noStore);
+  if (!saveAccount(res, next)) return NextResponse.json({ error: 'This server can’t encrypt the key, so nothing was changed.' }, { status: 503, ...noStore });
+  return res;
+}
+
 export async function DELETE() {
   const res = NextResponse.json({ connected: false }, noStore);
   clearAccount(res);

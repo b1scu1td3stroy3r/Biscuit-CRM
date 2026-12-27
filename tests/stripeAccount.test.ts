@@ -1,7 +1,7 @@
 // Each business's own Stripe account: what is stored, what is refused, and that nobody can charge without one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { DELETE, GET, POST } from '../app/api/stripe/connection/route';
+import { DELETE, GET, PATCH, POST } from '../app/api/stripe/connection/route';
 import { POST as pay } from '../app/api/stripe/payment-intent/route';
 import { POST as logout } from '../app/api/auth/logout/route';
 import { keyProblem, STRIPE_COOKIE } from '../lib/stripeAccount';
@@ -14,7 +14,7 @@ const APP = 'https://biscuit.example';
 const ATTEMPT = '3f0c2f3e-1111-4222-8333-444455556666';
 const req = (path: string, body?: unknown, cookie?: string) => new NextRequest(`${APP}/api/stripe/${path}`, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}), headers: cookie ? { cookie: `${STRIPE_COOKIE}=${cookie}` } : {} });
 
-let calls: { url: string; auth: string; idem: string | null; body: URLSearchParams }[] = [];
+let calls: { url: string; auth: string; version: string | null; idem: string | null; body: URLSearchParams }[] = [];
 let answer: (n: number) => Response;
 const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status });
 beforeEach(() => {
@@ -23,7 +23,7 @@ beforeEach(() => {
   answer = () => reply(400, { error: { param: 'amount' } });
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const h = new Headers(init.headers);
-    calls.push({ url, auth: h.get('authorization')!, idem: h.get('idempotency-key'), body: new URLSearchParams(String(init.body ?? '')) });
+    calls.push({ url, auth: h.get('authorization')!, version: h.get('stripe-version'), idem: h.get('idempotency-key'), body: new URLSearchParams(String(init.body ?? '')) });
     return answer(calls.length);
   });
 });
@@ -70,6 +70,18 @@ describe('connecting', () => {
     expect(res.status).toBe(503);
     expect(cookie).toBeUndefined();
   });
+  it('turns phone payments on and off without the keys, and only for an account that is connected', async () => {
+    const { cookie } = await connect();
+    calls = [];
+    const patch = (body: unknown, c?: string) => PATCH(new NextRequest(`${APP}/api/stripe/connection`, { method: 'PATCH', body: JSON.stringify(body), headers: c ? { cookie: `${STRIPE_COOKIE}=${c}` } : {} }));
+    expect((await patch({ moto: true })).status).toBe(401);
+    expect((await patch({ moto: 'yes' }, cookie)).status).toBe(400);
+    const on = await patch({ moto: true, secretKey: key('sk_live') }, cookie);
+    expect(await on.json()).toMatchObject({ connected: true, moto: true, keyEnding: RK.slice(-4) });
+    const off = await patch({ moto: false }, on.cookies.get(STRIPE_COOKIE)?.value);
+    expect(await (await GET(req('connection', undefined, off.cookies.get(STRIPE_COOKIE)?.value))).json()).toMatchObject({ connected: true, moto: false, publishableKey: PK });
+    expect(calls).toHaveLength(0);
+  });
   it('is undone by Disconnect and by signing out, but not by leaving one provider', async () => {
     expect((await DELETE()).headers.get('set-cookie')).toMatch(/biscuit_stripe=;/);
     expect((await logout(new Request(`${APP}/api/auth/logout`, { method: 'POST' }))).headers.get('set-cookie')).toContain('biscuit_stripe=;');
@@ -97,6 +109,10 @@ describe('taking a payment', () => {
     expect(calls[0].auth).toBe(`Bearer ${RK}`);
     expect(calls[0].body.get('amount')).toBe('1234');
     expect(calls[0].body.has('confirm')).toBe(false);
+    // Stripe refuses payment_method_types on payments from 2026-09-30, and an account's own default version can't be relied on.
+    expect(calls[0].version).toBe('2026-09-30.endive');
+    expect(calls[0].body.has('payment_method_types[0]')).toBe(false);
+    expect(calls[0].body.get('allowed_payment_method_types[0]')).toBe('card');
     expect(calls[0].idem).toBe(calls[1].idem);
     expect(calls[0].idem).toContain(ATTEMPT);
   });

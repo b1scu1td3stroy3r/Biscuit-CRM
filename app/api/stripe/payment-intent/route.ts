@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const body = new URLSearchParams({
     amount: String(pence),
     currency: 'gbp',
-    'payment_method_types[0]': 'card',
+    'allowed_payment_method_types[0]': 'card',
     description: `Payment from ${text(contact?.company || contact?.name, 200) || 'customer'}${accountNumber ? ` [${accountNumber}]` : ''}`,
   });
   if (accountNumber) body.set('metadata[accountNumber]', accountNumber);
