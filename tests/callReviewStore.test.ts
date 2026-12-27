@@ -171,7 +171,7 @@ describe('sharing', () => {
     expect(await seen()).toEqual([0, 1]);
     r = await setSharing(sam, r.id, 'no'); await both(); await both();
     expect(await seen()).toEqual([0, 0]);
-    expect(await myReviews(sam)).toMatchObject([{ id: r.id, coachNote: 'Good', shared: 'no', callLogId: 55 }]);
+    expect(await myReviews(sam)).toMatchObject([{ id: r.id, coachNote: 'Good', shared: 'no', callLogId: 55, wasShared: true }]);
     expect(await db.callScores.count()).toBe(1);
     await deleteReview(sam, r.id);
     expect([await db.callReviews.count(), await db.callScores.count()]).toEqual([0, 0]);

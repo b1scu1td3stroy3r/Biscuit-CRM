@@ -23,6 +23,8 @@ export type Sharing = 'no' | 'score' | 'all';
 export interface CallReview {
   id: string;
   shared: Sharing;
+  /** Everything was shared at some point. Team sync never changes old files, so the words are still in the space. */
+  wasShared?: boolean;
   /** This computer's number for the call log, so it isn't shared. */
   callLogId?: number;
   contactId?: number;
@@ -259,7 +261,7 @@ export async function setSharing(who: EmployeeProfile, id: string, shared: Shari
     if (r.madeById !== me.id) throw new Error('Only the person who made this can choose who sees it.');
     if (LEVEL[shared] >= LEVEL[r.shared]) { const next = { ...r, shared, updatedAt: later(r.updatedAt) }; await put(next); return next; }
     const { syncId: _a, syncHash: _b, syncVersion: _c, synced: _d, syncRefs: _e, syncAliases: _f, ...own } = r as CallReview & Record<string, unknown>;
-    const next = { ...(own as unknown as CallReview), id: newRecordId(), shared, updatedAt: later(r.updatedAt) };
+    const next = { ...(own as unknown as CallReview), id: newRecordId(), shared, wasShared: r.wasShared || r.shared === 'all' || undefined, updatedAt: later(r.updatedAt) };
     await db.callReviews.delete(id); await db.callScores.delete(id);
     await put(next);
     return next;

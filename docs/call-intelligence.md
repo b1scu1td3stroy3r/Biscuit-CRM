@@ -58,7 +58,7 @@ What's said on a call stays on the computer it was made on. For each call, the p
 | The score and marks | Results only, none of the words |
 | Everything | The words too |
 
-Biscuit only shows a shared call to the person and whoever manages them, but **anyone who can open the shared space can open the files in it**. Stopping sharing takes it out of the space; it can't undo someone having read it. Best calls and scorecards are always shared.
+Biscuit only shows a shared call to the person and whoever manages them, but **anyone who can open the shared space can open the files in it**. Stopping sharing takes it off your colleagues' Biscuit, but **the files already written to the space keep what was said**, because team sync adds files and never changes old ones. Only share everything if you're happy for it to stay there. To clear it, start a new shared space and delete the old folder. Best calls and scorecards are always shared.
 
 The call log says which kinds of thing came up (such as "worried about price"), never what was said. Call logs are shared with the team.
 
@@ -66,7 +66,7 @@ People can't change their own marks, unless they work alone or run the business.
 
 ## How long it's kept
 
-Words are deleted 90 days after they're saved, or whatever a manager sets. Scores go after a year. It's checked whenever Biscuit is open. Two things aren't deleted: recordings in Google Drive or OneDrive, and copies in older backups, so [encrypt your backups](encrypted-backups.md).
+Words are deleted 90 days after they're saved, or whatever a manager sets. Scores go after a year. It's checked whenever Biscuit is open. Three things aren't deleted: recordings in Google Drive or OneDrive, copies in older backups, so [encrypt your backups](encrypted-backups.md), and the files in the shared space for any call you shared in full.
 
 ## Before you use it with staff and customers
 
