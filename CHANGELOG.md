@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Ring back, calling campaigns and call figures** (27 December 2026)
+- Calls has a list of everyone who rang and didn't get through, with how long you have to ring them back. It's in the customer inbox too, and clears itself when somebody speaks to them. ([guide](docs/telephony.md#ringing-people-back))
+- Calling campaigns: work through a list with what to say on screen, ringing the next person as you log the last. Anyone who doesn't answer comes back another day.
+- Sales campaigns won't start until someone confirms the numbers have been checked against the TPS and CTPS, and leave out anyone who has asked not to be called.
+- Figures for calls, missed callers, the best time to ring, and what was invoiced after a call.
+- Automations can start when you miss a call or speak to someone, and check whether anyone has rung back.
+- Fixed: a phone system saying "unanswered" was read as answered.
+- Fixed: the next step chosen for one call could carry over to the next.
+
 **A faster first team sync, that carries on if it's interrupted** (27 December 2026)
 - Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
 - If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.

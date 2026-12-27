@@ -481,6 +481,8 @@ export interface Contact {
   consentAt?: string;
   /** When someone recorded that they've had the price, said they'll order and raised no objections. Empty if that changed. */
   saidYesAt?: string;
+  /** They asked not to be rung to be sold to. Campaigns leave them out. */
+  noCalls?: { at: string; by: string };
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
@@ -599,6 +601,8 @@ export interface CallLog {
   timestamp: string;
   /** Kinds of thing that came up that put the deal at risk (callReview.ts). Never what was said. */
   risks?: string[];
+  /** The calling campaign it was part of (callCampaigns.ts). */
+  campaignId?: string;
 }
 
 export interface ComplianceCertificate {
@@ -716,6 +720,10 @@ export class BiscuitDB extends Dexie {
   priceRules!: Table<import('./pricing').PriceRule, string>;
   bundles!: Table<import('./pricing').Bundle, string>;
   callReviews!: Table<import('./callReviewStore').CallReview, string>;
+  phoneEvents!: Table<import('./missedCalls').PhoneEvent, string>;
+  phoneSetup!: Table<import('./missedCalls').PhoneSetup, string>;
+  callCampaigns!: Table<import('./callCampaigns').CallCampaign, string>;
+  callCampaignPeople!: Table<import('./callCampaigns').CampaignPerson, string>;
   callScores!: Table<import('./callReviewStore').CallScore, string>;
   callExamples!: Table<import('./callReviewStore').CallExample, string>;
   callSetup!: Table<import('./callReview').Scorecard | import('./callReview').CallRules, string>;
@@ -1033,6 +1041,13 @@ export class BiscuitDB extends Dexie {
     // Pictures in training courses (courses.ts).
     this.version(55).stores({
       trainingPics: 'id, moduleId'
+    });
+    // What the phone system says about incoming calls (missedCalls.ts), and lists of people to ring (callCampaigns.ts).
+    this.version(56).stores({
+      phoneEvents: 'id, at',
+      phoneSetup: 'id',
+      callCampaigns: 'id',
+      callCampaignPeople: 'id, campaignId, contactId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
