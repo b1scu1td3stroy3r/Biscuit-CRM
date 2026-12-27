@@ -6,6 +6,7 @@ import {
   AlertCircle, Download, Database, ShieldCheck, ArrowRight, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
+import { randomRef } from '../packages/storage/src/refs';
 import { useOwnFields } from './OwnFields';
 import { parseContactsCSV, parseStaffCSV } from '../packages/storage/src/importUtils';
 import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppliersCSV, QuoteImport, SupplierRow } from '../packages/storage/src/importRecords';
@@ -140,7 +141,6 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
     try {
       if (activeTrack === 'contacts') {
         let importedCount = 0;
-        const currentCount = await db.contacts.count();
         const [existingContacts, roster] = await Promise.all([db.contacts.toArray(), db.employees.toArray()]);
         const seen = new Set(existingContacts.map((c) => `${(c.company || '').toLowerCase()}|${(c.email || '').toLowerCase()}`));
         let duplicates = 0;
@@ -152,7 +152,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           const dupKey = `${(item.company || '').toLowerCase()}|${(item.email || '').toLowerCase()}`;
           if (seen.has(dupKey)) { duplicates++; continue; }
           seen.add(dupKey);
-          const accNumber = `ACC-${10001 + currentCount + importedCount}`;
+          const accNumber = randomRef('ACC');
           // The account manager becomes the account owner (they get XP when its invoices are paid).
           const owner = item.accountManager ? findSelf(roster, item.accountManager) : undefined;
 

@@ -9,7 +9,7 @@ import { toTable, withOwnFields } from '../packages/storage/src/accountingImport
 import { saveContacts } from '../packages/storage/src/accountingImportStore';
 import { parseContactsCSV } from '../packages/storage/src/importUtils';
 import { finishJob } from '../packages/storage/src/jobStore';
-import { cleanOwnFields, fieldsOn, fillWith, newOwnId, OWN_ID, ownCells, OwnField, ownFieldsProblem, OwnTest, ownValue, readOwn, showOwn, startTest, stillToFill, testHolds, testProblem } from '../packages/storage/src/ownFields';
+import { cleanOwnFields, fieldsOn, fillWith, newOwnId, OWN_ID, ownCells, OwnField, ownFieldsProblem, OwnTest, ownValue, readOwn, showOwn, spellOwn, startTest, stillToFill, testHolds, testProblem } from '../packages/storage/src/ownFields';
 import { ownFields, saveOwn } from '../packages/storage/src/ownFieldStore';
 import { cleanSteps, NO_EVIDENCE, stepsProblem, stepState } from '../packages/storage/src/salesSteps';
 import { moveStock } from '../packages/storage/src/stockStore';
@@ -238,4 +238,10 @@ describe('getting them in', () => {
     expect((await db.contacts.get(c.id!))!.customFields[GATE.id]).toBe('99');
     expect((await db.enquiries.toArray()).length).toBe(2);
   });
+});
+
+it('shows two people’s versions by name, not by ID', () => {
+  const [gate, by] = [{ id: newOwnId(), on: 'customer', label: 'Gate code', type: 'text' }, { id: newOwnId(), on: 'customer', label: 'name', type: 'date' }] as OwnField[];
+  expect(spellOwn({ name: 'Pat', customFields: { [gate.id]: '4821', [by.id]: '2027-01-06', old: 'x' } }, [gate, by])).toEqual({ name: 'Pat', 'Gate code': '4821', 'name (your field)': '6 January 2027', old: 'x' });
+  expect(spellOwn({ name: 'Pat' }, [gate])).toEqual({ name: 'Pat' });
 });

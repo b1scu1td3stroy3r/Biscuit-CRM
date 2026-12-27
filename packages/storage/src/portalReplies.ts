@@ -79,7 +79,10 @@ async function take(portalId: string, send: Record<string, any>): Promise<boolea
     return true;
   }
   const q = obj(body.quote);
-  if ((body.kind !== 'yes' && body.kind !== 'no') || !PORTAL_ID.test(String(q.ref))) return true;
+  if (typeof body.kind !== 'string') return true;
+  // From a newer portal than this Biscuit knows about. It's left for one that does, and the portal lets go of it after 30 days.
+  if (body.kind !== 'yes' && body.kind !== 'no') return false;
+  if (!PORTAL_ID.test(String(q.ref))) return true;
   await keep({ id: String(send.id), kind: body.kind, contactId: contact.id, portalId, at, name: typeof body.name === 'string' ? line(body.name, 80) : '', quote: { ref: q.ref, number: typeof q.number === 'string' ? line(q.number, 40) : '', version: Number(q.version) || 0, total: Number(q.total) || 0 }, state: 'new', updatedAt: stamp() });
   return true;
 }

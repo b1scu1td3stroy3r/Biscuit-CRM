@@ -12,10 +12,11 @@ import { InvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/in
 import { ukDate } from '../packages/storage/src/invoicing';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import type { PriceRule } from '../packages/storage/src/pricing';
-import { basketTotal, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, TILL_VAT, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
-import { closeTill, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
-import { rateFor, VAT_CODES, VatCode } from '../packages/storage/src/vat';
-import { findScan, Scan } from '../packages/storage/src/warehouse';
+import { basketTotal, cardLeft, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, giveBack, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, TILL_VAT, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
+import { COST_KINDS } from '../packages/storage/src/costKinds';
+import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
+import { PURCHASE_VAT_CODES, rateFor, VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { batchKey, findScan, Held, holdings, movesOf, readScan, Scan } from '../packages/storage/src/warehouse';
 import { printHtml } from '../lib/printWindow';
 import { ScanBox } from './WarehouseDesk';
 
@@ -33,13 +34,15 @@ const NAME = 'biscuit_till_name', FULL = 'biscuit_till_full', BASKET = 'biscuit_
 const stored = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
 
-interface Data { items: InventoryItem[]; rules: PriceRule[]; contacts: Contact[]; shifts: TillShift[]; settings: InvoiceSettings }
+interface Data { items: InventoryItem[]; rules: PriceRule[]; contacts: Contact[]; shifts: TillShift[]; settings: InvoiceSettings; /** Batches and serial numbers in stock, by code. */ held: Map<string, Held[]> }
 function useTill(): Data | null | 'error' {
   const [d, setD] = useState<Data | null | 'error'>(null);
   useEffect(() => {
     const s = liveQuery(async () => {
       const [items, rules, contacts, shifts, settings] = await Promise.all([db.inventory.toArray(), db.priceRules.toArray(), db.contacts.toArray(), db.tillShifts.toArray(), loadInvoiceSettings()]);
-      return { items: items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), rules, contacts, shifts, settings };
+      const held = new Map<string, Held[]>();
+      for (const i of items.filter((x) => x.tracks)) { const code = db.stockMovements.where('sku').equals(i.sku); held.set(i.sku, holdings(movesOf(i, await (i.syncId ? code.or('itemSyncId').equals(i.syncId) : code).toArray())).filter((h) => h.batch && h.qty > 0)); }
+      return { held, items: items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), rules, contacts, shifts, settings };
     }).subscribe({ next: setD, error: () => setD('error') });
     return () => s.unsubscribe();
   }, []);
@@ -95,6 +98,22 @@ function OpenIt({ d, by }: { d: Data; by: string }) {
 
 // ---------------------------------------------------------------- selling
 
+/** A scanner types very fast and presses Enter. This catches it wherever the page was last touched, so Enter can't press the last button again. */
+function useScanner(onScan: (s: Scan) => void) {
+  const f = useRef(onScan); useEffect(() => { f.current = onScan; });
+  useEffect(() => {
+    let text = '', last = 0;
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
+      if (e.timeStamp - last > 120) text = '';
+      last = e.timeStamp;
+      if (e.key === 'Enter' && text.length >= 3) { e.preventDefault(); const t = text; text = ''; f.current(readScan(t)); } else if (e.key.length === 1) text += e.key;
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
+}
+
 interface Row extends TillLine { /** Someone typed the price. */ fixed?: boolean }
 function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
   const registered = !!d.settings.company.vatNumber?.trim();
@@ -104,21 +123,28 @@ function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
   const customer = d.contacts.find((c) => String(c.id) === who);
   // Prices follow the rules as the basket changes: three for two starts at three.
   const lines = useMemo(() => rows.map((r): Row & { hint?: string } => {
-    const item = r.sku && !r.fixed ? d.items.find((i) => i.sku === r.sku) : undefined, p = item && tillPrice(item, r.quantity, d.rules, today(), registered, customer?.id);
+    const item = r.sku && !r.fixed ? d.items.find((i) => i.sku === r.sku) : undefined, p = item && tillPrice(item, rows.filter((x) => x.sku === r.sku && !x.fixed).reduce((t, x) => t + (Number(x.quantity) || 0), 0), d.rules, today(), registered, customer?.id);
     if (!p) return r;
     const { usual: _u, why: _w, ...rest } = r;
     return { ...rest, each: p.each, code: registered ? item!.vatCode! : 'outside_scope', ...(p.each < p.usual ? { usual: p.usual, why: p.why } : {}), ...(p.next ? { hint: `${p.next.more} more makes them ${gbp(p.next.each)} each` } : {}) };
   }), [rows, d.items, d.rules, registered, customer?.id]);
   const total = basketTotal(lines), vat = registered ? vatInside(lines).reduce((t, v) => t + v.vat, 0) : 0, problem = lines.map((l) => lineProblem(l, registered)).find(Boolean);
   const change = (id: string, to: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...to } : r)));
-  const add = (i: InventoryItem) => {
+  const add = (i: InventoryItem, scanned?: Scan) => {
     setError(''); setDone(null);
-    if (i.tracks) return setError(`${i.name} is followed by batch or serial number, so sell it with an order instead.`);
     if (!tillPrice(i, 1, [], today(), registered)) return setAsking(i);
-    setRows((rs) => { const had = rs.find((r) => r.sku === i.sku && !r.fixed); return had ? rs.map((r) => (r === had ? { ...r, quantity: Math.round((r.quantity + 1) * 1000) / 1000 } : r)) : [...rs, { id: newRecordId(), sku: i.sku, name: i.name, quantity: 1, each: 0, code: 'outside_scope' }]; });
+    const held = d.held.get(i.sku) ?? [], code = scanned?.serial ?? scanned?.batch, batches = [...new Set(held.map((h) => h.batch))];
+    // One that's scanned, or the only batch there is. Otherwise it's asked for in the basket.
+    const h = code ? held.find((x) => x.batch === batchKey(code)) : i.tracks === 'batch' && batches.length === 1 ? held[0] : undefined;
+    if (i.tracks === 'serial' && h && rows.some((r) => r.sku === i.sku && r.batch === h.batch)) return setError(`${h.batch} is already in the basket.`);
+    setRows((rs) => { const had = i.tracks === 'serial' ? undefined : rs.find((r) => r.sku === i.sku && !r.fixed && r.batch === h?.batch); return had ? rs.map((r) => (r === had ? { ...r, quantity: Math.round((r.quantity + 1) * 1000) / 1000 } : r)) : [...rs, { id: newRecordId(), sku: i.sku, name: i.name, quantity: 1, each: 0, code: 'outside_scope', ...(h ? { batch: h.batch, expires: h.expires } : {}) }]; });
   };
-  const scan = (s: Scan) => { const hit = findScan(s, d.items, []); if (hit.item) return add(hit.item); setDone(null); setError(`Nothing in stock has ${s.text}. Look for it by name, or add it as something else.`); };
-  const q = find.trim().toLowerCase(), shown = d.items.filter((i) => !i.tracks && (q ? `${i.name} ${i.sku} ${i.category}`.toLowerCase().includes(q) : i.tillPrice != null)).slice(0, 60);
+  const scan = (s: Scan) => { if (paying) return setError('Finish this payment first, or press Back to add more.'); const hit = findScan(s, d.items, []); if (hit.item) return add(hit.item, s); setDone(null); setError(`Nothing in stock has ${s.text}. Look for it by name, or add it as something else.`); };
+  useScanner(scan);
+  const q = find.trim().toLowerCase(), shown = d.items.filter((i) => (q ? `${i.name} ${i.sku} ${i.category}`.toLowerCase().includes(q) : i.tillPrice != null)).slice(0, 60);
+  // On a phone the basket is under everything that's for sale.
+  const basket = useRef<HTMLDivElement>(null), [near, setNear] = useState(false);
+  useEffect(() => { const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { threshold: 0.3 }); if (basket.current) o.observe(basket.current); return () => o.disconnect(); }, []);
   const finish = async (cardPaid: number, given: number) => {
     const s = await sell({ id: saleId, shiftId: shift.id, lines: lines.map(({ hint: _h, fixed: _f, ...l }) => l), card: cardPaid, given, by, ...(customer ? { contactId: customer.id, customerName: customer.company || customer.name } : {}) });
     setRows([]); setSaleId(newRecordId()); setWho(''); setPaying(false); setDone(s);
@@ -134,11 +160,12 @@ function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">{shown.map((i) => { const p = tillPrice(i, 1, d.rules, today(), registered, customer?.id); return <button key={i.id} onClick={() => add(i)} className="min-h-16 rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 text-left hover:border-amber-400"><span className="line-clamp-2 text-sm font-semibold">{i.name}</span><span className="text-xs text-slate-400">{p ? gbp(p.each) : 'No price yet'}</span></button>; })}</div>
         {!shown.length && <p className="text-sm text-slate-400">{q ? 'Nothing by that name.' : 'Things with a shop price show here. Set one on a stock item, or look for it by name.'}</p>}
       </div>
-      <div className={`${card} space-y-3 lg:sticky lg:top-4`}>
+      {rows.length > 0 && !paying && !near && <button className={`${go} fixed inset-x-4 bottom-20 z-20 py-3 text-sm shadow-lg md:bottom-4 lg:hidden`} onClick={() => basket.current?.scrollIntoView({ behavior: 'smooth' })}>Basket: {gbp(total)}</button>}
+      <div ref={basket} role="region" aria-label="Basket" className={`${card} scroll-mt-4 space-y-3 lg:sticky lg:top-4`}>
         {done ? <Done sale={done} d={d} onNext={() => setDone(null)} /> : <>
           <h2 className="font-bold">Basket</h2>
           {!lines.length && <p className="text-sm text-slate-400">Nothing in it yet.</p>}
-          <ul className="divide-y divide-slate-800">{lines.map((l) => { const item = d.items.find((i) => i.sku === l.sku), note = item && stockNote(item, l.quantity); return <Line key={l.id} l={l} note={note} onChange={(to) => change(l.id, to)} onRemove={() => setRows((r) => r.filter((x) => x.id !== l.id))} />; })}</ul>
+          <ul className="divide-y divide-slate-800">{lines.map((l) => { const item = d.items.find((i) => i.sku === l.sku), note = item && stockNote(item, l.quantity); return <Line key={l.id} l={l} note={note} tracks={item?.tracks} held={item ? d.held.get(item.sku) ?? [] : []} onChange={(to) => change(l.id, to)} onRemove={() => setRows((r) => r.filter((x) => x.id !== l.id))} />; })}</ul>
           {lines.length > 0 && <>
             <label className={label}>Customer (optional)<select className={input} value={who} onChange={(e) => setWho(e.target.value)}><option value="">No one in particular</option>{[...d.contacts].sort((a, b) => (a.company || a.name).localeCompare(b.company || b.name)).map((c) => <option key={c.id} value={c.id}>{c.company || c.name}</option>)}</select></label>
             <p className="flex items-baseline justify-between"><span className="text-sm text-slate-300">To pay{registered && <span className="block text-xs text-slate-400">includes {gbp(vat)} VAT</span>}</span><b className="text-2xl">{gbp(total)}</b></p>
@@ -151,19 +178,22 @@ function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
   );
 }
 
-function Line({ l, note, onChange, onRemove }: { l: Row & { hint?: string }; note?: string | null; onChange: (to: Partial<Row>) => void; onRemove: () => void }) {
+function Line({ l, note, tracks, held, onChange, onRemove }: { l: Row & { hint?: string }; note?: string | null; tracks?: InventoryItem['tracks']; held: Held[]; onChange: (to: Partial<Row>) => void; onRemove: () => void }) {
   const [editing, setEditing] = useState(false), [price, setPrice] = useState('');
+  const batches = [...new Map(held.map((h) => [h.batch!, h])).values()].sort((a, z) => (a.expires ?? '9').localeCompare(z.expires ?? '9'));
   const step = (n: number) => { const q = Math.round((l.quantity + n) * 1000) / 1000; if (q > 0) onChange({ quantity: q }); else onRemove(); };
   return (
     <li className="space-y-1 py-2 text-sm">
       <div className="flex items-start justify-between gap-2"><span className="min-w-0 break-words font-semibold">{l.name}</span><b>{gbp(lineTotal(l))}</b></div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <button aria-label={`One fewer ${l.name}`} className={`${quiet} px-2`} onClick={() => step(-1)}><Minus className="h-3.5 w-3.5" /></button>
-        <input aria-label={`How many ${l.name}`} type="number" min="0.001" step="any" className={`${box} w-16 text-center`} value={Number.isFinite(l.quantity) ? l.quantity : ''} onChange={(e) => onChange({ quantity: num(e.target.value) })} />
-        <button aria-label={`One more ${l.name}`} className={`${quiet} px-2`} onClick={() => step(1)}><Plus className="h-3.5 w-3.5" /></button>
+        {!(tracks === 'serial' && l.batch) && <><button aria-label={`One fewer ${l.name}`} className={`${quiet} px-2`} onClick={() => step(-1)}><Minus className="h-3.5 w-3.5" /></button>
+        <input aria-label={`How many ${l.name}`} type="number" min="0.001" step="any" className={`${box} w-20 text-center`} value={Number.isFinite(l.quantity) ? l.quantity : ''} onChange={(e) => onChange({ quantity: num(e.target.value) })} />
+        <button aria-label={`One more ${l.name}`} className={`${quiet} px-2`} onClick={() => step(1)}><Plus className="h-3.5 w-3.5" /></button></>}
         <button className="ml-1 text-xs text-slate-300 underline" onClick={() => { setPrice(l.each.toFixed(2)); setEditing(true); }}>{gbp(l.each)} each</button>
         <button aria-label={`Take ${l.name} out`} className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-slate-800" onClick={onRemove}><X className="h-4 w-4" /></button>
       </div>
+      {tracks && <select aria-label={`${tracks === 'serial' ? 'Serial number' : 'Batch'} of ${l.name}`} className={input} value={l.batch ?? ''} onChange={(e) => { const h = batches.find((x) => x.batch === e.target.value); onChange({ batch: h?.batch, expires: h?.expires, ...(h && tracks === 'serial' ? { quantity: 1 } : {}) }); }}><option value="">{tracks === 'serial' ? 'Which serial number? Not sure' : 'Which batch? Not sure'}</option>{batches.map((h) => <option key={h.batch} value={h.batch}>{h.batch}{h.expires ? `, ${h.expires < today() ? 'out of date since' : 'to'} ${ukDate(h.expires)}` : ''}</option>)}</select>}
+      {l.expires && l.expires < today() && <p role="alert" className="text-xs text-rose-300">This passed its date on {ukDate(l.expires)}.</p>}
       {editing && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const n = num(price); if (!(n >= 0)) return; const usual = l.usual ?? l.each; onChange({ each: Math.round(n * 100) / 100, fixed: true, code: l.code, ...(l.sku ? { usual, why: CHANGED } : {}) }); setEditing(false); }}><input autoFocus aria-label={`New price for ${l.name}`} type="number" min="0" step="0.01" className={input} value={price} onChange={(e) => setPrice(e.target.value)} /><button className={quiet}>Change price</button></form>}
       {l.why && <p className="text-xs text-emerald-300">{l.why}, usually {gbp(l.usual!)}{l.fixed && <button className="ml-2 text-slate-300 underline" onClick={() => onChange({ fixed: undefined })}>Put it back</button>}</p>}
       {l.hint && <p className="text-xs text-slate-400">{l.hint}</p>}
@@ -256,15 +286,16 @@ function Back({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
 function One({ s, d, shift, by }: { s: TillSale; d: Data; shift: TillShift; by: string }) {
   const [rel, setRel] = useState<TillSale[]>([]), [qty, setQty] = useState<Record<string, string>>({}), [damaged, setDamaged] = useState<Record<string, boolean>>({}), [how, setHow] = useState<PaidBy>(s.paid.some((p) => p.how === 'card') ? 'card' : 'cash'), [reason, setReason] = useState(''), [id, setId] = useState(newRecordId), [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState<TillSale | null>(null);
   useEffect(() => { const x = liveQuery(async () => [...(await db.tillSales.where('refundOf').equals(s.id).toArray()), ...(s.refundOf ? [await db.tillSales.get(s.refundOf)].filter((v): v is TillSale => !!v) : [])]).subscribe({ next: setRel, error: () => {} }); return () => x.unsubscribe(); }, [s.id, s.refundOf]);
-  const original = rel.find((x) => x.id === s.refundOf), left = leftToReturn(s, rel), back = s.lines.map((l) => ({ lineId: l.id, quantity: num(qty[l.id] ?? '') || 0, restock: !damaged[l.id] })), r = refundFor(s, rel, back), any = back.some((b) => b.quantity > 0);
+  const original = rel.find((x) => x.id === s.refundOf), left = leftToReturn(s, rel), back = s.lines.map((l) => ({ lineId: l.id, quantity: num(qty[l.id] ?? '') || 0, restock: !damaged[l.id] })), r = refundFor(s, rel, back), any = back.some((b) => b.quantity > 0), toCard = cardLeft(s, rel), paid = 'problem' in r ? [] : giveBack(r.total, toCard > 0 ? how : 'cash', toCard), part = (h: PaidBy) => -(paid.find((p) => p.how === h)?.amount ?? 0);
   return (
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-sm">
       <Receipt sale={s} d={d} original={original} />
-      {s.refundOf ? <p className="text-xs text-slate-400">{s.reason}</p> : [...left.values()].every((n) => n <= 0) ? <p className="text-slate-400">All of this has been refunded.</p> : <form aria-label="Refund" className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try { setMade(await refund({ id, shiftId: shift.id, saleId: s.id, back: back.filter((b) => b.quantity > 0), how, reason, by })); setId(newRecordId()); setQty({}); setReason(''); } catch (x) { setError(why(x)); } finally { setBusy(false); } }}>
+      <HowPaid s={s} shift={shift} by={by} />
+      {s.refundOf ? <p className="text-xs text-slate-400">{s.reason}</p> : [...left.values()].every((n) => n <= 0) ? <p className="text-slate-400">All of this has been refunded.</p> : <form aria-label="Refund" className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try { setMade(await refund({ id, shiftId: shift.id, saleId: s.id, back: back.filter((b) => b.quantity > 0), how: toCard > 0 ? how : 'cash', reason, by })); setId(newRecordId()); setQty({}); setReason(''); } catch (x) { setError(why(x)); } finally { setBusy(false); } }}>
         <p className="font-semibold">Refund</p>
         {s.lines.filter((l) => left.get(l.id)! > 0).map((l) => <div key={l.id} className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-40">{l.name} <span className="text-slate-400">({left.get(l.id)} at {gbp(l.each)})</span></span><input aria-label={`How many ${l.name} are coming back`} type="number" min="0" max={left.get(l.id)} step="any" placeholder="0" className={`${box} w-20`} value={qty[l.id] ?? ''} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />{l.sku && <label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={!!damaged[l.id]} onChange={(e) => setDamaged({ ...damaged, [l.id]: e.target.checked })} /> Can’t be sold again</label>}</div>)}
-        {any && <><div className="grid gap-3 sm:grid-cols-2"><label className={label}>Why<input required maxLength={200} className={input} value={reason} onChange={(e) => setReason(e.target.value)} /></label><label className={label}>Give it back by<select className={input} value={how} onChange={(e) => setHow(e.target.value as PaidBy)}><option value="cash">Cash</option><option value="card">Card</option></select></label></div>
-          {'problem' in r ? <p className="text-rose-300">{r.problem}</p> : <p>{how === 'card' ? <>Refund <b>{gbp(-r.total)}</b> on your card machine first, then press the button.</> : <>Give them <b>{gbp(-r.total)}</b>.</>}</p>}
+        {any && <><div className="grid gap-3 sm:grid-cols-2"><label className={label}>Why<input required maxLength={200} className={input} value={reason} onChange={(e) => setReason(e.target.value)} /></label><label className={label}>Give it back by<select className={input} value={toCard > 0 ? how : 'cash'} onChange={(e) => setHow(e.target.value as PaidBy)}><option value="cash">Cash</option>{toCard > 0 && <option value="card">Card</option>}</select>{toCard <= 0 && s.total > 0 && <span className="block text-slate-400">Nothing is left to go back to a card.</span>}</label></div>
+          {'problem' in r ? <p className="text-rose-300">{r.problem}</p> : <p>{part('card') > 0 && <>Refund <b>{gbp(part('card'))}</b> on your card machine first, to the card they paid with. </>}{part('cash') > 0 && <>Give them <b>{gbp(part('cash'))}</b> in cash.</>}</p>}
           <button disabled={busy || 'problem' in r} className={go}>Record the refund</button></>}
         {error && <p role="alert" className="text-rose-300">{error}</p>}
       </form>}
@@ -273,20 +304,34 @@ function One({ s, d, shift, by }: { s: TillSale; d: Data; shift: TillShift; by: 
   );
 }
 
+/** Rung up the wrong way: until the till's closed, it can be put right. */
+function HowPaid({ s, shift, by }: { s: TillSale; shift: TillShift; by: string }) {
+  const [part, setPart] = useState<string | null>(null), [error, setError] = useState(''), onCard = Math.abs(s.paid.find((p) => p.how === 'card')?.amount ?? 0), size = Math.abs(s.total);
+  const fix = async (card: number) => { setError(''); try { await fixPaid(s.id, card, by); setPart(null); } catch (e) { setError(why(e)); } };
+  return (
+    <div className="space-y-2 text-xs text-slate-400">
+      <p>{s.refundOf ? 'Given back' : 'Paid'} {onCard === 0 ? 'in cash' : onCard === size ? 'by card' : `${gbp(onCard)} by card and ${gbp(size - onCard)} in cash`}.{s.shiftId === shift.id && size > 0 && part === null && <> Not right? {onCard < size && <button className="underline" onClick={() => fix(size)}>It was all card</button>} {onCard > 0 && <button className="underline" onClick={() => fix(0)}>It was all cash</button>} <button className="underline" onClick={() => setPart('')}>Some of each</button></>}</p>
+      {part !== null && <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void fix(num(part)); }}><label className={label}>How much was by card (£)<input autoFocus required type="number" min="0" max={size} step="0.01" className={input} value={part} onChange={(e) => setPart(e.target.value)} /></label><button className={go}>Save</button><button type="button" className={quiet} onClick={() => setPart(null)}>Cancel</button></form>}
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- cash and closing
 
 function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: TillSale[]; by: string; onClosed: () => void; d: Data }) {
-  const [m, setM] = useState({ kind: 'to_bank' as CashKind, amount: '', note: '' }), [counted, setCounted] = useState(''), [banked, setBanked] = useState(''), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [m, setM] = useState({ kind: 'to_bank' as CashKind, amount: '', note: '', account: '', code: '' as VatCode | '' }), [counted, setCounted] = useState(''), [banked, setBanked] = useState(''), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const r = report(sales), should = expectedCash(shift, sales), n = num(counted), diff = Number.isFinite(n) ? Math.round((n - should) * 100) / 100 : null;
   const basket = (() => { try { const b = JSON.parse(stored(BASKET)); return b.shift === shift.id && b.rows.length > 0; } catch { return false; } })();
   return (
     <div className="grid max-w-4xl items-start gap-4 md:grid-cols-2">
-      <form aria-label="Cash in or out" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); setError(''); try { await moveCash(shift.id, { ...m, amount: num(m.amount), by }); setM({ ...m, amount: '', note: '' }); } catch (x) { setError(why(x)); } }}>
+      <form aria-label="Cash in or out" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); setError(''); try { await moveCash(shift.id, { ...m, account: m.account || undefined, code: m.code || undefined, amount: num(m.amount), by }); setM({ ...m, amount: '', note: '', account: '', code: '' }); } catch (x) { setError(why(x)); } }}>
         <h2 className="font-bold">Cash in or out</h2>
         <label className={label}>What for<select className={input} value={m.kind} onChange={(e) => setM({ ...m, kind: e.target.value as CashKind })}>{(Object.keys(CASH_KINDS) as CashKind[]).map((k) => <option key={k} value={k}>{CASH_KINDS[k]}</option>)}</select></label>
         <label className={label}>How much (£)<input required type="number" min="0.01" step="0.01" className={input} value={m.amount} onChange={(e) => setM({ ...m, amount: e.target.value })} /></label>
         <label className={label}>{m.kind === 'spent' ? 'What was it' : 'Note (optional)'}<input required={m.kind === 'spent'} maxLength={200} className={input} value={m.note} onChange={(e) => setM({ ...m, note: e.target.value })} /></label>
-        {m.kind === 'spent' && !!d.settings.company.vatNumber?.trim() && <p className="text-xs text-slate-400">No VAT is claimed back on this. If you have a VAT receipt, use an expense claim instead.</p>}
+        {m.kind === 'spent' && <label className={label}>Kind of cost<select required className={input} value={m.account} onChange={(e) => setM({ ...m, account: e.target.value })}><option value="">Choose…</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select></label>}
+        {m.kind === 'spent' && !!d.settings.company.vatNumber?.trim() && <label className={label}>VAT on the receipt<select required className={input} value={m.code} onChange={(e) => setM({ ...m, code: e.target.value as VatCode })}><option value="">Choose…</option>{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select><span className="block text-slate-400">Keep the receipt. If it isn’t a VAT receipt, choose Outside the scope of VAT.</span></label>}
         <button className={quiet}>Record it</button>
         {shift.cash.length > 0 && <ul className="space-y-1 text-xs text-slate-300">{shift.cash.map((c) => <li key={c.id} className="flex justify-between gap-2"><span>{clock(c.at)} {CASH_KINDS[c.kind]}{c.note && `: ${c.note}`}</span><b>{c.kind === 'from_bank' ? '+' : '−'}{gbp(c.amount)}</b></li>)}</ul>}
       </form>
