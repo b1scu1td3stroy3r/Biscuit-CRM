@@ -87,6 +87,8 @@ import CommandPalette from '../components/CommandPalette';
 import HealthWizard from '../components/HealthWizard';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
+import { moveCustomer, stepsLeft } from '../packages/storage/src/salesStepStore';
+import { stepLabel } from '../packages/storage/src/salesSteps';
 import { boardStage } from '../packages/storage/src/pipelineStage';
 import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
@@ -347,6 +349,8 @@ function Dashboard() {
         return;
       }
     }
+    const left = await stepsLeft(salesOrderContact.id!, 'Sales');
+    if (left.length && !confirm(`These sales steps aren't done for ${salesOrderContact.company || salesOrderContact.name}:\n\n• ${left.map(s => stepLabel(s.step)).join('\n• ')}\n\nRaise the order anyway? It will be noted in the audit log.`)) return;
     const orderNum = randomRef('ORD');
 
     // Reserve stock through the stock engine: what's available is reserved,
@@ -375,8 +379,8 @@ function Dashboard() {
 
     // Move Contact to Active Sales / Closed Deals stage
     try {
+      await moveCustomer(salesOrderContact.id!, 'Sales', senderName, `Order ${orderNum}`);
       setContacts(prev => prev.map(c => c.id === salesOrderContact.id ? { ...c, stage: 'Sales' } : c));
-      await db.contacts.update(salesOrderContact.id, { stage: 'Sales' });
     } catch (err) {
       console.warn('Could not update contact stage in db', err);
     }
@@ -1015,23 +1019,17 @@ function Dashboard() {
   const advanceStage = async (contact: Contact) => {
     const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(contact.stage));
     if (currentIndex >= PIPELINE_STAGES.length - 1) return;
+    await moveTo(contact, PIPELINE_STAGES[currentIndex + 1].key);
+  };
 
-    const nextStage = PIPELINE_STAGES[currentIndex + 1].key;
+  /** If sales steps are still to do, they aren't moved and their record opens to show what's left. */
+  const moveTo = async (contact: Contact, nextStage: Contact['stage']) => {
+    const { moved } = await moveCustomer(contact.id!, nextStage, senderName);
+    if (!moved) {
+      setSelectedDealForDrawer(contact);
+      return;
+    }
     const now = new Date().toISOString();
-
-    await db.contacts.update(contact.id!, {
-      stage: nextStage,
-      synced: false,
-      updatedAt: now,
-    });
-
-    await db.outbox.add({
-      type: 'UPDATE',
-      table: 'contacts',
-      payload: { id: contact.id, stage: nextStage, updatedAt: now },
-      timestamp: Date.now(),
-    });
-
 
     if (nextStage === 'Customer Service') {
       const who = contact.company || contact.name;
@@ -1699,7 +1697,7 @@ function Dashboard() {
 
       {/* Navigation Tab Bar */}
       <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
-        {(!isMD && allowedTabs.includes('kanban')) && (
+        {allowedTabs.includes('kanban') && (
           <button
             onClick={() => setViewMode('kanban')}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
@@ -2569,10 +2567,11 @@ function Dashboard() {
 
       {/* Deal Detail Drawer */}
       <DealDetailDrawer
-        contact={selectedDealForDrawer}
+        contact={contacts.find(c => c.id === selectedDealForDrawer?.id) ?? selectedDealForDrawer}
         isOpen={Boolean(selectedDealForDrawer)}
         onClose={() => setSelectedDealForDrawer(null)}
         onAdvanceStage={advanceStage}
+        onMoveTo={moveTo}
         currentUser={senderName}
         onContactUpdated={() => {
           loadData();

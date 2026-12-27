@@ -9,6 +9,9 @@ import {
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
+import { CustomerSteps } from './SalesSteps';
+import { stepsLeft } from '../packages/storage/src/salesStepStore';
+import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
@@ -19,6 +22,8 @@ interface DealDetailDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onAdvanceStage: (contact: Contact) => void;
+  /** Moves them straight to a stage, if their sales steps allow it. */
+  onMoveTo: (contact: Contact, to: Contact['stage']) => Promise<unknown>;
   onContactUpdated: () => void;
   /** Who is logging calls (shown as the caller and given any follow-up task). */
   currentUser?: string;
@@ -27,6 +32,7 @@ interface DealDetailDrawerProps {
 const STAGES = [
   'Prospect',
   'Lead',
+  'Callback',
   'Sales',
   'Procurement',
   'Logistics',
@@ -39,6 +45,7 @@ export default function DealDetailDrawer({
   isOpen,
   onClose,
   onAdvanceStage,
+  onMoveTo,
   onContactUpdated,
   currentUser = '',
 }: DealDetailDrawerProps) {
@@ -81,6 +88,7 @@ export default function DealDetailDrawer({
   }, [activeTab]);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState<Partial<Contact>>({});
+  const [stepsBlock, setStepsBlock] = useState('');
   const [newNote, setNewNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [showCallLog, setShowCallLog] = useState(false);
@@ -90,11 +98,11 @@ export default function DealDetailDrawer({
   const [callDuration, setCallDuration] = useState('');
   const [callNotes, setCallNotes] = useState('');
 
+  useEffect(() => { setStepsBlock(''); setIsEditing(false); }, [contact?.id]);
   useEffect(() => {
-    if (contact) {
-      setFormData(contact);
-    }
-  }, [contact]);
+    // Not while they're typing: a colleague's change arriving mustn't wipe it.
+    if (contact && !isEditing) setFormData(contact);
+  }, [contact, isEditing]);
 
   if (!isOpen || !contact) return null;
 
@@ -124,7 +132,8 @@ export default function DealDetailDrawer({
       timestamp: new Date().toISOString(),
     });
     const plan = planFollowUp(contact, callNext, { today: new Date().toISOString(), dueOn: callFollowOn || undefined, assignee: currentUser || 'Unassigned', bankHolidays: await ourBankHolidays() });
-    await applyFollowUp(contact.id, plan).catch(() => undefined);
+    const done = await applyFollowUp(contact.id, plan).catch(() => undefined);
+    if (done?.left) alert(`The call is logged. ${contact.name} hasn’t moved to ${plan.stage} yet. Still to do: ${done.left.join(', ')}.`);
     if (plan.task || plan.stage) onContactUpdated();
     setShowCallLog(false);
     setCallDuration('');
@@ -140,7 +149,14 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
-      const { saidYesAt: _, ...details } = formData; // changed by its own button since the panel opened
+      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, ...details } = formData; // changed by their own buttons since the panel opened
+      const to = formData.stage;
+      if (to && to !== contact.stage) {
+        const left = await stepsLeft(contact.id, to);
+        if (left.length) { setStepsBlock(`Still to do before ${to}: ${left.map((s) => stepLabel(s.step)).join(', ')}. Nothing was saved. Put the stage back to save the rest.`); return; }
+        if (to === 'Winback') details.stepsFrom = now;
+      }
+      setStepsBlock('');
       const updated = {
         ...details,
         synced: false,
@@ -275,6 +291,7 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
+                      <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
@@ -407,6 +424,7 @@ export default function DealDetailDrawer({
                             <option key={s} value={s}>{s}</option>
                           ))}
                         </select>
+                        {stepsBlock && <p role="alert" className="mt-1 text-[11px] text-amber-200">{stepsBlock}</p>}
                       </div>
 
                       <div>
