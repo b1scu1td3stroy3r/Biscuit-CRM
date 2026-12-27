@@ -1218,6 +1218,7 @@ function Dashboard() {
       more('Calls', 'telephony', 'Dial, and log what was said'),
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Email templates', 'templates'),
+      { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
       { label: 'Customer problems', text: 'Tickets and complaints', view: 'customer-services', onPick: () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } },
       more('Projects', 'gantt', 'Milestones and dates'),
     ] },

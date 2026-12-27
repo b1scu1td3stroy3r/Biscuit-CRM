@@ -121,6 +121,8 @@ function base64url(s: string): string {
   return utf8b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+export const sameAddress = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
 /** Sends the email. Throws a message the UI can show. */
 export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch): Promise<{ provider: MailProvider; id?: string }> {
   checkMail(m);
