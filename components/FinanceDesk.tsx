@@ -66,10 +66,13 @@ import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/sto
 import { billPostings, inPounds, isForeign } from '../packages/storage/src/supplierBills';
 import TimeDesk from './TimeDesk';
 import ReadReceipt from './ReadReceipt';
+import UnrecordedCards from './UnrecordedCards';
+import { Unrecorded, unrecordedCards } from '../packages/storage/src/cardCheck';
+import { paymentId } from '../packages/storage/src/payLinks';
 import { readReceipt } from './ExpensesDesk';
 import { EXPENSE_CATEGORY } from '../packages/storage/src/expenses';
 import { liveQuery } from 'dexie';
-import { AmountDue, CURRENCIES, Invoice, agedDebtors, amountsDue, creditStatus, formatMoney, invoiceTotals, isOpen, paymentSplit, startingVat } from '../packages/storage/src/invoicing';
+import { AmountDue, CURRENCIES, Invoice, agedDebtors, amountsDue, belongsTo, creditStatus, draftFromDeal, formatMoney, invoiceTotals, isOpen, paymentSplit, startingVat, ukDate } from '../packages/storage/src/invoicing';
 import { invoiceForContact, issueInvoice, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
@@ -392,6 +395,11 @@ export default function FinanceDesk({
 
   // MOTO Phone Terminal Modal
   const [cardFor, setCardFor] = useState<AmountDue<Contact> | null>(null);
+  // Cards charged at Stripe that never got recorded here. Looked for when Take payments opens, and again before every charge.
+  const [unrecorded, setUnrecorded] = useState<Unrecorded[]>([]);
+  useEffect(() => {
+    if (activeTab === 'payments' && stripeAccount?.connected) unrecordedCards().then(setUnrecorded, () => {});
+  }, [activeTab, stripeAccount?.connected]);
 
   // Credit Note Modal State
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
@@ -852,6 +860,26 @@ export default function FinanceDesk({
     const inv = await issueInvoice(due.invoice, { prefix, emailOptional: true });
     await mirrorToContact(inv);
     return inv;
+  };
+
+  /** Before a card is charged: is it already paid, and which invoice will the payment be marked with? */
+  const readyToCharge = async (due: AmountDue<Contact>): Promise<string | undefined> => {
+    const found = await unrecordedCards();
+    setUnrecorded(found);
+    let id = due.invoice?.id;
+    if (!id && due.contact && due.status === 'not_invoiced') {
+      // The payment needs an invoice to point at, so a deal gets its draft now. It's issued when the card goes through.
+      const mine = (await db.invoices.toArray()).find((i) => i.status !== 'void' && belongsTo(i, due.contact as any));
+      const { termsDays, company } = await loadInvoiceSettings();
+      const draft = mine ?? draftFromDeal(due.contact as any, termsDays, startingVat(company));
+      if (!mine) await db.invoices.put(draft);
+      id = draft.id;
+    }
+    const taken = found.find((u) => u.invoiceId === id);
+    if (taken) throw new Error(`Stop: ${formatMoney(taken.amount, 'GBP')} has already been taken by card for this, on ${ukDate(taken.date)}. Close this and press Record it.`);
+    const now = id ? await db.invoices.get(id) : undefined;
+    if (now && now.status !== 'draft' && !isOpen(now)) throw new Error(`${now.number} has already been paid.`);
+    return id;
   };
 
   const handleIssueInvoice = async (due: AmountDue<Contact>) => {
@@ -1515,6 +1543,7 @@ export default function FinanceDesk({
       )}
 
       {/* VIEW 3: RECEIVE PAYMENTS (INCOMINGS) */}
+      {activeTab === 'payments' && <UnrecordedCards found={unrecorded} canEdit={canEditTax} onDone={(id) => { setUnrecorded((l) => l.filter((u) => u.id !== id)); onContactUpdated(); }} />}
       {activeTab === 'payments' && (
         due.length === 0 ? <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-sm text-slate-400">Nobody owes you anything right now.</p> : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
@@ -3058,7 +3087,8 @@ export default function FinanceDesk({
               canManage={canEditTax}
               initialAmount={cardFor.owed.toFixed(2)}
               onClose={() => setCardFor(null)}
-              onPaid={async (amount) => {
+              beforeCharge={() => readyToCharge(cardFor)}
+              onPaid={async (amount, stripeId) => {
                 // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
                 // The card has been charged by now, so a problem here must not hide the payment.
                 let settled = true;
@@ -3071,7 +3101,7 @@ export default function FinanceDesk({
                     reference = inv.number;
                     const take = isOpen(inv) ? Math.min(amount, invoiceTotals(inv).balance) : 0;
                     if (take > 0) {
-                      const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)' });
+                      const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)', ...(stripeId ? { id: paymentId(stripeId), reference: stripeId.slice(-12) } : {}) });
                       await mirrorToContact(after);
                       settled = !isOpen(after);
                     }
