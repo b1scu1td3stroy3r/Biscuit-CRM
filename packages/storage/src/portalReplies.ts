@@ -9,7 +9,7 @@ import { Contact, db } from './db';
 import { openTicket } from './customerTickets';
 import { isEmail } from './mailer';
 import { askPortal, copyFor, loadPortal, PortalError, PortalSettings, sameEmail } from './portalClient';
-import { openAsk, openReply, PORTAL_ID, quoteRef, type Locked } from './portalKeys';
+import { openAsk, openReply, PORTAL_ID, PORTAL_SECRET, quoteRef, type Locked } from './portalKeys';
 import { markAccepted, markDeclined } from './quoteStore';
 import type { Quote } from './quoting';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -18,7 +18,8 @@ import { isSample, workspaceIsCurrent } from './workspace';
 
 export interface PortalReply {
   id: string;
-  kind: 'yes' | 'no' | 'ask';
+  /** About a quote, someone asking for a link, or a contract (portalSigning.ts). */
+  kind: 'yes' | 'no' | 'ask' | 'signed' | 'changes';
   /** Who it's from. Never set for an `ask`: anyone can type an address. */
   contactId?: number;
   portalId?: string;
@@ -27,6 +28,13 @@ export interface PortalReply {
   name?: string;
   email?: string;
   quote?: { ref: string; number: string; version: number; total: number };
+  contract?: { ref: string; id: string; title: string; version: number };
+  /** Which link they were signed in with. */
+  access?: string;
+  /** The code they typed. Only Biscuit knows whether it's right. */
+  code?: string;
+  /** What they'd like changed. */
+  text?: string;
   state: 'new' | 'done' | 'aside';
   by?: string;
   /** Who's looking after it (customerInbox.ts). */
@@ -59,6 +67,15 @@ async function take(portalId: string, send: Record<string, any>): Promise<boolea
   if (body.kind === 'message') {
     const description = typeof body.text === 'string' ? long(body.text, 2000) : '';
     if (description) await openTicket({ contactId: contact.id, customerName: contact.company || contact.name, company: contact.company, accountNumber: contact.accountNumber, type: 'General', priority: 'Normal', description }, 'Customer portal', `portal-${send.id}`);
+    return true;
+  }
+  const k = obj(body.contract);
+  if (body.kind === 'signed' || body.kind === 'changes') {
+    if (!PORTAL_SECRET.test(String(k.ref)) || typeof k.id !== 'string' || !k.id || k.id.length > 100) return true;
+    await keep({
+      id: String(send.id), kind: body.kind, contactId: contact.id, portalId, at, access: a.id, email: a.email, contract: { ref: k.ref, id: k.id, title: typeof k.title === 'string' ? line(k.title, 200) : '', version: Number(k.version) || 0 }, state: 'new', updatedAt: stamp(),
+      ...(body.kind === 'signed' ? { name: typeof body.name === 'string' ? line(body.name, 80) : '', code: /^\d{7}$/.test(body.code) ? body.code : undefined } : { text: typeof body.text === 'string' ? long(body.text, 2000) : '' }),
+    });
     return true;
   }
   const q = obj(body.quote);
@@ -123,11 +140,11 @@ export async function quoteFor(r: PortalReply): Promise<{ quote: Quote } | { pro
   return { quote: open[0] };
 }
 
-const settle = (id: string, state: PortalReply['state'], by?: string) => db.portalReplies.update(id, { state, by, updatedAt: stamp() });
+export const settle = (id: string, state: PortalReply['state'], by?: string) => db.portalReplies.update(id, { state, by, updatedAt: stamp() });
 /** A person agrees that this is the customer's answer. Only then does the quote change. */
 export async function confirmReply(id: string, by?: string): Promise<Quote> {
   const r = await db.portalReplies.get(id);
-  if (!r || r.state !== 'new' || r.kind === 'ask') throw new Error('Somebody has already dealt with this.');
+  if (!r || r.state !== 'new' || (r.kind !== 'yes' && r.kind !== 'no')) throw new Error('Somebody has already dealt with this.');
   const found = await quoteFor(r);
   if ('problem' in found) throw new Error(found.problem);
   const q = await (r.kind === 'yes' ? markAccepted : markDeclined)(found.quote.id);
@@ -138,9 +155,10 @@ export async function confirmReply(id: string, by?: string): Promise<Quote> {
 export async function setAside(id: string, by?: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const r = await db.portalReplies.get(id), s = loadPortal();
   if (!r) return;
-  if (r.quote && r.portalId) {
+  const ref = r.quote?.ref ?? r.contract?.ref;
+  if (ref && r.portalId) {
     if (!s) throw new Error('Connect your portal first.');
-    await askPortal(s, 'DELETE', `customers/${r.portalId}/answers/${r.quote.ref}`, undefined, fetchImpl);
+    await askPortal(s, 'DELETE', `customers/${r.portalId}/answers/${ref}`, undefined, fetchImpl);
   }
   await settle(id, r.kind === 'ask' ? 'done' : 'aside', by);
 }

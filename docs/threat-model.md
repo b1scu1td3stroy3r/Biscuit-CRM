@@ -1,6 +1,6 @@
 # Threat model
 
-How Biscuit could be attacked, what protects it today, and what is still open. Updated 27 December 2026. Read alongside [architecture.md](architecture.md) and [inventory.md](inventory.md). The customer portal, still experimental, has its own design: [customer-portal.md](customer-portal.md).
+How Biscuit could be attacked, what protects it today, and what is still open. Updated 27 December 2026. Read alongside [architecture.md](architecture.md) and [inventory.md](inventory.md). The customer portal, still experimental, has its own design: [customer-portal.md](customer-portal.md), and so does [signing contracts](contract-signing.md) in it.
 
 ## What we protect
 
