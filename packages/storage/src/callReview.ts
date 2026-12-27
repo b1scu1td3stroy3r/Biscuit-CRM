@@ -66,7 +66,7 @@ function pattern(phrase: string): RegExp | null {
   let p = patterns.get(phrase);
   if (p !== undefined) return p;
   const words = phrase.split('*').map(plain).filter(Boolean);
-  p = words.length ? new RegExp(`(?:^| )${words.map((w) => w.replace(/[$]/g, '\\$&')).join(' (?:[^ ]+ ){0,4}')}(?= |$)`, 'u') : null;
+  p = words.length ? new RegExp(`(?:^| )${words.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join(' (?:[^ ]+ ){0,4}')}(?= |$)`, 'u') : null;
   if (patterns.size > 2000) patterns.clear();
   patterns.set(phrase, p);
   return p;
@@ -335,6 +335,8 @@ export const MAX_TRANSCRIPT = 2 * 1024 * 1024, MAX_LINES = 5000;
 export interface Imported { lines: { name: string; text: string; at?: number; end?: number }[]; names: string[] }
 const clock = (s: string) => { const p = s.replace(',', '.').split(':').map(Number); return p.some(Number.isNaN) ? undefined : p.reduce((a, x) => a * 60 + x, 0); };
 const entities = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&#39;|&apos;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+/** Takes tags out until there are none left, so taking one out can't make another. */
+const untag = (s: string) => { let was; do { was = s; s = s.replace(/<[^<>]*>/g, ''); } while (s !== was); return s; };
 const T = '(?:\\d{1,2}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,3})?';
 const CUE = new RegExp(`^(${T})\\s*-->\\s*(${T})`);
 const STAMPED = new RegExp(`^[[(]?(${T})[\\])]?\\s*[-–]?\\s*(.*)$`);
@@ -350,7 +352,7 @@ export function readTranscript(raw: string): Imported {
   let cue: { at?: number; end?: number } | null = null, name = '', stamp: number | undefined;
   const cues = rows.some((r) => CUE.test(r.trim()));
   const add = (who: string, text: string, t: { at?: number; end?: number }) => {
-    const clean = entities(text.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim().slice(0, 2000), n = entities(who).replace(/\s+/g, ' ').trim().slice(0, 60);
+    const clean = entities(untag(text.slice(0, 20000))).replace(/\s+/g, ' ').trim().slice(0, 2000), n = entities(who).replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!clean) return;
     const last = out.at(-1);
     // One person's sentence often comes in pieces.

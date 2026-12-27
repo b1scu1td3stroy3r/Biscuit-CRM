@@ -158,6 +158,10 @@ describe('transcripts from elsewhere', () => {
     expect(readTranscript('[00:12] Sam: Hello.\n1:05 Priya: Hi there: how’s it going?').lines).toEqual([{ name: 'Sam', text: 'Hello.', at: 12 }, { name: 'Priya', text: 'Hi there: how’s it going?', at: 65 }]);
     expect(readTranscript('Sam Lee   0:12\nHello.\nPriya  0:15\nHi.').lines).toMatchObject([{ name: 'Sam Lee', text: 'Hello.', at: 12 }, { name: 'Priya', at: 15 }]);
   });
+  it('takes tags out however they’re nested', () => {
+    expect(readTranscript('Sam: hi <scr<b>ipt>there</scr<i>ipt>').lines[0].text).toBe('hi there');
+    const t = Date.now(); readTranscript(`Sam: ${'<'.repeat(200000)}${'>'.repeat(200000)}`); expect(Date.now() - t).toBeLessThan(3000);
+  });
   it('refuses nothing, and too much', () => {
     expect(() => readTranscript('WEBVTT\n\n')).toThrow(/nothing said/);
     expect(() => readTranscript('x'.repeat(3e6))).toThrow(/too long/);
