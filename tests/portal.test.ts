@@ -1,33 +1,15 @@
-import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleCustomerRequest, handlePortalRequest, PORTAL_COOKIE, ROUTES, type RouteName } from '../packages/storage/src/portal';
 import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, openCopy, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
-import { MAX_ACCESS, PortalStore, type PortalStorage } from '../packages/storage/src/portalStore';
+import { MAX_ACCESS } from '../packages/storage/src/portalStore';
+import { portalObjects, sqlite } from './portalObjects';
 
-// Real SQLite, which Node has built in from version 22.
-const sqlite = (() => { try { return createRequire(import.meta.url)('node:sqlite'); } catch { return null; } })();
 const HOST = 'https://portal.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
 
 describe.skipIf(!sqlite)('the customer portal', () => {
   let time: number;
-  let objects: Map<string, { store: PortalStore; dump: () => any[]; alarm: number | null; tables: () => number }>;
-
-  /** Stands in for Durable Objects: one database for each customer, made the first time it's asked for. */
-  function objectFor(customer: string) {
-    let o = objects.get(customer);
-    if (!o) {
-      let db = new sqlite.DatabaseSync(':memory:');
-      const storage: PortalStorage = {
-        sql: { exec: (q, ...v) => { const out = db.prepare(q).all(...v); return { toArray: () => out }; } },
-        getAlarm: async () => o!.alarm, setAlarm: async (at) => { o!.alarm = at; },
-        deleteAll: async () => { db = new sqlite.DatabaseSync(':memory:'); o!.alarm = null; },
-      };
-      const tables = () => db.prepare("SELECT COUNT(*) n FROM sqlite_master").get().n;
-      o = { store: new PortalStore(storage, () => time), alarm: null, tables, dump: () => (tables() ? db.prepare('SELECT * FROM access').all() : []) };
-      objects.set(customer, o);
-    }
-    return o;
-  }
+  let objects: ReturnType<typeof portalObjects>;
+  const objectFor = (customer: string) => objects.of(customer);
   const call = (path: string, init: { method?: string; cookie?: string; origin?: string | null; token?: string; body?: string } = {}) => {
     const headers: Record<string, string> = {};
     const origin = init.origin === undefined && init.method === 'POST' ? HOST : init.origin;
@@ -54,7 +36,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
 
   let pat: Person, sam: Person;
   beforeEach(async () => {
-    time = 1_800_000_000_000; objects = new Map();
+    time = 1_800_000_000_000; objects = portalObjects(() => time);
     pat = await signIn(await invite('Pat Marker-Patel'));
     sam = await signIn(await invite('Sam Marker-Jones'));
   });
@@ -113,7 +95,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
         expect([r.status >= 400, /Marker|Acme/.test(body), r.headers.get('set-cookie')], `${name}: ${r.status}`).toEqual([true, false, null]);
       }
       expect(JSON.stringify([objectFor(pat.customer).dump(), objectFor(sam.customer).dump()])).toBe(before);
-      for (const [id, o] of objects) if (id !== pat.customer && id !== sam.customer) expect([o.tables(), o.alarm], 'an unknown ID left something behind').toEqual([0, null]);
+      for (const [id, o] of objects.all) if (id !== pat.customer && id !== sam.customer) expect([o.tables(), o.alarm], 'an unknown ID left something behind').toEqual([0, null]);
     });
   }
 
@@ -223,7 +205,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
 
   it('stores nothing readable, and no secret', async () => {
     await invite('Jo Marker-Smith', pat.customer); // an unused link as well
-    const all = JSON.stringify([...objects.values()].map((o) => o.dump()));
+    const all = JSON.stringify([...objects.all.values()].map((o) => o.dump()));
     expect(all.length).toBeGreaterThan(1000);
     for (const s of ['Marker', 'Acme', 'acme', '01925', secretOf(pat), secretOf(sam), pat.linkSecret]) expect(all, s).not.toContain(s);
     const row = objectFor(pat.customer).dump()[0], key = JSON.parse(row.key), copy = JSON.parse(row.copy);

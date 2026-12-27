@@ -1,10 +1,8 @@
 # Customer portal
 
-**Experimental, and not ready to use.** Biscuit can't publish to it yet, so there's nothing for a customer to see. Don't put real
-customers on it. The design, and what it does and doesn't protect against, is in [customer-portal.md](../../docs/customer-portal.md).
+**Experimental.** Nobody outside the project has tried to break in yet, so use made-up customers only. The design, and what it does and doesn't protect against, is in [customer-portal.md](../../docs/customer-portal.md).
 
-A Cloudflare Worker, separate from the webhook relay, that will show a customer their own quotes, invoices and visits. This first part has
-the sign-in links, devices and keys, and a page with the business's contact details.
+A Cloudflare Worker, separate from the webhook relay, that shows a customer their own quotes, invoices and visits.
 
 ## Try it on your own computer
 
@@ -22,9 +20,10 @@ npx wrangler dev
 1. Turn on two-factor sign-in for your Cloudflare account. Whoever controls it can change the portal's code, and nothing else here stops that.
 2. `cp wrangler.toml.example wrangler.toml`, then `npx wrangler deploy`.
 3. `bash set-keys.sh`. It makes the publishing token, and stops if Cloudflare's logs aren't turned off.
-4. Open the Worker's **Observability** page in the dashboard and check nothing appears there after you visit the portal.
+4. In Biscuit, go to Customer Services → Customer portal. Paste the portal's address and the token from `biscuit-portal-key.txt`, press **Connect**, then delete that file. Do the same on each computer that should keep pages up to date.
+5. Open the Worker's **Observability** page in the dashboard and check nothing appears there after you visit the portal.
 
-If the token gets out, delete `biscuit-portal-key.txt` and run `set-keys.sh` again. The old one stops working, and customers stay signed in.
+If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run `set-keys.sh` again, and connect Biscuit with the new one. The old one stops working, and customers stay signed in.
 
 ## Addresses
 
