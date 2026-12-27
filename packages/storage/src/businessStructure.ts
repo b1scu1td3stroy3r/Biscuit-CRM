@@ -5,6 +5,7 @@
 
 import { rank, Tier } from './progression';
 import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
+import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
 import { cleanReward, ReferralReward, rewardProblem } from './referrals';
 import { cleanTerritories, territoriesProblem, Territory } from './territories';
 import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
@@ -36,6 +37,8 @@ export interface BusinessStructure {
   competitors?: Competitor[];
   /** What someone gets for sending a new customer (referrals.ts). None until someone sets it. */
   referralReward?: ReferralReward;
+  /** What customers earn by spending (loyalty.ts). None until someone sets it. */
+  loyalty?: Loyalty;
   /** Who looks after which area (territories.ts). None until someone adds them. */
   territories?: Territory[];
 }
@@ -106,6 +109,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const salesSteps = cleanSteps(raw?.salesSteps);
   const competitors = cleanCompetitors(raw?.competitors);
   const referralReward = cleanReward(raw?.referralReward);
+  const loyalty = cleanLoyalty(raw?.loyalty);
   const territories = cleanTerritories(raw?.territories);
   return {
     shape,
@@ -119,6 +123,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(salesSteps.length ? { salesSteps } : {}),
     ...(competitors.length ? { competitors } : {}),
     ...(referralReward ? { referralReward } : {}),
+    ...(loyalty ? { loyalty } : {}),
     ...(territories.length ? { territories } : {}),
   };
 }
@@ -138,6 +143,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (rivals) errs.push(rivals);
   const reward = s.referralReward && rewardProblem(s.referralReward);
   if (reward) errs.push(reward);
+  const loyal = s.loyalty && loyaltyProblem(s.loyalty);
+  if (loyal) errs.push(loyal);
   const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
   if (areas) errs.push(areas);
   for (const r of s.rules) {

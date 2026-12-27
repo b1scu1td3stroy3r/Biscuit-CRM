@@ -21,6 +21,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Lead scores:** hot when they've had the price, said they'll order and have no objections; warm or cold from calls, quotes, past purchases and source, with every point explained.
   - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
+  - **Promo codes and loyalty:** codes with dates and limits for quotes, and money off for customers who keep buying. See [loyalty.md](docs/loyalty.md).
   - **Prices and bundles:** prices for chosen customers, bigger orders or set dates, and stock items sold together as one line. Lowering a price counts as a discount for approval. See [prices-and-bundles.md](docs/prices-and-bundles.md).
   - **Quick actions:** type `/` and a word in almost any box, or an email from a customer's record, to write it with their details filled in, with questions, sums, lists and follow-up tasks. A browser extension does the same on other websites. See [quick-actions.md](docs/quick-actions.md).
 - **Customer service and IT:** tickets for customers and staff, with a history of who did what, shared with the team. Targets for replying and sorting out, in your opening hours, with managers told when one's late. See [ticket-targets.md](docs/ticket-targets.md). HR requests stay private to the computer they're written on.
@@ -130,6 +131,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Competitors and referrals: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a competitor listed with its notes, a quote lost to them and counted, and a referral's reward due, given and noted. Not yet by two people through team sync, or in a real business.
 - Targets: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026), with the figures checked by hand. Not yet by two people through team sync, or in a real business.
 - Prices and bundles: automated tests, including an order's refund adding up to what was paid, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a trade price, a price for ten, a bundle, a quote through to an order. Not yet by two people through team sync, or in a real business.

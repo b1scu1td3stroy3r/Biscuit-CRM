@@ -17,6 +17,7 @@ import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerRivals } from './Competitors';
 import { ReferredBy } from './Referrals';
+import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
 import { addCustomerNote } from '../packages/storage/src/customerNotes';
@@ -290,6 +291,7 @@ export default function DealDetailDrawer({
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
                       <CustomerRivals contact={contact} onChanged={onContactUpdated} />
                       <ReferredBy contact={contact} onChanged={onContactUpdated} />
+                      <CustomerLoyalty contact={contact} by={currentUser} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />

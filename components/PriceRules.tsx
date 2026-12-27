@@ -6,9 +6,11 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
-import type { Contact } from '../packages/storage/src/db';
+import { Contact, db } from '../packages/storage/src/db';
 import { Break, Bundle, bundleFigures, bundleProblem, linePrice, MAX_BREAKS, MAX_PARTS, money, PriceBook, PriceRule, saysBreaks, saysDates, What } from '../packages/storage/src/pricing';
-import { deleteRule, loadPriceBook, newBundle, newRule, retireBundle, saveBundle, saveRule } from '../packages/storage/src/pricingStore';
+import { codeResult, saysLimits, tidyCode } from '../packages/storage/src/promos';
+import type { Quote } from '../packages/storage/src/quoting';
+import { deleteRule, loadPriceBook, newBundle, newCode, newRule, retireBundle, saveBundle, saveRule } from '../packages/storage/src/pricingStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -32,12 +34,13 @@ const saysWhat = (w: What, book: PriceBook) => (w.kind === 'all' ? 'everything' 
 
 export default function PriceRules({ contacts, canEdit, onBack }: { contacts: Contact[]; canEdit: boolean; onBack: () => void }) {
   const book = usePriceBook();
-  const [rule, setRule] = useState<PriceRule | null>(null), [bundle, setBundle] = useState<Bundle | null>(null), [gone, setGone] = useState(false), [error, setError] = useState('');
+  const [rule, setRule] = useState<PriceRule | null>(null), [bundle, setBundle] = useState<Bundle | null>(null), [gone, setGone] = useState(false), [error, setError] = useState(''), [quotes, setQuotes] = useState<Quote[]>([]);
+  useEffect(() => { const s = liveQuery(() => db.quotes.toArray()).subscribe({ next: setQuotes, error: () => {} }); return () => s.unsubscribe(); }, []);
   if (!book) return <p className="text-sm text-slate-400">Loading prices…</p>;
   if (rule) return <RuleForm was={rule} book={book} contacts={contacts} onClose={() => setRule(null)} />;
   if (bundle) return <BundleForm was={bundle} book={book} onClose={() => setBundle(null)} />;
   const t = today(), who = (r: PriceRule) => (r.contactIds === null ? 'Everyone' : byName(contacts.filter((c) => r.contactIds!.includes(c.id!)), nameOf).map(nameOf).join(', ') || 'Nobody here yet');
-  const shown = book.bundles.filter((b) => gone || !b.retired);
+  const shown = book.bundles.filter((b) => gone || !b.retired), rules = book.rules.filter((r) => !r.code), codes = book.rules.filter((r) => r.code);
   return (
     <section aria-label="Prices and bundles" className="max-w-4xl space-y-6">
       <div><button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-white"><ChevronLeft className="h-4 w-4" /> Quotes</button><h2 className="mt-2 text-xl font-bold">Prices and bundles</h2><p className="text-xs text-slate-400">Quotes use these by themselves. If more than one fits, the customer gets the lowest, and they never add together. A bundle is its own price, or its parts at the customer’s prices if that’s less.{canEdit ? '' : ' Only managers can change them.'}</p></div>
@@ -45,11 +48,19 @@ export default function PriceRules({ contacts, canEdit, onBack }: { contacts: Co
       <Check book={book} contacts={contacts} />
       <div className="space-y-3">
         <div className="flex items-center justify-between"><h3 className="font-bold">Price rules</h3>{canEdit && <button onClick={() => setRule(newRule())} className={main}><Plus className="h-4 w-4" /> New price rule</button>}</div>
-        {book.rules.length ? <ul className={list}>{byName(book.rules, (r) => r.name).map((r) => { const over = !!r.ends && r.ends < t, later = !!r.starts && r.starts > t; return (
+        {rules.length ? <ul className={list}>{byName(rules, (r) => r.name).map((r) => { const over = !!r.ends && r.ends < t, later = !!r.starts && r.starts > t; return (
           <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"><div className={`min-w-0 flex-1 basis-60 ${r.off || over ? 'opacity-60' : ''}`}><p className="text-sm font-semibold">{r.name} <span className="text-xs font-normal text-slate-400">{r.off ? 'Switched off' : over ? 'Ended' : later ? 'Not started' : ''}</span></p><p className="text-xs text-slate-300">{saysBreaks(r)}, on {saysWhat(r.what, book)}</p><p className="text-xs text-slate-400">{who(r)}{saysDates(r) ? ` · ${saysDates(r)}` : ''}</p></div>
             {canEdit && <div className="flex gap-2"><button onClick={() => setRule(r)} className={quiet}>Change</button><button onClick={() => saveRule({ ...r, off: !r.off || undefined }).catch((e) => setError(why(e)))} className={quiet}>{r.off ? 'Switch on' : 'Switch off'}</button><button aria-label={`Delete ${r.name}`} onClick={() => { if (window.confirm(`Delete ${r.name}? Quotes already made keep their prices.`)) deleteRule(r.id).catch((e) => setError(why(e))); }} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button></div>}
           </li>
         ); })}</ul> : <p className={`${card} text-sm text-slate-400`}>None yet, so everyone pays the selling price on each stock item. Add one for trade customers, bigger orders or a sale.</p>}
+      </div>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><h3 className="font-bold">Promo codes</h3>{canEdit && <button onClick={() => setRule(newCode())} className={main}><Plus className="h-4 w-4" /> New promo code</button>}</div>
+        {codes.length ? <ul className={list}>{byName(codes, (r) => r.code!).map((r) => { const over = !!r.ends && r.ends < t, later = !!r.starts && r.starts > t, u = codeResult(r, quotes, t), forOne = r.codeFor !== undefined ? contacts.find((c) => c.id === r.codeFor) : undefined; return (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"><div className={`min-w-0 flex-1 basis-60 ${r.off || over ? 'opacity-60' : ''}`}><p className="text-sm font-semibold"><span className="font-mono">{r.code}</span> <span className="text-xs font-normal text-slate-400">{r.name}{r.off ? ' · Switched off' : over ? ' · Ended' : later ? ' · Not started' : ''}</span></p><p className="text-xs text-slate-300">{saysBreaks(r)}, on {saysWhat(r.what, book)}{saysLimits(r) ? `, ${saysLimits(r)}` : ''}</p><p className="text-xs text-slate-400">{r.codeFor !== undefined ? `Only ${forOne ? nameOf(forOne) : 'a customer who isn’t here yet'} · ` : ''}{saysDates(r) ? `${saysDates(r)} · ` : ''}{u.won ? `Used on ${u.won} accepted ${u.won === 1 ? 'quote' : 'quotes'}, ${money(u.sales)} before VAT` : 'Not used yet'}{u.out ? ` · ${u.out} waiting for an answer` : ''}</p></div>
+            {canEdit && <div className="flex gap-2">{!r.reward && <button onClick={() => setRule(r)} className={quiet}>Change</button>}<button onClick={() => saveRule({ ...r, off: !r.off || undefined }).catch((e) => setError(why(e)))} className={quiet}>{r.off ? 'Switch on' : 'Switch off'}</button>{!r.reward && !u.won && !u.out && <button aria-label={`Delete ${r.code}`} onClick={() => { if (window.confirm(`Delete ${r.code}?`)) deleteRule(r.id).catch((e) => setError(why(e))); }} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}</div>}
+          </li>
+        ); })}</ul> : <p className={`${card} text-sm text-slate-400`}>None yet. A code gives its price only on quotes it’s been put on, so you can offer it to whoever you like.</p>}
       </div>
       <div className="space-y-3">
         <div className="flex items-center justify-between"><h3 className="font-bold">Bundles</h3>{canEdit && <button disabled={!book.items.length} onClick={() => setBundle(newBundle())} className={main}><Plus className="h-4 w-4" /> New bundle</button>}</div>
@@ -84,18 +95,19 @@ function Check({ book, contacts }: { book: PriceBook; contacts: Contact[] }) {
 const Things = ({ book }: { book: PriceBook }) => <>{book.bundles.some((b) => !b.retired) && <optgroup label="Bundles">{byName(book.bundles.filter((b) => !b.retired), (b) => b.name).map((b) => <option key={b.id} value={`b:${b.id}`}>{b.name}</option>)}</optgroup>}<optgroup label="Stock">{byName(book.items, (i) => i.name).map((i) => <option key={i.id} value={i.sku}>{i.name}{i.unitPrice ? ` (${money(i.unitPrice)})` : ''}</option>)}</optgroup></>;
 
 function RuleForm({ was, book, contacts, onClose }: { was: PriceRule; book: PriceBook; contacts: Contact[]; onClose: () => void }) {
-  const [r, setR] = useState(was), [error, setError] = useState(''), [find, setFind] = useState('');
+  const [r, setR] = useState(was), [error, setError] = useState(''), [find, setFind] = useState(''), coded = was.code !== undefined;
   const set = (p: Partial<PriceRule>) => setR((x) => ({ ...x, ...p })), wide = r.what.kind === 'all' || r.what.kind === 'category';
   const what = r.what.kind === 'all' ? 'all' : r.what.kind === 'category' ? 'category' : r.what.kind === 'bundle' ? `b:${r.what.id}` : r.what.sku;
   const setBreak = (i: number, p: Partial<Break>) => set({ breaks: r.breaks.map((b, j) => (j === i ? { ...b, ...p } : b)) });
   const toggle = (id: number) => set({ contactIds: r.contactIds!.includes(id) ? r.contactIds!.filter((x) => x !== id) : [...r.contactIds!, id] });
   const pick = (v: string) => { const w: What = v === 'all' ? { kind: 'all' } : v === 'category' ? { kind: 'category', category: '' } : v.startsWith('b:') ? { kind: 'bundle', id: v.slice(2) } : { kind: 'item', sku: v }; set({ what: w, ...(w.kind === 'all' || w.kind === 'category' ? { breaks: r.breaks.map((b) => (b.kind === 'price' ? { ...b, kind: 'off' as const, amount: 0 } : b)) } : {}) }); };
   return (
-    <form onSubmit={async (e) => { e.preventDefault(); try { await saveRule(r); onClose(); } catch (x) { setError(why(x)); } }} aria-label="Price rule" className="max-w-3xl space-y-4">
-      <h2 className="text-lg font-bold">{was.name ? `Change ${was.name}` : 'New price rule'}</h2>
+    <form onSubmit={async (e) => { e.preventDefault(); try { await saveRule(r); onClose(); } catch (x) { setError(why(x)); } }} aria-label={coded ? 'Promo code' : 'Price rule'} className="max-w-3xl space-y-4">
+      <h2 className="text-lg font-bold">{was.name ? `Change ${was.code || was.name}` : coded ? 'New promo code' : 'New price rule'}</h2>
       <div className={`${card} grid gap-3 sm:grid-cols-2`}>
-        <label className={label}>Name<input className={input} maxLength={80} placeholder="Trade price" value={r.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label className={label}>What it’s for<select className={input} value={what} onChange={(e) => pick(e.target.value)}><option value="all">Everything</option><option value="category">One category</option><Things book={book} /></select></label>
+        {coded && <label className={label}>Code<input required className={`${input} font-mono`} maxLength={20} placeholder="SPRING10" value={r.code} onChange={(e) => set({ code: tidyCode(e.target.value) })} /></label>}
+        <label className={label}>{coded ? 'What it’s for, so you know' : 'Name'}<input className={input} maxLength={80} placeholder={coded ? 'Spring leaflet' : 'Trade price'} value={r.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        <label className={label}>{coded ? 'Money off' : 'What it’s for'}<select className={input} value={what} onChange={(e) => pick(e.target.value)}><option value="all">Everything</option><option value="category">One category</option><Things book={book} /></select></label>
         {r.what.kind === 'category' && <label className={label}>Category<input list="price-categories" className={input} value={r.what.category} onChange={(e) => set({ what: { kind: 'category', category: e.target.value } })} /><datalist id="price-categories">{[...new Set(book.items.map((i) => i.category).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist></label>}
         <label className={label}>Starts (optional)<input type="date" className={input} value={r.starts ?? ''} onChange={(e) => set({ starts: e.target.value || undefined })} /></label>
         <label className={label}>Last day (optional)<input type="date" className={input} value={r.ends ?? ''} onChange={(e) => set({ ends: e.target.value || undefined })} /></label>
@@ -104,10 +116,15 @@ function RuleForm({ was, book, contacts, onClose }: { was: PriceRule; book: Pric
         {r.breaks.map((b, i) => <div key={i} className="flex flex-wrap items-end gap-2"><label className={`${label} w-28`}>From how many<input type="number" min="1" className={input} value={b.from || ''} onChange={(e) => setBreak(i, { from: Number(e.target.value) })} /></label><label className={`${label} w-36`}>How<select className={input} value={b.kind} onChange={(e) => setBreak(i, { kind: e.target.value as Break['kind'] })}><option value="off">% off</option>{!wide && <option value="price">£ each</option>}</select></label><label className={`${label} w-32`}>{b.kind === 'off' ? 'Percent' : 'Price (£)'}<input type="number" min="0" step="any" className={input} value={Number.isFinite(b.amount) ? b.amount : ''} onChange={(e) => setBreak(i, { amount: e.target.value === '' ? NaN : Number(e.target.value) })} /></label>{r.breaks.length > 1 && <button type="button" aria-label={`Remove price ${i + 1}`} onClick={() => set({ breaks: r.breaks.filter((_, j) => j !== i) })} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}</div>)}
         {r.breaks.length < MAX_BREAKS && <button type="button" onClick={() => { const last = [...r.breaks].sort((a, b) => b.from - a.from)[0]; set({ breaks: [...r.breaks, { ...last, from: Math.max(10, last.from * 2) }] }); }} className={quiet}><Plus className="h-4 w-4" /> A better price for more</button>}
       </fieldset>
-      <fieldset className={`${card} space-y-3`}><legend className="sr-only">Who gets it</legend><h3 className="text-sm font-bold">Who gets it</h3>
+      {coded ? <fieldset className={`${card} grid gap-3 sm:grid-cols-2`}><legend className="sr-only">Limits</legend><h3 className="text-sm font-bold sm:col-span-2">Limits</h3>
+        <label className={label}>Least they have to spend, £ before VAT (optional)<input type="number" min="0" step="any" className={input} value={r.minSpend ?? ''} onChange={(e) => set({ minSpend: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+        <label className={label}>How many times in all (optional)<input type="number" min="1" className={input} value={r.limit ?? ''} onChange={(e) => set({ limit: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!r.onceEach} onChange={(e) => set({ onceEach: e.target.checked || undefined })} /> Each customer can use it once</label>
+        <p className="text-xs text-slate-400 sm:col-span-2">Quotes with it on don’t need approval for what it takes off. Someone who already pays less keeps their lower price.</p></fieldset>
+      : <fieldset className={`${card} space-y-3`}><legend className="sr-only">Who gets it</legend><h3 className="text-sm font-bold">Who gets it</h3>
         <div className="flex gap-4 text-sm"><label className="flex items-center gap-2"><input type="radio" checked={r.contactIds === null} onChange={() => set({ contactIds: null })} /> Everyone</label><label className="flex items-center gap-2"><input type="radio" checked={r.contactIds !== null} onChange={() => set({ contactIds: r.contactIds ?? [] })} /> Only customers I choose</label></div>
         {r.contactIds && <><input aria-label="Find a customer" placeholder="Find a customer" className={`${input} max-w-sm`} value={find} onChange={(e) => setFind(e.target.value)} /><div className="grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2">{byName(contacts.filter((c) => nameOf(c).toLowerCase().includes(find.toLowerCase())), nameOf).slice(0, 100).map((c) => <label key={c.id} className="flex items-center gap-2 rounded-lg p-1.5 text-sm hover:bg-slate-800/60"><input type="checkbox" checked={r.contactIds!.includes(c.id!)} onChange={() => toggle(c.id!)} /> {nameOf(c)}</label>)}</div><p className="text-xs text-slate-400">{r.contactIds.length} chosen</p></>}
-      </fieldset>
+      </fieldset>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button className={go}>Save</button><button type="button" onClick={onClose} className={quiet}>Cancel</button></div>
     </form>

@@ -14,5 +14,6 @@ export function quoteHtml(q: Quote, t: QuoteTotals): string {
       <p>For ${esc(q.customerName)}<br>Valid until ${esc(q.validUntil)}</p>
       <table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Discount</th><th class="n">Net</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="n">Net ${gbp(t.net)}<br>VAT ${gbp(t.vat)}<br><strong>Total ${gbp(t.total)}</strong>${t.deposit ? `<br>Deposit to confirm (${esc(q.depositPct)}%): ${gbp(t.deposit)}` : ''}</p>
+      ${q.promo ? `<p>Code ${esc(q.promo.code)} used.</p>` : ''}
       ${q.notes ? `<p>${esc(q.notes)}</p>` : ''}${q.terms ? `<p style="font-size:11px">${esc(q.terms)}</p>` : ''}</body></html>`;
 }

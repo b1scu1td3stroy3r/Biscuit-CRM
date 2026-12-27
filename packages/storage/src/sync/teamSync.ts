@@ -92,7 +92,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'handbookRead', table: 'handbookReads', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'portalReply', table: 'portalReplies', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
-  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true } } },
+  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
   { entityType: 'bundle', table: 'bundles', key: 'text' },
   // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
   { entityType: 'quickAction', table: 'quickActions', key: 'text', isPrivate: (a) => a.scope === 'mine' },

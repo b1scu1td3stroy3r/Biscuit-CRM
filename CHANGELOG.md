@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Promo codes and loyalty** (27 December 2026)
+- Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
+- A code for everything also comes off lines typed by hand, such as labour. What it takes off doesn't need approving.
+- Loyalty (Marketing → Loyalty): customers who've paid you enough earn a code of their own that works once. Set how much in Management → Business set-up. ([guide](docs/loyalty.md))
+
 **Competitors and referrals** (27 December 2026)
 - Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
 - When a quote is turned down, record why and who they chose. It can be filled in later.

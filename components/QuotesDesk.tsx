@@ -16,7 +16,8 @@ import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../p
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
 import { quoteHtml } from '../packages/storage/src/quoteHtml';
-import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pounds, saysParts } from '../packages/storage/src/pricing';
+import { checkCode, codeSaves, tidyCode } from '../packages/storage/src/promos';
+import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pounds, reprice, saysParts } from '../packages/storage/src/pricing';
 import { rank } from '../packages/storage/src/progression';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
@@ -100,22 +101,33 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   }, [startFor, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The price the rules give, for a line whose price nobody has typed. */
-  const repriced = (l: QuoteLine): QuoteLine => { const p = l.priced !== undefined && book ? linePrice(l, book, editing?.contactId, today) : null; return p ? { ...l, unitPrice: p.each, priced: p.rule?.name ?? '' } : l; };
-  const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing({ ...editing, lines: editing.lines.map((l, j) => (j === i ? ('quantity' in patch ? repriced({ ...l, ...patch }) : { ...l, ...patch }) : l)) });
+  const repriced = (l: QuoteLine): QuoteLine => (book ? reprice(l, book, editing?.contactId, today, codeId) : l);
+  /** The code on a quote, if it works today with these lines. */
+  const working = (q: Quote): string | undefined => { const c = q.promo && book ? checkCode(q.promo.code, q, book, quotes, today) : null; return c && 'rule' in c ? c.rule.id : undefined; };
+  /** Every change to the lines comes through here: a code can start or stop working as the total moves. */
+  const changed = (was: Quote, next: Quote): Quote => {
+    const now = working(next);
+    return book && now !== working(was) ? { ...next, lines: next.lines.map((l) => reprice(l, book, next.contactId, today, now)) } : next;
+  };
+  const code = useMemo(() => (editing?.promo && book ? checkCode(editing.promo.code, editing, book, quotes, today) : null), [editing, book, quotes]);
+  const codeId = code && 'rule' in code ? code.rule.id : undefined;
+  const [typedCode, setTypedCode] = useState('');
+  useEffect(() => setTypedCode(''), [editing?.id]);
+  const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing(changed(editing, { ...editing, lines: editing.lines.map((l, j) => (j === i ? ('quantity' in patch ? repriced({ ...l, ...patch }) : { ...l, ...patch, ...('discountPct' in patch ? { promo: undefined } : {}) }) : l)) }));
   const addBundle = (id: string) => {
     const b = book?.bundles.find((x) => x.id === id);
     if (!editing || !book || !b) return;
     const f = bundleFigures(b, book.items);
-    setEditing({ ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] });
+    setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] }));
   };
-  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] });
+  const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
-  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today) : undefined) : null), [editing, structure, book]);
+  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today, codeId) : undefined) : null), [editing, structure, book, codeId]);
 
   /** Under a line: what's in a bundle, where the price came from, and whether a few more would be cheaper. */
   const hint = (l: QuoteLine) => {
-    const p = book && editing ? linePrice(l, book, editing.contactId, today) : null;
+    const p = book && editing ? linePrice(l, book, editing.contactId, today, codeId) : null;
     const said = [l.bundle && saysParts(l.bundle), l.priced ? `${l.priced}. Usually ${p ? pounds(p.usual) : ''}`.replace(/ Usually $/, '') : l.priced === undefined && p && p.each !== l.unitPrice ? `Price typed in. By your rules it’s ${pounds(p.each)}` : '', p?.next && l.priced !== undefined && `${p.next.more} more makes them ${pounds(p.next.each)} each`].filter(Boolean).join('. ');
     return said ? <p className="mt-0.5 text-[11px] text-slate-400">{said}{l.priced === undefined && p && p.each !== l.unitPrice ? <> <button type="button" className="underline" onClick={() => editing && setEditing({ ...editing, lines: editing.lines.map((x) => (x === l ? repriced({ ...x, priced: '' }) : x)) })}>Use it</button></> : null}</p> : null;
   };
@@ -171,7 +183,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
                     <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
                     <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>
                     <td data-label="Net" className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
-                    <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing({ ...editing, lines: editing.lines.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                    <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing(changed(editing, { ...editing, lines: editing.lines.filter((_, j) => j !== i) }))} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -192,6 +204,24 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               </select>
             )}
           </div>
+          {(editing.promo || book?.rules.some((r) => r.code && !r.off)) && (
+            <div role="group" aria-label="Promo code" className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+              {editing.promo ? <>
+                <span className="rounded-md border border-slate-700 px-2 py-1 font-mono">{editing.promo.code}</span>
+                {code && 'problem' in code ? <span role="alert" className="text-rose-300">{code.problem}</span>
+                  : codeId && book && (codeSaves(editing, book, today, codeId) > 0 ? <span className="text-emerald-300">Takes {pounds(codeSaves(editing, book, today, codeId))} off, before VAT.</span> : <span className="text-amber-200">It doesn’t make anything on this quote cheaper.</span>)}
+                <button type="button" onClick={() => setEditing({ ...editing, promo: undefined, lines: book ? editing.lines.map((l) => reprice(l, book, editing.contactId, today)) : editing.lines })} className="text-slate-400 underline">Take off</button>
+              </> : <form className="flex gap-2" onSubmit={(e) => {
+                e.preventDefault();
+                const c = book && checkCode(typedCode, editing, book, quotes, today), known = book?.rules.find((r) => r.code === tidyCode(typedCode));
+                if (!c) return;
+                // One that only needs more on the quote can go on now, and starts working when it's reached.
+                if ('problem' in c && !(known?.minSpend && 'rule' in checkCode(typedCode, editing, { ...book!, rules: book!.rules.map((r) => (r === known ? { ...r, minSpend: undefined } : r)) }, quotes, today))) return setMsg({ ok: false, text: c.problem });
+                setMsg(null); setTypedCode('');
+                setEditing(changed(editing, { ...editing, promo: { id: known!.id, code: known!.code! } }));
+              }}><input aria-label="Promo code" maxLength={24} placeholder="Promo code" value={typedCode} onChange={(e) => setTypedCode(e.target.value)} className={`${input} !w-36 font-mono`} /><button className={`${btn} border border-slate-700 text-slate-200`}>Use code</button></form>}
+            </div>
+          )}
           <textarea data-quick-customer={editing.contactId} aria-label="Notes for the customer" rows={2} placeholder="Notes for the customer (optional)" className={input} value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
           <div className="grid md:grid-cols-2 gap-3 items-start">
             {vatProblem(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatProblem(editing.lines, company)}</p>}
@@ -226,6 +256,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               <h3 className="text-sm font-bold text-slate-100">{view.number}{view.version > 1 ? ` v${view.version}` : ''} · {view.customerName} · {gbp(t.total)}</h3>
               <span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
             </div>
+            {view.promo && <p className="text-[11px] text-slate-400">Code {view.promo.code} used.</p>}
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
             {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : view.convertedTo.kind === 'job' ? `Booked as ${view.convertedTo.ref}, in Jobs.` : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
             <LostReason quote={view} onSaved={(text) => { setMsg({ ok: true, text }); load(); }} />

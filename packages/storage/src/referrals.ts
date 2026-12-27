@@ -60,6 +60,10 @@ export function firstPaid(mine: Invoice[], credits: CreditNote[]): { invoice: In
   return paid.sort((a, b) => a.on.localeCompare(b.on) || a.invoice.number.localeCompare(b.invoice.number))[0] ?? null;
 }
 
+/** Invoices they've really paid, and what each came to before VAT. */
+export const reallyPaid = (mine: Invoice[], credits: CreditNote[]) =>
+  mine.filter((i) => i.status === 'paid' && !i.importedFrom && i.payments.some((p) => p.method !== CREDIT_METHOD)).map((invoice) => ({ invoice, net: worth(invoice, credits) })).filter((x) => x.net > 0);
+
 export function referrals(contacts: Contact[], invoices: Invoice[], credits: CreditNote[], reward?: ReferralReward): Referrer[] {
   const people = contacts.filter((c) => !c.isDeleted), byId = new Map(people.map((c) => [c.id, c]));
   const out = new Map<string, Referrer>();
