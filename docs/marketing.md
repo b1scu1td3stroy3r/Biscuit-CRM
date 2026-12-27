@@ -37,6 +37,20 @@ Under UK data protection law people can object to being picked out for marketing
 
 There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
 
+## Trying two versions of a form
+
+Tick **Try two versions** on a website form to find out which brings in more enquiries. Version B starts as a copy: change its heading, introduction, reasons or button, or leave out a question. Then publish.
+
+- **Who sees what:** about half the visitors get each. There are no cookies and nothing is kept about who saw which, so someone who comes back may see the other one, and counts as another opening.
+- **On your website:** only the questions and the button show there, so only those are tried. The rest is tried on the form's own page.
+- **How it's going:** each form shows the openings, enquiries and rate for both. Someone who writes twice counts once, and spam doesn't count.
+- **When it's sure:** Biscuit waits for 100 openings of each and 20 enquiries, then only names a winner when the gap is much bigger than chance usually makes. You can look as often as you like. In simulations, two identical pages were given a winner about 3 times in 100.
+- **If it's quiet:** a small gap needs thousands of openings to settle, which a small business may never get. Try a big change, such as leaving out questions, rather than a different word.
+- **Ending it:** **Keep version A** or **Keep version B** shows that one to everyone. How it went stays under **Finished tests**.
+- **Changing either version** starts the count again, so results never mix two different pages. A test can run for up to 190 days.
+
+It needs your relay to be the latest version: [deploy it again](../workers/webhook-relay/README.md#deploy) first. It's for form pages, not campaign emails, booking pages or the rest of your website.
+
 ## Meeting booking
 
 Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.

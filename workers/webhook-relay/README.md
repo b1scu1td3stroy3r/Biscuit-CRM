@@ -28,6 +28,7 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   each address, a keyed hash of the address is kept for a day.
 - **GET `/visits`**: how often each form and booking page was opened, with `PULL_TOKEN`. It's a total for each day and
   each place people came from (a name in the link, or the website that linked), kept 190 days. Nothing about the visitor is kept.
+  When two versions of a form are being tried, there's also a total for each version. No cookies are set.
 - **`/b/<form>`**: meeting booking, for forms that have it on. No scripts. Biscuit sends the calendar's busy
   times with `PUT /forms/<form>/busy` and `PULL_TOKEN`. A booking's time is kept until a day after it, so it
   can't go twice; who booked goes to `/submissions` like a form.
