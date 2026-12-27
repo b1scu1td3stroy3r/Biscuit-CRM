@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Fixes from finishing the test list** (27 December 2026)
+- Calls: a competitor's name is spotted however it's written down. Speech recognition splits names, so "Fastprint" came out as "fast print" and was missed.
+- Forms: something that only needs one person to agree no longer says "step 1 of 2".
+- Boards: "snagging", "timber deliveries" and other building words now suggest Building projects.
+- Messages: changing a bot's token says that its address changes too.
+- Team sync lists what's shared in proper English ("time entries", not "time entrys").
+
 **Social media posts** (27 December 2026)
 - Marketing → Social posts: write a post once, see how it fits each network, and plan the month. You post it yourself, with the words and pictures ready to copy or share. ([guide](docs/social-posts.md))
 - Posts due today or late show on the Marketing tab and in What needs your attention.

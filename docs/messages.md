@@ -138,7 +138,7 @@ It answers `202` once the message is waiting. A computer that's connected to the
 
 Post back with `"reply_to": "<message_id>"` to answer underneath. The name is whoever typed it, but anyone who can write to your shared folder could fake one, so don't let a command do anything dangerous by itself.
 
-**If a token leaks,** press **Change the token**. The relay may still answer `202` to the old one, but Biscuit throws those posts away.
+**If a token leaks,** press **Change the token**. The bot's address changes too (it gains `?v=2`), so copy both into your program: the new token doesn't work at the old address. The relay may still answer `202` to the old one, but Biscuit throws those posts away.
 
 ## How private channels work
 
