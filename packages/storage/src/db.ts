@@ -675,6 +675,7 @@ export class BiscuitDB extends Dexie {
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
   surveys!: Table<import('./surveys').Survey, string>;
+  portalAccess!: Table<import('./portalClient').PortalAccess, string>;
   surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
   surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
@@ -885,6 +886,10 @@ export class BiscuitDB extends Dexie {
       contracts: 'id, contactId',
       contractLog: 'id, contractId',
       contractClauses: 'id'
+    });
+    // Who can see their page in the customer portal (portalClient.ts).
+    this.version(37).stores({
+      portalAccess: 'id, contactId, portalId'
     });
   }
 }

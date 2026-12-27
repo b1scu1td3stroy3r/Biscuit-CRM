@@ -11,6 +11,7 @@
 
 import { CORS, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
+import { cleanCopy, copyHtml, pageHtml, type PortalCopy } from './portalPage';
 import { DEVICE_LIFE, PortalStore } from './portalStore';
 
 export const PORTAL_COOKIE = '__Host-portal';
@@ -37,26 +38,9 @@ export interface PortalEnv {
   PUBLISH_TOKEN: string;
 }
 
-/** What a customer's page is made from. Only these fields are ever read. */
-export interface PortalCopy {
-  business: { name: string; phone: string; email: string };
-  customer: string;
-  /** When Biscuit last refreshed it, in milliseconds. */
-  updated: number;
-}
-export function cleanCopy(raw: unknown): PortalCopy {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>, b = r.business && typeof r.business === 'object' ? r.business : {};
-  const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : '');
-  return { business: { name: text(b.name), phone: text(b.phone), email: text(b.email) }, customer: text(r.customer), updated: Number.isFinite(r.updated) && Math.abs(r.updated) < 8.64e15 ? r.updated : 0 };
-}
-
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const STYLE = 'body{font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}h1{font-size:1.5rem}button{font:inherit;padding:.7rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}footer{margin-top:3rem;border-top:1px solid #d1d5db;padding-top:1rem;color:#4b5563}';
-
-/** `title` is escaped here. `body` is HTML, so anything put in it must be already. */
 function page(title: string, body: string, status = 200, headers: Record<string, string> = {}): Response {
   const nonce = newPortalSecret();
-  return new Response(`<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style nonce="${nonce}">${STYLE}</style></head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`, {
+  return new Response(pageHtml(title, body, nonce), {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
@@ -147,9 +131,7 @@ export async function handleCustomerRequest(request: Request, store: PortalStore
       if (device.copy) try { copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy)); } catch { /* shown as nothing yet */ }
       const out = `<form method="post" action="/sign-out"><input type="hidden" name="token" value="${await formToken(secret, 'sign-out')}"><button>Sign out on this device</button></form>`;
       if (!copy) return page('Nothing to show yet', `<p>The business hasn’t shared anything recently. Please contact them if you were expecting something.</p>${out}`);
-      const when = new Date(copy.updated).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short' });
-      const reach = [copy.business.phone, copy.business.email].filter(Boolean).map(esc).join(' or ');
-      return page(copy.business.name || 'Your page', `<p>For ${esc(copy.customer)}. Last updated ${esc(when)}.</p>${reach ? `<p>Questions? Contact ${reach}.</p>` : ''}${out}<footer>We’ll never use this page to tell you our bank details have changed.</footer>`);
+      return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out));
     }
     case 'signOut': {
       const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
