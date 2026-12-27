@@ -35,6 +35,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
   - **Website forms:** an enquiry form for your website, or a page of its own to link to. Enquiries become leads. It runs on your own free Cloudflare account.
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit has said they're here, and each chat becomes an enquiry.
+  - **Surveys:** a score and a few questions after a job or an order, on the same relay, with low scores flagged for a call.
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; deliveries held until they're checked; three-way match before paying suppliers.
@@ -105,6 +106,7 @@ What has actually been proven, and how. Updated for every release.
 - Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points for warm and cold are a sensible starting guess, not worked out from real sales.
 - Sales forecast: automated tests, plus a run in Chrome on a production build with the sample business and a made-up year of quotes (27 December 2026). It hasn't been compared with how a real business's months turned out.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. Not yet on Google or SharePoint.
+- Surveys: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): put live, asked, answered on a phone-sized page, refused a second time, collected, and a ticket opened. Not yet on a relay deployed to Cloudflare, sent from a real mailbox, or with real customers.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
@@ -189,7 +191,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
 | Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
-| Your website | Enquiry forms, pages, bookings and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).

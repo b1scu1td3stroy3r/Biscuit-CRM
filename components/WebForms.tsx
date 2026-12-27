@@ -128,7 +128,7 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   return <button onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { prompt('Copy this:', text); } }} className={`${btn} bg-slate-800 text-slate-200`}>{done ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} {done ? 'Copied' : label}</button>;
 }
 
-function ConnectRelay({ onDone }: { onDone: () => void }) {
+export function ConnectRelay({ onDone }: { onDone: () => void }) {
   const [s, setS] = useState({ url: '', pullToken: '', storageKey: '' });
   const [error, setError] = useState('');
   const connect = async (e: React.FormEvent) => {

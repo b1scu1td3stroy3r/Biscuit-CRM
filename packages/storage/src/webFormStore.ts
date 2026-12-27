@@ -56,19 +56,19 @@ export function newWebForm(business: string, now = new Date().toISOString()): We
 }
 export const newField = (type: FormField['type']): FormField => ({ key: `x${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`, label: '', type, required: false, ...(type === 'choice' ? { options: ['', ''] } : {}) });
 
-const base = (s: RelaySettings) => s.url.replace(/\/+$/, '');
+export const relayBase = (s: RelaySettings) => s.url.replace(/\/+$/, '');
 
-async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<any> {
+export async function askRelay(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch, what = 'website forms'): Promise<any> {
   let res: Response;
   try {
-    res = await fetchImpl(`${base(s)}${path}`, { ...init, headers: { Authorization: `Bearer ${s.pullToken}`, 'Content-Type': 'application/json' } });
+    res = await fetchImpl(`${relayBase(s)}${path}`, { ...init, headers: { Authorization: `Bearer ${s.pullToken}`, 'Content-Type': 'application/json' } });
   } catch {
     throw new Error('Biscuit couldn’t reach your relay. Check you’re online, then try again.');
   }
   if (res.ok) return res.json().catch(() => ({}));
   const why = (await res.json().catch(() => ({})))?.error;
   // A relay from before forms existed says "Not found" to everything about them.
-  throw new Error(res.status === 404 ? 'Your relay is an older version without website forms. Deploy it again, then publish.' : why || `Your relay returned ${res.status}.`);
+  throw new Error(res.status === 404 ? `Your relay is an older version without ${what}. Deploy it again, then publish.` : why || `Your relay returned ${res.status}.`);
 }
 
 /** Saves the form and puts it live. */
@@ -79,11 +79,11 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
-  const told = await ask(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
+  const told = await askRelay(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
   if (form.booking && !told?.booking) throw new Error('Your relay is an older version without bookings. Deploy it again, then publish. The form itself has gone live.');
   // A relay from before live chat takes the form and says nothing about the chat.
   if (form.chat && !told?.chat) throw new Error('Your relay is an older version without live chat. Deploy it again, then publish. The form itself has gone live.');
-  const saved: WebForm = { ...f, chat: undefined, booking: undefined, ...form, url: `${base(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
+  const saved: WebForm = { ...f, chat: undefined, booking: undefined, ...form, url: `${relayBase(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
   await db.webForms.put(saved);
   return saved;
 }
@@ -92,7 +92,7 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
 export async function takeDown(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect the relay this form is on first.');
-  await ask(s, `/forms/${id}`, { method: 'DELETE' }, fetchImpl);
+  await askRelay(s, `/forms/${id}`, { method: 'DELETE' }, fetchImpl);
   await db.webForms.update(id, { url: undefined, publishedAt: undefined, updatedAt: new Date().toISOString() });
 }
 
@@ -228,6 +228,7 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
     let added = 0;
     await pullRelayEvents(s, async (e) => {
       if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
+      if (e.source === 'survey') { await (await import('./surveyStore')).receiveSurvey(e); return; }
       if (await receive(e)) added++;
     }, fetchImpl, 'submissions');
     if (added) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
@@ -239,7 +240,7 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
 
 /** Every minute while Biscuit is open and there's a form. Returns a function that stops it. */
 export function startCollecting(everyMs = 60_000): () => void {
-  const run = async () => { if (loadRelaySettings() && (await db.webForms.count())) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
+  const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
   const go = () => { run().catch(() => {}); };
   const first = setTimeout(go, 5_000), timer = setInterval(go, everyMs);
   return () => { clearTimeout(first); clearInterval(timer); };

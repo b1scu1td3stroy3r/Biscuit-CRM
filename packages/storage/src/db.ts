@@ -663,6 +663,9 @@ export class BiscuitDB extends Dexie {
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  surveys!: Table<import('./surveys').Survey, string>;
+  surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
+  surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
@@ -827,6 +830,12 @@ export class BiscuitDB extends Dexie {
       equipment: 'id, contactId',
       equipmentLog: 'id, equipmentId',
       qualityChecks: 'id, status'
+    });
+    // Customer surveys: who was asked, and what they said (surveyStore.ts).
+    this.version(30).stores({
+      surveys: 'id',
+      surveyInvites: 'id, contactId',
+      surveyResponses: 'id'
     });
   }
 }
