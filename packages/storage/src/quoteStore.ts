@@ -8,10 +8,12 @@ import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } fr
 import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
-import { allowedActions, approvalFor, chargedPrice, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
+import { allowedActions, approvalFor, chargedPrice, lineText, lineTotals, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
 import { loadStructure, requestApproval } from './approvals';
 import { randomRef } from './refs';
 import { reserveForOrder } from './stockStore';
+import { discountBeyondRules, sharePrice } from './pricing';
+import { loadPriceBook } from './pricingStore';
 import { addRecord } from './recordTables';
 
 const now = () => new Date().toISOString();
@@ -41,7 +43,7 @@ export async function submitQuote(q: Quote, by: EmployeeProfile): Promise<{ quot
   if (errs.length) throw new Error(errs.join(' '));
   const saved = await saveDraft(q);
   const s = await loadStructure();
-  const need = approvalFor(saved, s.rules);
+  const need = approvalFor(saved, s.rules, discountBeyondRules(saved.lines, await loadPriceBook(), saved.contactId, today()));
   const req = need.rank ? await requestApproval('quote', saved.id, `${saved.number} v${saved.version} · ${saved.customerName}`, quoteTotals(saved).net, need, by) : null;
   const next: Quote = req
     ? { ...saved, status: 'awaiting_approval', approval: { rank: need.rank, reasons: need.reasons, requestedAt: now() }, updatedAt: now() }
@@ -107,12 +109,18 @@ export async function convertToOrder(id: string, by: string): Promise<{ orderNum
     if (!check.ok) throw new Error(`${q.customerName} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
   }
   const orderNumber = randomRef('ORD');
-  const plan = await reserveForOrder(orderNumber, q.lines.map((l, i) => ({ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity })), by);
+  // A bundle is billed as one line, but each part of it is reserved, picked and returned as itself.
+  const goods = q.lines.flatMap((l, i): { id: string; sku?: string; name: string; quantity: number; paidEach?: number; vatCode?: VatCode; bundle?: string }[] => {
+    if (!l.bundle?.parts.length) return [{ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity }];
+    const each = sharePrice(l.bundle, l.quantity, lineTotals(l).net);
+    return l.bundle.parts.map((p, n) => ({ id: `line-${i + 1}-${n + 1}`, sku: p.sku, name: p.name, quantity: p.quantity * l.quantity, paidEach: each[n], vatCode: l.vatCode, bundle: l.description }));
+  });
+  const plan = await reserveForOrder(orderNumber, goods, by);
   await addRecord('dispatchOrders', {
     id: `DSP-${Date.now()}`, orderNumber, customer: q.customerName, contactId: q.contactId,
     destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
     status: 'Ready for Picking', paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
-    lineValues: q.lines.map((l) => ({ name: l.description, quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
+    lineValues: q.lines.map((l) => ({ name: lineText(l), quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
     items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
   });
   await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });

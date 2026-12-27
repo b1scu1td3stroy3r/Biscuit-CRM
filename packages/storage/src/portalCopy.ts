@@ -8,7 +8,7 @@ import type { Contact } from './db';
 import { addDays, belongsTo, CompanyDetails, Invoice, invoiceTotals, lineNet } from './invoicing';
 import type { Job } from './jobs';
 import { cleanCopy, londonDay, MAX_INVOICES, MAX_LINES, MAX_QUOTES, MAX_VISITS, PortalCopy } from './portalPage';
-import { lineTotals, Quote, quoteTotals } from './quoting';
+import { lineText, lineTotals, Quote, quoteTotals } from './quoting';
 
 export interface PortalSource { contact: Contact; company: CompanyDetails; invoices: Invoice[]; quotes: Quote[]; jobs: Job[] }
 /** Leaves room for the locked copy to be about a third bigger, under the portal's limit. */
@@ -46,7 +46,7 @@ export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
       const t = quoteTotals(q);
       return {
         number: q.number, version: n(q.version), accepted: q.status !== 'sent', validUntil: q.validUntil, net: t.net, vat: t.vat, total: t.total, deposit: t.deposit, notes: q.notes, terms: q.terms,
-        lines: q.lines.length > MAX_LINES ? [] : q.lines.map((l) => ({ what: l.description, qty: n(l.quantity), each: n(l.unitPrice), off: n(l.discountPct), net: lineTotals(l).net })),
+        lines: q.lines.length > MAX_LINES ? [] : q.lines.map((l) => ({ what: lineText(l), qty: n(l.quantity), each: n(l.unitPrice), off: n(l.discountPct), net: lineTotals(l).net })),
       };
     }),
     visits: visits.map((j) => ({ date: j.date, time: j.startTime, title: j.title, status: j.status })),

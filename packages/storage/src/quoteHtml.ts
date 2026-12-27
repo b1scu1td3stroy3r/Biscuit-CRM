@@ -9,7 +9,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 const gbp = (n: unknown) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function quoteHtml(q: Quote, t: QuoteTotals): string {
-  const rows = q.lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="n">${esc(l.quantity)}</td><td class="n">${gbp(l.unitPrice)}</td><td class="n">${l.discountPct ? `${esc(l.discountPct)}%` : ''}</td><td class="n">${gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td></tr>`).join('');
+  const rows = q.lines.map((l) => `<tr><td>${esc(l.description)}${l.bundle ? `<br><small>${esc((Array.isArray(l.bundle.parts) ? l.bundle.parts : []).map((p) => `${p.quantity} × ${p.name}`).join(', '))}</small>` : ''}</td><td class="n">${esc(l.quantity)}</td><td class="n">${gbp(l.unitPrice)}</td><td class="n">${l.discountPct ? `${esc(l.discountPct)}%` : ''}</td><td class="n">${gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td></tr>`).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Quote ${esc(q.number)}</title><style>body{font-family:system-ui;padding:32px;color:#111}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.n{text-align:right}</style></head><body><h1>Quote ${esc(q.number)}${q.version > 1 ? ` (version ${esc(q.version)})` : ''}</h1>
       <p>For ${esc(q.customerName)}<br>Valid until ${esc(q.validUntil)}</p>
       <table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Discount</th><th class="n">Net</th></tr></thead><tbody>${rows}</tbody></table>

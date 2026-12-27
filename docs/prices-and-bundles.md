@@ -1,0 +1,40 @@
+# Prices and bundles
+
+**Quotes → Prices and bundles.** What different customers pay, how that changes with how many they buy, and things sold together as one line. Quotes use them by themselves.
+
+Everyone can see them. Managers, directors and the MD can change them, because a price from a rule doesn't need approving again. That's what the screen allows; it isn't a security boundary, because team sync shares the records with everyone in the space.
+
+## Price rules
+
+| | |
+| :--- | :--- |
+| What it's for | Everything, one category, one stock item or one bundle |
+| The price | A percentage off, or a price each for one item. Up to six, starting from different quantities |
+| Who gets it | Everyone, or customers you choose |
+| When | From a day, until a day, or always |
+
+**A customer pays the lowest price any one rule gives them, or the usual price.** Rules never add together, and never make something dearer. The usual price is the selling price on the stock item. Something with no selling price has nothing to work from, so rules leave it alone.
+
+**What would they pay?** shows the price for any customer, item and quantity, and which rule gave it. It says if that's less than it costs you.
+
+## Bundles
+
+Stock items sold together, at a percentage off or a price of their own.
+
+- On a quote or an invoice it's one line, which says what's in it.
+- On an order each part is reserved, picked and sent as itself. On a job, the parts are its materials.
+- If one part comes back, the refund is that part's share of the bundle's price, to the penny.
+- A customer's own prices don't come off a bundle as well. They pay the bundle's price, or what its parts come to at their prices if that's less. A rule for that one bundle does count.
+- Changing a bundle doesn't change quotes already made.
+
+**VAT:** a bundle has one VAT rate on a quote. If the things in it have different rates, quote them separately. Ask your accountant if you're not sure.
+
+## On a quote
+
+Add something from stock, or a bundle, and Biscuit fills in the price for that customer. It changes with the quantity, says which rule it came from, and says when a few more would be cheaper. Type over it and Biscuit leaves your price alone, and offers the usual one back.
+
+### Approval
+
+Your discount rule now counts **everything below the price your rules give**, whether it's typed as a discount or by lowering the price. Before, lowering the price didn't count. A price that comes from a rule doesn't count, because whoever made the rule agreed it. Rules about the total and the margin work as before. A line typed by hand, not picked from stock, has no usual price to compare with.
+
+**Not yet:** prices on invoices typed by hand or repeat invoices, prices in other currencies, and options inside a bundle, such as a choice of colour.

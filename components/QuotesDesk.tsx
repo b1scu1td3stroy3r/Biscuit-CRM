@@ -16,6 +16,9 @@ import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../p
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
 import { quoteHtml } from '../packages/storage/src/quoteHtml';
+import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pounds, saysParts } from '../packages/storage/src/pricing';
+import { rank } from '../packages/storage/src/progression';
+import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
 import { CustomerSaid } from './CustomerPortal';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
@@ -45,6 +48,8 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [customerId, setCustomerId] = useState<string>('');
+  const [pricing, setPricing] = useState(false);
+  const book = usePriceBook();
   const today = new Date().toISOString().slice(0, 10);
 
   const [company, setCompany] = useState<CompanyDetails | undefined>();
@@ -93,15 +98,32 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     onStarted?.();
   }, [startFor, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing({ ...editing, lines: editing.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
-  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), { description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined }] });
+  /** The price the rules give, for a line whose price nobody has typed. */
+  const repriced = (l: QuoteLine): QuoteLine => { const p = l.priced !== undefined && book ? linePrice(l, book, editing?.contactId, today) : null; return p ? { ...l, unitPrice: p.each, priced: p.rule?.name ?? '' } : l; };
+  const setLine = (i: number, patch: Partial<QuoteLine>) => editing && setEditing({ ...editing, lines: editing.lines.map((l, j) => (j === i ? ('quantity' in patch ? repriced({ ...l, ...patch }) : { ...l, ...patch }) : l)) });
+  const addBundle = (id: string) => {
+    const b = book?.bundles.find((x) => x.id === id);
+    if (!editing || !book || !b) return;
+    const f = bundleFigures(b, book.items);
+    setEditing({ ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] });
+  };
+  const addLine = (item?: InventoryItem) => editing && setEditing({ ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] });
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
-  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules) : null), [editing, structure]);
+  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today) : undefined) : null), [editing, structure, book]);
+
+  /** Under a line: what's in a bundle, where the price came from, and whether a few more would be cheaper. */
+  const hint = (l: QuoteLine) => {
+    const p = book && editing ? linePrice(l, book, editing.contactId, today) : null;
+    const said = [l.bundle && saysParts(l.bundle), l.priced ? `${l.priced}. Usually ${p ? pounds(p.usual) : ''}`.replace(/ Usually $/, '') : l.priced === undefined && p && p.each !== l.unitPrice ? `Price typed in. By your rules it’s ${pounds(p.each)}` : '', p?.next && l.priced !== undefined && `${p.next.more} more makes them ${pounds(p.next.each)} each`].filter(Boolean).join('. ');
+    return said ? <p className="mt-0.5 text-[11px] text-slate-400">{said}{l.priced === undefined && p && p.each !== l.unitPrice ? <> <button type="button" className="underline" onClick={() => editing && setEditing({ ...editing, lines: editing.lines.map((x) => (x === l ? repriced({ ...x, priced: '' }) : x)) })}>Use it</button></> : null}</p> : null;
+  };
 
   const printQuote = (q: Quote) => { printHtml(quoteHtml(q, quoteTotals(q))); };
 
   if (!me) return <p className="text-xs text-slate-400">Loading…</p>;
+  // A manager, because a rule's price doesn't need approving again.
+  if (pricing) return <PriceRules contacts={contacts} canEdit={me.department === 'MD' || rank(me.tier) >= 2} onBack={() => setPricing(false)} />;
 
   return (
     <div className="space-y-4">
@@ -118,6 +140,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             </select>
           </label>
           {addCustomer && <button onClick={addCustomer} className={`${btn} border border-slate-700 text-slate-200`}><Plus className="w-3.5 h-3.5" /> New customer</button>}
+          {!editing && <button onClick={() => setPricing(true)} className={`${btn} border border-slate-700 text-slate-200`}>Prices and bundles</button>}
           <button onClick={() => start()} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="w-3.5 h-3.5" /> New quote</button>
         </div>
       </div>
@@ -140,9 +163,9 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               <tbody>
                 {editing.lines.map((l, i) => (
                   <tr key={i} className="border-t border-slate-800">
-                    <td className="py-1 pr-1"><input aria-label={`Line ${i + 1} description`} className={input} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
+                    <td className="py-1 pr-1"><input aria-label={`Line ${i + 1} description`} className={input} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />{hint(l)}</td>
                     <td data-label="Quantity" className="px-1"><input aria-label={`Line ${i + 1} quantity`} type="number" min={0} className={input} value={l.quantity} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></td>
-                    <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })} /></td>
+                    <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
                     <td data-label="Discount %" className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
                     <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
                     <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>
@@ -155,6 +178,12 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => addLine()} className={`${btn} border border-slate-700 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add a line</button>
+            {!!book?.bundles.some((b) => !b.retired) && (
+              <select aria-label="Add a bundle" value="" onChange={(e) => addBundle(e.target.value)} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300">
+                <option value="">Add a bundle…</option>
+                {book.bundles.filter((b) => !b.retired).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
             {catalog.length > 0 && (
               <select aria-label="Add from stock" value="" onChange={(e) => { const it = catalog.find((c) => c.sku === e.target.value); if (it) addLine(it); }} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300">
                 <option value="">Add from stock…</option>

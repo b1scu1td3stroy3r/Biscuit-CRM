@@ -697,6 +697,8 @@ export class BiscuitDB extends Dexie {
   workItems!: Table<import('./workBoards').WorkItem, string>;
   staffSkills!: Table<import('./skills').StaffSkill, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
+  priceRules!: Table<import('./pricing').PriceRule, string>;
+  bundles!: Table<import('./pricing').Bundle, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
   contracts!: Table<import('./contracts').Contract, string>;
@@ -925,6 +927,11 @@ export class BiscuitDB extends Dexie {
     this.version(42).stores({
       vacancies: 'id',
       applicants: 'id, vacancyId'
+    });
+    // What customers pay, and things sold together.
+    this.version(43).stores({
+      priceRules: 'id',
+      bundles: 'id'
     });
   }
 }
