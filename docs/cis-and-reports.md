@@ -35,4 +35,4 @@ Bills, bank lines posted without a document, and **Record Outgoing** ask what th
 
 Finance → Reports, or Money → Reports. Profit and loss or a balance sheet, account by account: this year against the same dates last year, by month, by quarter, or for three years. The year starts in the month set under Budgets. On cash accounting, sales and costs show when they're paid.
 
-Wages recorded in Payroll, and courier costs from Operations, aren't put in the ledger by themselves. Wages are kept off team sync, and a ledger entry could be shared. They count once their bank lines are posted, with **Wages, PAYE and pensions** as the kind for wages.
+Wages count once each payday is in [Payroll](payroll.md), or once their bank lines are posted with **Wages, PAYE and pensions** as the kind. Don't do both. Courier costs from Operations count once their bank lines are posted.

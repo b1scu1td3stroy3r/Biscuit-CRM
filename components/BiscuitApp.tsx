@@ -97,7 +97,6 @@ import { addRecord, migrateLegacyRecords } from '../packages/storage/src/recordT
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
-import HMRCComplianceBridgeModal from '../components/HMRCComplianceBridgeModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import SAPBOMDesk from '../components/SAPBOMDesk';
@@ -287,7 +286,6 @@ function Dashboard() {
   const [showCSVModal, setShowCSVModal] = useState(false);
   const [showSyncModal, setShowSyncModal] = useState(false);
 
-  const [showHMRCModal, setShowHMRCModal] = useState(false);
   const [showComputeWorkerModal, setShowComputeWorkerModal] = useState(false);
   const [showConnectorsModal, setShowConnectorsModal] = useState(false);
 
@@ -2756,7 +2754,6 @@ function Dashboard() {
 
           <UniversalCSVOnboardingModal isOpen={showCSVModal} onClose={() => setShowCSVModal(false)} />
       <SyncDiagnosticsModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
-      <HMRCComplianceBridgeModal isOpen={showHMRCModal} onClose={() => setShowHMRCModal(false)} />
       <BackgroundJobWorkerModal isOpen={showComputeWorkerModal} onClose={() => setShowComputeWorkerModal(false)} />
       <EnterpriseAppConnectorModal isOpen={showConnectorsModal} onClose={() => setShowConnectorsModal(false)} />
 

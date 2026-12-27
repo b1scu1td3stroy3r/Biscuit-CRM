@@ -13,6 +13,7 @@ import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postU
 import { Invoice } from '../packages/storage/src/invoicing';
 import { feeFor, likelyPayout, recordPayout, waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
+import { OWED, OWED_KINDS, owedIn, owedTo, stillOwed } from '../packages/storage/src/payroll';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 
@@ -25,6 +26,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
   const [error, setError] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<Record<number, VatCode>>({});
+  const payOwed = useMemo(() => { const o = stillOwed(journal); return OWED_KINDS.filter(k => owedIn(o, k) > 0); }, [journal]);
   const [kinds, setKinds] = useState<Record<number, string>>({});
   const [memos, setMemos] = useState<Record<number, string>>({});
   const [showDone, setShowDone] = useState(false);
@@ -166,12 +168,13 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                     {l.type === 'DEBIT' && <select value={kinds[l.id!] ?? ''} onChange={e => setKinds(k => ({ ...k, [l.id!]: e.target.value }))} aria-label="What it was for"
                       className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
                       <option value="">Kind: not sure</option>
+                      {payOwed.length > 0 && <optgroup label="Already recorded in Payroll">{payOwed.map(k => <option key={k} value={OWED[k].account}>{OWED[k].label}</option>)}</optgroup>}
                       {COST_KINDS.map(k => <option key={k.account} value={k.account}>{k.label}</option>)}
                     </select>}
-                    <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"
+                    {!owedTo(kinds[l.id!]) && <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"
                       className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
                       {(l.type === 'CREDIT' ? VAT_CODES : PURCHASE_VAT_CODES).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
-                    </select>
+                    </select>}
                     <button disabled={busy} onClick={() => run(() => postUnmatched(l.id!, code, memos[l.id!]?.trim() || undefined, kinds[l.id!]))}
                       className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-[11px] font-semibold">Post to ledger</button>
                     <button disabled={busy} onClick={() => run(() => ignoreLine(l.id!))} title="For transfers between your own accounts"
