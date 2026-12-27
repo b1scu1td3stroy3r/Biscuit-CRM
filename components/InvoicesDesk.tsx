@@ -22,6 +22,8 @@ import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storag
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { VAT_CODES } from '../packages/storage/src/vat';
+import UnrecordedCards from './UnrecordedCards';
+import { Unrecorded, unrecordedCards } from '../packages/storage/src/cardCheck';
 import { useStripeAccount } from './StripeConnection';
 import { canHaveLink, checkPayLinks, withPayLink } from '../packages/storage/src/payLinks';
 import { CIS_METHOD } from '../packages/storage/src/cis';
@@ -78,6 +80,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   }, []);
   const [stripe] = useStripeAccount();
   const [cardProblems, setCardProblems] = useState<string[]>([]);
+  const [unrecorded, setUnrecorded] = useState<Unrecorded[]>([]);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -185,14 +188,20 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   /** Records anything customers have paid by card link. Asked for whenever Invoices opens with Stripe connected. */
   const checkCards = async (quiet: boolean) => {
     try {
-      const r = await checkPayLinks();
+      // Both are asked, so trouble with one can't hide what the other found.
+      const [typedIn, links] = await Promise.allSettled([unrecordedCards(), checkPayLinks()]);
+      const typed = typedIn.status === 'fulfilled' ? typedIn.value : [];
+      setUnrecorded(typed);
+      if (links.status === 'rejected') throw links.reason;
+      const r = links.value;
       for (const i of r.changed) await mirror(i);
       setCardProblems(r.look);
       if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, 'GBP')}`).join('; ')}.`);
-      else if (!quiet && !r.look.length) say('ok', 'No new card payments.');
+      else if (typedIn.status === 'rejected') throw typedIn.reason;
+      else if (!quiet && !r.look.length && !typed.length) say('ok', 'No new card payments.');
     } catch (e: any) { if (!quiet) say('error', e.message); }
   };
-  const linked = stripe?.connected && canEdit && !!invoices?.some((i) => i.payLink && !i.payLink.closed);
+  const linked = stripe?.connected && canEdit && !!invoices?.length;
   const [asked, setAsked] = useState(false);
   useEffect(() => { if (linked && !asked) { setAsked(true); checkCards(true); } }, [linked, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -324,6 +333,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         </div>
       )}
 
+      <UnrecordedCards found={unrecorded} canEdit={canEdit} onDone={(id) => { setUnrecorded((l) => l.filter((u) => u.id !== id)); onContactUpdated(); }} />
       {cardProblems.length > 0 && <div role="alert" className="space-y-1 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">{cardProblems.map((p) => <p key={p}>{p}</p>)}</div>}
 
       {duplicates.length > 0 && (
@@ -397,7 +407,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), 'GBP')} + VAT</option>)}
               </select>
             )}
-            {stripe?.connected && all.some((i) => i.payLink && !i.payLink.closed) && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
+            {stripe?.connected && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
             {unbilledTime.length > 0 && (
               <select value="" aria-label="Bill time" onChange={(e) => e.target.value && billTime(Number(e.target.value))} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200">
                 <option value="">Bill time…</option>
@@ -482,8 +492,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                       {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, 'GBP')}</div>}
                     </td>
                     <td data-label="Balance" className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
-                    <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                    <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap gap-1 md:justify-end">
                       {inv.status === 'draft' && canEdit && <button onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
                       {inv.status === 'draft' && canEdit && <button onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
                       {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
@@ -494,6 +505,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                       {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
                       {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
                       {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
+                      </div>
                     </td>
                   </tr>
                 );

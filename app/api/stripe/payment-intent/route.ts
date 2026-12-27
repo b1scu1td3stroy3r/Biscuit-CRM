@@ -5,6 +5,11 @@ export const runtime = 'nodejs';
 
 const fail = (status: number, error: string, code?: string) => NextResponse.json({ error, code }, { status });
 const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+// Which Biscuit invoice a payment is for. Payment links have their own way of being checked, so they don't carry it.
+const INVOICE_KEY = 'biscuit_invoice';
+const INVOICE = /^[A-Za-z0-9-]{8,64}$/;
+const INTENT = /^pi_[A-Za-z0-9_]{8,200}$/;
+const LOOK_BACK = 60 * 60 * 24 * 30;
 
 // Creates a card payment on the business's own Stripe account. The card is
 // typed into Stripe's own field in the browser, so its number never comes here.
@@ -17,6 +22,31 @@ export async function POST(req: NextRequest) {
   if (!account) return fail(401, 'Connect your Stripe account first.', 'NOT_CONNECTED');
 
   const input = await req.json().catch(() => null);
+
+  // Payments that went through for an invoice, so one that never got recorded (the tab was closed) can be found.
+  if (input?.check === true) {
+    const payments: { id: string; invoice: string; amount: number; date: string }[] = [];
+    let after = '';
+    for (let page = 0; page < 10; page++) {
+      const r = await stripeCall(account.secretKey, `/payment_intents?limit=100&created[gte]=${Math.floor(Date.now() / 1000) - LOOK_BACK}${after && `&starting_after=${after}`}`).catch(() => null);
+      if (!r) return fail(502, 'Stripe couldn’t be reached. Try again in a moment.');
+      if (r.status === 401) return fail(401, 'Stripe no longer accepts your key. It may have expired: connect a new one.', 'NOT_CONNECTED');
+      if (!r.ok || !Array.isArray(r.data.data)) return fail(502, 'Stripe couldn’t say which card payments have gone through. Try again in a moment.');
+      for (const p of r.data.data) {
+        const invoice = String(p?.metadata?.[INVOICE_KEY] ?? '');
+        if (p?.status === 'succeeded' && p.currency === 'gbp' && INVOICE.test(invoice) && INTENT.test(String(p.id)) && Number.isInteger(p.amount_received) && p.amount_received > 0) {
+          payments.push({ id: p.id, invoice, amount: p.amount_received / 100, date: new Date(Number(p.created) * 1000).toISOString().slice(0, 10) });
+        }
+      }
+      const last = String(r.data.data.at(-1)?.id ?? '');
+      if (!r.data.has_more) return NextResponse.json({ payments }, { headers: { 'Cache-Control': 'no-store' } });
+      if (!INTENT.test(last)) break;
+      after = last;
+    }
+    // Newest first, so what's left out is the oldest of more than a thousand.
+    return NextResponse.json({ payments }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
   const pence = Math.round(Number(input?.amount) * 100);
   // Stripe's own limits for sterling.
   if (!Number.isFinite(pence) || pence < 30) return fail(400, 'The smallest card payment Stripe takes is £0.30.');
@@ -33,6 +63,7 @@ export async function POST(req: NextRequest) {
     description: `Payment from ${text(contact?.company || contact?.name, 200) || 'customer'}${accountNumber ? ` [${accountNumber}]` : ''}`,
   });
   if (accountNumber) body.set('metadata[accountNumber]', accountNumber);
+  if (INVOICE.test(String(input.invoice ?? ''))) body.set(`metadata[${INVOICE_KEY}]`, String(input.invoice));
   if (contact?.company) body.set('metadata[company]', text(contact.company, 400));
   if (account.moto) {
     if (!/^pm_[A-Za-z0-9]{8,200}$/.test(String(paymentMethod ?? ''))) return fail(400, 'Enter the card details again.');

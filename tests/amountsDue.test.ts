@@ -23,6 +23,9 @@ describe('what customers owe', () => {
   it('adds no VAT to a deal for a business that is not registered', () => {
     expect(amountsDue([{ id: 2, name: 'Grace', dealValue: 3200 }], [], TODAY, 'outside_scope')[0].owed).toBe(3200);
   });
+  it('says so when a deal is not in pounds, so it is never charged as if it were', () => {
+    expect(amountsDue([{ id: 2, name: 'Grace', dealValue: 100, currency: 'EUR' }], [], TODAY)[0].currency).toBe('EUR');
+  });
   it('keeps a deal invoiced before invoices had records until it is paid', () => {
     const old = { id: 2, name: 'Grace', dealValue: 100, invoiceStatus: 'Issued', invoiceNumber: 'INV-ACC-1' };
     expect(amountsDue([old], [], TODAY)).toMatchObject([{ number: 'INV-ACC-1', status: 'issued', owed: 120 }]);

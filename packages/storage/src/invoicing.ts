@@ -239,7 +239,7 @@ export interface AmountDue<C> {
  * What customers owe, one row for each invoice, longest overdue first. A deal's
  * value only counts while it has no invoice: after that the invoice says what's owed.
  */
-export function amountsDue<C extends { id?: number; syncId?: string; name: string; company?: string; dealValue?: number; invoiceStatus?: string; invoiceNumber?: string }>(contacts: C[], invoices: Invoice[], today: string, dealVat: VatCode = 'standard'): AmountDue<C>[] {
+export function amountsDue<C extends { id?: number; syncId?: string; name: string; company?: string; dealValue?: number; currency?: string; invoiceStatus?: string; invoiceNumber?: string }>(contacts: C[], invoices: Invoice[], today: string, dealVat: VatCode = 'standard'): AmountDue<C>[] {
   const rank = (i: Invoice) => (isOpen(i) ? 0 : 1);
   const rows: AmountDue<C>[] = invoices
     .filter((i) => (isOpen(i) || i.status === 'draft') && invoiceTotals(i).balance > 0)
@@ -250,7 +250,7 @@ export function amountsDue<C extends { id?: number; syncId?: string; name: strin
     if (net <= 0 || c.invoiceStatus === 'Paid' || invoices.some((i) => i.status !== 'void' && belongsTo(i, c))) continue;
     // Invoiced before invoices had their own records: still owed, but there's nothing to issue.
     const old = isAlreadyInvoiced(c, invoices);
-    rows.push({ key: `deal-${c.id}`, contact: c, customer: c.company || c.name, number: (old && c.invoiceNumber) || '', currency: 'GBP', owed: splitNet(net, old ? 'standard' : dealVat).gross, status: old ? 'issued' : 'not_invoiced' });
+    rows.push({ key: `deal-${c.id}`, contact: c, customer: c.company || c.name, number: (old && c.invoiceNumber) || '', currency: (c.currency || 'GBP') as Currency, owed: splitNet(net, old ? 'standard' : dealVat).gross, status: old ? 'issued' : 'not_invoiced' });
   }
   return rows;
 }

@@ -21,7 +21,9 @@ export interface MotoContact {
 
 export interface MotoPaymentFormProps {
   contact: MotoContact;
-  onPaid: (amount: number) => void | Promise<void>;
+  /** Called before a new charge. Returns the invoice it's for, or throws if the card shouldn't be charged. */
+  beforeCharge?: () => Promise<string | undefined>;
+  onPaid: (amount: number, stripeId: string) => void | Promise<void>;
   onClose: () => void;
   initialAmount?: string;
   /** May connect or disconnect the business's Stripe account. */
@@ -32,11 +34,13 @@ export interface MotoPaymentFormProps {
 interface Attempt {
   id: string;
   amount: number;
+  invoice?: string;
+  stripeId?: string;
   clientSecret?: string;
   paymentMethod?: string;
 }
 
-function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: MotoPaymentFormProps & { moto: boolean; testMode: boolean }) {
+function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto, testMode }: MotoPaymentFormProps & { moto: boolean; testMode: boolean }) {
   const stripe = useStripe();
   const elements = useElements();
   const [amount, setAmount] = useState(initialAmount || '');
@@ -64,10 +68,14 @@ function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: 
       return;
     }
 
-    if (attempt.current?.amount !== amountNumber) attempt.current = { id: crypto.randomUUID(), amount: amountNumber };
-    const now = attempt.current;
     setProcessing(true);
+    let now: Attempt;
     try {
+      if (attempt.current?.amount !== amountNumber) {
+        const invoice = await beforeCharge?.();
+        attempt.current = { id: crypto.randomUUID(), amount: amountNumber, invoice };
+      }
+      now = attempt.current!;
       // Phone payments: Stripe turns the card into a one-off reference, and the server confirms it.
       if (moto && !now.paymentMethod) {
         const made = await stripe.createPaymentMethod({ type: 'card', card });
@@ -80,7 +88,7 @@ function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: 
         const res = await fetch('/api/stripe/payment-intent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount: amountNumber, contact, attempt: now.id, paymentMethod: now.paymentMethod }),
+          body: JSON.stringify({ amount: amountNumber, contact, attempt: now.id, invoice: now.invoice, paymentMethod: now.paymentMethod }),
         });
         const data = await res.json();
         if (!res.ok || !data.clientSecret) {
@@ -89,6 +97,7 @@ function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: 
           throw new Error(data.error || 'Could not start the payment.');
         }
         now.clientSecret = data.clientSecret;
+        now.stripeId = data.paymentIntentId;
         status = data.status;
       }
       if (!moto) {
@@ -108,7 +117,7 @@ function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: 
     setSuccess(true);
     setProcessing(false);
     try {
-      await onPaid(amountNumber);
+      await onPaid(amountNumber, now.stripeId ?? '');
     } catch (err: any) {
       alert(`The card payment went through, but Biscuit couldn't record it: ${err?.message || err} Record it on the Invoices tab.`);
     }
