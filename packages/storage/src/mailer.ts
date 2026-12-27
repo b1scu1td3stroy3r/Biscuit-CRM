@@ -167,5 +167,5 @@ export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch)
 export function mailtoLink(m: Pick<OutgoingMail, 'to' | 'subject' | 'text'>): string {
   const q = new URLSearchParams({ subject: m.subject, body: m.text }).toString().replace(/\+/g, '%20');
   // Encoded, so an address such as "x?bcc=someone@else.com" can't add a recipient.
-  return `mailto:${m.to.filter(isEmail).map(a => encodeURIComponent(a.trim()).replace('%40', '@')).join(',')}?${q}`;
+  return `mailto:${m.to.filter(isEmail).map(a => encodeURIComponent(a.trim()).replaceAll('%40', '@')).join(',')}?${q}`;
 }
