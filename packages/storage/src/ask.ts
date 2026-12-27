@@ -117,7 +117,7 @@ const dates = (p: Period) => (p.from === '2000-01-01' ? `up to ${ukDate(p.to)}` 
 const and = (list: string[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const top = (by: Map<string, number>) => [...by].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([k, v]): [string, number] => [k, v / 100]);
 const sum = (rows: [string, number][]) => rows.reduce((t, [, v]) => t + pence(v), 0) / 100;
-const WAGES = 'Wages and courier costs count once their bank lines are posted.';
+const WAGES = 'Wages count once they’re in Payroll or posted from the bank, and courier costs once their bank lines are posted.';
 
 /** Totals by account for income (4) or costs (5 to 8), income as a plus. */
 function accounts(ledger: JournalEntry[], p: Period, which: RegExp, sign: 1 | -1): Map<string, { name: string; total: number }> {

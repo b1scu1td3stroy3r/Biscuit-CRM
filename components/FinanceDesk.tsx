@@ -63,6 +63,8 @@ import BudgetsPanel from './BudgetsPanel';
 import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
 import IncomeTaxPanel from './IncomeTaxPanel';
+import PayrollPanel, { PayeOwed, PayrollDue } from './PayrollPanel';
+import { payrollPaid } from '../packages/storage/src/payroll';
 import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
 import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/storage/src/costKinds';
 import { billPostings, inPounds, isForeign } from '../packages/storage/src/supplierBills';
@@ -96,7 +98,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -412,10 +414,8 @@ export default function FinanceDesk({
   const [chLoading, setChLoading] = useState(false);
   const [chSelectedContact, setChSelectedContact] = useState<Contact | null>(null);
 
-  // Payroll Disbursement Modal State
-  const [payrollModalEmployee, setPayrollModalEmployee] = useState<EmployeeProfile | null>(null);
-  const [payrollAmount, setPayrollAmount] = useState('');
-  const [payrollType, setPayrollType] = useState<'Monthly Salary' | 'Commission Bonus' | 'Expense Reimbursement'>('Monthly Salary');
+
+
 
   // Manual Outgoing Expense Modal State
   const [isOutgoingModalOpen, setIsOutgoingModalOpen] = useState(false);
@@ -544,7 +544,8 @@ export default function FinanceDesk({
       .filter((d) => isWithinTimeframe(d.timestamp, timeframe))
       .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
 
-    const totalOutgoings = ledgerOutgoings;
+    // Wages, PAYE and pensions paid, from Payroll or the bank.
+    const totalOutgoings = ledgerOutgoings + payrollPaid(liveLedger, (d) => isWithinTimeframe(d, timeframe));
     const netRevenue = Math.max(0, totalIntake - shippingCosts);
     const operatingProfit = totalIntake - totalOutgoings;
 
@@ -555,7 +556,7 @@ export default function FinanceDesk({
       operatingProfit,
       shippingCosts
     };
-  }, [salesInvoices, contacts, transactions, timeframe, shippingDeductions]);
+  }, [salesInvoices, contacts, transactions, timeframe, shippingDeductions, liveLedger]);
 
   // Credit Control: Update Terms, Limits, and Holds
   const handleUpdateCreditStatus = async (
@@ -655,35 +656,6 @@ export default function FinanceDesk({
     setCreditNoteContact(null);
     onContactUpdated();
     alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, 'GBP')} with VAT.${note.refundDue ? ` ${formatMoney(note.refundDue, 'GBP')} is waiting under Refunds to pay.` : ''}`);
-  };
-
-  // Disburse Payroll Run
-  const handleDisbursePayroll = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!payrollModalEmployee) return;
-    const amt = parseFloat(payrollAmount);
-    if (isNaN(amt) || amt <= 0) {
-      alert('Please enter a valid disbursement amount.');
-      return;
-    }
-
-    const payRef = `PAY-${payrollModalEmployee.name.split(' ')[0].toUpperCase()}-${new Date().getMonth() + 1}`;
-    recordTransaction({
-      type: 'outgoing',
-      category: 'Payroll',
-      reference: payRef,
-      counterparty: `${payrollModalEmployee.name} (${payrollModalEmployee.department} - ${payrollModalEmployee.role})`,
-      grossAmount: amt,
-      vatAmount: 0,
-      netAmount: amt,
-      status: 'Settled',
-      paymentMethod: 'Direct Payroll',
-      timestamp: new Date().toISOString()
-    });
-
-    setPayrollModalEmployee(null);
-    setPayrollAmount('');
-    alert(`Recorded £${amt.toFixed(2)} for ${payrollModalEmployee.name}. Biscuit doesn’t send the money: pay it from your bank. Wages stay on this device and aren’t shared through team sync.`);
   };
 
   // Record Manual Outgoing (Supplier bill / expense)
@@ -1333,6 +1305,7 @@ export default function FinanceDesk({
       </>}
 
       {/* VIEW 1: DASHBOARD OVERVIEW */}
+      {activeTab === 'dashboard' && <PayrollDue onOpen={() => setActiveTab('payroll')} />}
       {activeTab === 'dashboard' && <AskBiscuit onOpen={setActiveTab} />}
       {activeTab === 'dashboard' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1790,77 +1763,7 @@ export default function FinanceDesk({
         );
       })()}
 
-      {/* VIEW 4: STAFF PAYROLL & DISBURSEMENTS */}
-      {activeTab === 'payroll' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-purple-400" /> Active Employee Roster & Payroll Disburser
-            </h4>
-            <span className="text-xs text-slate-400">
-              {employees.length} Employees registered in Roster
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">Employee</th>
-                  <th className="py-3 px-4">Department & Role</th>
-                  <th className="py-3 px-4">Tier / Level</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Payroll Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {employees.map(emp => (
-                  <tr key={emp.id || emp.name} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3 px-4 font-bold text-white">
-                      {emp.name}
-                      <div className="text-[10px] text-slate-400 font-normal">{emp.email || 'Direct Staff'}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-semibold text-slate-200">{emp.department}</span>
-                      <div className="text-[10px] text-slate-400">{emp.role}</div>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-purple-300">
-                      Level {emp.level} ({emp.tier})
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                        emp.status === 'Active'
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                      }`}>
-                        {emp.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => {
-                          setPayrollModalEmployee(emp);
-                          setPayrollAmount('2500.00');
-                        }}
-                        className="whitespace-nowrap px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
-                      >
-                        <PoundSterling className="w-3.5 h-3.5" /> Pay
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {employees.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500">
-                      No employees currently loaded in roster. Visit the Employee Hub to register staff.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {activeTab === 'payroll' && <PayrollPanel />}
 
       {/* VIEW 5: GRANULAR AUDIT LEDGER */}
       {activeTab === 'expenses' && (currentProfile?.id != null ? <ExpensesDesk me={currentProfile} onRepay={() => setActiveTab('payables')} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the claim has a name on it.</p>)}
@@ -1958,14 +1861,6 @@ export default function FinanceDesk({
         const vatReturn = computeVatReturn(liveLedger, { from: `${vatYear}-${quarterDates[0]}`, to: `${vatYear}-${quarterDates[1]}` });
         const box5_netVatPayable = vatReturn.payable ? vatReturn.box5 : -vatReturn.box5;
         const boxValues = vatReturn;
-
-        // PAYE & NIC Calculations
-        const payrollTransactions = transactions.filter(t => t.category === 'Payroll');
-        const totalGrossPayroll = payrollTransactions.reduce((s, t) => s + t.grossAmount, 0);
-        const payeIncomeTaxEstimate = totalGrossPayroll * 0.20; // 20% basic rate
-        const employeeNic = totalGrossPayroll * 0.08;          // 8% Class 1 primary
-        const employerNic = totalGrossPayroll * 0.15;          // 15% Class 1 secondary since April 2025 (estimate: ignores the £5,000 threshold and Employment Allowance)
-        const totalP30DueToHmrc = payeIncomeTaxEstimate + employeeNic + employerNic;
 
         // Corporation Tax Forecaster
         const taxableTradingProfit = Math.max(0, metrics.operatingProfit);
@@ -2082,17 +1977,7 @@ export default function FinanceDesk({
                 </p>
               </div>
 
-              {/* PAYE / P30 Monthly Liability */}
-              <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-                <div className="flex items-center justify-between text-slate-400 text-xs">
-                  <span>PAYE & NIC Monthly Due (P30)</span>
-                  <Users className="w-4 h-4 text-purple-400" />
-                </div>
-                <div className="text-2xl font-black text-purple-400 font-mono">
-                  £{totalP30DueToHmrc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <p className="text-[11px] text-slate-500">Due by 19th/22nd of calendar month</p>
-              </div>
+              <PayeOwed onOpen={() => setActiveTab('payroll')} />
 
               {/* Corporation Tax Reserve */}
               <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
@@ -2185,37 +2070,7 @@ export default function FinanceDesk({
               </div>
             </div>
 
-            {/* PAYE RTI & CORP TAX AUDIT SCHEDULE */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* PAYE Real Time Information (RTI) Schedule */}
-              <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
-                <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Users className="w-4 h-4 text-purple-400" /> PAYE & National Insurance RTI Schedule
-                </h4>
-                <div className="space-y-2 text-xs text-slate-300">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span>Gross Salaries Disbursed</span>
-                    <span className="font-mono font-bold text-white">£{totalGrossPayroll.toFixed(2)}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span>PAYE Income Tax Deductions (20% Basic)</span>
-                    <span className="font-mono text-purple-300 font-bold">£{payeIncomeTaxEstimate.toFixed(2)}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span>Employee Class 1 Primary NIC (8%)</span>
-                    <span className="font-mono text-indigo-300 font-bold">£{employeeNic.toFixed(2)}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span>Employer Class 1 Secondary NIC (15%, estimate)</span>
-                    <span className="font-mono text-amber-300 font-bold">£{employerNic.toFixed(2)}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-950/20 border border-purple-500/30">
-                    <span className="font-bold text-purple-200">Total P30 Remittance Due to HMRC</span>
-                    <span className="font-mono font-black text-purple-300">£{totalP30DueToHmrc.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-
+            <div>
               {/* Corporation Tax Provision Breakdown */}
               <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
@@ -2924,71 +2779,6 @@ export default function FinanceDesk({
       {/* MODAL 2: ISSUE CREDIT NOTE */}
       {creditNoteContact && (
         <CreditNoteModal contact={creditNoteContact} invoices={salesInvoices} refunds={refunds} by={currentUser} onClose={() => setCreditNoteContact(null)} onIssued={handleCreditNoteIssued} />
-      )}
-
-      {/* MODAL 3: STAFF PAYROLL RUN */}
-      {payrollModalEmployee && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <PoundSterling className="w-5 h-5 text-indigo-400" /> Disburse Staff Payment
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Payee: {payrollModalEmployee.name} ({payrollModalEmployee.department})
-                </p>
-              </div>
-              <button onClick={() => setPayrollModalEmployee(null)} className="text-slate-400 hover:text-white p-1">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleDisbursePayroll} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Disbursement Type</label>
-                <select
-                  value={payrollType}
-                  onChange={(e) => setPayrollType(e.target.value as any)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
-                >
-                  <option value="Monthly Salary">Monthly Salary</option>
-                  <option value="Commission Bonus">Commission Bonus</option>
-                  <option value="Expense Reimbursement">Expense Reimbursement</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Disbursement Amount (£)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={payrollAmount}
-                  onChange={(e) => setPayrollAmount(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono font-bold focus:outline-hidden focus:border-purple-400"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPayrollModalEmployee(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
-                >
-                  Authorize Disbursement
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* MODAL 4: RECORD OUTGOING BILL */}

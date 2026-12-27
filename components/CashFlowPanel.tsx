@@ -11,6 +11,7 @@ import { db, JournalEntry } from '../packages/storage/src/db';
 import { bankBalance, cashFlow, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
+import { OWED, PAYROLL_KEY, readPayroll, stillOwed } from '../packages/storage/src/payroll';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -22,13 +23,13 @@ const EVERY: Record<PlannedMoney['every'], string> = { once: 'Just once', week: 
 const blank = () => ({ label: '', direction: 'out' as PlannedMoney['direction'], amount: '', from: today(), every: 'month' as PlannedMoney['every'] });
 
 export default function CashFlowPanel() {
-  const [data, setData] = useState<{ invoices: Invoice[]; bills: WaitingBill[]; ledger: JournalEntry[]; plan: CashPlan } | null>(null);
+  const [data, setData] = useState<{ invoices: Invoice[]; bills: WaitingBill[]; ledger: JournalEntry[]; plan: CashPlan; quarterly: boolean } | null>(null);
   const [form, setForm] = useState(blank());
   const [balance, setBalance] = useState('');
   const [problem, setProblem] = useState('');
   useEffect(() => {
-    const sub = liveQuery(() => Promise.all([db.invoices.toArray(), db.table('financialTransactions').toArray(), db.journalEntries.toArray(), db.settings.get(PLAN_KEY)])).subscribe({
-      next: ([invoices, bills, ledger, saved]) => setData({ invoices, bills: bills as WaitingBill[], ledger, plan: { items: [], ...((saved?.value as CashPlan) ?? {}) } }),
+    const sub = liveQuery(() => Promise.all([db.invoices.toArray(), db.table('financialTransactions').toArray(), db.journalEntries.toArray(), db.settings.get(PLAN_KEY), db.settings.get(PAYROLL_KEY)])).subscribe({
+      next: ([invoices, bills, ledger, saved, pay]) => setData({ quarterly: readPayroll(pay?.value).quarterly, invoices, bills: bills as WaitingBill[], ledger, plan: { items: [], ...((saved?.value as CashPlan) ?? {}) } }),
       error: () => setProblem('The forecast couldn’t be worked out. Reload the page to try again.'),
     });
     return () => sub.unsubscribe();
@@ -37,7 +38,7 @@ export default function CashFlowPanel() {
   const t = today();
   const booked = useMemo(() => (data ? bankBalance(data.ledger, t) : 0), [data, t]);
   const typed = data?.plan.balance;
-  const flow = useMemo(() => data && cashFlow({ today: t, start: typed?.amount ?? booked, invoices: data.invoices, bills: data.bills, plan: data.plan.items, withStripe: waitingPayouts(data.ledger).reduce((a, w) => a + w.amount, 0) }), [data, t, typed, booked]);
+  const flow = useMemo(() => data && cashFlow({ today: t, start: typed?.amount ?? booked, invoices: data.invoices, bills: data.bills, plan: data.plan.items, withStripe: waitingPayouts(data.ledger).reduce((a, w) => a + w.amount, 0), pay: stillOwed(data.ledger, data.quarterly).map((o) => ({ label: OWED[o.to].label, due: o.due, amount: o.amount })) }), [data, t, typed, booked]);
   if (problem && !data) return <p role="alert" className="text-sm text-rose-300">{problem}</p>;
   if (!data || !flow) return <p className="text-sm text-slate-400">Adding it up…</p>;
 
@@ -63,7 +64,7 @@ export default function CashFlowPanel() {
     <section aria-label="Cash flow" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Cash flow: the next 13 weeks</h3>
-        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid, wages and PAYE recorded in Payroll, and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
