@@ -7,6 +7,8 @@ import { BankLine, MatchCandidate, Payable, planMatches } from './bankMatch';
 import { mirrorToContact, payInvoice } from './invoiceStore';
 import { findRecordedBankEntries, mentions } from './ledger';
 import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
+import { cisPosting } from './cis';
+import { onAccount } from './costKinds';
 import { bankLineKey, posting, SOURCE } from './postings';
 import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
 import { EXPENSE_CATEGORY, expensePostings, PostedLine } from './expenses';
@@ -57,6 +59,7 @@ export async function supplierPaymentPostings(tx: SupplierBill, date: string, ba
   // Both belong to the payment: if it's undone, so is the cost it brought in.
   if (basis === 'cash') entries.push(...await supplierBillPostings(tx, date, `Paid ${tx.counterparty}`));
   entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
+  entries.push(...cisPosting(tx.cis, date, ref, tx.counterparty || 'a subcontractor'));
   return tx.id ? posting(entries, SOURCE.billPayment(tx.id)) : entries;
 }
 
@@ -104,10 +107,10 @@ export async function tickOffRecorded(lineId: number) {
 }
 
 /** No document to match: post it straight to income or costs with a VAT code. */
-export async function postUnmatched(lineId: number, code: VatCode, memo?: string) {
+export async function postUnmatched(lineId: number, code: VatCode, memo?: string, account?: string) {
   await db.transaction('rw', db.bankLines, db.journalEntries, async () => {
     const line = await pendingLine(lineId);
-    await db.journalEntries.bulkAdd(posting(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${bankLineKey(line).slice(0, 8).toUpperCase()}`), SOURCE.bankLine(bankLineKey(line))));
+    await db.journalEntries.bulkAdd(posting(onAccount(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${bankLineKey(line).slice(0, 8).toUpperCase()}`), line.type === 'DEBIT' ? account : undefined), SOURCE.bankLine(bankLineKey(line))));
     await markLine(lineId, { kind: 'posted', label: memo ? `Posted: ${memo}` : 'Posted without a document' });
   });
 }

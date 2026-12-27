@@ -4,7 +4,9 @@
 
 import { db, JournalEntry } from './db';
 import { liveEntries } from './postings';
-import { ACCOUNTS, postingsForPurchaseInvoice, splitNet, VatCode } from './vat';
+import type { BillCis } from './cis';
+import { onAccount } from './costKinds';
+import { ACCOUNTS, postingsForPurchaseInvoice, rateFor, splitNet, VatCode } from './vat';
 
 export interface SupplierBill {
   id?: string;
@@ -16,6 +18,23 @@ export interface SupplierBill {
   vatAmount?: number;
   grossAmount?: number;
   vatCode?: VatCode;
+  /** The ledger account for the cost (costKinds.ts). */
+  costAccount?: string;
+  /** Tax held back under the Construction Industry Scheme. `grossAmount` is then what the subcontractor is paid. */
+  cis?: BillCis;
+  /** The supplier charged no VAT, and this business accounts for it instead. `vatCode` says the rate. */
+  reverseCharge?: boolean;
+}
+
+/** The cost and its VAT, owed to the supplier. */
+export function billPostings(tx: SupplierBill, date: string, memo = billMemo(tx)): JournalEntry[] {
+  const net = Number(tx.netAmount) || Number(tx.grossAmount) || 0;
+  const code = billVatCode(tx), reference = billReference(tx);
+  const entries = onAccount(postingsForPurchaseInvoice({ date, reference, memo, net, vat: tx.reverseCharge ? 0 : Number(tx.vatAmount) || 0, code }), tx.costAccount);
+  const due = tx.reverseCharge && rateFor(code) ? splitNet(net, code).vat : 0;
+  // Due to HMRC in box 1 and reclaimed in box 4: it comes to nothing, but both have to show.
+  if (due) entries.push({ ...entries[0], memo: `Reverse charge VAT: ${memo}`, debitAccount: ACCOUNTS.inputVat, creditAccount: ACCOUNTS.outputVat, amount: due });
+  return entries;
 }
 
 export const billReference = (tx: SupplierBill) => tx.invoiceNumber || String(tx.reference || '').split(/\s*\[/)[0].trim() || 'PAYMENT';
@@ -35,6 +54,5 @@ export async function supplierBillPostings(tx: SupplierBill, date: string, memo 
   const already = liveEntries(await db.journalEntries.where('reference').equals(reference).toArray())
     .some((e) => e.creditAccount === ACCOUNTS.creditors && e.memo?.startsWith(billMemo(tx)));
   if (already) return [];
-  const net = Number(tx.netAmount) || Number(tx.grossAmount) || 0;
-  return postingsForPurchaseInvoice({ date, reference, memo, net, vat: Number(tx.vatAmount) || 0, code: billVatCode(tx) });
+  return billPostings(tx, date, memo);
 }

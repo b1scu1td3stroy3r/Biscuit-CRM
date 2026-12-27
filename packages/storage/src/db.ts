@@ -435,7 +435,6 @@ export interface IndustryModulesConfig {
   giftAidBody?: 'charity' | 'trust' | 'casc';
   giftAidReference?: string;
   // Focus Group additions
-  enableCisTax?: boolean;                    // Construction Industry Scheme tax deduction rules
   enableInsuranceSchedules?: boolean;        // Insurance policy terms, underwriting & renewal schedules
   enableVeterinaryRecords?: boolean;         // Veterinary pet / patient records (breed, microchip, vaccinations)
   enableSportsMuseumMemberships?: boolean;   // Museums & Sports season passes, memberships & gift-aid admission
@@ -665,6 +664,9 @@ export class BiscuitDB extends Dexie {
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  surveys!: Table<import('./surveys').Survey, string>;
+  surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
+  surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
@@ -832,7 +834,13 @@ export class BiscuitDB extends Dexie {
       equipmentLog: 'id, equipmentId',
       qualityChecks: 'id, status'
     });
-    // Boards people design themselves, and what's on them. Version 30 is for surveys (#147).
+    // Customer surveys: who was asked, and what they said (surveyStore.ts).
+    this.version(30).stores({
+      surveys: 'id',
+      surveyInvites: 'id, contactId',
+      surveyResponses: 'id'
+    });
+    // Boards people design themselves, and what's on them.
     this.version(31).stores({
       workBoards: 'id',
       workItems: 'id, boardId'

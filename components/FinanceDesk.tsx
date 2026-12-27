@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForPurchaseInvoice, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import { ChevronLeft,
   PoundSterling,
   FileSpreadsheet,
@@ -59,6 +59,11 @@ import FixedAssets from './FixedAssets';
 import CashFlowPanel from './CashFlowPanel';
 import AccountantPack from './AccountantPack';
 import BudgetsPanel from './BudgetsPanel';
+import CisPanel from './CisPanel';
+import ReportsPanel from './ReportsPanel';
+import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
+import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/storage/src/costKinds';
+import { billPostings } from '../packages/storage/src/supplierBills';
 import TimeDesk from './TimeDesk';
 import ReadReceipt from './ReadReceipt';
 import { readReceipt } from './ExpensesDesk';
@@ -73,6 +78,9 @@ import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
+/** What a supplier's bill was for, and what's held back from it. */
+const NO_EXTRAS = { costAccount: '', cis: false, cisRate: 30 as CisRate, materials: '', reverseCharge: false };
+
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
 
@@ -83,7 +91,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -104,6 +112,9 @@ export interface FinancialTransaction {
   invoiceNumber?: string;
   invoiceDate?: string;
   vatCode?: VatCode;
+  costAccount?: string;
+  cis?: import('../packages/storage/src/cis').BillCis;
+  reverseCharge?: boolean;
   status: 'Settled' | 'Pending' | 'On Hold';
   paymentMethod: 'Stripe Card' | 'BACS / Direct Debit' | 'Bank Transfer' | 'Direct Payroll' | 'Credit Offset';
   timestamp: string;
@@ -262,7 +273,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn || 'dashboard';
@@ -397,7 +408,9 @@ export default function FinanceDesk({
     category: 'Supplier Payable' as 'Supplier Payable' | 'Shipping Courier',
     amount: '',
     reference: '',
-    method: 'Bank Transfer' as 'Bank Transfer' | 'BACS / Direct Debit'
+    method: 'Bank Transfer' as 'Bank Transfer' | 'BACS / Direct Debit',
+    vatCode: 'zero' as VatCode,
+    costAccount: '',
   });
 
   // Supplier Invoices & Payables State
@@ -406,6 +419,8 @@ export default function FinanceDesk({
   const [cardDetails, setCardDetails] = useState({ authCode: '' });
   const [bankDetails, setBankDetails] = useState({ remittanceRef: '' });
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
+  const [cis, setCis] = useState<CisSettings>({ subs: {} });
+  useEffect(() => { const s = liveQuery(loadCis).subscribe({ next: setCis, error: () => {} }); return () => s.unsubscribe(); }, []);
   const [billPhoto, setBillPhoto] = useState<File | null>(null);
   useEffect(() => { if (!isNewInvoiceModalOpen) setBillPhoto(null); }, [isNewInvoiceModalOpen]);
   const [newInvoiceForm, setNewInvoiceForm] = useState({
@@ -416,7 +431,8 @@ export default function FinanceDesk({
     vatCode: 'standard' as VatCode,
     vatAmount: '', // blank = worked out from the rate
     invoiceDate: new Date().toISOString().slice(0, 10),
-    paymentTerms: 'Net 30'
+    paymentTerms: 'Net 30',
+    ...NO_EXTRAS,
   });
 
   // Ledger transactions, credit notes and shipping costs live in their own
@@ -663,15 +679,18 @@ export default function FinanceDesk({
       return;
     }
 
+    const reference = outgoingForm.reference || randomRef('OUT'), split = splitGross(amt, outgoingForm.vatCode);
+    postToLedger(onAccount(postingsForBankLine({ date: new Date().toISOString().slice(0, 10), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
     recordTransaction({
       type: 'outgoing',
       category: outgoingForm.category,
-      reference: outgoingForm.reference || randomRef('OUT'),
+      reference,
       counterparty: outgoingForm.payee,
       // The amount typed in is what was paid, VAT included.
-      grossAmount: splitGross(amt, 'standard').gross,
-      vatAmount: splitGross(amt, 'standard').vat,
-      netAmount: splitGross(amt, 'standard').net,
+      grossAmount: split.gross,
+      vatAmount: split.vat,
+      netAmount: split.net,
+      vatCode: outgoingForm.vatCode,
       status: 'Settled',
       paymentMethod: outgoingForm.method,
       timestamp: new Date().toISOString()
@@ -683,6 +702,8 @@ export default function FinanceDesk({
       category: 'Supplier Payable',
       amount: '',
       reference: '',
+      vatCode: 'zero',
+      costAccount: '',
       method: 'Bank Transfer'
     });
     alert('✅ Outgoing expense recorded in ledger.');
@@ -728,9 +749,17 @@ export default function FinanceDesk({
   /** The VAT on the bill being typed in: what the supplier charged if it's been entered, or what the rate gives. */
   const newInvoiceTotals = (net: number) => {
     const typed = parseFloat(newInvoiceForm.vatAmount);
-    const vat = rateFor(newInvoiceForm.vatCode) === 0 ? 0 : typed >= 0 ? Math.round(typed * 100) / 100 : splitNet(net, newInvoiceForm.vatCode).vat;
+    const vat = newInvoiceForm.reverseCharge || rateFor(newInvoiceForm.vatCode) === 0 ? 0 : typed >= 0 ? Math.round(typed * 100) / 100 : splitNet(net, newInvoiceForm.vatCode).vat;
     return { vat, gross: Math.round((net + vat) * 100) / 100 };
   };
+
+  /** Fills in what's known about a supplier: the kind of cost last used, and their CIS rate. */
+  const forSupplier = (name: string) => {
+    const sub = cis.subs[subKey(name)];
+    return { ...(sub ? { cis: true, cisRate: sub.rate } : {}), costAccount: lastKind(name, transactions as any) ?? (sub ? SUBCONTRACTORS : '') };
+  };
+  const billCis = (net: number, gross: number) => (newInvoiceForm.cis ? cisOn(net, gross, Number(newInvoiceForm.materials) || 0, newInvoiceForm.cisRate) : undefined);
+  const billToPay = (() => { const net = parseFloat(newInvoiceForm.netAmount) || 0, { gross } = newInvoiceTotals(net); try { const c = billCis(net, gross); return { held: c?.deducted ?? 0, pay: Math.round((gross - (c?.deducted ?? 0)) * 100) / 100, problem: '' }; } catch (e) { return { held: 0, pay: gross, problem: e instanceof Error ? e.message : '' }; } })();
 
   // Add Manual Received Supplier Invoice
   const handleAddReceivedInvoice = (e: React.FormEvent) => {
@@ -744,9 +773,13 @@ export default function FinanceDesk({
     const { vat, gross } = newInvoiceTotals(net);
     const invRef = newInvoiceForm.invoiceNumber.trim() || randomRef('INV');
 
+    if (billToPay.problem) return alert(billToPay.problem);
+    const held = billCis(net, gross);
+    const extras = { ...(newInvoiceForm.costAccount ? { costAccount: newInvoiceForm.costAccount } : {}), ...(held ? { cis: held } : {}), ...(newInvoiceForm.reverseCharge ? { reverseCharge: true } : {}) };
+
     // Invoice basis: input VAT is reclaimable when the supplier invoice arrives.
     if (vatBasis === 'invoice') {
-      postToLedger(postingsForPurchaseInvoice({ date: newInvoiceForm.invoiceDate, reference: invRef, memo: `Supplier invoice from ${newInvoiceForm.vendorName}`, net, vat, code: newInvoiceForm.vatCode }));
+      postToLedger(billPostings({ invoiceNumber: invRef, counterparty: newInvoiceForm.vendorName, netAmount: net, vatAmount: vat, grossAmount: gross, vatCode: newInvoiceForm.vatCode, ...extras }, newInvoiceForm.invoiceDate));
     }
 
     recordTransaction({
@@ -757,7 +790,9 @@ export default function FinanceDesk({
       invoiceDate: newInvoiceForm.invoiceDate,
       vatCode: newInvoiceForm.vatCode,
       counterparty: newInvoiceForm.vendorName,
-      grossAmount: gross,
+      ...extras,
+      // What the supplier is paid. Tax held back goes to HMRC.
+      grossAmount: billToPay.pay,
       vatAmount: vat,
       netAmount: net,
       status: 'Pending',
@@ -774,7 +809,8 @@ export default function FinanceDesk({
       vatCode: 'standard',
       vatAmount: '',
       invoiceDate: new Date().toISOString().slice(0, 10),
-      paymentTerms: 'Net 30'
+      paymentTerms: 'Net 30',
+      ...NO_EXTRAS,
     });
     alert('✅ Supplier invoice received and queued for payment.');
   };
@@ -1090,6 +1126,8 @@ export default function FinanceDesk({
             { id: 'budgets', label: 'Budgets', icon: PoundSterling },
             { id: 'time', label: 'Time', icon: Clock },
             { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
+            { id: 'reports', label: 'Reports', icon: FileText },
+            { id: 'cis', label: 'CIS', icon: Users },
             { id: 'assets', label: 'Assets', icon: Building2 },
             { id: 'accountant', label: 'For Your Accountant', icon: Download },
             { id: 'tax_hmrc', label: 'Tax & HMRC (MTD)', icon: Building2 },
@@ -1760,6 +1798,8 @@ export default function FinanceDesk({
       {activeTab === 'cash_flow' && <CashFlowPanel />}
       {activeTab === 'assets' && <FixedAssets />}
       {activeTab === 'budgets' && <BudgetsPanel />}
+      {activeTab === 'reports' && <ReportsPanel />}
+      {activeTab === 'cis' && <CisPanel />}
       {activeTab === 'time' && (currentProfile?.id != null ? <TimeDesk me={currentProfile} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the time has a name on it.</p>)}
       {activeTab === 'accountant' && <AccountantPack />}
 
@@ -2491,6 +2531,7 @@ export default function FinanceDesk({
                   <span>20% Input VAT:</span>
                   <span className="font-mono text-slate-300">£{payingTransaction.vatAmount.toFixed(2)}</span>
                 </div>
+                {!!payingTransaction.cis?.deducted && <div className="flex justify-between text-slate-400"><span>CIS tax held back:</span><span className="font-mono text-amber-300">−£{payingTransaction.cis.deducted.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold pt-1 border-t border-slate-800 text-white">
                   <span>Total Gross Disbursement:</span>
                   <span className="font-mono text-emerald-400 text-sm">£{payingTransaction.grossAmount.toFixed(2)}</span>
@@ -2595,6 +2636,7 @@ export default function FinanceDesk({
                   placeholder="e.g. Supplier Name Ltd"
                   value={newInvoiceForm.vendorName}
                   onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, vendorName: e.target.value })}
+                  onBlur={(e) => { const name = e.target.value; if (name.trim()) setNewInvoiceForm((f) => ({ ...f, ...(f.costAccount ? {} : forSupplier(name)) })); }}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
                 />
               </div>
@@ -2662,7 +2704,26 @@ export default function FinanceDesk({
                 </div>
               </div>
 
-              {rateFor(newInvoiceForm.vatCode) > 0 && (
+              <div>
+                <label htmlFor="bill-kind" className="block text-xs font-semibold text-slate-300 mb-1">What it was for</label>
+                <select id="bill-kind" value={newInvoiceForm.costAccount} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">
+                  <option value="">Not sure</option>
+                  {COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2 text-xs text-slate-300">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>
+                {newInvoiceForm.cis && (
+                  <div className="space-y-2 rounded-xl border border-slate-800 p-3">
+                    <label className="block space-y-1">Hold back<select value={newInvoiceForm.cisRate} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cisRate: Number(e.target.value) as CisRate })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CIS_RATES.map((r) => <option key={r.rate} value={r.rate}>{r.label}</option>)}</select></label>
+                    <label className="block space-y-1">Materials on the bill, before VAT (£)<input type="number" min="0" step="0.01" value={newInvoiceForm.materials} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, materials: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400" /></label>
+                    {billToPay.problem ? <p role="alert" className="text-rose-300">{billToPay.problem}</p> : <p className="text-slate-400">Held back for HMRC: £{billToPay.held.toFixed(2)}</p>}
+                  </div>
+                )}
+                {rateFor(newInvoiceForm.vatCode) > 0 && <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={newInvoiceForm.reverseCharge} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.checked, vatAmount: '' })} /> <span>Reverse charge: the bill says you account for the VAT. Only if you’re VAT registered.</span></label>}
+              </div>
+
+              {rateFor(newInvoiceForm.vatCode) > 0 && !newInvoiceForm.reverseCharge && (
                 <div>
                   <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice (£)</label>
                   <input
@@ -2682,7 +2743,7 @@ export default function FinanceDesk({
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono flex justify-between">
                 <span className="text-slate-400">Total to pay:</span>
                 <span className="text-emerald-400 font-bold">
-                  £{newInvoiceTotals(parseFloat(newInvoiceForm.netAmount) || 0).gross.toFixed(2)}
+                  £{billToPay.pay.toFixed(2)}
                 </span>
               </div>
 
@@ -2887,6 +2948,14 @@ export default function FinanceDesk({
                 />
               </div>
 
+              <div>
+                <label htmlFor="out-kind" className="block text-xs font-semibold text-slate-300 mb-1">What it was for</label>
+                <select id="out-kind" value={outgoingForm.costAccount} onChange={(e) => setOutgoingForm({ ...outgoingForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">Not sure</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select>
+              </div>
+              <div>
+                <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT in that amount</label>
+                <select id="out-vat" value={outgoingForm.vatCode} onChange={(e) => setOutgoingForm({ ...outgoingForm, vatCode: e.target.value as VatCode })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Payment Method</label>
                 <select
