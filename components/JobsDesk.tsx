@@ -12,9 +12,13 @@ import { newRecordId } from '../packages/storage/src/contract/ids';
 import { receiptKind } from '../packages/storage/src/expenses';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { clashes, Job, jobBilled, jobCosting, JobMaterial, JobPhoto, jobPrice, JOB_STATUS } from '../packages/storage/src/jobs';
-import { addPhoto, bookJob, Booking, cancelJob, finishJob, rebookJob, reopenJob, startJob } from '../packages/storage/src/jobStore';
+import { addPhoto, bookJob, bookQuote, Booking, cancelJob, finishJob, quoteLabel, rebookJob, reopenJob, startJob } from '../packages/storage/src/jobStore';
 import { parseTime, showTime } from '../packages/storage/src/timeTracking';
 import { readReceipt } from './ExpensesDesk';
+import EquipmentDesk from './EquipmentDesk';
+import type { Equipment, EquipmentLog, WorkKind } from '../packages/storage/src/equipment';
+import { Quote, quoteTotals } from '../packages/storage/src/quoting';
+import { howOften, Unit } from '../packages/storage/src/recurring';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -33,20 +37,29 @@ interface Props {
   me: EmployeeProfile | null;
   /** Managers, Finance and the MD see what a job cost and made. */
   seesCosts: boolean;
+  /** An accepted quote to book straight away. Told when it's been picked up. */
+  fromQuote?: string | null;
+  onFromQuote?: () => void;
 }
-type Data = { jobs: Job[]; contacts: Contact[]; people: EmployeeProfile[]; leave: LeaveRequest[]; stock: InventoryItem[]; invoices: Invoice[] };
+interface Start { quote?: Quote; equipment?: Equipment }
+type Data = { equipment: Equipment[]; log: EquipmentLog[]; jobs: Job[]; contacts: Contact[]; people: EmployeeProfile[]; leave: LeaveRequest[]; stock: InventoryItem[]; invoices: Invoice[] };
 
-export default function JobsDesk({ me, seesCosts }: Props) {
+export default function JobsDesk({ me, seesCosts, fromQuote, onFromQuote }: Props) {
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [booking, setBooking] = useState<Job | 'new' | null>(null);
+  const [booking, setBooking] = useState<{ job?: Job; start?: Start } | null>(null);
+  const [part, setPart] = useState<'jobs' | 'equipment'>('jobs');
+  useEffect(() => {
+    if (!fromQuote) return;
+    db.quotes.get(fromQuote).then((quote) => { if (quote) { setOpen(null); setBooking({ start: { quote } }); } }).finally(() => onFromQuote?.());
+  }, [fromQuote]); // eslint-disable-line react-hooks/exhaustive-deps
   const [show, setShow] = useState<'coming' | 'done' | 'cancelled'>('coming');
   const [who, setWho] = useState('');
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [jobs, contacts, people, leave, stock, invoices] = await Promise.all([db.jobs.toArray(), db.contacts.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.inventory.toArray(), db.invoices.toArray()]);
-      return { jobs, contacts: contacts.filter((c) => !c.isDeleted), people: people.filter((p) => p.status !== 'Dormant'), leave, stock, invoices };
+      const [jobs, contacts, people, leave, stock, invoices, equipment, log] = await Promise.all([db.jobs.toArray(), db.contacts.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.inventory.toArray(), db.invoices.toArray(), db.equipment.toArray(), db.equipmentLog.toArray()]);
+      return { equipment, log, jobs, contacts: contacts.filter((c) => !c.isDeleted), people: people.filter((p) => p.status !== 'Dormant'), leave, stock, invoices };
     }).subscribe({ next: setD, error: () => setError(true) });
     return () => s.unsubscribe();
   }, []);
@@ -54,8 +67,8 @@ export default function JobsDesk({ me, seesCosts }: Props) {
   if (!d) return <p className="text-sm text-slate-400">Loading jobs…</p>;
 
   const job = d.jobs.find((j) => j.id === open);
-  if (booking) return <BookingForm d={d} job={booking === 'new' ? null : booking} me={me} seesCosts={seesCosts} onClose={(id) => { setBooking(null); if (id) setOpen(id); }} />;
-  if (job) return <JobView key={job.id} job={job} d={d} me={me} seesCosts={seesCosts} onBack={() => setOpen(null)} onEdit={() => setBooking(job)} />;
+  if (booking) return <BookingForm d={d} job={booking.job ?? null} start={booking.start} me={me} seesCosts={seesCosts} onClose={(id) => { setBooking(null); if (id) setOpen(id); }} />;
+  if (job) return <JobView key={job.id} job={job} d={d} me={me} seesCosts={seesCosts} onBack={() => setOpen(null)} onEdit={() => setBooking({ job })} onOpen={setOpen} />;
 
   const wanted = d.jobs.filter((j) => (show === 'coming' ? j.status === 'booked' || j.status === 'started' : j.status === show) && (!who || (who === 'none' ? j.employeeId == null : String(j.employeeId) === who)));
   const at = (j: Job) => (show === 'done' ? j.finishedOn || j.date : j.date);
@@ -65,8 +78,13 @@ export default function JobsDesk({ me, seesCosts }: Props) {
     <section aria-label="Jobs" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Jobs</h2><p className="text-xs text-slate-400">Work at your customers’ addresses, from booking to invoice.</p></div>
-        <button onClick={() => setBooking('new')} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> Book a job</button>
+        <button onClick={() => setBooking({})} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> Book a job</button>
       </div>
+      <div className="flex gap-4 border-b border-slate-800 text-sm font-semibold">
+        {([['jobs', 'Jobs'], ['equipment', 'Equipment']] as const).map(([k, l]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)} className={`-mb-px border-b-2 px-1 py-2 ${part === k ? 'border-amber-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`}>{l}</button>)}
+      </div>
+      {part === 'equipment' && <EquipmentDesk equipment={d.equipment} log={d.log} contacts={d.contacts} jobs={d.jobs} by={me?.name} onBook={(equipment) => setBooking({ start: { equipment } })} onOpenJob={setOpen} />}
+      {part === 'jobs' && <>
       <div className="flex flex-wrap items-center gap-2">
         {([['coming', 'To do'], ['done', 'Finished'], ['cancelled', 'Cancelled']] as const).map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={show === k ? `${btn} bg-slate-200 text-slate-950` : quiet}>{l}</button>)}
         <select aria-label="Whose jobs" value={who} onChange={(e) => setWho(e.target.value)} className={`${input} !w-auto`}>
@@ -90,22 +108,29 @@ export default function JobsDesk({ me, seesCosts }: Props) {
           </ul>
         </div>
       ))}
+      </>}
     </section>
   );
 }
 
 // ------------------------------------------------------------------ booking
 
-function BookingForm({ d, job, me, seesCosts, onClose }: { d: Data; job: Job | null; me: EmployeeProfile | null; seesCosts: boolean; onClose: (id?: string) => void }) {
+function BookingForm({ d, job, start, me, seesCosts, onClose }: { d: Data; job: Job | null; start?: Start; me: EmployeeProfile | null; seesCosts: boolean; onClose: (id?: string) => void }) {
   const last = [...d.jobs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]; // rates carry on from the last job
   const src = job ?? last;
+  const quote = start?.quote;
+  const kit = start?.equipment;
+  const quoted = quote || job?.quote;
+  const first = quote?.contactId ?? kit?.contactId;
+  const theirs = d.contacts.find((c) => c.id === first);
   const [f, setF] = useState({
-    contactId: job?.contactId != null ? String(job.contactId) : '', phone: job?.phone ?? '', title: job?.title ?? '', address: job?.address ?? '', details: job?.details ?? '', date: job?.date ?? today(), startTime: job?.startTime ?? '09:00',
+    contactId: String(job?.contactId ?? theirs?.id ?? ''), phone: job?.phone ?? theirs?.phone ?? '', title: job?.title ?? (kit ? `Service ${kit.name}` : quote?.lines[0]?.description ?? ''), address: job?.address ?? (kit?.location || theirs?.shippingAddress || theirs?.billingAddress || ''), details: job?.details ?? quote?.notes ?? '',
+    equipmentId: job?.equipmentId ?? kit?.id ?? '', equipmentWork: job?.equipmentWork ?? ('service' as WorkKind), every: job?.repeat ? String(job.repeat.every) : '', unit: job?.repeat?.unit ?? ('month' as Unit), until: job?.repeat?.end ?? '', date: job?.date ?? today(), startTime: job?.startTime ?? '09:00',
     planned: showTime(job?.plannedMinutes ?? 120), employeeId: String(job ? job.employeeId ?? '' : me?.id ?? ''), pricing: job?.pricing ?? ('time' as Job['pricing']), fixedPrice: String(job?.fixedPrice ?? ''), rate: String(src?.rate ?? ''), costRate: String(src?.costRate ?? ''),
   });
   const [error, setError] = useState('');
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
-  const pick = (id: string) => { const c = d.contacts.find((x) => String(x.id) === id); set({ contactId: id, phone: c?.phone || '', address: c?.shippingAddress || c?.billingAddress || '' }); };
+  const pick = (id: string) => { const c = d.contacts.find((x) => String(x.id) === id); set({ contactId: id, equipmentId: '', phone: c?.phone || '', address: c?.shippingAddress || c?.billingAddress || '' }); };
   const person = d.people.find((p) => String(p.id) === f.employeeId);
   const warn = clashes({ id: job?.id ?? '', employeeId: person?.id, employeeName: person?.name, date: f.date, startTime: f.startTime, plannedMinutes: parseTime(f.planned) ?? 0 }, d.jobs, d.leave);
   const save = async (e: React.FormEvent) => {
@@ -114,17 +139,18 @@ function BookingForm({ d, job, me, seesCosts, onClose }: { d: Data; job: Job | n
       const c = d.contacts.find((x) => String(x.id) === f.contactId);
       const b: Booking = {
         contactId: c?.id, customerName: c ? nameOf(c) : '', phone: f.phone.trim(), title: f.title.trim(), address: f.address.trim(), details: f.details.trim(), date: f.date, startTime: f.startTime, plannedMinutes: parseTime(f.planned) ?? 0,
-        employeeId: person?.id, employeeName: person?.name, pricing: f.pricing, fixedPrice: opt(f.fixedPrice), rate: opt(f.rate), costRate: opt(f.costRate),
+        equipmentId: f.equipmentId || undefined, equipmentWork: f.equipmentId ? f.equipmentWork : undefined, repeat: !quoted && f.every.trim() ? { every: Number(f.every), unit: f.unit, end: f.until || undefined } : undefined,
+        employeeId: person?.id, employeeName: person?.name, pricing: quoted ? 'quote' : f.pricing, fixedPrice: opt(f.fixedPrice), rate: opt(f.rate), costRate: opt(f.costRate),
       };
-      onClose((await bookJob(b, job?.id)).id);
+      onClose((quote ? await bookQuote(quote.id, b) : await bookJob(b, job?.id)).id);
     } catch (err) { setError(why(err)); }
   };
   return (
     <form onSubmit={save} aria-label={job ? 'Change the booking' : 'Book a job'} className="max-w-3xl space-y-4 text-slate-100">
-      <h2 className="text-lg font-bold">{job ? `Change ${job.number}` : 'Book a job'}</h2>
+      <h2 className="text-lg font-bold">{job ? `Change ${job.number}` : quote ? `Book quote ${quoteLabel(quote)}` : 'Book a job'}</h2>
       {!d.contacts.length && <p className="text-sm text-amber-200">Add a customer first, then book their job.</p>}
       <div className={`${card} grid gap-3 sm:grid-cols-2`}>
-        <label className={label}>Customer<select className={input} value={f.contactId} onChange={(e) => pick(e.target.value)}><option value="">Choose…</option>{[...d.contacts].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select></label>
+        <label className={label}>Customer<select disabled={quoted ? !!f.contactId && (!!job || quote?.contactId != null) : false} className={`${input} disabled:opacity-60`} value={f.contactId} onChange={(e) => pick(e.target.value)}><option value="">Choose…</option>{[...d.contacts].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select></label>
         <label className={label}>Phone on the day<input type="tel" className={input} value={f.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
         <label className={`${label} sm:col-span-2`}>The job<input className={input} maxLength={120} placeholder="Fit kitchen worktop" value={f.title} onChange={(e) => set({ title: e.target.value })} /></label>
         <label className={`${label} sm:col-span-2`}>Address<textarea rows={2} className={input} value={f.address} onChange={(e) => set({ address: e.target.value })} /></label>
@@ -137,13 +163,31 @@ function BookingForm({ d, job, me, seesCosts, onClose }: { d: Data; job: Job | n
         <label className={label}>Who’s going<select className={input} value={f.employeeId} onChange={(e) => set({ employeeId: e.target.value })}><option value="">Nobody yet</option>{d.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         {warn.length > 0 && <div role="status" className="space-y-1 text-xs text-amber-300 sm:col-span-4">{warn.map((w) => <p key={w} className="flex items-start gap-1.5"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {w}</p>)}</div>}
       </div>
-      <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
+      {d.equipment.some((e) => !e.retired && e.contactId != null && String(e.contactId) === f.contactId) && (
+        <div className={`${card} grid gap-3 sm:grid-cols-2`}>
+          <label className={label}>Equipment (optional)<select className={input} value={f.equipmentId} onChange={(e) => set({ equipmentId: e.target.value })}><option value="">None</option>{d.equipment.filter((e) => String(e.contactId) === f.contactId && (!e.retired || e.id === f.equipmentId)).map((e) => <option key={e.id} value={e.id}>{e.name}{e.serial ? `, ${e.serial}` : ''}</option>)}</select></label>
+          {f.equipmentId && <label className={label}>This is a<select className={input} value={f.equipmentWork} onChange={(e) => set({ equipmentWork: e.target.value as WorkKind })}><option value="service">Service</option><option value="repair">Repair</option></select></label>}
+        </div>
+      )}
+      {!quoted && (
+        <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
+          <div className={label}><span>Go back every (optional)</span><span className="flex gap-2"><input aria-label="Go back every how many" type="number" min="1" max="52" className={`${input} !w-20`} value={f.every} onChange={(e) => set({ every: e.target.value })} /><select aria-label="Weeks, months or years" className={input} value={f.unit} onChange={(e) => set({ unit: e.target.value as Unit })}><option value="week">weeks</option><option value="month">months</option><option value="year">years</option></select></span></div>
+          {f.every.trim() && <label className={label}>Stop after (optional)<input type="date" className={input} value={f.until} onChange={(e) => set({ until: e.target.value })} /></label>}
+          {f.every.trim() && <p className="text-xs text-slate-400">The next visit is booked when this one’s finished.</p>}
+        </div>
+      )}
+      {quoted ? (
+        <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
+          <p className="text-xs text-slate-300 sm:col-span-2">The customer agreed <b>{gbp(quote ? quoteTotals(quote).net : jobPrice(job!))}</b> before VAT, on quote {quote ? quoteLabel(quote) : job!.quote!.label}. That’s what the invoice will say, however long it takes.</p>
+          {seesCosts && <label className={label}>What an hour costs you (£)<input type="number" min="0" step="0.01" className={input} value={f.costRate} onChange={(e) => set({ costRate: e.target.value })} /></label>}
+        </div>
+      ) : <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
         <label className={label}>Charging<select className={input} value={f.pricing} onChange={(e) => set({ pricing: e.target.value as Job['pricing'] })}><option value="time">Time and materials</option><option value="fixed">A fixed price</option></select></label>
         {f.pricing === 'fixed'
           ? <label className={label}>Price, before VAT (£)<input type="number" min="0" step="0.01" className={input} value={f.fixedPrice} onChange={(e) => set({ fixedPrice: e.target.value })} /></label>
           : <label className={label}>Rate an hour, before VAT (£)<input type="number" min="0" step="0.01" className={input} value={f.rate} onChange={(e) => set({ rate: e.target.value })} /></label>}
         {seesCosts && <label className={label}>What an hour costs you (£)<input type="number" min="0" step="0.01" className={input} value={f.costRate} onChange={(e) => set({ costRate: e.target.value })} /></label>}
-      </div>
+      </div>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button className={`${btn} bg-emerald-500 text-slate-950`}>{job ? 'Save changes' : 'Book it'}</button><button type="button" onClick={() => onClose()} className={quiet}>Cancel</button></div>
     </form>
@@ -152,10 +196,12 @@ function BookingForm({ d, job, me, seesCosts, onClose }: { d: Data; job: Job | n
 
 // ------------------------------------------------------------------ one job
 
-function JobView({ job, d, me, seesCosts, onBack, onEdit }: { job: Job; d: Data; me: EmployeeProfile | null; seesCosts: boolean; onBack: () => void; onEdit: () => void }) {
+function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (id: string) => void; job: Job; d: Data; me: EmployeeProfile | null; seesCosts: boolean; onBack: () => void; onEdit: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const run = (f: () => Promise<unknown>, done?: string) => async () => { try { setMsg(null); await f(); if (done) setMsg({ ok: true, text: done }); } catch (e) { setMsg({ ok: false, text: why(e) }); } };
+  const [next, setNext] = useState<Job | null>(null);
+  const kit = d.equipment.find((e) => e.id === job.equipmentId);
   const live = job.status === 'booked' || job.status === 'started';
   const billed = jobBilled(job, d.invoices);
   const inv = billed ? d.invoices.find((i) => i.id === job.invoiceId) : undefined;
@@ -170,6 +216,11 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit }: { job: Job; d: Data;
       <div className={`${card} space-y-3 text-sm`}>
         <p className="whitespace-pre-line">{job.address}</p>
         {job.details && <p className="whitespace-pre-line text-slate-300">{job.details}</p>}
+        {(kit || job.repeat || job.quote) && <ul className="space-y-0.5 text-xs text-slate-300">
+          {kit && <li>{job.equipmentWork === 'repair' ? 'Repair' : 'Service'} of {kit.name}{kit.serial ? `, ${kit.serial}` : ''}</li>}
+          {job.repeat && <li>Repeats {howOften(job.repeat)}{job.repeat.end ? ` until ${ukDate(job.repeat.end)}` : ''}</li>}
+          {job.quote && <li>From quote {job.quote.label}{job.quote.deposit > 0 ? `, with a ${job.quote.depositPct}% deposit agreed (${gbp(job.quote.deposit)} with VAT)` : ''}</li>}
+        </ul>}
         <div className="flex flex-wrap gap-2">
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`} target="_blank" rel="noopener noreferrer" className={quiet}><MapPin className="h-4 w-4" /> Open in Google Maps</a>
           {job.phone && <a href={`tel:${job.phone.replace(/[^\d+]/g, '')}`} className={quiet}><Phone className="h-4 w-4" /> Call {job.phone}</a>}
@@ -182,10 +233,12 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit }: { job: Job; d: Data;
           {job.status === 'booked' && <button onClick={run(() => startJob(job.id))} className={`${btn} bg-amber-500 text-slate-950`}>Start the job</button>}
           <button onClick={() => setFinishing(true)} className={job.status === 'started' ? `${btn} bg-emerald-500 text-slate-950` : quiet}>Finish the job</button>
           <button onClick={onEdit} className={quiet}>Change the booking</button>
-          <button onClick={() => { if (confirm('Cancel this job? You can book it again later.')) run(() => cancelJob(job.id))(); }} className={quiet}>Cancel the job</button>
+          <button onClick={() => { if (confirm(job.repeat ? 'Cancel this visit? The next one will be booked.' : 'Cancel this job? You can book it again later.')) run(async () => setNext(await cancelJob(job.id)))(); }} className={quiet}>{job.repeat ? 'Cancel this visit' : 'Cancel the job'}</button>
+          {job.repeat && <button onClick={() => { if (confirm('Cancel this visit and stop the ones after it?')) run(() => cancelJob(job.id, true))(); }} className={quiet}>Stop all visits</button>}
         </div>
       )}
-      {live && finishing && <FinishForm job={job} stock={d.stock} me={me} seesCosts={seesCosts} onClose={() => setFinishing(false)} />}
+      {live && finishing && <FinishForm job={job} stock={d.stock} me={me} seesCosts={seesCosts} onClose={(n) => { setFinishing(false); setNext(n ?? null); }} />}
+      {next && <p role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">The next visit is booked for {ukDate(next.date)}. <button onClick={() => onOpen(next.id)} className="font-bold underline">Open it</button></p>}
       {job.status === 'cancelled' && <button onClick={run(() => rebookJob(job.id))} className={quiet}>Book it again</button>}
       {job.status === 'done' && (
         <div className={`${card} space-y-3 text-sm`}>
@@ -252,7 +305,7 @@ function Photos({ job, onError }: { job: Job; onError: (text: string) => void })
 
 // ------------------------------------------------------------------ finishing
 
-function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: InventoryItem[]; me: EmployeeProfile | null; seesCosts: boolean; onClose: () => void }) {
+function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: InventoryItem[]; me: EmployeeProfile | null; seesCosts: boolean; onClose: (next?: Job) => void }) {
   const since = job.startedAt ? Math.round((Date.now() - Date.parse(job.startedAt)) / 60_000) : 0;
   const [time, setTime] = useState(showTime(job.minutes || (since > 0 && since < 24 * 60 ? since : job.plannedMinutes)));
   const [day, setDay] = useState(today());
@@ -270,8 +323,8 @@ function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: I
     if (sign && !signer.trim()) return setError('Add the name of the person who signed.');
     setBusy(true);
     try {
-      await finishJob(job.id, { minutes: parseTime(time) ?? 0, materials: mats, workDone: work, finishedOn: day, by: me?.name, signature: sign ? { name: signer.trim(), at: new Date().toISOString(), data: sign } : undefined });
-      onClose();
+      const done = await finishJob(job.id, { minutes: parseTime(time) ?? 0, materials: mats, workDone: work, finishedOn: day, by: me?.name, signature: sign ? { name: signer.trim(), at: new Date().toISOString(), data: sign } : undefined });
+      onClose(done.next);
     } catch (err) { setError(why(err)); setBusy(false); }
   };
   return (
@@ -284,7 +337,7 @@ function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: I
       </div>
       <fieldset className="space-y-2">
         <legend className="mb-1 text-xs font-bold text-slate-200">Materials</legend>
-        {job.pricing === 'fixed' && <p className="text-xs text-slate-400">The price is fixed, so these aren’t charged on top. They count towards what the job cost.</p>}
+        {job.pricing !== 'time' && <p className="text-xs text-slate-400">The price is agreed, so these aren’t charged on top. They count towards what the job cost.</p>}
         {mats.map((m) => (
           <div key={m.id} className="grid grid-cols-2 items-end gap-2 rounded-xl border border-slate-800 p-3 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
             <label className={`${label} col-span-2 sm:col-span-1`}>Item<input className={input} value={m.description} onChange={(e) => setMat(m.id, { description: e.target.value })} /></label>
@@ -306,7 +359,7 @@ function FinishForm({ job, stock, me, seesCosts, onClose }: { job: Job; stock: I
         <label className={label}>Their name<input className={input} autoComplete="off" value={signer} onChange={(e) => setSigner(e.target.value)} /></label>
       </fieldset>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Finish the job</button><button type="button" onClick={onClose} className={quiet}>Not yet</button></div>
+      <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Finish the job</button><button type="button" onClick={() => onClose()} className={quiet}>Not yet</button></div>
     </form>
   );
 }
