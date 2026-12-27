@@ -19,6 +19,9 @@
 - Builds use Node 24, and the GitHub Actions they run are pinned to exact versions.
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
+**Fixed**
+- Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
+
 **New**
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
 - Encrypted backups (Backups → Encrypt my backups): a passphrase or a printed recovery key opens them, and nothing else does. It isn't switched on until both have opened a test backup. While it's on, customers aren't copied to the Google Sheet unless you ask for that.
