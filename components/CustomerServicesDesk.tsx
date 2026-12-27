@@ -27,8 +27,9 @@ import {
   Target,
   Timer,
   ShieldCheck,
-  DollarSign, BookOpen, KeyRound } from "lucide-react";
+  DollarSign, BookOpen, Inbox, KeyRound } from "lucide-react";
 import HelpArticles from './HelpArticles';
+import CustomerInbox, { InboxCount } from './CustomerInbox';
 import CustomerPortal, { PortalWaiting } from './CustomerPortal';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
@@ -54,15 +55,15 @@ export default function CustomerServicesDesk({
   onWork,
   ticketsAsked = 0
 }: {
-  /** Goes up each time another screen asks for the tickets. */
+  /** Goes up each time another screen asks for the tickets, and back to 0 for the inbox. */
   ticketsAsked?: number;
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders" | "help" | "portal">(ticketsAsked ? "tickets" : "calls");
-  useEffect(() => { if (ticketsAsked) setActiveSubTab("tickets"); }, [ticketsAsked]);
+  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "calls" | "tickets" | "orders" | "help" | "portal">(ticketsAsked ? "tickets" : "inbox");
+  useEffect(() => { setActiveSubTab(ticketsAsked ? "tickets" : "inbox"); }, [ticketsAsked]);
 
   // Inbound Caller Matcher
   const [callerPhoneInput, setCallerPhoneInput] = useState<string>("");
@@ -298,6 +299,14 @@ export default function CustomerServicesDesk({
 
         <div className="flex flex-wrap self-start bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
           <button
+            onClick={() => setActiveSubTab("inbox")}
+            className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+              activeSubTab === "inbox" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <Inbox className="w-3.5 h-3.5" /> Inbox<InboxCount contacts={contacts} />
+          </button>
+          <button
             onClick={() => setActiveSubTab("calls")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "calls" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -339,6 +348,8 @@ export default function CustomerServicesDesk({
           </button>
         </div>
       </div>
+
+      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} contacts={contacts} onOpenContact={onOpenContact} onTickets={() => setActiveSubTab("tickets")} />}
 
       {/* SUB-TAB 1: INBOUND CALL & SCREEN POP */}
       {activeSubTab === "calls" && (

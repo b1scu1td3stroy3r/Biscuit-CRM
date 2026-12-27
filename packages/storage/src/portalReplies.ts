@@ -29,6 +29,8 @@ export interface PortalReply {
   quote?: { ref: string; number: string; version: number; total: number };
   state: 'new' | 'done' | 'aside';
   by?: string;
+  /** Who's looking after it (customerInbox.ts). */
+  assignedTo?: string;
   updatedAt: string;
 }
 

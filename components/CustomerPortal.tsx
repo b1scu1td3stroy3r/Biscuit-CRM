@@ -173,6 +173,12 @@ function Asked({ reply: r, contacts, by, onOpen }: { reply: PortalReply; contact
   );
 }
 
+/** One answer or request, for the shared inbox. */
+export function PortalItem({ reply: r, contacts, by, onOpen }: { reply: PortalReply; contacts: Contact[]; by?: string; onOpen: (c: Contact) => void }) {
+  const c = contacts.find((x) => x.id === r.contactId);
+  return r.kind === 'ask' ? <Asked reply={r} contacts={contacts} by={by} onOpen={onOpen} /> : <Answer reply={r} name={c ? nameOf(c) : 'The customer'} by={by} />;
+}
+
 function Connect({ onDone }: { onDone: () => void }) {
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
