@@ -9,6 +9,11 @@
 - Nothing can be locked until every computer your team has used in the last 30 days is up to date.
 - Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
 
+**The front page, guides and README brought up to date** (27 December 2026)
+- Two new guides people can find by searching: Making Tax Digital for Income Tax, and CIS deductions and statements. Both say what Biscuit can't send to HMRC.
+- The front page lists what's been added lately, and no longer says Biscuit does nothing for Income Tax. The VAT, invoicing and moving guides are corrected the same way.
+- The README sums up what was new on 27 December, and its notes on what's been proven match the day's tests.
+
 **Your own website** (27 December 2026)
 - Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
 - Download it as plain files and put it on your own hosting. Biscuit doesn't host it.

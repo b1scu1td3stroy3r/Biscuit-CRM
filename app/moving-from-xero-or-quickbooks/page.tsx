@@ -25,7 +25,7 @@ export default function MovingIn() {
     >
       <h2>Is it worth moving yet?</h2>
       <p>Biscuit is free and covers more than accounts: quotes, stock, customer service and your team are in the same app. But it’s an early release, and no business has run on it for a full month yet.</p>
-      <p><strong>Stay where you are for now</strong> if you need live bank feeds, payroll, or VAT returns filed without any setting up. Biscuit imports bank statements instead of connecting to your bank, doesn’t run payroll for HMRC, and <a href={GUIDES.vat.path}>needs your own HMRC application to file VAT</a>.</p>
+      <p><strong>Stay where you are for now</strong> if you need live bank feeds, payroll, or VAT returns filed without any setting up. Biscuit imports bank statements instead of connecting to your bank, though it can pick them up from a folder you save them in. It keeps payroll totals but doesn’t run payroll for HMRC, and <a href={GUIDES.vat.path}>needs your own HMRC application to file VAT</a>.</p>
 
       <h2>What to export</h2>
       <div className="overflow-x-auto">
@@ -49,7 +49,7 @@ export default function MovingIn() {
         <li>Past bank transactions and the detail behind old balances</li>
         <li>Supplier bills. What you owe in total comes across in the balances, but you’ll need to add unpaid bills yourself</li>
         <li>Receipts and other attachments</li>
-        <li>Repeating invoices, payroll and past VAT returns</li>
+        <li>Repeating invoices, payroll and past VAT returns. You can set repeat invoices up again in Biscuit</li>
         <li>VAT rates on QuickBooks invoices, because its report leaves them out. Those invoices arrive as one line each</li>
       </ul>
 

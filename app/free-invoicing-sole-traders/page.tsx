@@ -53,10 +53,13 @@ export default function FreeInvoicing() {
       <p>If you didn’t agree a date, payment is late 30 days after the customer gets the invoice, or after you deliver if that’s later. When another business pays you late, you can usually charge interest of 8% above the Bank of England base rate, unless your contract sets a different rate.</p>
       <p>Most late invoices only need a nudge. Biscuit can write a polite reminder before the due date and again 1, 14 and 30 days after.</p>
 
+      <h2>Invoices you send again and again</h2>
+      <p>For a retainer, a subscription or a service plan, set up a repeat invoice. Biscuit makes a draft for each period, and you check it before it goes.</p>
+
       <h2>What Biscuit doesn’t do for you</h2>
       <ul>
         <li><strong>Your tax return.</strong> It shows your income, costs and profit, but doesn’t send anything to HMRC for Income Tax.</li>
-        <li><strong>Making Tax Digital for Income Tax.</strong> Sole traders whose 2024 to 2025 return showed more than £50,000 from self-employment and property before expenses have had to use it since 6 April 2026. The limit falls to £30,000 in April 2027 and £20,000 in April 2028. If that’s you, you need software HMRC recognises for it. Biscuit isn’t.</li>
+        <li><strong>Making Tax Digital for Income Tax.</strong> Sole traders whose 2024 to 2025 return showed more than £50,000 from self-employment and property before expenses have had to use it since 6 April 2026. The limit falls to £30,000 in April 2027 and £20,000 in April 2028. If that’s you, Biscuit can <a href={GUIDES.incomeTax.path}>add up each update</a>, but you need software HMRC recognises to send it.</li>
         <li><strong>Keep your only copy.</strong> Your records live in your browser, so switch on backups. You must keep them for at least 5 years after the 31 January deadline for that tax year.</li>
       </ul>
       <p>Biscuit is an early release, so keep your own copy of every invoice you send while you get to know it.</p>
