@@ -56,7 +56,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. Automations tell people, add tasks and update boards while Biscuit is open, and **All projects** shows which need attention. See [boards-and-workload.md](docs/boards-and-workload.md).
   - **Dashboards:** sales, profit, stock, delivery and the team side by side, with charts made from any board. See [dashboards.md](docs/dashboards.md).
-  - **Workload:** how full each person's weeks are, and whether there's room for a new piece of work.
+  - **Workload:** how full each person's weeks are, and whether the people with the right skills have room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
@@ -136,6 +136,7 @@ What has actually been proven, and how. Updated for every release.
 - Payroll records: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet checked by an accountant, or used with a real payroll.
 - Income Tax totals: automated tests, plus a run in Chrome on a production build with the sample business, with the Excel file opened in two other programs (27 December 2026). Not yet checked by an accountant, or brought into software that sends it to HMRC.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026), including one started for a group that stopped for the person who got in touch. No automated email has gone through a real mailbox yet.
+- Skills in Workload: automated tests, including the sharing-out sums checked against a full search, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet through real team sync, or by a real business.
 - Board automations and All projects: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet used by a real business, or by two people through real team sync.
 - Board apps: automated tests that every app's links and charts work, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet used by a real business.
 - Board comments and roadmap: automated tests, including two computers through a simulated cloud, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through real team sync.

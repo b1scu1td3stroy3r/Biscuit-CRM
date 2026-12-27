@@ -91,6 +91,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'leaveRequest', table: 'leaveRequests', key: 'auto', refs: { employeeId: { entityType: 'employee' }, approverId: { entityType: 'employee' } },
     only: ['employeeName', 'employeeId', 'department', 'startDate', 'endDate', 'halfStart', 'halfEnd', 'days', 'status', 'approverId', 'approverName', 'reviewedBy', 'reviewedAt', 'createdAt'] },
   { entityType: 'trainingModule', table: 'trainingModules', key: 'text' },
+  { entityType: 'staffSkill', table: 'staffSkills', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'trainingAssignment', table: 'trainingAssignments', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } },
   { entityType: 'goal', table: 'goals', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
@@ -126,7 +127,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   portalAccess: 'Portal access record',
-  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
+  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 

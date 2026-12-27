@@ -92,6 +92,16 @@ What counts:
 
 Work is spread evenly over the person's working days up to its deadline. Late work goes on their next working day. Weekends, their own days off, approved leave and bank holidays are taken out. Work with no estimate or no date is listed, not guessed at. Tasks are matched to people by name, so two people with the same name can't be told apart.
 
-**Can we take this on?** compares the hours a new piece of work needs with everyone's free hours up to the day it's due. It doesn't know who has the right skills.
+**Can we take this on?** compares the hours a new piece of work needs with everyone's free hours up to the day it's due. Say who can do it, and only people with that skill are counted. If the job needs different skills, add a line for each: someone with two of them isn't counted twice. Each line takes one skill, so it can't ask for one person who has both. A skill that runs out before the work is due doesn't count, and Biscuit says whose.
+
+### Skills and qualifications
+
+Below the workload table, say what each person can do and, if it runs out, when. Biscuit warns you 60 days before. Save the same skill again to change its date.
+
+- **Who can change them:** team leaders and above, for themselves and the people they manage.
+- **Training:** anything passed in Biscuit's training area counts by itself, until its renewal date.
+- **HR's compliance records don't count.** They stay on HR's own computer, and skills are shared with everyone in the team's space, so nothing is copied across. Add the ones that matter for work, such as Gas Safe, and leave out DBS checks, right to work and anything about health.
+
+Biscuit doesn't check certificates or stop you giving a job to someone without the skill. Skills only affect this answer.
 
 Each computer sets its own hours in a working day (7.5 to begin with), and only counts the leave and work it has.

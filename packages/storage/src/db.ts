@@ -686,6 +686,7 @@ export class BiscuitDB extends Dexie {
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
+  staffSkills!: Table<import('./skills').StaffSkill, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
@@ -890,6 +891,10 @@ export class BiscuitDB extends Dexie {
     // Who can see their page in the customer portal (portalClient.ts).
     this.version(37).stores({
       portalAccess: 'id, contactId, portalId'
+    });
+    // What each person can do, and until when (skills.ts).
+    this.version(38).stores({
+      staffSkills: 'id, employeeId'
     });
   }
 }
