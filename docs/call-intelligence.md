@@ -48,6 +48,22 @@ Marks come from listening for phrases, so something done well in other words sho
 
 **If your browser has its own AI** (some versions of Chrome, after a large download), you can ask it to read a call. It writes a summary and can find things the phrases missed. It can't lower a mark, change one a person set, or give one without quoting words that are really in the transcript. It runs on your computer.
 
+### Updating their record
+
+Open a call within 14 days and Biscuit suggests what to change on that customer's record. Press **Save** or **No** beside each one. Nothing changes by itself, and once you've answered, it isn't suggested again.
+
+| It suggests | When |
+| --- | --- |
+| A note | Always, using the summary |
+| A competitor | One on your list was mentioned, and isn't on their record |
+| An email address | They said one, and there's none on their record. It never suggests changing one |
+| A deal value | You asked about budget, they gave a figure in pounds, and there's no value yet. You can change it first |
+| That they'll order | They sounded ready to buy, with no doubts after it |
+| A new stage | They want a quote, aren't in a hurry or aren't interested. Only for people who haven't bought yet, and your [sales steps](sales-steps.md) still apply |
+| Tasks | You said you'd do something. The day comes from what was said, or it's the next working day |
+
+It listens for phrases, so read the words behind each one first. “We're not interested in the big one” can look like a no.
+
 ### Scorecards
 
 There's one for sales and one for customer service. Managers can change them, add others, list competitors to notice, and set how long words are kept. Calls already marked keep the scorecard they had.

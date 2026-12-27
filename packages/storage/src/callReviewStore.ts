@@ -55,6 +55,8 @@ export interface CallReview {
   coachNote?: string;
   /** What the person on the call wants to say about it. */
   theirNote?: string;
+  /** Suggested changes to the customer's record that have been answered (callUpdates.ts). */
+  decided?: Record<string, 'saved' | 'no'>;
   /** The words go after this day. */
   keepUntil: string;
   createdAt: string;
@@ -156,6 +158,7 @@ export function safeReview(r: any): CallReview | null {
     marks: arr(r.marks).filter((m) => Object.hasOwn(RESULTS, m.result)).map((m) => ({ ...m, line: at(m.line), note: text(m.note) || undefined })),
     signals: arr(r.signals).filter((s) => Object.hasOwn(SIGNALS, s.kind) && inside(s.line)).map((s) => ({ kind: s.kind, line: s.line, word: text(s.word) || undefined })),
     actions: arr(r.actions).filter((a) => typeof a.text === 'string').map((a) => ({ ...a, by: a.by === 'them' ? 'them' : 'us', line: at(a.line) })),
+    decided: r.decided && typeof r.decided === 'object' && !Array.isArray(r.decided) ? Object.fromEntries(Object.entries(r.decided).filter((x): x is [string, 'saved' | 'no'] => x[1] === 'saved' || x[1] === 'no')) : undefined,
     ai: r.ai && typeof r.ai === 'object' ? { good: strings(r.ai.good), improve: strings(r.ai.improve), at: text(r.ai.at), partial: r.ai.partial === true } : undefined,
   };
 }
@@ -207,6 +210,7 @@ export async function saveReview(n: NewReview): Promise<CallReview> {
   return r;
 }
 
+export { change as changeReview };
 async function change(who: EmployeeProfile, id: string, job: (r: CallReview, me: EmployeeProfile, people: EmployeeProfile[]) => CallReview): Promise<CallReview> {
   const { me, people } = await self(who);
   return db.transaction('rw', db.callReviews, db.callScores, db.callLogs, async () => {

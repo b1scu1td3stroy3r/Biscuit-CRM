@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Updating a record after a call** (27 December 2026)
+- When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
+- Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
+
 **Before you ring** (27 December 2026)
 - On a customer's record, and beside a live call: what to be careful about, what you and they said you'd do, what's open, what's worth asking, and what happened lately. ([guide](docs/call-intelligence.md#before-you-ring))
 - Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
