@@ -6,7 +6,7 @@
 
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { BOT, FileRef, isBot, cleanChannel, cleanReaction, cleanSaid, cleanStored, ChatChannel, DECISION, GENERAL, LinkKind, MAX_MESSAGE, Message, Reaction, RecordLink, Room, Said, Seen, StoredMessage, StoredReaction, taskTitle, Tell } from './messages';
+import { BOT, FileRef, isBot, cleanChannel, cleanReaction, cleanSaid, cleanStored, ChatChannel, DECISION, GENERAL, isOutsider, LinkKind, MAX_MESSAGE, Message, Reaction, RecordLink, Room, Said, Seen, StoredMessage, StoredReaction, taskTitle, Tell } from './messages';
 import { cleanShared, Bot, Shared } from './chatBots';
 import { cleanDoc, cleanPart, Doc, keepBoth, Part, StoredDoc, StoredPart } from './chatDocs';
 import { cleanSignal, Heard, StoredSignal } from './calls';
@@ -80,7 +80,7 @@ export async function openChat(raw: Raw): Promise<Chat | null> {
   const channels = raw.channels.map(cleanChannel).filter((c): c is ChatChannel => !!c);
   const rooms: Room[] = [
     { id: GENERAL, channelId: GENERAL, name: 'General', about: 'For the whole team', kind: 'open' },
-    ...channels.sort((a, b) => a.name.localeCompare(b.name)).map((c): Room => ({ id: c.id, channelId: c.id, name: c.name, about: c.about, kind: 'open', closed: c.closed, mine: isMine(me)(c.createdBy) })),
+    ...channels.sort((a, b) => a.name.localeCompare(b.name)).map((c): Room => ({ id: c.id, channelId: c.id, name: c.name, about: c.about, kind: 'open', closed: c.closed, ...(c.outside ? { outside: c.outside } : {}), mine: isMine(me)(c.createdBy) })),
     ...raw.rooms.map((r): Room => ({ id: r.id, channelId: r.channelId, name: roomName(r, me, raw.people), kind: r.kind, members: r.members, mine: r.owner === raw.team?.account, removed: r.removed })).sort((a, b) => a.name.localeCompare(b.name)),
   ];
   const openRooms = new Set(rooms.filter((r) => r.kind === 'open').map((r) => r.id));
@@ -120,7 +120,7 @@ export const loadChat = async () => openChat(await readRaw());
 
 // ---- saying things ----
 
-export async function roomFor(id: string): Promise<{ channelId: string; secret?: PrivateRoom }> {
+export async function roomFor(id: string): Promise<{ channelId: string; secret?: PrivateRoom; outside?: boolean }> {
   if (id === GENERAL) return { channelId: GENERAL };
   const secret = await db.chatRooms.get(id);
   if (secret) {
@@ -130,7 +130,7 @@ export async function roomFor(id: string): Promise<{ channelId: string; secret?:
   const c = cleanChannel(await db.chatChannels.get(id));
   if (!c) throw new Error('That channel no longer exists.');
   if (c.closed) throw new Error('That channel is closed.');
-  return { channelId: c.id };
+  return { channelId: c.id, ...(c.outside ? { outside: true } : {}) };
 }
 const problem = (text: string) => (!text ? 'Write something first.' : text.length > MAX_MESSAGE ? `Messages can be up to ${MAX_MESSAGE.toLocaleString('en-GB')} characters.` : null);
 
@@ -160,7 +160,9 @@ async function nextTime(channelId: string): Promise<string> {
 export async function sendMessage(me: EmployeeProfile, room: string, raw: string, o: { replyTo?: string; links?: RecordLink[]; files?: FileRef[]; call?: string; doc?: string } = {}): Promise<string> {
   const text = raw.trim(), wrong = !text && (o.files?.length || o.call || o.doc) ? null : problem(text);
   if (wrong) throw new Error(wrong);
-  const { channelId, secret } = await roomFor(room);
+  const { channelId, secret, outside } = await roomFor(room);
+  // They'd see it, or see half of it.
+  if (outside && (o.call || o.doc || o.replyTo)) throw new Error('That can’t be done in a channel you share with a customer or supplier.');
   const said: Said = { ...(await saidBy(me, text, secret)), ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.links?.length ? { links: o.links.slice(0, 10) } : {}), ...(o.files?.length ? { files: o.files } : {}), ...(o.call ? { call: o.call } : {}), ...(o.doc ? { doc: o.doc } : {}) };
   const base = { id: newRecordId(), channelId, at: await nextTime(channelId) };
   await db.chatMessages.add(secret ? { ...base, ...(await sealFor(secret, 'message', base, said)) } : { ...base, ...said });
@@ -169,11 +171,21 @@ export async function sendMessage(me: EmployeeProfile, room: string, raw: string
 
 /** Something said by a bot or an automation. The ID is worked out from what set it off, so it's only ever said once, whichever computers saw it. */
 export async function sayAs(bot: { id: string; name: string }, room: string, raw: string, id: string, o: { replyTo?: string; links?: RecordLink[]; at?: string } = {}): Promise<boolean> {
-  const { channelId, secret } = await roomFor(room), text = raw.trim().slice(0, MAX_MESSAGE);
+  const { channelId, secret, outside } = await roomFor(room), text = raw.trim().slice(0, MAX_MESSAGE);
+  if (outside) throw new Error('Automations and bots can’t write to customers or suppliers.');
   if (!text || (await db.chatMessages.get(id))) return false;
   const base = { id, channelId, at: o.at ?? await nextTime(channelId) }, said: Said = { by: { id: `${BOT}${bot.id}`, name: bot.name }, text, ...(o.replyTo ? { replyTo: o.replyTo } : {}), ...(o.links?.length ? { links: o.links } : {}) };
   const row = { ...base, ...(secret ? await sealFor(secret, 'message', base, said) : said), syncId: id };
   try { await db.chatMessages.add(row); return true; } catch (e: any) { if (e?.name === 'ConstraintError') return false; throw e; }
+}
+
+/** Something a customer or supplier wrote on their page. The ID is what the portal called it, so two computers collecting it save one. */
+export async function sayFromOutside(from: Ref, channelId: string, raw: string, id: string, at: string, files: FileRef[] = []): Promise<boolean> {
+  const text = raw.trim().slice(0, MAX_MESSAGE), { outside } = await roomFor(channelId);
+  if (!outside || !isOutsider(from)) throw new Error('That channel isn’t shared with them.');
+  if ((!text && !files.length) || (await db.chatMessages.get(id))) return false;
+  // `at` is the portal's own clock, so it's the same on whichever computer collects it. `gotAt` makes it count as new here.
+  try { await db.chatMessages.add({ id, channelId, at, by: from, text, ...(files.length ? { files } : {}), syncId: id, gotAt: now() } as any); return true; } catch (e: any) { if (e?.name === 'ConstraintError') return false; throw e; }
 }
 
 export const canManage = (me: EmployeeProfile) => rank(me.tier) >= 1 || me.department === 'MD' || me.department === 'IT';
@@ -184,8 +196,8 @@ async function mineOnly(me: EmployeeProfile, id: string, what: string) {
   if (row.kid && !secret) throw new Error('This computer can’t open that message.');
   const said = cleanSaid(secret ? await openWith(secret, 'message', row) : row);
   const now = await current(me);
-  // Nobody wrote a bot's messages, so anyone who manages people can clear them up.
-  const tidying = what === 'delete' && !!said && isBot(said.by) && canManage(now);
+  // No colleague wrote a bot's messages or a customer's, so anyone who manages people can clear them up.
+  const tidying = what === 'delete' && !!said && (isBot(said.by) || isOutsider(said.by)) && canManage(now);
   if (!said || (!isMine(now)(said.by) && !tidying)) throw new Error(`Only whoever wrote a message can ${what} it.`);
   return { row, secret, said };
 }
@@ -220,11 +232,12 @@ export async function react(me: EmployeeProfile, chat: Chat, m: Message, kind: s
 export const isDecision = (chat: Pick<Chat, 'reactions'>, m: Message) => chat.reactions.some((r) => r.kind === DECISION && r.messageId === m.id && r.room === m.room);
 
 /** A task on the Tasks screen from a message. A private message's words only go in once someone chooses to. */
-export async function makeTask(title: string, assignee: string, dueDate: string): Promise<string> {
+export async function makeTask(title: string, assignee: string, dueDate: string, from?: string): Promise<string> {
   const t = title.trim();
   if (!t) throw new Error('Give the task a name.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) throw new Error('Choose when it’s due.');
-  const id = newRecordId();
+  // Named after the message it came from, so Catch up doesn't suggest it again.
+  const named = from && `msg-${from}`, id = named && !(await db.tasks.get(named)) ? named : newRecordId();
   await db.tasks.put({ id, projectId: 'operations', title: t.slice(0, 200), assignee, status: 'Backlog', startDate: new Date().toLocaleDateString('sv-SE'), dueDate, priority: 'Medium', progress: 0, dependencies: [], durationDays: 1 });
   return id;
 }
@@ -337,7 +350,7 @@ export async function setTell(room: string, how: Tell): Promise<void> {
 
 // ---- records ----
 
-const TABLES: Record<LinkKind, string> = { customer: 'contacts', invoice: 'invoices', quote: 'quotes', job: 'jobs', ticket: 'customerTickets', purchase: 'purchaseOrders' };
+const TABLES: Record<LinkKind, string> = { customer: 'contacts', invoice: 'invoices', quote: 'quotes', job: 'jobs', ticket: 'customerTickets', purchase: 'purchaseOrders', order: 'dispatchOrders', approval: 'approvals' };
 export const nameOf = (kind: LinkKind, r: any): string => {
   switch (kind) {
     case 'customer': return r.company || r.name || 'Customer';
@@ -346,6 +359,8 @@ export const nameOf = (kind: LinkKind, r: any): string => {
     case 'job': return `${r.number}, ${r.title}`;
     case 'ticket': return `${r.ticketNumber}, ${r.company || r.customerName}`;
     case 'purchase': return `${r.poNumber}, ${r.vendorName}`;
+    case 'order': return `${r.orderNumber}, ${r.customer}`;
+    case 'approval': return r.title || 'Approval';
   }
 };
 /** A link to a record, giving it a sync ID if it hasn't got one yet. */

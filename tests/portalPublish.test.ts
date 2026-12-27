@@ -207,7 +207,7 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
 
   it('shares who has access with the team, but not this computer’s notes', () => {
     const spec = SYNCED_TABLES.find((s) => s.table === 'portalAccess')!;
-    expect(spec.only!.sort()).toEqual(['by', 'contactId', 'email', 'ended', 'madeAt', 'portalId', 'publicKey', 'replyKey', 'replyTo', 'updatedAt']);
+    expect(spec.only!.sort()).toEqual(['by', 'contactId', 'email', 'ended', 'madeAt', 'portalId', 'publicKey', 'replyKey', 'replyTo', 'updatedAt', 'vendorId']);
   });
 
   it('previews exactly what the customer gets', async () => {
@@ -292,10 +292,10 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
     const forge = async (id: string, key: string, body: any, turn: number) => store.send({ id, access: a.id, turn, body: await lockReply(a.portalId, a.id, id, key, body) });
     const mk = (n: number) => `${n}`.repeat(22), ref = await quoteRef(a.portalId, (await copyFor(1)).quotes[0]);
     await forge(mk(1), (await newReplyKeys()).publicKey, { kind: 'yes', name: 'Thief', quote: { ref } }, 0);
-    // Even with the right key, nonsense is dropped.
-    for (const [n, body] of [[2, { kind: 7 }], [3, { kind: 'yes', quote: { ref: '../x' } }], [4, null], [5, { kind: 'message', text: { a: 1 } }], [6, { kind: 'message', text: '   ' }]] as [number, any][]) await forge(mk(n), a.replyTo!, body, n - 1);
+    // Even with the right key, nonsense is dropped. What a newer portal might send is left for a newer Biscuit.
+    for (const [n, body] of [[2, { kind: 'pay' }], [3, { kind: 'yes', quote: { ref: '../x' } }], [4, null], [5, { kind: 'message', text: { a: 1 } }], [6, { kind: 'message', text: '   ' }]] as [number, any][]) await forge(mk(n), a.replyTo!, body, n - 1);
     await collectReplies(true, via);
-    expect([await db.portalReplies.count(), await db.customerTickets.count(), store.sends().length]).toEqual([0, 0, 0]);
+    expect([await db.portalReplies.count(), await db.customerTickets.count(), store.sends().map((s) => s.id)]).toEqual([0, 0, [mk(2)]]);
     // Sent, and then their email was changed: no longer listened to.
     await open.send('/message', { text: 'Send it to my new address' });
     await db.portalAccess.update(a.id, { ended: 'email', cleared: false }); await collectReplies(true, via);

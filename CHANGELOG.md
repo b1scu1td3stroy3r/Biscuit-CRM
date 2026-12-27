@@ -11,6 +11,11 @@
 - On a phone, a button takes you to the basket.
 - Fixed: a price rule for everyone, such as trade price, was ignored for less than one of something, such as half a kilo or half an hour. This affected quotes too.
 
+**Social media posts** (27 December 2026)
+- Marketing → Social posts: write a post once, see how it fits each network, and plan the month. You post it yourself, with the words and pictures ready to copy or share. ([guide](docs/social-posts.md))
+- Posts due today or late show on the Marketing tab and in What needs your attention.
+- Links to your own forms say which post and network brought each enquiry.
+
 **Ordering in the customer portal** (27 December 2026)
 - Business customers you switch on can order stock from their portal page, at their own prices. You choose the items, and they see stock in words, never numbers.
 - Orders arrive in the Customer inbox. A person confirms each one, and it becomes a sales order with stock reserved. Or say no, and they see why.
@@ -30,6 +35,22 @@
 - Stock items can have a shop price, VAT included. Price rules work at the till.
 - Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
 - Moving stock is much quicker once there's a long history.
+
+**Messages with customers and suppliers** (27 December 2026)
+- Share a channel with a customer or supplier (experimental). They read and answer on a private page, with files, and no app or password. ([guide](docs/messages.md#channels-with-customers-and-suppliers)) **If you have a customer portal, deploy it again first** ([how](workers/customer-portal/README.md#deploy)), and reload Biscuit on every computer.
+- Suppliers can have their own page, with the purchase orders you've sent them.
+- Automations now run on any of your team's computers that's open, not only the one that switched them on. Private channels' stay on one.
+- Catch up lists what people said they'd do, to turn into tasks.
+- Choose how long messages are kept, for the whole team or one channel. They're still kept for good until you do.
+- Quotes, orders and purchase orders show what's been said about them. You can link sales orders and things waiting to be agreed.
+- The quick search (⌘K or Ctrl K) finds everything your role can open: invoices, quotes, jobs, orders, tickets, documents and messages.
+- Fixed: a letter could go missing when typing a / shortcut very quickly.
+
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
+
 
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.

@@ -30,7 +30,18 @@ export interface PortalContract {
   /** Names what's shown (contractRef), if it can be signed. */
   ref: string;
 }
+/** Something said between the business and this customer or supplier. */
+export interface TalkFile { id: string; name: string; type: string; size: number; /** Opens it. Missing if it's too big for this page. */ key: string }
+export interface TalkMessage { at: number; who: string; /** Said by the business. */ us: boolean; text: string; about: string[]; files: TalkFile[] }
+/** A purchase order that's been sent to a supplier. */
+export interface PortalPurchase { number: string; placed: string; what: string; notes: string; qty: number; each: number; total: number; status: 'sent' | 'part' | 'received' }
 export interface PortalCopy {
+  /** Whether they're a supplier, who has orders and no invoices or visits. */
+  supplier: boolean;
+  /** Their conversation, if there is one. */
+  talk: TalkMessage[] | null;
+  /** What the business has bought from them, for a supplier. */
+  purchases: PortalPurchase[];
   business: { name: string; phone: string; email: string };
   customer: string;
   /** When Biscuit last refreshed it, in milliseconds. */
@@ -45,9 +56,11 @@ export interface PortalCopy {
   contracts: PortalContract[];
   /** What they can order, if ordering is switched on for them. */
   shop: PortalShop | null;
+  /** Orders they've placed with the business. */
   orders: PortalOrder[];
 }
 
+export const MAX_TALK = 100, MAX_PURCHASES = 50;
 export const MAX_QUOTES = 50, MAX_INVOICES = 200, MAX_VISITS = 100, MAX_LINES = 200;
 
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -62,6 +75,9 @@ const KEY = /^[\w-]{87}$/, REF = /^[\w-]{22}$/;
 const matching = (v: unknown, re: RegExp) => (typeof v === 'string' && re.test(v) ? v : '');
 const STATUSES = ['booked', 'started', 'done', 'cancelled'] as const;
 
+const talkFile = (f: Record<string, any>): TalkFile => ({ id: matching(f.id, REF), name: text(f.name, 120), type: matching(f.type, /^[\w.+-]{1,60}\/[\w.+-]{1,80}$/), size: num(f.size), key: matching(f.key, /^[\w-]{43}$/) });
+const talkMessage = (m: Record<string, any>): TalkMessage => ({ at: Math.abs(num(m.at)) < 8.64e15 ? num(m.at) : 0, who: text(m.who, 120), us: m.us === true, text: text(m.text, 4000), about: (Array.isArray(m.about) ? m.about : []).slice(0, 10).map((a) => text(a, 80)).filter(Boolean), files: list(m.files, 5, talkFile).filter((f) => f.id && f.name) });
+const ORDER_STATUS = ['sent', 'part', 'received'] as const;
 export const MAX_CONTRACT = 60_000, MAX_CONTRACTS = 10;
 const PRINT = /^[0-9a-f]{64}$/, CONTRACT_REF = /^[\w-]{43}$/;
 /**
@@ -92,12 +108,15 @@ export function cleanCopy(raw: unknown): PortalCopy {
     quotes: list(r.quotes, MAX_QUOTES, (q) => ({ number: text(q.number, 40), version: num(q.version), accepted: q.accepted === true, validUntil: day(q.validUntil), lines: list(q.lines, MAX_LINES, line), net: num(q.net), vat: num(q.vat), total: num(q.total), deposit: num(q.deposit), notes: text(q.notes, 2000), terms: text(q.terms, 5000), ref: matching(q.ref, REF) })),
     invoices: list(r.invoices, MAX_INVOICES, (i) => ({ number: text(i.number, 40), issued: day(i.issued), due: day(i.due), currency: /^[A-Z]{3}$/.test(i.currency) ? i.currency : 'GBP', lines: list(i.lines, MAX_LINES, line), net: num(i.net), vat: num(i.vat), total: num(i.total), paid: num(i.paid), owed: num(i.owed), pay: matching(i.pay, PAY_LINK) })),
     visits: list(r.visits, MAX_VISITS, (v) => ({ date: day(v.date), time: /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '', title: text(v.title), status: STATUSES.includes(v.status) ? v.status : 'booked' })),
+    supplier: r.supplier === true,
+    talk: Array.isArray(r.talk) ? list(r.talk.slice(-MAX_TALK), MAX_TALK, talkMessage) : null,
+    purchases: list(r.purchases, MAX_PURCHASES, (o) => ({ number: text(o.number, 40), placed: day(o.placed), what: text(o.what, 500), notes: text(o.notes, 2000), qty: num(o.qty), each: num(o.each), total: num(o.total), status: ORDER_STATUS.includes(o.status) ? o.status : 'sent' })),
     contracts: (Array.isArray(r.contracts) ? r.contracts : []).slice(0, MAX_CONTRACTS).flatMap((c) => cleanPortalContract(c) ?? []),
     shop: cleanShop(r.shop), orders: cleanOrders(r.orders),
   };
 }
 
-const STYLE = 'h3{font-size:1rem;margin:1.25rem 0 .25rem}.tick{display:flex;gap:.6rem;align-items:flex-start;margin:0 0 1rem}.tick input{width:auto;margin:.3rem 0 0;flex:none}body{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}h1{font-size:1.5rem;overflow-wrap:anywhere}h2{font-size:1.15rem;margin:2rem 0 .5rem}input,textarea{font:inherit;display:block;width:100%;box-sizing:border-box;margin:.25rem 0 1rem;padding:.6rem;border:1px solid #6b7280;border-radius:.5rem}button.no{background:#fff;color:#1f2937;border:1px solid #6b7280;margin-left:.5rem}.said{background:#ecfdf5;border-radius:.5rem;padding:.6rem .8rem}.wide+button{margin-top:1rem}input.many{width:5rem;margin:0 0 0 auto;text-align:right}button{font:inherit;padding:.7rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}details{border:1px solid #d1d5db;border-radius:.5rem;margin:.5rem 0;overflow-wrap:anywhere}summary{padding:.8rem 1rem;cursor:pointer}summary b{margin-right:.5rem}details>div{padding:0 1rem 1rem}.wide{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem .4rem 0;border-bottom:1px solid #e5e7eb;vertical-align:top}.n{text-align:right;white-space:nowrap}.pre{white-space:pre-wrap}.late{color:#b91c1c;font-weight:600}ul{padding:0;list-style:none}li{padding:.5rem 0;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}footer{margin-top:3rem;border-top:1px solid #d1d5db;padding-top:1rem;color:#4b5563}';
+const STYLE = '.talk{list-style:none;padding:0;margin:0}.talk li{border:1px solid #d1d5db;border-radius:.75rem;padding:.6rem .8rem;margin:.5rem 0;overflow-wrap:anywhere}.talk li.them{background:#f0f9ff;margin-left:2rem}.talk p{margin:.2rem 0}.by{color:#4b5563;font-size:.875rem}h3{font-size:1rem;margin:1.25rem 0 .25rem}.tick{display:flex;gap:.6rem;align-items:flex-start;margin:0 0 1rem}.tick input{width:auto;margin:.3rem 0 0;flex:none}body{font-family:system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1f2937;line-height:1.5}h1{font-size:1.5rem;overflow-wrap:anywhere}h2{font-size:1.15rem;margin:2rem 0 .5rem}input,textarea{font:inherit;display:block;width:100%;box-sizing:border-box;margin:.25rem 0 1rem;padding:.6rem;border:1px solid #6b7280;border-radius:.5rem}button.no{background:#fff;color:#1f2937;border:1px solid #6b7280;margin-left:.5rem}.said{background:#ecfdf5;border-radius:.5rem;padding:.6rem .8rem}.wide+button{margin-top:1rem}input.many{width:5rem;margin:0 0 0 auto;text-align:right}button{font:inherit;padding:.7rem 1.2rem;border-radius:.5rem;border:0;background:#1f2937;color:#fff;cursor:pointer}details{border:1px solid #d1d5db;border-radius:.5rem;margin:.5rem 0;overflow-wrap:anywhere}summary{padding:.8rem 1rem;cursor:pointer}summary b{margin-right:.5rem}details>div{padding:0 1rem 1rem}.wide{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem .4rem 0;border-bottom:1px solid #e5e7eb;vertical-align:top}.n{text-align:right;white-space:nowrap}.pre{white-space:pre-wrap}.late{color:#b91c1c;font-weight:600}ul{padding:0;list-style:none}li{padding:.5rem 0;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}footer{margin-top:3rem;border-top:1px solid #d1d5db;padding-top:1rem;color:#4b5563}';
 
 /** The whole page. `title` is escaped here; `body` is HTML, so anything put in it must be already. */
 export const pageHtml = (title: string, body: string, nonce = '') =>
@@ -147,19 +166,30 @@ function invoiceHtml(i: PortalInvoice, today: string): string {
 const VISIT = { booked: 'Booked', started: 'Under way', done: 'Finished', cancelled: 'Cancelled' };
 
 /** The customer's page, apart from the heading. `extra` goes before the footer. */
+const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** What they can send in one go. The portal checks it again. */
+const FILE_LIMIT = 'up to 5 MB';
+function talkHtml(talk: TalkMessage[], business: string, acts?: PortalActs): string {
+  const said = talk.map((m) => `<li class="${m.us ? 'us' : 'them'}"><p class="by"><b>${esc(m.us ? m.who : 'You')}</b>${m.us ? ` · ${esc(business)}` : ''} · ${clock(m.at)}</p>${m.text ? `<p class="pre">${esc(m.text)}</p>` : ''}${m.about.length ? `<p class="by">About ${m.about.map(esc).join(', ')}</p>` : ''}${m.files.map((f) => `<p>${f.key ? `<a href="/file/${esc(f.id)}" download>${esc(f.name)}</a>` : esc(f.name)} (${kb(f.size)}${f.key ? '' : ', too big for this page, so ask for it by email'})</p>`).join('')}</li>`).join('');
+  return `<section><h2>Messages</h2>${said ? `<ol class="talk">${said}</ol>` : `<p>Nothing yet. Say hello, or ask ${esc(business)} something.</p>`}${acts ? `${acts.messaged ? `<p class="said">Your last message was sent on ${clock(acts.messaged)}. It shows above once ${esc(business)} has it.</p>` : ''}<p><a href="/">Check for new messages</a></p><form method="post" action="/talk" enctype="multipart/form-data">${hidden('token', acts.token)}<label>Your message<textarea name="text" rows="4" maxlength="2000"></textarea></label><label>Add a file (optional, ${FILE_LIMIT})<input type="file" name="file"></label><button>Send</button><p>Please don’t put card numbers or passwords in it.</p></form>` : ''}</section>`;
+}
+const purchaseHtml = (o: PortalPurchase) => `<details><summary><b>${esc(o.number)}</b> ${date(o.placed)} · ${{ sent: 'Sent to you', part: 'Part received', received: 'Received' }[o.status]}</summary><div><p>${esc(o.what)}</p>${o.notes ? `<p class="pre">${esc(o.notes)}</p>` : ''}<table>${row('Quantity', String(o.qty))}${row('Each', money(o.each))}${row('<b>Total</b>', `<b>${money(o.total)}</b>`)}</table></div></details>`;
+
 export function copyHtml(c: PortalCopy, now: number, extra = '', acts?: PortalActs): string {
   const today = londonDay(now), who = c.business.name || 'The business';
   const reach = [c.business.phone, c.business.email].filter(Boolean).map(esc).join(' or ');
   const part = (title: string, rows: string, none: string) => `<section><h2>${title}</h2>${rows || `<p>${none}</p>`}</section>`;
   const next = c.visits.filter((v) => v.date >= today).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)), past = c.visits.filter((v) => v.date < today).sort((a, b) => b.date.localeCompare(a.date));
   const visit = (v: PortalVisit) => `<li><b>${date(v.date)}${v.time ? `, ${v.time}` : ''}</b><br>${esc(v.title)} · ${VISIT[v.status]}</li>`;
-  return `<p>For ${esc(c.customer)}. Last updated ${clock(c.updated)}, so a payment made since then may not show yet.</p>${reach ? `<p>Questions? Contact ${reach}.</p>` : ''}`
+  return `<p>For ${esc(c.customer)}. Last updated ${clock(c.updated)}${c.supplier ? '' : ', so a payment made since then may not show yet'}.</p>${reach ? `<p>Questions? Contact ${reach}.</p>` : ''}`
+    + (c.talk ? talkHtml(c.talk, who, acts) : '')
+    + (c.supplier ? part('Orders', c.purchases.map(purchaseHtml).join(''), 'No orders.') : '')
     + (c.contracts.length ? part('Contracts', c.contracts.map((k) => contractHtml(k, today, who, acts)).join(''), '') : '')
-    + shopHtml(c.shop, c.orders, c.updated, now, who, reach, acts && { token: acts.token, ordered: acts.ordered ?? [] })
-    + part('Invoices', c.invoices.map((i) => invoiceHtml(i, today)).join(''), 'No invoices.')
+    + (c.supplier ? '' : shopHtml(c.shop, c.orders, c.updated, now, who, reach, acts && { token: acts.token, ordered: acts.ordered ?? [] }))
+    + (c.supplier ? '' : part('Invoices', c.invoices.map((i) => invoiceHtml(i, today)).join(''), 'No invoices.')
     + part('Quotes', c.quotes.map((q) => quoteHtml(q, today, who, acts)).join(''), 'No quotes.')
-    + part('Visits', [...next, ...past].length ? `<ul>${[...next, ...past].map(visit).join('')}</ul>` : '', 'No visits booked.')
+    + part('Visits', [...next, ...past].length ? `<ul>${[...next, ...past].map(visit).join('')}</ul>` : '', 'No visits booked.'))
     + (c.trimmed ? '<p>Some older ones aren’t shown.</p>' : '')
-    + (acts ? `<section><h2>Send a message</h2>${acts.messaged ? `<p class="said">Your message was sent on ${clock(acts.messaged)}.</p>` : ''}<form method="post" action="/message">${hidden('token', acts.token)}<label>Your message<textarea name="text" required rows="4" maxlength="2000"></textarea></label><button>Send</button><p>Please don’t put card numbers or passwords in it.</p></form></section>` : '')
-    + `${extra}<footer><p>The invoice we emailed you is the official one.</p><p>We’ll never use this page, or an email about it, to tell you our bank details have changed.</p></footer>`;
+    + (acts && !c.talk && !c.supplier ? `<section><h2>Send a message</h2>${acts.messaged ? `<p class="said">Your message was sent on ${clock(acts.messaged)}.</p>` : ''}<form method="post" action="/message">${hidden('token', acts.token)}<label>Your message<textarea name="text" required rows="4" maxlength="2000"></textarea></label><button>Send</button><p>Please don’t put card numbers or passwords in it.</p></form></section>` : '')
+    + `${extra}<footer>${c.supplier ? '' : '<p>The invoice we emailed you is the official one.</p>'}<p>We’ll never use this page, or an email about it, to tell you our bank details have changed.</p></footer>`;
 }

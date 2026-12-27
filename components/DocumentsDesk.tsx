@@ -4,6 +4,7 @@
 // for renewal at the top. Rules in packages/storage/src/documents.ts.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ChevronLeft, Download, ExternalLink, FileText, Lock, Plus, Trash2, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
@@ -72,6 +73,7 @@ export default function DocumentsDesk({ me }: { me: Me }) {
   const [folder, setFolder] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Doc | 'new' | null>(null);
+  useOpenRecord('file', (id) => { setEditing(null); setOpen(id); });
   useEffect(() => {
     const s = liveQuery(async (): Promise<Data> => {
       const [docs, contacts, vendors] = await Promise.all([db.documents.toArray(), db.contacts.toArray(), db.table('procurementVendors').toArray()]);

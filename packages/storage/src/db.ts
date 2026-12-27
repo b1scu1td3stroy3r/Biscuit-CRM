@@ -659,6 +659,8 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  socialPosts!: Table<import('./socialPosts').SocialPost, string>;
+  socialPics!: Table<import('./socialPosts').SocialPic, string>;
   tillSales!: Table<import('./till').TillSale, string>;
   tillShifts!: Table<import('./till').TillShift, string>;
   recipes!: Table<import('./making').Recipe, string>;
@@ -1017,6 +1019,12 @@ export class BiscuitDB extends Dexie {
     this.version(52).stores({
       portalOrders: 'id, contactId, state'
     });
+    // Social media posts, planned and posted by hand (socialPosts.ts).
+    this.version(53).stores({
+      socialPosts: 'id',
+      socialPics: 'id, postId'
+    });
+    // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
   }
 }

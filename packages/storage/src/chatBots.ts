@@ -15,7 +15,7 @@ import { db } from './db';
 import { automationDevice } from './automationRunner';
 import { newRecordId } from './contract/ids';
 import { pullRelayEvents, RelayEvent, RelaySettings } from './edgeWorkerRelay';
-import { BOT, cleanRef, GENERAL, isBot, Message } from './messages';
+import { BOT, cleanChannel, cleanRef, GENERAL, isBot, Message } from './messages';
 import { addressProblem } from './outRelay';
 import { loadRelaySettings } from './relayClient';
 import { botToken } from './teamRelay';
@@ -43,12 +43,19 @@ export interface Bot {
   by: Ref;
   at: string;
 }
-export type Shared = RelayLink | Bot;
+/** An automation the whole team's computers can run (chatRules.ts). Never one that uses a private channel: its words would be readable here. */
+export interface SharedRule { id: string; kind: 'rule'; when: unknown; then: unknown; enabled: boolean; since?: string; /** The computer that switched it on, which goes first. */ host?: string; by: Ref; at: string }
+/** How long messages are kept, in days (chatKeep.ts). 0 is for good. */
+export interface KeepFor { id: 'keep'; kind: 'keep'; days: number; rooms: Record<string, number>; by: Ref; at: string }
+export const KEEP_DAYS = [0, 30, 90, 180, 365, 730, 2190];
+export type Shared = RelayLink | Bot | SharedRule | KeepFor;
 export const COMMAND = /^[a-z][a-z0-9-]{1,30}$/;
 
 export function cleanShared(v: any): Shared | null {
   const by = cleanRef(v?.by) ?? { id: '', name: 'Someone' };
   if (v?.id === 'relay' && v.kind === 'relay') return typeof v.url === 'string' && /^https:\/\/[\w.-]+$/.test(v.url) && /^[0-9a-f]{64}$/.test(v.key) ? { id: 'relay', kind: 'relay', url: v.url, key: v.key, at: String(v.at), by } : null;
+  if (v?.id === 'keep' && v.kind === 'keep') return { id: 'keep', kind: 'keep', days: KEEP_DAYS.includes(v.days) ? v.days : 0, rooms: Object.fromEntries(Object.entries(v.rooms && typeof v.rooms === 'object' ? v.rooms : {}).filter(([k, d]) => k.length <= 100 && KEEP_DAYS.includes(d as number)).slice(0, 500)) as Record<string, number>, by, at: String(v.at) };
+  if (v?.kind === 'rule') return typeof v.id === 'string' && /^[0-9a-f-]{36}$/.test(v.id) && v.when && v.then ? { id: v.id, kind: 'rule', when: v.when, then: v.then, enabled: v.enabled === true, since: typeof v.since === 'string' ? v.since : undefined, host: typeof v.host === 'string' ? v.host : undefined, by, at: String(v.at) } : null;
   if (v?.kind !== 'bot' || typeof v.id !== 'string' || !/^[0-9a-f-]{36}$/.test(v.id) || typeof v.name !== 'string' || typeof v.room !== 'string') return null;
   return { id: v.id, kind: 'bot', name: v.name.slice(0, 60), about: typeof v.about === 'string' ? v.about.slice(0, 200) : undefined, room: v.room, command: COMMAND.test(v.command) ? v.command : undefined, turn: Number.isInteger(v.turn) && v.turn > 0 ? v.turn : 1, host: typeof v.host === 'string' ? v.host : undefined, since: typeof v.since === 'string' ? v.since : undefined, off: v.off === true || undefined, by, at: String(v.at) };
 }
@@ -168,6 +175,7 @@ export async function saveBot(by: Ref, d: { id?: string; name: string; about?: s
   if (command && !url) throw new Error('Add the address to send commands to.');
   const relay = loadRelaySettings();
   if (url) { const wrong = addressProblem(url, relay ? new URL(relay.url).hostname : ''); if (wrong) throw new Error(wrong); }
+  if (d.room !== GENERAL && cleanChannel(await db.chatChannels.get(d.room))?.outside !== undefined) throw new Error('Bots can’t be in a channel you share with a customer or supplier.');
   if (d.room !== GENERAL && !(await db.chatChannels.get(d.room))) throw new Error('Bots can only be in channels the whole team can read.');
   const all = (await db.chatShared.toArray()).map(cleanShared);
   if (command && all.some((b) => b?.kind === 'bot' && b.id !== d.id && b.command === command)) throw new Error('Another bot already answers that.');
@@ -194,7 +202,7 @@ export async function receivePost(e: RelayEvent): Promise<void> {
   const { sayAs } = await import('./messageStore');
   // A reply goes under the message it answers, if that's in the bot's own channel.
   const to = typeof m.reply_to === 'string' ? await db.chatMessages.get(m.reply_to) : undefined;
-  await sayAs(b, b.room, m.text, `bot-${e.id}`, { at: e.receivedAt, ...(to && to.channelId === b.room ? { replyTo: to.replyTo ?? to.id } : {}) }).catch((x) => { if (!/no longer exists|closed/.test(String(x?.message))) throw x; });
+  await sayAs(b, b.room, m.text, `bot-${e.id}`, { at: e.receivedAt, ...(to && to.channelId === b.room ? { replyTo: to.replyTo ?? to.id } : {}) }).catch((x) => { if (!/no longer exists|closed|can’t write to customers/.test(String(x?.message))) throw x; });
 }
 let collecting = false;
 export async function collectBots(f: typeof fetch = (u, o) => fetch(u, o)): Promise<number> {

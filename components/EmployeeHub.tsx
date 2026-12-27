@@ -31,6 +31,7 @@ import PeopleOps from './PeopleOps';
 import { canAccessManagerHub, canManageUsers } from '../lib/permissions';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgChart from './OrgChart';
+import { useWanted } from './openRecord';
 import { loadIdentity } from '../packages/storage/src/identity';
 
 interface EmployeeHubProps {
@@ -78,6 +79,7 @@ export default function EmployeeHub({
   canManageLeave,
 }: EmployeeHubProps) {
   const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota' | 'handbook'>('profile');
+  useWanted('page', () => setActiveTab('handbook'));
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');

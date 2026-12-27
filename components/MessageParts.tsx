@@ -10,7 +10,7 @@ import { db } from '../packages/storage/src/db';
 import { describe } from '../packages/storage/src/recordNow';
 import { addFile, forgetFile, sendFiles, sizeText } from '../packages/storage/src/chatFiles';
 import { allowed, asMessage, readCommand, reply as answerTo, Reply } from '../packages/storage/src/chatCommands';
-import { FileRef, isBot, MAX_FILES, DECISION, EMOJI, LINK_KINDS, LINK_NAME, LinkKind, MAX_MESSAGE, Message, RecordLink, Room } from '../packages/storage/src/messages';
+import { FileRef, isBot, isOutsider, MAX_FILES, DECISION, EMOJI, LINK_KINDS, LINK_NAME, LinkKind, MAX_MESSAGE, Message, RecordLink, Room } from '../packages/storage/src/messages';
 import { canManage, Chat, deleteMessage, editMessage, findRecord, isDecision, isMine, linkTo, makeTask, nameOf, peopleIn, react, Rows, sendMessage, taskTitle, writtenBySomeoneElse } from '../packages/storage/src/messageStore';
 import { findRef } from '../packages/storage/src/workBoardStore';
 import { syncSoon } from '../packages/storage/src/sync/teamSync';
@@ -71,19 +71,20 @@ export function MessageRow({ m, chat, records, act, replies, onReplies, where, f
   const mine = isMine(chat.me)(m.by), name = mine ? 'You' : findRef(chat.people, m.by)?.name ?? m.by.name;
   const said = chat.reactions.filter((r) => r.messageId === m.id && r.room === m.room);
   const groups = EMOJI.map((e) => ({ e, by: said.filter((r) => r.kind === e) })).filter((g) => g.by.length);
+  const outside = isOutsider(m.by), shared = chat.rooms.find((r) => r.id === m.room)?.outside;
   const decided = isDecision(chat, m), other = writtenBySomeoneElse(m, chat.people);
   const names = (by: typeof said) => by.map((r) => (isMine(chat.me)(r.by) ? 'you' : findRef(chat.people, r.by)?.name ?? r.by.name)).join(', ');
   return (
     <div className={`group rounded-xl px-2.5 py-2 hover:bg-slate-900 ${decided ? 'border-l-2 border-emerald-400 bg-emerald-500/5' : fresh ? 'border-l-2 border-amber-400' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs text-slate-400"><b className="text-sm text-slate-100">{name}</b>{bot && <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-slate-700 px-1 text-[10px] font-bold text-slate-200"><BotIcon className="h-3 w-3" /> Bot</span>} <time dateTime={m.at} title={new Date(m.at).toLocaleString('en-GB')}>{where ? `${dayOf(m.at)}, ` : ''}{clock(m.at)}</time>{m.editedAt && ' (edited)'}{where && <> in {where}</>}</p>
+        <p className="min-w-0 text-xs text-slate-400"><b className="text-sm text-slate-100">{name}</b>{bot && <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-slate-700 px-1 text-[10px] font-bold text-slate-200"><BotIcon className="h-3 w-3" /> Bot</span>}{outside && <span className="ml-1 rounded bg-sky-500/20 px-1 text-[10px] font-bold text-sky-200">{shared?.kind === 'supplier' ? 'Supplier' : 'Customer'}</span>} <time dateTime={m.at} title={new Date(m.at).toLocaleString('en-GB')}>{where ? `${dayOf(m.at)}, ` : ''}{clock(m.at)}</time>{m.editedAt && ' (edited)'}{where && <> in {where}</>}</p>
         <div className="flex shrink-0 opacity-100 focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
           <button aria-label="React" aria-expanded={doing === 'react'} title="React" onClick={() => setDoing(doing === 'react' ? null : 'react')} className={tool}><SmilePlus className="h-4 w-4" /></button>
-          {onReplies && <button aria-label="Reply" title="Reply" onClick={onReplies} className={tool}><MessageSquare className="h-4 w-4" /></button>}
+          {onReplies && !shared && <button aria-label="Reply" title="Reply" onClick={onReplies} className={tool}><MessageSquare className="h-4 w-4" /></button>}
           <button aria-label={decided ? 'Not a decision' : 'Mark as decided'} title={decided ? 'Not a decision' : 'Mark as decided'} onClick={() => act(() => react(chat.me, chat, m, DECISION))} className={tool}><Gavel className="h-4 w-4" /></button>
           <button aria-label="Make a task" title="Make a task" onClick={() => setDoing(doing === 'task' ? null : 'task')} className={tool}><CheckSquare className="h-4 w-4" /></button>
           {mine && !m.call && !m.doc && <button aria-label="Edit" title="Edit" onClick={() => { setText(m.text); setDoing('edit'); }} className={tool}><Pencil className="h-4 w-4" /></button>}
-          {(mine || (bot && canManage(chat.me))) && <button aria-label="Delete" title="Delete" onClick={() => { if (confirm('Delete this message? This can’t be undone.')) act(() => deleteMessage(chat.me, m.id)); }} className={`${tool} hover:text-rose-300`}><Trash2 className="h-4 w-4" /></button>}
+          {(mine || ((bot || outside) && canManage(chat.me))) && <button aria-label="Delete" title="Delete" onClick={() => { if (confirm(shared ? 'Delete this message? It comes off their page as well. This can’t be undone.' : 'Delete this message? This can’t be undone.')) act(() => deleteMessage(chat.me, m.id)); }} className={`${tool} hover:text-rose-300`}><Trash2 className="h-4 w-4" /></button>}
         </div>
       </div>
       {other && <p role="note" className="my-1 flex items-start gap-1.5 text-xs text-rose-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> This was last saved from {other}, which isn’t {findRef(chat.people, m.by)?.name ?? m.by.name}’s email on the team list. Check with them before acting on it.</p>}
@@ -110,15 +111,15 @@ export function MessageRow({ m, chat, records, act, replies, onReplies, where, f
   );
 }
 
-function TaskForm({ m, chat, act, onClose }: { m: Message; chat: Chat; act: Act; onClose: () => void }) {
-  const [title, setTitle] = useState(taskTitle(m));
-  const [who, setWho] = useState(findRef(chat.people, m.to?.[0])?.name ?? chat.me.name);
-  const [due, setDue] = useState(inDays(7));
+export function TaskForm({ m, chat, act, onClose, start }: { m: Message; chat: Chat; act: Act; onClose: () => void; start?: { title: string; who?: string; due?: string } }) {
+  const [title, setTitle] = useState(start?.title ?? taskTitle(m));
+  const [who, setWho] = useState(start?.who ?? findRef(chat.people, m.to?.[0])?.name ?? chat.me.name);
+  const [due, setDue] = useState(start?.due ?? inDays(7));
   const [done, setDone] = useState(false);
   const secret = chat.private.some((r) => r.id === m.room);
   if (done) return <p role="status" className="mt-2 flex items-center gap-1.5 text-xs text-emerald-200"><CheckCircle2 className="h-4 w-4" /> Added to Tasks for {who}. <button className="underline" onClick={onClose}>Close</button></p>;
   return (
-    <form aria-label="Make a task" className="mt-2 space-y-2 rounded-xl border border-slate-700 bg-slate-950/60 p-3" onSubmit={async (e) => { e.preventDefault(); if (await act(() => makeTask(title, who, due))) setDone(true); }}>
+    <form aria-label="Make a task" className="mt-2 space-y-2 rounded-xl border border-slate-700 bg-slate-950/60 p-3" onSubmit={async (e) => { e.preventDefault(); if (await act(() => makeTask(title, who, due, m.id))) setDone(true); }}>
       <label className="block space-y-1 text-xs text-slate-300">Task<input className={input} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2">
         <label className="flex-1 space-y-1 text-xs text-slate-300">Who<select className={input} value={who} onChange={(e) => setWho(e.target.value)}>{chat.people.filter((p) => p.status !== 'Dormant').map((p) => <option key={p.id}>{p.name}</option>)}</select></label>
@@ -154,6 +155,8 @@ export function Composer({ room, chat, records, act, replyTo, fixed, placeholder
     for (const f of list) { if (unsent.current.length >= MAX_FILES) throw new Error(`Up to ${MAX_FILES} files in one message.`); const r = await addFile({ name: f.name, type: f.type, bytes: await f.arrayBuffer() }); unsent.current = [...unsent.current, r]; setFiles(unsent.current); }
   });
   const words = /^\/([a-z-]*)$/i.exec(text)?.[1].toLowerCase();
+  /** In a channel shared with a customer or supplier: only their own records can be linked. */
+  const linkable = theirsIn(room, records);
   const commands = fixed ? [] : [...allowed(asked).map((c) => ({ word: c.word, does: c.does, more: !!c.ask })), ...chat.bots.filter((b) => b.command && !b.off && b.room === room.id).map((b) => ({ word: b.command!, does: `Asks ${b.name}`, more: true }))];
   const offers = words === undefined ? [] : commands.filter((c) => c.word.startsWith(words));
   const send = async () => {
@@ -173,28 +176,35 @@ export function Composer({ room, chat, records, act, replyTo, fixed, placeholder
   return (
     <form onSubmit={(e) => { e.preventDefault(); send(); }} className="space-y-2">
       {told && <div role="status" className="space-y-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-sm"><p className="flex items-start justify-between gap-2"><b>{told.title}</b><button type="button" aria-label="Close" onClick={() => setTold(null)} className={tool}><X className="h-3.5 w-3.5" /></button></p>{told.lines.map((l, i) => <p key={i} className="text-xs text-slate-200">{l}</p>)}{!!told.found?.length && <div className="flex flex-wrap gap-2">{told.found.map(({ kind, row }) => <RecordChip key={row.id} link={{ kind, id: row.syncId ?? '', name: nameOf(kind, row) }} records={{ ...records, rows: { [kind]: [{ ...row, syncId: row.syncId ?? '' }] }, onOpen: records.onOpen && ((k) => records.onOpen!(k, row)) }} />)}</div>}
-        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-400">Only you can see this. {!told.task && (told.lines.length > 0 || !!told.found?.length) && <button type="button" className="font-semibold text-sky-300 hover:underline" onClick={async () => { const t = told; if (await act(async () => sendMessage(chat.me, room.id, asMessage(t), { links: await Promise.all((t.found ?? []).map(({ kind, row }) => linkTo(kind, row.id))) }))) setTold(null); }}>{room.kind === 'open' ? 'Share it with everyone here' : 'Share it here'}</button>}</p></div>}
+        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-400">Only you can see this. {!told.task && !room.outside && (told.lines.length > 0 || !!told.found?.length) && <button type="button" className="font-semibold text-sky-300 hover:underline" onClick={async () => { const t = told; if (await act(async () => sendMessage(chat.me, room.id, asMessage(t), { links: await Promise.all((t.found ?? []).map(({ kind, row }) => linkTo(kind, row.id))) }))) setTold(null); }}>{room.kind === 'open' ? 'Share it with everyone here' : 'Share it here'}</button>}</p></div>}
       {files.length > 0 && <ul className="flex flex-wrap gap-2">{files.map((f) => <li key={f.id} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950/70 px-2 py-1 text-xs"><span className="max-w-48 truncate">{f.name}</span> <span className="text-slate-400">{sizeText(f.size)}</span><button type="button" aria-label={`Remove ${f.name}`} onClick={() => { void forgetFile(f.id); setFiles(files.filter((x) => x !== f)); }} className={tool}><X className="h-3 w-3" /></button></li>)}</ul>}
       {clip && <ClipRecorder key={clip} kind={clip} onClose={() => setClip(null)} onDone={(c) => act(async () => { const r = await addFile(c); setFiles([...files, r]); setClip(null); })} />}
       {offers.length > 0 && <ul aria-label="Commands" className="max-h-56 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950/80 p-1 text-xs">{offers.map((c) => <li key={c.word}><button type="button" onClick={() => { setText(`/${c.word}${c.more ? ' ' : ''}`); box.current?.focus(); }} className="flex w-full gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-800"><b className="text-amber-300">/{c.word}</b> <span className="text-slate-300">{c.does}</span></button></li>)}{!words && <li className="px-2 py-1.5 text-slate-400">Your quick actions work here too: type / and its shortcut.</li>}</ul>}
       {links.length > 0 && <div className="flex flex-wrap gap-2">{links.map((l) => <RecordChip key={l.id} link={l} records={records} onRemove={() => setLinks(links.filter((x) => x !== l))} />)}</div>}
       {close.length > 0 && <div role="group" aria-label="People" className="flex flex-wrap gap-1">{close.map((p) => <button key={p.id} type="button" onClick={() => pick(p.name)} className="rounded-full bg-slate-800 px-2.5 py-1 text-xs hover:bg-slate-700">@{p.name}</button>)}</div>}
-      <textarea ref={box} data-quick-own={commands.map((c) => c.word).join(' ')} aria-label={placeholder ?? 'Write a message'} rows={2} maxLength={MAX_MESSAGE} className={input} value={text} placeholder={placeholder ?? (others.length ? 'Write a message. Use @ to point someone out, or / to ask Biscuit.' : 'Write a message')}
+      <textarea ref={box} data-quick-own={commands.map((c) => c.word).join(' ')} aria-label={placeholder ?? (room.outside ? `Write to ${room.outside.name}` : 'Write a message')} rows={2} maxLength={MAX_MESSAGE} className={input} value={text} placeholder={room.outside ? `Write to ${room.outside.name}. They’ll see this.` : placeholder ?? (others.length ? 'Write a message. Use @ to point someone out, or / to ask Biscuit.' : 'Write a message')}
         onChange={(e) => setText(e.target.value)}
         onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); take([...e.clipboardData.files]); } }}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (close.length && typing) pick(close[0].name); else send(); } else if (e.key === 'Escape' && text.trim()) e.stopPropagation(); }} />
       <div className="flex flex-wrap items-center gap-2">
         <button disabled={busy || (!text.trim() && !files.length)} className={`${btn} bg-emerald-500 text-slate-950`}><Send className="h-3.5 w-3.5" /> Send</button>
-        {records.kinds.length > 0 && links.length < 5 && <button type="button" aria-expanded={linking} onClick={() => setLinking(!linking)} className={quiet}><Link2 className="h-3.5 w-3.5" /> Link a record</button>}
+        {linkable.kinds.length > 0 && links.length < 5 && <button type="button" aria-expanded={linking} onClick={() => setLinking(!linking)} className={quiet}><Link2 className="h-3.5 w-3.5" /> Link a record</button>}
         <input ref={pickFile} type="file" multiple hidden aria-label="Files to attach" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; take(l); }} />
         <span className="flex items-center"><button type="button" title="Attach files" aria-label="Attach files" onClick={() => pickFile.current?.click()} className={tool}><Paperclip className="h-4 w-4" /></button>
           {canRecord() && ([['voice', 'Record your voice', Mic], ['video', 'Record a video', Video], ['screen', 'Record your screen', Monitor]] as const).map(([k, what, I]) => <button key={k} type="button" title={what} aria-label={what} aria-pressed={clip === k} onClick={() => setClip(clip === k ? null : k)} className={`${tool} aria-pressed:text-amber-300`}><I className="h-4 w-4" /></button>)}</span>
       </div>
-      {linking && <Picker records={records} onPick={async (kind, row) => { await act(async () => { const l = await linkTo(kind, row.id); setLinks((x) => (x.some((y) => y.id === l.id) ? x : [...x, l])); }); setLinking(false); }} />}
+      {linking && <Picker records={linkable} onPick={async (kind, row) => { await act(async () => { const l = await linkTo(kind, row.id); setLinks((x) => (x.some((y) => y.id === l.id) ? x : [...x, l])); }); setLinking(false); }} />}
     </form>
   );
 }
 
+/** In a channel shared with a customer or supplier, only what could be on their page: their own invoices, quotes, jobs or orders. */
+function theirsIn(room: Room, records: Records): Records {
+  const o = room.outside;
+  if (!o) return records;
+  const kinds = records.kinds.filter((k) => (o.kind === 'supplier' ? k === 'purchase' : k === 'invoice' || k === 'quote' || k === 'job')), them = findRecord(records.rows, { kind: 'customer', id: o.id, name: '' });
+  return { ...records, kinds, rows: Object.fromEntries(kinds.map((k) => [k, (records.rows[k] ?? []).filter((r) => (o.kind === 'supplier' ? String(r.vendorName).trim().toLowerCase() === o.name.trim().toLowerCase() : them && r.contactId === them.id))])) };
+}
 function Picker({ records, onPick }: { records: Records; onPick: (kind: LinkKind, row: any) => void }) {
   const [words, setWords] = useState('');
   const found = useMemo(() => {

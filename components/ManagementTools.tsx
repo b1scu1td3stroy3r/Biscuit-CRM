@@ -33,6 +33,7 @@ import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 import AppraisalsDesk from './AppraisalsDesk';
 import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
+import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
 
 type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
@@ -42,6 +43,7 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 
 export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');
+  useOpenRecord('approval', () => setTab('approvals'));
   const [roster, setRoster] = useState<EmployeeProfile[]>([]);
   const [rows, setRows] = useState<TeamRow[]>([]);
   const [ones, setOnes] = useState<OneToOne[]>([]);
