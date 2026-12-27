@@ -52,6 +52,8 @@ export async function POST(req: NextRequest) {
     'line_items[0][quantity]': '1',
     'restrictions[completed_sessions][limit]': '1',
     'payment_method_types[0]': 'card',
+    // Some newer accounts have Managed Payments on by default, where Stripe is the seller. Here the business is.
+    'managed_payments[enabled]': 'false',
     'metadata[invoice]': number,
     'payment_intent_data[metadata][invoice]': number,
     'payment_intent_data[description]': `Invoice ${number}`,

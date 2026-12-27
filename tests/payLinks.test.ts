@@ -30,6 +30,8 @@ describe('asking Stripe', () => {
     expect(await res.json()).toEqual({ id: 'plink_1234567890', url: 'https://buy.stripe.com/abc' });
     expect(calls[0].body.get('line_items[0][price_data][unit_amount]')).toBe('12010');
     expect(calls[0].body.get('restrictions[completed_sessions][limit]')).toBe('1');
+    expect(calls[0].body.get('payment_method_types[0]')).toBe('card');
+    expect(calls[0].body.get('managed_payments[enabled]')).toBe('false');
     expect(calls[0].idem).toBe(`biscuit-link-${ID}-12010-1`);
   });
   it('refuses without an account, odd amounts and anything that isn’t a link ID, without calling Stripe', async () => {

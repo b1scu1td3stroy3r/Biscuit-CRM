@@ -14,7 +14,7 @@ const APP = 'https://biscuit.example';
 const ATTEMPT = '3f0c2f3e-1111-4222-8333-444455556666';
 const req = (path: string, body?: unknown, cookie?: string) => new NextRequest(`${APP}/api/stripe/${path}`, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}), headers: cookie ? { cookie: `${STRIPE_COOKIE}=${cookie}` } : {} });
 
-let calls: { url: string; auth: string; idem: string | null; body: URLSearchParams }[] = [];
+let calls: { url: string; auth: string; version: string | null; idem: string | null; body: URLSearchParams }[] = [];
 let answer: (n: number) => Response;
 const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status });
 beforeEach(() => {
@@ -23,7 +23,7 @@ beforeEach(() => {
   answer = () => reply(400, { error: { param: 'amount' } });
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const h = new Headers(init.headers);
-    calls.push({ url, auth: h.get('authorization')!, idem: h.get('idempotency-key'), body: new URLSearchParams(String(init.body ?? '')) });
+    calls.push({ url, auth: h.get('authorization')!, version: h.get('stripe-version'), idem: h.get('idempotency-key'), body: new URLSearchParams(String(init.body ?? '')) });
     return answer(calls.length);
   });
 });
@@ -97,6 +97,10 @@ describe('taking a payment', () => {
     expect(calls[0].auth).toBe(`Bearer ${RK}`);
     expect(calls[0].body.get('amount')).toBe('1234');
     expect(calls[0].body.has('confirm')).toBe(false);
+    // Stripe refuses payment_method_types on payments from 2026-09-30, and an account's own default version can't be relied on.
+    expect(calls[0].version).toBe('2026-09-30.endive');
+    expect(calls[0].body.has('payment_method_types[0]')).toBe(false);
+    expect(calls[0].body.get('allowed_payment_method_types[0]')).toBe('card');
     expect(calls[0].idem).toBe(calls[1].idem);
     expect(calls[0].idem).toContain(ATTEMPT);
   });

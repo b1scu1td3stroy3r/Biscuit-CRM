@@ -13,6 +13,9 @@ import { openToken, sealToken } from './tokenSeal';
 
 export const STRIPE_COOKIE = 'biscuit_stripe';
 export const STRIPE_API = 'https://api.stripe.com/v1';
+// Sent with every call. Without it Stripe uses each account's own default
+// version, so the same request can work for one business and fail for another.
+export const STRIPE_VERSION = '2026-09-30.endive';
 const MAX_AGE = 60 * 60 * 24 * 180; // 180 days, as for sign-in
 
 export interface StripeAccount {
@@ -83,6 +86,7 @@ export async function stripeCall(secretKey: string, path: string, body?: URLSear
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: `Bearer ${secretKey}`,
+      'Stripe-Version': STRIPE_VERSION,
       ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     },
