@@ -102,7 +102,8 @@ describe('handing them over', () => {
   it('needs the code, and arrives whole, once', async () => {
     const a = await full(lead, 3, { improve: 'Timekeeping', next: [{ text: 'Gas Safe' }] }); await addNote(lead, a.id, 'Agreed'); await shareGoal(lead, a.id, 0); await startAppraisal(lead, 3, '2027-09-01');
     const code = newCode(), file = await handOver(lead, 3, code);
-    expect(['Timekeeping', 'Bob', 'Lee', code].some((x) => file.includes(x))).toBe(false);
+    // In quotes, as they'd be if they weren't locked: random letters spell "Bob" by themselves now and then.
+    expect(['Timekeeping', '"Bob"', '"Lee"', code].some((x) => file.includes(x))).toBe(false);
     await expect(readHandover(file, newCode())).rejects.toThrow('doesn’t open'); await expect(readHandover(file.replace(/"data":"./, '"data":"A').replace(/"data":"A./, '"data":"Bz'), code)).rejects.toThrow('doesn’t open');
     // On another computer, where Bob has another number.
     for (const t of db.tables) await t.clear(); await db.employees.bulkAdd([boss, { ...bob, id: 33, primaryManagerId: 1 }]);
