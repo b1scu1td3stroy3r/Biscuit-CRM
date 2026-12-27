@@ -55,7 +55,7 @@ import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
-  ShieldCheck, Zap, Database, Building2, Hammer, Headphones, Calendar as CalendarIcon, 
+  ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
   RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
@@ -109,6 +109,7 @@ import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import MakingDesk from '../components/MakingDesk';
+import TeamForms from '../components/TeamForms';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
@@ -140,7 +141,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -1190,6 +1191,7 @@ function Dashboard() {
       more('Messages', 'messages', 'Talk to your team, about any customer, job or invoice'),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
       ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
+      more('Forms', 'forms', 'Checks, requests and reports your team fills in'),
       more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
@@ -1486,7 +1488,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'dashboards', 'templates', 'telephony', 'intelligence', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'forms', 'dashboards', 'templates', 'telephony', 'intelligence', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1557,6 +1559,14 @@ function Dashboard() {
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5 text-slate-400" /> Documents
+                </button>
+                <button
+                  onClick={() => { setViewMode('forms'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'forms' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <ClipboardList className="w-3.5 h-3.5 text-slate-400" /> Forms
                 </button>
 
                 {(isMD || allowedTabs.includes('gantt')) && (
@@ -1997,6 +2007,7 @@ function Dashboard() {
       {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
 
       {/* Screen: Documents */}
+      {viewMode === 'forms' && <TeamForms me={currentProfile} onBoards={() => setViewMode('boards')} />}
       {viewMode === 'documents' && <DocumentsDesk me={{ name: currentProfile?.name || senderName || '', manages: isMD || canAccessManagerHub(currentProfile) }} />}
       {/* Screen: Messages. For everyone; private channels only open for the people in them. */}
       {viewMode === 'messages' && <Messages records={{ kinds: linkKinds, money: seesMoney, onOpen: openLinked, stock: isMD || allowedTabs.some((t) => t === 'warehouse' || t === 'operations' || t === 'procurement') || isSales }} onTeamSync={() => setShowSyncModal(true)} start={firstMessage} onStarted={() => setFirstMessage(null)} />}

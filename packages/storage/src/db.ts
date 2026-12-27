@@ -687,6 +687,7 @@ export class BiscuitDB extends Dexie {
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
+  teamForms!: Table<import('./teamForms').TeamForm, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
   customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
@@ -987,6 +988,10 @@ export class BiscuitDB extends Dexie {
       chatParts: 'id, docId',
       chatSignals: 'id', // setting up calls (calls.ts)
       chatShared: 'id' // the team's connection and its bots (chatBots.ts)
+    });
+    // Forms a team fills in (teamForms.ts).
+    this.version(50).stores({
+      teamForms: 'id, boardId'
     });
   }
 }
