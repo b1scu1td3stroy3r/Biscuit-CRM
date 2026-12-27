@@ -24,8 +24,13 @@
 
 **Fixed**
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
+- **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Subcontractors and CIS (Finance → CIS): tick **Subcontractor, under CIS** on a bill, and Biscuit works out what to hold back on the labour, what to pay them and what HMRC is owed. Each tax month has the figures for your return and a statement for each subcontractor. If you're the subcontractor, enter the tax your customer kept when you record their payment. Returns and verification are still done with HMRC.
+- Domestic reverse charge on a supplier's bill, in both boxes of the VAT return.
+- Say what a bill, bank line or outgoing was for (rent, insurance, fuel and so on), so budgets and profit and loss are split by kind. Biscuit remembers the last kind for each supplier.
+- Reports (Finance → Reports): profit and loss or a balance sheet, by month, quarter or year, or against the same dates last year, to download.
 - Jobs: book work at a customer's address for a person and a time, with a warning if they're already busy or on leave. On the day, add photos, hours, materials and the customer's signature. Materials can come out of stock, managers see what the job made, and **Bill a job…** in Invoices turns it into a draft.
 - Repeat invoices (Invoices → Repeat invoices): subscriptions, retainers and service plans by the week, month or year. Biscuit makes a draft for each one due, for you to check and send.
 - Fill in an expense or a supplier's bill from a photo. It's read on your own computer, free, and nothing is sent anywhere. Check what it fills in.

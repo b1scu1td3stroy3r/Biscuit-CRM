@@ -887,15 +887,9 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                   <div>
                     <span className="text-xs font-bold text-slate-200 block">Construction Industry Scheme (CIS)</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Enforce HMRC CIS tax deduction rates (20% standard / 30% unverified) and monthly subcontractor returns on billing.
+                      Always available: tick “Subcontractor, under CIS” on a bill. Each month’s figures are in Finance, under CIS.
                     </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={!!industryConfig.enableCisTax}
-                    onChange={(e) => setIndustryConfig({ ...industryConfig, enableCisTax: e.target.checked })}
-                    className="w-4 h-4 rounded-sm text-indigo-600 bg-slate-900 border-slate-700 mt-1 cursor-pointer"
-                  />
                 </div>
 
                 {/* Veterinary Clinical Records */}

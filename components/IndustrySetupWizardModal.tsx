@@ -28,7 +28,7 @@ export default function IndustrySetupWizardModal({ isOpen, onClose, onApplyProfi
       name: 'Construction, Trade & Contracting',
       icon: Hammer,
       color: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      description: 'Activates CIS 20%/30% contractor tax deductions, plant hire reservations, and stage sign-offs.'
+      description: 'For building work. CIS deductions are in Finance, under CIS. Plant hire reservations and stage sign-offs.'
     },
     {
       id: 'pharma',
