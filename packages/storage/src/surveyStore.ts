@@ -43,6 +43,7 @@ export const LOW = 2;
 /** Nobody is asked more often than this. */
 export const REST_DAYS = 30;
 const DAY = 86_400_000;
+const OLD_RELAY = 'Your relay is an older version without surveys. Deploy it again, then publish.';
 
 export function newSurvey(business: string, now = new Date().toISOString()): Survey {
   return {
@@ -67,7 +68,7 @@ export async function publishSurvey(s: Survey, fetchImpl: typeof fetch = fetch, 
   if (!relay) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
   const { survey } = cleanSurvey(s);
-  await askRelay(relay, `/surveys/${s.id}`, { method: 'PUT', body: JSON.stringify(survey) }, fetchImpl, 'surveys');
+  await askRelay(relay, `/surveys/${s.id}`, { method: 'PUT', body: JSON.stringify(survey) }, fetchImpl, OLD_RELAY);
   const saved: Survey = { ...s, ...survey, publishedAt: now, updatedAt: now };
   await db.surveys.put(saved);
   return saved;
@@ -76,7 +77,7 @@ export async function publishSurvey(s: Survey, fetchImpl: typeof fetch = fetch, 
 export async function takeDownSurvey(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const relay = loadRelaySettings();
   if (!relay) throw new Error('Connect the relay this survey is on first.');
-  await askRelay(relay, `/surveys/${id}`, { method: 'DELETE' }, fetchImpl, 'surveys');
+  await askRelay(relay, `/surveys/${id}`, { method: 'DELETE' }, fetchImpl, OLD_RELAY);
   await db.surveys.update(id, { publishedAt: undefined, updatedAt: new Date().toISOString() });
 }
 

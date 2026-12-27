@@ -13,6 +13,7 @@ import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, STANDARD_FIELD
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
+import { tagOf } from '../packages/storage/src/visits';
 import { bookingLink, chatCode, collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -77,6 +78,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                     <CopyButton label="Copy the link" text={f.url} /><CopyButton label="Copy the code for my website" text={embedCode(f)} />
                     {f.booking && f.publishedAt && <><a href={bookingLink(f)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-slate-800 text-slate-200`}><ExternalLink className="w-3 h-3" /> Open the booking page</a><CopyButton label="Copy the booking link" text={bookingLink(f)} /></>}
                     {f.chat && f.publishedAt && <CopyButton label="Copy the chat button code" text={chatCode(f)} />}
+                    <TaggedLink url={f.url} booking={f.booking && f.publishedAt ? bookingLink(f) : undefined} />
                     <button disabled={busy} onClick={() => { if (confirm(`Take “${f.name}” off the web? Anyone with the link will see that it’s gone. Enquiries you already have are kept.`)) act(async () => { await takeDown(f.id); return 'It’s off the web.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take down</button>
                   </div>
                 </div>
@@ -119,6 +121,21 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
         )}
       </section>
       {editing && <Editor initial={editing} relay={relay} campaigns={campaigns} onClose={() => setEditing(null)} onLive={text => setNote({ ok: true, text })} />}
+    </div>
+  );
+}
+
+/** The page's address with a name on it, so Results can tell one advert from another. */
+function TaggedLink({ url, booking }: { url: string; booking?: string }) {
+  const [open, setOpen] = useState(false), [name, setName] = useState('');
+  const tag = tagOf(name);
+  if (!open) return <button onClick={() => setOpen(true)} className={`${btn} bg-slate-800 text-slate-200`}>Link for an advert or post</button>;
+  return (
+    <div className="w-full space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+      <label className="block space-y-1 text-[11px] text-slate-400">Where will it go? Such as facebook-january or van-sign<input autoFocus className={input} maxLength={40} value={name} onChange={e => setName(e.target.value)} /></label>
+      {tag && <p className="break-all font-mono text-[11px] text-slate-300">{url}?from={tag}</p>}
+      <div className="flex flex-wrap gap-2">{tag && <CopyButton label="Copy this link" text={`${url}?from=${tag}`} />}{tag && booking && <CopyButton label="Copy it for the booking page" text={`${booking}?from=${tag}`} />}<button onClick={() => { setOpen(false); setName(''); }} className={`${btn} text-slate-400`}>Close</button></div>
+      <p className="text-[11px] text-slate-500">Everyone can see the name, so don’t put a customer’s in it.</p>
     </div>
   );
 }
