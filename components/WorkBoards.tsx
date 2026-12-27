@@ -19,7 +19,7 @@ import { dateFields, endField, groupFields, roadmap, startField } from '../packa
 import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
 import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
-import { addItem, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
+import { addItem, canApprove, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -31,7 +31,7 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Loaded = { board: WorkBoard; items: WorkItem[] };
-interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[] }
+interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[]; /** Can make the choices that need a manager. */ approver: boolean }
 type Act = (f: () => Promise<unknown>) => Promise<boolean>;
 
 export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | null; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
@@ -52,7 +52,7 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
       const [boards, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
       const mine = new Set(boards.flatMap((b) => b.items.map((i) => i.id)));
       const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
-      return { comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
+      return { approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
@@ -227,7 +227,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
                       <button onClick={() => setItemId(i.id)} className="block text-left text-sm font-semibold hover:text-amber-300">{i.name}<Said n={said(i.id).length} /></button>
                       {board.fields.filter((f) => f.id !== by.id && !f.deadline && f.type !== 'notes' && i.values[f.id] !== undefined).slice(0, 4).map((f) => <p key={f.id} className="truncate text-xs text-slate-300"><span className="text-slate-500">{f.name}:</span> {nameOf(f, i, d)}</p>)}
                       {due && <p className={`text-xs ${isLate(board, i, t) ? 'font-semibold text-rose-300' : 'text-slate-400'}`}>{deadlineField(board)!.name}: {showValue(deadlineField(board)!, due)}{isLate(board, i, t) ? ', late' : ''}</p>}
-                      <select aria-label={`Move ${i.name}`} value={o.id} onChange={(e) => set(i, by.id, e.target.value || undefined)} className="w-full rounded-md border border-slate-800 bg-slate-900 px-1.5 py-1 text-xs text-slate-300">{!o.id && <option value="">Not set</option>}{by.options!.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                      <select aria-label={`Move ${i.name}`} value={o.id} onChange={(e) => set(i, by.id, e.target.value || undefined)} className="w-full rounded-md border border-slate-800 bg-slate-900 px-1.5 py-1 text-xs text-slate-300">{!o.id && <option value="">Not set</option>}{by.options!.map((x) => <option key={x.id} value={x.id} disabled={x.manager && !canApprove(me)}>{x.label}{x.manager && !canApprove(me) ? ' (manager)' : ''}</option>)}</select>
                     </article>
                   );
                 })}
@@ -275,7 +275,7 @@ function Cell({ f, i, d, set, act, compact, onOpen }: { f: Field; i: WorkItem; d
 
   if (f.type === 'status') {
     const o = optionOf(f, i);
-    return <select aria-label={name} value={o?.id ?? ''} onChange={(e) => save(e.target.value || undefined)} className={compact ? `min-w-28 rounded-full border-0 px-2.5 py-1 text-xs font-semibold ${o ? TONE[o.tone] : 'bg-slate-900 text-slate-400'}` : input}><option value="" className="bg-slate-900 text-slate-100">{compact ? '' : 'Not set'}</option>{f.options!.map((x) => <option key={x.id} value={x.id} className="bg-slate-900 text-slate-100">{x.label}</option>)}</select>;
+    return <select aria-label={name} value={o?.id ?? ''} onChange={(e) => save(e.target.value || undefined)} className={compact ? `min-w-28 rounded-full border-0 px-2.5 py-1 text-xs font-semibold ${o ? TONE[o.tone] : 'bg-slate-900 text-slate-400'}` : input}><option value="" className="bg-slate-900 text-slate-100">{compact ? '' : 'Not set'}</option>{f.options!.map((x) => <option key={x.id} value={x.id} disabled={x.manager && !d.approver} className="bg-slate-900 text-slate-100">{x.label}{x.manager && !d.approver ? ' (manager)' : ''}</option>)}</select>;
   }
   if (f.type === 'tick') return <input type="checkbox" aria-label={name} checked={v === true} onChange={(e) => save(e.target.checked)} className={compact ? 'mx-3 h-4 w-4' : 'h-5 w-5'} />;
   if (f.type === 'person' || f.type === 'customer') {
@@ -538,7 +538,7 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
               </div>
               {f.type === 'date' && <label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={!!f.deadline} onChange={(e) => patch(f.id, { deadline: e.target.checked || undefined })} /> This is the deadline: show items as late after it</label>}
               {f.type === 'item' && <label className={label}>Which board<select className={input} value={f.boardId ?? ''} onChange={(e) => patch(f.id, { boardId: e.target.value })}><option value="">Choose…</option>{others.map((b) => <option key={b.board.id} value={b.board.id}>{b.board.name}</option>)}</select></label>}
-              {f.type === 'status' && <Options f={f} onChange={(options) => patch(f.id, { options })} />}
+              {f.type === 'status' && <Options f={f} approver={canApprove(me)} onChange={(options) => patch(f.id, { options })} />}
             </li>
           ))}
         </ol>
@@ -550,7 +550,7 @@ function Designer({ me, people, boards, start, onClose }: { me: EmployeeProfile;
   );
 }
 
-function Options({ f, onChange }: { f: Field; onChange: (o: NonNullable<Field['options']>) => void }) {
+function Options({ f, approver, onChange }: { approver: boolean; f: Field; onChange: (o: NonNullable<Field['options']>) => void }) {
   const all = f.options ?? [];
   const patch = (id: string, p: Partial<(typeof all)[number]>) => onChange(all.map((o) => (o.id === id ? { ...o, ...p } : o)));
   return (
@@ -560,6 +560,7 @@ function Options({ f, onChange }: { f: Field; onChange: (o: NonNullable<Field['o
           <input aria-label={`${f.name || 'Column'} choice ${n + 1}`} className={`min-w-32 flex-1 rounded-full border border-transparent px-3 py-1.5 text-xs font-semibold focus:border-amber-400 focus:outline-hidden ${TONE[o.tone]}`} maxLength={40} value={o.label} onChange={(e) => patch(o.id, { label: e.target.value })} placeholder="Choice" />
           <select aria-label={`Colour of ${o.label || `choice ${n + 1}`}`} className={`${input} !w-auto !py-1.5 text-xs`} value={o.tone} onChange={(e) => patch(o.id, { tone: e.target.value as Tone })}>{TONES.map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select>
           <label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" checked={!!o.done} onChange={(e) => patch(o.id, { done: e.target.checked || undefined })} /> Means finished</label>
+          <label className="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" disabled={!approver} checked={!!o.manager} onChange={(e) => patch(o.id, { manager: e.target.checked || undefined })} /> Managers only</label>
           <button type="button" aria-label={`Remove ${o.label || `choice ${n + 1}`}`} onClick={() => onChange(all.filter((x) => x.id !== o.id))} className="p-1 text-slate-400 hover:text-rose-300"><X className="h-3.5 w-3.5" /></button>
         </div>
       ))}

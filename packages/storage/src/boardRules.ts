@@ -27,7 +27,9 @@ export type When =
   | { kind: 'becomes'; field: string; option: string }
   /** `days` before the date; negative is after it. */
   | { kind: 'date'; field: string; days: number }
-  | { kind: 'added' };
+  | { kind: 'added' }
+  /** On a weekday (0 is Sunday) or a day of the month: adds an item of its own, then does the rest to it. `dueIn` sets its deadline. */
+  | { kind: 'every'; unit: 'week' | 'month'; on: number; name: string; dueIn?: number };
 /** `person` is a column on the board, `staff` the shared ID of somebody on the team. */
 export type Who = { person: string } | { staff: Ref };
 export type Then =
@@ -75,10 +77,23 @@ const fieldNamed = (b: Pick<WorkBoard, 'fields'>, name: string) => b.fields.find
 export const fill = (text: string, b: WorkBoard, i: WorkItem) => text.replace(FILL, (_, n: string) => { if (n.trim().toLowerCase() === 'name') return i.name; const f = fieldNamed(b, n); return f ? showValue(f, i.values[f.id]) : ''; }).trim();
 const unknown = (text: string, b: WorkBoard) => [...text.matchAll(FILL)].map((m) => m[1]).filter((n) => n.trim().toLowerCase() !== 'name' && !fieldNamed(b, n));
 
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+/** The last day it was due, today included. A month without a 31st uses its last day. */
+export function lastDue(w: Extract<When, { kind: 'every' }>, today: string): string {
+  const t = Date.parse(today);
+  if (w.unit === 'week') return new Date(t - ((new Date(t).getUTCDay() - w.on + 7) % 7) * DAY).toISOString().slice(0, 10);
+  const [y, m] = today.split('-').map(Number), at = (n: number) => { const end = new Date(Date.UTC(y, m - n, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 - n, Math.min(w.on, end))).toISOString().slice(0, 10); };
+  return at(0) <= today ? at(0) : at(1);
+}
+/** {{date}}, {{week}} and {{month}} in the name of something that repeats. */
+const datedName = (name: string, d: string) => { const at = new Date(`${d}T00:00:00Z`), say = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' }); return name.replace(FILL, (all, n: string) => ({ date: say({ day: 'numeric', month: 'long', year: 'numeric' }), month: say({ month: 'long', year: 'numeric' }) })[n.trim().toLowerCase()] ?? all).trim().slice(0, 200); };
+
 const of = (b: Pick<WorkBoard, 'fields'>, id: string, type: Field['type']) => b.fields.find((f) => f.id === id && f.type === type);
 const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 export function sayWhen(w: When, b: WorkBoard): string {
   if (w.kind === 'added') return 'When an item is added';
+  if (w.kind === 'every') return `Every ${w.unit === 'week' ? WEEKDAYS[w.on] ?? 'week' : `month on the ${nth(w.on)}`}, add “${w.name}”${w.dueIn !== undefined && b.fields.some((f) => f.deadline) ? `, due ${w.dueIn ? `${plural(w.dueIn)} later` : 'that day'}` : ''}`;
   if (w.kind === 'becomes') { const f = of(b, w.field, 'status'); return `When ${f?.name ?? 'a column that’s gone'} becomes ${f?.options!.find((o) => o.id === w.option)?.label ?? 'a choice that’s gone'}`; }
   const f = of(b, w.field, 'date'), n = f?.name ?? 'a column that’s gone';
   return w.days === 0 ? `On the day of ${n}` : w.days > 0 ? `${plural(w.days)} before ${n}` : `${plural(-w.days)} after ${n}`;
@@ -100,7 +115,13 @@ export function ruleProblem(r: Pick<BoardRule, 'when' | 'then'>, b: WorkBoard, b
   if (w.kind === 'becomes' && !of(b, w.field, 'status')?.options!.some((o) => o.id === w.option)) return 'Choose the column and what it changes to.';
   if (w.kind === 'date' && !of(b, w.field, 'date')) return 'Choose the date.';
   if (w.kind === 'date' && !days(w.days, -365)) return 'Use a whole number of days, up to 365.';
-  if (!r.then.length) return 'Add something for it to do.';
+  if (w.kind === 'every') {
+    if (!(w.unit === 'week' ? Number.isInteger(w.on) && w.on >= 0 && w.on <= 6 : w.unit === 'month' && Number.isInteger(w.on) && w.on >= 1 && w.on <= 31)) return 'Choose the day.';
+    if (!w.name?.trim()) return 'Say what to add.';
+    const bad = [...w.name.matchAll(FILL)].map((m) => m[1]).filter((n) => !['date', 'month'].includes(n.trim().toLowerCase()));
+    if (bad.length) return `The name can use {{date}} and {{month}}, not ${bad.map((n) => `{{${n}}}`).join(', ')}.`;
+    if (w.dueIn !== undefined && !days(w.dueIn)) return 'It’s due in 0 to 365 days.';
+  } else if (!r.then.length) return 'Add something for it to do.';
   for (const t of r.then) {
     const who = t.kind === 'task' || t.kind === 'tell' ? t.who : undefined;
     if (who && 'person' in who && !of(b, who.person, 'person')) return 'Choose who it’s for.';
@@ -111,11 +132,12 @@ export function ruleProblem(r: Pick<BoardRule, 'when' | 'then'>, b: WorkBoard, b
     if (bad.length) return `There’s no column called ${bad.map((n) => `{{${n}}}`).join(', ')}.`;
     if (t.kind === 'task' && !days(t.dueInDays)) return 'A task is due in 0 to 365 days.';
     if (t.kind === 'choose' && !of(b, t.field, 'status')?.options!.some((o) => o.id === t.option)) return 'Choose the column and what to set it to.';
+    if (t.kind === 'choose' && of(b, t.field, 'status')!.options!.find((o) => o.id === t.option)!.manager) return 'That choice needs a manager to make it each time, so an automation can’t.';
     if (t.kind === 'choose' && w.kind === 'becomes' && t.field === w.field && t.option === w.option) return 'It’s already that, so there’s nothing to set.';
     if (t.kind === 'date' && (!of(b, t.field, 'date') || !days(t.days))) return 'Choose the date to set, 0 to 365 days ahead.';
     if (t.kind === 'date' && w.kind === 'date' && t.field === w.field && t.days <= Math.max(0, w.days)) return 'That would set it off again straight away.';
     if (t.kind === 'add' && !boards.some((x) => x.board.id === t.boardId)) return 'Choose the board to add to.';
-    if (t.kind === 'add' && w.kind === 'added' && t.boardId === b.id) return 'Adding to the same board would never stop.';
+    if (t.kind === 'add' && (w.kind === 'added' || w.kind === 'every') && t.boardId === b.id) return 'Adding to the same board would never stop.';
   }
   return null;
 }
@@ -137,6 +159,7 @@ export function starters(b: WorkBoard): { when: When; then: Then[] }[] {
 export function matching(w: When, b: WorkBoard, items: WorkItem[], today: string): { key: string; item: WorkItem }[] {
   // One an automation added doesn't count, or two boards could fill each other up.
   if (w.kind === 'added') return items.filter((i) => !i.auto).map((item) => ({ key: item.id, item }));
+  if (w.kind === 'every') return [];
   if (w.kind === 'becomes') return items.filter((i) => i.values[w.field] === w.option).map((item) => ({ key: item.id, item }));
   // The date is part of the key, so moving it sets it off again when the new one comes round.
   return items.filter((i) => !isDone(b, i) && typeof i.values[w.field] === 'string' && Date.parse(String(i.values[w.field])) - w.days * DAY <= Date.parse(today)).map((item) => ({ key: `${item.id}:${item.values[w.field]}`, item }));
@@ -171,7 +194,7 @@ export async function switchRule(me: EmployeeProfile, id: string, on: boolean, n
     if (!here) throw new Error('That board no longer exists, or you can’t open it.');
     const problem = ruleProblem(r, here.board, boards);
     if (problem) throw new Error(problem);
-    await write(all.map((x) => (x.id === id ? { ...x, enabled: true, deviceId: automationDevice(), seen: already(x.when, here.board, here.items, day(now)), held: [], goes: { day: '', n: {} } } : x)));
+    await write(all.map((x) => (x.id === id ? { ...x, enabled: true, deviceId: automationDevice(), seen: x.when.kind === 'every' ? [lastDue(x.when, day(now))] : already(x.when, here.board, here.items, day(now)), held: [], goes: { day: '', n: {} } } : x)));
   });
 }
 
@@ -226,6 +249,17 @@ async function runRule(me: EmployeeProfile, id: string, now: Date, only?: string
     // The board went, a colleague changed its columns, or somebody else signed in. Stop, and say why.
     const problem = here ? ruleProblem(r, here.board, boards) : 'The board has gone, or you can’t open it.';
     if (problem) { await save(log({ ...r, enabled: false, held: [] }, at, `Switched off: ${problem}`, true)); return 0; }
+    if (r.when.kind === 'every') {
+      // Closed for a month? One catch-up, not one for every week that was missed.
+      const w = r.when, due = lastDue(w, today);
+      if (r.seen.some((d) => d >= due)) return 0;
+      const dead = here!.board.fields.find((f) => f.deadline), who = people.find((p) => p.id === me.id) ?? me;
+      const made = await addItem(who, r.boardId, datedName(w.name, due), dead && w.dueIn !== undefined ? { [dead.id]: inDays(due, w.dueIn) } : {});
+      await db.workItems.update(made.id, { auto: true });
+      const did = r.then.length ? `, ${await act(r, me, here!, boards, people, made, now)}` : '';
+      await save(log({ ...r, seen: [due] }, at, `Added “${made.name}”${did}`));
+      return 1;
+    }
     const all = matching(r.when, here!.board, here!.items, today), seen = new Set(r.seen);
     const fresh = only ? all.filter((m) => only.includes(m.key)) : all.filter((m) => !seen.has(m.key));
     if (!fresh.length && !only && all.length === seen.size) return 0;

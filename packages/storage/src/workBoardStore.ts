@@ -24,6 +24,12 @@ export function canOpen(scope: BoardScope, me: EmployeeProfile, people: Employee
 /** Whoever made it, or anyone who manages people, can change the columns or delete it. Everyone on it can work on the items. */
 export const canDesign = (b: Pick<WorkBoard, 'scope' | 'createdById'>, me: EmployeeProfile) => (me.id != null && b.createdById === me.id) || top(me) || rank(me.tier) >= 1;
 
+/** Who can give an approval: anyone who manages people, and the MD. */
+export const canApprove = (me: EmployeeProfile) => top(me) || rank(me.tier) >= 1;
+/** Choices this person can't make, by ID. */
+const locked = (fields: Field[]) => fields.flatMap((f) => (f.options ?? []).filter((o) => o.manager).map((o) => `${f.id}:${o.id}`));
+const needsManager = (f: Field, v: unknown, me: EmployeeProfile) => { const o = f.options?.find((x) => x.id === v); if (o?.manager && !canApprove(me)) throw new Error(`Only a manager can choose “${o.label}”.`); return o?.manager ? o : undefined; };
+
 /** The boards this person can open, with their items. */
 export async function loadWorkBoards(me: EmployeeProfile): Promise<{ board: WorkBoard; items: WorkItem[] }[]> {
   const [boards, items, people] = await Promise.all([db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray()]);
@@ -53,6 +59,8 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     if (was && !canDesign(was, me)) throw new Error('Only the person who made this board, or a manager, can change it.');
     // Colleagues already have a shared board, so it can't be taken back by calling it personal.
     if (was && isPersonal(d.scope) && !isPersonal(was.scope)) throw new Error('This board is already shared, so it can’t become a personal one. Make a new board instead.');
+    // Otherwise whoever made the board could switch the lock off, approve their own, and switch it back.
+    if (!canApprove(me) && locked(fields).sort().join() !== locked(was?.fields ?? []).sort().join()) throw new Error('Only a manager can change which choices need a manager.');
     const b: WorkBoard = { ...(was ?? { id: newRecordId(), createdById: me.id, createdAt: now() }), name: d.name.trim().slice(0, 80), about: d.about?.trim().slice(0, 300) || undefined, scope: d.scope, fields, updatedAt: now(), updatedBy: me.name };
     await db.workBoards.put(b);
     if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workItems.where('boardId').equals(b.id).modify((i) => { delete i.personal; });
@@ -95,8 +103,9 @@ export async function addItem(me: EmployeeProfile, boardId: string, name: string
   return db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
     const b = await open(boardId, me);
     if (await db.workItems.where('boardId').equals(boardId).count() >= MAX_ITEMS) throw new Error(`A board holds up to ${MAX_ITEMS.toLocaleString('en-GB')} items. Start another, or delete some.`);
-    const first = b.fields.find((f) => f.type === 'status');
-    const item = cleanItem({ id: newRecordId(), boardId, name: name.trim(), values: { ...(first?.options?.[0] ? { [first.id]: first.options[0].id } : {}), ...values }, createdBy: me.name, createdAt: now(), updatedAt: now() }, b.fields)!;
+    const first = b.fields.find((f) => f.type === 'status'), start = first?.options?.find((o) => !o.manager);
+    for (const f of b.fields) needsManager(f, values[f.id], me);
+    const item = cleanItem({ id: newRecordId(), boardId, name: name.trim(), values: { ...(start ? { [first!.id]: start.id } : {}), ...values }, createdBy: me.name, createdAt: now(), updatedAt: now() }, b.fields)!;
     if (isPersonal(b.scope)) item.personal = true;
     await db.workItems.add(item);
     return item;
@@ -120,6 +129,9 @@ export async function setItem(me: EmployeeProfile, itemId: string, change: { nam
     const blank = change.value === undefined || change.value === null || change.value === false || (typeof change.value === 'string' && !change.value.trim());
     if (v === undefined && !blank) throw new Error(f.type === 'link' ? `${f.name}: that isn’t a web address.` : f.type === 'date' ? `${f.name}: that isn’t a date.` : f.type === 'status' ? `${f.name}: that choice no longer exists.` : `${f.name}: that isn’t a number.`);
     const values = { ...(i.values && typeof i.values === 'object' ? i.values : {}) };
+    const approved = values[f.id] === v ? undefined : needsManager(f, v, me);
+    // Who said yes, kept where everyone on the board can see it.
+    if (approved) await db.workComments.add({ id: newRecordId(), boardId: b.id, itemId, by: { id: 'approval', name: me.name }, text: `Set ${f.name} to ${approved.label}.`, at: now(), ...(isPersonal(b.scope) ? { personal: true } : {}) });
     if (v === undefined) delete values[f.id]; else values[f.id] = v;
     await db.workItems.put({ ...i, values, updatedAt: now() });
   });

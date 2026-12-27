@@ -2,6 +2,25 @@
 
 **Dashboards** is under Tools & Analytics, or **More** in the simple view. It's for team leaders and above, Finance and the MD.
 
+## What needs your attention
+
+At the top of the screen, Biscuit lists what's gone wrong or is about to, why, and what to do about it. The most pressing comes first.
+
+| | What it looks for |
+|---|---|
+| Bank | The ledger says it's overdrawn |
+| Invoices | Customers who are late paying, and drafts a week old or more |
+| Quotes | Accepted with nothing done for 3 days, running out within 5 days, or no answer for 14 |
+| Customer tickets | Late against your targets. Without targets, open for 7 days or more |
+| Boards | Projects that need attention, and anything late on other boards |
+| Jobs | Booked for an earlier day and not finished |
+| Stock | Run out, or running low |
+| Team | Someone with more work than hours in the next three weeks |
+
+These are fixed rules, not AI. Biscuit doesn't change or send anything, and nothing leaves your computer. It only knows what's recorded, so it can miss things. **Not this week** hides a line for 7 days on this computer. **Copy as text** gives you the list to paste into an email. People who can't open Finance don't see the bank, invoices or what quotes are worth.
+
+## Tiles
+
 Press **Change** to add, move and remove tiles, and **New dashboard** for another one.
 
 | Group | Tiles |

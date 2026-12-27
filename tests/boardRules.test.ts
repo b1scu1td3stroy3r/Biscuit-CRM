@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
-import { BoardRule, cleanRules, fill, matching, newRule, PER_DAY, removeRule, RULE_DAY, ruleProblem, RULES_KEY, runBoardRules, saveRule, sayThen, sayWhen, settleRule, starters, SURGE, switchRule, Then, When } from '../packages/storage/src/boardRules';
+import { lastDue, BoardRule, cleanRules, fill, matching, newRule, PER_DAY, removeRule, RULE_DAY, ruleProblem, RULES_KEY, runBoardRules, saveRule, sayThen, sayWhen, settleRule, starters, SURGE, switchRule, Then, When } from '../packages/storage/src/boardRules';
 import { restoreSnapshot } from '../packages/storage/src/driveBackup';
 import { portfolioRows, portfolioTotals, projects } from '../packages/storage/src/portfolio';
 import { cleanBoard, cleanItem, Field, fromColumns, fromTemplate, TEMPLATES, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
@@ -127,6 +127,31 @@ describe('board automations', () => {
     await db.settings.put({ key: RULES_KEY, value: [{ ...(await rule(r.id)), deviceId: 'other' }], updatedAt: '' });
     await addItem(boss, b.id, 'One');
     expect([await runBoardRules(boss, now), await db.tasks.count()]).toEqual([0, 0]);
+  });
+  it('knows when something was last due', () => {
+    const wk = (on: number, t: string) => lastDue({ kind: 'every', unit: 'week', on, name: '' }, t), mo = (on: number, t: string) => lastDue({ kind: 'every', unit: 'month', on, name: '' }, t);
+    // 28 December 2026 is a Monday.
+    expect([wk(1, '2026-12-28'), wk(2, '2026-12-28'), wk(0, '2026-12-28')]).toEqual(['2026-12-28', '2026-12-22', '2026-12-27']);
+    expect([mo(1, '2027-01-01'), mo(15, '2027-01-14'), mo(31, '2027-02-28'), mo(31, '2027-02-27'), mo(30, '2028-02-29'), mo(31, '2027-03-30')]).toEqual(['2027-01-01', '2026-12-15', '2027-02-28', '2027-01-31', '2028-02-29', '2027-02-28']);
+  });
+  it('adds repeating work on its day, once, and catches up once', async () => {
+    const b = await make(), when: When = { kind: 'every', unit: 'week', on: 1, name: 'Van check, {{date}}', dueIn: 2 };
+    const r = await on(b, when, [{ id: 'a', kind: 'task', title: 'Do {{name}}', dueInDays: 1 }]);
+    const names = async () => (await db.workItems.toArray()).map((i) => [i.name, i.values[f(b, 'MOT due').id], i.auto]).sort();
+    // Switched on on a Monday: the first is next Monday's.
+    expect([await runBoardRules(boss, now), await runBoardRules(boss, new Date('2027-01-03T10:00:00'))]).toEqual([0, 0]);
+    expect([await runBoardRules(boss, new Date('2027-01-05T10:00:00')), await runBoardRules(boss, new Date('2027-01-05T11:00:00'))]).toEqual([1, 0]);
+    expect(await names()).toEqual([['Van check, 4 January 2027', '2027-01-06', true]]);
+    expect((await db.tasks.toArray()).map((t) => t.title)).toEqual(['Do Van check, 4 January 2027']);
+    // Closed for a month: one, for the latest Monday.
+    expect([await runBoardRules(boss, new Date('2027-02-09T10:00:00')), await runBoardRules(boss, new Date('2027-02-09T10:01:00'))]).toEqual([1, 0]);
+    expect((await names()).map((x) => x[0])).toEqual(['Van check, 4 January 2027', 'Van check, 8 February 2027']);
+    // A clock put back doesn't add it again.
+    expect(await runBoardRules(boss, new Date('2027-01-20T10:00:00'))).toBe(0);
+    expect((await rule(r.id)).log).toHaveLength(2);
+    const p = (w: any, then: Then[] = []) => ruleProblem({ when: w, then }, b, [{ board: b, items: [] }]);
+    expect([p({ ...when, name: 'x' }), p({ ...when, name: ' ' }), p({ ...when, name: '{{Driver}}' }), p({ ...when, on: 7 }), p({ ...when, unit: 'month', on: 0 }), p({ ...when, dueIn: -1 }), p(when, [{ id: 'a', kind: 'add', boardId: b.id, name: 'x' }])]).toEqual([null, expect.stringMatching(/what to add/), expect.stringMatching(/Driver/), expect.stringMatching(/day/), expect.stringMatching(/day/), expect.stringMatching(/365/), expect.stringMatching(/never stop/)]);
+    expect(sayWhen(when, b)).toBe('Every Monday, add “Van check, {{date}}”, due 2 days later');
   });
   it('is off after a backup is restored', async () => {
     const b = await make('bugs'), r = await on(b, { kind: 'added' }, [{ id: 'a', kind: 'task', title: 'x', dueInDays: 0 }]);
