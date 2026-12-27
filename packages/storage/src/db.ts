@@ -667,6 +667,10 @@ export class BiscuitDB extends Dexie {
   approvals!: Table<import('./approvals').ApprovalRequest, string>;
   oneToOnes!: Table<import('./management').OneToOne, string>;
   appraisals!: Table<import('./appraisals').Appraisal, string>;
+  documents!: Table<import('./documents').Doc, string>;
+  docFiles!: Table<import('./documents').DocFile, string>;
+  handbook!: Table<import('./handbook').Page, string>;
+  handbookReads!: Table<import('./handbook').PageRead, string>;
   goals!: Table<import('./management').Goal, string>;
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
@@ -937,6 +941,13 @@ export class BiscuitDB extends Dexie {
     this.version(44).stores({
       priceRules: 'id',
       bundles: 'id'
+    });
+    // The business's documents and their files (documents.ts), and the staff handbook (handbook.ts).
+    this.version(45).stores({
+      documents: 'id, contactId',
+      docFiles: 'id, docId',
+      handbook: 'id',
+      handbookReads: 'id, pageId'
     });
   }
 }

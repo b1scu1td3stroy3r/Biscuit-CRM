@@ -6,6 +6,7 @@
 // Which tiles are on a dashboard is kept in settings on this computer, and in
 // its backups. The figures themselves are never saved.
 
+import type { Doc } from './documents';
 import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, LeaveRequest } from './db';
 import { bankBalance } from './cashFlow';
 import { agedDebtors, invoiceTotals, isOpen, daysOverdue } from './invoicing';
@@ -33,6 +34,7 @@ export interface Records extends ForecastRecords {
   work: Work[];
   pattern: Pattern;
   targets?: TicketTargets;
+  documents?: Doc[];
 }
 
 export interface Row { label: string; value: number; text: string }
