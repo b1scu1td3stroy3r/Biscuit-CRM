@@ -35,6 +35,7 @@
 - Phone payments (MOTO) can be switched on and off while Stripe is connected, without pasting the keys again.
 - Scam check: the listening section stays open after the speech download, and when listening stops. It used to fold shut, hiding what had happened.
 - Marketing results counted a credit note as money paid.
+- The preview of an automation's marketing email ended with a blank address in its unsubscribe line. The email sent was right.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
 - Your own copy of Biscuit: choosing Google or Microsoft sign-in when it isn't set up brings you back to your own address, not the server's internal one.
@@ -42,6 +43,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Follow-up sequences (Marketing → Automations): start one for everyone in a group, or whoever you choose, or have it start when someone comes into a group. It can stop by itself when they buy, book a meeting or get in touch. **Send all** approves the same email for everyone waiting. There's a ready-made one with three emails and a call.
 - Customer groups (Marketing → Groups): save who you want to reach as rules, such as people who haven't bought for six months, and send them a campaign or download the list. Who's in one is worked out each time. The Customers list can be narrowed to a group.
 - Webhooks (Marketing → Automations → Tell other apps): send a signed message to Zapier, Make or your own code when a customer is added, a quote is sent or accepted, an invoice is issued, paid or overdue, or a ticket is opened or resolved. Off until you switch one on, and you see exactly what's sent. **It needs your webhook relay: if you already have one, deploy it again.**
 - Ask about your money (Money, or the Finance dashboard): type a question such as “who owes me the most?” or “what did I spend on fuel last month?”. Biscuit works out the answer from your records and says what it counted. It works in any browser. In Chrome on a capable computer, the browser's own AI can help with wording Biscuit doesn't recognise; it only sees the question.
