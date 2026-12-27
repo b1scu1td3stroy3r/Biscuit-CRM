@@ -68,7 +68,7 @@ Optional, and off until someone starts it.
 - The person has to tick that everyone on the call has been told.
 - For a call on the computer, only the shared sound is listened to, which is the caller's side. On speakerphone it hears the room.
 - Words are checked as they arrive and dropped. No audio or transcript is saved, sent or shown to a manager.
-- It says whether words are getting through. In testing, Chromium on Linux said it was ready, then never made out a word, so don't rely on it if that line doesn't change.
+- It says whether words are getting through. In testing (27 December 2026), Chrome 159 on Windows made out nearly every word of a test call. Chrome and Chromium on Linux said they were ready, then never made out one, so don't rely on it if that line doesn't change.
 - It stops when the window is closed, the shared sound ends, or after an hour.
 
 ### Before you use listening at work (UK)
