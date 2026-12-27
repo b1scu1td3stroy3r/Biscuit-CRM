@@ -453,6 +453,7 @@ function Dashboard() {
     leadSource: '',
     marketingConsent: 'unknown' as 'opted_in' | 'unknown',
   });
+  // Shown to everyone once it's switched on in Business set-up.
   const [hasTill, setHasTill] = useState(false);
   useEffect(() => {
     const shop = liveQuery(loadStructure).subscribe({ next: (s) => setHasTill(!!s.till), error: () => {} });

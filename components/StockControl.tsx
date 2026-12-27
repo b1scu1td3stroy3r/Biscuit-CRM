@@ -4,11 +4,11 @@
 // the stock engine: every count change is a recorded movement.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { TILL_VAT } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
 import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, poLines, suggestedOrderQty, threeWayMatch } from '../packages/storage/src/stock';
-import { VAT_CODES } from '../packages/storage/src/vat';
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -238,8 +238,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderQty', 'How many to order')}
         {num('unitCost', 'Cost price (£)', '0.01')}
         {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
-        {num('tillPrice', 'Shop price at the till, with VAT (£)', '0.01')}
-        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{VAT_CODES.filter(v => ['standard', 'reduced', 'zero', 'exempt'].includes(v.code)).map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
+        {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
