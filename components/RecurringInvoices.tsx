@@ -60,7 +60,7 @@ export default function RecurringInvoices({ contacts, settings, invoices, stripe
             const next = nextDate(r);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-                <span className="min-w-0 flex-1 basis-56"><b className="block text-sm">{r.customerName}</b><span className="block text-slate-400">{r.lines.map((l) => l.description).join(', ')} · {formatMoney(eachTime(r), 'GBP')} + VAT {howOften(r)} · {r.status === 'ended' ? 'ended' : r.rules === 'page' && !r.consumer?.joined ? 'not started' : r.status === 'paused' ? 'paused' : next ? `next ${ukDate(next)}` : 'no more to come'}</span></span>
+                <span className="min-w-0 flex-1 basis-56"><b className="block text-sm">{r.customerName}</b><span className="block text-slate-400">{r.lines.map((l) => l.description).join(', ')} · {formatMoney(eachTime(r), 'GBP')}{settings?.company.vatNumber?.trim() ? ' + VAT' : ''} {howOften(r)} · {r.status === 'ended' ? 'ended' : r.rules === 'page' && !r.consumer?.joined ? 'not started' : r.status === 'paused' ? 'paused' : next ? `next ${ukDate(next)}` : 'no more to come'}</span></span>
                 {r.status !== 'ended' && !r.consumer && <span className="flex gap-2">
                   <button className={quiet} onClick={() => setEditing(r)}>Change</button>
                   <button className={quiet} hidden={r.rules === 'page'} onClick={() => status(r, r.status === 'active' ? 'paused' : 'active')}>{r.status === 'active' ? 'Pause' : 'Resume'}</button>

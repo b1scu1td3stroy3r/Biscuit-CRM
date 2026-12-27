@@ -95,6 +95,26 @@ describe('general table bridge', () => {
     expect((await priya.po.all()).map((r) => r.vendorName).sort()).toEqual(['Acme', 'Bolt Ltd']);
   });
 
+  it('a record saved from a screen opened before it was first shared is still the same record', async () => {
+    const { priya, tom } = setup();
+    const onScreen = { id: 'M-1', title: 'Spotting scams' }; // read before sync gave it an ID
+    await priya.po.add(onScreen); await cycle(priya); await cycle(tom);
+    const before = priya.po.rows.get('M-1')!.syncId;
+    priya.po.rows.set('M-1', { ...onScreen, title: 'Spotting scams, again' }); // db.table.put(), which replaces the row
+    const p = await cycle(priya), t = await cycle(tom);
+    expect([p.recorded, t.applied]).toEqual([1, { added: 0, updated: 1, removed: 0 }]);
+    expect(priya.po.rows.get('M-1')!.syncId).toBe(before);
+    expect((await tom.po.all()).map((r) => [r.id, r.title])).toEqual([['M-1', 'Spotting scams, again']]);
+    // Saved without a change, it isn't sent again.
+    priya.po.rows.set('M-1', { id: 'M-1', title: 'Spotting scams, again' });
+    expect((await cycle(priya)).recorded).toBe(0);
+    // A colleague's edit still reaches it, and a deletion is still a deletion.
+    await tom.po.update('M-1', { title: 'Scams' }); await cycle(tom); await cycle(priya);
+    expect(priya.po.rows.get('M-1')!.title).toBe('Scams');
+    await priya.po.remove('M-1'); await cycle(priya);
+    expect((await cycle(tom)).applied.removed).toBe(1);
+  });
+
   it('spreads edits and deletions for text-ID tables without changing the local key', async () => {
     const { priya, tom } = setup();
     await priya.po.add({ id: 'PO-7', vendorName: 'Acme', status: 'Draft' });

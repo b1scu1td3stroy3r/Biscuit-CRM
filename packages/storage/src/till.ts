@@ -154,6 +154,12 @@ const backAlready = (l: TillLine, refunds: TillSale[]) => Math.round(refunds.fla
 export const leftToReturn = (sale: TillSale, all: TillSale[]) => { const r = refundsOf(sale, all); return new Map(sale.lines.map((l) => [l.id, Math.round((l.quantity - backAlready(l, r)) * 1000) / 1000])); };
 
 /**
+ * Pounds given back beyond what was paid. A refund can't be made twice on one
+ * computer, but two that can't reach each other can both do it.
+ */
+export const tooMuchBack = (sale: TillSale, all: TillSale[]) => (sale.refundOf ? 0 : Math.max(0, -add([sale.total, ...refundsOf(sale, all).map((r) => r.total)])));
+
+/**
  * What a refund comes to. Each share is worked out from the running total, so
  * returning things one at a time gives back exactly what was paid, and exactly
  * the VAT that was in it.

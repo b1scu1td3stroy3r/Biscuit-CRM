@@ -51,6 +51,8 @@ In **Bank**, match the card company's payout to the days it covers, and Biscuit 
 ## Limits
 
 - **A till is open on one computer at a time.** If that computer breaks, another can take the till over once [team sync](sync-and-access.md) has shared it. Sales it hadn't shared are lost.
+- **Keep the tab open if the internet goes.** The till carries on selling, and nothing you've sold is lost, but Biscuit needs the internet to open again.
+- Two computers that can't reach each other can both refund the same receipt. Once they've synced, Biscuit says which one and by how much.
 - Whoever closes the till puts the day in the books on their computer. For others to see it, ledger sharing has to be on in team sync.
 - Till sales don't count towards loyalty rewards or sales targets.
 - No tips, gift cards, table orders, age checks or accounts to pay later.

@@ -20,7 +20,7 @@ const TOGETHER = [
   ['email', 'marketingConsent', 'consentSource', 'consentAt', 'mailchimpStatus'],
   ['accountManager', 'ownerId', 'secondaryAssigneeIds', 'sharedOut'],
   ['stage', 'stepsDone', 'stepsFrom', 'saidYesAt'],
-  ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'creditHold', 'upfrontOnly'],
+  ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'companyFacts', 'creditHold', 'creditHoldReason', 'upfrontOnly'],
   ['invoiceStatus', 'invoiceNumber', 'invoiceDate', 'paymentMethod'],
   ['leadSource', 'leadCampaignId'],
   ['shippingAddress', 'addressChangedOn', 'ordering'],

@@ -9,12 +9,12 @@ const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0;
 function crc(b: Uint8Array): number { let c = 0xffffffff; for (const x of b) c = table[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
 /** A zip with its files stored as they are. */
-function zip(files: [string, string][]): Uint8Array<ArrayBuffer> {
+export function zip(files: [string, string | Uint8Array][]): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder(), parts: Uint8Array[] = [], index: Uint8Array[] = [];
   let at = 0;
   const pack = (fields: [number, 2 | 4][]) => { const b = new Uint8Array(fields.reduce((t, [, n]) => t + n, 0)), v = new DataView(b.buffer); let i = 0; for (const [x, n] of fields) { if (n === 2) v.setUint16(i, x, true); else v.setUint32(i, x, true); i += n; } return b; };
   for (const [name, text] of files) {
-    const n = enc.encode(name), d = enc.encode(text);
+    const n = enc.encode(name), d = typeof text === 'string' ? enc.encode(text) : text;
     // No timestamp: 1 January 1980, the earliest a zip can say.
     const about: [number, 2 | 4][] = [[20, 2], [0x0800, 2], [0, 2], [0, 2], [0x21, 2], [crc(d), 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
     const head = pack([[0x04034b50, 4], ...about]);
