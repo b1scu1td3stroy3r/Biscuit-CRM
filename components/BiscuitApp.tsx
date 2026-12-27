@@ -7,6 +7,7 @@ import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
 import WarehouseDesk from '../components/WarehouseDesk';
+import DocumentsDesk from '../components/DocumentsDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
 import { TicketNotice } from '../components/TicketTargets';
@@ -130,7 +131,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -933,7 +934,7 @@ function Dashboard() {
     const has = (t: ViewTabType) => isMD || !!allowedTabs?.includes(t);
     const to: ViewTabType | null = a === 'invoices' ? (simple ? 'invoices' : has('finance') ? 'finance' : null) : a === 'bank' ? (simple ? 'money' : has('finance') ? 'finance' : null)
       : a === 'quotes' ? (has('quotes') ? 'quotes' : null) : a === 'jobs' ? (has('jobs') ? 'jobs' : null) : a === 'stock' ? (has('procurement') ? 'procurement' : null)
-      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
+      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'documents' ? 'documents' : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
     return to ? () => goTo(to) : undefined;
   };
   const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
@@ -1241,10 +1242,11 @@ function Dashboard() {
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
       ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
+      more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
-      more('Rota, leave and training', 'hub'),
+      more('Rota, leave, handbook and training', 'hub'),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1534,7 +1536,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1597,6 +1599,15 @@ function Dashboard() {
                     <FileText className="w-3.5 h-3.5 text-slate-400" /> Contracts
                   </button>
                 )}
+
+                <button
+                  onClick={() => { setViewMode('documents'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'documents' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-400" /> Documents
+                </button>
 
                 {(isMD || allowedTabs.includes('gantt')) && (
                   <button
@@ -1998,6 +2009,9 @@ function Dashboard() {
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
+
+      {/* Screen: Documents */}
+      {viewMode === 'documents' && <DocumentsDesk me={{ name: currentProfile?.name || senderName || '', manages: isMD || canAccessManagerHub(currentProfile) }} />}
 
       {/* Screen: Contracts */}
       {viewMode === 'contracts' && seesContracts && <ContractsDesk by={currentProfile?.name || senderName || ''} />}

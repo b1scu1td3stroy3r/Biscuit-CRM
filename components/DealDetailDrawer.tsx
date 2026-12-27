@@ -1,5 +1,6 @@
 'use client';
 
+import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useState, useEffect } from 'react';
@@ -275,6 +276,7 @@ export default function DealDetailDrawer({
                       </div>
 
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
+                      <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
 

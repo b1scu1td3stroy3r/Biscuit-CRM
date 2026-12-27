@@ -56,9 +56,11 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
 - **Contracts:** write them from your own clauses, lock a version, sign on screen or keep the signed copy, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).
+- **Documents:** small files kept in Biscuit and links to the rest in your own storage, with older versions and a warning before something runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
+  - **Handbook:** how things are done, for staff only, with who's read what.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. Automations tell people, add tasks and update boards while Biscuit is open, and **All projects** shows which need attention. See [boards-and-workload.md](docs/boards-and-workload.md).
