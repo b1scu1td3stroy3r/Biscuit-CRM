@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Biscuit Intelligence** (27 December 2026)
+- Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
+- Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
+- During a call: what you haven't asked yet, and what to say when price or a competitor comes up.
+- Deals at risk, which also lower the lead score, with the reason.
+- A library of best calls with the customer's details taken out, and training made from them.
+- For managers: scores over time, what to coach, and whether better calls lead to sales.
+- Private to your computer unless you share a call, and deleted after 90 days unless you change that. See [call-intelligence.md](docs/call-intelligence.md).
+- Call recordings now have you on the left and the other person on the right.
+- A call's length no longer includes the time spent saving its recording.
+
 **Ask about your money could be wrong once there was a payday** (27 December 2026)
 - "Will I run out of money?" left out wages, PAYE and pensions waiting in Payroll, so it could say you were fine when Cash coming up said you weren't. Both now use the same forecast.
 - "Do I owe HMRC anything?" said there were no bills to pay, whatever you owed. It now adds up PAYE, CIS and VAT so far, and says what it leaves out.
