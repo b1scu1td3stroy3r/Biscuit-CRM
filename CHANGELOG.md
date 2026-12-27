@@ -19,11 +19,18 @@
 - Builds use Node 24, and the GitHub Actions they run are pinned to exact versions.
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
+**Fixed**
+- Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
+
 **New**
+- Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
+- Encrypted backups (Backups → Encrypt my backups): a passphrase or a printed recovery key opens them, and nothing else does. It isn't switched on until both have opened a test backup. While it's on, customers aren't copied to the Google Sheet unless you ask for that.
+- Restore from a file: a downloaded backup can be opened again from Backups, including ones made before.
 - Website forms (Marketing → Website forms): build an enquiry form, put it live as its own page or inside your website, and each enquiry becomes a lead. Someone filling it in can't change a customer you already have. It needs the webhook relay; if you have one, deploy it again.
 - Scam check, for everyone: check a saved email or pasted message for signs of a scam, and get quick advice when a call feels wrong. Nothing checked is sent, saved or opened. Listening for warning signs is optional and only works where the browser keeps speech on the computer.
 - Finance → Payables → Pay by bank file: pay supplier bills with a Standard 18 or CSV file. A supplier's new or changed bank details are on hold until you've confirmed them. The earlier Bacs screen couldn't be reached from anywhere in Biscuit, and had no such check, so it's gone.
 - Incoming call pop-ups say that caller ID can be faked, with a button for when a call feels off.
+- Setting up the relay: one script makes the keys and hands them to Cloudflare, and the steps now warn that Cloudflare can name your public address after your email.
 - Lead scores: each open lead is hot, warm or cold. Hot means they've had the price, said they'll order and have no objections, recorded on their panel or after a call, or they've accepted a quote. Warm and cold come from points, with the reasons listed (calls, quotes, past purchases, where they came from, how long since you last spoke). The warmest are at the top of their pipeline column and of “Not bought yet”, and an automation can start when a lead becomes hot.
 - Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
@@ -59,6 +66,7 @@
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
 - Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
 **Fixed**
+- The copy downloaded before a restore, and from Export Full Snapshot, couldn't be restored, and included settings that backups leave out on purpose. It's now an ordinary backup file. If making it fails, the restore stops.
 - The webhook relay couldn't be read by a browser, so incoming-call pop-ups and one-click unsubscribe links never reached Biscuit. It now works, and keeps events in storage that suits checking every few seconds. If you've deployed a relay, deploy it again (`workers/webhook-relay/README.md`).
 - Calls that rang while Biscuit was closed would have shown as ringing now, and been logged as answered. They show as missed, with the time.
 - Nothing is collected from the relay into the sample business, or into another account's records after a switch in another tab.

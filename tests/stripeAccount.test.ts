@@ -123,4 +123,18 @@ describe('taking a payment', () => {
     answer = () => reply(402, { error: { message: 'Your card was declined.' } });
     expect(await (await pay(req('payment-intent', body, cookie))).json()).toMatchObject({ code: 'DECLINED', error: 'Your card was declined.' });
   });
+  it.each([[409], [429]])('does not call a %s from Stripe a decline, so the form keeps the same attempt', async (status) => {
+    const { cookie } = await connect({ moto: true });
+    answer = () => reply(status, { error: { message: 'Try again' } });
+    expect(await (await pay(req('payment-intent', { ...body, paymentMethod: 'pm_1A2b3C4d5E' }, cookie))).json()).toMatchObject({ code: 'RETRY' });
+  });
+  it('after a 500, says to check Stripe for a phone payment, and starts afresh when nothing can have been charged', async () => {
+    const phone = await connect({ moto: true });
+    const online = await connect();
+    answer = () => reply(500, {});
+    const said = await (await pay(req('payment-intent', { ...body, paymentMethod: 'pm_1A2b3C4d5E' }, phone.cookie))).json();
+    expect(said).toMatchObject({ code: 'CHECK_STRIPE' });
+    expect(said.error).toContain('may have gone through');
+    expect(await (await pay(req('payment-intent', body, online.cookie))).json()).toMatchObject({ code: 'START_AGAIN' });
+  });
 });

@@ -1,5 +1,6 @@
 import { workspaceIsCurrent } from './workspace';
 import { db } from './db';
+import { readableSheetAllowed } from './backupLock';
 import { randomRef } from './refs';
 
 const STORAGE_KEY_SHEET_ID = 'biscuit_crm_pipeline_sheet_id';
@@ -124,6 +125,11 @@ export async function syncOutboxToGoogleSheets(accessToken: string, folderId?: s
   const contacts = await db.contacts.toArray();
 
   if (contacts.length === 0 || !workspaceIsCurrent()) {
+    return { syncedCount: 0, sheetId: null };
+  }
+  // Encrypted backups are no use if every customer is in a readable spreadsheet beside them.
+  if (!(await readableSheetAllowed())) {
+    await db.outbox.clear(); // only ever counted for the sheet, so it would just grow
     return { syncedCount: 0, sheetId: null };
   }
 

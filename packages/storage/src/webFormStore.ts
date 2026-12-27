@@ -13,7 +13,7 @@ import { sameCustomers } from './customerChecks';
 import { pullRelayEvents, RelayEvent, RelaySettings } from './edgeWorkerRelay';
 import { randomRef } from './refs';
 import { loadRelaySettings } from './relayClient';
-import { Answer, checkAnswers, cleanForm, FORM_ID, FormField, STANDARD_FIELDS, WebForm } from './webForms';
+import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
 import { isSample, workspaceIsCurrent } from './workspace';
 
 export interface Enquiry {
@@ -24,6 +24,8 @@ export interface Enquiry {
   receivedAt: string;
   name: string;
   answers: Answer[];
+  /** What was said, if it was a live chat. */
+  chat?: ChatLine[];
   /** The marketing wording they ticked, or empty. */
   marketing: string;
   contactId?: number;
@@ -43,14 +45,14 @@ export const newField = (type: FormField['type']): FormField => ({ key: `x${cryp
 
 const base = (s: RelaySettings) => s.url.replace(/\/+$/, '');
 
-async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<void> {
+async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<any> {
   let res: Response;
   try {
     res = await fetchImpl(`${base(s)}${path}`, { ...init, headers: { Authorization: `Bearer ${s.pullToken}`, 'Content-Type': 'application/json' } });
   } catch {
     throw new Error('Biscuit couldn’t reach your relay. Check you’re online, then try again.');
   }
-  if (res.ok) return;
+  if (res.ok) return res.json().catch(() => ({}));
   const why = (await res.json().catch(() => ({})))?.error;
   // A relay from before forms existed says "Not found" to everything about them.
   throw new Error(res.status === 404 ? 'Your relay is an older version without website forms. Deploy it again, then publish.' : why || `Your relay returned ${res.status}.`);
@@ -64,8 +66,10 @@ export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, n
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
-  await ask(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
-  const saved: WebForm = { ...f, ...form, url: `${base(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
+  const told = await ask(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
+  // A relay from before live chat takes the form and says nothing about the chat.
+  if (form.chat && !told?.chat) throw new Error('Your relay is an older version without live chat. Deploy it again, then publish. The form itself has gone live.');
+  const saved: WebForm = { ...f, chat: undefined, ...form, url: `${base(s)}/f/${f.id}`, publishedAt: now, updatedAt: now };
   await db.webForms.put(saved);
   return saved;
 }
@@ -82,6 +86,16 @@ export const embedCode = (f: Pick<WebForm, 'url' | 'title' | 'fields' | 'marketi
   const height = 200 + f.fields.reduce((h, x) => h + (x.type === 'long' ? 220 : 100), 0) + (f.marketing ? 70 : 0);
   return `<iframe src="${f.url}?embed=1" title="${f.title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" style="width:100%;height:${height}px;border:0"></iframe>`;
 };
+
+/** One line for the business's website: a button that opens the chat, or the form when nobody's here. */
+export const chatCode = (f: Pick<WebForm, 'url' | 'id'>) => `<script src="${f.url!.replace(/\/f\/[^/]*$/, '')}/c/${f.id}/widget.js" async></script>`;
+
+function cleanChat(raw: unknown, visitor: string): ChatLine[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, 200).filter((l) => l && typeof l === 'object').map((l: any, i) => {
+    const us = l.from === 'us', at = Date.parse(l.at);
+    return { id: String(i), from: us ? 'us' as const : 'them' as const, name: us ? line(l.name, 40) || 'Us' : visitor, text: long(l.text, 1000), at: Number.isNaN(at) ? '' : new Date(at).toISOString() };
+  }).filter((l) => l.text);
+}
 
 /** Saves one submission. Safe to call twice. Returns what it became, or null if it wasn't a real one. */
 export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedAt'>): Promise<Enquiry | null> {
@@ -118,7 +132,8 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
       contactId = (await db.contacts.add(fresh)) as number;
       await db.outbox.add({ type: 'INSERT', table: 'contacts', payload: { accountNumber: fresh.accountNumber }, timestamp: Date.now() });
     }
-    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, marketing, contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
+    const chat = cleanChat(raw.chat, who.name);
+    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), marketing, contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
     await db.enquiries.add(enquiry);
     return enquiry;
   });

@@ -1,4 +1,4 @@
-import { db } from './db';
+import { readableSheetAllowed } from './backupLock';
 
 const AUDIT_SHEET_NAME = 'Audit_Ledger.xlsx';
 const STORAGE_KEY_AUDIT_ID = 'biscuit_crm_audit_sheet_id';
@@ -12,6 +12,8 @@ export interface AuditRecord {
 }
 
 export async function logAuditEvent(accessToken: string, folderId: string, record: AuditRecord) {
+  // This sheet names customers too, so it stops with the customer one once backups are encrypted.
+  if (!(await readableSheetAllowed())) return;
   let auditSheetId = localStorage.getItem(STORAGE_KEY_AUDIT_ID);
 
   if (!auditSheetId) {

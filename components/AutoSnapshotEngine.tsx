@@ -1,12 +1,16 @@
 'use client';
 
 import AppLockSettings from './AppLockSettings';
-import React, { useEffect, useState } from 'react';
+import BackupEncryption, { UnlockBackup } from './BackupEncryption';
+import { isSealed } from '../packages/storage/src/backupLock';
+import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../packages/storage/src/db';
 import { HardDrive, ShieldCheck, Download, Cloud, RefreshCw, X, Check } from 'lucide-react';
 import {
   BACKUP_OFFER_EVENT,
+  backupFile,
   BackupOffer,
+  binReadableBackups,
   backupOffers,
   backupTo,
   buildSnapshot,
@@ -17,9 +21,12 @@ import {
   fetchBackup,
   getLastVerifiedBackup,
   googleDriveTarget,
+  isEncryptedFile,
   markRestored,
   maybeAutoBackupTo,
   oneDriveTarget,
+  openBackup,
+  OpenedBackup,
   restoreSnapshot,
   VerifiedBackup,
 } from '../packages/storage/src/driveBackup';
@@ -57,6 +64,10 @@ export default function AutoSnapshotEngine() {
   const [msConnected, setMsConnected] = useState(false);
 
   const [offers, setOffers] = useState<BackupOffer[]>([]);
+  /** An encrypted backup waiting for its passphrase. */
+  const [unlock, setUnlock] = useState<{ from: string; open: (secret: string) => void } | null>(null);
+  const [unlockError, setUnlockError] = useState('');
+  const pickFile = useRef<HTMLInputElement>(null);
   const [older, setOlder] = useState<{ provider: BackupProvider; files: DriveBackupFile[] } | null>(null);
 
   // This browser is new or has been cleared, and there's a backup: ask before anything else happens.
@@ -160,7 +171,7 @@ export default function AutoSnapshotEngine() {
           || (await ownBackupTargets(false))[0];
         if (!target) throw new Error('Set up a backup first (Google Drive, OneDrive, a folder or your own server). Biscuit won’t delete the only copy of your data.');
         const v = await backupTo(target, { snapshot });
-        kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.\n\n`;
+        kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.${v.encrypted ? ' It’s encrypted, so make sure you have your backup passphrase or recovery key: this browser’s copy of the key goes too.' : ''}\n\n`;
       }
       if (!window.confirm(`${kept}Remove your Biscuit data from this browser and sign out?\n\nTo get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
       await db.delete();
@@ -214,34 +225,81 @@ export default function AutoSnapshotEngine() {
     }
   };
 
-  const handleDriveRestore = async (provider: BackupProvider, chosen?: DriveBackupFile) => {
+  /** Asks, saves a copy of what's here, then replaces it. Used for backups from storage and from a file. */
+  const restoreOpened = async ({ snapshot, encrypted, adopt }: OpenedBackup, where: string, when: string, note = '', done: () => void = () => {}) => {
+    const count = (t: string) => snapshot.tables[t]?.length ?? 0;
+    const inside = businessRecords(snapshot)
+      ? `It holds ${businessRecords(snapshot)} records, including ${count('contacts')} customers, ${count('invoices')} invoices and ${count('inventory')} stock items.`
+      : 'This backup is EMPTY: it has no business records in it. Cancel and choose an older one.';
+    // Nothing here means nothing to save, and a new browser may not be able to encrypt a copy yet.
+    const hasSomething = businessRecords(await buildSnapshot()) > 0;
+    if (!window.confirm(`Restore the backup from ${when}${where}?\n\n${inside}${note}\n\nThis replaces the data in this browser.${hasSomething ? ' A copy of your current data will download first, so nothing is lost.' : ''}`)) return;
+    if (hasSomething) await downloadCopy();
+    const result = await restoreSnapshot(snapshot);
+    done();
+    let next = '';
+    if (encrypted) await adopt().then(() => { next = '\n\nBackups from this browser are encrypted.'; }, () => { next = '\n\nEncryption couldn’t be set up in this browser, so turn it on in Backups before you back up.'; });
+    alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.${next}`);
+    window.location.reload();
+  };
+
+  const handleDriveRestore = async (provider: BackupProvider, chosen?: DriveBackupFile, secret?: string) => {
     setDriveBusy(`restore-${provider}`);
     setDriveMessage(null);
+    setUnlockError('');
     try {
       const target = await getTarget(provider);
       if (!target) return setDriveMessage(signInHint(provider));
-      const wanted = chosen ?? (await target.list())[0];
+      const all = await target.list();
+      const wanted = chosen ?? all[0];
       if (!wanted) return setDriveMessage(`No Biscuit backups were found in ${target.label}.${provider === 'folder' ? ' Choose the folder you picked when you backed up: it has a folder called Biscuit inside it.' : ''}`);
-      const { file, snapshot } = await fetchBackup(target, wanted);
-      const when = new Date(file.createdTime).toLocaleString('en-GB');
-      const count = (t: string) => snapshot.tables[t]?.length ?? 0;
-      const inside = businessRecords(snapshot)
-        ? `It holds ${businessRecords(snapshot)} records, including ${count('contacts')} customers, ${count('invoices')} invoices and ${count('inventory')} stock items.`
-        : 'This backup is EMPTY: it has no business records in it. Cancel and choose an older one.';
-      const ok = window.confirm(
-        `Restore the backup from ${when} in ${target.label}?\n\n${inside}\n\nThis replaces the data in this browser. A copy of your current data will download first, so nothing is lost.`
-      );
-      if (!ok) return;
-      await triggerDatabaseExport();
-      const result = await restoreSnapshot(snapshot);
-      markRestored(provider, file, snapshot);
-      alert(`Restored ${result.rows} records across ${result.tables} tables. The page will now reload.`);
-      window.location.reload();
+      if (isEncryptedFile(wanted) && !secret) return setUnlock({ from: `from ${new Date(wanted.createdTime).toLocaleString('en-GB')} in ${target.label}`, open: (typed) => handleDriveRestore(provider, wanted, typed) });
+      const opened = await fetchBackup(target, wanted, secret);
+      setUnlock(null);
+      // The date inside an encrypted backup can't be changed, unlike the one the storage shows.
+      const when = new Date((opened.encrypted && opened.snapshot.createdAt) || wanted.createdTime).toLocaleString('en-GB');
+      const odd = !opened.encrypted && all.some((f) => isEncryptedFile(f) && f.createdTime < wanted.createdTime)
+        ? '\n\nCAREFUL: this one isn’t encrypted, but there are older ones here that are. If you didn’t make it on another computer, someone else may have put it there.' : '';
+      await restoreOpened(opened, ` in ${target.label}`, when, odd, () => markRestored(provider, wanted, opened.snapshot));
     } catch (err: any) {
-      setDriveMessage(err?.message || 'Restore failed.');
+      if (secret && err?.kind === 'locked') setUnlockError(err.message); else { setUnlock(null); setDriveMessage(err?.message || 'Restore failed.'); }
     } finally {
       setDriveBusy(null);
     }
+  };
+
+  const handleFileRestore = async (name: string, text: string, secret?: string) => {
+    setDriveBusy('restore-file');
+    setDriveMessage(null);
+    setUnlockError('');
+    try {
+      if (isSealed(text) && !secret) return setUnlock({ from: `in “${name}”`, open: (typed) => handleFileRestore(name, text, typed) });
+      const opened = await openBackup(name, text, secret);
+      setUnlock(null);
+      await restoreOpened(opened, ` in “${name}”`, opened.snapshot.createdAt ? new Date(opened.snapshot.createdAt).toLocaleString('en-GB') : 'an unknown date');
+    } catch (err: any) {
+      if (secret && err?.kind === 'locked') setUnlockError(err.message); else { setUnlock(null); setDriveMessage(err?.message || 'Restore failed.'); }
+    } finally {
+      setDriveBusy(null);
+    }
+  };
+
+  /** Readable backups left over from before encryption, everywhere that's connected. */
+  const handleBinReadable = async () => {
+    if (!window.confirm('Move the readable backups to the bin, everywhere you have an encrypted one?\n\nThey stay in the bin until it’s emptied, so empty it yourself afterwards (in a folder or on your own server, it’s the folder called Bin beside the backups). The encrypted backups are kept.')) return;
+    setDriveBusy('bin');
+    const said: string[] = [];
+    for (const p of ['google', 'microsoft', 'folder', 'webdav'] as const) {
+      if (!getLastVerifiedBackup(p)) continue;
+      try {
+        const target = await getTarget(p);
+        if (!target) continue;
+        const { moved, left } = await binReadableBackups(target);
+        said.push(`${target.label}: ${moved} moved to the bin${left ? `, ${left} couldn’t be moved` : ''}.`);
+      } catch (err: any) { said.push(err?.message || 'One place couldn’t be checked.'); }
+    }
+    setDriveMessage(said.join(' ') || 'There’s nowhere connected with a backup in it.');
+    setDriveBusy(null);
   };
 
   const showOlder = async (provider: BackupProvider) => {
@@ -282,41 +340,20 @@ export default function AutoSnapshotEngine() {
     localStorage.removeItem('biscuit_s3_backup_config');
   }, []);
 
-  const triggerDatabaseExport = async () => {
-    try {
-      const dump: Record<string, any[]> = {};
-      const tableNames = db.tables.map(t => t.name);
-
-      for (const name of tableNames) {
-        dump[name] = await db.table(name).toArray();
-      }
-
-      const backupPayload = {
-        meta: {
-          app: 'Biscuit CRM',
-          version: '1.0.0',
-          exportedAt: new Date().toISOString(),
-          recordCounts: Object.fromEntries(Object.entries(dump).map(([k, v]) => [k, v.length]))
-        },
-        data: dump
-      };
-
-      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `biscuit_secure_snapshot_${new Date().toISOString().split('T')[0]}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
-
-      const now = new Date().toLocaleString('en-GB');
-      localStorage.setItem('biscuit_last_snapshot', now);
-      setLastSnapshot(now);
-      setShowPrompt(false);
-    } catch (err) {
-      alert('Failed to export local database snapshot.');
-    }
+  /** Downloads what's in this browser as a backup file, encrypted if that's on. Throws if it can't, so nothing is replaced without a copy. */
+  const downloadCopy = async () => {
+    const file = await backupFile();
+    const url = URL.createObjectURL(new Blob([file.body], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    URL.revokeObjectURL(url);
+    const now = new Date().toLocaleString('en-GB');
+    localStorage.setItem('biscuit_last_snapshot', now);
+    setLastSnapshot(now);
   };
+  const triggerDatabaseExport = () => downloadCopy().then(() => setShowPrompt(false)).catch((err) => setDriveMessage(err?.message || 'The file couldn’t be made.'));
 
   return (
     <>
@@ -362,7 +399,7 @@ export default function AutoSnapshotEngine() {
                     </span>
                   </div>
                   <div className="flex justify-between text-slate-300">
-                    <span>Last Exported Snapshot:</span>
+                    <span>Last downloaded backup file:</span>
                     <span className="text-slate-400">{lastSnapshot || 'Never'}</span>
                   </div>
                 </div>
@@ -400,7 +437,7 @@ export default function AutoSnapshotEngine() {
                           </span>
                         </div>
                         {provider === 'webdav' && (
-                          <p className="text-slate-500">Each username has its own backup folder. Anyone your server lets into that folder could still read the files, and they hold everything on this device, so sign in with a server folder only you can open, or ask whoever runs the server to limit it.</p>
+                          <p className="text-slate-500">Each username has its own backup folder. Anyone your server lets into that folder could still read the files, and they hold everything on this device, so encrypt your backups below, or use a server folder only you can open.</p>
                         )}
                         <div className="flex items-center justify-end gap-2">
                           {needsConnect ? (
@@ -451,7 +488,7 @@ export default function AutoSnapshotEngine() {
                             {older.files.length === 0 && <li className="py-1.5 text-slate-500">No backups found.</li>}
                             {older.files.map((f) => (
                               <li key={f.id} className="py-1.5 flex justify-between items-center text-slate-300">
-                                <span>{new Date(f.createdTime).toLocaleString('en-GB')}</span>
+                                <span>{new Date(f.createdTime).toLocaleString('en-GB')} <span className={isEncryptedFile(f) ? 'text-emerald-400' : 'text-amber-300'}>{isEncryptedFile(f) ? 'Encrypted' : 'Readable'}</span></span>
                                 <button type="button" disabled={driveBusy !== null} onClick={() => handleDriveRestore(provider, f)} className="text-sky-300 hover:text-white disabled:opacity-50">
                                   Restore this one
                                 </button>
@@ -465,8 +502,11 @@ export default function AutoSnapshotEngine() {
                   <p className="text-[11px] text-slate-500">
                     A backup only counts once it has been read back and checked. Google Drive backs up after each sync and OneDrive every ten minutes while connected, keeping the newest five and the last one from each of the past 14 days. OneDrive backups go in Biscuit's own app folder. A chosen folder or your own server is backed up every ten minutes while Biscuit is open, into Biscuit/Backups, each with a checksum file beside it.
                   </p>
+                  {unlock && <UnlockBackup key={unlock.from} from={unlock.from} busy={driveBusy !== null} error={unlockError} onOpen={unlock.open} onCancel={() => { setUnlock(null); setUnlockError(''); }} />}
                   {driveMessage && <p className="text-[11px] text-slate-300" role="status">{driveMessage}</p>}
                 </div>
+
+                <BackupEncryption hasGoogle={!!lastVerified.google || !!localStorage.getItem('biscuit_crm_drive_folder_id')} onBinReadable={handleBinReadable} />
 
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11px] text-slate-400 max-w-sm"><strong className="text-slate-200">Shared computer?</strong> Signing out hides your records from other accounts, but they stay in this browser. This backs them up, checks the backup, then deletes them here.</p>
@@ -478,13 +518,15 @@ export default function AutoSnapshotEngine() {
                 <AppLockSettings />
 
                 <div className="flex items-center justify-end gap-2 pt-2">
+                  <input ref={pickFile} type="file" accept=".json,application/json" aria-label="Backup file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 210 * 1024 * 1024) return setDriveMessage('That file is too big to be a Biscuit backup.'); await handleFileRestore(f.name, await f.text()); }} />
+                  <button type="button" disabled={driveBusy !== null} onClick={() => pickFile.current?.click()} className="px-4 py-2 border border-slate-700 rounded-xl text-slate-200 hover:text-white text-xs font-semibold disabled:opacity-50">Restore from a file</button>
                   <button
                     type="button"
                     onClick={triggerDatabaseExport}
                     className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Export Full Snapshot (.json)
+                    Download a backup file
                   </button>
                 </div>
               </div>

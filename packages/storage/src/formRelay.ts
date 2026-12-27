@@ -22,7 +22,8 @@ export interface FormStorage extends RelayKV {
 export type FormEnv = Omit<RelayEnv, 'RELAY_KV'> & { RELAY_KV: FormStorage };
 
 export const PER_ADDRESS = 5, PER_ADDRESS_SECONDS = 600, PER_FORM_DAY = 200, MAX_FORMS = 50;
-const MAX_POST = 32 * 1024, TOKEN_MIN_SECONDS = 2, TOKEN_MAX_SECONDS = 6 * 3600, LEASE_SECONDS = 120, DAY = 86_400;
+export const TOKEN_MAX_SECONDS = 6 * 3600, DAY = 86_400;
+const MAX_POST = 32 * 1024, TOKEN_MIN_SECONDS = 2, LEASE_SECONDS = 120;
 
 const html = (body: string, status: number, embed: boolean) =>
   new Response(body, {
@@ -34,11 +35,11 @@ const html = (body: string, status: number, embed: boolean) =>
     },
   });
 
-async function newToken(key: string, form: string, now: number): Promise<string> {
+export async function newToken(key: string, form: string, now: number): Promise<string> {
   const rand = crypto.randomUUID();
   return `${now}.${rand}.${await hmacHex(key, `form-token|${form}|${now}|${rand}`)}`;
 }
-async function tokenState(key: string, form: string, token: string, now: number): Promise<'ok' | 'bad' | 'early'> {
+export async function tokenState(key: string, form: string, token: string, now: number): Promise<'ok' | 'bad' | 'early'> {
   const m = token.match(/^(\d{10})\.([0-9a-f-]{36})\.([0-9a-f]{64})$/);
   if (!m || !timingSafeEqualStr(m[3], await hmacHex(key, `form-token|${form}|${m[1]}|${m[2]}`))) return 'bad';
   const age = now - Number(m[1]);
@@ -46,7 +47,7 @@ async function tokenState(key: string, form: string, token: string, now: number)
 }
 
 /** A visitor's address, so it can be counted without being kept. One home can use a whole IPv6 /64, so that counts as one. */
-async function addressKey(request: Request, key: string): Promise<string> {
+export async function addressKey(request: Request, key: string): Promise<string> {
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
   let part = ip;
   if (ip.includes(':')) {
@@ -81,7 +82,7 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
       if (problems.length) return json({ error: problems.join(' ') }, 400);
       if (!(await kv.get(`form:${id}`)) && (await kv.list({ prefix: 'form:', limit: MAX_FORMS })).keys.length >= MAX_FORMS) return json({ error: `A relay can hold ${MAX_FORMS} forms. Take one down first.` }, 409);
       await kv.put(`form:${id}`, JSON.stringify(form));
-      return json({ published: true });
+      return json({ published: true, chat: !!form.chat });
     }
   }
 
@@ -111,11 +112,11 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
 }
 
 async function publicForm(request: Request, env: FormEnv, now: number, url: URL, id: string): Promise<Response> {
-  const kv = env.RELAY_KV, embed = url.searchParams.get('embed') === '1';
+  const kv = env.RELAY_KV, embed = url.searchParams.get('embed') === '1', away = url.searchParams.get('away') === '1';
   const saved = FORM_ID.test(id) ? await kv.get(`form:${id}`) : null;
   if (!saved) return html(renderMessage('This form isn’t here any more', 'Please get in touch another way.', undefined, embed), 404, embed);
   const form = JSON.parse(saved) as PublicForm;
-  if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(form, { embed, token: await newToken(env.STORAGE_KEY, id, now) }), 200, embed);
+  if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(form, { embed, away, token: await newToken(env.STORAGE_KEY, id, now) }), 200, embed);
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
 
   const sorry = (title: string, text: string, status: number) => html(renderMessage(title, text, form.colour, embed), status, embed);
@@ -131,7 +132,7 @@ async function publicForm(request: Request, env: FormEnv, now: number, url: URL,
   const token = sent.get('token') || '', state = await tokenState(env.STORAGE_KEY, id, token, now);
   if (state !== 'ok' || Object.keys(errors).length) {
     const values = Object.fromEntries(form.fields.map((f) => [f.key, (sent.get(`q_${f.key}`) || '').slice(0, 4000)]));
-    return html(renderForm(form, { embed, token: await newToken(env.STORAGE_KEY, id, now), values, marketing: ticked, errors, notice: state !== 'ok' && !Object.keys(errors).length ? 'Please check your answers and press the button once more.' : undefined }), 400, embed);
+    return html(renderForm(form, { embed, away, token: await newToken(env.STORAGE_KEY, id, now), values, marketing: ticked, errors, notice: state !== 'ok' && !Object.keys(errors).length ? 'Please check your answers and press the button once more.' : undefined }), 400, embed);
   }
   if ((await kv.bump(await addressKey(request, env.STORAGE_KEY), PER_ADDRESS_SECONDS)) > PER_ADDRESS) return sorry('Please wait a few minutes', 'We’ve had several messages from you in a short time. Your last one wasn’t sent.', 429);
   // Pressing Send twice sends one.

@@ -49,8 +49,8 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
     // Card payments
     'https://api.stripe.com',
     // The webhook relay (Cloudflare Workers), plus any on a custom domain
-    'https://*.workers.dev',
-    ...extra,
+    'https://*.workers.dev', 'wss://*.workers.dev',
+    ...extra, ...extra.map(s => s.replace(/^https/i, 'wss')),
   ];
   return [
     "default-src 'self'",

@@ -13,11 +13,14 @@
 //   - Secrets (tokens, API keys, S3 credentials) are never put in a backup.
 //   - A backup read back from Drive is untrusted input and is validated before
 //     anything is restored from it.
+//   - If the person has turned encryption on (backupLock.ts), a readable backup is
+//     never written: with no usable key, backing up fails instead.
 
 import { isSample, workspaceIsCurrent } from './workspace';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
+import { BackupError, isSealed, LOCK_SETTING, openSealed, savedBackupLock, sealBackup } from './backupLock';
 
 export const BACKUP_FORMAT = 'biscuit-backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -42,11 +45,11 @@ export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState']);
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
 
 /**
- * Settings that only mean something on this device: its signing key (the private
- * half can't be exported, so a backup would hold a dead copy) and the folders it
+ * Settings that only mean something on this device: its signing and backup keys
+ * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open. Left out of backups, and kept through a restore.
  */
-const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder']);
+const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder']);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
@@ -81,6 +84,7 @@ export interface VerifiedBackup {
   verifiedAt: string;
   /** How many business records it held, to notice when a browser has lost most of them. */
   records?: number;
+  encrypted?: boolean;
 }
 
 export interface DriveBackupFile {
@@ -90,15 +94,7 @@ export interface DriveBackupFile {
   sha256?: string;
 }
 
-export class BackupError extends Error {
-  constructor(
-    public readonly kind: 'verification_failed' | 'invalid_backup' | 'drive_error' | 'not_found',
-    message: string
-  ) {
-    super(message);
-    this.name = 'BackupError';
-  }
-}
+export { BackupError };
 
 type FetchLike = typeof fetch;
 
@@ -341,6 +337,10 @@ export function googleDriveTarget(token: string, folderId: string, f: FetchLike 
   };
 }
 
+/** Encrypted backups say so in their name, so a list can show which are readable without opening them all. */
+const ENCRYPTED_NAME = /Z-encrypted(_[0-9a-f]{64})?\.json$/;
+export const isEncryptedFile = (f: Pick<DriveBackupFile, 'name'>) => ENCRYPTED_NAME.test(f.name);
+
 const ONEDRIVE_NAME = /^biscuit_backup_.+_([0-9a-f]{64})\.json$/;
 
 /**
@@ -440,6 +440,18 @@ export function backupsToBin(files: DriveBackupFile[], keep: number): DriveBacku
   });
 }
 
+/** A backup as it goes to storage or a download: encrypted if that's on. */
+async function writeBackupFile(snapshot: BackupSnapshot, lock: Awaited<ReturnType<typeof savedBackupLock>>): Promise<{ name: string; body: string }> {
+  const plain = JSON.stringify(snapshot);
+  return { name: `${BACKUP_FILE_PREFIX}${snapshot.createdAt.replace(/[:.]/g, '-')}${lock ? '-encrypted' : ''}.json`, body: lock ? await sealBackup(plain, lock) : plain };
+}
+
+/** What's in this browser, as a file to download. It can be restored from the Backups panel. */
+export async function backupFile(): Promise<{ name: string; body: string }> {
+  const lock = await savedBackupLock();
+  return writeBackupFile(await buildSnapshot(), lock);
+}
+
 /**
  * Write a full snapshot, read it back, and only then record it as the last
  * verified backup. Older backups beyond `keep` go to the provider's bin, and
@@ -454,10 +466,13 @@ export async function backupTo(
   // Another tab may have signed someone else in: this page's data must not go to their cloud.
   const stillOurs = () => { if (!workspaceIsCurrent()) throw new BackupError('drive_error', 'Someone else has signed in to Biscuit in this browser. Reload the page.'); };
   stillOurs();
+  const lock = await savedBackupLock();
+  if (!lock && !getLastVerifiedBackup(target.provider) && (await target.list()).some(isEncryptedFile)) {
+    throw new BackupError('locked', `The backups in ${target.label} are encrypted, but this browser isn’t set up for that, so nothing was backed up. Restore one, or turn on encryption here first.`);
+  }
   const snapshot = opts.snapshot ?? (await buildSnapshot());
-  const body = JSON.stringify(snapshot);
+  const { name: fileName, body } = await writeBackupFile(snapshot, lock);
   const sha256 = await sha256Hex(body);
-  const fileName = `${BACKUP_FILE_PREFIX}${snapshot.createdAt.replace(/[:.]/g, '-')}.json`;
 
   stillOurs();
   const created = await target.upload(fileName, body, sha256);
@@ -474,6 +489,7 @@ export async function backupTo(
     bytes: new TextEncoder().encode(body).length,
     verifiedAt: new Date().toISOString(),
     records: businessRecords(snapshot),
+    encrypted: !!lock,
   };
   offers.delete(target.provider);
   globalThis.localStorage?.setItem(lastVerifiedKey(target.provider), JSON.stringify(verified));
@@ -496,25 +512,71 @@ export function backupToDrive(
   return backupTo(googleDriveTarget(token, folderId, opts.fetchImpl), opts);
 }
 
+export interface OpenedBackup {
+  snapshot: BackupSnapshot;
+  encrypted: boolean;
+  /** After restoring: carry on encrypting here with the same passphrase. */
+  adopt(): Promise<void>;
+}
+
+/** Opens and validates a backup's text. Throws 'locked' if it's encrypted and there's no passphrase, or the wrong one. */
+export async function openBackup(name: string, text: string, secret?: string): Promise<OpenedBackup> {
+  if (!isSealed(text)) {
+    if (isEncryptedFile({ name })) throw new BackupError('verification_failed', 'This file is named as an encrypted backup but isn’t one, so someone may have swapped it. It will not be restored.');
+    return { snapshot: parseSnapshot(fromOldExport(text)), encrypted: false, adopt: async () => {} };
+  }
+  if (!secret) throw new BackupError('locked', 'This backup is encrypted. Enter its passphrase or recovery key.');
+  const { plain, adopt } = await openSealed(text, secret);
+  return { snapshot: parseSnapshot(plain), encrypted: true, adopt };
+}
+
+/** Downloads made before 27 December 2026 had a layout of their own, and held tables a backup leaves out. */
+function fromOldExport(text: string): string {
+  if (!/^\s*\{\s*"meta"/.test(text.slice(0, 100))) return text;
+  let old: any;
+  try { old = JSON.parse(text); } catch { return text; }
+  if (old?.meta?.app !== 'Biscuit CRM' || !old.data || typeof old.data !== 'object') return text;
+  const tables = Object.fromEntries(Object.entries(old.data as Record<string, unknown>).filter(([t]) => !EXCLUDED_TABLES.has(t)));
+  if (Array.isArray(tables.settings)) tables.settings = tables.settings.filter((r: any) => !SECRET_SETTING.test(String(r?.key ?? '')));
+  return JSON.stringify({ format: BACKUP_FORMAT, formatVersion: BACKUP_FORMAT_VERSION, createdAt: String(old.meta.exportedAt || ''), tables, local: {} });
+}
+
 /** Download one backup, check it against its recorded checksum, and validate it. */
-export async function fetchBackup(target: BackupTarget, file: DriveBackupFile): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
+export async function fetchBackup(target: BackupTarget, file: DriveBackupFile, secret?: string): Promise<{ file: DriveBackupFile } & OpenedBackup> {
+  if (isEncryptedFile(file) && !secret) throw new BackupError('locked', 'This backup is encrypted. Enter its passphrase or recovery key.');
   const text = await target.download(file.id);
   if (!file.sha256 || (await sha256Hex(text)) !== file.sha256) {
     throw new BackupError('verification_failed', 'This backup does not match its recorded checksum, so it will not be restored.');
   }
-  return { file, snapshot: parseSnapshot(text) };
+  return { file, ...(await openBackup(file.name, text, secret)) };
+}
+
+/**
+ * Moves the readable backups to the bin, once an encrypted one made here has
+ * been checked and is still there. Returns how many went and how many wouldn't.
+ */
+export async function binReadableBackups(target: BackupTarget): Promise<{ moved: number; left: number }> {
+  const last = getLastVerifiedBackup(target.provider);
+  const files = await target.list();
+  if (!last?.encrypted || !files.some((f) => f.id === last.fileId && isEncryptedFile(f))) {
+    throw new BackupError('locked', `Make an encrypted backup to ${target.label} first. Biscuit won’t remove the readable ones until there is one.`);
+  }
+  const readable = files.filter((f) => !isEncryptedFile(f));
+  for (const f of readable) await target.bin(f.id);
+  const left = (await target.list()).filter((f) => !isEncryptedFile(f)).length;
+  return { moved: readable.length - left, left };
 }
 
 /** The newest backup, checked and validated. */
-export async function fetchLatestFrom(target: BackupTarget): Promise<{ file: DriveBackupFile; snapshot: BackupSnapshot }> {
+export async function fetchLatestFrom(target: BackupTarget, secret?: string): Promise<{ file: DriveBackupFile } & OpenedBackup> {
   const [latest] = await target.list();
   if (!latest) throw new BackupError('not_found', `No Biscuit backups were found in ${target.label}.`);
-  return fetchBackup(target, latest);
+  return fetchBackup(target, latest, secret);
 }
 
 /** After restoring, this browser holds that backup's data, so automatic backups can carry on from it. */
 export function markRestored(provider: BackupProvider, file: DriveBackupFile, snapshot: BackupSnapshot) {
-  const v: VerifiedBackup = { provider, fileId: file.id, fileName: file.name, sha256: file.sha256 || '', bytes: 0, verifiedAt: file.createdTime, records: businessRecords(snapshot) };
+  const v: VerifiedBackup = { provider, fileId: file.id, fileName: file.name, sha256: file.sha256 || '', bytes: 0, verifiedAt: file.createdTime, records: businessRecords(snapshot), encrypted: isEncryptedFile(file) };
   offers.delete(provider);
   globalThis.localStorage?.setItem(lastVerifiedKey(provider), JSON.stringify(v));
 }
