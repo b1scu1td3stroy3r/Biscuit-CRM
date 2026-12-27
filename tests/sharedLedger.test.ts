@@ -248,7 +248,7 @@ it('two people making the same edit keep it filed as what it is, also for someon
   for (const d of [ann, bob]) { d.enter(); await d.db.table('procurementVendors').update('v1', { name: 'Mill Ltd', updatedAt: d === ann ? '1' : '2' }); }
   await settle(ann, bob);
   const types = [...shared.cloud.spaces.get('co').files.values()].flatMap((f: any) => JSON.parse(f.body).changes).map((c: any) => c.entityType);
-  expect(new Set(types)).toEqual(new Set(['vendor']));
+  expect(new Set(types.filter((t: string) => t !== 'deviceCan'))).toEqual(new Set(['vendor'])); // deviceCan only says which version a computer has
 });
 
 describe('random work on three laptops', () => {

@@ -10,6 +10,7 @@
 //
 //   chatKey    a computer's public key, and who says they use it
 //   chatGrant  a channel's name, people and keys, locked for one computer
+//   lockGrant  the same for a group of people who can see locked details (lockedDetails.ts)
 //
 // Who wrote a record is what the storage says (engine.authorOf), never what
 // the record says. So:
@@ -26,6 +27,10 @@ import type { Ref } from '../workBoards';
 
 export const CHAT_KEY = 'chatKey';
 export const CHAT_GRANT = 'chatGrant';
+export const LOCK_GRANT = 'lockGrant';
+/** Kept apart, so a group for locked details is never taken for a channel, or the other way round. */
+const SORTS = { chat: { type: CHAT_GRANT, id: 'chatgrant', label: 'grant' }, lock: { type: LOCK_GRANT, id: 'lockgrant', label: 'lockgrant' } } as const;
+export type Sort = keyof typeof SORTS;
 /** Never shown as a clash: the newest counts, and only one computer ever writes each. */
 export const CHAT_TYPES = new Set([CHAT_KEY, CHAT_GRANT, 'chatMessage', 'chatReaction', 'chatChannel', 'chatDoc', 'chatPart', 'chatSignal', 'chatShared']);
 
@@ -53,9 +58,12 @@ export function keyCode(fp: string): string {
 // ---------------------------------------------------------------- sealing
 
 async function aes(raw: Uint8Array) { return subtle().importKey('raw', bytes(raw), 'AES-GCM', false, ['encrypt', 'decrypt']); }
-async function seal(key: CryptoKey, value: unknown, label: string): Promise<string> {
+/** `pad` rounds the length up, so the size says little about what's inside. Spaces after JSON mean nothing. */
+async function seal(key: CryptoKey, value: unknown, label: string, pad = false): Promise<string> {
+  let plain = te.encode(JSON.stringify(value));
+  if (pad) { const full = new Uint8Array(plain.length <= 256 ? 256 : Math.ceil(plain.length / 2048) * 2048).fill(32); full.set(plain); plain = full; }
   const iv = random(12);
-  const ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: bytes(iv), additionalData: bytes(te.encode(label)) }, key, bytes(te.encode(JSON.stringify(value)))));
+  const ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: bytes(iv), additionalData: bytes(te.encode(label)) }, key, bytes(plain)));
   return `${b64u(iv)}.${b64u(ct)}`;
 }
 async function unseal(key: CryptoKey, box: unknown, label: string): Promise<any> {
@@ -73,12 +81,12 @@ async function between(mine: ChatKey, theirs: JsonWebKey): Promise<CryptoKey> {
   return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('biscuit-channel-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-export type Sealed = 'message' | 'reaction' | 'doc' | 'part' | 'signal';
+export type Sealed = 'message' | 'reaction' | 'doc' | 'part' | 'signal' | 'locked';
 const label = (what: string, r: { id: string; channelId: string }, kid: string) => `${what}|${r.channelId}|${r.id}|${kid}`;
 export async function sealFor(room: Pick<PrivateRoom, 'keys' | 'kid'>, what: Sealed, r: { id: string; channelId: string }, value: unknown): Promise<{ kid: string; box: string }> {
   const raw = room.keys[room.kid];
   if (!raw) throw new Error('This computer doesn’t have the key to that channel.');
-  return { kid: room.kid, box: await seal(await aes(unb64u(raw)), value, label(what, r, room.kid)) };
+  return { kid: room.kid, box: await seal(await aes(unb64u(raw)), value, label(what, r, room.kid), what === 'locked') };
 }
 export async function openWith(room: Pick<PrivateRoom, 'keys'>, what: Sealed, r: { id: string; channelId: string; kid?: string; box?: string }): Promise<any> {
   const raw = r.kid && Object.hasOwn(room.keys, r.kid) ? room.keys[r.kid] : '';
@@ -145,8 +153,7 @@ export function belongs(c: Computer, m: Member, checked: Set<string>, same: (a: 
   return checked.has(c.fp) && same(c.person, m);
 }
 
-const grantId = (channelId: string, fp: string) => `chatgrant-${channelId}-${fp}`;
-const grantLabel = (g: { cid: string; to: string; from: string; epoch: number }) => `grant|${g.cid}|${g.to}|${g.from}|${g.epoch}`;
+const grantLabel = (sort: Sort, g: { cid: string; to: string; from: string; epoch: number }) => `${SORTS[sort].label}|${g.cid}|${g.to}|${g.from}|${g.epoch}`;
 
 function cleanGrant(d: any): Pick<PrivateRoom, 'kind' | 'name' | 'members' | 'kid' | 'keys'> | 'removed' | null {
   if (d?.removed === true) return 'removed';
@@ -165,7 +172,8 @@ export interface Follow { me: Ref; key: ChatKey; rooms: PrivateRoom[]; checked: 
  * locks this person's own channels for everyone in them, including computers
  * they've started using since. Returns the channels, and whether anything needs sending.
  */
-export async function followPrivate(engine: SyncEngine, spaceId: string, f: Follow): Promise<{ rooms: PrivateRoom[]; team: Team; changed: boolean }> {
+export async function followPrivate(engine: SyncEngine, spaceId: string, f: Follow, sort: Sort = 'chat'): Promise<{ rooms: PrivateRoom[]; team: Team; changed: boolean }> {
+  const grantId = (channelId: string, fp: string) => `${SORTS[sort].id}-${channelId}-${fp}`;
   let changed = false;
   const mineId = `chatkey-${f.key.fp}`, account = engine.authorOf({ spaceId, version: null }).toLowerCase();
   const published = engine.get(mineId), said = published?.data as any;
@@ -176,7 +184,7 @@ export async function followPrivate(engine: SyncEngine, spaceId: string, f: Foll
   const byFp = new Map(computers.map((c) => [c.fp, c]));
   const rooms = new Map(f.rooms.map((r) => [r.id, r]));
 
-  const grants = engine.list(CHAT_GRANT).filter((r) => r.spaceId === spaceId);
+  const grants = engine.list(SORTS[sort].type).filter((r) => r.spaceId === spaceId);
   for (const r of grants) {
     const d = r.data as any;
     if (d.to !== f.key.fp || typeof d.cid !== 'string' || !Number.isInteger(d.epoch) || r.id !== grantId(d.cid, f.key.fp)) continue;
@@ -185,7 +193,7 @@ export async function followPrivate(engine: SyncEngine, spaceId: string, f: Foll
     if (!from || !owner || from.account !== owner) continue;
     const id = roomId(owner, d.cid), had = rooms.get(id);
     if (had && had.epoch >= d.epoch) continue;
-    const got = cleanGrant(await unseal(await between(f.key, from.jwk), d.box, grantLabel({ cid: d.cid, to: d.to, from: d.from, epoch: d.epoch })));
+    const got = cleanGrant(await unseal(await between(f.key, from.jwk), d.box, grantLabel(sort, { cid: d.cid, to: d.to, from: d.from, epoch: d.epoch })));
     if (!got) continue;
     if (got === 'removed') { if (had) rooms.set(id, { ...had, epoch: d.epoch, removed: true }); continue; }
     rooms.set(id, { id, channelId: d.cid, owner, epoch: d.epoch, ...got, keys: { ...had?.keys, ...got.keys } });
@@ -197,7 +205,7 @@ export async function followPrivate(engine: SyncEngine, spaceId: string, f: Foll
     const already = new Map(theirs.map((g) => [(g.data as any).to as string, (g.data as any).epoch as number]));
     const grant = async (c: Computer, value: unknown) => {
       const head = { cid: room.channelId, to: c.fp, from: f.key.fp, epoch: room.epoch };
-      engine.put(spaceId, CHAT_GRANT, grantId(room.channelId, c.fp), { ...head, box: await seal(await between(f.key, c.jwk), value, grantLabel(head)) });
+      engine.put(spaceId, SORTS[sort].type, grantId(room.channelId, c.fp), { ...head, box: await seal(await between(f.key, c.jwk), value, grantLabel(sort, head)) });
       changed = true;
     };
     const inside = computers.filter((c) => c.fp === f.key.fp || room.members.some((m) => belongs(c, m, f.checked, f.same)));

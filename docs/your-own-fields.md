@@ -32,7 +32,7 @@ Each can be short text, long text, a number, money, a date, yes or no, one of a 
 
 ## Who can see them
 
-Everyone you share Biscuit with, through team sync. Don't put health details, passwords or card numbers in one. They aren't shown in the customer portal.
+Everyone you share Biscuit with, through team sync, unless you lock one for a group of people in **Management → Who can see what** ([guide](field-permissions.md)). A locked field can't be used in groups, automations, sales steps, website forms, imports or downloads. Don't put health details, passwords or card numbers in one. They aren't shown in the customer portal.
 
 If two people change one customer before either has synced, and they changed different fields, Biscuit keeps both. If they changed the same field, it asks which version to keep. On any other kind of record it always asks.
 
