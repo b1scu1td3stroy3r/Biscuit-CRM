@@ -6,6 +6,7 @@
 import { cleanOwnFields, OwnField, ownFieldsProblem } from './ownFields';
 import { rank, Tier } from './progression';
 import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
+import { cleanPipelines, Pipeline, pipelinesProblem } from './pipelines';
 import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
 import { cleanReward, ReferralReward, rewardProblem } from './referrals';
 import { cleanTerritories, territoriesProblem, Territory } from './territories';
@@ -42,6 +43,8 @@ export interface BusinessStructure {
   referralReward?: ReferralReward;
   /** What customers earn by spending (loyalty.ts). None until someone sets it. */
   loyalty?: Loyalty;
+  /** Pipelines of the business's own, beside the main one (pipelines.ts). None until someone adds them. */
+  pipelines?: Pipeline[];
   /** What customers ordering in the portal are told about delivery (portalShop.ts). */
   deliveryNote?: string;
   /** Who looks after which area (territories.ts). None until someone adds them. */
@@ -117,6 +120,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const competitors = cleanCompetitors(raw?.competitors);
   const referralReward = cleanReward(raw?.referralReward);
   const loyalty = cleanLoyalty(raw?.loyalty);
+  const pipelines = cleanPipelines(raw?.pipelines);
   const territories = cleanTerritories(raw?.territories);
   const ownFields = cleanOwnFields(raw?.ownFields);
   return {
@@ -133,6 +137,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(competitors.length ? { competitors } : {}),
     ...(referralReward ? { referralReward } : {}),
     ...(loyalty ? { loyalty } : {}),
+    ...(pipelines.length ? { pipelines } : {}),
     ...(typeof raw?.deliveryNote === 'string' && raw.deliveryNote.trim() ? { deliveryNote: raw.deliveryNote.trim().slice(0, 1000) } : {}),
     ...(territories.length ? { territories } : {}),
     ...(ownFields.length ? { ownFields } : {}),
@@ -158,6 +163,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (reward) errs.push(reward);
   const loyal = s.loyalty && loyaltyProblem(s.loyalty);
   if (loyal) errs.push(loyal);
+  const lines = s.pipelines && pipelinesProblem(s.pipelines);
+  if (lines) errs.push(lines);
   const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
   if (areas) errs.push(areas);
   for (const r of s.rules) {

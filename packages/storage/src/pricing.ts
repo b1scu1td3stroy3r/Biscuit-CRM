@@ -66,7 +66,8 @@ const covers = (r: PriceRule, b: Buying) => !r.off && !(r.starts && b.day < r.st
   && (r.code ? r.id === b.codeId && (r.codeFor === undefined || r.codeFor === b.contactId) : r.contactIds === null || (b.contactId != null && r.contactIds.includes(b.contactId)))
   && (r.what.kind === 'all' ? !b.bundleId : (r.what.kind === 'bundle' ? r.what.id === b.bundleId : r.what.kind === 'item' ? !!b.sku && normaliseSku(r.what.sku) === normaliseSku(b.sku) : !!b.category && r.what.category.trim().toLowerCase() === b.category.trim().toLowerCase()));
 const at = (r: PriceRule, quantity: number, usual: number): number | null => {
-  const hit = r.breaks.filter((x) => quantity >= x.from).sort((a, b) => b.from - a.from)[0];
+  // “From 1” is everyone's price, so it's for half a kilo too.
+  const hit = r.breaks.filter((x) => x.from <= 1 || quantity >= x.from).sort((a, b) => b.from - a.from)[0];
   return !hit ? null : hit.kind === 'price' ? hit.amount : tidy(usual * (1 - hit.amount / 100));
 };
 

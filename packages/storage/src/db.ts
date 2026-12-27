@@ -703,6 +703,7 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   teamForms!: Table<import('./teamForms').TeamForm, string>;
+  deals!: Table<import('./deals').Deal, string>;
   portalOrders!: Table<import('./portalShop').OrderRequest, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
   customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
@@ -1023,6 +1024,10 @@ export class BiscuitDB extends Dexie {
     this.version(53).stores({
       socialPosts: 'id',
       socialPics: 'id, postId'
+    });
+    // Deals in the business's own pipelines (deals.ts).
+    this.version(54).stores({
+      deals: 'id, pipelineId, contactId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

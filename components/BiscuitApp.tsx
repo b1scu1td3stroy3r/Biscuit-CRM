@@ -20,6 +20,7 @@ import DocumentsDesk from '../components/DocumentsDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
 import { TicketNotice } from '../components/TicketTargets';
+import { Pipelines } from './Deals';
 import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
@@ -329,6 +330,7 @@ function Dashboard() {
   };
   // Pipeline label customisation (IT/MD)
   const [stageOverrides, setStageOverrides] = useState<StageOverrides>({});
+  const [ownPipeline, setOwnPipeline] = useState(false); // one of the business's own is on screen, not the main board
   const [showStageConfig, setShowStageConfig] = useState(false);
   useEffect(() => { loadStageOverrides().then(setStageOverrides); }, []);
 
@@ -2114,7 +2116,8 @@ function Dashboard() {
           {department === 'Customer Services' && (
             <div className="mb-8"><CustomerTickets me={senderName} contacts={contacts} onWork={recordMyWork} /></div>
           )}
-          <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
+          <Pipelines contacts={scopedContacts} me={currentProfile?.name || senderName || ''} all={isMD} contracts={seesContracts} onOpenContact={setSelectedDealForDrawer} onChoose={setOwnPipeline} />
+          <section aria-label="Customers" className={`${ownPipeline ? 'hidden' : 'grid'} grid-cols-1 md:grid-cols-7 gap-3 mb-8`}>
           {currentPipelineStages.map((col, idx) => {
             const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key).sort(byScore(leadScores));
             const isFirstCol = idx === 0;

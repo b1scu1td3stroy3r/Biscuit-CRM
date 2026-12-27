@@ -20,6 +20,7 @@ import { ClaimDetails } from './ExpensesDesk';
 import { SalesStepsForm } from './SalesSteps';
 import { CompetitorsForm } from './Competitors';
 import { ReferralForm } from './Referrals';
+import { PipelinesForm } from './Deals';
 import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
 import { OwnFieldsForm } from './OwnFields';
@@ -379,6 +380,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       <OwnFieldsForm value={s.ownFields} onChange={(ownFields) => setS({ ...s, ownFields })} />
 
       <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer')} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
+
+      <PipelinesForm value={s.pipelines} onChange={(pipelines) => setS({ ...s, pipelines })} />
 
       <CompetitorsForm value={s.competitors} onChange={(competitors) => setS({ ...s, competitors })} />
 

@@ -8,6 +8,23 @@
 - Boards: "snagging", "timber deliveries" and other building words now suggest Building projects.
 - Messages: changing a bot's token says that its address changes too.
 - Team sync lists what's shared in proper English ("time entries", not "time entrys").
+- Contracts: hidden characters are named as that, rather than printed where nobody can see them.
+
+**Pipelines of your own** (27 December 2026)
+- Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
+- They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.
+- See what's open, what's likely to come in, what's past its date, and how many you win.
+- Contracts coming to the end of their term are listed, ready to add as renewals.
+- The main pipeline works as it did.
+
+**More at the till** (27 December 2026)
+- Things followed by batch or serial number can be sold, and go back to the right one if they're returned.
+- Fixed: a cash sale could be refunded to a card, which is a known way to steal from a till. No more can go back to a card than was paid by card.
+- A sale rung up as cash when it was card can be put right until the till is closed.
+- Something bought with cash from the drawer goes under its kind of cost, and its VAT can be claimed back.
+- Fixed: scanning straight after pressing an item could add that item again instead of the one scanned.
+- On a phone, a button takes you to the basket.
+- Fixed: a price rule for everyone, such as trade price, was ignored for less than one of something, such as half a kilo or half an hour. This affected quotes too.
 
 **Social media posts** (27 December 2026)
 - Marketing → Social posts: write a post once, see how it fits each network, and plan the month. You post it yourself, with the words and pictures ready to copy or share. ([guide](docs/social-posts.md))

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { suggestApps } from '../packages/storage/src/boardApps';
+import { lockProblem } from '../packages/storage/src/contracts';
 import { findSignals } from '../packages/storage/src/callReview';
 import { ENTITY_LABELS, several, SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
 import { stepOf } from '../packages/storage/src/teamForms';
@@ -32,4 +33,9 @@ it('lists what’s shared in proper English', () => {
   const all = SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType]));
   expect(all.filter((x) => /[^e]ys\b|equipments|historys|\bit tickets/.test(x))).toEqual([]);
   expect([several('Item for hire'), several('Reply from the portal'), several('Shelf')]).toEqual(['items for hire', 'replies from the portal', 'shelves']);
+});
+it('names hidden characters instead of printing them', () => {
+  const c = { title: 'Work', side: 'customer', partyName: 'Pat', text: 'We pay \u202eeno.' } as any;
+  expect(lockProblem(c, 'Oak')).toMatch(/^There are hidden characters/);
+  expect(lockProblem({ ...c, text: 'We pay one ⚑.' }, 'Oak')).toMatch(/can’t show ⚑/);
 });
