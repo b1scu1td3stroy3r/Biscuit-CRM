@@ -14,6 +14,13 @@
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
+
+**Forms for your team** (27 December 2026)
+- Make a form from any board: a van check, a purchase request, an accident report. Each one sent becomes an item there. ([guide](docs/team-forms.md))
+- People can fill one in without being able to open the board, and it works on a phone. Questions can depend on earlier answers.
+- Ask up to five people to agree it, one after another, with extra steps for bigger amounts. Nobody can agree their own, or agree twice.
+- If answers are changed after they were sent or agreed, Biscuit says so.
+
 **Promo codes and loyalty** (27 December 2026)
 - Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
 - A code for everything also comes off lines typed by hand, such as labour. What it takes off doesn't need approving.

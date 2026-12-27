@@ -7,9 +7,10 @@ import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { ApprovalNeed, approversFor, normaliseStructure, BusinessStructure } from './businessStructure';
 import { rank } from './progression';
+import { inTheWay } from './teamForms';
 
-export type ApprovalKind = 'quote' | 'purchase_order' | 'expense' | 'sales_steps';
-export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim', sales_steps: 'Skip sales steps' };
+export type ApprovalKind = 'quote' | 'purchase_order' | 'expense' | 'sales_steps' | 'form';
+export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim', sales_steps: 'Skip sales steps', form: 'Form' };
 
 export interface ApprovalRequest {
   id: string;
@@ -31,6 +32,15 @@ export interface ApprovalRequest {
   decidedAt?: string;
   note?: string;
   createdAt: string;
+  /** For 'form': who has to agree, in turn, and which of them this is (teamFormStore.ts). */
+  decidedById?: number;
+  chain?: import('./teamForms').Step[];
+  step?: number;
+  /** What was sent, in words, and exactly, so a change afterwards shows. */
+  said?: { q: string; a: string }[];
+  asked?: string[];
+  sum?: string;
+  outcome?: { field: string; yes: string; no: string };
 }
 
 export const STRUCTURE_KEY = 'biscuit_business_structure';
@@ -73,6 +83,7 @@ export async function requestApproval(kind: ApprovalKind, ref: string, title: st
 export async function decideApproval(id: string, me: EmployeeProfile, approve: boolean, note?: string): Promise<ApprovalRequest> {
   const r = await db.approvals.get(id);
   if (!r) throw new Error('That request no longer exists.');
+  if (r.kind === 'form') return (await import('./teamFormStore')).decideForm(id, me, approve, note);
   if (!canDecideApproval(me, r)) throw new Error("You can't decide this one.");
   if (!approve && !note?.trim()) throw new Error('Say why, so they can fix it.');
   const decided: ApprovalRequest = { ...r, status: approve ? 'approved' : 'declined', decidedBy: me.name, decidedAt: new Date().toISOString(), note: note?.trim() || undefined };
@@ -99,5 +110,8 @@ export async function decideApproval(id: string, me: EmployeeProfile, approve: b
 
 export async function pendingFor(me: EmployeeProfile): Promise<ApprovalRequest[]> {
   const all = await db.approvals.where('status').equals('pending').toArray();
-  return all.filter((r) => canDecideApproval(me, r)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const mine = all.filter((r) => canDecideApproval(me, r)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (!mine.some((r) => r.kind === 'form')) return mine;
+  const forms = await db.approvals.where('kind').equals('form').toArray();
+  return mine.filter((r) => r.kind !== 'form' || !inTheWay(r, forms, me));
 }

@@ -23,6 +23,7 @@ import { ReferralForm } from './Referrals';
 import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
 import { OwnFieldsForm } from './OwnFields';
+import { Agree } from './TeamForms';
 import { fieldsOn } from '../packages/storage/src/ownFields';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
@@ -161,7 +162,8 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
             </div>
           )}
           {approvals.length === 0 && leavePending.length === 0 && <p className="text-xs text-slate-500">Nothing waiting for you.</p>}
-          {approvals.map((a) => <ApprovalCard key={a.id} a={a} onDecide={(ok, note) => run(() => decideApproval(a.id, me, ok, note), ok ? 'Approved.' : 'Sent back with your note.')} />)}
+          {approvals.filter((a) => a.kind === 'form').map((a) => <Agree key={a.id} r={a} me={me} onDone={load} />)}
+          {approvals.filter((a) => a.kind !== 'form').map((a) => <ApprovalCard key={a.id} a={a} onDecide={(ok, note) => run(() => decideApproval(a.id, me, ok, note), ok ? 'Approved.' : 'Sent back with your note.')} />)}
         </div>
       )}
 
