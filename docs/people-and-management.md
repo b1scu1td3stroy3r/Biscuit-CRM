@@ -44,11 +44,32 @@ Announcements, wins, level-ups and promotions from the last 14 days. Biscuit pos
 Scope: team leaders and assistant managers see the people who report to them; managers see their department plus anyone below them; directors see everyone.
 
 - **Team overview:** who's in or on leave today, open and overdue tasks, training, compliance, last 1:1, goals, and a "needs your attention" list.
-- **1:1s, goals and XP:** 1:1 notes with actions, goals with progress, XP awards.
+- **1:1s, goals and XP:** 1:1 notes with actions, goals with progress, XP awards. With team sync on, anyone who can open the shared space can read these.
+- **Appraisals:** see below. These are never shared.
 - **Approvals:** quotes and purchase orders over the business's limits, plus leave waiting for you.
 - **Announcements:** post to the ticker; remove your own.
 - **KPIs and targets:** the existing targets screen.
 - **Business set-up (directors):** see below.
+
+## Appraisals
+
+Management → **Appraisals**, for the people in your team. Nobody can open their own.
+
+- **Start one** and it covers the time since the last. Whatever was agreed then is listed to look back on; the first one uses their goals. It saves as you type.
+- **Finish it** once you've talked it through. After that you can add notes, but not change it.
+- **Their copy** makes a PDF with everything in it and a line for each of you to sign. There's nowhere to write something they wouldn't see. Letters outside Western European alphabets come out as question marks in it.
+- A goal goes on their list in Biscuit only if you choose **Add to their goals**.
+- Whoever's most overdue is at the top. Biscuit doesn't send reminders.
+
+### Where they're kept
+
+On your computer and in your own backups. Team sync never shares them, because everyone who can open the shared space can read what's in it. That means:
+
+- A director sees only what's on their own computer, not what other managers have written.
+- Anyone who can open your backups can read them, so [encrypt your backups](encrypted-backups.md).
+- When someone moves to a new manager, use **Hand them to a new manager**. It saves their finished appraisals in a locked file and shows a code. Send the two separately. The new manager chooses **Open ones handed to you**. Then delete your copies.
+
+What's written about someone is their personal data, so they can ask for a copy. Leave out health details, and delete old ones you no longer need. Deleted ones stay in older backups until those are gone.
 
 ## Business set-up
 
