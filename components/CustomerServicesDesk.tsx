@@ -267,7 +267,7 @@ export default function CustomerServicesDesk({
         </div>
       </div>
 
-      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} contacts={contacts} onOpenContact={onOpenContact} onTickets={() => setActiveSubTab("tickets")} />}
+      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} profile={currentEmployee} contacts={contacts} onOpenContact={onOpenContact} onTickets={() => setActiveSubTab("tickets")} />}
 
       {/* SUB-TAB 1: INBOUND CALL & SCREEN POP */}
       {activeSubTab === "calls" && (
@@ -462,7 +462,7 @@ export default function CustomerServicesDesk({
 
       {/* SUB-TAB 2: SERVICE & COMPLAINT TICKETS */}
       {activeSubTab === "help" && <HelpArticles />}
-      {activeSubTab === "portal" && <CustomerPortal contacts={contacts} by={currentEmployee?.name} />}
+      {activeSubTab === "portal" && <CustomerPortal contacts={contacts} by={currentEmployee?.name} me={currentEmployee} />}
       {activeSubTab === "tickets" && (
         <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} onWork={onWork} />
       )}

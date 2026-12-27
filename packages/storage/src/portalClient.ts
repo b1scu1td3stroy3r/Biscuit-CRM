@@ -13,9 +13,12 @@ import { Contact, db } from './db';
 import { sha256Hex } from './driveBackup';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
+import { loadStructure } from './approvals';
 import { buildCopy } from './portalCopy';
+import { ordersFor, shopFor } from './portalShop';
+import { loadPriceBook } from './pricingStore';
 import { toPortal } from './portalContracts';
-import { contractRef, itemRef, linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
+import { contractRef, itemId, itemRef, linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
 import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
@@ -41,7 +44,7 @@ export interface PortalAccess {
   // The rest is this computer's own. What a team shares is listed in SYNCED_TABLES.
   entered?: number;
   seen?: number;
-  published?: { print: string; at: number };
+  published?: { print: string; at: number; /** The words for stock, which change more often than anything else. */ stock?: string };
   /** The portal has been told that this one ended. */
   cleared?: boolean;
 }
@@ -51,6 +54,8 @@ const KEY = 'biscuit_portal_settings';
 const HOUR = 3_600_000;
 /** Refreshed this often even if nothing changed, so it doesn't run out and "last updated" stays true. */
 export const REFRESH_MS = 6 * HOUR;
+/** Stock words alone are sent at most this often, or a busy shop would use up the free plan. */
+export const STOCK_MS = HOUR / 4;
 
 export function loadPortal(): PortalSettings | null {
   try { const s = JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); return s?.url && s?.token ? { url: String(s.url), token: String(s.token) } : null; } catch { return null; }
@@ -96,22 +101,28 @@ export async function copyFor(contactId: number, now = Date.now()): Promise<Port
   const [contact, s, invoices, quotes, jobs, mine] = await Promise.all([db.contacts.get(contactId), loadInvoiceSettings(), db.invoices.toArray(), db.quotes.where('contactId').equals(contactId).toArray(), db.jobs.where('contactId').equals(contactId).toArray(), db.contracts.where('contactId').equals(contactId).toArray()]);
   if (!contact || contact.isDeleted) throw new Error('That customer isn’t here any more.');
   const contracts = (await Promise.all(mine.flatMap((c) => cleanContract(c) ?? []).map((c) => toPortal(c, now)))).flatMap((c) => c ?? []);
-  return buildCopy({ contact, company: s.company, invoices, quotes, jobs, contracts }, now);
+  const [asked, orders] = await Promise.all([db.portalOrders.where('contactId').equals(contactId).toArray(), db.table('dispatchOrders').toArray()]);
+  // Nothing about ordering is worked out for someone who's never been able to.
+  const orderer = contact.ordering || asked.length ? { book: await loadPriceBook(), delivery: (await loadStructure()).deliveryNote ?? '' } : null;
+  return buildCopy({ contact, company: s.company, invoices, quotes, jobs, contracts, ...(orderer ? { shop: shopFor(contact, orderer.book, s.company, orderer.delivery, now), orders: ordersFor(contact, orders, asked, orderer.book.items, now) } : {}) }, now);
 }
-const printOf = ({ updated: _, ...rest }: PortalCopy) => sha256Hex(JSON.stringify(rest));
+const stockOf = (c: PortalCopy) => (c.shop ? c.shop.items.map((i) => i.stock).join() : '');
+const printOf = ({ updated: _, ...rest }: PortalCopy) => sha256Hex(JSON.stringify({ ...rest, shop: rest.shop && { ...rest.shop, items: rest.shop.items.map(({ stock: __, ...i }) => i) } }));
 
 /** The copy as one link gets it, with quotes that can be answered and a way to answer. */
 export async function withActs(copy: PortalCopy, portalId: string, replyTo?: string): Promise<PortalCopy> {
-  if (!replyTo) return copy;
+  // Biscuit's own keys for items never leave: each customer gets names of their own.
+  const orders = await Promise.all(copy.orders.map(async (o) => ({ ...o, lines: await Promise.all(o.lines.map(async (l) => ({ ...l, id: l.id && (await itemId(portalId, l.id)) }))) })));
+  if (!replyTo) return { ...copy, shop: null, orders };
   const today = londonDay(copy.updated);
-  return { ...copy, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))),
+  return { ...copy, orders, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))),
     contracts: await Promise.all(copy.contracts.map(async (c) => (canSign({ ...c, ref: 'x' }, today) ? { ...c, ref: await contractRef(portalId, c) } : c))),
-    shop: copy.shop && { ...copy.shop, items: await Promise.all(copy.shop.items.map(async (i) => ({ ...i, ref: await itemRef(portalId, i) }))) } };
+    shop: copy.shop && { ...copy.shop, items: await Promise.all(copy.shop.items.map(async (i) => { const mine = { ...i, id: await itemId(portalId, i.id) }; return { ...mine, ref: await itemRef(portalId, mine) }; })) } };
 }
 
 async function publish(s: PortalSettings, a: PortalAccess, copy: PortalCopy, print: string, fetchImpl: typeof fetch): Promise<void> {
   await askPortal(s, 'PUT', `customers/${a.portalId}/access/${a.id}/copy`, await lockCopy(a.portalId, a.id, a.publicKey, await withActs(copy, a.portalId, a.replyTo)), fetchImpl);
-  await db.portalAccess.update(a.id, { published: { print, at: copy.updated } });
+  await db.portalAccess.update(a.id, { published: { print, at: copy.updated, stock: stockOf(copy) } });
 }
 
 export interface AccessEmail { to: string; subject: string; text: string; undo: () => Promise<void> }
@@ -231,7 +242,7 @@ export async function keepPortal(force = false, fetchImpl: typeof fetch = fetch)
       if (!a || a.ended) continue;
       if (!copies.has(a.contactId!)) { const copy = await copyFor(a.contactId!); copies.set(a.contactId!, { copy, print: await printOf(copy) }); }
       const { copy, print } = copies.get(a.contactId!)!;
-      if (!force && a.published?.print === print && copy.updated - a.published.at < REFRESH_MS) continue;
+      if (!force && a.published?.print === print && copy.updated - a.published.at < ((a.published.stock ?? '') === stockOf(copy) ? REFRESH_MS : STOCK_MS)) continue;
       try { await publish(s, a, copy, print, fetchImpl); sent++; } catch (e) { if (e instanceof PortalError && e.gone) await end(a, 'over'); else throw e; }
     }
   } catch (e) { problem = e instanceof Error ? e.message : String(e); } finally { busy = false; }

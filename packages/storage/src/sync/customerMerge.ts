@@ -12,7 +12,8 @@ type Data = Record<string, unknown>;
 
 /**
  * Details that only make sense together. Consent is for one email address, and a
- * stage goes with the steps done to reach it. If two people change different
+ * stage goes with the steps done to reach it. Whoever let them order did it
+ * knowing where orders would go. If two people change different
  * parts of the same set, a person still chooses.
  */
 const TOGETHER = [
@@ -22,6 +23,7 @@ const TOGETHER = [
   ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'creditHold', 'upfrontOnly'],
   ['invoiceStatus', 'invoiceNumber', 'invoiceDate', 'paymentMethod'],
   ['leadSource', 'leadCampaignId'],
+  ['shippingAddress', 'addressChangedOn', 'ordering'],
   ['referredById', 'referredBy', 'referralReward'],
 ];
 

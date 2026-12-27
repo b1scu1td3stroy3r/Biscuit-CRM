@@ -199,7 +199,7 @@ export async function invoiceOrder(orderId: string, termsDays?: number): Promise
       customerName: o.customer, customerEmail: contact?.email || '', contactId: contact?.id, contactSyncId: contact?.syncId, billingAddress: contact?.billingAddress, termsDays,
       lines: o.lineValues!.map((l) => ({ description: l.name, quantity: l.quantity, unitPrice: l.unitPrice, vatCode: l.vatCode ?? startingVat(company) })),
     });
-    inv.notes = `Order ${o.orderNumber}.`;
+    inv.notes = `Order ${o.orderNumber}.${(o as any).customerPo ? ` Your order number: ${(o as any).customerPo}.` : ''}`;
     if ((o as any).dispatchedAt) inv.supplyDate = String((o as any).dispatchedAt).slice(0, 10);
     await db.invoices.put(inv);
     await orders.update(orderId, { invoiceId: inv.id });

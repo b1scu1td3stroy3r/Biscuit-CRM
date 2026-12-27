@@ -384,6 +384,12 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       <LoyaltyForm value={s.loyalty} onChange={(loyalty) => setS({ ...s, loyalty })} />
 
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Orders from the customer portal</h3>
+        <label className="block space-y-1 text-[11px] text-slate-400">What to tell customers about delivery: when, how, and what it costs. They see it before they order.
+          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder="We deliver on Fridays. It’s free over £100, and £8 plus VAT below that." className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
+      </section>
+
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />
 
       <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />

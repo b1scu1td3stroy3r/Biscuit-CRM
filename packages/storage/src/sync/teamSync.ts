@@ -55,7 +55,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
-  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', matchBy: 'portalOrderId', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
@@ -94,7 +94,9 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'documentFile', table: 'docFiles', key: 'text', isPrivate: (f) => f.onlyHere === true },
   { entityType: 'handbookPage', table: 'handbook', key: 'text', isPrivate: (p) => !p.publishedAt },
   { entityType: 'handbookRead', table: 'handbookReads', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
-  { entityType: 'portalReply', table: 'portalReplies', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  // The portal gives each of these its ID, so two computers collecting the same one have the same thing.
+  { entityType: 'portalOrder', table: 'portalOrders', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'portalReply', table: 'portalReplies', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
   { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
   { entityType: 'bundle', table: 'bundles', key: 'text' },
@@ -171,7 +173,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
-  portalAccess: 'Portal access record', portalReply: 'Reply from the portal',
+  portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal',
   employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };

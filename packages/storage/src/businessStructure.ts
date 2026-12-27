@@ -42,6 +42,8 @@ export interface BusinessStructure {
   referralReward?: ReferralReward;
   /** What customers earn by spending (loyalty.ts). None until someone sets it. */
   loyalty?: Loyalty;
+  /** What customers ordering in the portal are told about delivery (portalShop.ts). */
+  deliveryNote?: string;
   /** Who looks after which area (territories.ts). None until someone adds them. */
   territories?: Territory[];
   /** The business's own fields on customers, jobs, stock and suppliers (ownFields.ts). */
@@ -131,6 +133,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(competitors.length ? { competitors } : {}),
     ...(referralReward ? { referralReward } : {}),
     ...(loyalty ? { loyalty } : {}),
+    ...(typeof raw?.deliveryNote === 'string' && raw.deliveryNote.trim() ? { deliveryNote: raw.deliveryNote.trim().slice(0, 1000) } : {}),
     ...(territories.length ? { territories } : {}),
     ...(ownFields.length ? { ownFields } : {}),
   };
