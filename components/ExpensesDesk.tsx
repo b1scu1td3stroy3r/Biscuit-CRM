@@ -11,6 +11,7 @@ import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
 import { addReceipt, deleteClaim, newClaim, newLine, paymentIdFor, Receipt, saveClaim, submitClaim, withdrawClaim } from '../packages/storage/src/expenseStore';
+import ReadReceipt from './ReadReceipt';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 
@@ -21,7 +22,7 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Photos from a phone are several megabytes; a receipt is still easy to read at a fraction of that. */
-async function readReceipt(file: File): Promise<string> {
+export async function readReceipt(file: File): Promise<string> {
   const asData = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('That file couldn’t be read.')); r.readAsDataURL(b); });
   if (file.type === 'application/pdf') {
     if (file.size > 1_500_000) throw new Error('That PDF is over 1.5 MB. A photo of the receipt will do instead.');
@@ -106,6 +107,8 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
     try { set({ receiptId: (await addReceipt(claimId, f.name, await readReceipt(f))).id }); } catch (e) { setError(why(e)); }
     setBusy(false);
   };
+  const [picture, setPicture] = useState(false);
+  useEffect(() => { if (line.receiptId) db.expenseReceipts.get(line.receiptId).then((r) => setPicture(receiptKind(r?.data) === 'image'), () => {}); else setPicture(false); }, [line.receiptId]);
   const rates = mileageRates(line.vehicle ?? 'car', line.date || today());
   const label = 'block space-y-1 text-xs text-slate-300';
   return (
@@ -130,7 +133,18 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
             <div className={`${label} lg:col-span-2`}>
               <span>Receipt</span>
               {line.receiptId
-                ? <span className="flex items-center gap-3 py-2 text-emerald-300"><Paperclip className="h-3.5 w-3.5" /> Attached <button onClick={() => set({ receiptId: undefined })} className="text-slate-300 underline">Take it off</button></span>
+                ? <><span className="flex items-center gap-3 py-2 text-emerald-300"><Paperclip className="h-3.5 w-3.5" /> Attached <button onClick={() => set({ receiptId: undefined })} className="text-slate-300 underline">Take it off</button></span>
+                  {picture && <ReadReceipt picture={async () => (await db.expenseReceipts.get(line.receiptId!))!.data} onFound={(f) => {
+                    // Only what's still blank: what someone typed is never replaced.
+                    const p: Partial<ExpenseLine> = {}, said: string[] = [];
+                    if (!line.gross && f.total) { p.gross = f.total; said.push(`the total, ${gbp(f.total)}`); }
+                    if (line.vat == null && f.vat && (line.gross || f.total) === f.total) { p.vat = f.vat; said.push(`VAT, ${gbp(f.vat)}`); }
+                    if (f.date && line.date === today() && f.date !== line.date) { p.date = f.date; said.push(`the date, ${ukDate(f.date)}`); }
+                    if (!line.description.trim() && f.merchant) { p.description = f.merchant; said.push('the shop’s name'); }
+                    if (f.type && f.type !== line.type && !line.description.trim()) p.type = f.type;
+                    if (said.length) set(p);
+                    return said.join(', ');
+                  }} />}</>
                 : <input type="file" aria-label="Receipt" accept="image/*,application/pdf" disabled={busy} onChange={(e) => attach(e.target.files?.[0])} className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white" />}
               {error && <span role="alert" className="block text-rose-300">{error}</span>}
             </div>

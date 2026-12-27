@@ -84,7 +84,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
         <li>
           Open your <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="text-purple-300 underline inline-flex items-center gap-0.5">Stripe API keys <ExternalLink className="w-3 h-3" /></a> and choose <b>Create secret key</b>.
         </li>
-        <li>Give it one permission, <b>Payment Intents: Write</b>, and nothing else.</li>
+        <li>Allow <b>Payment Intents: Write</b>. To send customers a link to pay an invoice, also allow <b>Payment Links: Write</b> and <b>Checkout Sessions: Read</b>. Nothing else.</li>
         <li>Save it in your password manager: Stripe shows a live key once, and signing out of Biscuit disconnects it.</li>
       </ol>
       <label className="block space-y-1">
