@@ -27,7 +27,7 @@ export async function resubscribe(email: string, source: string) {
 
 /** For relay events with source "unsubscribe". Returns true if one was applied. */
 export async function applyUnsubscribeEvent(body: string, receivedAt: string): Promise<boolean> {
-  const campaigns = await db.campaigns.toArray();
+  const campaigns = [...await db.campaigns.toArray(), ...await db.automations.toArray()];
   const ok = await verifyUnsubscribe(body, campaigns);
   if (!ok) return false;
   await suppress(ok.email, 'unsubscribed', ok.campaignId, receivedAt);

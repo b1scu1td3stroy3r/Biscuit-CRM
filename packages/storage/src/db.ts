@@ -652,6 +652,8 @@ export class BiscuitDB extends Dexie {
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
+  automations!: Table<import('./automation').Automation, string>;
+  automationRuns!: Table<import('./automation').AutomationRun, string>;
 
   constructor() {
     super(loadedDatabaseName());
@@ -778,6 +780,11 @@ export class BiscuitDB extends Dexie {
       oneToOnes: 'id, employeeId, managerId, date',
       goals: 'id, employeeId, status, dueOn',
       boards: 'id, scope, updatedAt'
+    });
+    // Automations and who's part-way through them (automation.ts). Not shared: each runs on one computer.
+    this.version(24).stores({
+      automations: 'id',
+      automationRuns: 'id, automationId, status'
     });
   }
 }

@@ -1,0 +1,288 @@
+// packages/storage/src/automationRunner.ts
+//
+// Runs automations (automation.ts) once a minute while Biscuit is open on the
+// computer that switched them on.
+//
+// An email must never go twice. Each step is claimed in a database transaction
+// before it's done, so a second tab finds it taken. If Biscuit closes part-way
+// through a send, nobody can tell whether it went, so that run stops and asks
+// a person to look in their Sent folder instead of trying again.
+
+import { db, BoardTask, Contact } from './db';
+import { newRecordId } from './contract/ids';
+import { workspaceIsCurrent } from './workspace';
+import { loadIdentity } from './identity';
+import { loadInvoiceSettings } from './invoiceSettings';
+import { mailStatus, sendMail } from './mailer';
+import { fillMerge, mergeValues, MergeContext, renderCampaignEmail, unsubscribeUrl } from './marketing';
+import { countSend, dailyLimit, sentToday } from './campaignSender';
+import { loadRelaySettings } from './relayClient';
+import {
+  Automation, AutomationRun, automationProblems, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, SURGE, waitMs, World,
+} from './automation';
+
+const DEVICE_KEY = 'biscuit_automation_device';
+const HOUR = 3_600_000;
+const STUCK_MS = 5 * 60_000;
+
+/** This browser's own ID. Kept out of the database so a restored backup can't start the same automations on a second computer. */
+export function automationDevice(): string {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) localStorage.setItem(DEVICE_KEY, (id = newRecordId()));
+  return id;
+}
+
+export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
+
+async function world(): Promise<World> {
+  const [contacts, quotes, invoices, tickets] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray()]);
+  return { contacts, quotes, invoices, tickets };
+}
+
+/** Switches it on here. Only what happens from now on sets it off. */
+export async function switchOn(id: string, now = new Date()): Promise<void> {
+  const a = await db.automations.get(id);
+  if (!a) throw new Error('That automation no longer exists.');
+  const problems = automationProblems(a);
+  if (problems.length) throw new Error(problems.join(' '));
+  const at = now.toISOString();
+  const seen = matches(a, await world(), at.slice(0, 10)).map(m => m.key);
+  await db.automations.update(id, { enabled: true, deviceId: automationDevice(), enabledAt: at, seen, held: [], updatedAt: at });
+}
+
+/** Switches it off, and stops everyone part-way through. */
+export async function switchOff(id: string, now = new Date()): Promise<void> {
+  const at = now.toISOString();
+  await db.transaction('rw', db.automations, db.automationRuns, async () => {
+    await db.automations.update(id, { enabled: false, held: [], updatedAt: at });
+    for (const r of await db.automationRuns.where('automationId').equals(id).toArray()) {
+      if (r.status === 'waiting' || r.status === 'review') await db.automationRuns.put(ended(r, 'stopped', 'The automation was switched off', at));
+    }
+  });
+}
+
+export async function deleteAutomation(id: string): Promise<void> {
+  await db.transaction('rw', db.automations, db.automationRuns, async () => {
+    await db.automationRuns.where('automationId').equals(id).delete();
+    await db.automations.delete(id);
+  });
+}
+
+const note = (r: AutomationRun, text: string, at: string): AutomationRun => ({ ...r, updatedAt: at, log: [...r.log, { at, text }] });
+const ended = (r: AutomationRun, status: 'done' | 'stopped' | 'failed', text: string, at: string): AutomationRun => ({ ...note(r, text, at), status, claimedAt: undefined });
+
+async function startRuns(a: Automation, list: Match[], at: string): Promise<number> {
+  let n = 0;
+  const rest = new Date(Date.parse(at) - STAGE_REST_DAYS * 86_400_000).toISOString();
+  for (const m of list) {
+    const c = await db.contacts.get(m.contactId);
+    if (!c || c.isDeleted) continue;
+    // Stages can go back and forth, and one automation can move someone into another's trigger.
+    if (a.trigger.kind === 'stage' && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
+    await db.automationRuns.add({
+      id: newRecordId(), automationId: a.id, automationName: a.name, contactId: m.contactId, contactName: c.name, ref: m.ref,
+      steps: a.steps, at: 0, status: 'waiting', dueAt: at, log: [{ at, text: 'Started' }], startedAt: at, updatedAt: at,
+    });
+    n++;
+  }
+  return n;
+}
+
+/** Looks for anything new that sets an automation off. */
+async function look(now: Date): Promise<number> {
+  const at = now.toISOString();
+  let started = 0;
+  for (const { id } of await db.automations.toArray()) {
+    started += await db.transaction('rw', [db.automations, db.automationRuns, db.contacts, db.quotes, db.invoices, db.customerTickets], async () => {
+      const a = await db.automations.get(id);
+      if (!a || !runsHere(a)) return 0;
+      const all = matches(a, await world(), at.slice(0, 10));
+      const seen = new Set(a.seen), keys = all.map(m => m.key);
+      const fresh = all.filter(m => !seen.has(m.key));
+      if (!fresh.length && keys.length === seen.size) return 0;
+      const surge = fresh.length > SURGE || (fresh.length > 0 && a.held.length > 0);
+      await db.automations.update(id, { seen: keys, ...(surge ? { held: [...a.held, ...fresh] } : {}) });
+      return surge ? 0 : startRuns(a, fresh, at);
+    });
+  }
+  return started;
+}
+
+/** Start for everyone held back, or leave them out. */
+export async function settleHeld(id: string, start: boolean, now = new Date()): Promise<number> {
+  return db.transaction('rw', db.automations, db.automationRuns, db.contacts, async () => {
+    const a = await db.automations.get(id);
+    if (!a) return 0;
+    await db.automations.update(id, { held: [] });
+    return start && a.enabled ? startRuns(a, a.held, now.toISOString()) : 0;
+  });
+}
+
+/** Takes the next step for this tab, or null if there's none due or another tab has it. */
+async function claim(runId: string, at: string): Promise<{ run: AutomationRun; automation: Automation } | null> {
+  return db.transaction('rw', db.automationRuns, db.automations, async () => {
+    const run = await db.automationRuns.get(runId);
+    const automation = run && await db.automations.get(run.automationId);
+    if (!run || !automation || !runsHere(automation) || run.status !== 'waiting' || run.dueAt > at) return null;
+    const mine: AutomationRun = { ...run, status: 'working', claimedAt: at };
+    await db.automationRuns.put(mine);
+    return { run: mine, automation };
+  });
+}
+
+/** Someone may have switched it off or deleted it while a step was under way. That wins, but keep what was done. */
+async function save(next: AutomationRun): Promise<AutomationRun | null> {
+  return db.transaction('rw', db.automationRuns, db.automations, async () => {
+    if (!(await db.automationRuns.get(next.id))) return null;
+    const a = await db.automations.get(next.automationId);
+    const kept = (next.status === 'waiting' || next.status === 'review') && !a?.enabled ? ended(next, 'stopped', 'The automation was switched off', next.updatedAt) : next;
+    await db.automationRuns.put(kept);
+    return kept;
+  });
+}
+
+/** Steps left by a tab that closed. Tasks and moves are safe to do again; an email isn't. */
+async function recover(now: Date): Promise<void> {
+  const at = now.toISOString(), stuck = new Date(now.getTime() - STUCK_MS).toISOString();
+  await db.transaction('rw', db.automationRuns, async () => {
+    for (const r of await db.automationRuns.where('status').equals('working').toArray()) {
+      if (!r.claimedAt || r.claimedAt > stuck) continue;
+      await db.automationRuns.put(r.steps[r.at]?.kind === 'email'
+        ? ended(r, 'failed', 'Biscuit closed while sending this email. Check your Sent folder before trying again', at)
+        : { ...r, status: 'waiting', claimedAt: undefined });
+    }
+  });
+}
+
+export async function mergeContext(): Promise<MergeContext> {
+  const s = await loadInvoiceSettings();
+  return { senderName: loadIdentity()?.name || '', businessName: s.company.name || '', businessAddress: s.company.address || '' };
+}
+
+/** The email as the customer will get it. */
+export async function draftEmail(a: Automation, step: Extract<Step, { kind: 'email' }>, contact: Contact, from = ''): Promise<{ subject: string; text: string; html?: string; headers: Record<string, string> }> {
+  const ctx = await mergeContext();
+  if (step.service) {
+    const v = mergeValues(contact as any, ctx);
+    return { subject: fillMerge(step.subject, v).replace(/[\r\n]+/g, ' ').trim(), text: fillMerge(step.body, v).trim(), headers: {} };
+  }
+  const relay = loadRelaySettings();
+  const url = relay ? await unsubscribeUrl(relay.url, a, contact.email) : undefined;
+  const mailto = `mailto:${from}?subject=Unsubscribe`;
+  const headers: Record<string, string> = { 'List-Unsubscribe': url ? `<${url}>, <${mailto}>` : `<${mailto}>` };
+  if (url) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+  return { ...renderCampaignEmail(step, contact as any, { ...ctx, unsubscribeUrl: url, unsubscribeMailto: mailto }), headers };
+}
+
+async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<AutomationRun> {
+  const at = now.toISOString();
+  const contact = await db.contacts.get(run.contactId);
+  if (!contact || contact.isDeleted) return ended(run, 'stopped', 'The customer was deleted', at);
+  const step = run.steps[run.at];
+  const on = (text: string, wait = 0): AutomationRun => {
+    const next: AutomationRun = { ...note(run, text, at), at: run.at + 1, status: 'waiting', claimedAt: undefined, approved: undefined, dueAt: new Date(now.getTime() + wait).toISOString() };
+    return next.at >= run.steps.length ? { ...next, status: 'done' } : next;
+  };
+  const later = (text: string): AutomationRun => ({ ...(run.log.at(-1)?.text === text ? run : note(run, text, at)), status: 'waiting', claimedAt: undefined, dueAt: new Date(now.getTime() + HOUR).toISOString() });
+
+  switch (step.kind) {
+    case 'wait': return on(`Waiting ${step.amount} ${step.amount === 1 ? step.unit.slice(0, -1) : step.unit}`, waitMs(step));
+    case 'only_if': {
+      const [quotes, invoices] = await Promise.all([db.quotes.toArray(), db.invoices.toArray()]);
+      return holds(step.condition, contact, run.ref, { quotes, invoices }) ? on('Checked, and carried on') : ended(run, 'done', 'Finished here: the check didn’t match', at);
+    }
+    case 'task': {
+      const today = at.slice(0, 10);
+      const task: BoardTask = {
+        // Same ID if this step is ever done again, so there's only one task.
+        id: `${run.id}-${step.id}`, projectId: 'sales', title: fillMerge(step.title, mergeValues(contact as any, await mergeContext())), assignee: contact.accountManager || loadIdentity()?.name || '',
+        status: 'Backlog', startDate: today, dueDate: new Date(Date.parse(today) + step.dueInDays * 86_400_000).toISOString().slice(0, 10), priority: 'Medium', progress: 0, dependencies: [], durationDays: 1,
+      };
+      if (!(await db.tasks.get(task.id))) await db.tasks.add(task);
+      return on(`Added a task: ${task.title}`);
+    }
+    case 'move': {
+      if (contact.stage === step.stage) return on(`Already in ${step.stage}`);
+      await db.contacts.update(run.contactId, { stage: step.stage, synced: false, updatedAt: at });
+      await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: run.contactId, stage: step.stage, updatedAt: at }, timestamp: now.getTime() });
+      globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      return on(`Moved to ${step.stage}`);
+    }
+    case 'email': {
+      // Checked right before sending: they may have unsubscribed while this was waiting.
+      const suppressed = new Set((await db.marketingSuppressions.toArray()).map(s => s.id));
+      const block = emailBlock(a, step, contact, suppressed);
+      if (block) return on(`Email not sent: ${block.toLowerCase()}`);
+      if (a.review && !run.approved) return { ...note(run, 'Email ready for you to check', at), status: 'review', claimedAt: undefined };
+      const status = await mailStatus();
+      if (!status.canSend) return later('Waiting: allow Biscuit to send email first');
+      if (sentToday(at.slice(0, 10)) >= dailyLimit(status.provider, status.from)) return later('Waiting: today’s sending limit for your mailbox is used up');
+      const mail = await draftEmail(a, step, contact, status.from);
+      if (!workspaceIsCurrent()) return { ...run, status: 'waiting', claimedAt: undefined };
+      try {
+        await sendMail({ to: [contact.email.trim()], ...mail });
+      } catch (e: any) {
+        const why = String(e?.message || 'Failed').slice(0, 200);
+        if (/\(429\)|\(403\)|\brate\b|quota|\blimit/i.test(why)) return later('Waiting: your mailbox asked Biscuit to slow down');
+        return ended(run, 'failed', `Email not sent: ${why}`, at);
+      }
+      countSend(at.slice(0, 10));
+      return on(`Emailed ${contact.email.trim()}: ${mail.subject}`);
+    }
+  }
+}
+
+let busy = false;
+
+/** One pass: look for new work, then do every step that's due. */
+export async function runAutomations(now = new Date()): Promise<{ started: number; steps: number }> {
+  if (busy || !workspaceIsCurrent()) return { started: 0, steps: 0 };
+  busy = true;
+  try {
+    await recover(now);
+    const started = await look(now);
+    const at = now.toISOString();
+    let done = 0;
+    for (const { id } of await db.automationRuns.where('status').equals('waiting').toArray()) {
+      // Straight through the steps until one has to wait.
+      for (;;) {
+        if (!workspaceIsCurrent()) return { started, steps: done };
+        const got = await claim(id, at);
+        if (!got) break;
+        let next: AutomationRun;
+        try {
+          next = await doStep(got.run, got.automation, now);
+        } catch (e: any) {
+          next = ended(got.run, 'failed', `Something went wrong: ${String(e?.message || e).slice(0, 200)}`, at);
+        }
+        await save(next);
+        done++;
+      }
+    }
+    return { started, steps: done };
+  } finally {
+    busy = false;
+  }
+}
+
+async function change(id: string, from: RunStatusFrom, to: (r: AutomationRun, at: string) => AutomationRun, now: Date): Promise<void> {
+  await db.transaction('rw', db.automationRuns, async () => {
+    const r = await db.automationRuns.get(id);
+    if (r && from.includes(r.status)) await db.automationRuns.put(to(r, now.toISOString()));
+  });
+}
+type RunStatusFrom = AutomationRun['status'][];
+
+/** Someone has read the email and wants it to go. It goes on the next pass, after the usual checks. */
+export const approveEmail = (id: string, now = new Date()) => change(id, ['review'], (r, at) => ({ ...r, status: 'waiting', approved: true, dueAt: at, updatedAt: at }), now);
+/** Leaves this email out and carries on with the rest. */
+export const skipEmail = (id: string, now = new Date()) => change(id, ['review'], (r, at) => ({ ...note(r, 'You skipped this email', at), at: r.at + 1, status: r.at + 1 >= r.steps.length ? 'done' : 'waiting', dueAt: at }), now);
+export const stopRun = (id: string, now = new Date()) => change(id, ['waiting', 'review'], (r, at) => ended(r, 'stopped', 'You stopped it', at), now);
+export const retryRun = (id: string, now = new Date()) => change(id, ['failed'], (r, at) => ({ ...note(r, 'You tried again', at), status: 'waiting', dueAt: at }), now);
+
+/** Every minute while Biscuit is open. Returns a function that stops it. */
+export function startAutomations(everyMs = 60_000): () => void {
+  const run = () => { runAutomations().catch(() => {}); };
+  const first = setTimeout(run, 10_000), timer = setInterval(run, everyMs);
+  return () => { clearTimeout(first); clearInterval(timer); };
+}

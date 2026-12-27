@@ -25,6 +25,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
+  - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; three-way match before paying suppliers.
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
@@ -77,6 +78,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.

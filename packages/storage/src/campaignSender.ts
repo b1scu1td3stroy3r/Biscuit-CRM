@@ -29,7 +29,7 @@ export function sentToday(today = new Date().toISOString().slice(0, 10)): number
   }
 }
 
-function countSend(today = new Date().toISOString().slice(0, 10)) {
+export function countSend(today = new Date().toISOString().slice(0, 10)) {
   localStorage.setItem(DAY_KEY, JSON.stringify({ day: today, count: sentToday(today) + 1 }));
 }
 

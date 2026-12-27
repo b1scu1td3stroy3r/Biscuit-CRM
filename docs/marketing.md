@@ -9,6 +9,19 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 - **Send me a test**, then **Send**. Biscuit sends one email at a time and saves progress after each, so you can pause, close the tab and carry on later. Nobody gets a second copy.
 - Sending stops before your mailbox's daily limit: about 400 a day for personal Gmail, 1,500 for Google Workspace and 5,000 for Microsoft 365. It also pauses if the provider asks it to slow down.
 
+## Automations
+
+**Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.
+
+- **What starts it:** a customer is added, someone moves to a stage, a quote is sent or accepted, an invoice is paid or goes overdue, or a customer ticket is resolved. Only things that happen after you switch it on count, and customers imported from a file don't.
+- **Steps:** wait, check (carry on only if…), email, add a task, move stage.
+- **Where it runs:** on the computer that switched it on, while Biscuit is open there and you're signed in. Closed for the weekend? It catches up when you next open it. Automations aren't shared through team sync, so two computers can't both email the same person unless you set the same one up on both.
+- **Checking emails:** each email waits for you to press Send, until you untick **Let me check each email before it goes**.
+- **Consent:** marketing emails follow the rules below, checked again right before sending, and carry an unsubscribe line. Tick **not marketing** only for emails about something the person bought or asked for.
+- **A flood:** if more than 25 things set it off at once, nobody is contacted until you decide.
+- **Never twice:** if Biscuit closes while an email is going, it stops and asks you to check your Sent folder. Restoring a backup switches every automation off, because the backup doesn't know what's been sent since.
+- **Replies:** Biscuit can't read your mailbox, so it doesn't know if someone writes back. Stop their follow-ups by hand.
+
 ## Consent (UK PECR and GDPR)
 
 - Personal addresses (Gmail, Hotmail and so on) only get campaigns with recorded opt-in, or the soft opt-in for existing customers.

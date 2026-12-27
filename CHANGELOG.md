@@ -3,6 +3,7 @@
 ## Unreleased
 
 **New**
+- Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
 - After a call, choose a next step (call back, send a quote, email information, not interested): Biscuit adds a task on the task board for the next working day or a date you pick, and moves early-stage contacts along the pipeline. The outcome suggests the usual step.
 - Screen lock (Backups → Screen lock on this computer): after 5 to 60 minutes with no activity, lock behind a passcode or sign out. Five wrong passcodes sign out; the lock survives a reload and covers every tab. The passcode is kept only as a salted hash on this computer.

@@ -230,13 +230,20 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
 export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
   const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined);
   let rows = 0;
-  await db.transaction('rw', targets, async () => {
+  await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns])], async () => {
     for (const table of targets) {
       const data = snapshot.tables[table.name];
       await table.clear();
       if (data.length) await table.bulkPut(data as any[]);
       rows += data.length;
     }
+    // The backup is behind what has been sent since, so automations would email people again. A person switches them back on.
+    const at = new Date().toISOString();
+    await db.automations.toCollection().modify({ enabled: false, held: [] });
+    await db.automationRuns.where('status').anyOf('waiting', 'working', 'review').modify((r) => {
+      r.status = 'stopped';
+      r.log = [...(r.log || []), { at, text: 'Stopped: a backup was restored' }];
+    });
   });
   // Older backups carry these in a separate section from when they lived in
   // localStorage; they now belong in the localDocs table.

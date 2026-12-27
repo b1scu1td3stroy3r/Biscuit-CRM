@@ -28,7 +28,7 @@ import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
 import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
-import { executeWorkflowRules } from '../packages/storage/src/workflowEngine';
+import { startAutomations } from '../packages/storage/src/automationRunner';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
   ShieldCheck, Zap, Database, Building2, Headphones, Calendar as CalendarIcon, 
@@ -647,6 +647,9 @@ function Dashboard() {
     const hourly = setInterval(run, 60 * 60 * 1000);
     return () => { clearTimeout(first); clearInterval(hourly); };
   }, [identity?.role]);
+
+  // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
+  useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
