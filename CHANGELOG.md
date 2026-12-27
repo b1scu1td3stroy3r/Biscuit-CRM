@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Your own website** (27 December 2026)
+- Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
+- Download it as plain files and put it on your own hosting. Biscuit doesn't host it.
+- It checks what's missing first, including the business details the law asks for, and shows what's changed since last time.
+- It has no code, no cookies and no tracking, so it needs no cookie banner.
+
 **Courses for staff** (27 December 2026)
 - Training can be a course: several lessons done in order, with pictures, links to videos, and questions along the way. It keeps people's place. ([guide](docs/courses.md))
 - Four to start from: Your first week, Spotting scams, Looking after people's information (GDPR), and Using Biscuit. Fill in your own details, change what you like, then publish.

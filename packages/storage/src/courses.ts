@@ -49,7 +49,7 @@ export function lessonProblems(lessons: Lesson[]): string[] {
 // ------------------------------------------------- the parts to fill in
 
 type Worded = Pick<TrainingModule, 'title' | 'summary' | 'body' | 'lessons' | 'quiz'>;
-const GAP = /\[([^\]\n]{2,120})\]/g;
+export const GAP = /\[([^\]\n]{2,120})\]/g;
 const words = (q?: QuizQuestion) => (q ? [q.q, ...q.options, q.why ?? ''] : []);
 /** What a ready-made course leaves for the business to say, in square brackets, in the order they come up. */
 export function gaps(m: Worded): string[] {
