@@ -1165,6 +1165,7 @@ function Dashboard() {
     deptExtraTabs
   ) as ViewTabType[];
   const seesMoney = isMD || allowedTabs.includes('finance');
+  const callSees = { money: seesMoney, quotes: isMD || allowedTabs.includes('quotes'), jobs: isMD || allowedTabs.includes('jobs') };
   const seesDashboards = seesMoney || canAccessManagerHub(currentProfile);
   const messagesButton = <MessagesButton on={viewMode === 'messages'} onOpen={(m) => openMessage(m)} />;
   const openMessage = (m?: Message) => { if (m) setFirstMessage({ room: m.room, id: m.id }); setFinanceTab(undefined); goTo('messages'); };
@@ -1935,6 +1936,7 @@ function Dashboard() {
           currentUser={senderName}
           me={currentProfile}
           onOpenReview={(id) => { setCallToOpen(id); setViewMode('intelligence'); }}
+          sees={callSees}
         />
       )}
 
@@ -2603,6 +2605,8 @@ function Dashboard() {
         onAdvanceStage={advanceStage}
         onMoveTo={moveTo}
         currentUser={senderName}
+        me={currentProfile}
+        sees={callSees}
         onOrder={isMD || allowedTabs.includes('quotes') ? (c) => { setSelectedDealForDrawer(null); setSalesOrderContact(c); } : undefined}
         onTalk={currentProfile?.id != null ? (c) => { void openOutside(currentProfile, c.id!).then((room) => { setSelectedDealForDrawer(null); openRoom(room); }).catch((e) => alert(e instanceof Error ? e.message : String(e))); } : undefined}
         onContactUpdated={() => {
