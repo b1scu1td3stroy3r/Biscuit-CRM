@@ -11,6 +11,7 @@ import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, p
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
+import { VAT_CODES } from '../packages/storage/src/vat';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
@@ -21,7 +22,7 @@ import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here' };
+const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here', sold: 'Sold at the till' };
 const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
@@ -208,7 +209,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, shopPrice: f.shopPrice, vatCode: f.vatCode || undefined, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
     const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
     if (same) return setErr(`${same.name} already has that barcode.`);
     let mine: ReturnType<typeof readDrafts>;
@@ -236,7 +237,9 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
         {num('unitCost', 'Cost price (£)', '0.01')}
-        {num('unitPrice', 'Selling price (£)', '0.01')}
+        {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
+        {num('shopPrice', 'Shop price with VAT (£), if it’s different', '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not chosen</option>{VAT_CODES.filter(c => c.code !== 'outside_scope' && c.code !== 'overseas').map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

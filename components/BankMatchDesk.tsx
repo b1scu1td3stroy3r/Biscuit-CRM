@@ -17,6 +17,8 @@ import { OWED, OWED_KINDS, owedIn, owedTo, stillOwed } from '../packages/storage
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import StatementFolder from './StatementFolder';
+import TillBankLine from './TillBankLine';
+import { tillWaiting } from '../packages/storage/src/tillStore';
 
 export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
@@ -30,6 +32,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
   const payOwed = useMemo(() => { const o = stillOwed(journal); return OWED_KINDS.filter(k => owedIn(o, k) > 0); }, [journal]);
   const [kinds, setKinds] = useState<Record<number, string>>({});
   const [memos, setMemos] = useState<Record<number, string>>({});
+  const [till, setTill] = useState<Awaited<ReturnType<typeof tillWaiting>>>({ cash: 0, days: [] });
   const [showDone, setShowDone] = useState(false);
 
   useEffect(() => {
@@ -37,7 +40,8 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
     const b = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => {} });
     const c = liveQuery(() => loadPayables()).subscribe({ next: setPayables, error: () => {} });
     const d = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setJournal, error: () => {} });
-    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); d.unsubscribe(); };
+    const e = liveQuery(tillWaiting).subscribe({ next: setTill, error: () => {} });
+    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); d.unsubscribe(); e.unsubscribe(); };
   }, []);
 
   const pending = useMemo(() => lines.filter(l => l.status === 'PENDING').sort((x, y) => x.date.localeCompare(y.date)), [lines]);
@@ -161,6 +165,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       </fieldset>
                     );
                   })()}
+                  {l.type === 'CREDIT' && !already && <TillBankLine line={l} waiting={till} busy={busy} run={(f, said) => run(async () => { await f(); setNotice(said); })} />}
                   {l.type === 'DEBIT' && !already && !sugg.length && /\brefund/i.test(l.description) && (
                     <p className="text-[11px] text-amber-300">Paying a customer back? Raise the credit note first in Credit Control, then match this line to it. Posting it here would count it as a purchase and reclaim its VAT.</p>
                   )}

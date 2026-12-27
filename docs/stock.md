@@ -13,6 +13,8 @@ There is one stock count per SKU. It only changes through a recorded **movement*
 
 If you make what you sell, see [making.md](making.md).
 
+To sell over the counter, see [till.md](till.md).
+
 ## Supplier invoice check (three-way match)
 
 Under Live Stock Levels → **Supplier invoice check**, enter the supplier's invoice against the purchase order. Biscuit compares each line with what was **ordered** and what actually **arrived**:

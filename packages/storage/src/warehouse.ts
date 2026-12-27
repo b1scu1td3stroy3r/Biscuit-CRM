@@ -118,7 +118,7 @@ export function trace(own: StockMovement[], batch: string): Step[] {
   const b = batchKey(batch);
   return own.flatMap((m) => {
     const qty = tidy(partsOf(m).filter((p) => p.batch === b).reduce((t, p) => t + p.qty, 0));
-    return qty ? [{ at: m.at, qty, ref: m.ref, note: m.note, by: m.by, what: m.type === 'dispatch' || m.type === 'used' ? ('out' as const) : m.type === 'return' ? ('back' as const) : m.type === 'goods_in' || m.type === 'opening' || m.type === 'made' ? ('in' as const) : ('adjusted' as const) }] : [];
+    return qty ? [{ at: m.at, qty, ref: m.ref, note: m.note, by: m.by, what: m.type === 'dispatch' || m.type === 'used' || m.type === 'sold' ? ('out' as const) : m.type === 'return' ? ('back' as const) : m.type === 'goods_in' || m.type === 'opening' || m.type === 'made' ? ('in' as const) : ('adjusted' as const) }] : [];
   }).sort((a, z) => String(a.at).localeCompare(String(z.at)));
 }
 

@@ -102,6 +102,9 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'quickUse', table: 'quickUses', key: 'text', isPrivate: (u) => u.mine === true },
   { entityType: 'recipe', table: 'recipes', key: 'text' },
   { entityType: 'make', table: 'makes', key: 'text' },
+  { entityType: 'tillSession', table: 'tillSessions', key: 'text' },
+  { entityType: 'tillTicket', table: 'tillTickets', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'tillCash', table: 'tillCash', key: 'text' },
   { entityType: 'station', table: 'stations', key: 'text' },
   { entityType: 'stockPlace', table: 'stockPlaces', key: 'text' },
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
@@ -160,7 +163,7 @@ export async function loadRefIndex(): Promise<RefIndex> {
 }
 
 export const ENTITY_LABELS: Record<string, string> = {
-  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
+  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', recipe: 'Recipe', make: 'Thing being made', tillSession: 'Day on a till', tillTicket: 'Till sale', tillCash: 'Till cash', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',

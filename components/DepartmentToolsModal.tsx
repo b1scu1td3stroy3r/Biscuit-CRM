@@ -16,6 +16,7 @@ const TAB_LABELS: Record<string, string> = {
   operations: 'Operations',
   jobs: 'Jobs',
   making: 'Making',
+  till: 'Till',
   warehouse: 'Warehouse',
 };
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A till** (27 December 2026)
+- Sell over the counter: tap or scan, take cash, card or some of each, and print or email the receipt. Card payments go through whatever machine you already have. ([guide](docs/till.md))
+- Stock and your accounts are updated with each sale. Refunds, cash in and out, cashing up, banking, and the card company's fees are covered too.
+- Stock items can have a VAT rate and a shop price.
+- Fixed: a price rule for everyone, such as trade price, was ignored when someone bought less than one of something, such as half a kilo or half an hour.
+
 **Subscriptions sold to people** (27 December 2026)
 - UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.

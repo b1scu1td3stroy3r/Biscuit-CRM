@@ -54,7 +54,7 @@ import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
-  ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Headphones, Calendar as CalendarIcon, 
+  ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Store, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
   RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
@@ -112,6 +112,7 @@ import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import MakingDesk from '../components/MakingDesk';
+import TillDesk from '../components/TillDesk';
 import TeamForms from '../components/TeamForms';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
@@ -144,7 +145,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'till' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -159,7 +160,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Briefcase, 
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/20', 
     defaultTab: 'kanban',
-    allowedTabs: ['kanban', 'quotes', 'telephony', 'templates', 'hub']
+    allowedTabs: ['kanban', 'quotes', 'till', 'telephony', 'templates', 'hub']
   },
   Operations: {
     label: 'Operations & Dispatch',
@@ -1241,6 +1242,7 @@ function Dashboard() {
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
   const moreScreens: { title: string; items: MoreItem[] }[] = [
     { title: 'Selling', items: [
+      more('Till', 'till', 'Sell over the counter, refunds and cashing up'),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
       { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
@@ -1313,7 +1315,7 @@ function Dashboard() {
             <AutoSnapshotEngine />
             {messagesButton}
           </SimpleNav>
-          {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
+          {!isSample() && viewMode !== 'till' && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
           <div ref={screenRef} className="scroll-mt-20" />
         </>
       ) : (<>
@@ -1428,7 +1430,7 @@ function Dashboard() {
       </header>
 
       {/* First sign-in: the setup checklist, for the owner / MD */}
-      {identity?.role === 'MD' && !isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
+      {identity?.role === 'MD' && !isSample() && viewMode !== 'till' && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
 
       {/* DASHBOARD EXPERIENCE (XP) BAR & LEVEL PROGRESSION */}
       <div className="p-4 rounded-2xl bg-linear-to-r from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 shadow-md mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1816,6 +1818,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('till')) && (
+          <button
+            onClick={() => setViewMode('till')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Store className="w-3.5 h-3.5 text-emerald-400" /> Till
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('making')) && (
           <button
             onClick={() => setViewMode('making')}
@@ -2070,6 +2081,7 @@ function Dashboard() {
       )}
 
       {/* Screen: Making */}
+      {viewMode === 'till' && (isMD || allowedTabs.includes('till')) && <TillDesk by={currentProfile?.name || senderName || ''} isDirector={isMD} />}
       {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
 
       {/* Screen: Warehouse */}

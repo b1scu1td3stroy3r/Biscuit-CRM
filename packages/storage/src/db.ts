@@ -136,6 +136,10 @@ export interface InventoryItem {
   reorderQty?: number;
   status: 'Healthy' | 'Low Stock' | 'Critical';
   unitPrice?: number;
+  /** The price on the shelf, with VAT, if it isn't just unitPrice with VAT added (till.ts). */
+  shopPrice?: number;
+  /** What VAT it's sold with. unitPrice is before VAT. */
+  vatCode?: import('./vat').VatCode;
   /** What it costs to buy (for purchase orders and stock value). */
   unitCost?: number;
   preferredVendor?: string;
@@ -648,6 +652,9 @@ export class BiscuitDB extends Dexie {
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
   recipes!: Table<import('./making').Recipe, string>;
   makes!: Table<import('./making').Make, string>;
+  tillSessions!: Table<import('./till').TillSession, string>;
+  tillTickets!: Table<import('./till').Ticket, string>;
+  tillCash!: Table<import('./till').TillCash, string>;
   stations!: Table<import('./making').Station, string>;
   stockPlaces!: Table<import('./warehouse').StockPlace, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
@@ -990,6 +997,12 @@ export class BiscuitDB extends Dexie {
     // Forms a team fills in (teamForms.ts).
     this.version(50).stores({
       teamForms: 'id, boardId'
+    });
+    // Selling over the counter (till.ts).
+    this.version(51).stores({
+      tillSessions: 'id',
+      tillTickets: 'id, number, sessionId, refundOf',
+      tillCash: 'id, sessionId'
     });
   }
 }
