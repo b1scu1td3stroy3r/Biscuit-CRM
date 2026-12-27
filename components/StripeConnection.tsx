@@ -30,7 +30,6 @@ const input = 'w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text
 export default function StripeConnection({ status, canManage }: { status: StripeStatus | null; canManage: boolean }) {
   const [publishableKey, setPublishableKey] = useState('');
   const [secretKey, setSecretKey] = useState('');
-  const [moto, setMoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,6 +59,12 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
           <b className="text-white">Your Stripe account is connected</b> in this browser, with the {status.mode} key ending <span className="font-mono">{status.keyEnding}</span>. Payments go straight to your Stripe account.
         </p>
         {status.mode === 'test' && <p className="text-amber-300">Test mode: no real money moves.</p>}
+        {canManage && (
+          <label className="flex gap-2 items-start">
+            <input type="checkbox" checked={status.moto} disabled={busy} onChange={(e) => send({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ moto: e.target.checked }) })} className="mt-0.5" />
+            <span>Stripe has switched on phone payments (MOTO) for my account.</span>
+          </label>
+        )}
         <p className="text-slate-400">{status.moto ? 'Phone payments are flagged to the bank as phone payments (MOTO).' : 'Phone payments (MOTO) are off, so the customer’s bank may ask them to approve the payment in their banking app.'}</p>
         {error && <p role="alert" className="text-rose-300">{error}</p>}
         {canManage && (
@@ -76,7 +81,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
 
   return (
     <form
-      onSubmit={(e) => { e.preventDefault(); send({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publishableKey, secretKey, moto }) }); }}
+      onSubmit={(e) => { e.preventDefault(); send({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publishableKey, secretKey }) }); }}
       className="space-y-3 text-xs text-slate-300"
     >
       <p>Take card payments into <b className="text-white">your own Stripe account</b>. Biscuit takes no cut and never holds the money.</p>
@@ -94,10 +99,6 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
       <label className="block space-y-1">
         <span className="font-semibold">Limited secret key</span>
         <input required type="password" value={secretKey} onChange={(e) => setSecretKey(e.target.value)} placeholder="rk_live_…" autoComplete="off" spellCheck={false} className={input} />
-      </label>
-      <label className="flex gap-2 items-start">
-        <input type="checkbox" checked={moto} onChange={(e) => setMoto(e.target.checked)} className="mt-0.5" />
-        <span>Stripe has switched on phone payments (MOTO) for my account. <span className="text-slate-500">Ask Stripe support for this; they check your card security first.</span></span>
       </label>
       {error && <p role="alert" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300">{error}</p>}
       <button disabled={busy} className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold inline-flex items-center gap-1.5 disabled:opacity-50">

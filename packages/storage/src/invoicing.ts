@@ -221,6 +221,47 @@ export function isAlreadyInvoiced(contact: { id?: number; syncId?: string; invoi
   return ['Issued', 'Sent', 'Overdue', 'Paid'].includes(contact.invoiceStatus || '');
 }
 
+/** One thing a customer can pay: an unpaid invoice, a draft, or a deal that hasn't been invoiced. */
+export interface AmountDue<C> {
+  key: string;
+  contact?: C;
+  invoice?: Invoice;
+  customer: string;
+  number: string;
+  currency: Currency;
+  owed: number;
+  status: InvoiceStatus | 'overdue' | 'not_invoiced';
+}
+
+/**
+ * What customers owe, one row for each invoice, longest overdue first. A deal's
+ * value only counts while it has no invoice: after that the invoice says what's owed.
+ */
+export function amountsDue<C extends { id?: number; syncId?: string; name: string; company?: string; dealValue?: number; invoiceStatus?: string; invoiceNumber?: string }>(contacts: C[], invoices: Invoice[], today: string, dealVat: VatCode = 'standard'): AmountDue<C>[] {
+  const rank = (i: Invoice) => (isOpen(i) ? 0 : 1);
+  const rows: AmountDue<C>[] = invoices
+    .filter((i) => (isOpen(i) || i.status === 'draft') && invoiceTotals(i).balance > 0)
+    .sort((a, b) => rank(a) - rank(b) || (a.dueDate || '').localeCompare(b.dueDate || '') || (a.number || '').localeCompare(b.number || ''))
+    .map((i) => ({ key: i.id, contact: contacts.find((c) => belongsTo(i, c)), invoice: i, customer: i.customerName, number: i.number || '', currency: i.currency, owed: invoiceTotals(i).balance, status: displayStatus(i, today) }));
+  for (const c of contacts) {
+    const net = Number(c.dealValue) || 0;
+    if (net <= 0 || c.invoiceStatus === 'Paid' || invoices.some((i) => i.status !== 'void' && belongsTo(i, c))) continue;
+    // Invoiced before invoices had their own records: still owed, but there's nothing to issue.
+    const old = isAlreadyInvoiced(c, invoices);
+    rows.push({ key: `deal-${c.id}`, contact: c, customer: c.company || c.name, number: (old && c.invoiceNumber) || '', currency: 'GBP', owed: splitNet(net, old ? 'standard' : dealVat).gross, status: old ? 'issued' : 'not_invoiced' });
+  }
+  return rows;
+}
+
+/** A payment in pounds, split the way its invoice is: a zero-rated sale has no VAT in it. */
+export function paymentSplit(inv: Invoice, amount: number): { gross: number; vat: number; net: number } {
+  const t = invoiceTotals(inv);
+  const gross = pence(amount * (Number(inv.fxRate) || 1));
+  const whole = pence(t.netGBP) + pence(t.vatGBP);
+  const vat = whole ? Math.round((gross * pence(t.vatGBP)) / whole) : 0;
+  return { gross: money(gross), vat: money(vat), net: money(gross - vat) };
+}
+
 /** The VAT code a credit note to this customer should carry, when all their invoices agree. Open ones count first. */
 export function creditVatCode(contact: { id?: number; syncId?: string; invoiceNumber?: string }, invoices: Invoice[]): VatCode | undefined {
   const mine = invoices.filter(i => belongsTo(i, contact) && i.status !== 'void' && i.status !== 'draft');

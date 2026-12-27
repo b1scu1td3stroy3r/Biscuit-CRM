@@ -1,7 +1,7 @@
 // Each business's own Stripe account: what is stored, what is refused, and that nobody can charge without one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { DELETE, GET, POST } from '../app/api/stripe/connection/route';
+import { DELETE, GET, PATCH, POST } from '../app/api/stripe/connection/route';
 import { POST as pay } from '../app/api/stripe/payment-intent/route';
 import { POST as logout } from '../app/api/auth/logout/route';
 import { keyProblem, STRIPE_COOKIE } from '../lib/stripeAccount';
@@ -69,6 +69,18 @@ describe('connecting', () => {
     const { res, cookie } = await connect();
     expect(res.status).toBe(503);
     expect(cookie).toBeUndefined();
+  });
+  it('turns phone payments on and off without the keys, and only for an account that is connected', async () => {
+    const { cookie } = await connect();
+    calls = [];
+    const patch = (body: unknown, c?: string) => PATCH(new NextRequest(`${APP}/api/stripe/connection`, { method: 'PATCH', body: JSON.stringify(body), headers: c ? { cookie: `${STRIPE_COOKIE}=${c}` } : {} }));
+    expect((await patch({ moto: true })).status).toBe(401);
+    expect((await patch({ moto: 'yes' }, cookie)).status).toBe(400);
+    const on = await patch({ moto: true, secretKey: key('sk_live') }, cookie);
+    expect(await on.json()).toMatchObject({ connected: true, moto: true, keyEnding: RK.slice(-4) });
+    const off = await patch({ moto: false }, on.cookies.get(STRIPE_COOKIE)?.value);
+    expect(await (await GET(req('connection', undefined, off.cookies.get(STRIPE_COOKIE)?.value))).json()).toMatchObject({ connected: true, moto: false, publishableKey: PK });
+    expect(calls).toHaveLength(0);
   });
   it('is undone by Disconnect and by signing out, but not by leaving one provider', async () => {
     expect((await DELETE()).headers.get('set-cookie')).toMatch(/biscuit_stripe=;/);

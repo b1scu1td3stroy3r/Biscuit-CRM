@@ -23,6 +23,11 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Finance → Take payments (was Receive Incomings) shows what each customer's invoices say they owe. It went by the deal value on the customer's record, so someone owing £288 could show as £0.
+- A payment goes against the invoice you picked. With two unpaid invoices for one customer, either could be chosen.
+- Paid by bank and card payments show the invoice's own amount and VAT in the transactions list, not the deal value or a flat 20%.
+- The Finance tabs fit on the screen, and each tab opens at its own work instead of below the summaries. Those, and your bank details, are on the Dashboard tab.
+- Phone payments (MOTO) can be switched on and off while Stripe is connected, without pasting the keys again.
 - Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
