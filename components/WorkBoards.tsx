@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, ClipboardList, Download, MessageSquare, Plus, Settings2, Trash2, X, Zap } from 'lucide-react';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -16,6 +16,7 @@ import { plannedOn } from '../packages/storage/src/estimates';
 import { onOf, parseTime, saveTime, showTime, TimeEntry } from '../packages/storage/src/timeTracking';
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import BoardRules from './BoardRules';
+import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
 import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
@@ -143,6 +144,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
   const said = (id: string) => d.comments.filter((c) => c.itemId === id);
   const [name, setName] = useState('');
   const [rules, setRules] = useState(false);
+  const [forms, setForms] = useState(false);
   const t = today();
   const shown = useMemo(() => arrange(board, items, look), [board, items, look]);
   const sums = totals(board, shown);
@@ -171,11 +173,13 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
         <div className="flex flex-wrap gap-2">
           <button onClick={() => downloadCsv(toRows(board, shown), `${board.name.replace(/[^\w -]/g, '').trim() || 'board'}.csv`)} className={quiet}><Download className="h-3.5 w-3.5" /> Spreadsheet</button>
           {canDesign(board, me) && <button aria-pressed={rules} onClick={() => setRules(!rules)} className={rules ? `${btn} bg-slate-200 text-slate-950` : quiet}><Zap className="h-3.5 w-3.5" /> Automations</button>}
+          {canDesign(board, me) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
           {canDesign(board, me) && <button onClick={onDesign} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Columns</button>}
           {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
 
+      {forms && <BoardForms me={me} board={board} people={d.people} scopes={scopesFor(me, d.people)} />}
       {rules && <BoardRules me={me} board={board} boards={d.boards} people={d.people} />}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -338,6 +342,7 @@ function ItemPanel({ onGo, comments, board, item, d, error, set, act, me, onClos
           <button id="board-item-close" aria-label="Close" onClick={onClose} className={`${quiet} ml-auto`}><X className="h-4 w-4" /></button>
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        <ItemStanding item={item} me={me} people={d.people} />
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
         {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours') && <TimeSpent me={me} board={board} item={item} act={act} />}
