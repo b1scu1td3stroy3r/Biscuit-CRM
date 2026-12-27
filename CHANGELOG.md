@@ -24,6 +24,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Leaving the sample business with Biscuit open in two tabs could wipe your real workspace's settings: who it belongs to, the relay connection and your preferences. Records weren't touched. The same could happen when removing your data from a computer.
 - Scam check: the listening section stays open after the speech download, and when listening stops. It used to fold shut, hiding what had happened.
 - Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.

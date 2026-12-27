@@ -104,6 +104,40 @@ describe('whose data is in this browser', () => {
   });
 });
 
+describe('leaving the sample business with Biscuit open in two tabs', () => {
+  it('leaves the real business alone, whichever tab clears up last', async () => {
+    ws.addOwner(ann);
+    localStorage.setItem('biscuit_relay_settings', 'ann-relay');
+    ws.startSampleWorkspace({ provider: 'local', label: 'Sample' });
+    await reload();
+    const one = ws;
+    await reload();
+    const two = ws;
+    expect([one.isSample(), two.isSample()]).toEqual([true, true]);
+    for (const tab of [one, two]) {
+      tab.forgetWorkspace();
+      expect(JSON.parse(localStorage.getItem('biscuit_workspaces')!)).toMatchObject({ current: 'main', list: [{ id: 'main', owners: [ann] }] });
+      expect(localStorage.getItem('biscuit_relay_settings')).toBe('ann-relay');
+    }
+    await reload();
+    expect(ws.accessFor(ann, 5).kind).toBe('open');
+  });
+
+  it('forgets only its own when somebody else has signed in from another tab', async () => {
+    ws.addOwner(ann);
+    localStorage.setItem('biscuit_webdav', 'ann-password');
+    const old = ws;
+    ws.startSeparateWorkspace(bob);
+    await reload();
+    localStorage.setItem('biscuit_webdav', 'bob-password');
+    old.forgetWorkspace(); // Ann's tab finishes removing her data
+    await reload();
+    expect(ws.accessFor(bob, 5).kind).toBe('open');
+    expect(localStorage.getItem('biscuit_webdav')).toBe('bob-password');
+    expect([...(localStorage as any).m.values()].join()).not.toContain('ann');
+  });
+});
+
 describe('one person, two accounts', () => {
   it('a request works once, for this workspace, for ten minutes', () => {
     ws.addOwner(ann);
