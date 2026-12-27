@@ -10,15 +10,17 @@
 // need an attack for each one, so a new route fails them until it has some.
 
 import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
-import { formToken, lockAsk, lockReply, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
+import { formToken, lockAsk, lockFile, lockReply, openPortalFile, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
 import { digitsAdd } from './signingCode';
 import { canAnswer, canSign, cleanCopy, copyHtml, londonDay, pageHtml, plainName, type PortalCopy } from './portalPage';
 import { checkHtml, freshEnough, MAX_NOTE, MAX_PO, orderBody, readChecked, readList } from './portalOrder';
-import { DEVICE_LIFE, INBOX, PortalStore, type InboxStore } from './portalStore';
+import { DEVICE_LIFE, INBOX, MAX_PORTAL_FILE, PortalStore, type InboxStore } from './portalStore';
 
 export const PORTAL_COOKIE = '__Host-portal';
 const MAX_FORM = 16 * 1024;
 const MAX_LINK = 4 * 1024;
+/** A locked file is 28 bytes longer. A form has its boundaries and the message too. */
+const MAX_LOCKED = MAX_PORTAL_FILE + 28, MAX_TALK_FORM = MAX_PORTAL_FILE + 64 * 1024;
 const MAX_COPY = 512 * 1024;
 
 /** `biscuit` and `inbox` need the publishing token, `link` an unused link, `device` the cookie, and `anyone` nothing. */
@@ -30,6 +32,8 @@ export const ROUTES = {
   message: { method: 'POST', path: /^\/message$/, who: 'device' },
   checkOrder: { method: 'POST', path: /^\/order\/check$/, who: 'device' },
   sendOrder: { method: 'POST', path: /^\/order$/, who: 'device' },
+  talk: { method: 'POST', path: /^\/talk$/, who: 'device' },
+  file: { method: 'GET', path: /^\/file\/([^/]+)$/, who: 'device' },
   newLink: { method: 'GET', path: /^\/new-link$/, who: 'anyone' },
   askLink: { method: 'POST', path: /^\/new-link$/, who: 'anyone' },
   link: { method: 'GET', path: /^\/in\/([^/]+)$/, who: 'link' },
@@ -39,7 +43,13 @@ export const ROUTES = {
   addLink: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)$/, who: 'biscuit' },
   removeAccess: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)$/, who: 'biscuit' },
   setCopy: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)\/copy$/, who: 'biscuit' },
+  files: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/files$/, who: 'biscuit' },
+  getFile: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/files\/([^/]+)$/, who: 'biscuit' },
+  putFile: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/files\/([^/]+)$/, who: 'biscuit' },
+  dropFile: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/files\/([^/]+)$/, who: 'biscuit' },
   sends: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/sends$/, who: 'biscuit' },
+  talks: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/talks$/, who: 'biscuit' },
+  doneTalk: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/talks\/([^/]+)$/, who: 'biscuit' },
   doneSend: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/sends\/([^/]+)$/, who: 'biscuit' },
   orders: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/orders$/, who: 'biscuit' },
   doneOrder: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/orders\/([^/]+)$/, who: 'biscuit' },
@@ -105,7 +115,7 @@ function findRoute(request: Request): { name: RouteName; parts: string[] } | nul
 /** The customer comes from the cookie, the link, or (for Biscuit alone) the address. Never from anything else sent. */
 function whose(request: Request, route: NonNullable<ReturnType<typeof findRoute>>): string | null {
   const who = ROUTES[route.name].who;
-  if (who === 'device') return cookiePass(request)?.customer ?? null;
+  if (who === 'device') return cookiePass(request)?.customer ?? null; // a file's name is only ever looked for in their own copy
   if (who === 'link') return pass(route.parts[0])?.customer ?? null;
   if (who === 'anyone' || who === 'inbox') return route.parts.every((p) => PORTAL_ID.test(p)) ? INBOX : null;
   return route.parts.every((p, n) => PORTAL_ID.test(p) || (route.name === 'forgetAnswer' && n === 1 && PORTAL_SECRET.test(p))) ? route.parts[0] : null; // a contract's name is as long as a secret
@@ -142,12 +152,26 @@ export async function handlePortalRequest(request: Request, env: PortalEnv, send
   return new Response(answer.body, { status: answer.status, headers });
 }
 
-/** Reads a body, or gives null if it's over the limit. */
-async function read(request: Request, max: number): Promise<string | null> {
+/** Reads a body, or gives null if it's over the limit. Stops there, so a length that lies can't fill the memory. */
+async function readBytes(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(request.headers.get('content-length') || 0) > max) return null;
-  const body = await request.arrayBuffer();
-  return body.byteLength > max ? null : new TextDecoder().decode(body);
+  const parts: Uint8Array[] = [], from = request.body?.getReader();
+  let n = 0;
+  for (;;) {
+    const got = await from?.read();
+    if (!got || got.done) break;
+    n += got.value.length;
+    if (n > max) { await from!.cancel().catch(() => {}); return null; }
+    parts.push(got.value);
+  }
+  const out = new Uint8Array(n);
+  n = 0;
+  for (const p of parts) { out.set(p, n); n += p.length; }
+  return out;
 }
+async function read(request: Request, max: number): Promise<string | null> { const b = await readBytes(request, max); return b && new TextDecoder().decode(b); }
+/** A name that's safe in a header. Browsers use the second one, which keeps accents. */
+const download = (name: string) => `attachment; filename="${name.replace(/[^\w. -]/g, '_') || 'file'}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
 const isLocked = (v: any, copy: boolean): v is Locked =>
   !!v && typeof v === 'object' && /^[\w-]{16}$/.test(v.iv) && typeof v.data === 'string' && /^[\w-]{22,}$/.test(v.data) && (copy ? /^[\w-]{87}$/.test(v.from) : v.from === undefined);
 
@@ -160,8 +184,8 @@ export interface PortalDesk { store: PortalStore; inbox: InboxStore; token: stri
 
 /** One customer's own object, or the inbox. */
 export async function handleCustomerRequest(request: Request, { store, inbox, token }: PortalDesk): Promise<Response> {
-  const asked = new URL(request.url);
-  if (asked.pathname === RING) { await inbox.ring(newPortalId(), await request.text(), asked.search === '?order' ? 'order' : 'ring'); return json({ rang: true }); }
+  const asked = new URL(request.url), rang = asked.search.slice(1);
+  if (asked.pathname === RING) { await inbox.ring(newPortalId(), await request.text(), rang === 'order' || rang === 'talk' ? rang : 'ring'); return json({ rang: true }); }
   const route = findRoute(request), customer = route && whose(request, route);
   if (!route || !customer) return notFound();
   const [, id] = route.parts;
@@ -244,6 +268,8 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
         if (!sending || chose.gone || chose.moved || chose.edited) return page('Check your order', checkHtml(shop, chose, sent.get('token')!, copy.business.name || 'the business', { po, note }), sending ? 409 : 200);
         body = orderBody(chose.chosen, po, note);
       } else {
+        // A supplier's page only has a conversation. With none open, there's nowhere for this to go.
+        if (copy.supplier) return refused();
         const message = (sent.get('text') || '').replace(/\r\n/g, '\n').trim();
         if (!message) return tryAgain('Type a message first.');
         if (message.length > 2000) return tryAgain('It was too long. Keep it to 2,000 characters.');
@@ -255,6 +281,53 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       if (done === 'stale') return stale();
       if (done === 'full') return tooMany();
       return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', ...(done === 'sent' ? { [RANG]: route.name === 'sendOrder' ? 'order' : 'ring' } : {}) } });
+    }
+    case 'talk': {
+      const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
+      if (!device) return signedOut();
+      const type = request.headers.get('content-type') || '', body = type.startsWith('multipart/form-data') ? await readBytes(request, MAX_TALK_FORM) : undefined;
+      if (body === undefined) return refused();
+      if (body === null) return tryAgain('That was too big. A file can be up to 5 MB.');
+      let form: FormData;
+      try { form = await new Response(body, { headers: { 'Content-Type': type } }).formData(); } catch { return refused(); }
+      const field = (k: string) => { const v = form.get(k); return typeof v === 'string' ? v : ''; }, turn = store.turn(device.id);
+      if (!timingSafeEqualStr(field('token'), await formToken(secret, `send|${turn}`))) return stale();
+      let copy: PortalCopy;
+      try { copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy!)); } catch { return stale(); }
+      if (!copy.reply || !copy.talk) return refused();
+      const text = field('text').replace(/\r\n/g, '\n').trim(), sent = form.get('file'), file = sent && typeof sent !== 'string' && sent.size ? sent : null;
+      if (!text && !file) return tryAgain('Type a message or choose a file first.');
+      if (text.length > 2000) return tryAgain('It was too long. Keep it to 2,000 characters.');
+      if (file && file.size > MAX_PORTAL_FILE) return tryAgain('That file is too big. The most is 5 MB.');
+      const id = newPortalId(), key = newPortalSecret(), fileId = newPortalId();
+      const held = file ? { id: fileId, data: await lockFile(customer, fileId, key, await file.arrayBuffer()) } : undefined;
+      const locked = await lockReply(customer, device.id, id, copy.reply, { kind: 'talk', text, at: Date.now(), ...(file ? { file: { id: fileId, key, name: oneLine(file.name, 120) || 'file', type: file.type.slice(0, 100), size: file.size } } : {}) });
+      const done = store.send({ id, access: device.id, turn, body: locked, talk: true, file: held });
+      if (done === 'stale') return stale();
+      if (done === 'full') return tooMany();
+      return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', [RANG]: 'talk' } });
+    }
+    case 'file': {
+      const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
+      if (!device) return signedOut();
+      const gone = () => page('That file isn’t here', '<p>It may not have arrived yet, or it’s been taken down. <a href="/">Go back to your page</a>.</p>', 404), id = route.parts[0];
+      try {
+        // Only one that's in this customer's own copy, which is also where its key is.
+        const copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy!)), f = copy.talk?.flatMap((m) => m.files).find((x) => x.id === id && x.key), held = f && store.file(id);
+        if (!f || !held) return gone();
+        // Never shown here, only saved: a web page somebody sent mustn't open as part of this one.
+        return new Response(await openPortalFile(customer, id, f.key, held), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': download(f.name), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow', 'Strict-Transport-Security': 'max-age=31536000' } });
+      } catch { return gone(); }
+    }
+    case 'files': return json({ files: store.files() });
+    case 'getFile': { const f = store.file(id); return f ? new Response(f, { headers: { ...CORS, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }) : json({ error: 'Not found.' }, 404); }
+    case 'dropFile': store.dropFile(id); return json({ done: true });
+    case 'putFile': {
+      const body = await readBytes(request, MAX_LOCKED);
+      if (!body) return json({ error: 'Too large.' }, 413);
+      if (body.length <= 28) return json({ error: 'Not valid.' }, 400);
+      if (!store.list().length) return json({ error: 'Not found.' }, 404);
+      return store.putFile(id, body) ? json({ kept: true }) : json({ error: 'There’s no more room for files on that page.' }, 409);
     }
     case 'newLink': return askForm();
     case 'askLink': {
@@ -281,13 +354,15 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'Set-Cookie': `${PORTAL_COOKIE}=${customer}.${mine}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_LIFE / 1000}` } });
     }
     case 'sends': return json({ sends: store.sends() });
+    case 'talks': return json({ sends: store.talks() });
+    case 'doneTalk': await store.doneSend(id, 'talks'); return json({ done: true });
     case 'doneSend': await store.doneSend(id); return json({ done: true });
     case 'orders': return json({ orders: store.orders() });
     case 'doneOrder': await store.doneSend(id, 'orders'); return json({ done: true });
     case 'forgetAnswer': store.forgetAnswer(id); return json({ done: true });
     case 'inbox': return json({ items: inbox.items() });
     case 'doneInbox': inbox.done(route.parts[0]); return json({ done: true });
-    case 'list': return json({ access: store.list(), can: ['sign', 'order'] });
+    case 'list': return json({ access: store.list(), can: ['sign', 'order', 'talk'] });
     case 'removeCustomer': await store.removeAll(); return json({ removed: true });
     case 'removeAccess': await store.remove(id); return json({ removed: true });
     case 'addLink':

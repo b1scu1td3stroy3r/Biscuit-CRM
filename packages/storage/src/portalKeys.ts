@@ -148,3 +148,18 @@ export async function quoteRef(customer: string, quote: { ref?: string }): Promi
   const { ref: _, ...shown } = quote;
   return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|quote|${customer}|${JSON.stringify(shown)}`))).subarray(0, 16));
 }
+
+// ---- files in a conversation ----
+
+/** A chat file's ID as the portal has it, and back. The same 128 bits, written two ways. */
+export const portalFileId = (uuid: string) => toB64Url(Uint8Array.from(uuid.replace(/-/g, '').match(/../g) ?? [], (h) => parseInt(h, 16)));
+export const chatFileId = (id: string) => { const h = Array.from(fromB64Url(id), (b) => b.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+/** Each file has a key of its own, which is only ever inside something locked for one side: a copy, or a reply. */
+export async function lockFile(customer: string, id: string, key: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>> {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${customer}|${id}|file`) }, await aes(fromB64Url(key), 'encrypt'), bytes));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}
+export const openPortalFile = async (customer: string, id: string, key: string, locked: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> =>
+  crypto.subtle.decrypt({ name: 'AES-GCM', iv: locked.subarray(0, 12), additionalData: enc.encode(`${customer}|${id}|file`) }, await aes(fromB64Url(key), 'decrypt'), locked.subarray(12));

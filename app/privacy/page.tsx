@@ -67,9 +67,9 @@ export default function Privacy() {
       <h2>Optional customer portal</h2>
       <p>
         If your business sets up the optional customer portal (experimental), it runs on your own Cloudflare account, in the EU. For each customer
-        you choose, Biscuit puts a copy of their quotes, invoices and visits there, and any contract you ask them to sign. If you let them order, it also has what they can buy at their prices, their delivery address, and their orders from the last 12 months. It comes with your business&apos;s name, phone and email. It never sends bank
+        you choose, Biscuit puts a copy of their quotes, invoices and visits there, and any contract you ask them to sign. If you let them order, it also has what they can buy at their prices, their delivery address, and their orders from the last 12 months. It comes with your business&apos;s name, phone and email. If you share a Messages channel with them, everything written in it and its files go there too, with the name of whoever wrote it. Suppliers can have a page with their purchase orders. It never sends bank
         details, costs or notes about them. Each copy is encrypted so that it opens only with a cookie on the customer&apos;s own device. That cookie
-        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, a signature on a contract, an order, their name, or a message) is encrypted
+        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, a signature on a contract, an order, their name, a message or a file) is encrypted
         so that only your Biscuit can read it, and deleted once collected or after 30 days. If someone asks for a new link, the email address they
         type is kept the same way, with a scrambled version of their network address for about a day to stop floods. A copy is deleted when you remove their access, or 30 days after Biscuit last refreshed it.
         Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. As with the relay, Cloudflare sees visitors&apos; IP addresses,

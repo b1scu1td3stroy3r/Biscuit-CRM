@@ -22,6 +22,22 @@
 - Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
 - Moving stock is much quicker once there's a long history.
 
+**Messages with customers and suppliers** (27 December 2026)
+- Share a channel with a customer or supplier (experimental). They read and answer on a private page, with files, and no app or password. ([guide](docs/messages.md#channels-with-customers-and-suppliers)) **If you have a customer portal, deploy it again first** ([how](workers/customer-portal/README.md#deploy)), and reload Biscuit on every computer.
+- Suppliers can have their own page, with the purchase orders you've sent them.
+- Automations now run on any of your team's computers that's open, not only the one that switched them on. Private channels' stay on one.
+- Catch up lists what people said they'd do, to turn into tasks.
+- Choose how long messages are kept, for the whole team or one channel. They're still kept for good until you do.
+- Quotes, orders and purchase orders show what's been said about them. You can link sales orders and things waiting to be agreed.
+- The quick search (⌘K or Ctrl K) finds everything your role can open: invoices, quotes, jobs, orders, tickets, documents and messages.
+- Fixed: a letter could go missing when typing a / shortcut very quickly.
+
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
+
+
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
 - Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.

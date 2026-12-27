@@ -84,7 +84,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'helpSite', table: 'helpSite', key: 'text' },
   { entityType: 'surveyInvite', table: 'surveyInvites', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Only these: the secret in a link is never kept, and the rest is about this computer.
-  { entityType: 'portalAccess', table: 'portalAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['contactId', 'portalId', 'publicKey', 'replyTo', 'replyKey', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
+  { entityType: 'portalAccess', table: 'portalAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['contactId', 'vendorId', 'portalId', 'publicKey', 'replyTo', 'replyKey', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
   // The team sees a shift once it's published, not while the rota is being worked out.
   { entityType: 'shift', table: 'shifts', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (s) => !s.publishedAt },
   { entityType: 'hireItem', table: 'hireItems', key: 'text' },

@@ -20,5 +20,10 @@ export function describe(kind: LinkKind, r: any, money: boolean, today = new Dat
     case 'job': return `${JOB_STATUS[r.status as keyof typeof JOB_STATUS] ?? r.status}, ${ukDate(r.date)} at ${r.startTime}, ${r.employeeName || 'nobody yet'}`;
     case 'ticket': return [r.status, r.priority !== 'Normal' ? r.priority : '', r.assignedTo ? `with ${r.assignedTo}` : 'nobody on it'].filter(Boolean).join(', ');
     case 'purchase': return r.status || '';
+    case 'order': {
+      const items: any[] = Array.isArray(r.items) ? r.items : [], n = (k: string) => items.reduce((t, i) => t + (Number(i[k]) || 0), 0), all = n('quantity'), held = Math.min(all, n('reservedQty'));
+      return r.status === 'Dispatched' || r.status === 'Cancelled' || !all ? r.status || '' : [r.status, held >= all ? 'all the stock is reserved' : `${held} of ${all} reserved, ${all - held} waiting for stock`].join(', ');
+    }
+    case 'approval': return r.status === 'pending' ? 'Waiting for an answer' : [`${String(r.status || '').replace(/^./, (c) => c.toUpperCase())}${r.decidedBy ? ` by ${r.decidedBy}` : ''}`, r.note].filter(Boolean).join(': ');
   }
 }

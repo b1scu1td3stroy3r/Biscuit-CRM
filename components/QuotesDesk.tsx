@@ -23,6 +23,8 @@ import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
 import { LostReason, WonAndLostPanel } from './Competitors';
 import { CustomerSaid } from './CustomerPortal';
+import RecordTalk from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -47,6 +49,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   const [structure, setStructure] = useState<BusinessStructure | null>(null);
   const [editing, setEditing] = useState<Quote | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  useOpenRecord('quote', (id) => { setEditing(null); setViewing(id); });
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [customerId, setCustomerId] = useState<string>('');
@@ -260,6 +263,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
             {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : view.convertedTo.kind === 'job' ? `Booked as ${view.convertedTo.ref}, in Jobs.` : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
             <LostReason quote={view} onSaved={(text) => { setMsg({ ok: true, text }); load(); }} />
+            <RecordTalk key={view.id} kind="quote" id={view.id} />
             <CustomerSaid quote={view} by={me.name} onDone={(text) => { setMsg({ ok: true, text }); load(); }} />
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
