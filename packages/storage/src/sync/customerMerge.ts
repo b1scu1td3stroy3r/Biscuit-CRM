@@ -18,7 +18,7 @@ type Data = Record<string, unknown>;
  */
 const TOGETHER = [
   ['email', 'marketingConsent', 'consentSource', 'consentAt', 'mailchimpStatus'],
-  ['accountManager', 'ownerId', 'secondaryAssigneeIds'],
+  ['accountManager', 'ownerId', 'secondaryAssigneeIds', 'sharedOut'],
   ['stage', 'stepsDone', 'stepsFrom', 'saidYesAt'],
   ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'creditHold', 'upfrontOnly'],
   ['invoiceStatus', 'invoiceNumber', 'invoiceDate', 'paymentMethod'],

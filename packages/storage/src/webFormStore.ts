@@ -18,7 +18,8 @@ import { randomRef } from './refs';
 import { loadRelaySettings } from './relayClient';
 import { cleanOpenings, keepSide, Openings, Side, testId, testResult, VERSION } from './abTest';
 import { areaFromAnswers } from './territories';
-import { givenTo, loadPicker } from './territoryStore';
+import { askedAbout } from './leadSharing';
+import { loadSharer, sharedTo } from './leadSharingStore';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
 import { isApplication } from './recruitment';
 import { cleanFrom, tagOf, Visits } from './visits';
@@ -181,7 +182,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
   const at = Number.isNaN(Date.parse(event.receivedAt)) ? new Date().toISOString() : new Date(event.receivedAt).toISOString();
 
   // Read first: the transaction below doesn't cover the roster.
-  const pick = await loadPicker().catch(() => null), own = await ownFields('customer').catch(() => []);
+  const share = await loadSharer().catch(() => null), own = await ownFields('customer').catch(() => []);
 
   return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns], async () => {
     const had = await db.enquiries.get(event.id);
@@ -215,8 +216,8 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
       // Only for new people: anyone can type a customer's address, so a form never changes a record that's already there.
       const mine = own.flatMap((f) => { const v = readOwn(f, errors[f.id] ? '' : answers.find((a) => a.key === f.id)?.value || ''); return v == null ? [] : [[f.id, v] as const]; });
       if (mine.length) fresh.customFields = Object.fromEntries(mine);
-      const given = pick?.(fresh);
-      if (given) Object.assign(fresh, givenTo(given));
+      const given = share?.(fresh, askedAbout({ answers, formName: form?.name || '' }));
+      if (given) Object.assign(fresh, sharedTo(given));
       contactId = (await db.contacts.add(fresh)) as number;
       await db.outbox.add({ type: 'INSERT', table: 'contacts', payload: { accountNumber: fresh.accountNumber }, timestamp: Date.now() });
     }

@@ -26,7 +26,9 @@ Matching uses only what's written in the address. Nothing is looked up online.
 - **Imports:** customers with no account manager in the file go to whoever covers their address.
 - **Adding someone by hand:** they stay with you. If somebody else covers the address, Biscuit says so and offers to give them the customer.
 
-If several people share a territory, the lead goes to whoever has the fewest open leads. Anyone on approved leave today is passed over, unless nobody else is there.
+If several people share a territory, the lead goes to whoever has the fewest open leads, or to each in turn if you choose that. Anyone on approved leave today is passed over, unless nobody else is there.
+
+To share leads out by what they're about or worth instead, see [lead-sharing.md](lead-sharing.md). Those rules are looked at before territories.
 
 An enquiry from someone already on your customer list never changes who looks after them.
 
