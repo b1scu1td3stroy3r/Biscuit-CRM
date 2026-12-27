@@ -109,7 +109,12 @@ It's a set of rules, not a prediction, and it only knows what's in Biscuit: it c
 ## Results
 
 - Give leads a source: a campaign's code (such as `SPRINGOFFE`) or Website, Referral, Event and so on. Do it when adding the contact or under Audience.
-- **Results** traces each campaign from emailed, to leads, to customers, to invoiced and paid. It also shows return per £1 when you enter what the campaign cost, plus conversion by lead source.
+- **Results** follows people from opening a page, to enquiring, to a quote, to buying, to paid, over 30 days, 90 days or all time. Leads count in the period they were added, and everything they've bought since counts too, so a recent period will still grow.
+- **Where they came from:** press **Link for an advert or post** on a website form, give it a name such as `van-sign`, and use that link. In campaign emails, links to your own form and booking pages say which campaign they're from by themselves, and an enquiry through one becomes a lead for that campaign. They never say who the email went to. A link from another website shows as that website, if the visitor's browser says so. Many don't.
+- **Openings, not people:** your relay adds one to a daily total each time a form or booking page is opened. There are no cookies, IDs or addresses, so someone who comes back counts twice. A form inside your website counts each time that page is opened. The chat button isn't counted, though its enquiries are. Totals are kept for 190 days, up to 5,000 openings a form a day.
+- **Percentages** appear after 30 openings.
+- **Only your form and booking pages:** Biscuit doesn't count the rest of your website, and doesn't track who opens an email.
+- **By campaign** traces each one from emailed, to leads, to customers, to invoiced and paid, with the return per £1 when you enter what it cost. Credit notes don't count as paid.
 - Invoices made from a deal carry its lead source, so revenue is attributed even when the customer pays later.
 
 ## Sales forecast

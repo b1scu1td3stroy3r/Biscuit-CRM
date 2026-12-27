@@ -49,6 +49,8 @@ export default function Privacy() {
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
         once your Biscuit collects it, or after 7 days. A live chat is kept there, encrypted, until it ends. If you use your calendar
         for bookings, the times you’re busy are sent to it, but never what you’re doing.
+        It also counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for
+        that and keeps nothing about who they were.
       </p>
 
       <h2>Lawful basis</h2>

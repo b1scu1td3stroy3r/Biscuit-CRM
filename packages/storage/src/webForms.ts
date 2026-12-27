@@ -49,7 +49,7 @@ export interface WebForm extends PublicForm {
 export interface Answer { key: string; label: string; value: string }
 /** One thing said in a chat: by the visitor, or by the business. */
 export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string } }
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[]; booking?: { start: string; end: string; where: string; link: string }; /** Where they came from (visits.ts). */ from?: string }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -141,6 +141,8 @@ export interface PageOptions {
   embed?: boolean;
   /** Proves the page was opened first (formRelay.ts). */
   token?: string;
+  /** Where they came from, to go with what they send. */
+  from?: string;
   values?: Record<string, string>;
   marketing?: boolean;
   errors?: Record<string, string>;
@@ -179,7 +181,7 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
   }).join('');
   const notice = o.notice || (Object.keys(errors).length ? 'Some answers need another look.' : '');
   const privacy = `${esc(form.business)} will use your details to reply to you.${form.privacyUrl ? ` <a href="${esc(form.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}`;
-  const body = `${o.embed && !o.heading ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form>${o.after || ''}</div>`;
+  const body = `${o.embed && !o.heading ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><input type="hidden" name="from" value="${esc(o.from || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form>${o.after || ''}</div>`;
   return shell(`${form.title} | ${form.business}`, form.colour, !!o.embed, body);
 }
 

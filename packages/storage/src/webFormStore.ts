@@ -14,6 +14,7 @@ import { pullRelayEvents, RelayEvent, RelaySettings } from './edgeWorkerRelay';
 import { randomRef } from './refs';
 import { loadRelaySettings } from './relayClient';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
+import { cleanFrom, tagOf, Visits } from './visits';
 import { isSample, workspaceIsCurrent } from './workspace';
 
 export interface MeetingBooked {
@@ -41,6 +42,8 @@ export interface Enquiry {
   booking?: MeetingBooked;
   /** The marketing wording they ticked, or empty. */
   marketing: string;
+  /** Where they came from (visits.ts). Missing on ones from before December 2026. */
+  from?: string;
   contactId?: number;
   /** The form added this customer, rather than matching one already here. */
   added: boolean;
@@ -58,7 +61,7 @@ export const newField = (type: FormField['type']): FormField => ({ key: `x${cryp
 
 const base = (s: RelaySettings) => s.url.replace(/\/+$/, '');
 
-async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch): Promise<any> {
+async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl: typeof fetch, old = 'Your relay is an older version without website forms. Deploy it again, then publish.'): Promise<any> {
   let res: Response;
   try {
     res = await fetchImpl(`${base(s)}${path}`, { ...init, headers: { Authorization: `Bearer ${s.pullToken}`, 'Content-Type': 'application/json' } });
@@ -68,7 +71,7 @@ async function ask(s: RelaySettings, path: string, init: RequestInit, fetchImpl:
   if (res.ok) return res.json().catch(() => ({}));
   const why = (await res.json().catch(() => ({})))?.error;
   // A relay from before forms existed says "Not found" to everything about them.
-  throw new Error(res.status === 404 ? 'Your relay is an older version without website forms. Deploy it again, then publish.' : why || `Your relay returned ${res.status}.`);
+  throw new Error(res.status === 404 ? old : why || `Your relay returned ${res.status}.`);
 }
 
 /** Saves the form and puts it live. */
@@ -101,6 +104,15 @@ export const embedCode = (f: Pick<WebForm, 'url' | 'title' | 'fields' | 'marketi
   return `<iframe src="${f.url}?embed=1" title="${f.title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" style="width:100%;height:${height}px;border:0"></iframe>`;
 };
 
+/** How often the pages were opened, from the relay. */
+export async function loadVisits(fetchImpl: typeof fetch = fetch): Promise<Visits[]> {
+  const s = loadRelaySettings();
+  if (!s) throw new Error('Connect your relay first.');
+  const told = await ask(s, '/visits', { method: 'GET' }, fetchImpl, 'Your relay is an older version that doesn’t count visits. Deploy it again to start.');
+  return (Array.isArray(told?.visits) ? told.visits : []).filter((v: any) => FORM_ID.test(String(v?.form)) && /^\d{4}-\d{2}-\d{2}$/.test(String(v.day)) && v.from && typeof v.from === 'object')
+    .map((v: any) => ({ form: v.form, day: v.day, from: Object.fromEntries(Object.entries(v.from).filter(([k, n]) => cleanFrom(k) && Number.isSafeInteger(n) && (n as number) > 0)) as Record<string, number> }));
+}
+
 /** Where people choose a time. */
 export const bookingLink = (f: Pick<WebForm, 'url'>) => f.url!.replace(/\/f\/([^/]*)$/, '/b/$1');
 
@@ -130,7 +142,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
   const rows: any[] = raw.answers.slice(0, 20).filter((a: any) => a && typeof a === 'object' && /^[a-z0-9]{1,24}$/.test(String(a.key)));
   const at = Number.isNaN(Date.parse(event.receivedAt)) ? new Date().toISOString() : new Date(event.receivedAt).toISOString();
 
-  return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox], async () => {
+  return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns], async () => {
     const had = await db.enquiries.get(event.id);
     if (had) return had;
     const form = await db.webForms.get(raw.form);
@@ -146,11 +158,14 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
     const known = sameCustomers(who, await db.contacts.toArray())[0]?.customer;
     let contactId = known?.id;
     const marketing = String(raw.marketing || '').slice(0, 300);
+    const from = cleanFrom(raw.from);
+    // A campaign's own link says more than what the form is usually for.
+    const campaign = from.startsWith('link:') ? await db.campaigns.filter((c) => !!c.code && tagOf(c.code) === from.slice(5)).first() : undefined;
     if (!known) {
       const stopped = !!who.email && !!(await db.marketingSuppressions.get(who.email.toLowerCase()));
       const now = new Date().toISOString();
       const fresh = {
-        ...who, accountNumber: randomRef('ACC'), stage: 'Lead', leadSource: form?.source || 'Website', leadCampaignId: form?.campaignId, createdAt: at, updatedAt: now, synced: false,
+        ...who, accountNumber: randomRef('ACC'), stage: 'Lead', leadSource: campaign?.code || form?.source || 'Website', leadCampaignId: campaign ? campaign.id : form?.campaignId, createdAt: at, updatedAt: now, synced: false,
         // Someone who unsubscribed stays unsubscribed: anyone could have typed their address.
         ...(stopped ? { marketingConsent: 'opted_out' } : marketing ? { marketingConsent: 'opted_in', consentSource: `Website form: “${marketing}”`, consentAt: at } : { marketingConsent: 'unknown' }),
       } as Contact;
@@ -159,7 +174,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
     }
     const chat = cleanChat(raw.chat, who.name);
     const booking = cleanMeeting(raw.booking);
-    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
+    const enquiry: Enquiry = { id: event.id, formId: raw.form, formName: form?.name || 'Website form', receivedAt: at, name: who.name, answers, ...(chat.length ? { chat } : {}), ...(booking ? { booking } : {}), marketing, ...(from ? { from } : {}), contactId, added: !known, status: 'new', updatedAt: new Date().toISOString() };
     await db.enquiries.add(enquiry);
     return enquiry;
   });

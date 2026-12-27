@@ -78,7 +78,7 @@
   .stack-on-phone td[data-label] > :is(input, select) {
     width: 60%;
   }
-  .stack-on-phone td:last-child {
+  .stack-on-phone td:last-child:not([data-label]) {
     justify-content: flex-start;
     padding-top: 0.6rem;
   }
