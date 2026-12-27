@@ -35,8 +35,8 @@ export function automationDevice(): string {
 export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
 
 async function world(): Promise<World> {
-  const [contacts, quotes, invoices, tickets] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray()]);
-  return { contacts, quotes, invoices, tickets };
+  const [contacts, quotes, invoices, tickets, calls] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray()]);
+  return { contacts, quotes, invoices, tickets, calls };
 }
 
 /** Switches it on here. Only what happens from now on sets it off. */
@@ -46,7 +46,7 @@ export async function switchOn(id: string, now = new Date()): Promise<void> {
   const problems = automationProblems(a);
   if (problems.length) throw new Error(problems.join(' '));
   const at = now.toISOString();
-  const seen = matches(a, await world(), at.slice(0, 10)).map(m => m.key);
+  const seen = matches(a, await world(), at).map(m => m.key);
   await db.automations.update(id, { enabled: true, deviceId: automationDevice(), enabledAt: at, seen, held: [], updatedAt: at });
 }
 
@@ -77,8 +77,8 @@ async function startRuns(a: Automation, list: Match[], at: string): Promise<numb
   for (const m of list) {
     const c = await db.contacts.get(m.contactId);
     if (!c || c.isDeleted) continue;
-    // Stages can go back and forth, and one automation can move someone into another's trigger.
-    if (a.trigger.kind === 'stage' && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
+    // Stages and scores go up and down, and one automation can move someone into another's trigger.
+    if ((a.trigger.kind === 'stage' || a.trigger.kind === 'lead_hot') && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
     await db.automationRuns.add({
       id: newRecordId(), automationId: a.id, automationName: a.name, contactId: m.contactId, contactName: c.name, ref: m.ref,
       steps: a.steps, at: 0, status: 'waiting', dueAt: at, log: [{ at, text: 'Started' }], startedAt: at, updatedAt: at,
@@ -93,10 +93,10 @@ async function look(now: Date): Promise<number> {
   const at = now.toISOString();
   let started = 0;
   for (const { id } of await db.automations.toArray()) {
-    started += await db.transaction('rw', [db.automations, db.automationRuns, db.contacts, db.quotes, db.invoices, db.customerTickets], async () => {
+    started += await db.transaction('rw', [db.automations, db.automationRuns, db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs], async () => {
       const a = await db.automations.get(id);
       if (!a || !runsHere(a)) return 0;
-      const all = matches(a, await world(), at.slice(0, 10));
+      const all = matches(a, await world(), at);
       const seen = new Set(a.seen), keys = all.map(m => m.key);
       const fresh = all.filter(m => !seen.has(m.key));
       if (!fresh.length && keys.length === seen.size) return 0;

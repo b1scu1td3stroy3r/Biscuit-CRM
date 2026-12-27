@@ -18,6 +18,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 ## What it does
 
 - **Sales and customers:** pipeline from lead to customer service, Companies House lookup, sales templates, projects (Kanban and Gantt).
+  - **Lead scores:** hot, warm or cold from calls, quotes, past purchases and source, with every point explained.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
 - **Customer service and IT:** tickets for customers and staff, with a history of who did what, shared with the team. HR requests stay private to the computer they're written on.
 - **Finance:** numbered PDF invoices sent from your own Gmail or Outlook, part payments, automatic reminders, credit holds, 20 currencies, a double-entry ledger, P&L and balance sheet, VAT on cash or invoice basis, credit notes and refunds, supplier bills and Bacs payment files. VAT is only added once your VAT number is saved.
@@ -78,6 +79,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points are a sensible starting guess, not worked out from real sales.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.

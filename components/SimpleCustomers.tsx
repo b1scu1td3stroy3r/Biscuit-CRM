@@ -6,8 +6,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Phone, Plus, Search } from 'lucide-react';
+import { byScore } from '../packages/storage/src/leadScore';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
+import { LeadBadge, useLeadScores } from './LeadScore';
 import { CustomerFilter, customerRows } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -29,7 +31,11 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setInvoices, error: () => {} });
     return () => sub.unsubscribe();
   }, []);
-  const rows = useMemo(() => customerRows(contacts, invoices, new Date().toISOString().slice(0, 10), search, filter), [contacts, invoices, search, filter]);
+  const scores = useLeadScores(contacts);
+  const rows = useMemo(() => {
+    const list = customerRows(contacts, invoices, new Date().toISOString().slice(0, 10), search, filter);
+    return filter === 'leads' ? list.sort((a, b) => byScore(scores)(a.contact, b.contact)) : list;
+  }, [contacts, invoices, search, filter, scores]);
   const act = 'rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800';
   return (
     <section aria-label="Customers" className="space-y-4">
@@ -57,6 +63,7 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
                 <span className="block truncate text-sm font-bold text-slate-100 hover:text-amber-300">{r.name}</span>
                 <span className="block truncate text-xs text-slate-400">{[r.person, r.contact.email, r.lead ? 'Not bought yet' : ''].filter(Boolean).join(' · ')}</span>
               </button>
+              <LeadBadge score={scores.get(r.contact.id!)} className="self-start md:self-auto" />
               {r.owed > 0 && <span className={`text-sm font-semibold ${r.overdue ? 'text-rose-300' : 'text-slate-200'}`}>{gbp(r.owed)} {r.overdue ? 'overdue' : 'owed'}</span>}
               <span className="flex gap-2">
                 {r.contact.phone && <a href={`tel:${r.contact.phone.replace(/[^0-9+]/g, '')}`} aria-label={`Call ${r.name}`} className={`${act} inline-flex items-center`}><Phone className="h-4 w-4" /></a>}
