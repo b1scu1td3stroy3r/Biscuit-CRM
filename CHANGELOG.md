@@ -10,6 +10,8 @@
 - Team sync lists what's shared in proper English ("time entries", not "time entrys").
 - Vacancies: a note such as "too old" or "in her fifties" now gets the warning about age. Only questions about age did before.
 - Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
+- Till: if two computers refund the same receipt while one is offline, Biscuit now says so. The guide says to keep the tab open if the internet goes.
+- Repeat invoices only say + VAT if the business has a VAT number.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
 
 **Courses for staff** (27 December 2026)
