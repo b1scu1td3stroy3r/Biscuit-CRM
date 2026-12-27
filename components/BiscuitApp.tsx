@@ -6,6 +6,7 @@ import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import WarehouseDesk from '../components/WarehouseDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
 import { TicketNotice } from '../components/TicketTargets';
@@ -128,7 +129,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'boards' | 'contracts' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -150,14 +151,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'jobs', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'warehouse', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'table', 'gantt', 'hub']
+    allowedTabs: ['procurement', 'warehouse', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
@@ -1223,6 +1224,7 @@ function Dashboard() {
     { title: 'Stock and suppliers', items: [
       more('Suppliers and purchase orders', 'procurement'),
       more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
+      more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
       more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
     ] },
@@ -1753,6 +1755,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('warehouse')) && (
+          <button
+            onClick={() => setViewMode('warehouse')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Warehouse
+          </button>
+        )}
+
         {(isMD || department === 'Operations' || allowedTabs.includes('operations')) && (
           <button
             onClick={() => setViewMode('operations' as any)}
@@ -1972,6 +1983,9 @@ function Dashboard() {
       {viewMode === 'jobs' && (isMD || allowedTabs.includes('jobs')) && (
         <JobsDesk fromQuote={quoteToBook} onFromQuote={() => setQuoteToBook(null)} me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
       )}
+
+      {/* Screen: Warehouse */}
+      {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}

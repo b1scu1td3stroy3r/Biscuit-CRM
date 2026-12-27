@@ -12,7 +12,9 @@ import { Wrench, Truck, Box, CheckSquare, Square, MapPin, ArrowRight, CheckCircl
 import { db } from "../packages/storage/src/db";
 import { addRecord } from "../packages/storage/src/recordTables";
 import { OrderLine, packProblems } from "../packages/storage/src/stock";
-import { cancelOrder, dispatchOrder } from "../packages/storage/src/stockStore";
+import { PickStock } from './WarehouseDesk';
+import { holdings, movesOf, placeName, StockPart, StockPlace } from '../packages/storage/src/warehouse';
+import { cancelOrder, dispatchOrder, findItem } from "../packages/storage/src/stockStore";
 
 export type OrderItem = OrderLine;
 
@@ -36,8 +38,11 @@ function escapeHtml(s: string) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function printPackingSlip(o: DispatchOrder) {
-  const rows = o.items.map(i => `<tr><td>${escapeHtml(String(i.quantity))}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.sku || "")}</td><td>${escapeHtml(i.location || "")}</td></tr>`).join("");
+/** Where a line was picked from, for the screen and the packing slip. */
+const from = (i: OrderItem, places: StockPlace[]) => (i.picks?.length ? i.picks.map(p => `${p.qty} from ${[p.place && placeName(places.find(x => x.id === p.place)), p.batch].filter(Boolean).join(", ")}`).join("; ") : i.location || "");
+
+function printPackingSlip(o: DispatchOrder, places: StockPlace[]) {
+  const rows = o.items.map(i => `<tr><td>${escapeHtml(String(i.quantity))}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.sku || "")}</td><td>${escapeHtml(from(i, places))}</td></tr>`).join("");
   printHtml(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div><table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div></body></html>`);
 }
 
@@ -59,11 +64,23 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
     return () => sub.unsubscribe();
   }, []);
 
+  const [picking, setPicking] = useState<{ order: DispatchOrder; line: OrderItem } | null>(null);
+  const [places, setPlaces] = useState<StockPlace[]>([]);
+  useEffect(() => { const s = liveQuery(() => db.stockPlaces.toArray()).subscribe({ next: setPlaces, error: () => {} }); return () => s.unsubscribe(); }, []);
+
   const save = (o: DispatchOrder) => db.table("dispatchOrders").put(o);
 
   const togglePick = async (o: DispatchOrder, line: OrderItem) => {
     if (line.status === "Backordered") return;
-    const items = o.items.map(i => (i.id === line.id ? { ...i, status: i.status === "Picked" ? ("Reserved" as const) : ("Picked" as const) } : i));
+    // Anything kept by shelf, batch or serial number asks which ones first.
+    if (line.status !== "Picked" && line.sku && line.reservedQty) {
+      const item = await findItem(line.sku);
+      if (item && (item.tracks || holdings(movesOf(item, await db.stockMovements.toArray())).length)) return setPicking({ order: o, line: { ...line, sku: item.sku } });
+    }
+    await setPicked(o, line);
+  };
+  const setPicked = async (o: DispatchOrder, line: OrderItem, picks?: StockPart[]) => {
+    const items = o.items.map(i => (i.id === line.id ? { ...i, picks, status: i.status === "Picked" ? ("Reserved" as const) : ("Picked" as const) } : i));
     await save({ ...o, items, status: items.every(i => i.status === "Picked") ? "Picked" : "Ready for Picking" });
   };
 
@@ -173,7 +190,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
                               )
                             ) : <span className="text-[10px] text-slate-400">{i.status}</span>}
                           </div>
-                          {i.location && <div className="text-[10px] text-amber-400/90 font-mono mt-1 flex items-center gap-1"><Box className="w-3 h-3" /> {i.location}</div>}
+                          {from(i, places) && <div className="text-[10px] text-amber-400/90 font-mono mt-1 flex items-center gap-1"><Box className="w-3 h-3 shrink-0" /> {from(i, places)}</div>}
                         </div>
                       ))}
                     </div>
@@ -181,7 +198,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
                   <td className="py-3 px-4">{o.carrier ? <><div className="font-semibold text-slate-200">{o.carrier}</div>{o.trackingCode && <div className="text-[10px] font-mono text-teal-400">{o.trackingCode}</div>}{o.shippingCost != null && <div className="text-[10px] text-slate-400">£{o.shippingCost.toFixed(2)}</div>}</> : <span className="text-[10px] text-slate-500">Set at dispatch</span>}</td>
                   <td className="py-3 px-4"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${o.status === "Dispatched" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" : o.status === "Cancelled" ? "bg-slate-800 text-slate-400 border-slate-700" : o.status === "Packaged" ? "bg-sky-500/20 text-sky-300 border-sky-500/30" : "bg-amber-500/20 text-amber-300 border-amber-500/30"}`}>{o.status === "Packaged" ? "Packed" : o.status}</span></td>
                   <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-                    {o.status !== "Cancelled" && <button onClick={() => printPackingSlip(o)} title="Print packing slip and address label" className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"><Printer className="w-3.5 h-3.5" /></button>}
+                    {o.status !== "Cancelled" && <button onClick={() => printPackingSlip(o, places)} title="Print packing slip and address label" className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"><Printer className="w-3.5 h-3.5" /></button>}
                     {(o.status === "Ready for Picking" || o.status === "Picked") && <button onClick={() => pack(o)} className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-[11px] inline-flex items-center gap-1">Pack <ArrowRight className="w-3 h-3" /></button>}
                     {o.status === "Packaged" && <button onClick={() => openDispatch(o)} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1">Dispatch <CheckCircle2 className="w-3 h-3" /></button>}
                     {o.status !== "Dispatched" && o.status !== "Cancelled" && <button onClick={() => cancel(o)} title="Cancel order" className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/50 text-slate-400"><Ban className="w-3.5 h-3.5" /></button>}
@@ -192,6 +209,8 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
           </table>
         </div>
       )}
+
+      {picking && <PickStock sku={picking.line.sku!} need={picking.line.reservedQty!} orderId={picking.order.id} lineId={picking.line.id} onClose={() => setPicking(null)} onPicked={async parts => { const p = picking; setPicking(null); await setPicked(p.order, p.line, parts); }} />}
 
       {active && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Dispatch">

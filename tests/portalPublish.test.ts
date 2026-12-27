@@ -57,7 +57,8 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
     expect([m.to, m.text.startsWith('Hello Pat,'), loadPortal()]).toEqual(['pat@example.com', true, { url: HOST, token: TOKEN }]);
     const open = await signIn(m.text), { html } = await open();
     for (const s of ['Acme Plumbing', 'Pat Marker', 'INV-0001', '£120.00', 'due 15 December 2026', 'Q-0001', '(10% off)', '£108.00', 'Valid until 31 January 2027', '5 January 2027, 09:30', 'Fit a tap']) expect(html, s).toContain(s);
-    for (const s of ['Sam', 'INV-0002', 'Other Ltd', '12345678', '00-11-22', '1.23', 'High Street']) expect(html, s).not.toContain(s);
+    // Whole names: a random ID on the page can have “Sam” in it by chance.
+    for (const s of ['Sam Other', 'secret job', 'sam@example.com', 'INV-0002', 'Other Ltd', '12345678', '00-11-22', '1.23', 'High Street']) expect(html, s).not.toContain(s);
     // The secret is only in the email.
     const secret = linkIn(m.text).split('.')[1];
     expect(JSON.stringify([await db.portalAccess.toArray(), [...store]])).not.toContain(secret);
