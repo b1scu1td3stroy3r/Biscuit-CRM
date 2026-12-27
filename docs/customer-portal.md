@@ -82,7 +82,7 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 
 **Deleting.** A copy goes 30 days after Biscuit last refreshed it, or at once when access is removed or the portal is switched off. Cloudflare can restore this kind of storage to any point in the past 30 days, so deleted copies exist there for up to 30 more, still locked. The privacy notice must say that.
 
-**Logs.** Cloudflare's logs for a new Worker are on unless turned off, keep request addresses and can include visitors' IP addresses, for up to 7 days. The portal's settings turn them off, and a set-up check confirms it.
+**Logs.** Cloudflare's logs can be on by default for a new Worker (its documentation disagrees with itself). They keep request addresses and can include visitors' IP addresses, for up to 7 days. The portal's settings turn them off, and a set-up check confirms it.
 
 **Place.** Storage is created in Cloudflare's EU jurisdiction. That controls where it's kept, not where a request passes through.
 
