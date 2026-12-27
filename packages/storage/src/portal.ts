@@ -9,20 +9,24 @@
 // Every address is in ROUTES, and nothing outside it is answered. The tests
 // need an attack for each one, so a new route fails them until it has some.
 
-import { CORS, json, timingSafeEqualStr } from './edgeWorkerRelay';
-import { formToken, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
-import { cleanCopy, copyHtml, pageHtml, type PortalCopy } from './portalPage';
-import { DEVICE_LIFE, PortalStore } from './portalStore';
+import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
+import { formToken, lockAsk, lockReply, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
+import { canAnswer, cleanCopy, copyHtml, londonDay, pageHtml, type PortalCopy } from './portalPage';
+import { DEVICE_LIFE, INBOX, PortalStore, type InboxStore } from './portalStore';
 
 export const PORTAL_COOKIE = '__Host-portal';
-const MAX_FORM = 4 * 1024;
+const MAX_FORM = 16 * 1024;
 const MAX_LINK = 4 * 1024;
 const MAX_COPY = 512 * 1024;
 
-/** `biscuit` needs the publishing token, `link` an unused link, and `device` the cookie. */
+/** `biscuit` and `inbox` need the publishing token, `link` an unused link, `device` the cookie, and `anyone` nothing. */
 export const ROUTES = {
   home: { method: 'GET', path: /^\/$/, who: 'device' },
   signOut: { method: 'POST', path: /^\/sign-out$/, who: 'device' },
+  answer: { method: 'POST', path: /^\/answer$/, who: 'device' },
+  message: { method: 'POST', path: /^\/message$/, who: 'device' },
+  newLink: { method: 'GET', path: /^\/new-link$/, who: 'anyone' },
+  askLink: { method: 'POST', path: /^\/new-link$/, who: 'anyone' },
   link: { method: 'GET', path: /^\/in\/([^/]+)$/, who: 'link' },
   useLink: { method: 'POST', path: /^\/in\/([^/]+)$/, who: 'link' },
   list: { method: 'GET', path: /^\/api\/customers\/([^/]+)$/, who: 'biscuit' },
@@ -30,7 +34,12 @@ export const ROUTES = {
   addLink: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)$/, who: 'biscuit' },
   removeAccess: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)$/, who: 'biscuit' },
   setCopy: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)\/copy$/, who: 'biscuit' },
-} as const satisfies Record<string, { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: RegExp; who: 'device' | 'link' | 'biscuit' }>;
+  sends: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/sends$/, who: 'biscuit' },
+  doneSend: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/sends\/([^/]+)$/, who: 'biscuit' },
+  forgetAnswer: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/answers\/([^/]+)$/, who: 'biscuit' },
+  inbox: { method: 'GET', path: /^\/api\/inbox$/, who: 'inbox' },
+  doneInbox: { method: 'DELETE', path: /^\/api\/inbox\/([^/]+)$/, who: 'inbox' },
+} as const satisfies Record<string, { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: RegExp; who: 'device' | 'link' | 'biscuit' | 'inbox' | 'anyone' }>;
 export type RouteName = keyof typeof ROUTES;
 
 export interface PortalEnv {
@@ -56,9 +65,14 @@ function page(title: string, body: string, status = 200, headers: Record<string,
 }
 
 // Each of these is the same whatever the reason, so nobody learns whether a customer, link or device exists.
-const signedOut = () => page('You’re not signed in here', '<p>Use the link you were emailed. If it has stopped working, ask the business for a new one.</p>', 403);
-const deadLink = () => page('This link doesn’t work', '<p>Links work once, for 7 days. If you’ve used yours on this device, <a href="/">open your page</a>.</p><p>If you haven’t used it, someone else may have. Tell the business, and ask for a new one.</p>', 404);
+const signedOut = () => page('You’re not signed in here', '<p>Use the link you were emailed. If it has stopped working, <a href="/new-link">ask for a new one</a>.</p>', 403);
+const deadLink = () => page('This link doesn’t work', '<p>Links work once, for 7 days. If you’ve used yours on this device, <a href="/">open your page</a>.</p><p>If you haven’t used it, someone else may have. Tell the business, and <a href="/new-link">ask for a new one</a>.</p>', 404);
 const refused = () => page('That didn’t work', '<p>Please <a href="/">go back to your page</a> and try again.</p>', 403);
+const stale = () => page('That page was out of date', '<p>It may have been sent already. <a href="/">Go back to your page</a> to check.</p>', 409);
+const changed = () => page('That quote has changed or run out', '<p>Nothing was sent. <a href="/">Go back to your page</a> to see the latest, or contact the business.</p>', 409);
+const tooMany = () => page('You’ve sent a lot today', '<p>That wasn’t sent. Please ring the business, or try again tomorrow.</p>', 429);
+const tryAgain = (why: string) => page('That wasn’t sent', `<p>${why}</p><p><a href="/">Go back to your page</a></p>`, 400);
+const askForm = (problem = '') => page('Ask for a new link', `${problem ? `<p>${problem}</p>` : ''}<p>Type the email address the business has for you. If it’s on their records, they can send a new link to it.</p><form method="post"><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><button>Ask</button></form>`, problem ? 400 : 200);
 const notFound = () => page('Page not found', '<p><a href="/">Go to your page</a></p>', 404);
 
 /** `<customer>.<secret>`, from a link or a cookie. */
@@ -85,10 +99,16 @@ function whose(request: Request, route: NonNullable<ReturnType<typeof findRoute>
   const who = ROUTES[route.name].who;
   if (who === 'device') return cookiePass(request)?.customer ?? null;
   if (who === 'link') return pass(route.parts[0])?.customer ?? null;
+  if (who === 'anyone' || who === 'inbox') return route.parts.every((p) => PORTAL_ID.test(p)) ? INBOX : null;
   return route.parts.every((p) => PORTAL_ID.test(p)) ? route.parts[0] : null;
 }
 
-/** The Worker. `send` passes a request to one customer's own object. */
+/** Set by a customer's object when they've sent something. It's taken off before the answer leaves. */
+const RANG = 'x-biscuit-rang';
+/** Only the Worker asks this. It isn't in ROUTES, so nobody outside can. */
+const RING = '/~ring';
+
+/** The Worker. `send` passes a request to one customer's own object, or to the inbox. */
 export async function handlePortalRequest(request: Request, env: PortalEnv, send: (customer: string, request: Request) => Promise<Response>): Promise<Response> {
   const url = new URL(request.url), api = url.pathname.startsWith('/api/');
   if ((env.PUBLISH_TOKEN || '').length < 32) return json({ error: 'The portal is not configured.' }, 503);
@@ -103,8 +123,14 @@ export async function handlePortalRequest(request: Request, env: PortalEnv, send
   // Forms must come from this exact address. A neighbour on workers.dev counts as the same site, so SameSite isn't enough.
   if (request.method === 'POST' && request.headers.get('origin') !== url.origin) return refused();
   const customer = whose(request, route);
-  if (!customer) return who === 'biscuit' ? json({ error: 'Not found.' }, 404) : who === 'link' ? deadLink() : signedOut();
-  return send(customer, request);
+  if (!customer) return api ? json({ error: 'Not found.' }, 404) : who === 'link' ? deadLink() : signedOut();
+  const answer = await send(customer, request);
+  if (!answer.headers.has(RANG)) return answer;
+  // If this fails, Biscuit still finds it when it looks at every customer once an hour.
+  try { await send(INBOX, new Request(`${url.origin}${RING}`, { method: 'POST', body: customer })); } catch { /* found within the hour */ }
+  const headers = new Headers(answer.headers);
+  headers.delete(RANG);
+  return new Response(answer.body, { status: answer.status, headers });
 }
 
 /** Reads a body, or gives null if it's over the limit. */
@@ -116,8 +142,16 @@ async function read(request: Request, max: number): Promise<string | null> {
 const isLocked = (v: any, copy: boolean): v is Locked =>
   !!v && typeof v === 'object' && /^[\w-]{16}$/.test(v.iv) && typeof v.data === 'string' && /^[\w-]{22,}$/.test(v.data) && (copy ? /^[\w-]{87}$/.test(v.from) : v.from === undefined);
 
-/** One customer's own object. `store` holds that customer and no other. */
-export async function handleCustomerRequest(request: Request, store: PortalStore): Promise<Response> {
+const oneLine = (s: string | null, max: number) => (s || '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, max);
+/** Enough to recognise an address for 10 minutes, and not to learn it. IPv6 goes by network, because one person has billions. */
+const addressHash = (request: Request, token: string) => { const ip = request.headers.get('cf-connecting-ip') || ''; return hmacHex(token, `ask|${ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip}`); };
+
+/** An object holds either one customer (`store`) or the inbox, never both. `token` is the publishing token. */
+export interface PortalDesk { store: PortalStore; inbox: InboxStore; token: string }
+
+/** One customer's own object, or the inbox. */
+export async function handleCustomerRequest(request: Request, { store, inbox, token }: PortalDesk): Promise<Response> {
+  if (new URL(request.url).pathname === RING) { await inbox.ring(newPortalId(), await request.text()); return json({ rang: true }); }
   const route = findRoute(request), customer = route && whose(request, route);
   if (!route || !customer) return notFound();
   const [, id] = route.parts;
@@ -131,15 +165,59 @@ export async function handleCustomerRequest(request: Request, store: PortalStore
       if (device.copy) try { copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy)); } catch { /* shown as nothing yet */ }
       const out = `<form method="post" action="/sign-out"><input type="hidden" name="token" value="${await formToken(secret, 'sign-out')}"><button>Sign out on this device</button></form>`;
       if (!copy) return page('Nothing to show yet', `<p>The business hasn’t shared anything recently. Please contact them if you were expecting something.</p>${out}`);
-      return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out));
+      const answers = Object.fromEntries(copy.quotes.flatMap((q) => { const said = q.ref && store.said(q.ref); return said ? [[q.ref, said] as const] : []; }));
+      const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, messaged: store.messaged(device.id) } : undefined;
+      return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out, acts));
     }
     case 'signOut': {
       const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
       if (!device) return signedOut();
       const sent = new URLSearchParams((await read(request, MAX_FORM)) || '').get('token') || '';
       if (!timingSafeEqualStr(sent, await formToken(secret, 'sign-out'))) return refused();
-      await store.remove(device.id);
+      await store.remove(device.id, true);
       return page('You’re signed out', '<p>To come back, ask the business for a new link.</p>', 200, { 'Set-Cookie': `${PORTAL_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0` });
+    }
+    case 'answer':
+    case 'message': {
+      const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
+      if (!device) return signedOut();
+      const text = await read(request, MAX_FORM);
+      if (text === null) return tryAgain('It was too long.');
+      const sent = new URLSearchParams(text), turn = store.turn(device.id);
+      if (!timingSafeEqualStr(sent.get('token') || '', await formToken(secret, `send|${turn}`))) return stale();
+      let copy: PortalCopy;
+      try { copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy!)); } catch { return stale(); }
+      if (!copy.reply) return refused();
+      let body: object, answer: { ref: string; yes: boolean } | undefined;
+      if (route.name === 'answer') {
+        // Only what this customer's own copy holds, and only while it can be answered.
+        const q = copy.quotes.find((x) => x.ref && x.ref === sent.get('quote')), say = sent.get('say'), name = oneLine(sent.get('name'), 80);
+        if (!q || !canAnswer(q, londonDay(Date.now()))) return changed();
+        if (say !== 'yes' && say !== 'no') return refused();
+        if (say === 'yes' && name.length < 2) return tryAgain('Type your name to say yes.');
+        answer = { ref: q.ref, yes: say === 'yes' };
+        body = { kind: say, name, quote: { ref: q.ref, number: q.number, version: q.version, total: q.total } };
+      } else {
+        const message = (sent.get('text') || '').replace(/\r\n/g, '\n').trim();
+        if (!message) return tryAgain('Type a message first.');
+        if (message.length > 2000) return tryAgain('It was too long. Keep it to 2,000 characters.');
+        body = { kind: 'message', text: message };
+      }
+      const id = newPortalId(), locked = await lockReply(customer, device.id, id, copy.reply, { ...body, at: Date.now() });
+      // The slow part is done. If this form was used, or the device removed, meanwhile, this is refused.
+      const done = store.send({ id, access: device.id, turn, body: locked, answer });
+      if (done === 'stale') return stale();
+      if (done === 'full') return tooMany();
+      return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', ...(done === 'sent' ? { [RANG]: '1' } : {}) } });
+    }
+    case 'newLink': return askForm();
+    case 'askLink': {
+      const email = oneLine(new URLSearchParams((await read(request, MAX_FORM)) || '').get('email'), 255);
+      if (email.length > 254 || !/^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/.test(email)) return askForm('That isn’t an email address.');
+      const ask = newPortalId();
+      if (!(await inbox.ask(ask, await lockAsk(token, ask, { email, at: Date.now() }), await addressHash(request, token)))) return page('Please wait', '<p>That’s a lot of requests. Try again in 10 minutes, or ring the business.</p>', 429);
+      // The same whoever it is. Only a person at the business finds out whether they have that address.
+      return page('Thank you', '<p>If that address is on the business’s records, they can send a new link to it. Someone has to do that by hand, so it may take a while. If it’s urgent, ring them.</p>');
     }
     case 'link': {
       // Opening it uses nothing up, because email scanners open links too.
@@ -156,6 +234,11 @@ export async function handleCustomerRequest(request: Request, store: PortalStore
       if (!store.enter(link.id, check, await secretCheck(mine, 'device'), key)) return deadLink();
       return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'Set-Cookie': `${PORTAL_COOKIE}=${customer}.${mine}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_LIFE / 1000}` } });
     }
+    case 'sends': return json({ sends: store.sends() });
+    case 'doneSend': await store.doneSend(id); return json({ done: true });
+    case 'forgetAnswer': store.forgetAnswer(id); return json({ done: true });
+    case 'inbox': return json({ items: inbox.items() });
+    case 'doneInbox': inbox.done(route.parts[0]); return json({ done: true });
     case 'list': return json({ access: store.list() });
     case 'removeCustomer': await store.removeAll(); return json({ removed: true });
     case 'removeAccess': await store.remove(id); return json({ removed: true });

@@ -65,7 +65,9 @@ export default function Privacy() {
         If your business sets up the optional customer portal (experimental), it runs on your own Cloudflare account, in the EU. For each customer
         you choose, Biscuit puts a copy of their quotes, invoices and visits there, with your business&apos;s name, phone and email. It never sends bank
         details, costs or notes about them. Each copy is encrypted so that it opens only with a cookie on the customer&apos;s own device. That cookie
-        is needed to sign them in, and there are no others. A copy is deleted when you remove their access, or 30 days after Biscuit last refreshed it.
+        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, their name, or a message) is encrypted
+        so that only your Biscuit can read it, and deleted once collected or after 30 days. If someone asks for a new link, the email address they
+        type is kept the same way, with a scrambled version of their network address for about a day to stop floods. A copy is deleted when you remove their access, or 30 days after Biscuit last refreshed it.
         Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. As with the relay, Cloudflare sees visitors&apos; IP addresses,
         and the set-up turns off its request logs. You decide who gets a page, so tell your customers about it in your own privacy notice.
       </p>

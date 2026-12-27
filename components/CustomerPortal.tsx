@@ -8,8 +8,10 @@ import { liveQuery } from 'dexie';
 import { AlertTriangle, Eye, KeyRound, Laptop, Mail, RefreshCw, Trash2, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
-import { checkCustomer, connectPortal, copyFor, disconnectPortal, giveAccess, keepPortal, loadPortal, PortalAccess, portalRun, removeAccess, removeCustomer, removeStranger, switchOffPortal } from '../packages/storage/src/portalClient';
+import { checkCustomer, connectPortal, copyFor, disconnectPortal, giveAccess, keepPortal, loadPortal, PortalAccess, portalRun, removeAccess, removeCustomer, removeStranger, switchOffPortal, withActs } from '../packages/storage/src/portalClient';
 import { copyHtml, pageHtml } from '../packages/storage/src/portalPage';
+import { collectReplies, confirmReply, PortalReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
+import type { Quote } from '../packages/storage/src/quoting';
 import { LINK_LIFE } from '../packages/storage/src/portalStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -44,7 +46,7 @@ function useAccess(contactId?: number): PortalAccess[] | null {
 function Preview({ contact, onClose }: { contact: Contact; onClose: () => void }) {
   const [html, setHtml] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => { copyFor(contact.id!).then((c) => setHtml(pageHtml(c.business.name || 'Your page', copyHtml(c, Date.now())))).catch((e) => setError(e.message)); }, [contact.id]);
+  useEffect(() => { copyFor(contact.id!).then((c) => withActs(c, 'preview', 'preview')).then((c) => setHtml(pageHtml(c.business.name || 'Your page', copyHtml(c, Date.now(), '', { token: '', answers: {} })))).catch((e) => setError(e.message)); }, [contact.id]);
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={`What ${nameOf(contact)} will see`}>
       <div className="mt-6 w-full max-w-2xl space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
@@ -119,6 +121,58 @@ export function CustomerPortalCard({ contact, by }: { contact: Contact; by?: str
   return <div><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Customer portal</span><Access key={contact.id} contact={contact} by={by} rows={rows} /></div>;
 }
 
+function useReplies(): PortalReply[] {
+  const [rows, setRows] = useState<PortalReply[]>([]);
+  useEffect(() => {
+    const s = liveQuery(() => db.portalReplies.where('state').equals('new').toArray()).subscribe({ next: (r) => setRows(r.sort((a, b) => a.at.localeCompare(b.at))), error: () => setRows([]) });
+    return () => s.unsubscribe();
+  }, []);
+  return rows;
+}
+/** How many are waiting, for the tab. */
+export function PortalWaiting() { const n = useReplies().length; return n ? <> ({n})</> : null; }
+
+/** What a customer said about a quote, and whether it can be acted on. */
+function Answer({ reply: r, name, by, onDone }: { reply: PortalReply; name: string; by?: string; onDone?: (said: string) => void }) {
+  const { note, busy, act } = useAct();
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    const s = liveQuery(() => quoteFor(r)).subscribe({ next: (f) => setProblem('problem' in f ? f.problem : ''), error: () => setProblem('This couldn’t be checked. Reload the page to try again.') });
+    return () => s.unsubscribe();
+  }, [r]);
+  const q = r.quote!, yes = r.kind === 'yes';
+  return (
+    <div role="status" className={`space-y-2 rounded-lg border p-3 text-xs ${yes ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/60'}`}>
+      <p className="break-words text-slate-100"><b>{name} says {yes ? 'yes' : 'no'}</b> to {q.number}{q.version > 1 ? ` version ${q.version}` : ''}, £{q.total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, on {day(r.at)}{r.name ? `. The name typed was “${r.name}”` : ''}.</p>
+      {problem ? <p className="text-amber-200">{problem}</p> : yes && <p className="text-slate-400">A typed name doesn’t prove who agreed. For a big job, ring them first.</p>}
+      <NoteBox note={note} />
+      <div className="flex flex-wrap gap-1.5">
+        {problem === '' && <button disabled={busy} onClick={() => act(async () => { await confirmReply(r.id, by); onDone?.(yes ? 'Accepted.' : 'Marked as declined.'); return 'Done.'; })} className={`${btn} ${yes ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-white'}`}>{yes ? 'Confirm: it’s accepted' : 'Mark it declined'}</button>}
+        <button disabled={busy} onClick={() => act(async () => { await setAside(r.id, by); return 'Set aside.'; })} className={`${btn} bg-slate-800 text-slate-200`}>{problem ? 'Dismiss' : 'Set aside, so they can answer again'}</button>
+      </div>
+    </div>
+  );
+}
+/** On the quote itself. */
+export function CustomerSaid({ quote, by, onDone }: { quote: Quote; by?: string; onDone: (said: string) => void }) {
+  const mine = useReplies().filter((r) => r.quote && r.contactId != null && r.contactId === quote.contactId && r.quote.number === quote.number && r.quote.version === quote.version);
+  return <>{mine.map((r) => <Answer key={r.id} reply={r} name={quote.customerName} by={by} onDone={onDone} />)}</>;
+}
+
+/** Someone who isn't signed in wants a new link. Anyone can type any address. */
+function Asked({ reply: r, contacts, by, onOpen }: { reply: PortalReply; contacts: Contact[]; by?: string; onOpen: (c: Contact) => void }) {
+  const { note, busy, act } = useAct();
+  const who = whoHas(r.email, contacts);
+  return (
+    <div role="status" className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3 text-xs">
+      <p className="break-words text-slate-100">Someone typed <b>{r.email}</b> on {day(r.at)} and asked for a new link.</p>
+      <p className="text-slate-400">{who.length ? `That’s the address on ${who.map(nameOf).join(' and ')}. A link only ever goes to the address on their record.` : 'No customer has that address. Don’t add it to one because of this: if someone says it’s theirs, ring them on a number you already have.'}</p>
+      <NoteBox note={note} />
+      <div className="flex flex-wrap gap-1.5">{who.map((c) => <button key={c.id} disabled={busy} onClick={() => act(async () => { onOpen(c); await setAside(r.id, by); return ''; })} className={`${btn} bg-amber-500 text-slate-950`}>Open {nameOf(c)}</button>)}<button disabled={busy} onClick={() => act(async () => { await setAside(r.id, by); return ''; })} className={`${btn} bg-slate-800 text-slate-200`}>Dismiss</button></div>
+    </div>
+  );
+}
+
 function Connect({ onDone }: { onDone: () => void }) {
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
@@ -139,6 +193,7 @@ function Connect({ onDone }: { onDone: () => void }) {
 
 export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; by?: string }) {
   const rows = useAccess();
+  const replies = useReplies();
   const [on, setOn] = useState(() => !!loadPortal());
   const [chosen, setChosen] = useState('');
   const [run, setRun] = useState(portalRun);
@@ -151,17 +206,18 @@ export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; 
   const listed = people.filter((c) => mine(c).length || String(c.id) === chosen).sort((a, b) => Number(String(b.id) === chosen) - Number(String(a.id) === chosen));
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit sends their page a fresh copy while it’s open here; nothing on the page can reach back into Biscuit.</p>
+      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit sends their page a fresh copy while it’s open here; nothing on the page can change your records. If they say yes to a quote, a person here confirms it. Messages become support tickets.</p>
       <p role="note" className="flex max-w-2xl gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> Experimental. It holds real invoices on the internet, and nobody outside the project has tried to break in yet. Until they have, try it with made-up customers only.</p>
       <NoteBox note={note} />
       {!on ? <Connect onDone={() => setOn(true)} /> : (
         <>
           <div className={`${card} flex flex-wrap items-center gap-2 text-xs`}>
             <span className={`mr-auto ${run?.error ? 'text-rose-300' : 'text-slate-300'}`}>{run?.error ? `Pages aren’t being updated. ${run.error}` : run ? `Pages checked at ${new Date(run.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Pages are checked every minute while Biscuit is open.'}</span>
-            <button disabled={busy} onClick={() => act(async () => { const n = await keepPortal(true); return n ? `Sent ${n} fresh ${n === 1 ? 'copy' : 'copies'}.` : 'Nobody has access yet.'; })} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> Update now</button>
+            <button disabled={busy} onClick={() => act(async () => { const n = await keepPortal(true); await collectReplies(true); return n ? `Sent ${n} fresh ${n === 1 ? 'copy' : 'copies'}.` : 'Nobody has access yet.'; })} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> Update now</button>
             <button disabled={busy} onClick={() => { if (confirm('Disconnect this computer? Customers keep their access, but their pages stop updating from here.')) { disconnectPortal(); setOn(false); } }} className={`${btn} bg-slate-800 text-slate-200`}>Disconnect</button>
             <button disabled={busy} onClick={() => { if (confirm('Switch the portal off for everyone? Every customer is signed out and their page is deleted. You’d have to send new links.')) act(async () => { await switchOffPortal(); setOn(false); return 'It’s off, and every page has been deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Switch off</button>
           </div>
+          {replies.length > 0 && <section className="space-y-2" aria-label="Waiting for you"><h3 className="text-sm font-bold text-white">Waiting for you</h3>{replies.map((r) => (r.kind === 'ask' ? <Asked key={r.id} reply={r} contacts={people} by={by} onOpen={(c) => setChosen(String(c.id))} /> : <Answer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} />))}</section>}
           <section className={`${card} space-y-3`} aria-label="Give someone access">
             <h3 className="text-sm font-bold text-white">Give someone access</h3>
             <select aria-label="Choose a customer" className={`${input} max-w-sm`} value={listed.some((c) => String(c.id) === chosen && !mine(c).length) ? chosen : ''} onChange={(e) => setChosen(e.target.value)}><option value="">Choose a customer…</option>{people.filter((c) => !mine(c).length).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select>

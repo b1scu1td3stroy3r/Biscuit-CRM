@@ -2,17 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
 import { saveInvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { handleCustomerRequest, handlePortalRequest } from '../packages/storage/src/portal';
-import { checkCustomer, connectPortal, copyFor, giveAccess, keepPortal, loadPortal, portalRun, removeAccess, removeCustomer, REFRESH_MS, switchOffPortal } from '../packages/storage/src/portalClient';
+import { checkCustomer, connectPortal, copyFor, giveAccess, keepPortal, loadPortal, portalRun, removeAccess, removeCustomer, REFRESH_MS, switchOffPortal, withActs } from '../packages/storage/src/portalClient';
 import { buildCopy, MAX_COPY_BYTES } from '../packages/storage/src/portalCopy';
 import { linkAddress, newAccessLink } from '../packages/storage/src/portalKeys';
 import { cleanCopy, copyHtml } from '../packages/storage/src/portalPage';
+import { collectReplies, confirmReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
+import { lockAsk, lockReply, newReplyKeys, quoteRef } from '../packages/storage/src/portalKeys';
 import { SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
 import { portalObjects, sqlite } from './portalObjects';
 
 const HOST = 'https://portal.test', TOKEN = 'publishing-token-for-tests-0123456789', NOW = Date.parse('2026-12-27T15:00:00Z'), DAY = 86_400_000;
 const at = new Date(NOW).toISOString();
 let objects: ReturnType<typeof portalObjects>, down = false, asked: string[] = [];
-const worker = (r: Request) => handlePortalRequest(r, { PUBLISH_TOKEN: TOKEN }, (c, x) => handleCustomerRequest(x, objects.of(c).store));
+const worker = (r: Request) => handlePortalRequest(r, { PUBLISH_TOKEN: TOKEN }, (c, x) => handleCustomerRequest(x, objects.of(c)));
 const via = (async (u: string, i: any) => { asked.push(`${i.method} ${new URL(u).pathname}`); if (down) throw new TypeError('offline'); const { redirect: _, credentials: __, ...rest } = i; return worker(new Request(u, rest)); }) as unknown as typeof fetch;
 const store = new Map<string, string>();
 const line = (over = {}) => ({ description: 'Boiler service', quantity: 2, unitPrice: 50, vatCode: 'standard', ...over });
@@ -20,11 +22,18 @@ const invoice = (over: any = {}) => ({ id: 'i1', number: 'INV-0001', contactId: 
 const quote = (over: any = {}) => ({ id: 'q1', number: 'Q-0001', version: 1, contactId: 1, customerName: 'Pat', customerEmail: 'pat@example.com', lines: [{ ...line(), discountPct: 10, unitCost: 1.23 }], validUntil: '2027-01-31', depositPct: 25, orderType: 'on_account', status: 'sent', sentAt: at, createdBy: 'Jo', createdAt: at, updatedAt: at, ...over });
 const job = (over: any = {}) => ({ id: 'j1', number: 'JOB-1', contactId: 1, customerName: 'Pat', title: 'Fit a tap', address: '1 High Street', date: '2027-01-05', startTime: '09:30', plannedMinutes: 60, status: 'booked', minutes: 0, pricing: 'fixed', materials: [], createdAt: at, updatedAt: at, ...over });
 const linkIn = (text: string) => new URL(text.match(/https:\/\/\S+/)![0]).pathname;
+/** What a browser would send: the form's own hidden fields, plus what the customer filled in. */
+function fill(html: string, action: string, fields: Record<string, string>) {
+  const form = html.split('<form ').find((f) => f.includes(`action="${action}"`)) ?? '';
+  return { ...Object.fromEntries([...form.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]])), ...fields };
+}
 /** Uses the link in an email, and gives back a function that opens the page. */
 async function signIn(text: string) {
   const r = await worker(new Request(HOST + linkIn(text), { method: 'POST', headers: { origin: HOST } }));
   const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-  return async () => { const p = await worker(new Request(`${HOST}/`, { headers: { cookie } })); return { status: p.status, html: await p.text() }; };
+  const open = async () => { const p = await worker(new Request(`${HOST}/`, { headers: { cookie } })); return { status: p.status, html: await p.text() }; };
+  const send = async (action: string, fields: Record<string, string>) => (await worker(new Request(HOST + action, { method: 'POST', headers: { cookie, origin: HOST }, body: new URLSearchParams(fill((await open()).html, action, fields)) }))).status;
+  return Object.assign(open, { send });
 }
 
 describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
@@ -197,11 +206,145 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
 
   it('shares who has access with the team, but not this computer’s notes', () => {
     const spec = SYNCED_TABLES.find((s) => s.table === 'portalAccess')!;
-    expect(spec.only!.sort()).toEqual(['by', 'contactId', 'email', 'ended', 'madeAt', 'portalId', 'publicKey', 'updatedAt']);
+    expect(spec.only!.sort()).toEqual(['by', 'contactId', 'email', 'ended', 'madeAt', 'portalId', 'publicKey', 'replyKey', 'replyTo', 'updatedAt']);
   });
 
   it('previews exactly what the customer gets', async () => {
-    const open = await signIn((await giveAccess(1, 'Jo', via)).text), mine = copyHtml(await copyFor(1), Date.now());
-    expect((await open()).html).toContain(mine.slice(0, mine.indexOf('<footer>')));
+    const m = await giveAccess(1, 'Jo', via), [a] = await db.portalAccess.toArray(), open = await signIn(m.text);
+    const plain = (h: string) => h.replace(/value="[^"]*"/g, ''), mine = plain(copyHtml(await withActs(await copyFor(1), 'preview', 'preview'), Date.now(), '', { token: '', answers: {} }));
+    expect([plain((await open()).html).includes(mine.slice(0, mine.indexOf('<footer>'))), mine.includes('Yes, go ahead'), !!a.replyTo]).toEqual([true, true, true]);
+  });
+
+  it('puts a card link on an invoice only if it’s Stripe’s, live and for exactly what’s owed', async () => {
+    const [contact] = await db.contacts.toArray(), company = { name: 'A' };
+    const pay = (payLink: any, over = {}) => buildCopy({ contact, company, invoices: [invoice({ payLink, ...over })], quotes: [], jobs: [] } as any, NOW).invoices[0].pay;
+    const good = { id: 'plink_1', url: 'https://buy.stripe.com/abc123XYZ', amount: 120, turn: 0 };
+    expect(pay(good)).toBe(good.url);
+    for (const bad of [undefined, { ...good, closed: true }, { ...good, amount: 119 }, ...['https://buy.stripe.com.evil.test/abc123', 'http://buy.stripe.com/abc123', 'https://buy.stripe.com@evil.test/abc123', 'javascript:alert(1)', 'https://buy.stripe.com/abc"onclick=x', 'https://evil.test/buy.stripe.com/abc'].map((url) => ({ ...good, url }))]) expect(pay(bad), JSON.stringify(bad)).toBe('');
+    expect(pay(good, { currency: 'EUR' })).toBe('');
+    expect(copyHtml(cleanCopy({ invoices: [{ number: 'I', owed: 5, pay: 'https://evil.test/x' }] }), NOW)).not.toContain('evil');
+    await db.invoices.update('i1', { payLink: good } as any);
+    expect((await (await signIn((await giveAccess(1, 'Jo', via)).text))()).html).toContain('<a href="https://buy.stripe.com/abc123XYZ" rel="noreferrer">Pay £120.00 by card</a>');
+  });
+
+  it('brings a yes to a person, and changes the quote only when they confirm', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text);
+    expect(await open.send('/answer', { say: 'yes', name: 'Pat Jones' })).toBe(303);
+    await collectReplies(false, via); await collectReplies(true, via);
+    const [r, ...more] = await db.portalReplies.toArray();
+    expect([r, more]).toEqual([expect.objectContaining({ kind: 'yes', contactId: 1, name: 'Pat Jones', state: 'new', quote: expect.objectContaining({ number: 'Q-0001', version: 1, total: 108 }) }), []]);
+    expect([(await db.quotes.get('q1'))!.status, objects.of(r.portalId!).store.sends(), objects.of('inbox').inbox.items()]).toEqual(['sent', [], []]);
+    await confirmReply(r.id, 'Jo');
+    expect([(await db.quotes.get('q1'))!.status, (await db.portalReplies.get(r.id))!.state]).toEqual(['accepted', 'done']);
+    await expect(confirmReply(r.id, 'Jo')).rejects.toThrow('already dealt with');
+    await keepPortal(false, via);
+    expect((await open()).html).toMatch(/£108\.00 · Accepted/);
+  });
+
+  it('won’t take a yes to anything but what they saw', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text); await open.send('/answer', { say: 'yes', name: 'Pat' }); await collectReplies(false, via);
+    const [r] = await db.portalReplies.toArray(), was = (await db.quotes.get('q1'))!;
+    const why = async (patch: any) => { await db.quotes.put({ ...was, ...patch }); const f = await quoteFor(r); return 'problem' in f ? f.problem : 'fine'; };
+    expect(await why({})).toBe('fine');
+    for (const patch of [{ lines: [{ ...was.lines[0], unitPrice: 50.01 }] }, { lines: [{ ...was.lines[0], description: 'Boiler service.' }] }, { terms: 'New terms' }, { depositPct: 50 }, { validUntil: '2027-02-01' }, { version: 2 }, { status: 'draft' }, { status: 'superseded' }, { contactId: 2 }]) expect(await why(patch), JSON.stringify(patch)).toContain('has changed');
+    expect([await why({ status: 'accepted' }), await why({ status: 'declined' })]).toEqual(['It’s already marked as accepted.', 'It’s already marked as declined.']);
+    await db.quotes.put({ ...was, terms: 'New terms' }); await expect(confirmReply(r.id, 'Jo')).rejects.toThrow('has changed');
+    await db.quotes.put(was); await db.quotes.put({ ...was, id: 'twin' }); expect(await quoteFor(r)).toHaveProperty('problem'); await db.quotes.delete('twin');
+    vi.setSystemTime(NOW + 60 * DAY); expect(await quoteFor(r)).toEqual({ problem: expect.stringContaining('run out') });
+  });
+
+  it('lets them answer again once it’s set aside', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text); await open.send('/answer', { say: 'no' }); await collectReplies(false, via);
+    const [r] = await db.portalReplies.toArray();
+    expect((await open()).html).toContain('You said no');
+    down = true; await expect(setAside(r.id, 'Jo', via)).rejects.toThrow('reach'); expect((await db.portalReplies.get(r.id))!.state).toBe('new');
+    down = false; await setAside(r.id, 'Jo', via);
+    expect([(await open()).html.includes('Yes, go ahead'), (await db.quotes.get('q1'))!.status]).toEqual([true, 'sent']);
+  });
+
+  it('makes one ticket from a message, as plain text, however often it’s collected', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text);
+    await open.send('/message', { text: '<img src=x onerror=alert(1)>\r\nCall me' });
+    // The first try saves it, then can't tell the portal.
+    const deaf = (async (u: string, i: any) => { if (i.method === 'DELETE') throw new TypeError('x'); return via(u, i); }) as unknown as typeof fetch;
+    await expect(collectReplies(false, deaf)).rejects.toThrow(); await collectReplies(false, via);
+    const tickets = await db.customerTickets.toArray();
+    expect(tickets.map((t) => [t.contactId, t.status, t.description])).toEqual([[1, 'New', '<img src=x onerror=alert(1)>\nCall me']]);
+    expect(await db.portalReplies.count()).toBe(0);
+  });
+
+  it('ignores anything that didn’t come from the customer’s own device', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text), [a] = await db.portalAccess.toArray(), store = objects.of(a.portalId).store;
+    const forge = async (id: string, key: string, body: any, turn: number) => store.send({ id, access: a.id, turn, body: await lockReply(a.portalId, a.id, id, key, body) });
+    const mk = (n: number) => `${n}`.repeat(22), ref = await quoteRef(a.portalId, (await copyFor(1)).quotes[0]);
+    await forge(mk(1), (await newReplyKeys()).publicKey, { kind: 'yes', name: 'Thief', quote: { ref } }, 0);
+    // Even with the right key, nonsense is dropped.
+    for (const [n, body] of [[2, { kind: 'pay' }], [3, { kind: 'yes', quote: { ref: '../x' } }], [4, null], [5, { kind: 'message', text: { a: 1 } }], [6, { kind: 'message', text: '   ' }]] as [number, any][]) await forge(mk(n), a.replyTo!, body, n - 1);
+    await collectReplies(true, via);
+    expect([await db.portalReplies.count(), await db.customerTickets.count(), store.sends().length]).toEqual([0, 0, 0]);
+    // Sent, and then their email was changed: no longer listened to.
+    await open.send('/message', { text: 'Send it to my new address' });
+    await db.portalAccess.update(a.id, { ended: 'email', cleared: false }); await collectReplies(true, via);
+    expect(await db.customerTickets.count()).toBe(0);
+  });
+
+  it('hears from someone who signed out straight after', async () => {
+    const m = await giveAccess(1, 'Jo', via), open = await signIn(m.text), [a] = await db.portalAccess.toArray();
+    await open.send('/message', { text: 'Bye' }); await open.send('/sign-out', {});
+    vi.setSystemTime(NOW + 2 * 60_000); await checkCustomer(a.portalId, via); expect((await db.portalAccess.get(a.id))!.ended).toBe('over');
+    await collectReplies(false, via);
+    expect((await db.customerTickets.toArray()).map((t) => t.description)).toEqual(['Bye']);
+  });
+
+  it('shows who asked for a link, without deciding who they are', async () => {
+    const ask = (email: string) => worker(new Request(`${HOST}/new-link`, { method: 'POST', headers: { origin: HOST }, body: new URLSearchParams({ email }) }));
+    await ask('PAT@example.com'); await ask('pat@example.com'); await ask('who@evil.test'); await collectReplies(false, via);
+    const rows = await db.portalReplies.orderBy('id').toArray(), contacts = await db.contacts.toArray();
+    expect(rows.map((r) => [r.kind, r.contactId, whoHas(r.email, contacts).map((c) => c.id)]).sort()).toEqual([['ask', undefined, []], ['ask', undefined, [1]]]);
+    expect([await db.portalAccess.count(), objects.of('inbox').inbox.items().length]).toEqual([0, 0]);
+    // After the token is changed, old ones can't be read, and don't get in the way.
+    const id = 'x'.repeat(22); await objects.of('inbox').inbox.ask(id, await lockAsk('the-token-before-this-one', id, { email: 'old@example.com', at: NOW }), 'h');
+    await collectReplies(false, via);
+    expect([await db.portalReplies.count(), objects.of('inbox').inbox.items().length]).toEqual([2, 0]);
+    await setAside(rows[0].id, 'Jo', via); expect((await db.portalReplies.get(rows[0].id))!.state).toBe('done');
+  });
+
+  it('makes one request a minute when nothing has happened, however many customers there are', async () => {
+    for (let id = 10; id < 40; id++) { await db.contacts.add({ id, accountNumber: `B${id}`, name: `C${id}`, email: `c${id}@example.com`, stage: 'Sales' } as any); await giveAccess(id, 'Jo', via); }
+    await keepPortal(true, via); await collectReplies(true, via);
+    asked = []; await keepPortal(false, via); await collectReplies(false, via);
+    expect(asked).toEqual(['GET /api/inbox']);
+  });
+
+  it('finds a reply within the hour even if the doorbell didn’t ring', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text); await collectReplies(true, via);
+    await open.send('/message', { text: 'Hello' }); for (const i of objects.of('inbox').inbox.items()) objects.of('inbox').inbox.done(i.id);
+    await collectReplies(false, via); expect(await db.customerTickets.count()).toBe(0);
+    vi.setSystemTime(NOW + 61 * 60_000); await collectReplies(false, via); expect(await db.customerTickets.count()).toBe(1);
+  });
+
+  it('leaves a colleague’s customer’s reply for them, if this computer hasn’t heard of them yet', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text), [a] = await db.portalAccess.toArray();
+    await open.send('/message', { text: 'Hello' });
+    store.set('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'folder', spaceId: 's', spaceName: 'Team' }));
+    await db.portalAccess.clear(); await collectReplies(true, via);
+    expect([objects.of(a.portalId).store.sends().length, objects.of('inbox').inbox.items().length]).toEqual([1, 1]);
+    await db.portalAccess.add(a); await collectReplies(false, via);
+    expect([await db.customerTickets.count(), objects.of('inbox').inbox.items().length]).toEqual([1, 0]);
+  });
+
+  it('leaves a reply on a link a colleague just sent to a customer it does know', async () => {
+    await giveAccess(1, 'Jo', via); const [first] = await db.portalAccess.toArray();
+    const open = await signIn((await giveAccess(1, 'Ann', via)).text), theirs = (await db.portalAccess.toArray()).find((a) => a.id !== first.id)!;
+    await open.send('/message', { text: 'Hello' }); store.set('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'folder', spaceId: 's', spaceName: 'Team' }));
+    await db.portalAccess.delete(theirs.id); await collectReplies(true, via);
+    expect([await db.customerTickets.count(), objects.of(first.portalId).store.sends().length]).toEqual([0, 1]);
+    await db.portalAccess.add(theirs); await collectReplies(false, via);
+    expect(await db.customerTickets.count()).toBe(1);
+  });
+
+  it('says so if the portal is too old to take replies', async () => {
+    const old = (async (u: string, i: any) => (u.endsWith('/api/inbox') ? new Response('{"error":"Not found."}', { status: 404 }) : via(u, i))) as unknown as typeof fetch;
+    await expect(collectReplies(false, old)).rejects.toThrow('Deploy it again');
   });
 });
