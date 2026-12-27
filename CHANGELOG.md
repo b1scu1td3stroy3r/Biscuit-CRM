@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Sharing out new leads** (27 December 2026)
+- Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
+- Share them by who has the fewest open leads, or strictly in turn.
+- Set how soon new leads should have a reply. Quotes shows who's still waiting, what's late, and how quickly each person replied over the last 30 days.
+- If whoever has a new lead is off, or hasn't replied in time, Biscuit can give it to somebody else. It never moves one that somebody has replied to, or that a person chose to give someone.
+
 **Pipelines of your own** (27 December 2026)
 - Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
 - They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.
