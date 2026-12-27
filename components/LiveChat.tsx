@@ -73,7 +73,7 @@ export default function LiveChat({ contacts, onOpenContact, currentUser }: { con
   useEffect(() => { if (s.problem && s.status === 'off') setOpen(true); }, [s.problem, s.status]);
 
   const chat = s.chats.find(c => c.id === picked) || s.chats[0];
-  const lines = chat ? [...chat.lines, ...(s.sending[chat.id] || []).map(l => ({ ...l, sending: true }))] as (typeof chat.lines[number] & { sending?: boolean })[] : [];
+  const lines = chat ? [...chat.lines, ...s.sending.filter(l => l.chat === chat.id).map(l => ({ ...l, sending: true }))] as (typeof chat.lines[number] & { sending?: boolean })[] : [];
   useEffect(() => { log.current?.scrollTo(0, log.current.scrollHeight); }, [chat?.id, lines.length, open]);
   const known = useMemo(() => (chat ? sameCustomers({ name: chat.name, email: chat.email }, contacts)[0]?.customer : undefined), [chat?.name, chat?.email, contacts]);
 

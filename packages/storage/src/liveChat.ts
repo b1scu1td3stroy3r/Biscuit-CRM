@@ -11,12 +11,13 @@ import { collectEnquiries } from './webFormStore';
 import type { ChatLine } from './webForms';
 import { isSample, workspaceIsCurrent } from './workspace';
 
+export type Sending = ChatLine & { chat: string };
 export interface ChatState {
   /** Off, or on its way, or visitors can see somebody's here. */
   status: 'off' | 'connecting' | 'here';
   chats: AgentChat[];
   /** Sent, but not confirmed by the relay yet. */
-  sending: Record<string, ChatLine[]>;
+  sending: Sending[];
   problem: string;
 }
 
@@ -25,7 +26,7 @@ const HERE = 'biscuit_chat_here';
 export const waiting = (c: Pick<AgentChat, 'lines'>) => c.lines[c.lines.length - 1]?.from === 'them';
 const unanswered = (c: AgentChat) => c.lines.every((l) => l.from === 'them');
 
-let state: ChatState = { status: 'off', chats: [], sending: {}, problem: '' };
+let state: ChatState = { status: 'off', chats: [], sending: [], problem: '' };
 const listeners = new Set<() => void>();
 const set = (p: Partial<ChatState>) => { state = { ...state, ...p }; listeners.forEach((f) => f()); };
 export const chatState = () => state;
@@ -53,7 +54,7 @@ function stop() {
 export function goAway(problem = ''): void {
   stop();
   remember(false);
-  set({ status: 'off', chats: [], sending: {}, problem });
+  set({ status: 'off', chats: [], sending: [], problem });
 }
 
 export function goHere(as: string): void {
@@ -68,7 +69,7 @@ export function goHere(as: string): void {
 /** The screen has gone, by locking or signing out. Coming back to it picks up where it was. */
 export function stepOut(): void {
   stop();
-  set({ status: 'off', chats: [], sending: {} });
+  set({ status: 'off', chats: [], sending: [] });
 }
 export const answerAs = (as: string) => { name = as; };
 
@@ -120,8 +121,7 @@ export function checkMissed(now = Date.now()): void {
   if (state.chats.some((c) => unanswered(c) && now - Date.parse(c.startedAt) > MISSED_MS)) goAway('Someone waited 3 minutes for a chat and nobody answered, so you’ve been switched off. They’ve been told you’ll reply by email.');
 }
 
-const post = (chat: string, l: ChatLine) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'say', chat, id: l.id, text: l.text, name: l.name })); };
-const without = (o: Record<string, ChatLine[]>, chat: string) => { const { [chat]: _, ...rest } = o; return rest; };
+const post = (l: Sending) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'say', chat: l.chat, id: l.id, text: l.text, name: l.name })); };
 
 export function hear(data: string): void {
   if (!workspaceIsCurrent()) return goAway();
@@ -132,12 +132,10 @@ export function hear(data: string): void {
     const had = new Set(state.chats.map((c) => c.id));
     const chats: AgentChat[] = m.chats;
     pause = 1000;
-    const sending = Object.fromEntries(chats.map((c) => [c.id, (state.sending[c.id] || []).filter((l) => !c.lines.some((x) => x.id === l.id))]));
+    const sending = state.sending.filter((l) => chats.some((c) => c.id === l.chat && !c.lines.some((x) => x.id === l.id)));
     set({ status: 'here', chats, sending, problem: '' });
-    for (const c of chats) {
-      sending[c.id].forEach((l) => post(c.id, l));
-      if (!had.has(c.id) && waiting(c)) onNew(c, c.lines[c.lines.length - 1].text, true);
-    }
+    sending.forEach(post);
+    for (const c of chats) if (!had.has(c.id) && waiting(c)) onNew(c, c.lines[c.lines.length - 1].text, true);
     if ([...had].some((id) => !chats.some((c) => c.id === id))) void collectEnquiries().catch(() => {});
   }
   if (m.t === 'chat' && !state.chats.some((c) => c.id === m.chat.id)) {
@@ -148,12 +146,12 @@ export function hear(data: string): void {
   if (m.t === 'line') {
     const l: ChatLine = m.line, c = state.chats.find((x) => x.id === m.chat);
     if (!c || c.lines.some((x) => x.id === l.id)) return;
-    set({ sending: { ...state.sending, [m.chat]: (state.sending[m.chat] || []).filter((x) => x.id !== l.id) } });
+    set({ sending: state.sending.filter((x) => x.id !== l.id) });
     change(m.chat, (x) => ({ ...x, lines: [...x.lines, l] }));
     if (l.from === 'them') onNew(c, l.text, false);
   }
   if (m.t === 'ended') {
-    set({ chats: state.chats.filter((c) => c.id !== m.chat), sending: without(state.sending, m.chat) });
+    set({ chats: state.chats.filter((c) => c.id !== m.chat), sending: state.sending.filter((x) => x.chat !== m.chat) });
     void collectEnquiries().catch(() => {}); // it's an enquiry now
   }
 }
@@ -161,9 +159,9 @@ export function hear(data: string): void {
 export function say(chat: string, text: string): void {
   const t = text.trim().slice(0, 1000);
   if (!t) return;
-  const l: ChatLine = { id: crypto.randomUUID(), from: 'us', name, text: t, at: new Date().toISOString() };
-  set({ sending: { ...state.sending, [chat]: [...(state.sending[chat] || []), l] } });
-  post(chat, l);
+  const l: Sending = { chat, id: crypto.randomUUID(), from: 'us', name, text: t, at: new Date().toISOString() };
+  set({ sending: [...state.sending, l] });
+  post(l);
 }
 
 /** Returns false if there's no connection to end it on. */

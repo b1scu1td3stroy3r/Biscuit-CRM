@@ -233,9 +233,9 @@ describe('in Biscuit', () => {
     hear(JSON.stringify({ t: 'all', chats: [chat()] }));
     expect(waiting(chatState().chats[0])).toBe(true);
     say('c1', ' Hello ');
-    const [l] = chatState().sending.c1;
+    const [l] = chatState().sending;
     for (let i = 0; i < 2; i++) hear(JSON.stringify({ t: 'line', chat: 'c1', line: l }));
-    expect([chatState().sending.c1, chatState().chats[0].lines.map((x) => x.text)]).toEqual([[], ['Hi', 'Hello']]);
+    expect([chatState().sending, chatState().chats[0].lines.map((x) => x.text)]).toEqual([[], ['Hi', 'Hello']]);
     expect(waiting(chatState().chats[0])).toBe(false);
   });
 
