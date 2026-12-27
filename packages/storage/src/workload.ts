@@ -14,6 +14,9 @@ import { dueOn, isDone, Ref, WorkBoard, WorkItem } from './workBoards';
 
 export interface Work { personId?: number; what: string; from: 'Job' | 'Task' | 'Board'; hours?: number; /** Set if it's fixed to one day. */ on?: string; start?: string; due?: string }
 
+/** Where this computer keeps the hours in a working day. */
+export const HOURS_KEY = 'biscuit_hours_per_day';
+
 const DAY = 86400000;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 const add = (d: string, n: number) => iso(Date.parse(d) + n * DAY);
