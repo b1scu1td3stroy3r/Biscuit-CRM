@@ -53,4 +53,8 @@ screen says so. Recordings save to the business's own cloud: Google Drive
 (`Biscuit Call Recordings` folder) or OneDrive (Biscuit's app folder,
 `Recordings`). If neither is connected, or the upload fails, the file
 downloads to the computer instead so it isn't lost. The link goes into the
-call log and the contact's notes.
+call log and the contact's notes. You're on the left of a recording and they're on
+the right.
+
+To have the call written down and marked as well, see
+[call-intelligence.md](call-intelligence.md).

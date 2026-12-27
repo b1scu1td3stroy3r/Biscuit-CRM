@@ -30,6 +30,7 @@ export default function Privacy() {
         <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, nothing about you reaches Biscuit&apos;s servers except the hosting logs below.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
+        <li>If you choose to have a call written down, your browser turns the speech into words on your own computer. The words are kept in your browser, for 90 days unless your business changes that, and in your backups. They reach your team&apos;s shared storage only if you share that call. If your browser has its own AI, you can ask it to read a call; it runs on your computer.</li>
         <li>Questions you ask about your money are answered in your browser. If your browser has its own AI, it may be given the question, but none of your records. It runs on your computer.</li>
         <li>If you switch on webhooks, the messages you chose go through your own Cloudflare account to the app you named. They don&apos;t pass through Biscuit&apos;s servers.</li>
         <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
@@ -63,9 +64,9 @@ export default function Privacy() {
       <h2>Optional customer portal</h2>
       <p>
         If your business sets up the optional customer portal (experimental), it runs on your own Cloudflare account, in the EU. For each customer
-        you choose, Biscuit puts a copy of their quotes, invoices and visits there, with your business&apos;s name, phone and email. It never sends bank
+        you choose, Biscuit puts a copy of their quotes, invoices and visits there, and any contract you ask them to sign, with your business&apos;s name, phone and email. It never sends bank
         details, costs or notes about them. Each copy is encrypted so that it opens only with a cookie on the customer&apos;s own device. That cookie
-        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, their name, or a message) is encrypted
+        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, a signature on a contract, their name, or a message) is encrypted
         so that only your Biscuit can read it, and deleted once collected or after 30 days. If someone asks for a new link, the email address they
         type is kept the same way, with a scrambled version of their network address for about a day to stop floods. A copy is deleted when you remove their access, or 30 days after Biscuit last refreshed it.
         Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. As with the relay, Cloudflare sees visitors&apos; IP addresses,

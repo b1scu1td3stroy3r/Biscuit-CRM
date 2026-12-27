@@ -10,8 +10,8 @@ import { KIND_CODES, KIND_WORDS, Question, readPeriod, Records, TOPICS } from '.
 
 interface Session { prompt(text: string, o: object): Promise<string>; destroy(): void }
 interface Model { availability(o: object): Promise<string>; create(o: object): Promise<Session> }
-const model = (): Model | null => { const m = (globalThis as { LanguageModel?: Model }).LanguageModel; return typeof m?.availability === 'function' && typeof m.create === 'function' ? m : null; };
-const LANGUAGE = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+export const model = (): Model | null => { const m = (globalThis as { LanguageModel?: Model }).LanguageModel; return typeof m?.availability === 'function' && typeof m.create === 'function' ? m : null; };
+export const LANGUAGE = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
 
 export type AiState = 'none' | 'ready' | 'needs_download';
 export async function aiState(): Promise<AiState> {

@@ -102,6 +102,11 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
   // People and management (#71): shared once records could point at staff by a shared ID.
   { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
+  // What was said on a call stays on the computer it was made on until someone shares it. The score can be shared without the words.
+  { entityType: 'callReview', table: 'callReviews', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' }, madeById: { entityType: 'employee' } }, localOnly: ['callLogId'], isPrivate: (r) => r.shared !== 'all' },
+  { entityType: 'callScore', table: 'callScores', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } }, isPrivate: (r) => r.shared !== 'all' && r.shared !== 'score' },
+  { entityType: 'callExample', table: 'callExamples', key: 'text' },
+  { entityType: 'callSetup', table: 'callSetup', key: 'text' },
   { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
   { entityType: 'approval', table: 'approvals', key: 'text', refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } },
   // Who, when and the decision, so it reaches the approver. The type of leave and any notes can be about someone's health or family, so they stay private.
@@ -146,7 +151,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal',
-  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
+  employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
   oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 

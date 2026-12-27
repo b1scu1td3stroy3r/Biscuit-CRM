@@ -11,6 +11,7 @@ import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/s
 import { checkCustomer, connectPortal, copyFor, disconnectPortal, giveAccess, keepPortal, loadPortal, PortalAccess, portalRun, removeAccess, removeCustomer, removeStranger, switchOffPortal, withActs } from '../packages/storage/src/portalClient';
 import { copyHtml, pageHtml } from '../packages/storage/src/portalPage';
 import { collectReplies, confirmReply, PortalReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
+import { ContractAnswer } from './PortalSigning';
 import type { Quote } from '../packages/storage/src/quoting';
 import { LINK_LIFE } from '../packages/storage/src/portalStore';
 
@@ -176,7 +177,7 @@ function Asked({ reply: r, contacts, by, onOpen }: { reply: PortalReply; contact
 /** One answer or request, for the shared inbox. */
 export function PortalItem({ reply: r, contacts, by, onOpen }: { reply: PortalReply; contacts: Contact[]; by?: string; onOpen: (c: Contact) => void }) {
   const c = contacts.find((x) => x.id === r.contactId);
-  return r.kind === 'ask' ? <Asked reply={r} contacts={contacts} by={by} onOpen={onOpen} /> : <Answer reply={r} name={c ? nameOf(c) : 'The customer'} by={by} />;
+  return r.kind === 'ask' ? <Asked reply={r} contacts={contacts} by={by} onOpen={onOpen} /> : r.contract ? <ContractAnswer reply={r} name={c ? nameOf(c) : 'The customer'} by={by} /> : <Answer reply={r} name={c ? nameOf(c) : 'The customer'} by={by} />;
 }
 
 function Connect({ onDone }: { onDone: () => void }) {
@@ -223,7 +224,7 @@ export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; 
             <button disabled={busy} onClick={() => { if (confirm('Disconnect this computer? Customers keep their access, but their pages stop updating from here.')) { disconnectPortal(); setOn(false); } }} className={`${btn} bg-slate-800 text-slate-200`}>Disconnect</button>
             <button disabled={busy} onClick={() => { if (confirm('Switch the portal off for everyone? Every customer is signed out and their page is deleted. You’d have to send new links.')) act(async () => { await switchOffPortal(); setOn(false); return 'It’s off, and every page has been deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Switch off</button>
           </div>
-          {replies.length > 0 && <section className="space-y-2" aria-label="Waiting for you"><h3 className="text-sm font-bold text-white">Waiting for you</h3>{replies.map((r) => (r.kind === 'ask' ? <Asked key={r.id} reply={r} contacts={people} by={by} onOpen={(c) => setChosen(String(c.id))} /> : <Answer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} />))}</section>}
+          {replies.length > 0 && <section className="space-y-2" aria-label="Waiting for you"><h3 className="text-sm font-bold text-white">Waiting for you</h3>{replies.map((r) => (r.kind === 'ask' ? <Asked key={r.id} reply={r} contacts={people} by={by} onOpen={(c) => setChosen(String(c.id))} /> : r.contract ? <ContractAnswer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} /> : <Answer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} />))}</section>}
           <section className={`${card} space-y-3`} aria-label="Give someone access">
             <h3 className="text-sm font-bold text-white">Give someone access</h3>
             <select aria-label="Choose a customer" className={`${input} max-w-sm`} value={listed.some((c) => String(c.id) === chosen && !mine(c).length) ? chosen : ''} onChange={(e) => setChosen(e.target.value)}><option value="">Choose a customer…</option>{people.filter((c) => !mine(c).length).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select>

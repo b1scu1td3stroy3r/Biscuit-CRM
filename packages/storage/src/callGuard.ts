@@ -33,12 +33,12 @@ export function callAdvice(yes: Iterable<string>): { level: 'stop' | 'check' | '
 
 // ---- listening ----
 
-interface Recogniser {
+export interface Recogniser {
   processLocally: boolean; lang: string; continuous: boolean; interimResults: boolean;
   start(track?: MediaStreamTrack): void; stop(): void; abort(): void;
   onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null;
 }
-interface RecogniserClass {
+export interface RecogniserClass {
   new (): Recogniser; prototype: Recogniser;
   available(o: { langs: string[]; processLocally: boolean }): Promise<string>;
   install(o: { langs: string[]; processLocally: boolean }): Promise<boolean>;
@@ -47,7 +47,7 @@ interface RecogniserClass {
 const LANGS = ['en-GB', 'en-US'];
 
 /** Only browsers that can promise to keep speech on the computer count. */
-function recogniser(): RecogniserClass | null {
+export function recogniser(): RecogniserClass | null {
   const g = globalThis as any;
   const S = g.SpeechRecognition || g.webkitSpeechRecognition;
   return typeof S === 'function' && typeof S.available === 'function' && typeof S.install === 'function' && 'processLocally' in S.prototype ? S : null;
