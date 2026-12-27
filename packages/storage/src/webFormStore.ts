@@ -14,6 +14,7 @@ import { pullRelayEvents, RelayEvent, RelaySettings } from './edgeWorkerRelay';
 import { randomRef } from './refs';
 import { loadRelaySettings } from './relayClient';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
+import { isApplication } from './recruitment';
 import { cleanFrom, tagOf, Visits } from './visits';
 import { isSample, workspaceIsCurrent } from './workspace';
 
@@ -232,6 +233,8 @@ export async function markSpam(id: string): Promise<{ removed: boolean }> {
   return { removed: done };
 }
 
+const applicationIn = (body: string) => { try { return isApplication(JSON.parse(body)?.answers); } catch { return false; } };
+
 let busy = false;
 
 /** Collects anything waiting. Does nothing without a relay. */
@@ -244,6 +247,8 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
     await pullRelayEvents(s, async (e) => {
       if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
       if (e.source === 'survey') { await (await import('./surveyStore')).receiveSurvey(e); return; }
+      // A job application never becomes a customer.
+      if (applicationIn(e.body)) return (await (await import('./recruitmentStore')).receiveApplication(e)) ? undefined : ('leave' as const);
       if (await receive(e)) added++;
     }, fetchImpl, 'submissions');
     if (added) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
@@ -255,8 +260,10 @@ export async function collectEnquiries(fetchImpl: typeof fetch = fetch): Promise
 
 /** Every minute while Biscuit is open and there's a form. Returns a function that stops it. */
 export function startCollecting(everyMs = 60_000): () => void {
-  const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
-  const go = () => { run().catch(() => {}); };
+  const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()) || (await db.vacancies.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
+  // Also without a relay: applications are deleted on time either way.
+  const tidy = async () => { if (workspaceIsCurrent()) await (await import('./recruitmentStore')).tidyRecruitment(); };
+  const go = () => { run().catch(() => {}); tidy().catch(() => {}); };
   const first = setTimeout(go, 5_000), timer = setInterval(go, everyMs);
   return () => { clearTimeout(first); clearInterval(timer); };
 }

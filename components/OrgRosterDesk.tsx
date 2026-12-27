@@ -85,7 +85,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     if (hireStart) {
       const created = await db.employees.get(newId);
       if (created) await startChecklist('onboarding', created, hireStart);
-      setLifecycleNote(`${newHire.name} added. Their starter checklist is in Employee Hub → Starters, leavers & compliance.`);
+      setLifecycleNote(`${newHire.name} added. Their starter checklist is in Employee Hub → Hiring, starters & compliance.`);
     }
 
     setIsNewModalOpen(false);
@@ -127,7 +127,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     await startChecklist('offboarding', emp, leaveDate);
     await loadOrgData();
     setSelectedEmployee((await db.employees.get(emp.id)) || emp);
-    setLifecycleNote(`Leaver checklist started for ${emp.name}. Find it in Employee Hub → Starters, leavers & compliance.`);
+    setLifecycleNote(`Leaver checklist started for ${emp.name}. Find it in Employee Hub → Hiring, starters & compliance.`);
     onDataChanged();
   };
 

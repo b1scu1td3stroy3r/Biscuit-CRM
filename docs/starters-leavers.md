@@ -1,6 +1,6 @@
 # Starters, leavers and compliance
 
-Employee Hub → **Starters, leavers & compliance** (HR, managers, directors and the MD).
+Employee Hub → **Hiring, starters & compliance** (HR, managers, directors and the MD).
 
 ## Checklists
 

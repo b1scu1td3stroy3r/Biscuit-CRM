@@ -25,6 +25,7 @@ import TimeDesk from './TimeDesk';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
+import { canAccessManagerHub, canManageUsers } from '../lib/permissions';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgChart from './OrgChart';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -542,7 +543,7 @@ export default function EmployeeHub({
               activeTab === 'people' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <ClipboardCheck className="w-4 h-4" /> Starters, leavers & compliance
+            <ClipboardCheck className="w-4 h-4" /> Hiring, starters & compliance
           </button>
         )}
         {isMhraEnabled && (
@@ -735,7 +736,7 @@ export default function EmployeeHub({
       {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
       {activeTab === 'time' && profile.id != null && <TimeDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
-      {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} />}
+      {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} canHire={canManageUsers(profile)} canContract={canAccessManagerHub(profile) || profile.department === 'Finance'} />}
 
       {/* Tab: Support Requests (IT & HR) */}
       {activeTab === 'support' && (
