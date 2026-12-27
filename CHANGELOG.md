@@ -28,8 +28,13 @@
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
 - Your own copy of Biscuit: choosing Google or Microsoft sign-in when it isn't set up brings you back to your own address, not the server's internal one.
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
+- **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Subcontractors and CIS (Finance → CIS): tick **Subcontractor, under CIS** on a bill, and Biscuit works out what to hold back on the labour, what to pay them and what HMRC is owed. Each tax month has the figures for your return and a statement for each subcontractor. If you're the subcontractor, enter the tax your customer kept when you record their payment. Returns and verification are still done with HMRC.
+- Domestic reverse charge on a supplier's bill, in both boxes of the VAT return.
+- Say what a bill, bank line or outgoing was for (rent, insurance, fuel and so on), so budgets and profit and loss are split by kind. Biscuit remembers the last kind for each supplier.
+- Reports (Finance → Reports): profit and loss or a balance sheet, by month, quarter or year, or against the same dates last year, to download.
 - Marketing → Results: follow people from opening your form or booking page, to enquiring, to buying, for 30 days, 90 days or all time, and see which link, campaign or website they came from. No cookies, and nothing kept about visitors. **Deploy your relay again** to start counting.
 - Links to your form and booking pages in campaign emails say which campaign they're from, so an enquiry through one counts for it by itself.
 - Sales forecast (Quotes → Sales forecast): what's agreed, what's likely and the most it could be, for this month and the next two. It goes by how often your own quotes are accepted, and says so when there aren't enough to tell.

@@ -29,6 +29,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Time and budgets:** hours on customers' work turned into invoices, and monthly budgets against the ledger. See [time-budgets-receipts.md](docs/time-budgets-receipts.md).
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
+  - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
@@ -101,6 +102,7 @@ What has actually been proven, and how. Updated for every release.
 
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
+- CIS, kinds of cost and reports: automated tests, plus a subcontractor's bill from logging to payment, tax kept by a customer, and both reports in Chrome on a production build with the sample business (27 December 2026). Not yet on a real bill, or checked by an accountant. Returns are sent on HMRC's own service, not from Biscuit.
 - Reading receipts, time and budgets: automated tests, plus a run in Chrome on a production build (27 December 2026). The receipts read were drawn to look photographed; real, creased ones are still to try.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
 - Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). A claim with a receipt photo also went to a second person in another browser through an own server, was approved, and got back to the person who made it; another was sent back with a note. The trial balance and ledger files matched sums worked out separately from the raw entries. Not yet checked by an accountant.
@@ -135,7 +137,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 1211 tests across 100 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 1213 tests across 100 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |

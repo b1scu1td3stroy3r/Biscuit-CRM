@@ -435,7 +435,6 @@ export interface IndustryModulesConfig {
   giftAidBody?: 'charity' | 'trust' | 'casc';
   giftAidReference?: string;
   // Focus Group additions
-  enableCisTax?: boolean;                    // Construction Industry Scheme tax deduction rules
   enableInsuranceSchedules?: boolean;        // Insurance policy terms, underwriting & renewal schedules
   enableVeterinaryRecords?: boolean;         // Veterinary pet / patient records (breed, microchip, vaccinations)
   enableSportsMuseumMemberships?: boolean;   // Museums & Sports season passes, memberships & gift-aid admission
