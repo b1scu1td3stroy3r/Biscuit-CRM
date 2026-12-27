@@ -2,7 +2,7 @@
 
 **Status, 27 December 2026: all three parts are built. It's experimental: don't put real customers on it until someone outside the project has tried to break in.** [The Worker](../workers/customer-portal/README.md) and Biscuit's side (Customer Services → Customer portal) work together on Cloudflare's local runtime; it hasn't run on a deployed portal yet. Cloudflare facts were checked against its documentation on that date.
 
-A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message.
+A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message. If you share a [Messages channel](messages.md#channels-with-customers-and-suppliers) with them, it's a conversation, with files. A supplier can have a page too, with only their purchase orders and that conversation.
 
 ## Decisions
 
@@ -36,6 +36,8 @@ Built from a list of allowed fields, never by removing fields from a record.
 | Contracts you've asked them to sign, one at a time ([how](contract-signing.md)) | Every other contract, and the code they need |
 | If they can order: the items you chose at their prices, stock in words, their delivery address, and their orders from the last 12 months | Stock codes and counts, price rules, credit holds, billing addresses |
 | Visits: date, time, job title, status | Job notes, photos, signatures, what the job cost, staff phone numbers |
+| A channel shared with them: every message, who wrote it and when, and its files. A record linked in it shows as its number, and only if it's on their page already | Every other channel, reactions, decisions, tasks, and records linked by mistake |
+| For a supplier: their purchase orders once sent, with number, date, what was ordered and its description, how many, the price and where it's got to | Drafts, other suppliers' orders and prices, anything about customers |
 | The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
 
 Invoices are limited to unpaid ones and the last 24 months. Quotes go back 24 months and visits 12. If it's all too big, settled ones are left out first, never what's still owed, and the page says so. Wording that staff type for customers, such as a job's title, is shown as typed, so Biscuit has a preview drawn by the same code as the page. The emailed PDF stays the official invoice; the page says so, and says when it was last updated.
@@ -97,6 +99,7 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 | :--- | :--- | :--- |
 | Yes or no to a quote | The quote, its version, a fingerprint of exactly what was shown, a typed name and the time | Refuses it if the quote has changed, expired or been answered. Otherwise shows "the customer says yes" for a person to confirm |
 | Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
+| Message in a shared channel | Up to 2,000 characters and one file, up to 5 MB | Adds it to that channel as plain text, marked as theirs. If the channel's been closed, a customer's opens a ticket |
 | Signature on a contract | The contract, its version, a fingerprint of exactly what was shown, a typed name, a code and the time | Checks all of it, and the code. A person confirms |
 | Change to a contract | Up to 2,000 characters | Shows it with the contract |
 | Order ([how](online-ordering.md)) | Which items and how many, a fingerprint of each as it was shown, what it came to, their order number and a note | Works the price out again and warns about anything odd. A person confirms. It waits in a list of its own that older versions can't see |
@@ -106,7 +109,11 @@ Nothing else. Customers can't change their address, email or anything on their r
 
 **How it's kept.** Each link has a second key pair for replies. Biscuit keeps the private half, and the public half is inside the locked copy. So the portal's storage can't be read, and someone with the token alone can't read a reply or make one up. A request for a new link comes from someone who isn't signed in, so it's locked with a key made from the publishing token instead. Things wait up to 30 days. Biscuit checks them all again and drops anything from access that ended because an email changed.
 
-**How Biscuit hears.** It looks in one shared inbox each minute, which says which customers have sent something. Looking at every customer each minute would pass the free plan's daily limit at about 70 customers. Once an hour it looks at all of them, in case the inbox missed one. Limits: 20 sends a day for each customer, and 5 new-link requests in 10 minutes for each network address, counted with a keyed hash.
+**How Biscuit hears.** It looks in one shared inbox each minute, which says which customers have sent something. Looking at every customer each minute would pass the free plan's daily limit at about 70 customers. Once an hour it looks at all of them, in case the inbox missed one. Limits: 20 sends a day for each customer, or 100 with a shared channel, 20 files a day and 40 held at once, and 5 new-link requests in 10 minutes for each network address, counted with a keyed hash.
+
+**Files.** Each has its own key, which is inside the locked copy or the locked reply. So the portal holds files it can't open or name. They're only ever downloaded, as a plain file with a policy that stops anything in them running, so a web page somebody sends can't open as part of the portal. A device can only fetch a file that's in its own copy. Biscuit takes the portal's copy of a customer's file away once it's saved, and nobody checks files for viruses.
+
+**An older Biscuit.** Until 27 December 2026, Biscuit deleted anything it collected and didn't recognise. A colleague with an old tab open would have thrown a customer's message away. So conversations wait at an address older versions never ask for, and Biscuit now leaves what it doesn't recognise.
 
 ## The page itself
 
@@ -130,6 +137,8 @@ Nothing else. Customers can't change their address, email or anything on their r
 | Stolen publishing token | Can add and remove links, never read copies or replies. Without a device's public key, it can't publish anything that device will open. A link it adds is pointed out in Biscuit | They can sign customers out, and read addresses typed by people asking for a link, until the token is changed. Changing it is one command |
 | Accepting a quote that has since changed | Fingerprint of what was shown, checked in Biscuit; a person confirms | A typed name is weak proof of who agreed |
 | Hostile text in a message | Treated like an enquiry: escaped, capped, plain text | None known |
+| A harmful file from a customer | Only downloaded, never shown or opened in Biscuit or the portal, unless it's a picture or clip of a known kind | Nobody checks it for viruses. Someone could open it |
+| A colleague forgetting the customer can read a channel | It says so above the box, the box says who it's written to, and these channels are listed separately | A mistake. Deleting the message takes it off their page, but they may have seen it |
 | Flooding | Limits above; failed requests write nothing | **The free plan's daily limits are for the whole Cloudflare account**, so flooding the portal could also stop website forms and call pop-ups until midnight UTC |
 | Out-of-date information | "Updated" time on every page; copies run out | A payment made an hour ago may still show as owed if Biscuit is closed. A computer that team sync hasn't caught up doesn't publish |
 
@@ -148,8 +157,8 @@ Nothing else. Customers can't change their address, email or anything on their r
 2. Biscuit: choosing customers, publishing invoices and quotes, removing access, the privacy notice.
 3. Accepting quotes, messages and card links.
 
-Added since: [signing contracts](contract-signing.md).
+Added since: [signing contracts](contract-signing.md), and [conversations with customers and suppliers](messages.md#channels-with-customers-and-suppliers).
 
 Also added: [ordering](online-ordering.md), for business customers you switch on.
 
-Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.
+Not planned: several people with different access for one customer, or live figures while Biscuit is closed.

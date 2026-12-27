@@ -10,6 +10,8 @@ import Messages, { MessagesButton } from '../components/Messages';
 import CallBar from '../components/CallBar';
 import { startChatServices } from '../packages/storage/src/chatServices';
 import { openRecord } from '../components/openRecord';
+import { openOutside } from '../packages/storage/src/outsideChat';
+import type { Found } from '../packages/storage/src/findAll';
 import type { LinkKind, Message } from '../packages/storage/src/messages';
 import WarehouseDesk from '../components/WarehouseDesk';
 import TillDesk from '../components/TillDesk';
@@ -884,7 +886,7 @@ function Dashboard() {
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const [ticketsAsked, setTicketsAsked] = useState(0);
   /** A message to go straight to, from a search or a pop-up. */
-  const [firstMessage, setFirstMessage] = useState<{ room: string; id: string } | null>(null);
+  const [firstMessage, setFirstMessage] = useState<{ room: string; id?: string; doc?: string } | null>(null);
   const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
@@ -1167,13 +1169,22 @@ function Dashboard() {
     'customer',
     ...(seesMoney ? (['invoice'] as const) : []), ...(isMD || allowedTabs.includes('quotes') ? (['quote'] as const) : []), ...(isMD || allowedTabs.includes('jobs') ? (['job'] as const) : []),
     ...(isMD || allowedTabs.includes('customer-services') ? (['ticket'] as const) : []), ...(isMD || allowedTabs.includes('procurement') ? (['purchase'] as const) : []),
+    ...(isMD || allowedTabs.includes('operations') ? (['order'] as const) : []), ...(canAccessManagerHub(currentProfile) ? (['approval'] as const) : []),
   ];
   const openLinked = (kind: LinkKind, row: any) => {
     if (kind === 'customer') return setSelectedDealForDrawer(row);
     openRecord(kind, row.id);
     if (kind === 'ticket') setTicketsAsked((n) => n + 1);
     setFinanceTab(undefined);
-    goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : 'procurement');
+    goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : kind === 'order' ? 'operations' : kind === 'approval' ? 'management' : 'procurement');
+  };
+  const openRoom = (room: string) => { setFirstMessage({ room }); goTo('messages'); };
+  const openFound = (f: Found) => {
+    if (f.type === 'record') return openLinked(f.kind, f.row);
+    if (f.type === 'message') return openMessage(f.message);
+    if (f.type === 'chatDoc') { setFirstMessage({ room: f.room, doc: f.id }); return goTo('messages'); }
+    if (f.type !== 'task') openRecord(f.type, f.id);
+    goTo(f.type === 'task' ? 'tasks' : f.type === 'page' ? 'hub' : 'documents');
   };
   /** Prices and terms, so the same people as the money, and managers. */
   const seesContracts = seesDashboards;
@@ -1965,6 +1976,7 @@ function Dashboard() {
               setSelectedDealForDrawer(contact);
             }}
             onWork={recordMyWork}
+            onTalk={openRoom}
           />
         </div>
       )}
@@ -2587,6 +2599,7 @@ function Dashboard() {
         onMoveTo={moveTo}
         currentUser={senderName}
         onOrder={isMD || allowedTabs.includes('quotes') ? (c) => { setSelectedDealForDrawer(null); setSalesOrderContact(c); } : undefined}
+        onTalk={currentProfile?.id != null ? (c) => { void openOutside(currentProfile, c.id!).then((room) => { setSelectedDealForDrawer(null); openRoom(room); }).catch((e) => alert(e instanceof Error ? e.message : String(e))); } : undefined}
         onContactUpdated={() => {
           loadData();
           triggerDebouncedSync();
@@ -2599,12 +2612,13 @@ function Dashboard() {
       <CommandPalette
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
-        contacts={contacts}
+        kinds={linkKinds}
+        money={seesMoney}
         onSelectView={(mode) => setViewMode(mode)}
         onOpenNewContact={() => handleOpenAddModal('Prospect')}
         onOpenNewMilestone={() => setIsTaskModalOpen(true)}
         onOpenNewTemplate={() => goTo('templates')}
-        onOpenMessage={openMessage}
+        onOpenFound={openFound}
       />
 
       {salesOrderContact && <SalesOrderForm key={salesOrderContact.id} contact={salesOrderContact} by={senderName} me={currentProfile} onClose={() => setSalesOrderContact(null)} onRaised={orderRaised} />}

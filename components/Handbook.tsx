@@ -4,6 +4,7 @@
 // packages/storage/src/handbook.ts.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { BookOpen, CheckCircle2, ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
@@ -47,6 +48,7 @@ export default function Handbook({ me }: { me: EmployeeProfile }) {
   const { d, failed } = useHandbook();
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Page | 'new' | null>(null);
+  useOpenRecord('page', (id) => { setEditing(null); setOpen(id); });
   const [find, setFind] = useState('');
   if (failed) return <p role="alert" className="text-sm text-rose-300">The handbook couldn’t be loaded. Reload the page to try again.</p>;
   if (!d) return <p className="text-sm text-slate-400">Loading the handbook…</p>;

@@ -8,8 +8,9 @@ It needs [team sync](sync-and-access.md) to reach anyone else. Without it, open 
 
 - **Channels:** General is there to start with. Add one for each department, project or subject. Everyone in your team can read an open channel.
 - **Private channels and direct messages:** encrypted, so only the people in them can read them. For HR, pay and anything sensitive.
-- **Links to records:** press **Link a record** to attach a customer, invoice, quote, job, ticket or purchase order. The link shows how the record stands now, such as what's still owed or who's on the job, and opens it. Amounts only show to people who can see Finance.
-- **Messages about this:** customers, invoices, jobs and customer tickets show everything said about them, with a box to say more. It's the same message in both places.
+- **Customers and suppliers:** a channel shared with one of them, on [their own page](customer-portal.md). Experimental, like the portal itself.
+- **Links to records:** press **Link a record** to attach a customer, invoice, quote, job, ticket, sales order, purchase order, or something waiting to be agreed. The link shows how the record stands now, such as what's still owed or who's on the job, and opens it. Amounts only show to people who can see Finance.
+- **Messages about this:** customers, invoices, quotes, jobs, orders, purchase orders and customer tickets show everything said about them, with a box to say more. It's the same message in both places.
 - **Replies, mentions and reactions:** write `@` and a name to point someone out. Edit or delete your own messages.
 - **For you:** mentions, direct messages, and replies in conversations you're part of.
 - **Calls:** talk, use cameras or share a screen with up to 6 people, from any channel or direct message.
@@ -18,9 +19,38 @@ It needs [team sync](sync-and-access.md) to reach anyone else. Without it, open 
 - **Commands:** type `/` to ask Biscuit things such as who's off today or how an invoice stands.
 - **Automations and bots:** for managers. Post when an invoice is paid, make a task when someone says "refund", or let your website post in a channel.
 - **Decisions and tasks:** mark a message as decided, or turn it into a task with a name and a date.
-- **Catch up:** what was decided, the questions nobody's answered, and the records that came up, for the last day, week or month. That part has no AI. Where Chrome has its own AI on the computer, it can also write a summary, and nothing is sent anywhere.
-- **Search:** by word (in messages, documents and file names), person, channel, date, or what kind of record it was about. Customer names work too. The quick search (⌘K or Ctrl K) finds messages as well.
+- **Catch up:** what was decided, the questions nobody's answered, the things people said they'd do, and the records that came up, for the last day, week or month. That part has no AI. Where Chrome has its own AI on the computer, it can also write a summary, and nothing is sent anywhere.
+- **Search:** by word (in messages, documents and file names), person, channel, date, or what kind of record it was about. Customer names work too.
+- **One search for everything:** the quick search (⌘K or Ctrl K) finds customers, invoices, quotes, jobs, orders, tickets, documents and messages together. You only see what your role can open.
 - **Pop-ups:** press **Tell me on this computer**, then choose for each channel: everything, mentions and replies, or nothing. They only appear while Biscuit is open. A private message's pop-up doesn't say what it says.
+
+## Channels with customers and suppliers
+
+**Experimental.** They use the [customer portal](customer-portal.md), which nobody outside the project has tried to break into yet. Try it with made-up customers first. If your portal's already set up, [deploy it again](../workers/customer-portal/README.md#deploy), and reload Biscuit on every computer.
+
+Go to **New channel or message** and choose a customer or supplier, or press **Message them on their page** on a customer. Then press **Their page** and send them a link.
+
+- They read it and write back on a private page, with no app or password. They can send a file at a time, up to 5 MB.
+- **They see everything written in that channel, with the name of whoever wrote it.** Reactions, decisions and tasks stay with your team. Everyone in your team can read it too.
+- A linked record shows them only its number, and only if it's already on their page. A supplier's page has their purchase orders and nothing else.
+- They aren't told by themselves. Press **Email them to say there's a message**. The email doesn't say what it is.
+- Biscuit collects what they send about every 12 seconds with the channel open, or once a minute on other screens. A computer connected to the portal has to be open.
+- No calls, documents, replies in a thread, bots or automations. Nothing is sent to them unless a person writes it.
+- **Close channel** takes the conversation off their page. If a customer writes after that, it becomes a ticket. If a supplier does, the channel opens again.
+
+A name on their messages means it came from a device signed in with a link you sent, not that it's that person typing. If they ask for money or new bank details, ring them on a number you already have.
+
+## Things people said they'd do
+
+**Catch up** lists sentences that sound like a promise or a request, such as "I'll send it Friday" or "Sam, can you ring them?", with who and when. Press **Make a task** to check it and add it. Nothing is added by itself. It goes by the wording, with no AI, so it misses some and picks up some that aren't.
+
+## How long messages are kept
+
+For good, until a manager chooses otherwise in **Automations and bots → How long messages are kept**: 30 or 90 days, 6 months, or 1, 2 or 6 years, for every channel or one at a time. Biscuit says how many would go before you agree.
+
+- Older messages and their files are deleted for everyone, about once an hour while someone has Biscuit open. Documents and tasks stay.
+- A private channel is cleared by the computers of the people in it, because nobody else's can read it.
+- **Old copies can remain.** Your shared folder keeps the files Biscuit used to send each change, so someone with access to it could still find deleted words from channels that aren't private. So could anyone with an old backup. To clear the folder, move to a new space and delete the old one.
 
 ## How quickly messages arrive
 
@@ -80,7 +110,11 @@ Your [quick actions](quick-actions.md) work here too, such as `/thanks`. If a co
 - **When:** something happens in the business (an invoice is paid or overdue, a quote is accepted, a job is finished, stock runs low and others), it's a set time, someone says certain words, or something's marked as decided.
 - **Then:** post a message or add a task.
 
-An automation runs on the computer that switched it on, while Biscuit is open there. If it was closed, it catches up when it's opened, and posts one line if a lot happened. It never posts the same thing twice. Amounts posted in an open channel can be read by everyone in the team, and Biscuit says so.
+**Any computer in your team can run them,** as long as one has Biscuit open. The one that switched it on goes first. If it's closed, another takes over within about 10 minutes. If they're all closed, it catches up when one opens, and posts one line if a lot happened. The same thing is never posted twice: if two computers do it at once, they make one message.
+
+An automation that uses a private channel only runs on the computer that switched it on, so its words stay private.
+
+Amounts posted in an open channel can be read by everyone in the team, and Biscuit says so.
 
 ## Bots, for your own programs
 
@@ -139,9 +173,8 @@ Someone could delete a colleague's message the same way. Don't use Messages as y
 ## Limits
 
 - 4,000 characters a message. Files up to 20 MB: link to bigger ones in your own Drive or SharePoint.
-- Messages stay until they're deleted. In a test, a check with nothing new took half a second with 20,000 messages, before the time to reach your storage. There's no automatic clearing of old ones yet.
-- Customers and suppliers can't join a channel. Customers can write to you through [their own page](customer-portal.md).
-- Quotes and purchase orders can be linked to, but don't show their messages on their own screens yet.
+- Messages stay until they're deleted, or for as long as you've [chosen](#how-long-messages-are-kept). In a test, a check with nothing new took half a second with 20,000 messages, before the time to reach your storage.
+- With a customer or supplier: 100 messages and 20 files a day from each. Their page shows the latest 100 messages, and holds 40 files.
 
 ## For developers
 
@@ -152,9 +185,11 @@ Someone could delete a colleague's message the same way. Don't use Messages as y
 | Keys, grants and encryption | `packages/storage/src/sync/privateChannels.ts` |
 | Files, and documents with two people's changes put together | `chatFiles.ts`, `chatDocs.ts` in `packages/storage/src` |
 | Calls: who's in one, connecting, and the one this computer's in | `calls.ts`, `callHub.ts` |
+| Channels with customers and suppliers | `outsideChat.ts`, and the `portal*.ts` files |
+| Things people said they'd do, how long messages are kept, one search | `actionPoints.ts`, `chatKeep.ts`, `findAll.ts` |
 | Commands, automations, bots | `chatCommands.ts`, `chatRules.ts`, `chatBots.ts` |
 | The relay's side: the bell, call set-up, bots' posts | `teamRelay.ts` |
 | Screens | `components/Messages.tsx`, `MessageParts.tsx`, `RecordTalk.tsx`, `CallBar.tsx`, `ChatDocs.tsx`, `ChatMedia.tsx`, `ChatSetup.tsx` |
-| Tests | `tests/messages.test.ts`, `privateChannels.test.ts`, `chatExtras.test.ts`, `calls.test.ts`, `teamRelay.test.ts` |
+| Tests | `tests/messages.test.ts`, `privateChannels.test.ts`, `chatExtras.test.ts`, `chatGaps.test.ts`, `outsideChat.test.ts`, `calls.test.ts`, `teamRelay.test.ts` |
 
 ECDH P-256 between computers, HKDF-SHA-256, and AES-256-GCM with the channel, record and key bound in as additional data. A channel is known by its owner's account and its ID together, so a grant from anyone else is a different channel and can't replace a key. There is no forward secrecy: someone who gets a channel's key can read everything sent with it.

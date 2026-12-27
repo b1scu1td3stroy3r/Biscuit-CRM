@@ -102,8 +102,9 @@ export default function QuickType({ me, contacts, seesMoney, onManage, onChanged
       const open = document.querySelector('[data-quick-customer]');
       window.postMessage({ type: 'biscuit-quick-actions', ...(await forExtension(now.current.me, open ? customerAt(open) : undefined, now.current.seesMoney)) }, window.location.origin);
     };
-    document.addEventListener('input', typed, true); window.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away, true); document.addEventListener('focusin', away); document.addEventListener('scroll', scrolled, true); window.addEventListener(OPEN, asked); window.addEventListener('message', fetchFor);
-    return () => { document.removeEventListener('input', typed, true); window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); document.removeEventListener('focusin', away); document.removeEventListener('scroll', scrolled, true); window.removeEventListener(OPEN, asked); window.removeEventListener('message', fetchFor); };
+    // Not on the way in: opening the list redraws the page, and before the box has heard about the letter that would put the old words back.
+    document.addEventListener('input', typed); window.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away, true); document.addEventListener('focusin', away); document.addEventListener('scroll', scrolled, true); window.addEventListener(OPEN, asked); window.addEventListener('message', fetchFor);
+    return () => { document.removeEventListener('input', typed); window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); document.removeEventListener('focusin', away); document.removeEventListener('scroll', scrolled, true); window.removeEventListener(OPEN, asked); window.removeEventListener('message', fetchFor); };
   }, [pick]);
 
   const found = menu ? findActions(actions, menu.word, menu.word ? 8 : 50) : [];

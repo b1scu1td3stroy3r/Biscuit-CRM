@@ -55,6 +55,11 @@ export async function addFile(f: { name: string; type: string; bytes: ArrayBuffe
   await db.chatFiles.put({ id, key: k, bytes: f.bytes, state: 'waiting', at: new Date().toISOString() });
   return { id, key: k, name: cleanFileName(f.name), type: f.type || 'application/octet-stream', size: f.bytes.byteLength, kind: f.kind ?? 'file', ...(f.secs ? { secs: Math.round(f.secs) } : {}) };
 }
+/** One a customer sent from their page. It keeps the ID and key it came with, so two computers collecting it keep one. */
+export async function keepFile(id: string, key: string, f: { name: string; type: string; bytes: ArrayBuffer }): Promise<FileRef> {
+  if (!(await db.chatFiles.get(id))) await db.chatFiles.put({ id, key, bytes: f.bytes, state: 'waiting', at: new Date().toISOString() });
+  return { id, key, name: cleanFileName(f.name), type: /^[\w.+-]{1,60}\/[\w.+-]{1,80}$/.test(f.type) ? f.type : 'application/octet-stream', size: f.bytes.byteLength, kind: 'file' };
+}
 /** Taken off a message before it was sent. */
 export const forgetFile = (id: string) => db.chatFiles.delete(id);
 /** Its message has been deleted, so the shared copy goes too. */

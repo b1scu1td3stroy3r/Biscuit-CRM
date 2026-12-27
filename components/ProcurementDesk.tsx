@@ -24,7 +24,8 @@ import {
   X,
   FileSpreadsheet,
   Mail,
-  Send
+  Send,
+  MessagesSquare,
 } from 'lucide-react';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { missingForPurchaseOrder, PurchaseOrderDocument, purchaseOrderEmail, purchaseOrderVat } from '../packages/storage/src/purchaseOrderEmail';
@@ -42,6 +43,8 @@ import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
+import { RecordTalkWindow } from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
@@ -150,6 +153,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
   const supplierFields = useOwnFields('supplier');
   const [openVendor, setOpenVendor] = useState('');
+  const [talk, setTalk] = useState<{ id: string; name: string } | null>(null);
+  useOpenRecord('purchase', (id) => { setActiveTab('pos'); void db.table('purchaseOrders').get(id).then((o: any) => o && setTalk({ id, name: o.poNumber })); });
   const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
   const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
 
@@ -714,7 +719,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           </div>
 
           {/* Status Filter Dropdown */}
-          {activeTab === 'pos' && (
+          {talk && <RecordTalkWindow key={talk.id} kind="purchase" id={talk.id} name={talk.name} onClose={() => setTalk(null)} />}
+      {activeTab === 'pos' && (
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -756,7 +762,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {filteredPOs.map(po => (
                 <tr key={po.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}</td>
+                  <td className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}<button onClick={() => setTalk({ id: po.id, name: po.poNumber })} aria-label={`Messages about ${po.poNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button></td>
                   <td className="py-3 px-4 font-semibold text-white">{po.vendorName}</td>
                   <td className="py-3 px-4">
                     <div className="font-bold text-slate-200">{po.item}</div>

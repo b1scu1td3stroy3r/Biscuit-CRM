@@ -4,11 +4,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { Bot as BotIcon, Copy, Plus, Trash2, Zap } from 'lucide-react';
+import { Bot as BotIcon, Clock, Copy, Plus, Trash2, Zap } from 'lucide-react';
 import { db } from '../packages/storage/src/db';
-import { Bot, botKey, cleanShared, howToPost, linked, newToken, onLink, removeBot, RelayLink, saveBot, shareRelay, unshareRelay } from '../packages/storage/src/chatBots';
+import { Bot, botKey, cleanShared, howToPost, KEEP_DAYS, KeepFor, linked, newToken, onLink, removeBot, RelayLink, saveBot, shareRelay, unshareRelay } from '../packages/storage/src/chatBots';
+import { clearOld, KEEP_NAMES, loadKeep, runOut, saveKeep } from '../packages/storage/src/chatKeep';
 import { automationDevice } from '../packages/storage/src/automationRunner';
-import { ChatRule, CHAT_RULES, cleanRule, HappenId, HAPPENS, removeChatRule, RuleThen, RuleWhen, rulesHere, saveChatRule, sayThen, sayWhen, switchChatRule, WORDS } from '../packages/storage/src/chatRules';
+import { ChatRule, HappenId, HAPPENS, removeChatRule, RuleThen, RuleWhen, loadRules, rulesHere, saveChatRule, sayThen, sayWhen, switchChatRule, WORDS } from '../packages/storage/src/chatRules';
 import { GENERAL } from '../packages/storage/src/messages';
 import { Chat } from '../packages/storage/src/messageStore';
 import { loadRelaySettings } from '../packages/storage/src/relayClient';
@@ -25,7 +26,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'nume
 
 export default function ChatSetup({ chat, act, shared }: { chat: Chat; act: Act; shared: boolean }) {
   const [relay, setRelay] = useState(() => !!loadRelaySettings());
-  return <div className="space-y-5"><Rules chat={chat} act={act} /><Bots chat={chat} act={act} shared={shared} /><Quicker chat={chat} act={act} shared={shared} />{shared && !relay && <ConnectRelay onDone={() => setRelay(true)} />}</div>;
+  return <div className="space-y-5"><Rules chat={chat} act={act} /><Keep chat={chat} act={act} /><Bots chat={chat} act={act} shared={shared} /><Quicker chat={chat} act={act} shared={shared} />{shared && !relay && <ConnectRelay onDone={() => setRelay(true)} />}</div>;
 }
 
 // ---------------------------------------------------------------- automations
@@ -38,17 +39,17 @@ const IDEAS: { name: string; when: RuleWhen; then: (room: string) => RuleThen }[
 ];
 function Rules({ chat, act }: { chat: Chat; act: Act }) {
   const [rules, setRules] = useState<ChatRule[] | null>(null), [edit, setEdit] = useState<Pick<ChatRule, 'when' | 'then'> & { id?: string } | null>(null);
-  useEffect(() => { const s = liveQuery(() => db.settings.get(CHAT_RULES)).subscribe({ next: (v) => setRules((Array.isArray(v?.value) ? v!.value as unknown[] : []).map(cleanRule).filter((r): r is ChatRule => !!r)), error: () => setRules([]) }); return () => s.unsubscribe(); }, []);
+  useEffect(() => { const s = liveQuery(loadRules).subscribe({ next: setRules, error: () => setRules([]) }); return () => s.unsubscribe(); }, []);
   const name = nameIn(chat);
   return (
     <section aria-label="Automations" className={`${card} space-y-3`}>
-      <div><h2 className="flex items-center gap-2 font-bold"><Zap className="h-4 w-4 text-amber-300" /> Automations</h2><p className="text-xs text-slate-400">Each runs on the computer that switched it on, while Biscuit is open there.</p></div>
+      <div><h2 className="flex items-center gap-2 font-bold"><Zap className="h-4 w-4 text-amber-300" /> Automations</h2><p className="text-xs text-slate-400">They run while Biscuit is open on any of your team’s computers. If the one that switched it on is closed, another takes over within about 10 minutes. One that uses a private channel only runs on the computer that switched it on, so its words stay private.</p></div>
       {!!rules?.length && <ul className="space-y-2">{rules.map((r) => (
         <li key={r.id} className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-sm">
           <p>{sayWhen(r.when, name)}, {sayThen(r.then, name)}</p>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <button role="switch" aria-checked={r.enabled} aria-label={r.enabled ? 'On. Switch off' : 'Off. Switch on'} onClick={() => act(() => switchChatRule(r.id, !r.enabled, chat.rooms))} className={`${btn} ${r.enabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800'}`}>{r.enabled ? 'On' : 'Off'}</button>
-            {r.enabled && !rulesHere(r) && <span className="text-amber-200">On another computer</span>}
+            {r.enabled && !rulesHere(r) && <span className="text-slate-400">{r.team ? 'Switched on from another computer. This one stands in' : 'On another computer'}</span>}{!r.team && <span className="text-slate-400">This computer only</span>}
             <button className={quiet} onClick={() => setEdit(r)}>Change</button>
             <button className="p-1.5 text-slate-400 hover:text-rose-300" aria-label="Delete this automation" onClick={() => { if (confirm('Delete this automation?')) act(() => removeChatRule(r.id)); }}><Trash2 className="h-4 w-4" /></button>
           </div>
@@ -62,11 +63,11 @@ function Rules({ chat, act }: { chat: Chat; act: Act }) {
 function RuleForm({ chat, start, act, onClose }: { chat: Chat; start: Pick<ChatRule, 'when' | 'then'> & { id?: string }; act: Act; onClose: () => void }) {
   const [w, setW] = useState<RuleWhen>(start.when), [t, setT] = useState<RuleThen>(start.then);
   const rooms = chat.rooms.filter((r) => !r.closed && !r.removed);
-  const pickRoom = (text: string, value: string, set: (v: string) => void) => <label className={label}>{text}<select className={input} value={value} onChange={(e) => set(e.target.value)}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.kind === 'open' ? '' : ' (private)'}</option>)}</select></label>;
+  const pickRoom = (text: string, value: string, set: (v: string) => void, post = false) => <label className={label}>{text}<select className={input} value={value} onChange={(e) => set(e.target.value)}>{rooms.filter((r) => !post || !r.outside).map((r) => <option key={r.id} value={r.id}>{r.name}{r.kind === 'open' ? '' : ' (private)'}</option>)}</select></label>;
   const words = w.kind === 'happens' ? WORDS[w.event] : w.kind === 'time' ? ['date'] : ['message', 'who'];
   const put = (word: string) => setT(t.kind === 'post' ? { ...t, text: `${t.text}{{${word}}}` } : { ...t, title: `${t.title}{{${word}}}` });
   const hasMoney = words.includes('total') && t.kind === 'post' && t.text.includes('{{total}}') && chat.rooms.find((r) => r.id === t.room)?.kind === 'open';
-  const save = async (on: boolean) => { if (await act(async () => { const id = await saveChatRule({ id: start.id, when: w, then: t }); if (on) await switchChatRule(id, true, chat.rooms); })) onClose(); };
+  const save = async (on: boolean) => { if (await act(async () => { const id = await saveChatRule({ id: start.id, when: w, then: t }, await refTo('person', chat.me.id!)); if (on) await switchChatRule(id, true, chat.rooms); })) onClose(); };
   return (
     <form aria-label="Automation" className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3" onSubmit={(e) => { e.preventDefault(); void save(true); }}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -82,13 +83,39 @@ function RuleForm({ chat, start, act, onClose }: { chat: Chat; start: Pick<ChatR
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>Then<select className={input} value={t.kind} onChange={(e) => setT(e.target.value === 'post' ? { kind: 'post', room: GENERAL, text: t.kind === 'task' ? t.title : '' } : { kind: 'task', title: t.kind === 'post' ? t.text.slice(0, 200) : '', who: null, dueIn: 1 })}><option value="post">Post a message</option><option value="task">Add a task</option></select></label>
-        {t.kind === 'post' ? pickRoom('In', t.room, (room) => setT({ ...t, room })) : <div className="flex flex-wrap gap-2"><label className={label}>For<select className={some} value={chat.people.find((p) => t.who && findRef([p], t.who))?.id ?? ''} onChange={(e) => { const id = Number(e.target.value); if (id) void refTo('person', id).then((who) => setT((x) => (x.kind === 'task' ? { ...x, who } : x))); else setT({ ...t, who: null }); }}><option value="">Me</option>{chat.people.filter((p) => p.status !== 'Dormant' && p.id !== chat.me.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className={label}>Due in days<input type="number" min={0} max={365} className={`${some} w-20`} value={t.dueIn} onChange={(e) => setT({ ...t, dueIn: Number(e.target.value) })} /></label></div>}
+        {t.kind === 'post' ? pickRoom('In', t.room, (room) => setT({ ...t, room }), true) : <div className="flex flex-wrap gap-2"><label className={label}>For<select className={some} value={chat.people.find((p) => t.who && findRef([p], t.who))?.id ?? ''} onChange={(e) => { const id = Number(e.target.value); if (id) void refTo('person', id).then((who) => setT((x) => (x.kind === 'task' ? { ...x, who } : x))); else setT({ ...t, who: null }); }}><option value="">Me</option>{chat.people.filter((p) => p.status !== 'Dormant' && p.id !== chat.me.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className={label}>Due in days<input type="number" min={0} max={365} className={`${some} w-20`} value={t.dueIn} onChange={(e) => setT({ ...t, dueIn: Number(e.target.value) })} /></label></div>}
       </div>
       <label className={label}>{t.kind === 'post' ? 'Message' : 'Task'}<textarea rows={2} className={input} maxLength={t.kind === 'post' ? 2000 : 200} value={t.kind === 'post' ? t.text : t.title} onChange={(e) => setT(t.kind === 'post' ? { ...t, text: e.target.value } : { ...t, title: e.target.value })} /></label>
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">Fill in for me: {words.map((x) => <button key={x} type="button" onClick={() => put(x)} className="rounded-full bg-slate-800 px-2 py-0.5 text-slate-200 hover:bg-slate-700">{x}</button>)}</p>
       {hasMoney && <p className="text-xs text-amber-200">Everyone in your team can read that channel, so they’ll all see the amounts.</p>}
       <div className="flex gap-2"><button className={`${btn} bg-emerald-500 text-slate-950`}>Save and switch on</button><button type="button" onClick={() => void save(false)} className={quiet}>Save, but leave off</button><button type="button" onClick={onClose} className={quiet}>Cancel</button></div>
     </form>
+  );
+}
+
+// ---------------------------------------------------------------- how long messages are kept
+
+function Keep({ chat, act }: { chat: Chat; act: Act }) {
+  const [k, setK] = useState<KeepFor | null>(null), [one, setOne] = useState('');
+  useEffect(() => { const s = liveQuery(loadKeep).subscribe({ next: setK, error: () => {} }); return () => s.unsubscribe(); }, []);
+  const save = (days: number | undefined, channelId?: string) => act(async () => {
+    const next = { id: 'keep' as const, kind: 'keep' as const, days: channelId ? k?.days ?? 0 : days ?? 0, rooms: { ...k?.rooms }, by: { id: '', name: '' }, at: '' };
+    if (channelId) { if (days === undefined) delete next.rooms[channelId]; else next.rooms[channelId] = days; }
+    const n = (await runOut(next)).length;
+    if (n && !confirm(`${n.toLocaleString('en-GB')} ${n === 1 ? 'message is' : 'messages are'} already older than that and will be deleted for everyone, with their files. This can’t be undone. Carry on?`)) return;
+    await saveKeep(await refTo('person', chat.me.id!), days, channelId);
+    await clearOld(Date.now(), undefined, true);
+  });
+  const own = Object.entries(k?.rooms ?? {}).map(([id, days]) => ({ id, days, room: chat.rooms.find((r) => r.channelId === id) })), rest = chat.rooms.filter((r) => !k || !Object.hasOwn(k.rooms, r.channelId));
+  const pick = (value: number, set: (n: number) => void, name: string) => <select aria-label={name} className={`${some} text-xs`} value={value} onChange={(e) => set(Number(e.target.value))}>{KEEP_DAYS.map((d) => <option key={d} value={d}>{KEEP_NAMES[d]}</option>)}</select>;
+  return (
+    <section aria-label="How long messages are kept" className={`${card} space-y-3`}>
+      <div><h2 className="flex items-center gap-2 font-bold"><Clock className="h-4 w-4 text-amber-300" /> How long messages are kept</h2><p className="text-xs text-slate-400">Older ones are deleted for everyone, with their files, about once an hour. Documents and tasks stay. A private channel is cleared by the computers of the people in it.</p></div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">Every channel {pick(k?.days ?? 0, (d) => save(d), 'Keep every channel’s messages for')}</div>
+      {own.map((o) => <div key={o.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="min-w-0 truncate">{o.room?.name ?? 'A private channel'}</span> {pick(o.days, (d) => save(d, o.id), `Keep messages in ${o.room?.name ?? 'a private channel'} for`)}<button className={quiet} onClick={() => save(undefined, o.id)}>Same as the rest</button></div>)}
+      {rest.length > 0 && <select aria-label="Set one channel by itself" className={`${some} text-xs`} value={one} onChange={(e) => { const r = chat.rooms.find((x) => x.id === e.target.value); setOne(''); if (r) save(k?.days ?? 0, r.channelId); }}><option value="">Set one channel by itself…</option>{rest.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
+      <p className="text-xs text-slate-400">Your shared folder keeps its old change files, so someone with access to it could still find deleted words from channels that aren’t private. Moving to a new space and deleting the old folder clears those.</p>
+    </section>
   );
 }
 
@@ -132,7 +159,7 @@ function BotForm({ was, chat, act, onClose }: { was: Bot | null; chat: Chat; act
     <form aria-label="Bot" className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => saveBot(await refTo('person', chat.me.id!), { id: was?.id, ...d }))) onClose(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>Name<input className={input} maxLength={60} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Website" /></label>
-        <label className={label}>Channel<select className={input} value={d.room} onChange={(e) => setD({ ...d, room: e.target.value })}>{chat.rooms.filter((r) => r.kind === 'open' && !r.closed).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <label className={label}>Channel<select className={input} value={d.room} onChange={(e) => setD({ ...d, room: e.target.value })}>{chat.rooms.filter((r) => r.kind === 'open' && !r.closed && !r.outside).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label className={label}>Command (optional)<input className={input} maxLength={31} value={d.command} onChange={(e) => setD({ ...d, command: e.target.value })} placeholder="deploy" /></label>
         <label className={label}>Where to send commands<input className={input} type="url" value={d.url} disabled={!d.command.trim()} onChange={(e) => setD({ ...d, url: e.target.value })} placeholder="https://" /></label>
       </div>

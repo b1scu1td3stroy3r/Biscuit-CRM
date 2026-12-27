@@ -47,6 +47,7 @@ export default function CustomerServicesDesk({
   currentEmployee,
   contacts = [],
   onOpenContact,
+  onTalk,
   onWork,
   ticketsAsked = 0
 }: {
@@ -55,6 +56,8 @@ export default function CustomerServicesDesk({
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
+  /** Opens a channel shared with a customer. */
+  onTalk?: (room: string) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
   const [activeSubTab, setActiveSubTab] = useState<"inbox" | "calls" | "tickets" | "orders" | "help" | "portal">(ticketsAsked ? "tickets" : "inbox");
@@ -267,7 +270,7 @@ export default function CustomerServicesDesk({
         </div>
       </div>
 
-      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} profile={currentEmployee} contacts={contacts} onOpenContact={onOpenContact} onTickets={() => setActiveSubTab("tickets")} />}
+      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} profile={currentEmployee} contacts={contacts} onOpenContact={onOpenContact} onTalk={onTalk} onTickets={() => setActiveSubTab("tickets")} />}
 
       {/* SUB-TAB 1: INBOUND CALL & SCREEN POP */}
       {activeSubTab === "calls" && (

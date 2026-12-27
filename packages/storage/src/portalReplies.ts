@@ -8,9 +8,12 @@
 import { Contact, db } from './db';
 import { openTicket } from './customerTickets';
 import { isEmail } from './mailer';
-import { askPortal, copyFor, loadPortal, PortalError, PortalSettings, sameEmail } from './portalClient';
+import { askPortal, copyFor, loadPortal, whoseAccess, PortalError, PortalSettings, sameEmail } from './portalClient';
+import { keepFile } from './chatFiles';
+import { cleanFileName, FileRef } from './messages';
+import { channelWith, outsiderRef, Party, partyFor } from './outsideChat';
+import { chatFileId, openAsk, openPortalFile, openReply, PORTAL_ID, PORTAL_SECRET, quoteRef, type Locked } from './portalKeys';
 import { collectOrders } from './portalOrderStore';
-import { openAsk, openReply, PORTAL_ID, PORTAL_SECRET, quoteRef, type Locked } from './portalKeys';
 import { markAccepted, markDeclined } from './quoteStore';
 import type { Quote } from './quoting';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -54,19 +57,28 @@ async function keep(r: PortalReply): Promise<void> {
 }
 
 /** Saves one thing a customer sent. False if it has to wait, for the customer's record to arrive through team sync. */
-async function take(portalId: string, send: Record<string, any>): Promise<boolean> {
+async function take(s: PortalSettings, portalId: string, send: Record<string, any>, fetchImpl: typeof fetch): Promise<boolean> {
   const a = await db.portalAccess.get(String(send.access)), waiting = !!loadTeamSyncSettings()?.enabled;
   if (!a) return !waiting;
   // Access that ended because the email changed or the customer went isn't listened to. Running out or signing out is fine.
   if (a.portalId !== portalId || !a.replyKey || a.ended === 'email' || a.ended === 'gone') return true;
-  if (a.contactId == null) return !waiting;
-  const contact = await db.contacts.get(a.contactId);
-  if (!contact || contact.isDeleted) return true;
+  const who = whoseAccess(a);
+  if (who == null) return !waiting;
+  const party = await partyFor(who);
+  if (!party) return typeof who === 'number' || !waiting;
   let body: Record<string, any>;
   try { body = obj(await openReply(portalId, a.id, String(send.id), a.replyKey, send.body as Locked)); } catch { return true; } // not from their device
   const at = when(body.at);
-  if (body.kind === 'message') {
-    const description = typeof body.text === 'string' ? long(body.text, 2000) : '';
+  const words = typeof body.text === 'string' ? long(body.text, 2000) : '';
+  if (body.kind === 'talk' || body.kind === 'message') {
+    const kept = await intoChannel(s, party, portalId, send, body.kind === 'talk', words, at, obj(body.file), fetchImpl);
+    if (kept !== 'none') return kept === 'kept';
+  }
+  const contact = typeof who === 'number' ? await db.contacts.get(who) : undefined;
+  // A supplier only has messages.
+  if (!contact) return true;
+  if (body.kind === 'talk' || body.kind === 'message') {
+    const f = obj(body.file), description = [words, typeof f.name === 'string' ? `(They also sent a file, ${cleanFileName(line(f.name, 120))}. The channel you share is closed, so it wasn’t kept.)` : ''].filter(Boolean).join('\n\n');
     if (description) await openTicket({ contactId: contact.id, customerName: contact.company || contact.name, company: contact.company, accountNumber: contact.accountNumber, type: 'General', priority: 'Normal', description }, 'Customer portal', `portal-${send.id}`);
     return true;
   }
@@ -88,13 +100,37 @@ async function take(portalId: string, send: Record<string, any>): Promise<boolea
   return true;
 }
 
+/** What they wrote, into the channel shared with them. 'none' if there isn't one open. A supplier's is opened again: there's nowhere else for it to go. */
+async function intoChannel(s: PortalSettings, party: Party, portalId: string, send: Record<string, any>, talk: boolean, text: string, at: string, f: Record<string, any>, fetchImpl: typeof fetch): Promise<'kept' | 'wait' | 'none'> {
+  const c = await channelWith(party);
+  // From a conversation, its channel may still be coming through team sync.
+  if (!c) return talk && loadTeamSyncSettings()?.enabled ? 'wait' : 'none';
+  if (c.closed && party.kind === 'customer') return 'none';
+  if (c.closed) await db.chatChannels.update(c.id, { closed: undefined });
+  const files: FileRef[] = [];
+  if (PORTAL_ID.test(String(f.id)) && PORTAL_SECRET.test(String(f.key))) {
+    let locked: Uint8Array<ArrayBuffer> | null = null, lost = false;
+    try { locked = await askPortal(s, 'GET', `customers/${portalId}/files/${f.id}`, undefined, fetchImpl); } catch (e) { if (!(e instanceof PortalError && e.gone)) throw e; lost = true; }
+    if (locked) try { files.push(await keepFile(chatFileId(f.id), f.key, { name: typeof f.name === 'string' ? line(f.name, 120) : 'file', type: String(f.type), bytes: await openPortalFile(portalId, f.id, f.key, locked) })); } catch { lost = true; } // changed since they sent it
+    if (lost) text = [text, '(A file they sent with this couldn’t be opened. Ask them to send it again.)'].filter(Boolean).join('\n\n');
+  }
+  await (await import('./messageStore')).sayFromOutside(outsiderRef(party), c.id, text, `portal-${send.id}`, at, files);
+  if (files.length) await askPortal(s, 'DELETE', `customers/${portalId}/files/${f.id}`, undefined, fetchImpl).catch(() => {}); // it goes by itself within 30 days
+  return 'kept';
+}
+
 /** Everything one customer has waiting. It's only let go of there once it's saved here. */
 async function collectFrom(s: PortalSettings, portalId: string, fetchImpl: typeof fetch): Promise<boolean> {
   let all = true;
-  for (const send of list((await askPortal(s, 'GET', `customers/${portalId}/sends`, undefined, fetchImpl))?.sends)) {
-    if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
-    if (await take(portalId, send)) await askPortal(s, 'DELETE', `customers/${portalId}/sends/${send.id}`, undefined, fetchImpl);
-    else all = false;
+  // Conversations have a list of their own, which an older portal doesn't have.
+  for (const from of ['sends', 'talks']) {
+    let got: any;
+    try { got = await askPortal(s, 'GET', `customers/${portalId}/${from}`, undefined, fetchImpl); } catch (e) { if (from === 'talks' && e instanceof PortalError && e.gone) break; throw e; }
+    for (const send of list(got?.sends)) {
+      if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
+      if (await take(s, portalId, send, fetchImpl)) await askPortal(s, 'DELETE', `customers/${portalId}/${from}/${send.id}`, undefined, fetchImpl);
+      else all = false;
+    }
   }
   return all;
 }
@@ -112,8 +148,8 @@ export async function collectReplies(force = false, fetchImpl: typeof fetch = fe
       throw e;
     }
     const done = (i: Record<string, any>) => askPortal(s, 'DELETE', `inbox/${i.id}`, undefined, fetchImpl);
-    const known = new Set((await db.portalAccess.toArray()).map((a) => a.portalId)), lists = { ring: collectFrom, order: collectOrders };
-    for (const kind of ['ring', 'order'] as const) {
+    const known = new Set((await db.portalAccess.toArray()).map((a) => a.portalId)), lists = { ring: collectFrom, talk: collectFrom, order: collectOrders };
+    for (const kind of ['ring', 'talk', 'order'] as const) {
       const rings = items.filter((i) => i.kind === kind);
       for (const portalId of new Set(rings.map((i) => String(i.body)))) {
         // A colleague's customer this computer hasn't heard of yet is left for them, for a day.
