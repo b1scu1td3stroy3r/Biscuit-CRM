@@ -55,6 +55,7 @@ import { startPortal } from '../packages/storage/src/portalClient';
 import { startSubs } from '../packages/storage/src/subscriptionStore';
 import { startCharging } from '../packages/storage/src/savedCards';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import { startPassingOn } from '../packages/storage/src/leadSharingStore';
 import type { Area } from '../packages/storage/src/briefing';
 import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
@@ -624,6 +625,7 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+  useEffect(() => (identity ? startPassingOn() : undefined), [!!identity]);
   useEffect(() => (identity ? startSubs() : undefined), [!!identity]);
   // Saved cards, for people who can take payments, on a computer with Stripe connected.
   useEffect(() => (identity && (department === 'MD' || department === 'Finance') ? startCharging(() => loadData()) : undefined), [!!identity, department]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2027,7 +2029,7 @@ function Dashboard() {
 
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
-        <QuotesDesk money={isMD || allowedTabs.includes('finance')} me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} onBookJob={isMD || allowedTabs.includes('jobs') ? (id) => { setQuoteToBook(id); goTo('jobs'); } : undefined} />
+        <QuotesDesk onOpenContact={setSelectedDealForDrawer} money={isMD || allowedTabs.includes('finance')} me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} onBookJob={isMD || allowedTabs.includes('jobs') ? (id) => { setQuoteToBook(id); goTo('jobs'); } : undefined} />
       )}
 
       {/* Screen: Jobs */}

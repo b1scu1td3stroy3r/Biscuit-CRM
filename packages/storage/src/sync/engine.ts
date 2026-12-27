@@ -11,6 +11,7 @@
 //     arrive in, so all devices converge.
 //   - Deletions are tombstones and sync like edits.
 //   - A device's read position advances only after a batch has been applied.
+//   - Files are fetched a few at a time, but always applied in the same order.
 //   - Spaces the provider refuses are never read, and writes to them are
 //     reported as permission_denied and kept locally.
 //   - State is plain JSON, so it can be saved and resumed after a reload.
@@ -25,6 +26,8 @@ const CHANGES_PER_FILE = 1_000;
 /** Kinds of record whose last few versions are kept, so two people's changes can be put together (customerMerge.ts). */
 const KEEPS_BEFORE = new Set(['contact']);
 const VERSIONS_KEPT = 20;
+/** Files fetched at the same time. They're still applied one by one, in order. */
+export const READ_AT_ONCE = 6;
 const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface SyncState {
@@ -382,7 +385,7 @@ export class SyncEngine {
    * space that cannot be opened is reported as an error, so losing access is
    * never mistaken for "nothing new".
    */
-  async pull(onlySpaceId?: string): Promise<Omit<SyncReport, 'pushed'>> {
+  async pull(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<Omit<SyncReport, 'pushed'>> {
     const pulled: Record<string, number> = {};
     const errors: Record<string, StorageError> = {};
     const rejectedBatches: SyncReport['rejectedBatches'] = [];
@@ -430,7 +433,29 @@ export class SyncEngine {
 
       const authors = (this.state.deviceAuthors[space.id] ??= {});
       const stopped = new Set<string>();
-      for (const ref of todo) {
+
+      // Fetch the next few while one is being applied. Only files that will be
+      // wanted: nothing after a gap, or already known to be from the wrong account.
+      const reads = new Map<BatchRef, ReturnType<ChangeLogStore['readBatch']>>();
+      const upTo: Record<string, number> = {};
+      let ahead = 0;
+      const fetchAhead = () => {
+        while (ahead < todo.length && reads.size < READ_AT_ONCE) {
+          const next = todo[ahead++];
+          if (stopped.has(next.deviceId) || next.seq !== (upTo[next.deviceId] ?? cursor[next.deviceId] ?? 0) + 1) continue;
+          upTo[next.deviceId] = next.seq;
+          if (authors[next.deviceId] && authors[next.deviceId] !== next.author) continue;
+          const read = this.store.readBatch(space.id, next);
+          read.catch(() => {}); // thrown when its turn comes, or not needed after all
+          reads.set(next, read);
+        }
+      };
+
+      for (const [i, ref] of todo.entries()) {
+        onProgress?.(i, todo.length);
+        fetchAhead();
+        const fetched = reads.get(ref);
+        reads.delete(ref);
         if (stopped.has(ref.deviceId)) continue;
         // Apply each device's batches in unbroken order. A missing number means
         // the file is not visible yet, so wait rather than skip it for ever.
@@ -444,11 +469,13 @@ export class SyncEngine {
           cursor[ref.deviceId] = ref.seq;
           continue;
         }
-        const raw = await this.store.readBatch(space.id, ref);
+        const raw = await (fetched ?? this.store.readBatch(space.id, ref));
         if (!raw.ok) {
           // Stop this device here and retry next time, so nothing is skipped.
           errors[space.id] = raw.error;
           stopped.add(ref.deviceId);
+          // Asked to slow down: asking for other people's files only makes the wait longer.
+          if (raw.error.kind === 'quota') break;
           continue;
         }
         const batch = validateBatch(raw.value, ref);
@@ -466,9 +493,9 @@ export class SyncEngine {
     return { pulled, errors, rejectedBatches, spaces };
   }
 
-  async sync(onlySpaceId?: string): Promise<SyncReport> {
+  async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {
     const p = await this.push();
-    const q = await this.pull(onlySpaceId);
+    const q = await this.pull(onlySpaceId, onProgress);
     return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces };
   }
 }

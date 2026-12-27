@@ -23,6 +23,7 @@ import { ReferralForm } from './Referrals';
 import { PipelinesForm } from './Deals';
 import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
+import { LeadSharingForm } from './LeadSharing';
 import { OwnFieldsForm } from './OwnFields';
 import { WhoCanSee } from './LockedDetails';
 import { loadLocks, ownDetail, type Locks } from '../packages/storage/src/locks';
@@ -402,6 +403,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />
+
+      <LeadSharingForm value={s.leadSharing} onChange={(leadSharing) => setS({ ...s, leadSharing })} />
 
       <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />
 

@@ -68,6 +68,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Who can see what:** lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. Experimental. See [field-permissions.md](docs/field-permissions.md).
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
 - **Competitors and referrals:** who else a customer is talking to, why quotes were lost and how you do against each competitor, and who sent you each customer and what they're owed for it. See [competitors-and-referrals.md](docs/competitors-and-referrals.md).
+- **Sharing out leads:** by what they asked about, what they're worth, skill or area, in turn or by who has room, with a time to reply in and late ones passed on. See [lead-sharing.md](docs/lead-sharing.md).
 - **Sales territories:** give postcodes or places to people, and new leads go to whoever covers them. See [territories.md](docs/territories.md).
 - **Contracts:** write them from your own clauses, lock a version, sign on screen, in the customer portal (experimental) or on paper, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).
@@ -76,7 +77,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
   - **Handbook:** how things are done, for staff only, with who's read what.
-  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
+  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, four ready-made ones to start from, and certificates.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. Automations tell people, add tasks and update boards while Biscuit is open, and **All projects** shows which need attention. See [boards-and-workload.md](docs/boards-and-workload.md).
   - **Messages:** channels, replies, mentions and direct messages, linked to the customer, job or invoice they're about, with calls, screen sharing, files, clips, shared documents, automations and bots. Channels can be shared with a customer or supplier (experimental). Private ones are encrypted. See [messages.md](docs/messages.md).
@@ -139,6 +140,8 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
+- Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR course.
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Pipelines of your own: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Ordering in the customer portal: automated tests, including two computers confirming the same order offline, plus one person's run of the whole journey in Chrome on a production build, with the portal on Cloudflare's own runtime, run locally (27 December 2026, made-up data). Not yet on a deployed portal, by two people through team sync, or by anyone trying to break it.

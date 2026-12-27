@@ -37,6 +37,9 @@ How colleagues share data through their company's own Google or Microsoft storag
 - A change written twice (after a crash or retry) is applied once.
 - A device's read position only moves after a file has been applied. If a file isn't visible yet, the engine waits for it rather than skipping it.
 - All state is plain JSON, so it can be saved and resumed after a reload.
+- **Files are fetched six at a time and applied one by one**, in the same order as before.
+- **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.
+- **When storage says to slow down** (a 429, or SharePoint's 503 with a wait), the run stops there, keeps what arrived, and doesn't ask again until the time it was given. If it gives no time that the browser can read, the next run is a minute later as usual.
 
 Single details can be locked for a group of people, so nobody else who can open the space can read them: [details only some people can see](field-permissions.md).
 
@@ -136,6 +139,8 @@ Google fills `lastModifyingUser` only when a signed-in user made the last change
 ### 4. Speed
 
 Needs real accounts. The in-app live check (Tools → Team sync) times listing and writing on the person's own account; a space with thousands of files still needs a test with a seeded folder before deciding when to compact old files into a snapshot.
+
+With each file taking 0.3 s (simulated), 200 files took 60 s one at a time and 10 s six at a time. Speed isn't the only limit: SharePoint allows each person 3,000 requests every 5 minutes, so 30,000 files can't take less than 50 minutes there however many are fetched at once. Only snapshots would fix that. A shared folder or WebDAV server gains less, because Biscuit already reads every file there to check its signature before the sync starts, and that part isn't kept.
 
 ## Test accounts needed
 

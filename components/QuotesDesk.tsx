@@ -21,6 +21,7 @@ import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pou
 import { rank } from '../packages/storage/src/progression';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
+import { NewLeads } from './LeadSharing';
 import { LostReason, WonAndLostPanel } from './Competitors';
 import { CustomerSaid } from './CustomerPortal';
 import RecordTalk from './RecordTalk';
@@ -43,7 +44,7 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
-export default function QuotesDesk({ money = false, me, contacts, onAddCustomer, startFor, onStarted, simple, onBookJob }: { /** They can see the business's money, not only its quotes. */ money?: boolean; /** Books an accepted quote as a job, for people who have the Jobs screen. */ onBookJob?: (quoteId: string) => void; me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void; /** Start a quote for this customer straight away. */ startFor?: number | null; onStarted?: () => void; /** One person working alone: no approval talk. */ simple?: boolean }) {
+export default function QuotesDesk({ money = false, me, contacts, onAddCustomer, startFor, onStarted, simple, onBookJob, onOpenContact }: { /** They can see the business's money, not only its quotes. */ money?: boolean; /** Opens a customer's record. */ onOpenContact?: (c: Contact) => void; /** Books an accepted quote as a job, for people who have the Jobs screen. */ onBookJob?: (quoteId: string) => void; me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void; /** Start a quote for this customer straight away. */ startFor?: number | null; onStarted?: () => void; /** One person working alone: no approval talk. */ simple?: boolean }) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [catalog, setCatalog] = useState<InventoryItem[]>([]);
   const [structure, setStructure] = useState<BusinessStructure | null>(null);
@@ -281,6 +282,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
         );
       })()}
 
+      {!editing && !view && !simple && onOpenContact && <NewLeads me={me} contacts={contacts} onOpen={onOpenContact} />}
       {!editing && !view && <SalesForecast money={money} />}
       {!editing && !view && !simple && <WonAndLostPanel />}
       <div className="flex items-center gap-2 text-xs">

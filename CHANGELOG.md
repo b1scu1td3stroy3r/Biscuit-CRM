@@ -9,6 +9,24 @@
 - Nothing can be locked until every computer your team has used in the last 30 days is up to date.
 - Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
 
+**Sharing out new leads** (27 December 2026)
+- Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
+- Share them by who has the fewest open leads, or strictly in turn.
+- Set how soon new leads should have a reply. Quotes shows who's still waiting, what's late, and how quickly each person replied over the last 30 days.
+- If whoever has a new lead is off, or hasn't replied in time, Biscuit can give it to somebody else. It never moves one that somebody has replied to, or that a person chose to give someone.
+
+**A faster first team sync, that carries on if it's interrupted** (27 December 2026)
+- Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
+- If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.
+- Team sync shows how many files it has fetched.
+- When Google or Microsoft asks Biscuit to slow down, it now waits as long as they said, and uses what had already arrived. It used to keep asking for other people's files.
+
+**Courses for staff** (27 December 2026)
+- Training can be a course: several lessons done in order, with pictures, links to videos, and questions along the way. It keeps people's place. ([guide](docs/courses.md))
+- Four to start from: Your first week, Spotting scams, Looking after people's information (GDPR), and Using Biscuit. Fill in your own details, change what you like, then publish.
+- The scams and GDPR courses show the official pages they're based on and when those were last checked. They aren't legal advice.
+- A certificate to print at the end. Earlier ones are kept when a course is done again.
+
 **Pipelines of your own** (27 December 2026)
 - Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
 - They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.

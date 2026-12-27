@@ -489,6 +489,8 @@ export interface Contact {
   /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
   referredById?: number;
   referredBy?: string;
+  /** Set when Biscuit gave them to someone by itself (leadSharing.ts): who, when, why, and who had them before. */
+  sharedOut?: { to: string; at: string; why: string; had?: string[] };
   /** What whoever sent them was given for it. */
   referralReward?: { amount: number; at: string; by: string; note?: string };
   [key: string]: any;
@@ -682,6 +684,7 @@ export class BiscuitDB extends Dexie {
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
+  trainingPics!: Table<import('./courses').TrainingPic, string>;
   automations!: Table<import('./automation').Automation, string>;
   automationRuns!: Table<import('./automation').AutomationRun, string>;
   webhooks!: Table<import('./webhooks').Webhook, string>;
@@ -1030,8 +1033,12 @@ export class BiscuitDB extends Dexie {
     this.version(54).stores({
       deals: 'id, pipelineId, contactId'
     });
-    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
+    // Pictures in training courses (courses.ts).
     this.version(55).stores({
+      trainingPics: 'id, moduleId'
+    });
+    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
+    this.version(56).stores({
       lockedValues: 'id, rec, detail'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
