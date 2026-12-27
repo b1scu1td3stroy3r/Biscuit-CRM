@@ -11,6 +11,7 @@
 import type { CallLog, Contact } from './db';
 import { belongsTo, Invoice } from './invoicing';
 import type { Quote } from './quoting';
+import { RISK_LABEL } from './callReview';
 
 export type Band = 'hot' | 'warm' | 'cold';
 export interface Reason { points: number; text: string }
@@ -46,6 +47,9 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   if (spoke && spoke.ago <= 30) add(20, `You spoke to them ${ago(spoke.ago)}`);
   const rang = calls.find(k => k.direction === 'Inbound' && k.outcome !== 'Wrong Number');
   if (rang && rang.ago <= 30) add(15, `They rang you ${ago(rang.ago)}`);
+  // What came up last time, if the call was written down (callReview.ts).
+  const risks = spoke && spoke.ago <= 30 && Array.isArray(spoke.risks) ? spoke.risks.filter((r) => Object.hasOwn(RISK_LABEL, r)) : [];
+  if (risks.length) add(-Math.min(20, risks.length * 7), `On your last call: ${risks.map((r) => RISK_LABEL[r].toLowerCase()).join(', ')}`);
   const sinceSpoke = calls.filter(k => k.direction === 'Outbound' && k.outcome !== 'Spoke with DM' && k.ago <= 60 && (!spoke || Date.parse(k.timestamp) > Date.parse(spoke.timestamp)));
   if (sinceSpoke.length >= 3) add(-15, `${times(sinceSpoke.length, 'call')} without getting through`);
 

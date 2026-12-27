@@ -114,6 +114,8 @@ import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import CallIntelligence from '../components/CallIntelligence';
+import { tidyCalls } from '../packages/storage/src/callReviewStore';
 import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
@@ -134,7 +136,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -440,6 +442,9 @@ function Dashboard() {
   const [rosterReady, setRosterReady] = useState(false);
   useEffect(() => { const t = setTimeout(() => setRosterReady(true), 4000); return () => clearTimeout(t); }, []);
   const [quoteFor, setQuoteFor] = useState<number | null>(null);
+  const [callToOpen, setCallToOpen] = useState<string | null>(null);
+  // What was said on calls is deleted when its time's up, whether or not anyone opens that screen.
+  useEffect(() => { const tidy = () => { tidyCalls().catch((e) => console.warn('Old calls not tidied:', e)); }; const first = setTimeout(tidy, 5_000), again = setInterval(tidy, 6 * 3_600_000); return () => { clearTimeout(first); clearInterval(again); }; }, []);
   const [quoteToBook, setQuoteToBook] = useState<string | null>(null);
   const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
 
@@ -1209,6 +1214,7 @@ function Dashboard() {
     { title: 'Selling', items: [
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
+      { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Quick actions', 'templates', 'Type / and a word to write it for you'),
       { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
@@ -1520,7 +1526,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'dashboards', 'templates', 'telephony', 'intelligence', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1621,6 +1627,17 @@ function Dashboard() {
                     }`}
                   >
                     <Phone className="w-3.5 h-3.5 text-slate-400" /> CTI Telephony & Dialing
+                  </button>
+                )}
+
+                {(isMD || allowedTabs.includes('telephony')) && (
+                  <button
+                    onClick={() => { setCallToOpen(null); setViewMode('intelligence'); setToolsMenuOpen(false); }}
+                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                      viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Biscuit Intelligence
                   </button>
                 )}
 
@@ -1890,7 +1907,14 @@ function Dashboard() {
           contacts={contacts}
           onOpenContact={(c) => setSelectedDealForDrawer(c)}
           currentUser={senderName}
+          me={currentProfile}
+          onOpenReview={(id) => { setCallToOpen(id); setViewMode('intelligence'); }}
         />
+      )}
+
+      {/* Screen: Biscuit Intelligence. For anyone who makes calls. */}
+      {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
+        <CallIntelligence me={currentProfile} contacts={contacts} openId={callToOpen} onOpenContact={(c) => setSelectedDealForDrawer(c)} />
       )}
 
       {/* Screen: Scam check. For everyone: anybody can be sent one. */}

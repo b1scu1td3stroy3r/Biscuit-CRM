@@ -8,6 +8,17 @@
 - Won and lost (Quotes): how many quotes you win, why the rest are lost, and how you do against each competitor.
 - Referrals (Marketing → Referrals): who sent you each customer, what those customers have been invoiced, and who's owed a reward. Set the reward in Business set-up. Biscuit keeps a note once it's given; it doesn't move money.
 
+**Biscuit Intelligence** (27 December 2026)
+- Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
+- Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
+- During a call: what you haven't asked yet, and what to say when price or a competitor comes up.
+- Deals at risk, which also lower the lead score, with the reason.
+- A library of best calls with the customer's details taken out, and training made from them.
+- For managers: scores over time, what to coach, and whether better calls lead to sales.
+- Private to your computer unless you share a call, and deleted after 90 days unless you change that. See [call-intelligence.md](docs/call-intelligence.md).
+- Call recordings now have you on the left and the other person on the right.
+- A call's length no longer includes the time spent saving its recording.
+
 **Sales territories** (27 December 2026)
 - Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
 - With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.
@@ -84,6 +95,7 @@
 **New**
 - Quick actions (More → Quick actions): type `/` and a word in almost any box, and Biscuit writes the text with the customer's details in it. They can ask questions, pick from lists, do sums, change what they say, fill in other boxes on a form, and add a note or task. Share them with the team, and see which get used. A free extension uses them on other websites. This replaces Template Vault, which could only be read. See [quick-actions.md](docs/quick-actions.md).
 - Write an email from a customer or deal, sent from your own Gmail or Outlook and added to their notes. Emailing someone now counts as being in touch in their lead score.
+- Contracts can be signed in the customer portal (experimental): the customer types their name and a code you give them by phone, and nothing changes until someone at your end confirms it. **Deploy your portal again first.** Not for deeds. See [contracts.md](docs/contracts.md#ask-a-customer-to-sign-on-their-own-device).
 - Prices and bundles (Quotes → Prices and bundles): prices for chosen customers, for bigger orders or between two dates, and stock items sold together. Quotes fill them in and keep them right as the quantity changes. A bundle is one line for the customer, and its parts are reserved, picked and refunded as themselves. **Approval:** lowering the price of a stock item now counts as a discount, so it can't get round your discount rule. See [prices-and-bundles.md](docs/prices-and-bundles.md).
 - Documents (Tools & Analytics → Documents): keep small files, link to the rest in your own Drive, OneDrive or SharePoint, and be told before insurance or a certificate runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
 - Staff handbook (Employee Hub → Handbook): how things are done, for your team only, with a record of who's read the pages that matter.
