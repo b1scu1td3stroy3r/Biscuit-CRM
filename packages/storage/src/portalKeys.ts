@@ -129,6 +129,11 @@ export async function contractRef(customer: string, contract: { ref: string; our
   return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|contract|${customer}|${JSON.stringify(shown)}`))));
 }
 
+/** An item's name in one customer's portal. It's made from a random key, so it says nothing about the stock code, and two customers can't compare. */
+export async function itemId(customer: string, key: string): Promise<string> {
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|item-id|${customer}|${key}`))).subarray(0, 16));
+}
+
 /** Names an item exactly as one customer was shown it: its name, prices and VAT. Stock words change too often to count. */
 export async function itemRef(customer: string, item: { id: string; name: string; prices: [number, number][]; vat: string }): Promise<string> {
   const shown = [item.id, item.name, item.prices, item.vat];

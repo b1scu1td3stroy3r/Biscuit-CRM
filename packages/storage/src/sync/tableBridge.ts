@@ -91,12 +91,14 @@ export interface BridgeMeta {
   known: Record<string, true>;
 }
 
-const ALWAYS_LOCAL = ['synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt', 'syncRefs', 'syncAliases'];
+const ALWAYS_LOCAL = ['sharedId', 'synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt', 'syncRefs', 'syncAliases'];
 
 export function syncableData(spec: TableSpec, row: Row): Row {
   const skip = new Set([...ALWAYS_LOCAL, ...(spec.localOnly || []), ...(spec.key === 'auto' ? ['id'] : [])]);
   const out: Row = {};
   for (const [k, v] of Object.entries(row)) if (!skip.has(k) && v !== undefined && (!spec.only || spec.only.includes(k))) out[k] = v;
+  // Stored under another ID here because that one was taken. It's still sent as it came, or two devices would swap IDs for ever.
+  if (spec.key === 'text' && typeof row.sharedId === 'string' && 'id' in out) out.id = row.sharedId;
   return out;
 }
 
@@ -369,7 +371,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       const incoming: Row = { ...localData, syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true, ...(pending ? { syncRefs: pending } : {}) };
       if (spec.key === 'text') {
         // A different local record already uses this ID: give the incoming one its own.
-        if (incoming.id == null || usedKeys.has(incoming.id)) incoming.id = newRecordId();
+        if (incoming.id == null || usedKeys.has(incoming.id)) { if (incoming.id != null) incoming.sharedId = incoming.id; incoming.id = newRecordId(); }
         usedKeys.add(incoming.id);
       } else {
         delete incoming.id;
@@ -388,7 +390,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     }
     if (fingerprint(outgoingData(spec, mine, ix)) !== mine.syncHash) continue; // unrecorded local edit: next run
     const changes: Row = { ...localData, syncHash: hash, syncVersion: r.version, synced: true, syncRefs: pending };
-    if (spec.key === 'text') delete changes.id; // the local key stays as it is
+    if (spec.key === 'text') { if (typeof data.id === 'string') changes.sharedId = data.id === mine.id ? undefined : data.id; delete changes.id; } // the local key stays as it is
     for (const k of Object.keys(syncableData(spec, mine))) if (!(k in localData) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
     await local.update(keyOf(mine), changes);
     applied.updated++;

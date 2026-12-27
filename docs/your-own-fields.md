@@ -34,6 +34,6 @@ Each can be short text, long text, a number, money, a date, yes or no, one of a 
 
 Everyone you share Biscuit with, through team sync. Don't put health details, passwords or card numbers in one. They aren't shown in the customer portal.
 
-If two people change the same record's fields before either has synced, Biscuit asks which version to keep.
+If two people change one customer before either has synced, and they changed different fields, Biscuit keeps both. If they changed the same field, it asks which version to keep. On any other kind of record it always asks.
 
 **Not yet:** fields on quotes, invoices and staff, putting one in an email or a PDF, and showing them as columns in lists. For whole new kinds of record, use [boards](boards-and-workload.md).

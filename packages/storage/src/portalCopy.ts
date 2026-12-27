@@ -8,9 +8,10 @@ import type { Contact } from './db';
 import { addDays, belongsTo, CompanyDetails, Invoice, invoiceTotals, lineNet } from './invoicing';
 import type { Job } from './jobs';
 import { cleanCopy, londonDay, MAX_INVOICES, MAX_LINES, MAX_QUOTES, MAX_VISITS, PortalContract, PortalCopy } from './portalPage';
+import type { PortalOrder, PortalShop } from './portalOrder';
 import { lineText, lineTotals, Quote, quoteTotals } from './quoting';
 
-export interface PortalSource { contact: Contact; company: CompanyDetails; invoices: Invoice[]; quotes: Quote[]; jobs: Job[]; /** Already chosen, by toPortal. */ contracts?: PortalContract[] }
+export interface PortalSource { contact: Contact; company: CompanyDetails; invoices: Invoice[]; quotes: Quote[]; jobs: Job[]; /** Already chosen, by toPortal. */ contracts?: PortalContract[]; /** Already chosen, by portalShop.ts. */ shop?: PortalShop | null; orders?: PortalOrder[] }
 /** Leaves room for the locked copy to be about a third bigger, under the portal's limit. */
 export const MAX_COPY_BYTES = 300_000;
 
@@ -51,12 +52,14 @@ export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
     }),
     visits: visits.map((j) => ({ date: j.date, time: j.startTime, title: j.title, status: j.status })),
     contracts: [...(d.contracts ?? [])].sort((a, b) => Number(!!a.signed) - Number(!!b.signed) || a.title.localeCompare(b.title)),
+    shop: d.shop ?? null, orders: d.orders ?? [],
   });
   while (bytes(copy) > MAX_COPY_BYTES) {
     copy.trimmed = true;
     const settled = copy.invoices.findLastIndex((i) => i.owed <= 0), old = copy.quotes.findLastIndex((q) => q.accepted || q.validUntil < today);
     const read = copy.contracts.findLastIndex((c) => c.signed);
     if (read >= 0) copy.contracts.splice(read, 1);
+    else if (copy.orders.length > 10) copy.orders.pop(); // the oldest
     else if (settled >= 0) copy.invoices.splice(settled, 1);
     else if (old >= 0) copy.quotes.splice(old, 1);
     else { for (const x of [...copy.invoices, ...copy.quotes]) x.lines = []; while (bytes(copy) > MAX_COPY_BYTES && copy.contracts.length) copy.contracts.pop(); break; } // whole ones; askToSign checks first

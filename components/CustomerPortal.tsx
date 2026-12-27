@@ -6,11 +6,12 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Eye, KeyRound, Laptop, Mail, RefreshCw, Trash2, X } from 'lucide-react';
-import { Contact, db } from '../packages/storage/src/db';
+import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { checkCustomer, connectPortal, copyFor, disconnectPortal, giveAccess, keepPortal, loadPortal, PortalAccess, portalRun, removeAccess, removeCustomer, removeStranger, switchOffPortal, withActs } from '../packages/storage/src/portalClient';
 import { copyHtml, pageHtml } from '../packages/storage/src/portalPage';
 import { collectReplies, confirmReply, PortalReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
+import { OfferList, OrderingSwitch, PortalOrderCard, useOrderRequests } from './PortalOrders';
 import { ContractAnswer } from './PortalSigning';
 import type { Quote } from '../packages/storage/src/quoting';
 import { LINK_LIFE } from '../packages/storage/src/portalStore';
@@ -108,6 +109,7 @@ function Access({ contact, by, rows }: { contact: Contact; by?: string; rows: Po
         <button disabled={busy || !isEmail(email) || live.length >= 5} onClick={give} className={`${btn} bg-amber-500 text-slate-950`}><KeyRound className="h-3 w-3" /> {live.length ? 'Send another link' : 'Give access'}</button>
         {live.length > 1 && <button disabled={busy} onClick={() => { if (confirm(`Remove all ${nameOf(contact)}’s links and devices?`)) act(async () => { await removeCustomer(contact.id!); return 'All removed.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Remove all</button>}
       </div>
+      {(live.length > 0 || contact.ordering) && <OrderingSwitch contact={contact} by={by} />}
       {!isEmail(email) && <p className="text-slate-500">Add their email address to give access.</p>}
       {live.length >= 5 && <p className="text-slate-500">They have 5 links and devices, which is the most. Remove one first.</p>}
       {preview && <Preview contact={contact} onClose={() => setPreview(false)} />}
@@ -131,7 +133,7 @@ function useReplies(): PortalReply[] {
   return rows;
 }
 /** How many are waiting, for the tab. */
-export function PortalWaiting() { const n = useReplies().length; return n ? <> ({n})</> : null; }
+export function PortalWaiting() { const n = useReplies().length + useOrderRequests().length; return n ? <> ({n})</> : null; }
 
 /** What a customer said about a quote, and whether it can be acted on. */
 function Answer({ reply: r, name, by, onDone }: { reply: PortalReply; name: string; by?: string; onDone?: (said: string) => void }) {
@@ -198,9 +200,10 @@ function Connect({ onDone }: { onDone: () => void }) {
   );
 }
 
-export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; by?: string }) {
+export default function CustomerPortal({ contacts, by, me }: { contacts: Contact[]; by?: string; me?: EmployeeProfile }) {
   const rows = useAccess();
   const replies = useReplies();
+  const orders = useOrderRequests();
   const [on, setOn] = useState(() => !!loadPortal());
   const [chosen, setChosen] = useState('');
   const [run, setRun] = useState(portalRun);
@@ -213,7 +216,7 @@ export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; 
   const listed = people.filter((c) => mine(c).length || String(c.id) === chosen).sort((a, b) => Number(String(b.id) === chosen) - Number(String(a.id) === chosen));
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit sends their page a fresh copy while it’s open here; nothing on the page can change your records. If they say yes to a quote, a person here confirms it. Messages become support tickets.</p>
+      <p className="max-w-2xl text-xs text-slate-400">Give a customer a private page with their own quotes, invoices and visits. They sign in with a link you email them, so there’s no password. Biscuit sends their page a fresh copy while it’s open here; nothing on the page can change your records. If they say yes to a quote, a person here confirms it. Messages become support tickets. Business customers can also order stock, if you switch it on for them.</p>
       <p role="note" className="flex max-w-2xl gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> Experimental. It holds real invoices on the internet, and nobody outside the project has tried to break in yet. Until they have, try it with made-up customers only.</p>
       <NoteBox note={note} />
       {!on ? <Connect onDone={() => setOn(true)} /> : (
@@ -224,7 +227,8 @@ export default function CustomerPortal({ contacts, by }: { contacts: Contact[]; 
             <button disabled={busy} onClick={() => { if (confirm('Disconnect this computer? Customers keep their access, but their pages stop updating from here.')) { disconnectPortal(); setOn(false); } }} className={`${btn} bg-slate-800 text-slate-200`}>Disconnect</button>
             <button disabled={busy} onClick={() => { if (confirm('Switch the portal off for everyone? Every customer is signed out and their page is deleted. You’d have to send new links.')) act(async () => { await switchOffPortal(); setOn(false); return 'It’s off, and every page has been deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Switch off</button>
           </div>
-          {replies.length > 0 && <section className="space-y-2" aria-label="Waiting for you"><h3 className="text-sm font-bold text-white">Waiting for you</h3>{replies.map((r) => (r.kind === 'ask' ? <Asked key={r.id} reply={r} contacts={people} by={by} onOpen={(c) => setChosen(String(c.id))} /> : r.contract ? <ContractAnswer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} /> : <Answer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} />))}</section>}
+          {replies.length + orders.length > 0 && <section className="space-y-2" aria-label="Waiting for you"><h3 className="text-sm font-bold text-white">Waiting for you</h3>{orders.map((o) => <PortalOrderCard key={o.id} request={o} by={by || 'Customer Services'} me={me} />)}{replies.map((r) => (r.kind === 'ask' ? <Asked key={r.id} reply={r} contacts={people} by={by} onOpen={(c) => setChosen(String(c.id))} /> : r.contract ? <ContractAnswer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} /> : <Answer key={r.id} reply={r} name={nameOf(people.find((c) => c.id === r.contactId) ?? ({ name: 'A customer' } as Contact))} by={by} />))}</section>}
+          <OfferList />
           <section className={`${card} space-y-3`} aria-label="Give someone access">
             <h3 className="text-sm font-bold text-white">Give someone access</h3>
             <select aria-label="Choose a customer" className={`${input} max-w-sm`} value={listed.some((c) => String(c.id) === chosen && !mine(c).length) ? chosen : ''} onChange={(e) => setChosen(e.target.value)}><option value="">Choose a customer…</option>{people.filter((c) => !mine(c).length).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select>

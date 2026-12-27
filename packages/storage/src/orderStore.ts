@@ -28,6 +28,8 @@ export interface NewOrder {
   fromQuote?: string;
   lines: OrderValue[];
   goods: OrderGoods[];
+  /** Sent by the customer in the portal. Its IDs come from theirs, so confirmed twice, even on two computers that were offline, it's still one order. */
+  from?: { id: string; number: string; po?: string };
 }
 export interface Raised { id: string; orderNumber: string; shortfalls: { name: string; short: number }[] }
 
@@ -47,20 +49,22 @@ export async function raiseOrder(o: NewOrder, by: string, within?: (orderNumber:
   if (problem) throw new Error(problem);
   const settings = await loadInvoiceSettings();
   const orders = db.table('dispatchOrders');
-  return db.transaction('rw', [orders, db.inventory, db.stockMovements, db.quotes, db.contacts, db.invoices], async () => {
+  return db.transaction('rw', [orders, db.inventory, db.stockMovements, db.quotes, db.contacts, db.invoices, db.portalOrders], async () => {
     const contact = o.contactId != null ? await db.contacts.get(o.contactId) : undefined;
     if (o.paymentRoute === 'Invoice Terms' && contact) {
       const check = canTakeOrder(contact as any, await db.invoices.toArray(), settings.credit, new Date().toISOString().slice(0, 10), orderTotals(o.lines).total);
       if (!check.ok) throw new Error(`${o.customer} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
     }
-    const orderNumber = randomRef('ORD');
+    const id = o.from ? `DSP-portal-${o.from.id}` : `DSP-${newRecordId()}`, orderNumber = o.from?.number ?? randomRef('ORD');
+    if (o.from && (await orders.filter((x: any) => x.id === id || x.portalOrderId === o.from!.id).count())) throw new Error('A colleague has already confirmed this order.');
     await within?.(orderNumber);
-    const plan = await reserveForOrder(orderNumber, o.goods, by);
+    const plan = await reserveForOrder(orderNumber, o.goods, by, o.from && `portal-${o.from.id}`);
     const row = await addRecord('dispatchOrders', {
       // Not the time: two people raising orders at the same moment would have made the same one.
-      id: `DSP-${newRecordId()}`, orderNumber, customer: o.customer, contactId: o.contactId,
+      id, orderNumber, customer: o.customer, contactId: o.contactId,
       destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
       status: 'Ready for Picking', paymentRoute: o.paymentRoute, ...(o.orderType ? { orderType: o.orderType } : {}), ...(o.fromQuote ? { fromQuote: o.fromQuote } : {}),
+      ...(o.from ? { portalOrderId: o.from.id, ...(o.from.po ? { customerPo: o.from.po } : {}) } : {}),
       lineValues: o.lines, items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
     });
     return { id: String(row.id), orderNumber, shortfalls: plan.shortfalls };

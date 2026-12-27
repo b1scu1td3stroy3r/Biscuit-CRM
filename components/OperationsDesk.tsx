@@ -26,6 +26,8 @@ export interface DispatchOrder {
   carrier?: string;
   trackingCode?: string;
   status: "Ready for Picking" | "Picked" | "Packaged" | "Dispatched" | "Cancelled";
+  /** Their own order number. */
+  customerPo?: string;
   shippingCost?: number;
   recordedAt?: string;
   dispatchedAt?: string;
@@ -43,7 +45,7 @@ const from = (i: OrderItem, places: StockPlace[]) => (i.picks?.length ? i.picks.
 
 function printPackingSlip(o: DispatchOrder, places: StockPlace[]) {
   const rows = o.items.map(i => `<tr><td>${escapeHtml(String(i.quantity))}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.sku || "")}</td><td>${escapeHtml(from(i, places))}</td></tr>`).join("");
-  printHtml(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div><table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div></body></html>`);
+  printHtml(`<!doctype html><html><head><title>Packing slip ${escapeHtml(o.orderNumber)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}.label{border:2px dashed #333;padding:16px;margin-top:32px;font-size:16px;white-space:pre-line;max-width:360px}</style></head><body><h2>Packing slip ${escapeHtml(o.orderNumber)}</h2><div>${escapeHtml(o.customer)}</div>${o.customerPo ? `<div>Your order number: ${escapeHtml(o.customerPo)}</div>` : ""}<table><thead><tr><th>Qty</th><th>Item</th><th>SKU</th><th>Location</th></tr></thead><tbody>${rows}</tbody></table><div class="label"><b>${escapeHtml(o.customer)}</b>\n${escapeHtml(o.destination || "")}</div></body></html>`);
 }
 
 export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (source: WorkSource, itemKey: string, what: string) => void; onDispatchOrder?: (orderId: string) => void }) {
@@ -174,7 +176,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {shown.map(o => (
                 <tr key={o.id} className="hover:bg-slate-800/40 align-top">
-                  <td className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}</td>
+                  <td className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}{o.customerPo && <span className="block font-sans text-[11px] font-normal text-slate-400">Their number: {o.customerPo}</span>}</td>
                   <td className="py-3 px-4"><div className="font-bold text-white">{o.customer}</div>{o.destination && <div className="text-[11px] text-slate-400 flex gap-1 mt-0.5"><MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />{o.destination}</div>}</td>
                   <td className="py-3 px-4">
                     <div className="space-y-1.5">

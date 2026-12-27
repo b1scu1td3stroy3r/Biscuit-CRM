@@ -9,6 +9,7 @@ import { Contact, db } from './db';
 import { openTicket } from './customerTickets';
 import { isEmail } from './mailer';
 import { askPortal, copyFor, loadPortal, PortalError, PortalSettings, sameEmail } from './portalClient';
+import { collectOrders } from './portalOrderStore';
 import { openAsk, openReply, PORTAL_ID, PORTAL_SECRET, quoteRef, type Locked } from './portalKeys';
 import { markAccepted, markDeclined } from './quoteStore';
 import type { Quote } from './quoting';
@@ -111,11 +112,14 @@ export async function collectReplies(force = false, fetchImpl: typeof fetch = fe
       throw e;
     }
     const done = (i: Record<string, any>) => askPortal(s, 'DELETE', `inbox/${i.id}`, undefined, fetchImpl);
-    const known = new Set((await db.portalAccess.toArray()).map((a) => a.portalId)), rings = items.filter((i) => i.kind === 'ring');
-    for (const portalId of new Set(rings.map((i) => String(i.body)))) {
-      // A colleague's customer this computer hasn't heard of yet is left for them, for a day.
-      const all = known.has(portalId) && (await collectFrom(s, portalId, fetchImpl));
-      for (const i of rings) if (i.body === portalId && (all || Date.now() - Number(i.at) > DAY)) await done(i);
+    const known = new Set((await db.portalAccess.toArray()).map((a) => a.portalId)), lists = { ring: collectFrom, order: collectOrders };
+    for (const kind of ['ring', 'order'] as const) {
+      const rings = items.filter((i) => i.kind === kind);
+      for (const portalId of new Set(rings.map((i) => String(i.body)))) {
+        // A colleague's customer this computer hasn't heard of yet is left for them, for a day.
+        const all = known.has(portalId) && (await lists[kind](s, portalId, fetchImpl));
+        for (const i of rings) if (i.body === portalId && (all || Date.now() - Number(i.at) > DAY)) await done(i);
+      }
     }
     for (const i of items) {
       if (i.kind !== 'ask') continue;
@@ -124,7 +128,7 @@ export async function collectReplies(force = false, fetchImpl: typeof fetch = fe
       if (isEmail(email) && email.length <= 254 && !(await db.portalReplies.filter((r) => r.kind === 'ask' && r.state === 'new' && sameEmail(r.email, email)).count())) await keep({ id: String(i.id), kind: 'ask', email, at: when(at), state: 'new', updatedAt: stamp() });
       await done(i);
     }
-    if (force || Date.now() - looked > HOUR) { for (const portalId of known) await collectFrom(s, portalId, fetchImpl); looked = Date.now(); }
+    if (force || Date.now() - looked > HOUR) { for (const portalId of known) { await collectFrom(s, portalId, fetchImpl); await collectOrders(s, portalId, fetchImpl); } looked = Date.now(); }
   } finally { busy = false; }
 }
 

@@ -34,6 +34,7 @@ Built from a list of allowed fields, never by removing fields from a record.
 | Issued invoices: number, dates, lines, VAT, paid and owed | Bank details, reminders sent, credit holds, ledger entries |
 | Card payment links, only on `https://buy.stripe.com` | Stripe IDs or keys |
 | Contracts you've asked them to sign, one at a time ([how](contract-signing.md)) | Every other contract, and the code they need |
+| If they can order: the items you chose at their prices, stock in words, their delivery address, and their orders from the last 12 months | Stock codes and counts, price rules, credit holds, billing addresses |
 | Visits: date, time, job title, status | Job notes, photos, signatures, what the job cost, staff phone numbers |
 | The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
 
@@ -98,7 +99,7 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 | Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
 | Signature on a contract | The contract, its version, a fingerprint of exactly what was shown, a typed name, a code and the time | Checks all of it, and the code. A person confirms |
 | Change to a contract | Up to 2,000 characters | Shows it with the contract |
-| Order ([not offered yet](online-ordering.md)) | Which items and how many, a fingerprint of each as it was shown, what it came to, their order number and a note | Nothing yet. It waits in a list of its own that older versions can't see |
+| Order ([how](online-ordering.md)) | Which items and how many, a fingerprint of each as it was shown, what it came to, their order number and a note | Works the price out again and warns about anything odd. A person confirms. It waits in a list of its own that older versions can't see |
 | New link | The email they typed | Shows the request to a person |
 
 Nothing else. Customers can't change their address, email or anything on their record.
@@ -149,6 +150,6 @@ Nothing else. Customers can't change their address, email or anything on their r
 
 Added since: [signing contracts](contract-signing.md).
 
-Partly built: [ordering](online-ordering.md). The portal can take an order, but Biscuit doesn't offer it to anyone yet.
+Also added: [ordering](online-ordering.md), for business customers you switch on.
 
 Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.
