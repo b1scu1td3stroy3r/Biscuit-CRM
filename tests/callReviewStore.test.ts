@@ -227,6 +227,18 @@ describe('writing a call down', () => {
     const track = made[0].start.mock.calls[0][0], end = await t.stop();
     expect([end.lines.length, track.stop.mock.calls.length > 0, made[0].onresult]).toEqual([2, true, null]);
   });
+  it('keeps the last thing said when the browser stops without finishing it', async () => {
+    speech(); const t = await transcribe({ ctx: fakeCtx(), us: stream('mic'), them: stream('pc') }, { onLines: () => {}, onStop: () => {} });
+    clock = 10; say(made[0], 'no problem I will', false); clock = 12; say(made[0], 'no problem I will send you a quote', false); clock = 40;
+    expect((await t.stop()).lines).toEqual([{ who: 'us', text: 'no problem I will send you a quote', at: 9.5, end: 12 }]);
+  });
+  it('keeps it once, whether the browser finishes it, starts again, or gives up', async () => {
+    speech(); const t = await transcribe({ ctx: fakeCtx(), us: stream('mic') }, { onLines: () => {}, onStop: () => {} });
+    say(made[0], 'one', false); say(made[0], 'one two'); made[0].onend(); // finished properly
+    say(made[0], 'three', false); made[0].onend(); // cut off, and listening again
+    say(made[0], 'four', false); made[0].onerror({ error: 'audio-capture' }); // given up on
+    expect((await t.stop()).lines.map((l) => l.text)).toEqual(['one two', 'three', 'four']);
+  });
   it('gives up rather than send speech anywhere', async () => {
     speech(false);
     await expect(transcribe({ ctx: fakeCtx(), us: stream('mic') }, { onLines: () => {}, onStop: () => {} })).rejects.toThrow(/keep speech on this computer/);
