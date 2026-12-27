@@ -13,6 +13,7 @@ import { CustomerSteps } from './SalesSteps';
 import { CoveredBy } from './Territories';
 import { findSelf } from '../packages/storage/src/selfProfile';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
+import { OwnFieldsCard } from './OwnFields';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerRivals } from './Competitors';
@@ -60,19 +61,6 @@ export default function DealDetailDrawer({
 }: DealDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'milestones'>('overview');
   const [enableCreativeSignoffs, setEnableCreativeSignoffs] = useState<boolean>(false);
-  const [customFieldDefs, setCustomFieldDefs] = useState<any[]>([]);
-
-  useEffect(() => {
-    async function loadCustomFields() {
-      try {
-        const setting = await db.settings.get('biscuit_custom_fields');
-        if (setting && setting.value) setCustomFieldDefs(setting.value);
-      } catch (err) {
-        console.warn('Could not read custom fields:', err);
-      }
-    }
-    loadCustomFields();
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -293,6 +281,7 @@ export default function DealDetailDrawer({
                       <CustomerRivals contact={contact} onChanged={onContactUpdated} />
                       <ReferredBy contact={contact} onChanged={onContactUpdated} />
                       <CustomerLoyalty contact={contact} by={currentUser} />
+                      <OwnFieldsCard on="customer" id={contact.id!} values={contact.customFields} onSaved={onContactUpdated} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
@@ -607,7 +596,7 @@ export default function DealDetailDrawer({
                                     ? { completed: false }
                                     : { completed: true, signedBy: contact.accountManager || 'Producer', timestamp: new Date().toISOString()}
                                 };
-                                const updatedCustom = { ...(contact.customFields || {}), creativeSignoffs: newSignoffs };
+                                const updatedCustom = { ...((await db.contacts.get(contact.id!))?.customFields || {}), creativeSignoffs: newSignoffs };
                                 await db.contacts.update(contact.id!, { customFields: updatedCustom, updatedAt: new Date().toISOString() });
                                 onContactUpdated();
                               }}

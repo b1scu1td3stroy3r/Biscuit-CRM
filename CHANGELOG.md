@@ -26,6 +26,14 @@
 - For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
 - Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
 - Repeat invoices ask who's buying. New UK rules for selling subscriptions to people start on 1 January 2027, so Biscuit doesn't keep a person's card.
+
+**Your own fields** (27 December 2026)
+- Add your own fields to customers, jobs, stock and suppliers in Management → Business set-up. ([guide](docs/your-own-fields.md))
+- On customers they work in groups, automations, sales steps, website forms, imports and downloads. A renewal date coming up can start a reminder by itself.
+- A job can need one filled in before it's finished.
+- Removed: two unfinished IT screens that nothing opened, for custom fields and automations. Neither did anything.
+- Fixed: two people adding a supplier at the same time could overwrite each other's.
+
 **Fixes from two people testing on Microsoft 365** (27 December 2026)
 - Org Roster: a Team Leader or above can be chosen as someone's manager straight away. You had to raise their clearance level as well, and nothing said so.
 - Org Roster: Customer Services is in the list of departments when you add someone.

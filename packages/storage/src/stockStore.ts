@@ -52,7 +52,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
       if (problem) throw new Error(problem);
       if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, now().slice(0, 10)).parts.map((x) => ({ ...x, qty: -x.qty }));
     }
-    await db.inventory.update(item!.id!, next);
+    await db.inventory.update(item!.id!, { ...next });
     await db.stockMovements.add({ id: p.id ?? newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
       // What actually changed: reserved never goes below zero, and history must add up to the count.
       reservedDelta: tidy(next.reserved - (Number(item!.reserved) || 0)), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });

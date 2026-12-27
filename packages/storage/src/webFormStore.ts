@@ -7,6 +7,8 @@
 // changes a customer who's already here. It's kept as an enquiry linked to them,
 // and a person decides.
 
+import { OwnField, readOwn } from './ownFields';
+import { ownFields } from './ownFieldStore';
 import type { Said } from './customerInbox';
 import { db, Contact } from './db';
 import { newRecordId } from './contract/ids';
@@ -69,6 +71,10 @@ export function newWebForm(business: string, now = new Date().toISOString()): We
   };
 }
 export const newField = (type: FormField['type']): FormField => ({ key: `x${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`, label: '', type, required: false, ...(type === 'choice' ? { options: ['', ''] } : {}) });
+
+/** A question whose answer goes in one of your own fields. Null for kinds a form can't ask well. */
+export const ownQuestion = (f: OwnField): FormField | null => (f.type === 'date' || f.type === 'tick' || f.type === 'link' ? null
+  : { key: f.id, label: f.label, type: f.type === 'notes' ? 'long' : f.type === 'choice' ? 'choice' : 'text', required: false, ...(f.type === 'choice' ? { options: (f.options ?? []).slice(0, 20).map((o) => o.label) } : {}) });
 
 export const relayBase = (s: RelaySettings) => s.url.replace(/\/+$/, '');
 
@@ -175,7 +181,7 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
   const at = Number.isNaN(Date.parse(event.receivedAt)) ? new Date().toISOString() : new Date(event.receivedAt).toISOString();
 
   // Read first: the transaction below doesn't cover the roster.
-  const pick = await loadPicker().catch(() => null);
+  const pick = await loadPicker().catch(() => null), own = await ownFields('customer').catch(() => []);
 
   return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns], async () => {
     const had = await db.enquiries.get(event.id);
@@ -206,6 +212,9 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
       } as Contact;
       const leadArea = areaFromAnswers(answers);
       if (leadArea) fresh.leadArea = leadArea;
+      // Only for new people: anyone can type a customer's address, so a form never changes a record that's already there.
+      const mine = own.flatMap((f) => { const v = readOwn(f, errors[f.id] ? '' : answers.find((a) => a.key === f.id)?.value || ''); return v == null ? [] : [[f.id, v] as const]; });
+      if (mine.length) fresh.customFields = Object.fromEntries(mine);
       const given = pick?.(fresh);
       if (given) Object.assign(fresh, givenTo(given));
       contactId = (await db.contacts.add(fresh)) as number;

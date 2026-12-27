@@ -12,6 +12,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import { outstanding, SalesStep, SKIP_LABEL, SkipRank, Stage, STEP_KIND, STEP_STAGES, StepKind, stepLabel } from '../packages/storage/src/salesSteps';
 import { askToSkip, StepView, stepView, tickStep } from '../packages/storage/src/salesStepStore';
+import type { OwnField } from '../packages/storage/src/ownFields';
 import { loadStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
@@ -89,7 +90,7 @@ export function CustomerSteps({ contact, by, onMove, onChanged }: { contact: Con
 }
 
 /** Part of Management → Business set-up; saved with the rest of it. */
-export function SalesStepsForm({ value, onChange }: { value?: SalesStep[]; onChange: (steps: SalesStep[]) => void }) {
+export function SalesStepsForm({ value, fields, onChange }: { value?: SalesStep[]; fields: OwnField[]; onChange: (steps: SalesStep[]) => void }) {
   const steps = value ?? [];
   const name = useStageNames();
   const set = (id: string, patch: Partial<SalesStep>) => onChange(steps.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -110,9 +111,10 @@ export function SalesStepsForm({ value, onChange }: { value?: SalesStep[]; onCha
             {here.map((s, i) => (
               <div key={s.id} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <select aria-label={`${name(stage)} step ${i + 1}: how it’s done`} className={field} value={s.kind} onChange={(e) => set(s.id, { kind: e.target.value as StepKind })}>
-                    {(Object.keys(STEP_KIND) as StepKind[]).map((k) => <option key={k} value={k}>{STEP_KIND[k].label}</option>)}
+                  <select aria-label={`${name(stage)} step ${i + 1}: how it’s done`} className={field} value={s.kind} onChange={(e) => { const kind = e.target.value as StepKind; set(s.id, kind === 'own' ? { kind, field: fields[0]?.id ?? '', label: fields[0] ? `${fields[0].label} is filled in` : '' } : { kind, field: undefined, ...(s.kind === 'own' ? { label: '' } : {}) }); }}>
+                    {(Object.keys(STEP_KIND) as StepKind[]).filter((k) => k !== 'own' || fields.length || s.kind === 'own').map((k) => <option key={k} value={k}>{STEP_KIND[k].label}</option>)}
                   </select>
+                  {s.kind === 'own' && <select aria-label={`${name(stage)} step ${i + 1}: which field`} className={field} value={s.field ?? ''} onChange={(e) => set(s.id, { field: e.target.value, label: `${fields.find((f) => f.id === e.target.value)?.label ?? ''} is filled in` })}>{!fields.some((f) => f.id === s.field) && <option value={s.field ?? ''}>Choose a field…</option>}{fields.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select>}
                   <input aria-label={`${name(stage)} step ${i + 1}: name`} className={`${field} flex-1 min-w-48`} maxLength={120} placeholder={s.kind === 'tick' ? 'What, e.g. Budget confirmed' : 'Your own name for it (optional)'} value={s.label} onChange={(e) => set(s.id, { label: e.target.value })} />
                   <label className="text-slate-400">Skipped by <select aria-label={`${name(stage)} step ${i + 1}: who can skip it`} className={field} value={s.skip} onChange={(e) => set(s.id, { skip: Number(e.target.value) as SkipRank })}>
                     {([0, 1, 2, 3] as const).map((n) => <option key={n} value={n}>{SKIP_LABEL[n]}</option>)}

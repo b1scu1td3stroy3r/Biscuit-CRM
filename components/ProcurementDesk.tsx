@@ -37,6 +37,8 @@ import { approvalNeeded } from '../packages/storage/src/businessStructure';
 import { db as approvalDb } from '../packages/storage/src/db';
 import { addRecord } from '../packages/storage/src/recordTables';
 import StockControl from './StockControl';
+import { OwnFieldsCard, useOwnFields } from './OwnFields';
+import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
@@ -52,6 +54,8 @@ export interface Vendor {
   vatNumber: string;
   status: 'Approved' | 'Pending Review' | 'Dormant';
   paymentTerms: string;
+  /** The business's own fields (ownFields.ts). */
+  customFields?: Record<string, unknown>;
 }
 
 export interface PurchaseOrder {
@@ -144,6 +148,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
   // shared live with every other screen.
   const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
+  const supplierFields = useOwnFields('supplier');
+  const [openVendor, setOpenVendor] = useState('');
   const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
   const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
 
@@ -453,7 +459,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     e.preventDefault();
     if (!newVendor.name) return;
     const entry: Vendor = {
-      id: String(vendors.length + 1),
+      id: `ven-${newRecordId()}`,
       ...newVendor,
       status: 'Approved'
     };
@@ -898,8 +904,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             </thead>
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {vendors.map(v => (
-                <tr key={v.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-bold text-white">{v.name}</td>
+                <React.Fragment key={v.id}>
+                <tr className="hover:bg-slate-800/40 transition">
+                  <td className="py-3 px-4 font-bold text-white">{v.name}{!!supplierFields?.length && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</td>
                   <td className="py-3 px-4 text-slate-300">{v.contact}</td>
                   <td className="py-3 px-4 text-slate-400">{v.email}</td>
                   <td className="py-3 px-4 font-mono text-purple-300">{v.vatNumber}</td>
@@ -914,6 +921,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                   </td>
                 </tr>
+                {openVendor === v.id && <tr><td colSpan={6} className="px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /></td></tr>}
+                </React.Fragment>
               ))}
             </tbody>
           </table>

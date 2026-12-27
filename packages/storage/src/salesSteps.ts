@@ -6,13 +6,14 @@
 // shares them the same way.
 
 import type { Contact } from './db';
+import { fieldsOn, OWN_ID, OwnField } from './ownFields';
 
 export type Stage = Contact['stage'];
-export type StepKind = 'tick' | 'contact' | 'value' | 'call' | 'visit' | 'quote' | 'accepted' | 'yes' | 'contract';
+export type StepKind = 'tick' | 'contact' | 'value' | 'call' | 'visit' | 'quote' | 'accepted' | 'yes' | 'contract' | 'own';
 /** Whoever can agree to skip it: 0 anyone, then as for approvals (1 team leader, 2 manager, 3 director). */
 export type SkipRank = 0 | 1 | 2 | 3;
 
-export interface SalesStep { id: string; before: Stage; kind: StepKind; label: string; skip: SkipRank }
+export interface SalesStep { id: string; before: Stage; kind: StepKind; label: string; skip: SkipRank; /** Which of the business's own fields, for 'own' (ownFields.ts). */ field?: string }
 
 /** Stages a step can guard. Nothing stands in the way of win-backs: anyone can stop buying. */
 export const STEP_STAGES: Stage[] = ['Lead', 'Callback', 'Sales', 'Logistics', 'Customer Service'];
@@ -31,6 +32,7 @@ export const STEP_KIND: Record<StepKind, { label: string; hint: string }> = {
   accepted: { label: 'A quote has been accepted', hint: '' },
   yes: { label: 'They’ve said yes', hint: 'Recorded when a call is logged, or in the lead score.' },
   contract: { label: 'A contract is signed', hint: 'By both sides, in Contracts.' },
+  own: { label: 'One of your own fields is filled in', hint: '' },
 };
 export const SKIP_LABEL: Record<SkipRank, string> = { 0: 'anyone, with a reason', 1: 'a team leader or assistant manager', 2: 'a manager', 3: 'a director' };
 
@@ -43,16 +45,17 @@ export function cleanSteps(raw: unknown): SalesStep[] {
     if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !s.id || seen.has(s.id)) continue;
     if (!STEP_STAGES.includes(s.before) || !Object.hasOwn(STEP_KIND, s.kind)) continue;
     seen.add(s.id);
-    out.push({ id: s.id.slice(0, 80), before: s.before, kind: s.kind, label: typeof s.label === 'string' ? s.label.slice(0, 120) : '', skip: [0, 1, 2, 3].includes(s.skip) ? s.skip : 2 });
+    out.push({ id: s.id.slice(0, 80), before: s.before, kind: s.kind, label: typeof s.label === 'string' ? s.label.slice(0, 120) : '', skip: [0, 1, 2, 3].includes(s.skip) ? s.skip : 2, ...(s.kind === 'own' ? { field: OWN_ID.test(String(s.field)) ? s.field : '' } : {}) });
   }
   return out.slice(0, MAX);
 }
 
 export const stepLabel = (s: Pick<SalesStep, 'kind' | 'label'>) => s.label.trim() || STEP_KIND[s.kind].label;
 
-export function stepsProblem(steps: SalesStep[]): string | null {
+export function stepsProblem(steps: SalesStep[], fields?: OwnField[]): string | null {
+  if (steps.some((s) => s.kind === 'own' && !fieldsOn(fields, 'customer').some((f) => f.id === s.field))) return 'Sales steps: choose which of your own fields has to be filled in, or remove that step.';
   if (steps.some((s) => s.kind === 'tick' && !s.label.trim())) return 'Sales steps: say what each one to tick is.';
-  const names = steps.map((s) => `${s.before}|${stepLabel(s).toLowerCase()}`);
+  const names = steps.map((s) => `${s.before}|${stepLabel(s).toLowerCase()}|${s.field ?? ''}`);
   return new Set(names).size < names.length ? 'Sales steps: the same step is there twice for one stage.' : null;
 }
 
@@ -96,6 +99,8 @@ export function stepState(step: SalesStep, c: Partial<Contact>, e: Evidence): St
       case 'accepted': return e.quotes.some((q) => ['accepted', 'converted'].includes(q.status) && since(q.updatedAt));
       case 'yes': return !!c.saidYesAt && since(c.saidYesAt);
       case 'contract': return e.contracts.some((k) => k.status === 'signed' && k.side === 'customer' && since(k.signedOn));
+      // Any value counts, even a choice that has since been removed: someone did fill it in.
+      case 'own': { const v = step.field && c.customFields && Object.hasOwn(c.customFields, step.field) ? c.customFields[step.field] : undefined; return v !== undefined && v !== null && v !== '' && v !== false; }
       default: return false;
     }
   })();

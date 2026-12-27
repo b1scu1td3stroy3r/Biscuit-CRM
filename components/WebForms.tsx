@@ -13,9 +13,10 @@ import { newTest, Openings, Side, SideResult, testResult } from '../packages/sto
 import { cleanForm, FieldType, FormTest, FormField, MAX_FIELDS, renderForm, POSTCODE_FIELD, STANDARD_FIELDS, versionB, WebForm } from '../packages/storage/src/webForms';
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
+import { useOwnFields } from './OwnFields';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { tagOf } from '../packages/storage/src/visits';
-import { bookingLink, chatCode, collectEnquiries, embedCode, endTest, Enquiry, loadOpenings, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
+import { bookingLink, chatCode, collectEnquiries, embedCode, endTest, Enquiry, loadOpenings, markSpam, newField, newWebForm, ownQuestion, publishForm, takeDown } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -229,7 +230,8 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
   const set = (p: Partial<WebForm>) => setF(x => ({ ...x, ...p }));
   const setField = (key: string, p: Partial<FormField>) => set({ fields: f.fields.map(x => (x.key === key ? { ...x, ...p } : x)) });
   const shift = (i: number, by: number) => { const l = [...f.fields]; [l[i], l[i + by]] = [l[i + by], l[i]]; set({ fields: l }); };
-  const spare = [...STANDARD_FIELDS, POSTCODE_FIELD].filter(s => !f.fields.some(x => x.key === s.key));
+  const own = useOwnFields('customer') ?? [];
+  const spare = [...STANDARD_FIELDS, POSTCODE_FIELD, ...own.flatMap(o => ownQuestion(o) ?? [])].filter(s => !f.fields.some(x => x.key === s.key));
   const save = async () => { await db.webForms.put({ ...f, name: f.name.trim() || 'Untitled form', updatedAt: new Date().toISOString() }); onClose(); };
   const live = async () => {
     setBusy(true); setError('');
@@ -271,6 +273,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
                     <button disabled={i === f.fields.length - 1} onClick={() => shift(i, 1)} aria-label={`Move question ${i + 1} down`} className="p-1 disabled:opacity-30 hover:text-white"><ArrowDown className="w-3.5 h-3.5" /></button>
                     {x.key !== 'name' && <button onClick={() => set({ fields: f.fields.filter(y => y.key !== x.key) })} aria-label={`Remove question ${i + 1}`} className="p-1 hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>}
                   </div>
+                  {own.some(o => o.id === x.key) && <p className="text-[10px] text-slate-500">For new customers, the answer goes in “{own.find(o => o.id === x.key)!.label}”{x.type === 'choice' ? ' if it matches one of its choices' : ''}. It never changes a customer you already have.</p>}
                   {x.type === 'choice' && <label className="block space-y-1">Choices, one on each line<textarea rows={3} className={input} value={(x.options || []).join('\n')} onChange={e => setField(x.key, { options: e.target.value.split('\n').slice(0, 20) })} /></label>}
                   {x.key !== 'name' && <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" checked={x.required} onChange={e => setField(x.key, { required: e.target.checked })} /> They must answer this</label>}
                 </div>
