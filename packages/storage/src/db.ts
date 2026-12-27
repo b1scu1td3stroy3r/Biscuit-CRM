@@ -368,6 +368,12 @@ export interface CustomerTicket {
   history: { at: string; by: string; text: string }[];
   openedAt: string;
   updatedAt: string;
+  /** The first time someone got back to them. */
+  repliedAt?: string;
+  /** Times spent waiting for the customer, when the clock stops. The last is still going if it has no end. */
+  waits?: { from: string; to?: string }[];
+  /** If it came back after being resolved. */
+  reopenedAt?: string;
   resolvedAt?: string;
 }
 

@@ -10,7 +10,7 @@ Press **Change** to add, move and remove tiles, and **New dashboard** for anothe
 | Stock | What it's worth at cost, what to reorder |
 | Delivery | How each board is going, what's late, jobs in the next 7 days |
 | Team | How full each person is over three weeks from Monday |
-| Customers | Open tickets, tickets waiting longest, quotes waiting for an answer |
+| Customers | Open tickets, tickets sorted out in time, late tickets, tickets waiting longest, quotes waiting for an answer |
 
 **Chart a board** splits any board by a choice, person or customer, and counts the items or adds up a number, money or hours column.
 

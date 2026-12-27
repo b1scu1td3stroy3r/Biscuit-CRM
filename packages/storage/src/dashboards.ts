@@ -15,6 +15,7 @@ import { isExpired } from './quoting';
 import { ForecastRecords, salesForecast } from './salesForecast';
 import { moneySummary } from './simpleView';
 import { needsReorder, available } from './stock';
+import { nextClock, results, share, showDue, standing, TicketTargets } from './ticketTargets';
 import { Pattern, planWorkload, Work } from './workload';
 import { Field, isDone, isLate, Ref, showValue, summarise, WorkBoard, WorkItem } from './workBoards';
 
@@ -30,6 +31,7 @@ export interface Records extends ForecastRecords {
   leave: LeaveRequest[];
   work: Work[];
   pattern: Pattern;
+  targets?: TicketTargets;
 }
 
 export interface Row { label: string; value: number; text: string }
@@ -98,6 +100,12 @@ export const TILES: TileKind[] = [
   } },
 
   { id: 'tickets', name: 'Open customer tickets', group: 'Customers', show: (r) => { const open = r.tickets.filter((t) => t.status !== 'Resolved'), urgent = open.filter((t) => t.priority === 'Urgent').length; return { kind: 'figure', text: String(open.length), note: urgent ? `${urgent} urgent.` : 'None urgent.', warn: urgent > 0 }; } },
+  { id: 'ticket-targets', name: 'Tickets sorted out in time', group: 'Customers', show: (r) => {
+    if (!r.targets) return { kind: 'figure', text: 'No targets', note: 'A director can set them in Management → Business set-up.' };
+    const x = results(r.tickets, r.targets, r.pattern.bankHolidays), a = share(x.reply), f = share(x.fix);
+    return { kind: 'figure', text: f === null ? 'None due yet' : `${f}%`, note: `Last 30 days. ${a === null ? 'No replies due yet' : `${a}% answered in time`}. ${x.late ? `${x.late} late now.` : 'None late now.'}`, warn: x.late > 0 };
+  } },
+  { id: 'late-tickets', name: 'Late tickets', group: 'Customers', show: (r) => list(r.tickets.filter((t) => t.status !== 'Resolved').flatMap((t) => { const s = standing(t, r.targets, r.pattern.bankHolidays), c = s && nextClock(s); return c?.mark === 'late' ? [{ due: c.due, label: t.company || t.customerName, text: `${t.assignedTo || 'Nobody has it'}, due ${showDue(c.due)}` }] : []; }).sort((a, b) => a.due - b.due), r.targets ? 'Nothing’s late.' : 'No targets set.') },
   { id: 'oldest-tickets', name: 'Tickets waiting longest', group: 'Customers', show: (r, today) => list(r.tickets.filter((t) => t.status !== 'Resolved').sort((a, b) => a.openedAt.localeCompare(b.openedAt)).map((t) => ({ label: t.customerName, text: `${t.type}, ${plural(Math.max(0, Math.round((Date.parse(today) - Date.parse(t.openedAt.slice(0, 10))) / 86400000)), 'day')}` })), 'Nobody’s waiting.') },
   { id: 'quotes', name: 'Quotes waiting for an answer', group: 'Customers', show: (r, today) => { const f = salesForecast(r, today), open = r.quotes.filter((q) => q.status === 'sent' && !isExpired(q, today)).length; return { kind: 'figure', text: String(open), note: f.rate ? `${Math.round((f.rate.accepted / f.rate.answered) * 100)}% of the ${f.rate.answered} answered in the last year were accepted.` : 'Not enough answered yet to say how many come off.' }; } },
 ];
