@@ -656,6 +656,8 @@ export class BiscuitDB extends Dexie {
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
   automations!: Table<import('./automation').Automation, string>;
   automationRuns!: Table<import('./automation').AutomationRun, string>;
+  webForms!: Table<import('./webForms').WebForm, string>;
+  enquiries!: Table<import('./webFormStore').Enquiry, string>;
 
   constructor() {
     super(loadedDatabaseName());
@@ -787,6 +789,11 @@ export class BiscuitDB extends Dexie {
     this.version(24).stores({
       automations: 'id',
       automationRuns: 'id, automationId, status'
+    });
+    // Website forms and what people send through them (webFormStore.ts).
+    this.version(25).stores({
+      webForms: 'id',
+      enquiries: 'id, status, receivedAt'
     });
   }
 }

@@ -135,6 +135,15 @@ describe('relay worker', () => {
     expect((await list('Bearer pull-token-123')).status).toBe(200);
   });
 
+  it('lets a browser on another address collect events, and says so for every answer it reads', async () => {
+    const e = env();
+    const ask = (path: string, method: string, headers = {}) => handleRelayRequest(new Request(`https://relay.test${path}`, { method, headers }), e, NOW);
+    const pre = await ask('/events/abc', 'OPTIONS', { 'Access-Control-Request-Headers': 'authorization' });
+    expect([pre.status, pre.headers.get('access-control-allow-headers'), pre.headers.get('access-control-allow-methods')]).toEqual([204, 'Authorization', 'GET, DELETE']);
+    for (const auth of ['Bearer pull-token-123', 'Bearer wrong']) expect((await ask('/events', 'GET', { authorization: auth })).headers.get('access-control-allow-origin')).toBe('*');
+    expect((await ask('/u?c=x', 'OPTIONS')).headers.get('access-control-allow-origin')).toBeNull();
+  });
+
   it('rejects a sealed event moved under another ID', async () => {
     const key = newStorageKey();
     const a = await sealEvent(key, { id: 'a', source: 's', receivedAt: '', body: '1' });

@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dialUrl, findContactByNumber, matchKey, parseCallEvent, shouldScreenPop, toE164 } from '../packages/storage/src/telephony';
+import { dialUrl, findContactByNumber, isMissedCall, matchKey, parseCallEvent, shouldScreenPop, toE164 } from '../packages/storage/src/telephony';
 import { recordingFileName, saveRecordingToGoogleDrive, saveRecordingToOneDrive } from '../packages/storage/src/callRecorder';
 import { testRelay } from '../packages/storage/src/relayClient';
+
+describe('calls while Biscuit was closed', () => {
+  it('count as missed after two minutes', () => {
+    const now = Date.parse('2026-12-28T09:00:00Z');
+    expect([isMissedCall('2026-12-28T08:59:00Z', now), isMissedCall('2026-12-26T14:00:00Z', now)]).toEqual([false, true]);
+  });
+});
 
 describe('phone numbers', () => {
   it.each([

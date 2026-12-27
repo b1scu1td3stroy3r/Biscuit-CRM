@@ -2,8 +2,9 @@
 
 A Cloudflare Worker that gives services like Stripe or a phone provider
 somewhere to send events, without Biscuit running a database. Each business
-deploys its own copy on its own Cloudflare account; the free tier covers
-100,000 requests a day.
+deploys its own copy on its own Cloudflare account. It fits the free plan, which
+allows 100,000 requests a day. Biscuit checks every 5 seconds while it's on
+screen, about 6,000 requests for each computer over an 8-hour day.
 
 ## What it does
 
@@ -18,6 +19,10 @@ deploys its own copy on its own Cloudflare account; the free tier covers
   senders that can't sign requests (most can't). Only works if
   `INBOUND_TOKEN` is set (32+ characters); treat the whole URL as a secret and
   change the token if it leaks. Use `/in/phone/<token>` for incoming calls.
+- **`/f/<form>`**: your website forms, open to anyone. Biscuit publishes them with
+  `PUT /forms/<form>` and collects what's sent with `GET /submissions`, both with
+  `PULL_TOKEN`. Visitors' addresses are counted to limit spam, as a keyed hash that
+  expires after 10 minutes. The pages have no scripts.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -36,8 +41,34 @@ Biscuit's settings.
 
 ## Deploy
 
-See `wrangler.toml.example`. The code and its tests are in
-`packages/storage/src/edgeWorkerRelay.ts` and `tests/edgeWorkerRelay.test.ts`.
+You need a free Cloudflare account, Node.js 22 or later, and a copy of this
+repository. In `workers/webhook-relay`:
+
+1. `cp wrangler.toml.example wrangler.toml`
+2. `npx wrangler login`
+3. **Check your public name first.** Your relay's address ends in a name for your
+   whole Cloudflare account, and it's in the link of every form you share.
+   Cloudflare can make it from your email address. In the dashboard, open
+   Compute → Workers & Pages and look at **Subdomain** under Account details. Change it
+   there if you don't want it seen. It's easiest now, because changing it later
+   breaks links you've shared.
+4. `npx wrangler deploy`. It prints your relay's address, ending in `.workers.dev`.
+5. `bash set-keys.sh`, or `bash set-keys.sh --phone` if a phone system will use it too
+   (Git Bash on Windows). It makes the keys, gives them to Cloudflare and saves the
+   ones you need in `biscuit-relay-keys.txt` in your home folder.
+   For Stripe, then run `npx wrangler secret put SIGNING_SECRET` and paste its `whsec_...`.
+6. In Biscuit, Marketing → Website forms (or Telephony → Incoming call pop-ups):
+   enter the address, `PULL_TOKEN` and `STORAGE_KEY`, then **Connect**. One is enough
+   for both.
+7. Delete `biscuit-relay-keys.txt`.
+
+**Deployed one before 27 December 2026?** Browsers couldn't read it, and it kept
+events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
+secrets stay. You can then delete the old KV namespace.
+
+Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)

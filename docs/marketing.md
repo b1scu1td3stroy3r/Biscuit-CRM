@@ -9,6 +9,19 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 - **Send me a test**, then **Send**. Biscuit sends one email at a time and saves progress after each, so you can pause, close the tab and carry on later. Nobody gets a second copy.
 - Sending stops before your mailbox's daily limit: about 400 a day for personal Gmail, 1,500 for Google Workspace and 5,000 for Microsoft 365. It also pauses if the provider asks it to slow down.
 
+## Website forms
+
+**Website forms** makes an enquiry form for your website. Each one is also a page of its own, with a heading, an introduction and reasons to get in touch, so you can link to it from an advert or a social media profile.
+
+- **Where it runs:** on your own webhook relay, a small program on your own free Cloudflare account ([set-up](../workers/webhook-relay/README.md#deploy)). You can design a form and see it before setting that up.
+- **Where answers go:** they wait on your relay, encrypted, until Biscuit is next open on a computer connected to it. It checks every minute. Anything not collected within 7 days is deleted.
+- **What an enquiry does:** someone new becomes a lead, with the lead source you chose, so campaign results and automations pick them up. If the email, or the name and phone number, match a customer you have, nothing about them changes: the enquiry is shown against them, because anyone can type someone else's details.
+- **Marketing:** add your own wording for a tick box, which starts unticked. A new person who ticks it is recorded as opted in, with that wording and the date. Someone who has unsubscribed stays unsubscribed.
+- **Spam:** a hidden box catches simple bots, the page has to be opened before it can be sent, each address can send 5 in 10 minutes and each form takes 200 a day. Marking an enquiry as spam also removes the lead it made, if nobody has done anything with them.
+- **Automatic emails:** if an automation emails new leads, it will email whatever address was typed. Keep **Let me check each email before it goes** on if that worries you.
+
+There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
+
 ## Automations
 
 **Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.

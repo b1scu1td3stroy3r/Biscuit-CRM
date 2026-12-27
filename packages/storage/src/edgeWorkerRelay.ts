@@ -44,7 +44,7 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function hmacHex(secret: string, message: string): Promise<string> {
+export async function hmacHex(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return toHex(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
 }
@@ -121,7 +121,7 @@ export async function openEvent(keyB64: string, sealed: SealedEvent): Promise<Re
   return event;
 }
 
-/** Minimal Workers KV surface the relay needs, so tests can supply a fake. */
+/** What the relay needs from its storage (relayStore.ts), so tests can supply a fake. */
 export interface RelayKV {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
@@ -155,8 +155,15 @@ const page = (inner: string, status = 200) =>
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", 'Referrer-Policy': 'no-referrer' } }
   );
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+/**
+ * Biscuit runs in a browser on another address, which refuses to read these
+ * answers without this. Any site may ask, because asking gets nothing: the pull
+ * token is what opens the queue, and no cookies are involved.
+ */
+export const CORS = { 'Access-Control-Allow-Origin': '*' };
+
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
 
 /**
  * Events are stored under ev:<id>. The ID starts with the time and a counter,
@@ -164,7 +171,7 @@ const json = (body: unknown, status = 200) =>
  */
 let lastMs = 0;
 let seq = 0;
-function newEventId(nowMs: number): string {
+export function newEventId(nowMs: number): string {
   nowMs = Math.max(nowMs, lastMs); // never step backwards if the clock does
   if (nowMs === lastMs) seq++;
   else { lastMs = nowMs; seq = 0; }
@@ -177,10 +184,21 @@ function newEventId(nowMs: number): string {
  */
 export const unsubscribeSeal = (storageKey: string, campaign: string, email: string, tag: string) => hmacHex(storageKey, `unsubscribe|${campaign}|${email}|${tag}`);
 
+/** Whether the request carries the token only this business's Biscuit has. */
+export function hasPullToken(request: Request, env: Pick<RelayEnv, 'PULL_TOKEN'>): boolean {
+  const auth = request.headers.get('authorization') || '';
+  return auth.startsWith('Bearer ') && timingSafeEqualStr(auth.slice(7), env.PULL_TOKEN);
+}
+
 /** The worker's request handler. */
 export async function handleRelayRequest(request: Request, env: RelayEnv, nowSeconds = Math.floor(Date.now() / 1000)): Promise<Response> {
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
   const url = new URL(request.url);
+
+  // The browser's question before it sends the pull token. It never carries the token itself.
+  if (request.method === 'OPTIONS' && /^\/events(\/|$)/.test(url.pathname)) {
+    return new Response(null, { status: 204, headers: { ...CORS, 'Access-Control-Allow-Methods': 'GET, DELETE', 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Max-Age': '86400' } });
+  }
 
   // Inbound: POST /in/<source>
   const inbound = url.pathname.match(/^\/in\/([a-z0-9-]{1,32})(?:\/([A-Za-z0-9_-]{32,128}))?$/);
@@ -252,9 +270,7 @@ export async function handleRelayRequest(request: Request, env: RelayEnv, nowSec
 
   // Biscuit: GET /events, DELETE /events/<id>
   if (url.pathname === '/events' || url.pathname.startsWith('/events/')) {
-    const auth = request.headers.get('authorization') || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    if (!token || !timingSafeEqualStr(token, env.PULL_TOKEN)) return json({ error: 'Unauthorised.' }, 401);
+    if (!hasPullToken(request, env)) return json({ error: 'Unauthorised.' }, 401);
 
     if (url.pathname === '/events' && request.method === 'GET') {
       const listed = await env.RELAY_KV.list({ prefix: 'ev:', limit: 50, cursor: url.searchParams.get('cursor') || undefined });
@@ -287,7 +303,7 @@ export interface RelaySettings {
  * and acknowledge it (which deletes it from the relay) only after `onEvent`
  * has finished without throwing.
  */
-export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: RelayEvent) => Promise<void> | void, fetchImpl: typeof fetch = fetch): Promise<number> {
+export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: RelayEvent) => Promise<void> | void, fetchImpl: typeof fetch = fetch, queue: 'events' | 'submissions' = 'events'): Promise<number> {
   const base = settings.url.replace(/\/+$/, '');
   if (!/^https:\/\//.test(base)) throw new Error('The relay URL must start with https://');
   const headers = { Authorization: `Bearer ${settings.pullToken}` };
@@ -295,14 +311,14 @@ export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: Rela
   // Handled events are deleted, so each round asks for the oldest batch again
   // rather than following a cursor (which deletions would make skip events).
   for (let round = 0; round < 200; round++) {
-    const res = await fetchImpl(`${base}/events`, { headers });
+    const res = await fetchImpl(`${base}/${queue}`, { headers });
     if (!res.ok) throw new Error(res.status === 401 ? 'The relay refused the pull token.' : `The relay returned ${res.status}.`);
     const page = (await res.json()) as { events: SealedEvent[] };
     if (!page.events.length) break;
     for (const sealed of page.events) {
       const event = await openEvent(settings.storageKey, sealed);
       await onEvent(event);
-      const ack = await fetchImpl(`${base}/events/${encodeURIComponent(sealed.id)}`, { method: 'DELETE', headers });
+      const ack = await fetchImpl(`${base}/${queue}/${encodeURIComponent(sealed.id)}`, { method: 'DELETE', headers });
       if (!ack.ok) throw new Error(`The relay did not accept the acknowledgement (${ack.status}).`);
       handled++;
     }

@@ -149,7 +149,7 @@ export class FolderStore extends SignedFileStore {
 // ---------------------------------------------------------------- backups
 
 
-const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json$/;
+const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-encrypted)?\.json$/;
 
 /** Backups in Biscuit/Backups, each with a .sha256 file beside it. Older ones move to Backups/Bin. */
 export function folderBackupTarget(root: DirHandle, label = 'your folder'): BackupTarget {

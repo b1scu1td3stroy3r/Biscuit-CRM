@@ -110,7 +110,7 @@ export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string):
 }
 
 const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
-const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z\.json$/;
+const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-encrypted)?\.json$/;
 
 /** Names in a PROPFIND (Depth: 1) reply, folders marked. Tolerates any namespace prefix. */
 export function parsePropfind(xml: string, folderPath: string): { name: string; folder: boolean; version?: string }[] {

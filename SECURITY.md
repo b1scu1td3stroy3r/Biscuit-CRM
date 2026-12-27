@@ -30,7 +30,10 @@ These are tracked openly rather than hidden:
 
 | Issue | Severity | Status |
 | :--- | :--- | :--- |
-| Role checks run in the browser and only shape the screens | Medium | By design: shared data is protected by Google Drive or SharePoint sharing ([docs/sync-and-access.md](docs/sync-and-access.md)). Not yet proven on real two-person accounts |
-| Team sync and SharePoint not yet tested on real accounts | Medium | Live check built (Tools → Team sync); two-person Google test next, SharePoint at pilot stage |
+| Role checks run in the browser and only shape the screens | Medium | By design: shared data is protected by Google Drive or SharePoint sharing ([docs/sync-and-access.md](docs/sync-and-access.md)). |
+| Backups are readable, and their checksum is kept beside them, unless encryption is turned on | Low | [Encrypted backups](docs/encrypted-backups.md) can't be read or changed without the passphrase or recovery key |
+| Pages may connect to any `*.workers.dev` address | Low | Each business runs its own webhook relay there |
+
+Fixed after 0.2.0: the findings of the 27 December 2026 audit, listed in [CHANGELOG.md](CHANGELOG.md).
 
 Fixed in 0.2.0: cross-site POSTs to `/api/auth/logout` and the Stripe route (now refused centrally), no Content-Security-Policy or framing headers (added), sign-in tokens stored unencrypted in cookies (now encrypted), the unused MD passcode route (removed).
