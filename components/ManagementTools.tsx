@@ -8,7 +8,7 @@
 // announcements, KPIs, and (directors) how the business is set up.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -22,11 +22,12 @@ import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape,
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import AppraisalsDesk from './AppraisalsDesk';
 import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
 import { TargetsForm } from './TicketTargets';
 
-type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
+type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -79,6 +80,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     { id: 'workload', label: 'Workload', icon: <Gauge className="w-3.5 h-3.5" /> },
     { id: 'estimates', label: 'Estimates & departments', icon: <Timer className="w-3.5 h-3.5" /> },
     { id: 'people', label: '1:1s, goals & XP', icon: <Target className="w-3.5 h-3.5" /> },
+    { id: 'appraisals', label: 'Appraisals', icon: <NotebookPen className="w-3.5 h-3.5" /> },
     { id: 'approvals', label: `Approvals${inbox ? ` (${inbox})` : ''}`, icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
@@ -140,6 +142,8 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
       {tab === 'estimates' && <EstimatesPanel me={me} />}
 
       {tab === 'people' && <PeopleTab me={me} rows={rows} ones={ones} goals={goals} run={run} />}
+
+      {tab === 'appraisals' && <AppraisalsDesk me={me} />}
 
       {tab === 'approvals' && (
         <div className="space-y-3">
@@ -205,6 +209,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
         <div className="space-y-4">
           <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-100">1:1 with {person.name}</h3>
+            <p className="text-[11px] text-slate-400">With team sync on, anyone who can open the shared space can read these notes. Keep anything private in Appraisals, which stay on this computer.</p>
             <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
             <textarea aria-label="1:1 notes" rows={3} className={input} placeholder="How it went, wins, worries, support needed" value={note.notes} onChange={(e) => setNote({ ...note, notes: e.target.value })} />
             {note.actions.map((a, i) => (

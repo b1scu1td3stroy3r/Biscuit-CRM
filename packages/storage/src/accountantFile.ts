@@ -13,6 +13,7 @@ import { toIsoDate } from './dates';
 import { Invoice, invoiceTotals } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { validDate } from './leave';
+import { newCode, openFile, sealFile, tidyCode } from './lockedFile';
 import { liveEntries, posting } from './postings';
 import { accountCode, ACCOUNTS } from './vat';
 
@@ -43,45 +44,14 @@ interface Settings { id: string; code: string; items: Item[] }
 
 // ---- the code, and the files ----
 
-// No I, L, O or U, so it can be read out over the phone.
-const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-/** 100 random bits: too many to guess, so it needs no slowing down. */
-export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => LETTERS[b & 31]).join('').match(/.{4}/g)!.join('-');
-export function tidyCode(typed: string): string | null {
-  const s = String(typed || '').toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
-  return s.length === 20 && [...s].every((c) => LETTERS.includes(c)) ? s : null;
-}
+export { newCode, tidyCode };
 
-const utf8 = (s: string) => new TextEncoder().encode(s) as BufferSource;
-const toB64 = (bytes: Uint8Array) => { const out: string[] = []; for (let i = 0; i < bytes.length; i += 24_576) out.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24_576)))); return out.join(''); };
-const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) as Uint8Array<ArrayBuffer>;
-const label = (kind: string) => `${FORMAT}/${VERSION}/${kind}`;
-
-async function keyFor(code: string, salt: Uint8Array<ArrayBuffer>, kind: string): Promise<CryptoKey> {
-  const tidy = tidyCode(code);
-  if (!tidy) throw new Error('A code has 20 letters and numbers, such as ABCD-1234-… Check it was copied in full.');
-  const base = await crypto.subtle.importKey('raw', utf8(tidy), 'HKDF', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: utf8(label(kind)) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-
-export async function seal(kind: 'books' | 'reply', data: Books | Reply, code: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(label(kind)) }, await keyFor(code, salt, kind), utf8(JSON.stringify(data)));
-  return JSON.stringify({ format: FORMAT, version: VERSION, kind, salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(sealed)) });
-}
-
-async function open(kind: 'books' | 'reply', text: string, code: string): Promise<any> {
-  let f: any;
-  try { f = JSON.parse(text); } catch { f = null; }
-  if (f?.format !== FORMAT || typeof f.data !== 'string') throw new Error('That isn’t one of Biscuit’s accountant files.');
-  if (f.version !== VERSION) throw new Error('That file was made by a newer version of Biscuit. Reload this page and try again.');
-  if (f.kind !== kind) throw new Error(kind === 'books' ? 'That’s an accountant’s reply. The business opens it in Biscuit, under For your accountant.' : 'That’s the file you send to your accountant. Choose the one they sent back.');
-  let salt, iv, data;
-  try { salt = fromB64(f.salt); iv = fromB64(f.iv); data = fromB64(f.data); } catch { throw new Error('That file is damaged. Ask for it again.'); }
-  const key = await keyFor(code, salt, kind);
-  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: utf8(label(kind)) }, key, data))); }
-  catch { throw new Error('That code doesn’t open this file. Check the code, and that the file is the newest one.'); }
-}
+const kindOf = (kind: 'books' | 'reply') => ({ format: FORMAT, version: VERSION, kind });
+export const seal = (kind: 'books' | 'reply', data: Books | Reply, code: string): Promise<string> => sealFile(kindOf(kind), data, code);
+const open = (kind: 'books' | 'reply', text: string, code: string): Promise<any> => openFile(kindOf(kind), text, code, {
+  notOurs: 'That isn’t one of Biscuit’s accountant files.',
+  wrongKind: kind === 'books' ? 'That’s an accountant’s reply. The business opens it in Biscuit, under For your accountant.' : 'That’s the file you send to your accountant. Choose the one they sent back.',
+});
 
 // ---- reading what's inside ----
 
