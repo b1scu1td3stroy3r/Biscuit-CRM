@@ -3,16 +3,18 @@
 // Boards people design themselves: pick a template or start blank, choose the
 // columns, then work through the items as a table, as cards or by date.
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, ChevronLeft, Download, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, AtSign, ChevronLeft, Download, MessageSquare, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { scopeOf } from '../packages/storage/src/progression';
+import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
 import { scopeLabel } from '../packages/storage/src/whiteboard';
+import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
 import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
-import { addItem, canDesign, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
+import { addItem, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -24,20 +26,24 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Loaded = { board: WorkBoard; items: WorkItem[] };
-interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[] }
+interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[] }
 type Act = (f: () => Promise<unknown>) => Promise<boolean>;
 
 export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  /** An item to go straight to, from a mention. */
+  const [goto, setGoto] = useState<string | null>(null);
   const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!me) return;
     const s = liveQuery(async () => {
-      const [boards, people, contacts] = await Promise.all([loadWorkBoards(me), db.employees.toArray(), db.contacts.toArray()]);
-      return { boards, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
+      const [boards, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
+      const mine = new Set(boards.flatMap((b) => b.items.map((i) => i.id)));
+      const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
+      return { comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
@@ -51,14 +57,25 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
   if (design && design !== 'pick') {
     return <Designer me={me} people={d.people} boards={d.boards} start={design} onClose={(id) => { setDesign(null); if (id) setOpen(id); }} />;
   }
-  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} error={error} act={act} onBack={() => { setOpen(null); setError(''); }} onDesign={() => { setError(''); setDesign({ board: here.board }); }} />;
+  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} />;
 
+  const waiting = waitingFor(d.people.find((p) => p.id === me.id) ?? me, d.comments, d.seen);
   return (
     <section aria-label="Boards" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Boards</h2><p className="text-xs text-slate-400">Keep track of anything, with the columns your work needs.</p></div>
         {design !== 'pick' && <button onClick={() => setDesign('pick')} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}
       </div>
+      {waiting.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><AtSign className="h-4 w-4 text-amber-300" /> People have mentioned you</h3>
+          <ul className="space-y-1">{waiting.slice(0, 8).map((c) => {
+            const b = d.boards.find((x) => x.board.id === c.boardId), i = b?.items.find((x) => x.id === c.itemId);
+            return b && i && <li key={c.id}><button onClick={() => { setDesign(null); setGoto(i.id); setOpen(b.board.id); }} className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-800/60"><b>{who(c.by, d)}</b> on {i.name} <span className="text-xs text-slate-400">({b.board.name})</span><span className="block truncate text-xs text-slate-300">{c.text}</span></button></li>;
+          })}</ul>
+          {waiting.length > 8 && <p className="text-xs text-slate-400">And {waiting.length - 8} more.</p>}
+        </div>
+      )}
       {(design === 'pick' || !d.boards.length) && (
         <div className={card}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Start with</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
@@ -93,15 +110,16 @@ export default function WorkBoards({ me }: { me: EmployeeProfile | null }) {
 
 // ---------------------------------------------------------------- one board
 
-type View = 'table' | 'cards' | 'dates';
+type View = 'table' | 'cards' | 'dates' | 'roadmap';
 
-function BoardView({ me, d, board, items, error, act, onBack, onDesign }: { me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
+function BoardView({ me, d, board, items, first, error, act, onBack, onDesign }: { me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
   const choices = statusFields(board), dates = board.fields.filter((f) => f.type === 'date');
   const [view, setView] = useState<View>(() => (window.innerWidth < 640 && choices.length ? 'cards' : 'table'));
   const [look, setLook] = useState<Look>({});
   const [group, setGroup] = useState(choices[0]?.id ?? '');
   const [dateId, setDateId] = useState(deadlineField(board)?.id ?? dates[0]?.id ?? '');
-  const [itemId, setItemId] = useState<string | null>(null);
+  const [itemId, setItemId] = useState<string | null>(first);
+  const said = (id: string) => d.comments.filter((c) => c.itemId === id);
   const [name, setName] = useState('');
   const t = today();
   const shown = useMemo(() => arrange(board, items, look), [board, items, look]);
@@ -112,7 +130,7 @@ function BoardView({ me, d, board, items, error, act, onBack, onDesign }: { me: 
   const by = choices.find((f) => f.id === group) ?? choices[0];
   const dateField = dates.find((f) => f.id === dateId) ?? dates[0];
   const item = items.find((i) => i.id === itemId);
-  const views: [View, string][] = [['table', 'Table'], ...(choices.length ? [['cards', 'Cards'] as [View, string]] : []), ...(dates.length ? [['dates', 'Dates'] as [View, string]] : [])];
+  const views: [View, string][] = [['table', 'Table'], ...(choices.length ? [['cards', 'Cards'] as [View, string]] : []), ...(dates.length ? [['dates', 'Dates'] as [View, string], ['roadmap', 'Roadmap'] as [View, string]] : [])];
   const now = views.some(([v]) => v === view) ? view : 'table';
   const sort = (field: string) => setLook((l) => ({ ...l, sort: l.sort?.field === field ? (l.sort.down ? undefined : { field, down: true }) : { field, down: false } }));
   const head = (id: string, text: string) => {
@@ -161,7 +179,7 @@ function BoardView({ me, d, board, items, error, act, onBack, onDesign }: { me: 
             <tbody>
               {shown.map((i) => (
                 <tr key={i.id} className="border-t border-slate-800">
-                  <th scope="row" className="bg-slate-950 px-3 py-1 text-left font-semibold sm:sticky sm:left-0 sm:z-10"><button onClick={() => setItemId(i.id)} className="text-left hover:text-amber-300 hover:underline">{i.name}</button>{isLate(board, i, t) && <span className="ml-2 text-xs font-normal text-rose-300">Late</span>}</th>
+                  <th scope="row" className="bg-slate-950 px-3 py-1 text-left font-semibold sm:sticky sm:left-0 sm:z-10"><button onClick={() => setItemId(i.id)} className="text-left hover:text-amber-300 hover:underline">{i.name}</button><Said n={said(i.id).length} />{isLate(board, i, t) && <span className="ml-2 text-xs font-normal text-rose-300">Late</span>}</th>
                   {board.fields.map((f) => <td key={f.id} className="px-1 py-1"><Cell compact f={f} i={i} d={d} set={set} act={act} onOpen={() => setItemId(i.id)} /></td>)}
                 </tr>
               ))}
@@ -183,7 +201,7 @@ function BoardView({ me, d, board, items, error, act, onBack, onDesign }: { me: 
                   const due = dueOn(board, i);
                   return (
                     <article key={i.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', i.id)} className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-950 p-3">
-                      <button onClick={() => setItemId(i.id)} className="block text-left text-sm font-semibold hover:text-amber-300">{i.name}</button>
+                      <button onClick={() => setItemId(i.id)} className="block text-left text-sm font-semibold hover:text-amber-300">{i.name}<Said n={said(i.id).length} /></button>
                       {board.fields.filter((f) => f.id !== by.id && !f.deadline && f.type !== 'notes' && i.values[f.id] !== undefined).slice(0, 4).map((f) => <p key={f.id} className="truncate text-xs text-slate-300"><span className="text-slate-500">{f.name}:</span> {nameOf(f, i, d)}</p>)}
                       {due && <p className={`text-xs ${isLate(board, i, t) ? 'font-semibold text-rose-300' : 'text-slate-400'}`}>{deadlineField(board)!.name}: {showValue(deadlineField(board)!, due)}{isLate(board, i, t) ? ', late' : ''}</p>}
                       <select aria-label={`Move ${i.name}`} value={o.id} onChange={(e) => set(i, by.id, e.target.value || undefined)} className="w-full rounded-md border border-slate-800 bg-slate-900 px-1.5 py-1 text-xs text-slate-300">{!o.id && <option value="">Not set</option>}{by.options!.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
@@ -209,7 +227,9 @@ function BoardView({ me, d, board, items, error, act, onBack, onDesign }: { me: 
         </div>
       ))}
 
-      {item && <ItemPanel board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
+      {now === 'roadmap' && shown.length > 0 && <RoadmapView board={board} items={shown} onOpen={setItemId} />}
+
+      {item && <ItemPanel comments={said(item.id)} board={board} item={item} d={d} error={error} set={set} act={act} me={me} onClose={() => { setItemId(null); act(async () => {}); }} />}
     </section>
   );
 }
@@ -277,7 +297,7 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   );
 }
 
-function ItemPanel({ board, item, d, error, set, act, me, onClose }: { board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
+function ItemPanel({ comments, board, item, d, error, set, act, me, onClose }: { comments: WorkComment[]; board: WorkBoard; item: WorkItem; d: Data; error: string; set: (i: WorkItem, field: string, value: unknown) => Promise<boolean>; act: Act; me: EmployeeProfile; onClose: () => void }) {
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     document.getElementById('board-item-close')?.focus();
@@ -294,9 +314,97 @@ function ItemPanel({ board, item, d, error, set, act, me, onClose }: { board: Wo
         </div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} /></div>)}
+        <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
       </div>
+    </div>
+  );
+}
+
+/** How many comments an item has. */
+function Said({ n }: { n: number }) {
+  return n ? <span className="ml-2 inline-flex items-center gap-0.5 align-middle text-xs font-normal text-slate-400"><MessageSquare aria-hidden="true" className="h-3 w-3" />{n}<span className="sr-only"> {n === 1 ? 'comment' : 'comments'}</span></span> : null;
+}
+/** The name someone has now, or the one they had if they've left. */
+const who = (r: Ref, d: Data) => findRef(d.people, r)?.name ?? r.name;
+
+function Comments({ me, d, board, item, comments, act }: { me: EmployeeProfile; d: Data; board: WorkBoard; item: WorkItem; comments: WorkComment[]; act: Act }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const self = d.people.find((p) => p.id === me.id) ?? me;
+  const fresh = waitingFor(self, comments, d.seen).map((c) => c.id).join();
+  useEffect(() => { if (fresh) markSeen(fresh.split(','), d.comments).catch(() => {}); }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = d.people.filter((p) => p.id !== me.id && canOpen(board.scope, p, d.people));
+  const send = async (e: React.FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); if (await act(() => addComment(self, item.id, text))) setText(''); setBusy(false); };
+  return (
+    <section aria-label="Comments" className="space-y-2 border-t border-slate-800 pt-3">
+      <h3 className="text-sm font-bold">Comments</h3>
+      {comments.length > 0 && <ul className="space-y-2">{comments.map((c) => (
+        <li key={c.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 text-sm">
+          <p className="flex items-center justify-between gap-2 text-xs text-slate-400"><span><b className="text-slate-200">{isMe(c.by, self) ? 'You' : who(c.by, d)}</b>, {new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+            {canRemove(c, self) && <button aria-label="Delete comment" onClick={() => { if (confirm('Delete this comment? This can’t be undone.')) act(() => removeComment(self, c.id)); }} className="p-0.5 hover:text-rose-300"><Trash2 className="h-3 w-3" /></button>}</p>
+          <p className="whitespace-pre-wrap break-words">{c.text}</p>
+        </li>))}</ul>}
+      <form onSubmit={send} className="space-y-2">
+        <textarea aria-label="Add a comment" rows={2} maxLength={MAX_COMMENT} className={input} placeholder={others.length ? 'Add a comment. Use @ and a name to point someone out.' : 'Add a comment'} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && text.trim()) e.stopPropagation(); /* don't lose what's half written */ }} />
+        <div className="flex flex-wrap gap-2">
+          <button disabled={busy || !text.trim()} className={`${btn} bg-emerald-500 text-slate-950`}>Comment</button>
+          {others.length > 0 && <select aria-label="Mention someone" value="" onChange={(e) => { if (e.target.value) setText((x) => `${x}${x && !/\s$/.test(x) ? ' ' : ''}@${e.target.value} `); }} className={`${input} !w-auto !py-1.5 text-xs`}><option value="">Mention someone</option>{[...others].sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select>}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+const BAR: Record<Tone, string> = { grey: 'bg-slate-500', blue: 'bg-sky-500', amber: 'bg-amber-500', green: 'bg-emerald-500', red: 'bg-rose-500', purple: 'bg-violet-500' };
+const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function RoadmapView({ board, items, onOpen }: { board: WorkBoard; items: WorkItem[]; onOpen: (id: string) => void }) {
+  const dates = dateFields(board), groups = groupFields(board);
+  const [start, setStart] = useState(startField(board)?.id ?? '');
+  const [end, setEnd] = useState(endField(board)?.id ?? '');
+  const [group, setGroup] = useState('');
+  const has = (id: string) => (dates.some((f) => f.id === id) ? id : undefined);
+  const r = roadmap(board, items, { start: has(start), end: has(end), group: group || undefined }, today());
+  const colours = board.fields.find((f) => f.type === 'status');
+  // Open at today: on a phone only a month or two fits.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, names = el?.querySelector('li button')?.clientWidth ?? 0;
+    if (el && r.today !== null) el.scrollLeft = ((el.scrollWidth - names) * r.today) / 100 - (el.clientWidth - names) / 2;
+  }, [r.from, r.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (name: string, value: string, set: (v: string) => void, none: string, list: Field[]) => <label className="flex items-center gap-2 text-xs text-slate-300">{name}<select className={`${input} !w-auto`} value={value} onChange={(e) => set(e.target.value)}><option value="">{none}</option>{list.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-3">{pick('Starts', start, setStart, 'Not shown', dates)}{pick('Ends', end, setEnd, 'Not shown', dates)}{pick('Group by', group, setGroup, 'Nothing', groups)}</div>
+      {!r.groups.length ? <p className={`${card} text-sm text-slate-400`}>Nothing here has a date to show yet.</p> : (
+        <div ref={box} className="overflow-x-auto rounded-2xl border border-slate-800">
+          <div style={{ minWidth: `${Math.max(40, 11 + r.months.length * 6)}rem` }}>
+            <div aria-hidden="true" className="flex border-b border-slate-800 bg-slate-900 text-xs text-slate-400"><span className="sticky left-0 z-20 w-28 shrink-0 bg-slate-900 sm:w-44" /><span className="relative h-8 flex-1">{r.months.map((m) => <span key={m.left} className="absolute top-0 h-full truncate border-l border-slate-800 px-1.5 py-2" style={{ left: `${m.left}%`, width: `${m.width}%` }}>{m.label}</span>)}</span></div>
+            {r.groups.map((g, n) => (
+              <section key={n} aria-label={g.label || 'Items'}>
+                {g.label && <h3 className="border-b border-slate-800 bg-slate-900/60 text-xs font-bold"><span className="sticky left-0 inline-block px-3 py-1.5">{g.label} <span className="font-normal text-slate-400">({g.bars.length})</span></span></h3>}
+                <ul>{g.bars.map((b) => {
+                  const what = `${b.point ? day(b.end) : `${day(b.start)} to ${day(b.end)}`}${b.backwards ? ', but it starts after that' : ''}${b.late ? ', late' : b.done ? ', finished' : ''}`;
+                  return (
+                    <li key={b.item.id} className="flex items-stretch border-b border-slate-800/60 last:border-0">
+                      <button onClick={() => onOpen(b.item.id)} className="sticky left-0 z-10 w-28 shrink-0 bg-slate-950 px-3 py-1.5 text-left text-sm hover:text-amber-300 sm:w-44"><span className="block truncate" title={b.item.name}>{b.item.name}</span><span className={`block text-xs ${b.late || b.backwards ? 'text-rose-300' : 'text-slate-400'}`}>{what}</span></button>
+                      <span aria-hidden="true" className="relative flex-1">
+                        {r.months.map((m) => <span key={m.left} className="absolute inset-y-0 border-l border-slate-800/60" style={{ left: `${m.left}%` }} />)}
+                        {r.today !== null && <span className="absolute inset-y-0 border-l-2 border-amber-400/70" style={{ left: `${r.today}%` }} />}
+                        {b.point ? <span className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 ${BAR[b.tone]} ${b.late ? 'ring-2 ring-rose-300' : ''}`} style={{ left: `${b.left + b.width / 2}%` }} /> : <span className={`absolute top-1/2 h-4 min-w-1.5 -translate-y-1/2 rounded ${BAR[b.tone]} ${b.late ? 'ring-2 ring-rose-300' : ''} ${b.done ? 'opacity-60' : ''}`} style={{ left: `${b.left}%`, width: `${b.width}%` }} />}
+                      </span>
+                    </li>
+                  );
+                })}</ul>
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+      {r.groups.length > 0 && <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400"><span><span aria-hidden="true" className="mr-1.5 inline-block h-3 border-l-2 border-amber-400 align-middle" />Today</span>{colours?.options?.map((o) => <span key={o.id}><span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full ${BAR[o.tone]}`} />{o.label}</span>)}</p>}
+      {(r.undated > 0 || r.outside > 0) && <p className="text-xs text-slate-400">{[r.undated ? `${r.undated} ${r.undated === 1 ? 'item has' : 'items have'} no date` : '', r.outside ? `${r.outside} ${r.outside === 1 ? 'is' : 'are'} more than a year back or two years ahead` : ''].filter(Boolean).join(', and ')}, so {r.undated + r.outside === 1 ? 'it isn’t' : 'they aren’t'} shown.</p>}
     </div>
   );
 }
