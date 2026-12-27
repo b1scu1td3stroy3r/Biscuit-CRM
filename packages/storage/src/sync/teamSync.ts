@@ -174,6 +174,13 @@ export async function loadRefIndex(): Promise<RefIndex> {
   return buildRefIndex(rows);
 }
 
+/** More than one of them, in the middle of a sentence. */
+export function several(label: string): string {
+  const s = label.toLowerCase().replace(/^it /, 'IT ').replace(/^gift aid/, 'Gift Aid').replace(/^xp /, 'XP ').replace(/^1:1$/, '1:1');
+  const [, first, rest] = /^(.+?)( (?:being|for|work|from|of|set-up) .*| set-up| for bank details)?$/.exec(s)!;
+  if (/(equipment|history|staff|messages)$/.test(first)) return s;
+  return `${/^people$/.test(first) ? first : /[^aeiou]y$/.test(first) ? first.replace(/y$/, 'ies') : /(?:s|sh|ch|x)$/.test(first) ? `${first}es` : /shelf$/.test(first) ? first.replace(/f$/, 'ves') : `${first}s`}${rest ?? ''}`;
+}
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',

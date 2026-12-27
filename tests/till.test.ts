@@ -5,7 +5,7 @@ import { loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/sr
 import { findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
 import type { PriceRule } from '../packages/storage/src/pricing';
 import { basketTotal, CARD_MACHINE, cardLeft, changeOf, closingPostings, expectedCash, fixedPaid, giveBack, nextNumber, receiptEmail, receiptHtml, refundFor, report, settle, shopPrice, stockNote, TILL_CASH, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
-import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver } from '../packages/storage/src/tillStore';
+import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, refundedTwice, sell, takeOver } from '../packages/storage/src/tillStore';
 import { computeVatReturn, VatCode } from '../packages/storage/src/vat';
 import { moveStock } from '../packages/storage/src/stockStore';
 import { movesOf, trace } from '../packages/storage/src/warehouse';
@@ -305,4 +305,14 @@ describe('something bought with cash from the drawer', () => {
     const t = await openTill({ till: 'Till 1', float: 50, from: 'own', by: '' });
     await expect(moveCash(t.id, { kind: 'spent', amount: 12, note: 'Mop', by: '', code: 'standard' })).rejects.toThrow(/registered/);
   });
+});
+
+it('two computers refunding one receipt is pointed out, and an ordinary refund isn’t', async () => {
+  const t = await openTill({ till: 'Till 1', float: 0, by: '' }), back = [{ lineId: 'l1', quantity: 2, restock: true }];
+  await sell({ id: 'a', shiftId: t.id, lines: [mug(2)], card: 24, given: 0, by: '' });
+  await refund({ id: 'r1', shiftId: t.id, saleId: 'a', back: [{ ...back[0], quantity: 1 }], how: 'card', reason: 'x', by: '' });
+  await refund({ id: 'r2', shiftId: t.id, saleId: 'a', back: [{ ...back[0], quantity: 1 }], how: 'card', reason: 'x', by: '' });
+  expect(await refundedTwice(await db.tillSales.toArray())).toEqual([]);
+  const r = (await db.tillSales.get('r2'))!; await db.tillSales.put({ ...r, id: 'r3', number: 'BACK-00001' }); // from the other computer
+  for (const seen of [['a'], ['r3']]) expect((await refundedTwice((await db.tillSales.bulkGet(seen)) as TillSale[])).map((x) => [x.sale.id, x.extra])).toEqual([['a', 12]]);
 });
