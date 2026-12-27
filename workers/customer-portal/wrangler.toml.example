@@ -1,0 +1,20 @@
+# Copy to wrangler.toml. The steps are in README.md.
+name = "biscuit-customer-portal"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+# Only the main address. Without this, each version could have a public address of its own.
+preview_urls = false
+
+# One for each customer, with its own storage. Included in Cloudflare's free plan.
+[[durable_objects.bindings]]
+name = "CUSTOMER"
+class_name = "Customer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Customer"]
+
+# Keep this. Cloudflare's logs hold request addresses, which include sign-in links,
+# and visitors' IP addresses, for up to 7 days.
+[observability]
+enabled = false

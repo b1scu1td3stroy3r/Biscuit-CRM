@@ -1,0 +1,98 @@
+// packages/storage/src/portalKeys.ts
+//
+// The customer portal's keys. The design, and who can read what, is in
+// docs/customer-portal.md.
+//
+// Each access link has its own key pair, made in Biscuit. Biscuit keeps the
+// public half and locks that customer's copy with it. The private half goes to
+// the portal locked with the link's secret, and is locked again with the
+// device's secret once the link is used. The portal keeps neither secret, only
+// a value to check them against, so its storage can't be read by itself.
+//
+// Web Crypto only, so the same code runs in Biscuit, the Worker and the tests.
+
+const enc = new TextEncoder();
+const EC = { name: 'ECDH', namedCurve: 'P-256' };
+
+/** Customers and links: 128 random bits. Secrets and checks: 256. */
+export const PORTAL_ID = /^[A-Za-z0-9_-]{22}$/;
+export const PORTAL_SECRET = /^[A-Za-z0-9_-]{43}$/;
+
+/** Something locked with AES-GCM. A copy also carries the public half of the one-off key it was locked with. */
+export interface Locked { iv: string; data: string; from?: string }
+
+export const toB64Url = (bytes: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromB64Url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const random = (bytes: number) => toB64Url(crypto.getRandomValues(new Uint8Array(bytes)));
+export const newPortalId = () => random(16);
+export const newPortalSecret = () => random(32);
+
+/** One secret gives several unrelated values, one for each purpose. Knowing one says nothing about the others. */
+async function derive(from: Uint8Array<ArrayBuffer>, purpose: string, salt = new Uint8Array(0)): Promise<Uint8Array<ArrayBuffer>> {
+  const key = await crypto.subtle.importKey('raw', from, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(`biscuit-portal|1|${purpose}`) }, key, 256));
+}
+
+/** What the portal keeps to recognise a secret. A link's and a device's differ, so neither works as the other. */
+export const secretCheck = async (secret: string, kind: 'link' | 'device') => toB64Url(await derive(enc.encode(secret), `check|${kind}`));
+/** Goes in a device's own forms. Another site can't know it. */
+export const formToken = async (deviceSecret: string, form: string) => toB64Url(await derive(enc.encode(deviceSecret), `form|${form}`));
+
+const aes = (raw: Uint8Array<ArrayBuffer>, use: 'encrypt' | 'decrypt') => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, [use]);
+/** `about` is bound in, so something locked for one customer or link can't be passed off as another's. */
+async function lock(raw: Uint8Array<ArrayBuffer>, about: string, plain: Uint8Array<ArrayBuffer>): Promise<Locked> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv: toB64Url(iv), data: toB64Url(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(about) }, await aes(raw, 'encrypt'), plain))) };
+}
+async function unlock(raw: Uint8Array<ArrayBuffer>, about: string, locked: Locked): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64Url(locked.iv), additionalData: enc.encode(about) }, await aes(raw, 'decrypt'), fromB64Url(locked.data)));
+}
+
+/** What Biscuit sends the portal for a new link. None of it opens anything. */
+export interface LinkForPortal { check: string; key: Locked }
+
+/** Makes a link. The secret goes in the email and nowhere else; Biscuit keeps `id` and `publicKey`. */
+export async function newAccessLink(customer: string): Promise<{ id: string; secret: string; publicKey: string; forPortal: LinkForPortal }> {
+  const id = newPortalId(), secret = newPortalSecret();
+  const pair = (await crypto.subtle.generateKey(EC, true, ['deriveBits'])) as CryptoKeyPair;
+  const privateKey = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  return {
+    id, secret,
+    publicKey: toB64Url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))),
+    forPortal: { check: await secretCheck(secret, 'link'), key: await lock(await derive(enc.encode(secret), 'key|link'), `${customer}|${id}|link`, privateKey) },
+  };
+}
+
+export const linkAddress = (portal: string, customer: string, secret: string) => `${portal.replace(/\/+$/, '')}/in/${customer}.${secret}`;
+
+/** The portal's half of using a link: the same private key, locked with the device's secret instead. */
+export async function relockForDevice(customer: string, id: string, key: Locked, linkSecret: string, deviceSecret: string): Promise<Locked> {
+  const privateKey = await unlock(await derive(enc.encode(linkSecret), 'key|link'), `${customer}|${id}|link`, key);
+  return lock(await derive(enc.encode(deviceSecret), 'key|device'), `${customer}|${id}|device`, privateKey);
+}
+
+const copyKey = async (mine: CryptoKey, theirs: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) =>
+  derive(new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, EC, false, []) }, mine, 256)), 'copy', salt);
+
+/**
+ * Locks a customer's copy for one link or device. `publicKey` must come from
+ * Biscuit's own records, never from the portal: someone who could add a key
+ * there would be sent the next copy.
+ */
+export async function lockCopy(customer: string, id: string, publicKey: string, copy: unknown): Promise<Locked> {
+  const pair = (await crypto.subtle.generateKey(EC, true, ['deriveBits'])) as CryptoKeyPair;
+  const from = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  return { ...(await lock(await copyKey(pair.privateKey, fromB64Url(publicKey), from), `${customer}|${id}|copy`, enc.encode(JSON.stringify(copy)))), from: toB64Url(from) };
+}
+
+/** Opens a copy with the secret from the device's cookie. */
+export async function openCopy(customer: string, id: string, key: Locked, deviceSecret: string, copy: Locked): Promise<unknown> {
+  const pkcs8 = await unlock(await derive(enc.encode(deviceSecret), 'key|device'), `${customer}|${id}|device`, key);
+  const mine = await crypto.subtle.importKey('pkcs8', pkcs8, EC, false, ['deriveBits']);
+  const from = fromB64Url(copy.from || '');
+  return JSON.parse(new TextDecoder().decode(await unlock(await copyKey(mine, from, from), `${customer}|${id}|copy`, copy)));
+}

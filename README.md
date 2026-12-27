@@ -210,7 +210,6 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
-| Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 

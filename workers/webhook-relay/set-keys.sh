@@ -9,13 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -f wrangler.toml ] || { echo "Copy wrangler.toml.example to wrangler.toml and deploy first."; exit 1; }
-# Logs off: true only if [observability] says enabled = false and nothing under it turns any back on.
-awk '/^[[:space:]]*\[/ { part = $0; gsub(/[][[:space:]]/, "", part); sub(/#.*/, "", part) }
-     part ~ /^observability(\.|$)/ && /^[[:space:]]*enabled[[:space:]]*=/ { if (/=[[:space:]]*false/) { if (part == "observability") off = 1 } else on = 1 }
-     END { exit !(off && !on) }' wrangler.toml || {
-  echo "Turn Cloudflare's logs off first. They can hold customers' email and IP addresses."
-  printf 'Add this to the end of wrangler.toml, run "npx wrangler deploy", then run this again:\n\n[observability]\nenabled = false\n'
-  exit 1; }
+. ../logs-off.sh
 out="$HOME/biscuit-relay-keys.txt"
 [ -e "$out" ] && { echo "$out already exists, so nothing was changed. Delete it first if you want new keys."; exit 1; }
 put() { printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" >/dev/null 2>&1 && echo "$1 set" || { echo "$1 could not be set. Are you signed in, and is the relay deployed?"; exit 1; }; }
