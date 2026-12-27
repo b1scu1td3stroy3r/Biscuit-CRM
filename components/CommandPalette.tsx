@@ -85,7 +85,7 @@ export default function CommandPalette({
       },
       {
         id: 'act-template',
-        label: 'Create Custom Sales Battlecard',
+        label: 'Write a quick action',
         category: 'Quick Actions',
         icon: BookOpen,
         action: onOpenNewTemplate,
@@ -106,7 +106,7 @@ export default function CommandPalette({
       },
       {
         id: 'nav-templates',
-        label: 'Jump to Template Vault',
+        label: 'Jump to Quick actions',
         category: 'Switch Views',
         icon: BookOpen,
         action: () => onSelectView('templates'),

@@ -3,7 +3,7 @@
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
@@ -17,6 +17,9 @@ import { CustomerRivals } from './Competitors';
 import { ReferredBy } from './Referrals';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
+import { addCustomerNote } from '../packages/storage/src/customerNotes';
+import EmailCustomer from './EmailCustomer';
+import { QuickButton } from './QuickType';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
@@ -93,6 +96,9 @@ export default function DealDetailDrawer({
   const [stepsBlock, setStepsBlock] = useState('');
   const [newNote, setNewNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
   const [showCallLog, setShowCallLog] = useState(false);
   const [callOutcome, setCallOutcome] = useState<CallLog['outcome']>('Spoke with DM');
   const [callNext, setCallNext] = useState<NextStep>('quote');
@@ -105,6 +111,7 @@ export default function DealDetailDrawer({
     // Not while they're typing: a colleague's change arriving mustn't wipe it.
     if (contact && !isEditing) setFormData(contact);
   }, [contact, isEditing]);
+  useEffect(() => { setNewNote(''); setEmailing(false); setSaid(null); }, [contact?.id]);
 
   if (!isOpen || !contact) return null;
 
@@ -151,7 +158,7 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
-      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, rivals: _r, referredById: _i, referredBy: _b, referralReward: _w, ...details } = formData; // changed by their own buttons since the panel opened
+      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, internalNotes: __, rivals: _r, referredById: _i, referredBy: _b, referralReward: _w, ...details } = formData; // changed by their own buttons since the panel opened
       const to = formData.stage;
       if (to && to !== contact.stage) {
         const left = await stepsLeft(contact.id, to);
@@ -185,40 +192,21 @@ export default function DealDetailDrawer({
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNote.trim() || !contact.id) return;
-    setIsSaving(true);
-
+    setIsSaving(true); setSaid(null);
     try {
-      const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-      const stampedNote = `\n[NOTE ${timestamp}]: ${newNote.trim()}`;
-      const updatedNotes = `${contact.internalNotes || ''}${stampedNote}`;
-
-      await db.contacts.update(contact.id, {
-        internalNotes: updatedNotes,
-        synced: false,
-        updatedAt: new Date().toISOString(),
-      });
-
-      await db.outbox.add({
-        type: 'UPDATE',
-        table: 'contacts',
-        payload: {
-          id: contact.id,
-          internalNotes: updatedNotes,
-          updatedAt: new Date().toISOString(),
-        },
-        timestamp: Date.now(),
-      });
-
+      const internalNotes = await addCustomerNote(contact.id, newNote);
       setNewNote('');
-      setFormData({ ...formData, internalNotes: updatedNotes });
+      setFormData((f) => ({ ...f, internalNotes }));
       onContactUpdated();
+    } catch (err) {
+      setSaid({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden" data-quick-customer={contact.id}>
       <div 
         className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
@@ -280,6 +268,7 @@ export default function DealDetailDrawer({
             </div>
 
             <div className="p-6 overflow-y-auto max-h-[calc(100vh-220px)] space-y-6">
+              {said && <p role={said.ok ? 'status' : 'alert'} className={`rounded-lg border p-2.5 text-xs ${said.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>{said.text}</p>}
               {activeTab === 'overview' && (
                 <div>
                   {!isEditing ? (
@@ -316,6 +305,7 @@ export default function DealDetailDrawer({
                           <a href={`mailto:${encodeURIComponent(String(contact.email || "").trim())}`} className="text-xs text-indigo-400 hover:underline break-all">
                             {contact.email}
                           </a>
+                          <button onClick={() => { setSaid(null); setEmailing(true); }} className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"><Mail className="h-3.5 w-3.5" /> Write an email</button>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
@@ -525,9 +515,12 @@ export default function DealDetailDrawer({
               {activeTab === 'notes' && (
                 <div className="space-y-4">
                   <form onSubmit={handleAddNote} className="space-y-2">
+                    <div className="flex items-center justify-between"><label htmlFor="deal-note" className="text-xs text-slate-300">Add a note</label><QuickButton box={noteBox} /></div>
                     <textarea
-                      rows={3}
-                      placeholder="Type a new update, call note, or objection..."
+                      id="deal-note"
+                      ref={noteBox}
+                      rows={4}
+                      placeholder="What’s happened? Type / for a quick action"
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
@@ -635,6 +628,7 @@ export default function DealDetailDrawer({
           </div>
         </div>
       </div>
+      {emailing && <EmailCustomer contact={contact} by={currentUser} onClose={() => setEmailing(false)} onSent={(text) => { setEmailing(false); setSaid({ ok: true, text }); onContactUpdated(); }} />}
     </div>
   );
 }

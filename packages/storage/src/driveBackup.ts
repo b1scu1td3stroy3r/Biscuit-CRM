@@ -135,7 +135,7 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
 }
 
 // Tables Biscuit fills in by itself. A browser with only these has no business data in it.
-const HOUSEKEEPING = new Set(['settings', 'localDocs', 'newsFeed', 'auditLogs', 'templates', 'outbox', 'mutationLog', 'employees']);
+const HOUSEKEEPING = new Set(['settings', 'localDocs', 'newsFeed', 'auditLogs', 'templates', 'outbox', 'mutationLog', 'employees', 'quickUses']);
 
 /** Business records in a snapshot. The person's own roster entry doesn't count. */
 export function businessRecords(s: BackupSnapshot): number {

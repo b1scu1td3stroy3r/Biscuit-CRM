@@ -27,12 +27,14 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | outbox | `++id` | page, DataImportWizard, DealDetailDrawer, EmployeeHub, TelephonyDesk, sheetsSync |
 | auditLogs | `++id` | page, FinanceDesk, TimeMachineAuditDrawer |
 | giftAidClaims | `++id` | FinanceDesk (charities only: `giftAid.ts`) |
-| projects, templates | `++id` | page |
+| projects | `++id` | page |
+| templates | `++id` | Nothing now. quickActions replaced it |
 | tasks | `id` (string) | ProjectBoard |
 | fixedAssets, threeWayMatches | `id` (string) | EnterpriseFinanceOperationsDesk |
 | organisations, intercompanyEliminations | `id` (string) | MultiEntityConsolidationDesk |
 | billOfMaterials | `id` (string) | SAPBOMDesk |
 | signedContracts | `id` (string) | Nothing now. Its screen could never be opened, and was replaced by contracts |
+| quickActions, quickLists, quickUses | `id` (string) | QuickActions, QuickType, quickActionStore.ts |
 | contracts, contractLog, contractClauses | `id` (string) | ContractsDesk, contractStore.ts |
 | mutationLog | `id` (string) | EnterpriseFleetHubModal (read only, nothing writes it) |
 | holidays, itcmdbLinks, cloudBackupConfig | various | declared, never used |
