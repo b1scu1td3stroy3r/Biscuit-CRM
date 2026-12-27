@@ -169,7 +169,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
               {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
             </ol>
             <label className="block text-[11px] text-slate-400 space-y-1">Note{shown.status !== 'Resolved' ? ' (needed to resolve it)' : ''}
-              <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
+              <textarea data-quick-customer={shown.contactId} rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
             </label>
             {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
             {shown.status !== 'Resolved' && <div className="flex flex-wrap gap-2">

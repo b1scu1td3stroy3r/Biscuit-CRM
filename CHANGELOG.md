@@ -43,6 +43,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Notes on a customer or deal: a second note added without closing the panel wiped the first. Notes added during a call, or by a colleague while the panel was open, could be lost the same way. Notes already lost can't be brought back, except from a backup.
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
 - People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
 - Card payments: if the tab closed just after a card was charged, the invoice stayed unpaid and could be charged again. Biscuit now finds these at Stripe, asks before recording them, and won't charge a card again for an invoice with one waiting.
@@ -64,6 +65,8 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Quick actions (More → Quick actions): type `/` and a word in almost any box, and Biscuit writes the text with the customer's details in it. They can ask questions, pick from lists, do sums, change what they say, fill in other boxes on a form, and add a note or task. Share them with the team, and see which get used. A free extension uses them on other websites. This replaces Template Vault, which could only be read. See [quick-actions.md](docs/quick-actions.md).
+- Write an email from a customer or deal, sent from your own Gmail or Outlook and added to their notes. Emailing someone now counts as being in touch in their lead score.
 - Prices and bundles (Quotes → Prices and bundles): prices for chosen customers, for bigger orders or between two dates, and stock items sold together. Quotes fill them in and keep them right as the quantity changes. A bundle is one line for the customer, and its parts are reserved, picked and refunded as themselves. **Approval:** lowering the price of a stock item now counts as a discount, so it can't get round your discount rule. See [prices-and-bundles.md](docs/prices-and-bundles.md).
 - Documents (Tools & Analytics → Documents): keep small files, link to the rest in your own Drive, OneDrive or SharePoint, and be told before insurance or a certificate runs out. See [documents-and-handbook.md](docs/documents-and-handbook.md).
 - Staff handbook (Employee Hub → Handbook): how things are done, for your team only, with a record of who's read the pages that matter.
