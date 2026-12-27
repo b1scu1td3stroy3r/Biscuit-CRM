@@ -18,7 +18,7 @@ import { mailStatus, mailtoLink, sendMail, MailStatus } from '../packages/storag
 import { loadIdentity } from '../packages/storage/src/identity';
 import { getGoogleAccessToken } from '../packages/storage/src/googleSession';
 import { getMicrosoftAccessToken } from '../packages/storage/src/microsoftSync';
-import { deleteCalendarEvent, deleteMicrosoftCalendarEvent, syncLeaveToGoogleCalendar, syncLeaveToMicrosoftCalendar } from '../packages/storage/src/calendarSync';
+import { CalendarAccess, calendarNeedsWork, removeLeaveEntry, syncLeaveCalendar } from '../packages/storage/src/leaveCalendar';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400';
@@ -27,7 +27,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const fmtDays = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} day${n === 1 ? '' : 's'}`;
 const ukDate = (d: string) => !validDate(d) ? d : new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-async function calendarToken(): Promise<{ provider: 'google' | 'microsoft'; token: string } | null> {
+async function calendarToken(): Promise<CalendarAccess | null> {
   const who = loadIdentity();
   try {
     if (who?.provider === 'microsoft') return { provider: 'microsoft', token: await getMicrosoftAccessToken() };
@@ -69,27 +69,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
   // declined or cancelled leave comes out again.
   useEffect(() => {
     const mine = requests.filter(r => isMine(r, me));
-    const toAdd = mine.filter(r => r.status === 'Approved' && !r.calendarEventId && !typeIsPrivate(r)) /* asked for on another computer: that one adds it */;
-    const toRemove = mine.filter(r => r.status !== 'Approved' && r.status !== 'Pending' && r.calendarEventId);
-    if (!toAdd.length && !toRemove.length) return;
-    (async () => {
-      const cal = await calendarToken();
-      if (!cal) return;
-      for (const r of toAdd) {
-        try {
-          const payload = { employeeName: me.name, startDate: r.startDate, endDate: r.endDate };
-          const id = cal.provider === 'google' ? await syncLeaveToGoogleCalendar(cal.token, payload) : await syncLeaveToMicrosoftCalendar(cal.token, payload);
-          if (id && r.id) await db.leaveRequests.update(r.id, { calendarEventId: id });
-        } catch {}
-      }
-      for (const r of toRemove) {
-        try {
-          if (cal.provider === 'google') await deleteCalendarEvent(cal.token, r.calendarEventId!);
-          else await deleteMicrosoftCalendarEvent(cal.token, r.calendarEventId!);
-          if (r.id) await db.leaveRequests.update(r.id, { calendarEventId: undefined });
-        } catch {}
-      }
-    })();
+    if (calendarNeedsWork(mine)) syncLeaveCalendar(mine, me.name, calendarToken);
   }, [requests, me]);
 
   const t = today();
@@ -164,12 +144,15 @@ export default function LeaveDesk({ me, canManage }: Props) {
     if (!r.id) return;
     if (r.status === 'Approved' && r.endDate < t) return setMsg({ kind: 'error', text: 'Leave that has already been taken can’t be cancelled. Ask HR to correct it.' });
     if (!confirm('Cancel this leave?')) return;
-    if (r.calendarEventId) {
-      const cal = await calendarToken();
-      try {
-        if (cal?.provider === 'google') await deleteCalendarEvent(cal.token, r.calendarEventId);
-        if (cal?.provider === 'microsoft') await deleteMicrosoftCalendarEvent(cal.token, r.calendarEventId);
-      } catch {}
+    // Read again: the entry may have been added since this list was drawn.
+    const eventId = (await db.leaveRequests.get(r.id))?.calendarEventId;
+    if (eventId && !(await removeLeaveEntry(await calendarToken(), eventId))) {
+      const entry = `“Out of office: ${meNow.name}” on ${ukDate(r.startDate)}`;
+      if (!confirm(`Biscuit couldn’t take this leave out of your calendar.\n\nCancel the leave anyway? You’d need to delete ${entry} from your calendar yourself.`)) {
+        return setMsg({ kind: 'error', text: 'Not cancelled: Biscuit couldn’t take it out of your calendar. Check you’re online and signed in with the account you booked it with, then try again.' });
+      }
+      await db.leaveRequests.delete(r.id);
+      return setMsg({ kind: 'error', text: `Leave cancelled, but it’s still in your calendar. Delete ${entry} there.` });
     }
     await db.leaveRequests.delete(r.id);
   };
