@@ -30,6 +30,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
+  - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
@@ -101,6 +102,7 @@ What has actually been proven, and how. Updated for every release.
 
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
+- Books for an accountant, and Stripe payouts: automated tests, plus the whole round trip between two separate browsers, and a payout with its fee, in Chrome on a production build with the sample business (27 December 2026). No accountant has used it yet, and no real Stripe payout has been matched.
 - CIS, kinds of cost and reports: automated tests, plus a subcontractor's bill from logging to payment, tax kept by a customer, and both reports in Chrome on a production build with the sample business (27 December 2026). Not yet on a real bill, or checked by an accountant. Returns are sent on HMRC's own service, not from Biscuit.
 - Reading receipts, time and budgets: automated tests, plus a run in Chrome on a production build (27 December 2026). The receipts read were drawn to look photographed; real, creased ones are still to try.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
+import { waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { bankBalance, cashFlow, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -36,7 +37,7 @@ export default function CashFlowPanel() {
   const t = today();
   const booked = useMemo(() => (data ? bankBalance(data.ledger, t) : 0), [data, t]);
   const typed = data?.plan.balance;
-  const flow = useMemo(() => data && cashFlow({ today: t, start: typed?.amount ?? booked, invoices: data.invoices, bills: data.bills, plan: data.plan.items }), [data, t, typed, booked]);
+  const flow = useMemo(() => data && cashFlow({ today: t, start: typed?.amount ?? booked, invoices: data.invoices, bills: data.bills, plan: data.plan.items, withStripe: waitingPayouts(data.ledger).reduce((a, w) => a + w.amount, 0) }), [data, t, typed, booked]);
   if (problem && !data) return <p role="alert" className="text-sm text-rose-300">{problem}</p>;
   if (!data || !flow) return <p className="text-sm text-slate-400">Adding it up…</p>;
 
