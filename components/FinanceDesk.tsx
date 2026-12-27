@@ -1020,6 +1020,36 @@ export default function FinanceDesk({
     );
   });
 
+  const financeGroups: { label: string; tabs: { id: typeof activeTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
+    { label: 'Dashboard', tabs: [{ id: 'dashboard', label: 'Dashboard', icon: TrendingUp }] },
+    { label: 'Money in', tabs: [
+      { id: 'invoices', label: 'Invoices', icon: FileText },
+      { id: 'payments', label: 'Take payments', icon: ArrowDownLeft },
+      { id: 'credit_control', label: 'Credit control', icon: ShieldCheck },
+      { id: 'time', label: 'Time', icon: Clock },
+    ] },
+    { label: 'Money out', tabs: [
+      { id: 'payables', label: 'Bills to pay', icon: ArrowUpRight },
+      { id: 'expenses', label: 'Expenses', icon: Receipt },
+      { id: 'payroll', label: 'Payroll', icon: Users },
+      { id: 'cis', label: 'CIS', icon: Users },
+    ] },
+    { label: 'Bank and planning', tabs: [
+      { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
+      { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
+      { id: 'budgets', label: 'Budgets', icon: PoundSterling },
+    ] },
+    { label: 'Books and tax', tabs: [
+      { id: 'ledger', label: 'Ledger', icon: FileSpreadsheet },
+      { id: 'reports', label: 'Reports', icon: FileText },
+      { id: 'assets', label: 'Assets', icon: Building2 },
+      { id: 'accountant', label: 'For Your Accountant', icon: Download },
+      { id: 'tax_hmrc', label: 'Tax & HMRC', icon: Building2 },
+      ...(isGiftAidEnabled ? [{ id: 'gift_aid' as const, label: 'Gift Aid', icon: HeartHandshake }] : []),
+    ] },
+  ];
+  const openGroup = financeGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) ?? financeGroups[0];
+
   const due = useMemo(() => amountsDue(contacts, salesInvoices, new Date().toISOString().slice(0, 10), dealVat), [contacts, salesInvoices, dealVat]);
 
   const displayTransactions = transactions.filter(t => {
@@ -1148,8 +1178,8 @@ export default function FinanceDesk({
             <PoundSterling className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-slate-100 text-sm flex flex-wrap items-center gap-2">
-              Financial Operations, Credit Control & Treasury Desk
+            <h3 className="font-bold text-slate-100 text-base flex flex-wrap items-center gap-2">
+              Finance
               {stripeAccount && (
                 <button type="button" onClick={() => setStripeOpen(true)} className={`text-[10px] font-mono px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1 border ${!stripeAccount.connected ? 'text-slate-300 bg-slate-800 border-slate-700 hover:text-white' : stripeAccount.mode === 'live' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-300 bg-amber-500/10 border-amber-500/20'}`}>
                   <CreditCard className="w-3 h-3" /> {!stripeAccount.connected ? 'Connect Stripe' : stripeAccount.mode === 'live' ? 'Stripe live' : 'Stripe test mode'}
@@ -1157,70 +1187,62 @@ export default function FinanceDesk({
               )}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Multi-timeframe cash audits, Companies House insolvency vetting, payroll disburser & credit terms governance.
+              Money in, money out, the bank, and your books.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
-
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             onClick={() => setShowStatutoryModal(true)}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" /> Profit &amp; Loss and Balance Sheet
+            <FileSpreadsheet className="w-3.5 h-3.5 text-sky-400" /> Profit and balance sheet
           </button>
           <button
             onClick={handleGenerateAuditReport}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition"
           >
-            <Download className="w-3.5 h-3.5 text-indigo-400" /> Export Audit Report
+            <Download className="w-3.5 h-3.5 text-indigo-400" /> Export audit report
           </button>
         </div>
       </div>
 
       {/* Navigation Sub-Tabs & Timeframe Switcher */}
       <div className="space-y-3 border-b border-slate-800 pb-3">
-        {/* Desk View Switcher: every tab in view on a computer, swiped along on a phone. */}
-        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap">
-          {[
-            { id: 'dashboard', label: 'Dashboard', icon: TrendingUp },
-            { id: 'invoices', label: 'Invoices', icon: FileText },
-            { id: 'credit_control', label: 'Credit control', icon: ShieldCheck },
-            { id: 'payments', label: 'Take payments', icon: ArrowDownLeft },
-            { id: 'payables', label: 'Received Invoices & Payables', icon: ArrowUpRight },
-            { id: 'expenses', label: 'Expenses', icon: Receipt },
-            { id: 'payroll', label: 'Staff Payroll & Outgoings', icon: Users },
-            { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
-            { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
-            { id: 'budgets', label: 'Budgets', icon: PoundSterling },
-            { id: 'time', label: 'Time', icon: Clock },
-            { id: 'ledger', label: 'Ledger', icon: FileSpreadsheet },
-            { id: 'reports', label: 'Reports', icon: FileText },
-            { id: 'cis', label: 'CIS', icon: Users },
-            { id: 'assets', label: 'Assets', icon: Building2 },
-            { id: 'accountant', label: 'For Your Accountant', icon: Download },
-            { id: 'tax_hmrc', label: 'Tax & HMRC (MTD)', icon: Building2 },
-            ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid', icon: HeartHandshake }] : [])
-          ].map(tab => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
+        {/* Five groups, then the screens in the one that's open. On a phone each row is swiped along. */}
+        <nav aria-label="Finance" className="space-y-2">
+          <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-1 [scrollbar-width:none]">
+            {financeGroups.map((g) => (
               <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shrink-0 whitespace-nowrap transition ${
-                  active
-                    ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/20'
-                    : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800'
-                }`}
+                key={g.label}
+                onClick={() => g !== openGroup && setActiveTab(g.tabs[0].id)}
+                aria-current={g === openGroup || undefined}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold transition ${g === openGroup ? 'bg-purple-600 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'}`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                {tab.label}
+                {g.label}
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+          {openGroup.tabs.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap">
+              {openGroup.tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    aria-current={activeTab === tab.id || undefined}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-bold transition ${activeTab === tab.id ? 'border-purple-500/60 bg-purple-500/15 text-purple-200' : 'border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </nav>
 
         {/* Multi-Timeframe Filter Pill */}
         {(activeTab === 'dashboard' || activeTab === 'ledger') && <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] bg-slate-950 p-1 rounded-xl border border-slate-800">
@@ -1419,16 +1441,15 @@ export default function FinanceDesk({
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
+            <table className="stack-on-phone w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-950 text-slate-400 whitespace-nowrap border-b border-slate-800">
                 <tr>
-                  <th className="py-3 px-4">Account Ref</th>
-                  <th className="py-3 px-4">Company & CRN</th>
-                  <th className="py-3 px-4">Companies House Status</th>
-                  <th className="py-3 px-4">Credit Terms</th>
-                  <th className="py-3 px-4">Credit Limit / Balance</th>
-                  <th className="py-3 px-4">Account Hold</th>
-                  <th className="py-3 px-4 text-right">Credit Actions</th>
+                  <th className="py-3 px-3">Customer</th>
+                  <th className="py-3 px-3">Companies House</th>
+                  <th className="py-3 px-3">Terms</th>
+                  <th className="py-3 px-3">Limit and balance</th>
+                  <th className="py-3 px-3">Hold</th>
+                  <th className="py-3 px-3 text-right"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
@@ -1441,16 +1462,13 @@ export default function FinanceDesk({
 
                   return (
                     <tr key={contact.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 font-mono font-bold text-purple-300 align-middle">
-                        {contact.accountNumber}
-                      </td>
-                      <td className="py-3 px-4 align-middle">
+                      <td className="py-3 px-3 align-middle">
                         <div className="font-bold text-white">{contact.company || contact.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          CRN: {contact.crn || 'Unregistered / Sole Trader'}
+                        <div className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
+                          <span className="text-purple-300">{contact.accountNumber}</span>{contact.crn && ` · CRN ${contact.crn}`}
                         </div>
                       </td>
-                      <td className="py-3 px-4 align-middle">
+                      <td data-label="Companies House" className="py-3 px-3 align-middle">
                         {contact.companyHouseStatus ? (
                           <div className="space-y-0.5">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
@@ -1471,13 +1489,13 @@ export default function FinanceDesk({
                               setChQuery(contact.company || contact.name);
                               handleSearchCompaniesHouse(contact.company || contact.name);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20 font-bold text-[10px] inline-flex items-center gap-1 transition"
+                            className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20 font-bold text-[11px] whitespace-nowrap inline-flex items-center gap-1 transition"
                           >
-                            <Building2 className="w-3 h-3" /> Check CH & Insolvency
+                            <Building2 className="w-3 h-3" /> Check company
                           </button>
                         )}
                       </td>
-                      <td className="py-3 px-4 align-middle">
+                      <td data-label="Terms" className="py-3 px-3 align-middle">
                         <select
                           value={contact.creditTerms || 'Net 30'}
                           onChange={(e) => handleUpdateCreditStatus(contact, { creditTerms: e.target.value as any })}
@@ -1489,7 +1507,7 @@ export default function FinanceDesk({
                           <option value="Net 60">Net 60 Days</option>
                         </select>
                       </td>
-                      <td className="py-3 px-4 align-middle">
+                      <td data-label="Limit and balance" className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] text-slate-400">Limit:</span>
                           <input
@@ -1506,11 +1524,11 @@ export default function FinanceDesk({
                         </div>
                         {owedBack > 0 && <div className="text-[10px] font-mono mt-0.5 text-amber-300 font-bold">You owe them {formatMoney(owedBack, 'GBP')}</div>}
                       </td>
-                      <td className="py-3 px-4 align-middle">
+                      <td data-label="Hold" className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => handleUpdateCreditStatus(contact, { creditHold: !contact.creditHold })}
-                            className={`px-2 py-1 rounded text-[10px] font-bold border transition ${
+                            className={`px-2 py-1 rounded text-[11px] font-bold whitespace-nowrap border transition ${
                               contact.creditHold
                                 ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                                 : credit.oldestDaysOverdue > 0 || isOverLimit
@@ -1518,20 +1536,20 @@ export default function FinanceDesk({
                                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
                             }`}
                           >
-                            {contact.creditHold ? 'ON HOLD (Blocked)' : credit.oldestDaysOverdue > 0 ? 'Overdue' : isOverLimit ? 'Over limit' : 'Good Standing'}
+                            {contact.creditHold ? 'On hold' : credit.oldestDaysOverdue > 0 ? 'Overdue' : isOverLimit ? 'Over limit' : 'Good standing'}
                           </button>
                           {!contact.creditHold && credit.onHold && (
                             <span title={credit.reasons.join('\n')} className="px-2 py-1 rounded text-[10px] font-bold border bg-rose-500/10 text-rose-300 border-rose-500/30">Auto hold</span>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1.5 align-middle">
+                      <td className="py-3 px-3 text-right space-x-1.5 align-middle">
                         <button
                           onClick={() => setCreditNoteContact(contact)}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-[11px] inline-flex items-center gap-1 transition"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-[11px] whitespace-nowrap inline-flex items-center gap-1 transition"
                           title="Raise Credit Note"
                         >
-                          <FileText className="w-3 h-3" /> Issue Credit Note
+                          <FileText className="w-3 h-3" /> Credit note
                         </button>
                       </td>
                     </tr>
@@ -1822,9 +1840,9 @@ export default function FinanceDesk({
                           setPayrollModalEmployee(emp);
                           setPayrollAmount('2500.00');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
+                        className="whitespace-nowrap px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm transition"
                       >
-                        <PoundSterling className="w-3.5 h-3.5" /> Disburse Payment
+                        <PoundSterling className="w-3.5 h-3.5" /> Pay
                       </button>
                     </td>
                   </tr>
@@ -1964,7 +1982,7 @@ export default function FinanceDesk({
                     HMRC Making Tax Digital (MTD) Gateway credentials and VAT accounting configuration.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={taxQuarter}
                     onChange={(e) => setTaxQuarter(e.target.value as any)}
@@ -1977,7 +1995,7 @@ export default function FinanceDesk({
                   </select>
                   <button
                     onClick={() => handleExportMtdReturn(boxValues)}
-                    className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+                    className="whitespace-nowrap px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
                   >
                     <Download className="w-3.5 h-3.5" /> Export MTD 9-Box Return (CSV)
                   </button>
