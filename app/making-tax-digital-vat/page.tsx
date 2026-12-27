@@ -52,7 +52,7 @@ export default function MakingTaxDigitalVat() {
       <p>It doesn’t handle these, so don’t use its figures if any applies to you:</p>
       <ul>
         <li>The Flat Rate Scheme, or retail and margin schemes</li>
-        <li>The reverse charge, such as on some construction work</li>
+        <li>The reverse charge on invoices <strong>you send</strong>, such as for some construction work. Biscuit does work it out on suppliers’ bills</li>
         <li>Import VAT you account for on your return</li>
         <li>Partial exemption, when some of your sales are exempt</li>
       </ul>
@@ -65,7 +65,7 @@ export default function MakingTaxDigitalVat() {
       </ul>
 
       <h2>What about Income Tax?</h2>
-      <p>Making Tax Digital for <strong>Income Tax</strong> is separate. It started on 6 April 2026 for sole traders and landlords with more than £50,000 of income from self-employment and property. Biscuit doesn’t do it, so you’d need other software for that part.</p>
+      <p>Making Tax Digital for <strong>Income Tax</strong> is separate. It started on 6 April 2026 for sole traders and landlords with more than £50,000 of income from self-employment and property. Biscuit can <a href={GUIDES.incomeTax.path}>add up each update</a>, but you’d need other software to send it.</p>
     </GuidePage>
   );
 }
