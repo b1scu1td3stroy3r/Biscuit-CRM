@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A faster first team sync, that carries on if it's interrupted** (27 December 2026)
+- Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
+- If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.
+- Team sync shows how many files it has fetched.
+- When Google or Microsoft asks Biscuit to slow down, it now waits as long as they said, and uses what had already arrived. It used to keep asking for other people's files.
+
 **Pipelines of your own** (27 December 2026)
 - Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
 - They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.

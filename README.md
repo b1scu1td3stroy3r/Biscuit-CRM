@@ -138,6 +138,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Pipelines of your own: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Ordering in the customer portal: automated tests, including two computers confirming the same order offline, plus one person's run of the whole journey in Chrome on a production build, with the portal on Cloudflare's own runtime, run locally (27 December 2026, made-up data). Not yet on a deployed portal, by two people through team sync, or by anyone trying to break it.
