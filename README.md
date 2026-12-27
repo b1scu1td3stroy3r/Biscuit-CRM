@@ -41,6 +41,8 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
+  - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards or by date. See [boards-and-workload.md](docs/boards-and-workload.md).
+  - **Workload:** how full each person's weeks are, and whether there's room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
@@ -105,6 +107,7 @@ What has actually been proven, and how. Updated for every release.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. Not yet on Google or SharePoint.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
+- Boards and workload: automated tests, including two computers sharing a board through a simulated cloud, plus one person's run in Chrome on a production build with the sample business and two made-up colleagues (27 December 2026). Not yet by two people through real team sync, or on a real phone.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.

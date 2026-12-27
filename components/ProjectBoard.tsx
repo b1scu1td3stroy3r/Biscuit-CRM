@@ -31,6 +31,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
   const [newTaskStartDate, setNewTaskStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [newTaskDueDate, setNewTaskDueDate] = useState(new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0]);
   const [newTaskPriority, setNewTaskPriority] = useState<'Low' | 'Medium' | 'High' | 'Critical'>('Medium');
+  const [newTaskHours, setNewTaskHours] = useState('');
   const [newTaskDep, setNewTaskDep] = useState<string>('');
 
   const loadTasks = async () => {
@@ -79,7 +80,8 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
       priority: newTaskPriority,
       progress: 0,
       dependencies: newTaskDep ? [newTaskDep] : [],
-      durationDays: diffDays
+      durationDays: diffDays,
+      ...(Number(newTaskHours) > 0 ? { hours: Number(newTaskHours) } : {})
     };
 
     if (db.tasks) {
@@ -89,6 +91,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
     setNewTaskTitle('');
     setNewTaskAssignee('');
     setNewTaskDep('');
+    setNewTaskHours('');
     setShowNewTaskModal(false);
   };
 
@@ -421,6 +424,19 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
                 <option value="">Me{currentUser?.name ? ` (${currentUser.name})` : ''}</option>
                 {people.filter((p) => p.name !== currentUser?.name).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
               </select>
+            </div>
+
+            <div>
+              <label htmlFor="task-hours" className="text-xs text-slate-400 block mb-1">Hours it should take (optional, for planning workload)</label>
+              <input
+                id="task-hours"
+                type="number"
+                min="0"
+                step="0.5"
+                value={newTaskHours}
+                onChange={(e) => setNewTaskHours(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden focus:border-sky-500"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

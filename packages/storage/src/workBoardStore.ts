@@ -1,0 +1,132 @@
+// packages/storage/src/workBoardStore.ts
+//
+// Saves the boards people design (workBoards.ts). Items are their own records,
+// and a change is made to the latest copy inside a transaction, so two windows
+// changing different columns of one item don't undo each other.
+
+import { Contact, db, EmployeeProfile } from './db';
+import { newRecordId } from './contract/ids';
+import { rank } from './progression';
+import { BoardScope, canUseBoard } from './whiteboard';
+import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, MAX_ITEMS, Ref, WorkBoard, WorkItem } from './workBoards';
+
+const now = () => new Date().toISOString();
+const isPersonal = (scope: BoardScope) => scope.startsWith('personal:');
+const top = (me: EmployeeProfile) => rank(me.tier) >= 3 || me.department === 'MD';
+
+/** Directors see every shared board. A personal one is only ever its owner's. */
+export function canOpen(scope: BoardScope, me: EmployeeProfile, people: EmployeeProfile[]): boolean {
+  if (isPersonal(scope)) return scope === `personal:${me.id}`;
+  return top(me) || canUseBoard(scope, me, people);
+}
+/** Whoever made it, or anyone who manages people, can change the columns or delete it. Everyone on it can work on the items. */
+export const canDesign = (b: Pick<WorkBoard, 'scope' | 'createdById'>, me: EmployeeProfile) => (me.id != null && b.createdById === me.id) || top(me) || rank(me.tier) >= 1;
+
+/** The boards this person can open, with their items. */
+export async function loadWorkBoards(me: EmployeeProfile): Promise<{ board: WorkBoard; items: WorkItem[] }[]> {
+  const [boards, items, people] = await Promise.all([db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray()]);
+  const by = new Map<string, WorkItem[]>();
+  for (const i of items) by.set(i.boardId, [...(by.get(i.boardId) ?? []), i]);
+  return boards.map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people))
+    .map((board) => ({ board, items: (by.get(board.id) ?? []).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) }))
+    .sort((a, b) => a.board.name.localeCompare(b.board.name));
+}
+
+async function open(id: string, me: EmployeeProfile): Promise<WorkBoard> {
+  const b = cleanBoard(await db.workBoards.get(id));
+  if (!b) throw new Error('That board no longer exists.');
+  if (!canOpen(b.scope, me, await db.employees.toArray())) throw new Error('You don’t have access to that board.');
+  return b;
+}
+
+export interface Design { name: string; about?: string; scope: BoardScope; fields: Field[] }
+
+export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string): Promise<WorkBoard> {
+  const fields = cleanFields(d.fields.map((f) => ({ ...f, name: f.name.trim() })));
+  const problem = fieldsProblem(d.name, d.fields);
+  if (problem) throw new Error(problem);
+  return db.transaction('rw', db.workBoards, db.workItems, db.employees, async () => {
+    if (!canOpen(d.scope, me, await db.employees.toArray())) throw new Error('You can’t make a board for that group.');
+    const was = id ? await open(id, me) : undefined;
+    if (was && !canDesign(was, me)) throw new Error('Only the person who made this board, or a manager, can change it.');
+    // Colleagues already have a shared board, so it can't be taken back by calling it personal.
+    if (was && isPersonal(d.scope) && !isPersonal(was.scope)) throw new Error('This board is already shared, so it can’t become a personal one. Make a new board instead.');
+    const b: WorkBoard = { ...(was ?? { id: newRecordId(), createdById: me.id, createdAt: now() }), name: d.name.trim().slice(0, 80), about: d.about?.trim().slice(0, 300) || undefined, scope: d.scope, fields, updatedAt: now(), updatedBy: me.name };
+    await db.workBoards.put(b);
+    if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workItems.where('boardId').equals(b.id).modify((i) => { delete i.personal; });
+    return b;
+  });
+}
+
+export async function deleteWorkBoard(me: EmployeeProfile, id: string): Promise<void> {
+  await db.transaction('rw', db.workBoards, db.workItems, db.employees, async () => {
+    const b = await open(id, me);
+    if (!canDesign(b, me)) throw new Error('Only the person who made this board, or a manager, can delete it.');
+    await db.workItems.where('boardId').equals(id).delete();
+    await db.workBoards.delete(id);
+  });
+}
+
+/** Adds an item. A board of choices starts it at the first one, so it shows up as a card. */
+export async function addItem(me: EmployeeProfile, boardId: string, name: string, values: WorkItem['values'] = {}): Promise<WorkItem> {
+  if (!name.trim()) throw new Error('Give it a name.');
+  return db.transaction('rw', db.workBoards, db.workItems, db.employees, async () => {
+    const b = await open(boardId, me);
+    if (await db.workItems.where('boardId').equals(boardId).count() >= MAX_ITEMS) throw new Error(`A board holds up to ${MAX_ITEMS.toLocaleString('en-GB')} items. Start another, or delete some.`);
+    const first = b.fields.find((f) => f.type === 'status');
+    const item = cleanItem({ id: newRecordId(), boardId, name: name.trim(), values: { ...(first?.options?.[0] ? { [first.id]: first.options[0].id } : {}), ...values }, createdBy: me.name, createdAt: now(), updatedAt: now() }, b.fields)!;
+    if (isPersonal(b.scope)) item.personal = true;
+    await db.workItems.add(item);
+    return item;
+  });
+}
+
+/** Changes the name or one column. Throws if what was typed doesn't fit the column. */
+export async function setItem(me: EmployeeProfile, itemId: string, change: { name: string } | { field: string; value: unknown }): Promise<void> {
+  await db.transaction('rw', db.workBoards, db.workItems, db.employees, async () => {
+    const i = await db.workItems.get(itemId);
+    if (!i) throw new Error('That item no longer exists.');
+    const b = await open(i.boardId, me);
+    if ('name' in change) {
+      if (!change.name.trim()) throw new Error('Give it a name.');
+      await db.workItems.put({ ...i, name: change.name.trim().slice(0, 200), updatedAt: now() });
+      return;
+    }
+    const f = b.fields.find((x) => x.id === change.field);
+    if (!f) throw new Error('That column no longer exists.');
+    const v = cleanValue(f, change.value);
+    const blank = change.value === undefined || change.value === null || change.value === false || (typeof change.value === 'string' && !change.value.trim());
+    if (v === undefined && !blank) throw new Error(f.type === 'link' ? `${f.name}: that isn’t a web address.` : f.type === 'date' ? `${f.name}: that isn’t a date.` : f.type === 'status' ? `${f.name}: that choice no longer exists.` : `${f.name}: that isn’t a number.`);
+    const values = { ...(i.values && typeof i.values === 'object' ? i.values : {}) };
+    if (v === undefined) delete values[f.id]; else values[f.id] = v;
+    await db.workItems.put({ ...i, values, updatedAt: now() });
+  });
+}
+
+export async function deleteItem(me: EmployeeProfile, itemId: string): Promise<void> {
+  await db.transaction('rw', db.workBoards, db.workItems, db.employees, async () => {
+    const i = await db.workItems.get(itemId);
+    if (!i) return;
+    await open(i.boardId, me);
+    await db.workItems.delete(itemId);
+  });
+}
+
+/**
+ * Points at a person or customer by the ID every computer shares, because the
+ * number they have here is different on a colleague's. Gives them one if team
+ * sync hasn't yet.
+ */
+export async function refTo(kind: 'person' | 'customer', id: number): Promise<Ref> {
+  const table = kind === 'person' ? db.employees : db.contacts;
+  return db.transaction('rw', table, async () => {
+    const row: any = await (table as any).get(id);
+    if (!row) throw new Error(kind === 'person' ? 'That person is no longer on the team list.' : 'That customer no longer exists.');
+    if (!row.syncId) { row.syncId = newRecordId(); await (table as any).update(id, { syncId: row.syncId }); }
+    return { id: row.syncId, name: kind === 'customer' ? row.company || row.name : row.name };
+  });
+}
+
+/** The record here that a reference means, including one matched to a colleague's copy of the same person. */
+export const findRef = <T extends EmployeeProfile | Contact>(rows: T[], ref: Ref | undefined): T | undefined =>
+  ref && rows.find((r: any) => r.syncId === ref.id || (Array.isArray(r.syncAliases) && r.syncAliases.includes(ref.id)));
