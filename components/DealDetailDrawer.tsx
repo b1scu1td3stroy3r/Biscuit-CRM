@@ -20,6 +20,7 @@ import { CustomerRivals } from './Competitors';
 import { ReferredBy } from './Referrals';
 import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
+import { CustomerDeals } from './Deals';
 import { CustomerPortalCard } from './CustomerPortal';
 import { addCustomerNote } from '../packages/storage/src/customerNotes';
 import EmailCustomer from './EmailCustomer';
@@ -280,6 +281,7 @@ export default function DealDetailDrawer({
                       </div>
 
                       <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
+                      <CustomerDeals contact={contact} by={currentUser} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
                       <CustomerRivals contact={contact} onChanged={onContactUpdated} />
                       <ReferredBy contact={contact} onChanged={onContactUpdated} />

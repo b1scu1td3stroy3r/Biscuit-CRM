@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Pipelines of your own** (27 December 2026)
+- Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
+- They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.
+- See what's open, what's likely to come in, what's past its date, and how many you win.
+- Contracts coming to the end of their term are listed, ready to add as renewals.
+- The main pipeline works as it did.
+
 **Ordering in the customer portal** (27 December 2026)
 - Business customers you switch on can order stock from their portal page, at their own prices. You choose the items, and they see stock in words, never numbers.
 - Orders arrive in the Customer inbox. A person confirms each one, and it becomes a sales order with stock reserved. Or say no, and they see why.

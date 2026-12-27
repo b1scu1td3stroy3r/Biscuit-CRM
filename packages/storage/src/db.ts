@@ -701,6 +701,7 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   teamForms!: Table<import('./teamForms').TeamForm, string>;
+  deals!: Table<import('./deals').Deal, string>;
   portalOrders!: Table<import('./portalShop').OrderRequest, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
   customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
@@ -1016,6 +1017,10 @@ export class BiscuitDB extends Dexie {
     // Orders customers send in the portal (portalOrderStore.ts). A table of its own, because older versions can't show one.
     this.version(52).stores({
       portalOrders: 'id, contactId, state'
+    });
+    // Deals in the business's own pipelines (deals.ts).
+    this.version(53).stores({
+      deals: 'id, pipelineId, contactId'
     });
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
   }
