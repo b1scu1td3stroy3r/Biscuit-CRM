@@ -11,7 +11,8 @@
 import { db, JournalEntry } from './db';
 import { liveEntries, posting } from './postings';
 import { validDate } from './leave';
-import { ACCOUNTS } from './vat';
+import { toIsoDate } from './dates';
+import { accountCode, ACCOUNTS } from './vat';
 
 export const CIS_KEY = 'biscuit_cis';
 /** Money held back from a customer's payment. It settles the invoice, but doesn't reach the bank. */
@@ -107,6 +108,25 @@ export async function recordHmrcPayment(tm: string, date: string): Promise<numbe
     if (!(total > 0)) throw new Error('Nothing was held back that month.');
     await db.journalEntries.bulkAdd(posting([{ entryDate: date, reference: `CIS-${tm}`, memo: `CIS tax paid to HMRC for the month to ${tm}-05`, debitAccount: CIS_ACCOUNTS.owed, creditAccount: ACCOUNTS.bank, amount: total, reconciled: false, createdAt: new Date().toISOString() } as JournalEntry], SOURCE(tm)));
     return total;
+  });
+}
+
+/** Tax held back and not yet paid to HMRC, by tax month. A payment recorded for a month clears that month. Any other clears the oldest first. */
+export function cisOwed(ledger: JournalEntry[]): { due: string; amount: number }[] {
+  const code = accountCode(CIS_ACCOUNTS.owed), by = new Map<string, number>();
+  let other = 0;
+  const add = (tm: string, n: number) => by.set(tm, (by.get(tm) ?? 0) + n);
+  for (const e of liveEntries(ledger)) {
+    const side = Number(accountCode(e.creditAccount) === code) - Number(accountCode(e.debitAccount) === code), date = toIsoDate(e.entryDate);
+    if (!side || !date) continue;
+    const month = /^cispaid:(\d{4}-\d{2})$/.exec(e.source ?? '')?.[1];
+    if (side === 1) add(taxMonth(date), pence(e.amount)); else if (month) add(month, -pence(e.amount)); else other += pence(e.amount);
+  }
+  for (const [tm, n] of by) if (n < 0) { other -= n; by.delete(tm); }
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).flatMap(([tm, n]) => {
+    const clears = Math.min(other, n);
+    other -= clears;
+    return n > clears ? [{ due: monthDates(tm).payBy, amount: (n - clears) / 100 }] : [];
   });
 }
 

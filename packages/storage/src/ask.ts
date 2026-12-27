@@ -8,7 +8,7 @@
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { bankBalance, CashFlow } from './cashFlow';
-import { CIS_ACCOUNTS } from './cis';
+import { CIS_ACCOUNTS, cisOwed } from './cis';
 import { COST_KINDS } from './costKinds';
 import { addDays, CREDIT_METHOD, daysOverdue, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
 import { taxYearStart } from './simpleView';
@@ -207,13 +207,13 @@ export function answer(q: Question, r: Records): Answer {
     case 'cash': {
       if (!r.flow) return { text: 'There isn’t enough here to look ahead yet.', rows: [], open: 'cash_flow' };
       const { lowest, shortFrom } = r.flow;
-      return { text: shortFrom ? `You could run short in the week of ${ukDate(shortFrom)}. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.` : `Your balance should stay above zero for the next 13 weeks. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.`, rows: [], note: 'A forecast from unpaid invoices, bills, what’s unpaid in Payroll and the regular payments you’ve added. It won’t know about anything else, such as VAT, other tax and future wages.', open: 'cash_flow' };
+      return { text: shortFrom ? `You could run short in the week of ${ukDate(shortFrom)}. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.` : `Your balance should stay above zero for the next 13 weeks. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.`, rows: [], note: 'A forecast from unpaid invoices, bills, what’s unpaid in Payroll, CIS tax and the regular payments you’ve added. It won’t know about anything else, such as VAT, other tax and future wages.', open: 'cash_flow' };
     }
     case 'hmrc': {
       const rows = ([['PAYE and National Insurance', owedOn(r.ledger, r.today, [accountCode(OWED.hmrc.account)])], ['CIS tax held back', owedOn(r.ledger, r.today, [accountCode(CIS_ACCOUNTS.owed)])], ['VAT so far', owedOn(r.ledger, r.today, [accountCode(ACCOUNTS.outputVat), accountCode(ACCOUNTS.inputVat)])]] as [string, number][]).filter(([, n]) => n !== 0);
       const owe = sum(rows.filter(([, n]) => n > 0)), back = -sum(rows.filter(([, n]) => n < 0));
-      const paye = stillOwed(r.ledger, r.quarterly).filter((o) => o.to === 'hmrc' && o.due && o.due < r.today);
-      return { text: `${owe ? `You owe HMRC ${gbp(owe)}, from what’s recorded.` : 'Nothing is recorded as owed to HMRC.'}${back ? ` ${gbp(back)} is due back to you.` : ''}`, rows, note: `${paye.length ? `Some PAYE may be late: it was due by ${ukDate(paye[0].due!)}. ` : ''}VAT builds up until your return is due, so it may not all need paying yet. Income Tax and Corporation Tax aren’t included.`, open: rows[0]?.[0].startsWith('PAYE') ? 'payroll' : 'tax_hmrc' };
+      const late = [...stillOwed(r.ledger, r.quarterly).filter((o) => o.to === 'hmrc'), ...cisOwed(r.ledger)].map((o) => o.due ?? '').filter((d) => d && d < r.today).sort();
+      return { text: `${owe ? `You owe HMRC ${gbp(owe)}, from what’s recorded.` : 'Nothing is recorded as owed to HMRC.'}${back ? ` ${gbp(back)} is due back to you.` : ''}`, rows, note: `${late.length ? `Some of this may be late: it was due by ${ukDate(late[0])}. ` : ''}VAT builds up until your return is due, so it may not all need paying yet. Income Tax and Corporation Tax aren’t included.`, open: rows[0]?.[0].startsWith('PAYE') ? 'payroll' : 'tax_hmrc' };
     }
     case 'vat': {
       const v = computeVatReturn(r.ledger, p);
