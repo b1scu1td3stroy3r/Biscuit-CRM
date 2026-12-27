@@ -45,6 +45,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; deliveries held until they're checked; three-way match before paying suppliers.
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
+- **Contracts:** write them from your own clauses, lock a version, sign on screen or keep the signed copy, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
@@ -106,6 +107,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Contracts: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a supplier's contract flagged before its notice date, and one written, changed, signed by both sides, saved as a PDF and then altered behind Biscuit's back, which it caught. Not yet by two people through team sync, emailed from a real mailbox, or on a real contract.
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
 - Bills in other currencies: automated tests, plus a euro bill logged and paid in Chrome on a production build with the sample business and a stand-in for the rate service (27 December 2026). Not yet on a real bill or a real bank statement.

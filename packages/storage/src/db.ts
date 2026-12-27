@@ -683,6 +683,9 @@ export class BiscuitDB extends Dexie {
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
+  contracts!: Table<import('./contracts').Contract, string>;
+  contractLog!: Table<import('./contracts').ContractLog, string>;
+  contractClauses!: Table<import('./contracts').Clause, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
@@ -864,6 +867,12 @@ export class BiscuitDB extends Dexie {
     // What people say about an item on a board.
     this.version(33).stores({
       workComments: 'id, itemId, boardId'
+    });
+    // Contracts, everything that's happened to them, and clauses to reuse.
+    this.version(34).stores({
+      contracts: 'id, contactId',
+      contractLog: 'id, contractId',
+      contractClauses: 'id'
     });
   }
 }

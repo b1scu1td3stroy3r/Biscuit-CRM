@@ -32,7 +32,8 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | fixedAssets, threeWayMatches | `id` (string) | EnterpriseFinanceOperationsDesk |
 | organisations, intercompanyEliminations | `id` (string) | MultiEntityConsolidationDesk |
 | billOfMaterials | `id` (string) | SAPBOMDesk |
-| signedContracts | `id` (string) | CryptoSignatureModal |
+| signedContracts | `id` (string) | Nothing now. Its screen could never be opened, and was replaced by contracts |
+| contracts, contractLog, contractClauses | `id` (string) | ContractsDesk, contractStore.ts |
 | mutationLog | `id` (string) | EnterpriseFleetHubModal (read only, nothing writes it) |
 | holidays, itcmdbLinks, cloudBackupConfig | various | declared, never used |
 

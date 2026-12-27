@@ -39,6 +39,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Contracts: write one from your own clauses, lock it, sign it on screen or keep the signed copy, compare versions, and be told before one renews by itself. Staff contracts never leave the computer. See [contracts.md](docs/contracts.md). It replaces an unused signature screen that nothing could open.
 - Suppliers' bills in other currencies: log one in any of 20 currencies at the rate for its date. When it's paid, say what left your bank and Biscuit records the exchange gain or loss. A bank line close to the amount is suggested as a match.
 - Services bought from abroad: the reverse charge now goes in the right boxes of the VAT return (1, 4, 6 and 7).
 - Help articles (Customer Services → Help articles): write answers once, on a page of your own that customers can search. See how often each is opened and whether it helped. A ticket suggests articles that might answer it. No scripts or cookies. **Deploy your relay again** first.
