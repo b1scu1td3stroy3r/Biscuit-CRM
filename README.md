@@ -41,7 +41,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
-  - **Payments:** a supplier's new or changed bank details are held until someone confirms them with the supplier.
+  - **Payments:** a supplier's new or changed bank details are held until someone confirms them with the supplier. You can ask for two people, so nobody can do both.
   - **Scam check:** look over a saved email or a pasted message for fake senders, lookalike domains, misleading links and risky files.
   - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
@@ -87,6 +87,7 @@ What has actually been proven, and how. Updated for every release.
 - An accountant's review (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
 - Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
 - Website forms on a relay deployed to a real, free Cloudflare account (27 December 2026, live site, made-up data): a form published from Biscuit, an incomplete email refused with everything else kept, and a corrected enquiry that arrived by itself as a lead, with HTML typed into the name shown as plain text. A form inside another website, spam and taking a form down were checked on Cloudflare's own runtime, run locally. Real visitors are still to come.
+- Live chat on the live site and a relay on a real, free Cloudflare account (27 December 2026, made-up data): a visitor's chat reached Biscuit, a reply went back, a reload lost nothing, and it arrived as an enquiry. The button on another website, dropped connections and nobody answering were checked on Cloudflare's own runtime, run locally. Not yet in Firefox or Safari, or with real visitors.
 - An outside check (26 December 2026): an independent builder who runs a family firm worked through 20 checks on onboarding, leave, Google sync, refunds and stock. He reported 17 as fine. The other three were features Biscuit doesn't have, listed under "Not yet". These are his own results, not repeated by us.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
@@ -96,7 +97,7 @@ What has actually been proven, and how. Updated for every release.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
 - Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). Not yet a claim approved by a second person on another computer, or checked by an accountant.
 - Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points for warm and cold are a sensible starting guess, not worked out from real sales.
-- Live chat: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): a website button, replies both ways, changing page, reloading Biscuit, the relay going down mid-chat, nobody answering, and the chat arriving as an enquiry. Not yet on a relay deployed to Cloudflare, in Firefox or Safari, or with real visitors.
+- Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed, and only then could a payment file be made. Not yet on Google or SharePoint.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.

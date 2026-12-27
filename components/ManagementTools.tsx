@@ -15,6 +15,7 @@ import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/s
 import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
 import { ClaimDetails } from './ExpensesDesk';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
+import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
@@ -300,7 +301,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -341,6 +342,12 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         <p className="text-[11px] text-slate-400">The MD and directors always can. Nobody approves their own.</p>
         <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.leave.managers} onChange={(e) => setS({ ...s, leave: { ...s.leave, managers: e.target.checked } })} /> Managers: someone’s own manager, those above, and managers of their department</label>
         <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.leave.hr} onChange={(e) => setS({ ...s, leave: { ...s.leave, hr: e.target.checked } })} /> HR: for everyone except directors and HR’s own staff</label>
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Paying suppliers</h3>
+        <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!s.twoForPayments} disabled={!s.twoForPayments && !loadTeamSyncSettings()?.enabled} onChange={(e) => setS({ ...s, twoForPayments: e.target.checked || undefined })} /> <span>Two people for bank details: whoever enters a supplier’s details can’t be the one who confirms them</span></label>
+        <p className="text-[11px] text-slate-500">{loadTeamSyncSettings()?.enabled || s.twoForPayments ? 'Suppliers you’ve already confirmed need confirming once more, by a second person. Everyone in your team space can see these bank details.' : 'Needs team sync, so there’s somebody else to ask.'}</p>
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">

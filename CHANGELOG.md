@@ -39,6 +39,7 @@
 - Restore from a file: a downloaded backup can be opened again from Backups, including ones made before.
 - Website forms (Marketing → Website forms): build an enquiry form, put it live as its own page or inside your website, and each enquiry becomes a lead. Someone filling it in can't change a customer you already have. It needs the webhook relay; if you have one, deploy it again.
 - Scam check, for everyone: check a saved email or pasted message for signs of a scam, and get quick advice when a call feels wrong. Nothing checked is sent, saved or opened. Listening for warning signs is optional and only works where the browser keeps speech on the computer.
+- Two people for supplier bank details (Management → Business set-up → Paying suppliers): whoever enters them can't be the one who confirms them. It needs team sync, and is off until you turn it on.
 - Finance → Payables → Pay by bank file: pay supplier bills with a Standard 18 or CSV file. A supplier's new or changed bank details are on hold until you've confirmed them. The earlier Bacs screen couldn't be reached from anywhere in Biscuit, and had no such check, so it's gone.
 - Incoming call pop-ups say that caller ID can be faked, with a button for when a call feels off.
 - Setting up the relay: one script makes the keys and hands them to Cloudflare, and the steps now warn that Cloudflare can name your public address after your email.
