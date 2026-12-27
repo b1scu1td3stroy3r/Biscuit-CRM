@@ -12,6 +12,8 @@
 //   amount that actually lands in the bank go to an exchange gains/losses account
 
 import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from './vat';
+import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
+import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
 import type { JournalEntry } from './db';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
@@ -373,7 +375,10 @@ export function postingsForPayment(inv: Invoice, p: InvoicePayment, basis: VatBa
 
   const memo = `Payment received for ${inv.number}`;
   const settled = Math.min(received, cleared);
-  if (settled > 0) out.push({ ...base, memo, debitAccount: ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: money(settled) });
+  // Tax a customer holds back settles the invoice, but HMRC has it, not the bank.
+  if (p.method === CIS_METHOD) return [...out, { ...base, memo: `CIS tax held back by ${inv.customerName} from ${inv.number}`, reconciled: true, debitAccount: CIS_ACCOUNTS.suffered, creditAccount: ACCOUNTS.debtors, amount: money(cleared) }];
+  // Stripe holds card money until it pays out (cardPayouts.ts).
+  if (settled > 0) out.push({ ...base, memo, debitAccount: heldByStripe(p.method) ? STRIPE_BALANCE : ACCOUNTS.bank, creditAccount: ACCOUNTS.debtors, amount: money(settled) });
   // Exchange differences are outside the scope of VAT, so they stay out of the return.
   const fx = { ...base, vatCode: 'outside_scope' as const, vatRate: 0 };
   if (received > cleared) out.push({ ...fx, memo: `Exchange gain on ${inv.number}`, debitAccount: ACCOUNTS.bank, creditAccount: FX_ACCOUNT, amount: money(received - cleared) });

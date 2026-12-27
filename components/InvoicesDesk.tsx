@@ -24,6 +24,7 @@ import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { VAT_CODES } from '../packages/storage/src/vat';
 import { useStripeAccount } from './StripeConnection';
 import { canHaveLink, checkPayLinks, withPayLink } from '../packages/storage/src/payLinks';
+import { CIS_METHOD } from '../packages/storage/src/cis';
 import { draftFromTime, showTime, TimeEntry, toBill } from '../packages/storage/src/timeTracking';
 import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
@@ -527,7 +528,11 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           onCancel={() => { setPaying(null); setPayError(null); }}
           onSave={async p => {
             try {
-              const after = await payInvoice(paying.id, p);
+              const { cis, ...money } = p;
+              // Checked together first, so one can't be saved without the other.
+              if (Math.round((money.amount + (cis || 0)) * 100) > Math.round(invoiceTotals(paying).balance * 100)) throw new Error('The payment and the CIS tax come to more than is owed.');
+              let after = money.amount > 0 || !cis ? await payInvoice(paying.id, money) : paying;
+              if (cis) after = await payInvoice(paying.id, { date: money.date, amount: cis, amountGBP: cis, method: CIS_METHOD, reference: money.reference });
               await mirror(after);
               setPaying(null);
               setPayError(null);
@@ -709,13 +714,14 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
 
 // ------------------------------------------------------------------ payments
 
-function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; error?: string | null; onCancel: () => void; onSave: (p: { date: string; amount: number; amountGBP: number; method: string; reference?: string }) => void }) {
+function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; error?: string | null; onCancel: () => void; onSave: (p: { date: string; amount: number; amountGBP: number; method: string; reference?: string; cis?: number }) => void }) {
   const bal = invoiceTotals(invoice).balance;
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState(bal);
   const [gbp, setGbp] = useState<number | ''>(invoice.currency === 'GBP' ? '' : Math.round(bal * invoice.fxRate * 100) / 100);
   const [method, setMethod] = useState('Bank transfer');
   const [reference, setReference] = useState('');
+  const [cis, setCis] = useState('');
   return (
     <Modal title={`Payment for ${invoice.number}`} onClose={onCancel}>
       <div className="space-y-3">
@@ -728,6 +734,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
             <span className="block text-[10px] text-slate-500">Any difference from the invoice rate ({invoice.fxRate}) is recorded as an exchange gain or loss.</span>
           </label>
         )}
+        {invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back (£), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
         <label className="block space-y-1 text-[11px] text-slate-400">How
           <select className={input} value={method} onChange={e => setMethod(e.target.value)}>
             {['Bank transfer', 'Card', 'Direct Debit', 'Cash', 'Cheque', 'Other'].map(m => <option key={m}>{m}</option>)}
@@ -738,7 +745,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
           <button
-            onClick={() => onSave({ date, amount, amountGBP: invoice.currency === 'GBP' ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined })}
+            onClick={() => onSave({ date, amount, amountGBP: invoice.currency === 'GBP' ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined, cis: Number(cis) > 0 ? Math.round(Number(cis) * 100) / 100 : undefined })}
             className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
           >
             Record payment

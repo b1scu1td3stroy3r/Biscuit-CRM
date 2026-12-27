@@ -6,7 +6,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
-import { EXPENSE_TYPES, MILEAGE_ACCOUNT } from '../packages/storage/src/expenses';
+import { COST_KINDS } from '../packages/storage/src/costKinds';
+import { MILEAGE_ACCOUNT } from '../packages/storage/src/expenses';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { accountCode, ACCOUNTS } from '../packages/storage/src/vat';
 
@@ -14,7 +15,7 @@ const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', curren
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'rounded-lg px-3 py-2 text-xs font-bold';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const KNOWN = [...new Set([ACCOUNTS.sales, ACCOUNTS.otherIncome, ACCOUNTS.purchases, ACCOUNTS.nonVatCosts, MILEAGE_ACCOUNT, ...EXPENSE_TYPES.map((t) => t.account)])];
+const KNOWN = [...new Set([ACCOUNTS.sales, ACCOUNTS.otherIncome, ACCOUNTS.purchases, ACCOUNTS.nonVatCosts, MILEAGE_ACCOUNT, ...COST_KINDS.map((k) => k.account)])];
 
 export default function BudgetsPanel() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; b: Budgets } | null>(null);
@@ -43,7 +44,7 @@ export default function BudgetsPanel() {
     <section aria-label="Budgets" className="space-y-4 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Budgets</h3>
-        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out VAT you reclaim. Supplier bills all count under Cost of Sales for now; expense claims are split by kind. Budgets stay on this computer and in its backups.</p>
+        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out VAT you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <label className="space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={input} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>

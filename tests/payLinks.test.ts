@@ -4,6 +4,7 @@ import { POST as link } from '../app/api/stripe/payment-link/route';
 import { STRIPE_COOKIE } from '../lib/stripeAccount';
 import { sealToken } from '../lib/tokenSeal';
 import { db } from '../packages/storage/src/db';
+import { STRIPE_BALANCE } from '../packages/storage/src/cardPayouts';
 import { Ask, checkPayLinks, paymentId, withPayLink } from '../packages/storage/src/payLinks';
 import { invoiceEmail, issue, newDraft, recordPayment } from '../packages/storage/src/invoicing';
 import { withAllPayments } from '../packages/storage/src/sync/invoiceMerge';
@@ -84,8 +85,8 @@ describe('recording what’s been paid', () => {
     expect((await checkPayLinks(stripe)).paid).toEqual([]);
     const i = await inv();
     expect([i.status, i.payments.length, i.payments[0].id, i.payLink!.closed]).toEqual(['paid', 1, paymentId('cs_live_1'), true]);
-    const bank = (await db.journalEntries.toArray()).filter((e) => e.debitAccount === ACCOUNTS.bank).reduce((t, e) => t + e.amount, 0);
-    expect(bank).toBe(120);
+    const waiting = (await db.journalEntries.toArray()).filter((e) => e.debitAccount === STRIPE_BALANCE).reduce((t, e) => t + e.amount, 0);
+    expect(waiting).toBe(120);
   });
   it('paid twice: says so, records nothing extra, and keeps saying so', async () => {
     await withPayLink(await inv(), stripe);

@@ -22,7 +22,13 @@ The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If 
 
 Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
 
-Stripe takes its fee before paying out, so the payout on the bank statement is less than the invoice. Biscuit doesn't record the fee yet: post the difference as a cost.
+## Payouts and fees
+
+Card links and Virtual MOTO Card payments go to an account called **1210 Stripe Balance**, not the bank, because that's where the money is. Stripe takes its fee and pays out the rest, often several payments at once.
+
+Import your bank statement as usual. On a line that says Stripe, Biscuit lists the card payments not paid out yet and ticks the ones it most likely covers. Check them and press **Record payout**: the bank gets what arrived, and the difference goes to **7901 Bank and Card Charges**. It refuses a fee above 5% plus 50p a payment, because that usually means the wrong payments are ticked. Fees are recorded without VAT; if Stripe sends you a VAT invoice for some other service, log that as a bill.
+
+A payout that also holds a refund, or card payments Biscuit doesn't know about, won't add up. Post that line by hand. Card payments recorded before this went to the bank account, so match those by hand too.
 
 ## Phone payments (MOTO)
 

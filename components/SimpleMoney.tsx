@@ -11,17 +11,19 @@ import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { moneySummary } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],
   ['expenses', 'Expenses and mileage', 'What you paid for yourself, and business miles.'],
   ['time', 'Time', 'Hours on customers’ work, ready to bill.'],
   ['cash_flow', 'Cash coming up', 'What the bank balance should do over the next 13 weeks.'],
+  ['reports', 'Reports', 'Profit and loss and the balance sheet, month by month or year by year.'],
+  ['cis', 'Subcontractors and CIS', 'For building work: tax held back from subcontractors, or from you.'],
   ['budgets', 'Budgets', 'What you planned to earn and spend, and what happened.'],
   ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
   ['tax_hmrc', 'VAT and HMRC', 'Work out and send VAT returns, if you’re registered.'],
-  ['accountant', 'For your accountant', 'A trial balance and every entry, to download.'],
+  ['accountant', 'For your accountant', 'Send them the books to look at, and see what they ask.'],
   ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
 ];
 

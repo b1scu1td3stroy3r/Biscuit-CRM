@@ -29,6 +29,8 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Time and budgets:** hours on customers' work turned into invoices, and monthly budgets against the ledger. See [time-budgets-receipts.md](docs/time-budgets-receipts.md).
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
+  - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
+  - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
   - **Cash flow, assets and year end:** a 13-week forecast, depreciation and sales of assets, and a trial balance and full ledger for your accountant. See [expenses-assets-cash-flow.md](docs/expenses-assets-cash-flow.md).
   - **HMRC Making Tax Digital:** see VAT periods, submit 9-box returns, view past returns, liabilities and payments.
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
@@ -36,6 +38,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Website forms:** an enquiry form for your website, or a page of its own to link to. Enquiries become leads. It runs on your own free Cloudflare account.
   - **Results:** how often your form and booking pages are opened, where people came from, and what they went on to buy. No cookies.
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit has said they're here, and each chat becomes an enquiry.
+  - **Surveys:** a score and a few questions after a job or an order, on the same relay, with low scores flagged for a call.
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; deliveries held until they're checked; three-way match before paying suppliers.
@@ -43,6 +46,9 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
+  - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards or by date. See [boards-and-workload.md](docs/boards-and-workload.md).
+  - **Dashboards:** sales, profit, stock, delivery and the team side by side, with charts made from any board. See [dashboards.md](docs/dashboards.md).
+  - **Workload:** how full each person's weeks are, and whether there's room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
@@ -100,6 +106,8 @@ What has actually been proven, and how. Updated for every release.
 
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
+- Books for an accountant, and Stripe payouts: automated tests, plus the whole round trip between two separate browsers, and a payout with its fee, in Chrome on a production build with the sample business (27 December 2026). No accountant has used it yet, and no real Stripe payout has been matched.
+- CIS, kinds of cost and reports: automated tests, plus a subcontractor's bill from logging to payment, tax kept by a customer, and both reports in Chrome on a production build with the sample business (27 December 2026). Not yet on a real bill, or checked by an accountant. Returns are sent on HMRC's own service, not from Biscuit.
 - Reading receipts, time and budgets: automated tests, plus a run in Chrome on a production build (27 December 2026). The receipts read were drawn to look photographed; real, creased ones are still to try.
 - Card links on invoices: automated tests and a run in Chrome with Stripe's answers simulated. Not yet with a Stripe account, test or live.
 - Expenses, assets, cash flow and the accountant's pack: automated tests, plus one person's claim from receipt to repayment, an asset and a trial balance in Chrome on a production build with the sample business (27 December 2026). A claim with a receipt photo also went to a second person in another browser through an own server, was approved, and got back to the person who made it; another was sent back with a note. The trial balance and ledger files matched sums worked out separately from the raw entries. Not yet checked by an accountant.
@@ -107,8 +115,11 @@ What has actually been proven, and how. Updated for every release.
 - Sales forecast: automated tests, plus a run in Chrome on a production build with the sample business and a made-up year of quotes (27 December 2026). It hasn't been compared with how a real business's months turned out.
 - Counting page openings and campaign links: automated tests, plus a run in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): openings from four places, an enquiry through a campaign's link and a booking all counted to the right place, with no cookies on the visitor. Not yet with a real campaign email or advert.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. Not yet on Google or SharePoint.
+- Surveys: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): put live, asked, answered on a phone-sized page, refused a second time, collected, and a ticket opened. Not yet on a relay deployed to Cloudflare, sent from a real mailbox, or with real customers.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. Google and Outlook calendars are tested against stand-ins only.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
+- Dashboards: automated tests that money tiles match their own screens, plus a run in Chrome at desktop and phone sizes on a production build with the sample business (27 December 2026). Not yet with a real business's figures.
+- Boards and workload: automated tests, including two computers sharing a board through a simulated cloud, plus one person's run in Chrome on a production build with the sample business and two made-up colleagues (27 December 2026). Not yet by two people through real team sync, or on a real phone.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
@@ -133,7 +144,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 1184 tests across 99 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 1259 tests across 104 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |
@@ -191,7 +202,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
 | Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
-| Your website | Enquiry forms, pages, bookings and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).

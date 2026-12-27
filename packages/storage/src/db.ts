@@ -435,7 +435,6 @@ export interface IndustryModulesConfig {
   giftAidBody?: 'charity' | 'trust' | 'casc';
   giftAidReference?: string;
   // Focus Group additions
-  enableCisTax?: boolean;                    // Construction Industry Scheme tax deduction rules
   enableInsuranceSchedules?: boolean;        // Insurance policy terms, underwriting & renewal schedules
   enableVeterinaryRecords?: boolean;         // Veterinary pet / patient records (breed, microchip, vaccinations)
   enableSportsMuseumMemberships?: boolean;   // Museums & Sports season passes, memberships & gift-aid admission
@@ -559,6 +558,8 @@ export interface BoardTask {
   progress: number;
   dependencies: string[];
   durationDays: number;
+  /** Hours of work it should take, for planning people's weeks. */
+  hours?: number;
 }
 
 /** One XP award. `key` stops the same event paying twice (e.g. 'invoice_paid:INV-0042'). */
@@ -663,9 +664,14 @@ export class BiscuitDB extends Dexie {
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  surveys!: Table<import('./surveys').Survey, string>;
+  surveyInvites!: Table<import('./surveyStore').SurveyInvite, string>;
+  surveyResponses!: Table<import('./surveyStore').SurveyResponse, string>;
   equipment!: Table<import('./equipment').Equipment, string>;
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
+  workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  workItems!: Table<import('./workBoards').WorkItem, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
@@ -827,6 +833,17 @@ export class BiscuitDB extends Dexie {
       equipment: 'id, contactId',
       equipmentLog: 'id, equipmentId',
       qualityChecks: 'id, status'
+    });
+    // Customer surveys: who was asked, and what they said (surveyStore.ts).
+    this.version(30).stores({
+      surveys: 'id',
+      surveyInvites: 'id, contactId',
+      surveyResponses: 'id'
+    });
+    // Boards people design themselves, and what's on them.
+    this.version(31).stores({
+      workBoards: 'id',
+      workItems: 'id, boardId'
     });
   }
 }

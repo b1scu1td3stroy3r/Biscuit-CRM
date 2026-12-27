@@ -4,11 +4,11 @@
 //   team leaders and assistant managers → the people who report to them
 //   managers → their department and everyone below them
 //   directors → everyone
-// Tabs: team overview, people (1:1s, goals, XP awards), approvals,
+// Tabs: team overview, workload, people (1:1s, goals, XP awards), approvals,
 // announcements, KPIs, and (directors) how the business is set up.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Megaphone, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -22,8 +22,9 @@ import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape,
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import WorkloadPanel from './WorkloadPanel';
 
-type Tab = 'team' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
+type Tab = 'team' | 'workload' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -73,6 +74,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'team', label: 'Team overview', icon: <Users className="w-3.5 h-3.5" /> },
+    { id: 'workload', label: 'Workload', icon: <Gauge className="w-3.5 h-3.5" /> },
     { id: 'people', label: '1:1s, goals & XP', icon: <Target className="w-3.5 h-3.5" /> },
     { id: 'approvals', label: `Approvals${inbox ? ` (${inbox})` : ''}`, icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
@@ -130,6 +132,8 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
           )}
         </div>
       )}
+
+      {tab === 'workload' && <WorkloadPanel me={me} />}
 
       {tab === 'people' && <PeopleTab me={me} rows={rows} ones={ones} goals={goals} run={run} />}
 
