@@ -1,12 +1,14 @@
 # Customer portal: security design
 
-**Status: proposal, 27 December 2026. Nothing here is built.** It's written to be picked apart first. Cloudflare facts were checked against its documentation on that date.
+**Status, 27 December 2026: part 1 of 3 is built, and it's not ready to use.** [The Worker](../workers/customer-portal/README.md) has the links, devices, keys and an empty page. Biscuit can't publish to it yet. Everything below about quotes, invoices, visits, messages and asking for a new link is still a plan. Cloudflare facts were checked against its documentation on that date.
 
 A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message.
 
-## Decisions to make
+## Decisions
 
-| # | Question | Proposed |
+Agreed on 27 December 2026.
+
+| # | Question | Decided |
 | :--- | :--- | :--- |
 | 1 | Part of the webhook relay, or its own Worker? | **Its own Worker.** The relay takes input from the whole internet and its chat page runs a script |
 | 2 | How do customers prove who they are? | **A single-use link by email, then a cookie on that device.** No passwords |
@@ -84,7 +86,7 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 
 **Logs.** Cloudflare's logs can be on by default for a new Worker (its documentation disagrees with itself). They keep request addresses and can include visitors' IP addresses, for up to 7 days. The portal's settings turn them off, and a set-up check confirms it.
 
-**Place.** Storage is created in Cloudflare's EU jurisdiction. That controls where it's kept, not where a request passes through.
+**Place.** Storage is created in Cloudflare's EU jurisdiction. That controls where it's kept, not where a request passes through. Wrangler can't do this on your own computer, so it's untested until the first deployment.
 
 ## What customers can send
 
@@ -100,8 +102,9 @@ Nothing else. Customers can't change their address, email or anything on their r
 
 - **No scripts**, with a Content-Security-Policy that allows none. Every value is escaped, on Biscuit's side and the portal's.
 - **Cookie:** `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`.
-- **Forms:** the `Origin` must match exactly, plus a one-use token. SameSite isn't enough here. `workers.dev` is on the Public Suffix List, so `portal.example.workers.dev` and `relay.example.workers.dev` count as the **same site**. A flaw in the chat page could otherwise send forms as the customer. The same goes for a custom domain and the business's website.
-- `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `nosniff`, and no search indexing.
+- **Forms:** the `Origin` must match exactly, plus a token only that device's own pages have. For quotes and messages it will work once. SameSite isn't enough here. `workers.dev` is on the Public Suffix List, so `portal.example.workers.dev` and `relay.example.workers.dev` count as the **same site**. A flaw in the chat page could otherwise send forms as the customer. The same goes for a custom domain and the business's website.
+- `Referrer-Policy: same-origin`. The first draft said `no-referrer`, but browsers then send `Origin: null` with the page's own forms, which the rule above refuses.
+- `frame-ancestors 'none'`, `Cache-Control: no-store`, `nosniff`, and no search indexing.
 - No redirects to an address taken from the request.
 
 ## Attacks, and what's left
