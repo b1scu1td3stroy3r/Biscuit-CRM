@@ -37,6 +37,8 @@ import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { deviceSigner } from '../packages/storage/src/sync/signing';
 import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
+import { db } from '../packages/storage/src/db';
+import { cleanBoard, cleanValue, Field, showValue } from '../packages/storage/src/workBoards';
 import { nameFor, useDevices } from './deviceNames';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
@@ -60,9 +62,23 @@ function describeValue(key: string, value: unknown): string {
   return value && typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
+/** The columns of the board a clashing item is on, so its values can be shown by name. */
+function useBoardFields(record: SyncedRecord): Field[] | null {
+  const [fields, setFields] = useState<Field[] | null>(null);
+  const id = record.entityType === 'workItem' ? [record.data, ...record.conflicts.map((c) => c.data)].map((x) => x?.boardId).find((x) => typeof x === 'string') as string | undefined : undefined;
+  useEffect(() => { if (id) db.workBoards.get(id).then((b) => setFields(cleanBoard(b)?.fields ?? [])).catch(() => {}); }, [id]);
+  return fields;
+}
+function spellOut(fields: Field[], data: Record<string, unknown>): Record<string, unknown> {
+  const { values, boardId: _b, id: _i, createdAt: _c, ...rest } = data ?? {};
+  const v = values && typeof values === 'object' ? (values as Record<string, unknown>) : {};
+  return { ...rest, ...Object.fromEntries(fields.map((f) => [f.name, showValue(f, cleanValue(f, v[f.id]))])) };
+}
+
 function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
   const devices = useDevices();
-  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts];
+  const fields = useBoardFields(record);
+  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : v));
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);

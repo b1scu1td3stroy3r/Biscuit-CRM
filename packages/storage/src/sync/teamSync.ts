@@ -71,6 +71,9 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'suppression', table: 'marketingSuppressions', key: 'text' },
   { entityType: 'webForm', table: 'webForms', key: 'text' },
   { entityType: 'enquiry', table: 'enquiries', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'survey', table: 'surveys', key: 'text' },
+  { entityType: 'surveyInvite', table: 'surveyInvites', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
   { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
   // People and management (#71): shared once records could point at staff by a shared ID.
   { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
@@ -84,6 +87,9 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } },
   { entityType: 'goal', table: 'goals', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
+  // Personal boards stay on the computer they were made on.
+  { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
+  { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
   { entityType: 'xpEvent', table: 'xpEvents', key: 'auto', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'task', table: 'tasks', key: 'text' },
 ];
@@ -109,9 +115,9 @@ export async function loadRefIndex(): Promise<RefIndex> {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', stockMovement: 'Stock movement',
+  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
