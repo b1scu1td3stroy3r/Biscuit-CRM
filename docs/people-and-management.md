@@ -35,6 +35,8 @@ Announcements, wins, level-ups and promotions from the last 14 days. Biscuit pos
 
 ## Training (Employee Hub → Training)
 
+For courses made of several lessons, and the ready-made ones, see [Courses for staff](courses.md).
+
 - Managers, directors and HR write modules: the material itself or a link to an outside course, minutes, XP, renewal period, an optional quiz with a pass mark, and who gets it automatically (everyone, departments, positions).
 - Team leaders and above assign modules to their team with a due date and see a progress grid.
 - Completing one records a training compliance entry, so renewals show up in HR's compliance reminders.

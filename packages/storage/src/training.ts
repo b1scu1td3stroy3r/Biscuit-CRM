@@ -2,9 +2,10 @@
 // The training area: modules the business writes (or links to), who must do
 // them, quizzes, completion, renewal. Rules only; trainingStore.ts saves.
 
+import { gaps, Lesson, lessonProblems, Origin, questionProblem } from './courses';
 import { normaliseTier, rank, Tier } from './progression';
 
-export interface QuizQuestion { q: string; options: string[]; answer: number }
+export interface QuizQuestion { q: string; options: string[]; answer: number; /** Shown once they've answered. */ why?: string }
 
 export interface TrainingModule {
   id: string;
@@ -14,6 +15,10 @@ export interface TrainingModule {
   body: string;
   /** Or an outside course (e.g. an e-learning provider). */
   link?: string;
+  /** A course: done in order, one at a time (courses.ts). */
+  lessons?: Lesson[];
+  /** The ready-made course it began as. */
+  origin?: Origin;
   minutes?: number;
   xp: number;
   /** Must be redone this many months after completion. Blank = once. */
@@ -43,6 +48,12 @@ export interface TrainingAssignment {
   expiresOn?: string;
   /** How many times it has been completed (renewals count). */
   cycle: number;
+  /** Lessons finished this time round. */
+  done?: string[];
+  /** What the course was called when they finished it. */
+  doneTitle?: string;
+  /** Earlier times they finished it. */
+  before?: { on: string; title: string; score?: number; expiresOn?: string }[];
 }
 
 export type AssignmentState = 'due' | 'overdue' | 'done' | 'expiring' | 'expired';
@@ -52,15 +63,15 @@ export const MAX_TRAINING_XP = 200;
 export function validateModule(m: Partial<TrainingModule>): string[] {
   const errs: string[] = [];
   if (!m.title?.trim()) errs.push('Give the module a title.');
-  if (!m.body?.trim() && !m.link?.trim()) errs.push('Add the training material or a link to it.');
+  if (!m.body?.trim() && !m.link?.trim() && !m.lessons?.length) errs.push('Add the training material or a link to it.');
   if (m.link && !/^https:\/\//i.test(m.link.trim())) errs.push('Links must start with https://.');
   if (m.xp != null && (m.xp < 0 || m.xp > MAX_TRAINING_XP || !Number.isInteger(m.xp))) errs.push(`XP must be a whole number from 0 to ${MAX_TRAINING_XP}.`);
   if (m.renewMonths != null && (m.renewMonths < 1 || m.renewMonths > 120)) errs.push('Renewal must be between 1 and 120 months.');
-  (m.quiz || []).forEach((q, i) => {
-    if (!q.q.trim()) errs.push(`Question ${i + 1} is empty.`);
-    if (q.options.filter((o) => o.trim()).length < 2) errs.push(`Question ${i + 1} needs at least two answers.`);
-    if (!(q.answer >= 0 && q.answer < q.options.length) || !q.options[q.answer]?.trim()) errs.push(`Question ${i + 1} needs a correct answer.`);
-  });
+  (m.quiz || []).forEach((q, i) => errs.push(...questionProblem(q, `Question ${i + 1}`)));
+  if (m.lessons?.length) errs.push(...lessonProblems(m.lessons));
+  // Only ready-made ones: a business may use square brackets in its own.
+  const left = m.status === 'published' && m.origin ? gaps({ title: m.title ?? '', summary: m.summary ?? '', body: m.body ?? '', lessons: m.lessons, quiz: m.quiz }) : [];
+  if (left.length) errs.push(`Fill in ${left.length === 1 ? 'the part' : `the ${left.length} parts`} in square brackets before you publish it.`);
   if (m.passMark != null && (m.passMark < 1 || m.passMark > 100)) errs.push('Pass mark must be 1 to 100%.');
   return errs;
 }
