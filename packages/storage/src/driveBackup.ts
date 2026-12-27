@@ -50,7 +50,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open. Left out of backups, and kept through a restore.
  */
-const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', WEBHOOK_KEYS]);
+const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS]);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
