@@ -256,6 +256,8 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- **Finance's Companies House check called companies in administration, receivership or a voluntary arrangement “clean”.** It only looked for dissolved, liquidation and insolvent. Any status other than trading normally now counts and puts them on credit hold. Ones checked before show the right status in Finance → Money in → Credit control, but aren't put on hold until you press **Check again**.
+- Removed a made-up line saying every customer had been vetted at Companies House. It was in a history panel that no button opened, so nobody will have seen it.
 - Notes on a customer or deal: a second note added without closing the panel wiped the first. Notes added during a call, or by a colleague while the panel was open, could be lost the same way. Notes already lost can't be brought back, except from a backup.
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
 - People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
@@ -278,6 +280,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Company details: look a customer up at Companies House from their panel, Finance or when adding them. See whether it's trading, about to be struck off, late with its accounts, newly set up or renamed, with its trade and registered address. Empty details are filled in; nothing you've typed is replaced.
 - Quick actions (More → Quick actions): type `/` and a word in almost any box, and Biscuit writes the text with the customer's details in it. They can ask questions, pick from lists, do sums, change what they say, fill in other boxes on a form, and add a note or task. Share them with the team, and see which get used. A free extension uses them on other websites. This replaces Template Vault, which could only be read. See [quick-actions.md](docs/quick-actions.md).
 - Write an email from a customer or deal, sent from your own Gmail or Outlook and added to their notes. Emailing someone now counts as being in touch in their lead score.
 - Contracts can be signed in the customer portal (experimental): the customer types their name and a code you give them by phone, and nothing changes until someone at your end confirms it. **Deploy your portal again first.** Not for deeds. See [contracts.md](docs/contracts.md#ask-a-customer-to-sign-on-their-own-device).

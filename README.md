@@ -17,7 +17,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 
 ## What it does
 
-- **Sales and customers:** pipeline from lead to customer service, Companies House lookup, sales templates, projects (Kanban and Gantt).
+- **Sales and customers:** pipeline from lead to customer service, company details from Companies House with warnings before you give credit, sales templates, projects (Kanban and Gantt).
   - **Lead scores:** hot when they've had the price, said they'll order and have no objections; warm or cold from calls, quotes, past purchases and source, with every point explained.
   - **Sales forecast:** what's agreed, likely and the most it could be over three months, at the rate your own quotes are accepted. No rate is made up when there aren't enough answers.
   - **Quotes:** discounts, VAT, margin, deposits and versions; approval when a quote breaks your rules; accepted quotes become a draft invoice or a sales order.
@@ -178,6 +178,7 @@ What has actually been proven, and how. Updated for every release.
 - Help articles: automated tests, plus a run in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): two published, found by search on a phone-sized page, one marked as helpful, and one suggested on a ticket. The same on a relay deployed to a real Cloudflare account (27 December 2026, live site, made-up data), apart from the ticket. Not yet read by real customers.
 - Meeting booking: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): bank holidays and a day off left out, a time booked on a phone-sized page and gone for everyone else, the lead in Biscuit, and a cancellation freeing it. With a real Outlook calendar and a relay deployed to a real Cloudflare account (27 December 2026, live site, made-up data), a booking was added to the calendar and taken out when it was cancelled, going by Microsoft's replies. Google Calendar is tested against a stand-in only, and leaving out times you're busy hasn't been tried with a real calendar that has something in it.
 - Customer inbox: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026), replying through the mail app. Not yet a reply sent from a real mailbox, or two people through real team sync.
+- Company details: automated tests, plus a run in Chrome on a production build with the sample business and made-up answers from Companies House (27 December 2026). Not yet run against the real register.
 - Statements from a folder: automated tests, plus a run in Chrome on a production build with the sample business, with a folder inside the browser standing in for one on the computer (27 December 2026). Not yet with a real folder or a real bank's file.
 - Payroll records: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). Not yet checked by an accountant, or used with a real payroll.
 - Income Tax totals: automated tests, plus a run in Chrome on a production build with the sample business, with the Excel file opened in two other programs (27 December 2026). Not yet checked by an accountant, or brought into software that sends it to HMRC.
@@ -274,7 +275,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email, team sync | Google OAuth client |
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
-| Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
+| Companies House | Company search and details | `COMPANIES_HOUSE_API_KEY` |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |

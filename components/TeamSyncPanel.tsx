@@ -3,6 +3,7 @@
 // Team sync settings and status, plus the conflict screen. Sync is off until
 // someone switches it on, picks a provider and a shared space.
 
+import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -52,15 +53,18 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished' };
+const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front' };
 
 /** A field's value as a person would say it. */
-function describeValue(key: string, value: unknown): string {
+export function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
     return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
   }
   if (key === 'finishes' && Array.isArray(value)) return value.map((f: any) => `${f.good} by ${f.by || 'someone'}${f.scrap ? `, ${f.scrap} went wrong` : ''}${f.undone ? ' (undone)' : ''}`).join('; ') || 'none yet';
-  if (key === 'doneAt' && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('en-GB');
+  if (key === 'companyFacts' && value && typeof value === 'object') { const f = value as Partial<CompanyFacts>; return `${f.name || 'A company'}${f.number ? ` (${f.number})` : ''}: ${sayStatus(f.status)}`; }
+  if (key === 'companyHouseStatus') return sayStatus(value);
+  if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
+  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('en-GB');
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
