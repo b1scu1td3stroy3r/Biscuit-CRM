@@ -697,6 +697,8 @@ export class BiscuitDB extends Dexie {
   workItems!: Table<import('./workBoards').WorkItem, string>;
   staffSkills!: Table<import('./skills').StaffSkill, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
+  vacancies!: Table<import('./recruitment').Vacancy, string>;
+  applicants!: Table<import('./recruitment').Applicant, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
   contractClauses!: Table<import('./contracts').Clause, string>;
@@ -918,6 +920,11 @@ export class BiscuitDB extends Dexie {
       shifts: 'id, date, employeeId',
       hireItems: 'id',
       hires: 'id, contactId, status'
+    });
+    // Vacancies and the people who apply. Never shared (recruitmentStore.ts).
+    this.version(42).stores({
+      vacancies: 'id',
+      applicants: 'id, vacancyId'
     });
   }
 }

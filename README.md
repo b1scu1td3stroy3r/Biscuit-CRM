@@ -54,6 +54,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
 - **Contracts:** write them from your own clauses, lock a version, sign on screen or keep the signed copy, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
+- **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress.
@@ -116,6 +117,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Hiring: automated tests, including applications sent through the relay's own code, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a vacancy, two people scored, one turned down, one interviewed, offered and hired onto a starter's checklist. Not yet on a relay deployed to Cloudflare, with an email sent from a real mailbox, or with real applicants.
 - Warehouse: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): stock put away and counted, a barcode read through a simulated camera, a delivery with a batch, an order picked with the wrong item refused, and the batch traced to its customer. Not yet with a real camera, scanner or printer, on an iPhone, or by two people through team sync.
 - Contracts: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a supplier's contract flagged before its notice date, and one written, changed, signed by both sides, saved as a PDF and then altered behind Biscuit's back, which it caught. Not yet by two people through team sync, emailed from a real mailbox, or on a real contract.
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
