@@ -35,6 +35,8 @@ interface DealDetailDrawerProps {
   /** Moves them straight to a stage, if their sales steps allow it. */
   onMoveTo: (contact: Contact, to: Contact['stage']) => Promise<unknown>;
   onContactUpdated: () => void;
+  /** Raises a sales order without a quote, for people who sell. */
+  onOrder?: (contact: Contact) => void;
   /** Who is logging calls (shown as the caller and given any follow-up task). */
   currentUser?: string;
 }
@@ -57,6 +59,7 @@ export default function DealDetailDrawer({
   onAdvanceStage,
   onMoveTo,
   onContactUpdated,
+  onOrder,
   currentUser = '',
 }: DealDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'milestones'>('overview');
@@ -623,6 +626,7 @@ export default function DealDetailDrawer({
             <span className="text-[10px] text-slate-500 font-mono">
               Updated: {contact.updatedAt?.slice(0, 10)}
             </span>
+            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto mr-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
             <button
               onClick={() => onAdvanceStage(contact)}
               className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"

@@ -52,4 +52,6 @@ Add something from stock, or a bundle, and Biscuit fills in the price for that c
 
 Your discount rule now counts **everything below the price your rules give**, whether it's typed as a discount or by lowering the price. Before, lowering the price didn't count. A price that comes from a rule doesn't count, because whoever made the rule agreed it. Rules about the total and the margin work as before. A line typed by hand, not picked from stock, has no usual price to compare with.
 
+Sales orders raised from a customer's panel use the same prices and the same approval limits. They can't include bundles or promo codes.
+
 **Not yet:** prices on invoices typed by hand or repeat invoices, prices in other currencies, and options inside a bundle, such as a choice of colour.

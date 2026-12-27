@@ -136,6 +136,8 @@ export interface InventoryItem {
   reorderQty?: number;
   status: 'Healthy' | 'Low Stock' | 'Critical';
   unitPrice?: number;
+  /** The VAT charged when it's sold. Standard if nobody has said. */
+  vatCode?: import('./vat').VatCode;
   /** What it costs to buy (for purchase orders and stock value). */
   unitCost?: number;
   preferredVendor?: string;
