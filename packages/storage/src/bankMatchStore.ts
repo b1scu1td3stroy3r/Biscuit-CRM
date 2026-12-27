@@ -6,9 +6,10 @@ import { db, BankStatementLine, JournalEntry } from './db';
 import { BankLine, MatchCandidate, Payable, planMatches } from './bankMatch';
 import { mirrorToContact, payInvoice } from './invoiceStore';
 import { findRecordedBankEntries, mentions } from './ledger';
-import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
+import { ACCOUNTS, postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
 import { cisPosting } from './cis';
 import { onAccount } from './costKinds';
+import { OWED, owedTo } from './payroll';
 import { bankLineKey, posting, SOURCE } from './postings';
 import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
 import { EXPENSE_CATEGORY, expensePostings, PostedLine } from './expenses';
@@ -111,6 +112,13 @@ export async function tickOffRecorded(lineId: number) {
 export async function postUnmatched(lineId: number, code: VatCode, memo?: string, account?: string) {
   await db.transaction('rw', db.bankLines, db.journalEntries, async () => {
     const line = await pendingLine(lineId);
+    const owed = line.type === 'DEBIT' ? owedTo(account) : undefined;
+    // Recorded in Payroll already: this pays what's owed, and isn't a new cost.
+    if (owed) {
+      await db.journalEntries.bulkAdd(posting([{ entryDate: line.date, reference: `BANK-${bankLineKey(line).slice(0, 8).toUpperCase()}`, memo: memo || line.description, debitAccount: OWED[owed].account, creditAccount: ACCOUNTS.bank, amount: Math.round(Math.abs(line.amount) * 100) / 100, reconciled: true, createdAt: now() } as JournalEntry], SOURCE.bankLine(bankLineKey(line))));
+      await markLine(lineId, { kind: 'posted', label: `Paid: ${OWED[owed].label}` });
+      return;
+    }
     await db.journalEntries.bulkAdd(posting(onAccount(postingsForBankLine({ ...line, description: memo || line.description }, code, `BANK-${bankLineKey(line).slice(0, 8).toUpperCase()}`), line.type === 'DEBIT' ? account : undefined), SOURCE.bankLine(bankLineKey(line))));
     await markLine(lineId, { kind: 'posted', label: memo ? `Posted: ${memo}` : 'Posted without a document' });
   });

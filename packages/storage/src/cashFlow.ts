@@ -60,7 +60,7 @@ export function usualDelay(inv: Invoice, all: Invoice[]): number {
 
 export interface WaitingBill { counterparty?: string; reference?: string; grossAmount?: number; type?: string; status?: string; invoiceDate?: string; timestamp?: string; category?: string }
 
-export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments Stripe hasn't paid out yet. */ withStripe?: number }): CashFlow {
+export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments Stripe hasn't paid out yet. */ withStripe?: number; /** Wages, PAYE and pensions recorded and not yet paid. */ pay?: { label: string; due?: string; amount: number }[] }): CashFlow {
   const { today } = input;
   const end = addDays(today, WEEKS * 7 - 1);
   const items: CashItem[] = [];
@@ -81,6 +81,10 @@ export function cashFlow(input: { today: string; start: number; invoices: Invoic
     // Suppliers' bills get 30 days. Money owed to staff and refunds go out this week.
     const due = b.category === 'Supplier Payable' ? addDays(got, 30) : today;
     items.push({ date: due < today ? today : due, label: [b.counterparty, b.reference].filter(Boolean).join(' · '), amount: pence(b.grossAmount) / 100, direction: 'out', kind: 'bill', ...(due < today ? { late: true } : {}) });
+  }
+  for (const o of input.pay ?? []) {
+    const due = o.due ?? today;
+    items.push({ date: due < today ? today : due, label: o.label, amount: pence(o.amount) / 100, direction: 'out', kind: 'bill', ...(due < today ? { late: true } : {}) });
   }
   for (const p of input.plan) {
     for (let n = 0; n < 5000; n++) {

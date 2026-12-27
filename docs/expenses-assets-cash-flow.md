@@ -20,7 +20,7 @@ Finance → Assets. Straight line or reducing balance, charged monthly from the 
 
 ## Cash flow
 
-Finance → Cash Flow, or Money → Cash coming up. Thirteen weeks from unpaid invoices, bills waiting to be paid and payments you add. VAT, tax and wages aren't guessed.
+Finance → Cash Flow, or Money → Cash coming up. Thirteen weeks from unpaid invoices, bills waiting to be paid and payments you add. Wages, PAYE and pensions recorded in [Payroll](payroll.md) are there until they're paid. VAT, tax and future wages aren't guessed.
 
 ## For your accountant
 

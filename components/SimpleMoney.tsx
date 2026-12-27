@@ -9,10 +9,11 @@ import { ChevronRight } from 'lucide-react';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import AskBiscuit from './AskBiscuit';
+import { PayrollDue } from './PayrollPanel';
 import { moneySummary } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],
@@ -20,6 +21,7 @@ const MORE: [MoneyScreen, string, string][] = [
   ['time', 'Time', 'Hours on customers’ work, ready to bill.'],
   ['cash_flow', 'Cash coming up', 'What the bank balance should do over the next 13 weeks.'],
   ['reports', 'Reports', 'Profit and loss and the balance sheet, month by month or year by year.'],
+  ['payroll', 'Wages and PAYE', 'What each payday cost, and what’s still owed to staff, HMRC and the pension.'],
   ['cis', 'Subcontractors and CIS', 'For building work: tax held back from subcontractors, or from you.'],
   ['budgets', 'Budgets', 'What you planned to earn and spend, and what happened.'],
   ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
@@ -46,6 +48,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
   return (
     <section aria-label="Money" className="space-y-5">
       <h2 className="text-lg font-bold">Money</h2>
+      <PayrollDue onOpen={() => onOpen('payroll')} />
       <AskBiscuit onOpen={(s) => (s === 'invoices' ? onInvoices() : onOpen(s))} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(([label, amount, note]) => (

@@ -13,6 +13,7 @@ import { db, JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { Invoice, invoiceTotals } from './invoicing';
 import { liveEntries } from './postings';
+import { OWED_KINDS, OWED, WAGES_ACCOUNT } from './payroll';
 import { ACCOUNTS, accountCode } from './vat';
 
 /** HMRC's quarterly update direction, section 1. Names are HMRC's own. */
@@ -117,6 +118,7 @@ export interface Records {
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const isProfit = (code: string) => /^[4-8]/.test(code);
 const DEBTORS = accountCode(ACCOUNTS.debtors), CREDITORS = accountCode(ACCOUNTS.creditors), FX = '7900', BAD_DEBTS = '8100', EQUIPMENT = '0010';
+const PAY_OWED = new Set(OWED_KINDS.map((k) => accountCode(OWED[k].account)));
 const isControl = (code: string) => code === DEBTORS || code === CREDITORS;
 /** Money, or the owner's own pocket. Prepayments, accruals and depreciation aren't. */
 const isMoney = (code: string) => /^(12|3)/.test(code);
@@ -183,6 +185,11 @@ export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = []): 
     const dr = accountCode(e.debitAccount), cr = accountCode(e.creditAccount);
     const opening = e.source === 'opening' || e.reference === 'OPENING';
     if (dr === EQUIPMENT && !opening) equipment.push({ date, pence: amount });
+    // Wages, PAYE and pensions recorded in Payroll count when each is paid.
+    if (!opening && ((PAY_OWED.has(dr) && isMoney(cr)) || (PAY_OWED.has(cr) && isMoney(dr)))) {
+      records.push(recordOf(e, date, { code: accountCode(WAGES_ACCOUNT), account: WAGES_ACCOUNT, pence: PAY_OWED.has(dr) ? amount : -amount }));
+      continue;
+    }
     if (opening || (!isControl(dr) && !isControl(cr))) {
       // Moving a cost from one account to another counts on both, and one kept as equipment comes out.
       for (const s of profitSides(e)) if (!YEAR_END[s.code] && (isMoney(s.other) || isProfit(s.other) || s.other === EQUIPMENT)) records.push(recordOf(e, date, s));
