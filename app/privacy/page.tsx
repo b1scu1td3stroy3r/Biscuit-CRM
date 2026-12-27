@@ -48,10 +48,12 @@ export default function Privacy() {
       <p>
         If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, meeting bookings, customer surveys and live chat), it runs on
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
-        once your Biscuit collects it, or after 7 days. A live chat is kept there, encrypted, until it ends. If you use your calendar
+        once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends. If you use your calendar
         for bookings, the times you’re busy are sent to it, but never what you’re doing.
         It also counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for
-        that and keeps nothing about who they were.
+        that and keeps nothing about who they were. Cloudflare handles each request, so it sees visitors’ IP addresses. The relay’s set-up turns off
+        Cloudflare’s request logs, which would otherwise keep those and page addresses for up to 7 days. If your relay was set up before
+        this was added, its guide says how to turn them off.
       </p>
 
       <h2>Lawful basis</h2>

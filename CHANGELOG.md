@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Security** (audit of 27 December 2026)
+- Webhook relay: Cloudflare's request logs are now turned off in the set-up file. They could keep visitors' IP addresses, and customers' emails from unsubscribe links, for up to 7 days. **If you have a relay, add the setting and deploy it again** ([how](workers/webhook-relay/README.md#deploy)). The privacy notice now says Cloudflare can restore deleted relay data for 30 days.
 - Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.
 - Own servers: a file with an unreadable name no longer stops a space or your backups from loading; redirects aren't followed, so a backup can't be sent on to another server; an address with a username and password in it is refused, and taken out of storage if it was saved before.
 - Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
@@ -23,11 +24,13 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Card payments and card links work on new Stripe accounts. Stripe had retired a setting Biscuit sent, and some accounts have Stripe's Managed Payments on by default. Biscuit now asks for one fixed version of Stripe's API, so every business gets the same behaviour. Checked against a real Stripe sandbox.
 - Finance → Take payments (was Receive Incomings) shows what each customer's invoices say they owe. It went by the deal value on the customer's record, so someone owing £288 could show as £0.
 - A payment goes against the invoice you picked. With two unpaid invoices for one customer, either could be chosen.
 - Paid by bank and card payments show the invoice's own amount and VAT in the transactions list, not the deal value or a flat 20%.
 - The Finance tabs fit on the screen, and each tab opens at its own work instead of below the summaries. Those, and your bank details, are on the Dashboard tab.
 - Phone payments (MOTO) can be switched on and off while Stripe is connected, without pasting the keys again.
+- Scam check: the listening section stays open after the speech download, and when listening stops. It used to fold shut, hiding what had happened.
 - Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
@@ -62,6 +65,7 @@
 - For your accountant (Finance): a trial balance and every ledger entry for a period, to download.
 - Meeting booking: tick **Let people book a meeting** on a website form for a page where they choose a free time. It can use your Google or Outlook calendar, leaves out bank holidays, takes each time once, and lets them cancel. Each booking becomes an enquiry. If you have a webhook relay, deploy it again first.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
+- Ticket targets (Management → Business set-up): how quickly customers' tickets should be answered and sorted out, by priority, counted in your opening hours. Record a reply, stop the clock while you wait for the customer, and hand a ticket to someone else. Whoever has it is told as time runs out, then their manager, then directors.
 - Dashboards: put sales, profit, what you're owed, stock, jobs, boards and how full the team is side by side, and make charts from any board. Money only shows for people who can open Finance.
 - Boards: keep track of anything, with the columns your work needs. Start from ten templates, such as vehicles, recruitment, building sites or a bug tracker, and work as a table, cards or by date.
 - Workload (Management → Workload): how full each person's weeks are from jobs, tasks and boards, with leave and bank holidays taken out, and whether there's room for new work by a date. Tasks can now say how many hours they should take.

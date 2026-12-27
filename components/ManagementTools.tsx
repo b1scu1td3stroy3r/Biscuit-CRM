@@ -23,6 +23,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 import WorkloadPanel from './WorkloadPanel';
+import { TargetsForm } from './TicketTargets';
 
 type Tab = 'team' | 'workload' | 'people' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
@@ -308,7 +309,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -355,6 +356,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         <h3 className="text-xs font-bold text-slate-100">Paying suppliers</h3>
         <TwoPeople run={run} setup={s} onSetup={setS} />
       </section>
+
+      <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Quotes</h3>

@@ -32,6 +32,7 @@ import {
 import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
+import { useTicketTargets } from './TicketTargets';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -49,14 +50,18 @@ export default function CustomerServicesDesk({
   currentEmployee,
   contacts = [],
   onOpenContact,
-  onWork
+  onWork,
+  ticketsAsked = 0
 }: {
+  /** Goes up each time another screen asks for the tickets. */
+  ticketsAsked?: number;
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders">("calls");
+  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders">(ticketsAsked ? "tickets" : "calls");
+  useEffect(() => { if (ticketsAsked) setActiveSubTab("tickets"); }, [ticketsAsked]);
 
   // Inbound Caller Matcher
   const [callerPhoneInput, setCallerPhoneInput] = useState<string>("");
@@ -146,6 +151,7 @@ export default function CustomerServicesDesk({
 
   // Dynamic Service Tickets
   const tickets = useCustomerTickets();
+  const { targets } = useTicketTargets();
 
   // Dynamically map real client accounts to orders
   const orders: CustomerOrderSummary[] = React.useMemo(() => {
@@ -268,7 +274,7 @@ export default function CustomerServicesDesk({
             <div>
               <div className="text-[10px] uppercase font-bold text-slate-400">Ticket Turnaround SLA</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
-                Target: &le; {csKpis.maxTicketMins}m
+                {targets ? 'By priority' : <>Target: &le; {csKpis.maxTicketMins}m</>}
                 <span className="text-[10px] px-1.5 py-0.2 rounded-sm font-semibold bg-indigo-500/20 text-indigo-300">
                   {tickets.filter(t => t.status !== 'Resolved').length} Open
                 </span>
