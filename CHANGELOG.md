@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Security** (audit of 27 December 2026)
+- Webhook relay: Cloudflare's request logs are now turned off in the set-up file. They could keep visitors' IP addresses, and customers' emails from unsubscribe links, for up to 7 days. **If you have a relay, add the setting and deploy it again** ([how](workers/webhook-relay/README.md#deploy)). The privacy notice now says Cloudflare can restore deleted relay data for 30 days.
 - Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.
 - Own servers: a file with an unreadable name no longer stops a space or your backups from loading; redirects aren't followed, so a backup can't be sent on to another server; an address with a username and password in it is refused, and taken out of storage if it was saved before.
 - Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
@@ -32,6 +33,8 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Your accountant can look at the books (Finance → For Your Accountant): save one locked file, and they open it at biscuitcrm.app/accountant with a code. They need no account and can't change anything. They can send back questions and suggested entries, and you decide what goes in the ledger.
+- Stripe's fees: card payments wait in a Stripe balance until they're paid out. When the payout is on your bank statement, Biscuit suggests the payments it covers and records the fee as a cost.
 - Subcontractors and CIS (Finance → CIS): tick **Subcontractor, under CIS** on a bill, and Biscuit works out what to hold back on the labour, what to pay them and what HMRC is owed. Each tax month has the figures for your return and a statement for each subcontractor. If you're the subcontractor, enter the tax your customer kept when you record their payment. Returns and verification are still done with HMRC.
 - Domestic reverse charge on a supplier's bill, in both boxes of the VAT return.
 - Say what a bill, bank line or outgoing was for (rent, insurance, fuel and so on), so budgets and profit and loss are split by kind. Biscuit remembers the last kind for each supplier.

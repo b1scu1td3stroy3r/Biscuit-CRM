@@ -11,6 +11,7 @@ import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db'
 import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
 import { Invoice } from '../packages/storage/src/invoicing';
+import { feeFor, likelyPayout, recordPayout, waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
@@ -41,6 +42,8 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
   // Money already in the ledger, such as a payment recorded on the Invoices tab.
   const recorded = useMemo(() => new Map(pending.flatMap(l => { const e = findRecordedBankEntries(l, journal); return e ? [[l.id!, e] as const] : []; })), [pending, journal]);
   const plan = useMemo(() => planMatches(pending.filter(l => !recorded.has(l.id!)).map(l => ({ ...l, id: l.id!, fingerprint: l.fingerprint || '' })), invoices, payables), [pending, recorded, invoices, payables]);
+  const waiting = useMemo(() => waitingPayouts(journal), [journal]);
+  const [payouts, setPayouts] = useState<Record<number, string[]>>({});
   const suggestionsFor = (id: number): MatchCandidate[] => {
     const auto = plan.auto.find(a => a.lineId === id);
     return auto ? [auto.match] : plan.suggestions.get(id) || [];
@@ -138,6 +141,21 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       ))}
                     </div>
                   )}
+                  {l.type === 'CREDIT' && !already && waiting.length > 0 && /stripe/i.test(l.description) && (() => {
+                    const picked = payouts[l.id!] ?? (likelyPayout(l, waiting) ?? []).map(w => w.source);
+                    const chosen = waiting.filter(w => picked.includes(w.source)), fee = feeFor(chosen, l.amount);
+                    return (
+                      <fieldset className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                        <legend className="px-1 text-slate-200 font-semibold">Which card payments is this payout for?</legend>
+                        {waiting.map(w => <label key={w.source} className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(w.source)} onChange={e => setPayouts(p => ({ ...p, [l.id!]: e.target.checked ? [...picked, w.source] : picked.filter(x => x !== w.source) }))} /> <span className="flex-1">{w.label} <span className="text-slate-400">· {w.date}</span></span> <span className="font-mono">£{w.amount.toFixed(2)}</span></label>)}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-slate-300">{!chosen.length ? 'Tick the ones it covers.' : fee < 0 ? 'These come to less than was paid in.' : `Stripe’s fee: £${fee.toFixed(2)}`}</span>
+                          <button disabled={busy || !chosen.length || fee < 0} onClick={() => run(async () => { const f = await recordPayout(l.id!, picked); setNotice(`Payout recorded, with £${f.toFixed(2)} of Stripe’s fees as a cost.`); })}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-md text-[11px] font-semibold flex items-center gap-1"><Check className="w-3 h-3" /> Record payout</button>
+                        </div>
+                      </fieldset>
+                    );
+                  })()}
                   {l.type === 'DEBIT' && !already && !sugg.length && /\brefund/i.test(l.description) && (
                     <p className="text-[11px] text-amber-300">Paying a customer back? Raise the credit note first in Credit Control, then match this line to it. Posting it here would count it as a purchase and reclaim its VAT.</p>
                   )}

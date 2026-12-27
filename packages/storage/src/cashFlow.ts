@@ -60,10 +60,11 @@ export function usualDelay(inv: Invoice, all: Invoice[]): number {
 
 export interface WaitingBill { counterparty?: string; reference?: string; grossAmount?: number; type?: string; status?: string; invoiceDate?: string; timestamp?: string; category?: string }
 
-export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[] }): CashFlow {
+export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments Stripe hasn't paid out yet. */ withStripe?: number }): CashFlow {
   const { today } = input;
   const end = addDays(today, WEEKS * 7 - 1);
   const items: CashItem[] = [];
+  if (pence(input.withStripe) > 0) items.push({ date: addDays(today, 3), label: 'Card payments Stripe hasn’t paid out yet, before its fee', amount: pence(input.withStripe) / 100, direction: 'in', kind: 'planned' });
   for (const i of input.invoices) {
     if (!isOpen(i)) continue;
     const amount = pence(invoiceTotals(i).balance * i.fxRate);

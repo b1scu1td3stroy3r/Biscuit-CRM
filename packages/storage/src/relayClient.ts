@@ -5,7 +5,8 @@
 //
 // The pull token and storage key are kept in this browser's localStorage,
 // like other per-device sign-in state. They let this browser read the relay's
-// queue, nothing more; the relay never holds Biscuit data beyond 7 days.
+// queue, nothing more; the relay deletes what it holds within 7 days
+// (Cloudflare can restore it for 30 more, still encrypted).
 
 import type { RelaySettings } from './edgeWorkerRelay';
 
