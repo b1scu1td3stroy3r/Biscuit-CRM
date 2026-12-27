@@ -45,4 +45,4 @@ It shows that someone signed on that screen, and whether the record still matche
 - Any other can be kept on one computer too: tick **Keep it on this computer** before it's been shared. It can't be taken back afterwards, because colleagues already have it.
 - A contract that's been locked or signed can't be deleted, so there's always a record.
 
-**Not yet:** signing from the customer's own device, making a repeat invoice from a contract, reminders by email, and contracts in other currencies.
+**Not yet:** signing from the customer's own device ([design](contract-signing.md)), making a repeat invoice from a contract, reminders by email, and contracts in other currencies.
