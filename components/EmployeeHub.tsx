@@ -454,10 +454,10 @@ export default function EmployeeHub({
       </div>
 
       {/* Hub Tabs */}
-      <div className="flex flex-wrap bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
+      <div className="flex overflow-x-auto [scrollbar-width:none] md:flex-wrap bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
         <button
           onClick={() => setActiveTab('profile')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'profile' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -465,7 +465,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('whiteboard')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -473,7 +473,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('handover')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'handover' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -481,7 +481,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('goals')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'goals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -489,7 +489,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('training')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'training' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -497,7 +497,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('directory')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -505,7 +505,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('orgchart')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'orgchart' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -513,7 +513,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('leave')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -521,7 +521,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('expenses')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -529,7 +529,7 @@ export default function EmployeeHub({
         </button>
         <button
           onClick={() => setActiveTab('time')}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'time' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -538,7 +538,7 @@ export default function EmployeeHub({
         {canManagePeople && (
           <button
             onClick={() => setActiveTab('people')}
-            className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'people' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -548,7 +548,7 @@ export default function EmployeeHub({
         {isMhraEnabled && (
           <button
             onClick={() => setActiveTab('compliance')}
-            className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'compliance' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -558,7 +558,7 @@ export default function EmployeeHub({
 
         <button
           onClick={() => setActiveTab('support' as any)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'support' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -568,7 +568,7 @@ export default function EmployeeHub({
         {(isLeader || pendingDepartmentLeaves.length > 0) && (
           <button
             onClick={() => setActiveTab('approvals')}
-            className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
+            className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'approvals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
           >

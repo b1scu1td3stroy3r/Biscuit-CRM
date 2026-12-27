@@ -58,6 +58,8 @@ export interface WorkItem {
   values: Record<string, Value>;
   /** On a personal board, so it isn't shared. */
   personal?: boolean;
+  /** Added by an automation (boardRules.ts). */
+  auto?: boolean;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
