@@ -44,9 +44,9 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links and website enquiry forms), it runs on
+        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms and live chat), it runs on
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
-        once your Biscuit collects it, or after 7 days.
+        once your Biscuit collects it, or after 7 days. A live chat is kept there, encrypted, until it ends.
       </p>
 
       <h2>Lawful basis</h2>

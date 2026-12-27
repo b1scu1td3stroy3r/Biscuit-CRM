@@ -57,6 +57,7 @@ describe('headers', () => {
     process.env.NEXT_PUBLIC_CSP_CONNECT_EXTRA = "https://relay.mybiz.co.uk javascript:alert(1) 'unsafe-inline' http://plain.example";
     const csp = contentSecurityPolicy('x');
     expect(csp).toContain('https://relay.mybiz.co.uk');
+    expect(csp).toContain('wss://relay.mybiz.co.uk');
     expect(csp).not.toContain('javascript:');
     expect(csp).not.toContain("'unsafe-inline' http");
     expect(csp).not.toContain('http://plain');

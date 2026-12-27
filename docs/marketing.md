@@ -22,6 +22,20 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 
 There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
 
+## Live chat
+
+Tick **Live chat too** on a website form, publish it, then **Copy the chat button code** and paste that line into your website, just before `</body>`. It works on most sites. One with a strict Content-Security-Policy needs your relay's address allowed for scripts and frames.
+
+- **Being here:** Biscuit has no server, so somebody has to have it open. Press **Chat: off** at the bottom left, then **I'm away** to change it to **I'm here**. Until then, the button on your website says **Send us a message** and opens your form.
+- **Answering:** a chime sounds and the chat opens on whichever screen you're on. If you allow notifications, you'll see one when Biscuit is behind another window. Visitors see the name you choose. Several people can be here at once, and all of them see every chat.
+- **If nobody answers:** after 90 seconds the visitor is told you can reply by email instead. After 3 minutes Biscuit switches you to away.
+- **Dropped connections:** visitors can move around your website or lose signal without losing the chat. So can you.
+- **When it ends:** it joins your enquiries with everything that was said, and someone new becomes a lead. A chat ends when either of you ends it, about 5 minutes after the visitor leaves, or after half an hour of silence.
+- **Who they are:** anyone can type any name and email. If they match a customer you have, Biscuit says so, but check before you share anything private.
+- **Limits:** 30 chats at once, 200 messages in each, 1,000 characters a message, and 20 messages a minute from a visitor. Chats and forms share the limits on how many can be sent.
+
+There are no files, typing signals or automatic replies.
+
 ## Automations
 
 **Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.

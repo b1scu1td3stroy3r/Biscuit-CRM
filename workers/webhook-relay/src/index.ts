@@ -1,6 +1,7 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
 // All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
-// formRelay.ts and relayStore.ts.
+// formRelay.ts, chatRelay.ts and relayStore.ts.
+import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRelay';
 import { handleRelayRequest, type RelayEnv } from '../../../packages/storage/src/edgeWorkerRelay';
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
@@ -9,20 +10,59 @@ type Secrets = Omit<RelayEnv, 'RELAY_KV'>;
 interface Env extends Secrets {
   RELAY: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
 }
+interface State {
+  storage: ObjectStorage;
+  acceptWebSocket(ws: ChatSocket, tags: string[]): void;
+  getWebSockets(tag: string): ChatSocket[];
+  setWebSocketAutoResponse(pair: unknown): void;
+  getWebSocketAutoResponseTimestamp(ws: ChatSocket): Date | null;
+}
+declare const WebSocketPair: new () => { 0: unknown; 1: ChatSocket };
+declare const WebSocketRequestResponsePair: new (request: string, response: string) => unknown;
 
-/** Holds the queue. There is one, so every request sees the same events. */
+/** Holds the queue and the chats. There is one, so every request sees the same things. */
 export class Relay {
   private store: RelayStore;
-  constructor(state: { storage: ObjectStorage }, private env: Env) {
+  private relay: Secrets & { RELAY_KV: RelayStore };
+  private chat: ChatDesk;
+  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN }: Env) {
     this.store = new RelayStore(state.storage);
+    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, RELAY_KV: this.store };
+    // Answered without waking this object, so a quiet connection costs nothing.
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.chat = new ChatDesk(this.relay, {
+      all: (tag) => state.getWebSockets(tag),
+      lastPing: (ws) => state.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? null,
+      wakeBy: async (ms) => {
+        const due = await state.storage.getAlarm();
+        if (due === null || due > ms) await state.storage.setAlarm(ms);
+      },
+    });
   }
   async fetch(request: Request): Promise<Response> {
-    const { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN } = this.env;
-    const env = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, RELAY_KV: this.store };
-    return (await handleFormRequest(request, env)) || handleRelayRequest(request, env);
+    const chat = await this.chat.handle(request);
+    if (chat instanceof Response) return chat;
+    if (chat) {
+      const { 0: theirs, 1: ours } = new WebSocketPair();
+      ours.serializeAttachment(chat.who);
+      this.state.acceptWebSocket(ours, [chat.tag]);
+      await this.chat.joined(ours);
+      return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
+    }
+    return (await handleFormRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
-  alarm(): Promise<void> {
-    return this.store.sweep();
+  webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
+    return this.chat.said(ws, data);
+  }
+  webSocketClose(ws: ChatSocket): Promise<void> {
+    return this.chat.left(ws);
+  }
+  webSocketError(ws: ChatSocket): Promise<void> {
+    return this.chat.left(ws);
+  }
+  async alarm(): Promise<void> {
+    await this.store.sweep(); // sets a daily alarm, which the chats may bring forward
+    await this.chat.tick();
   }
 }
 

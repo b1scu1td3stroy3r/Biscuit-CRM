@@ -10,7 +10,7 @@ import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
 import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, STANDARD_FIELDS, WebForm } from '../packages/storage/src/webForms';
-import { collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
+import { chatCode, collectEnquiries, embedCode, Enquiry, markSpam, newField, newWebForm, publishForm, takeDown } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -64,7 +64,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? 'Live' : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? (f.chat ? 'Live, with chat' : 'Live') : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
@@ -72,6 +72,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                   <div className="flex flex-wrap gap-2">
                     <a href={f.url} target="_blank" rel="noopener noreferrer" className={`${btn} bg-slate-800 text-slate-200`}><ExternalLink className="w-3 h-3" /> Open the page</a>
                     <CopyButton label="Copy the link" text={f.url} /><CopyButton label="Copy the code for my website" text={embedCode(f)} />
+                    {f.chat && f.publishedAt && <CopyButton label="Copy the chat button code" text={chatCode(f)} />}
                     <button disabled={busy} onClick={() => { if (confirm(`Take “${f.name}” off the web? Anyone with the link will see that it’s gone. Enquiries you already have are kept.`)) act(async () => { await takeDown(f.id); return 'It’s off the web.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Take down</button>
                   </div>
                 </div>
@@ -96,7 +97,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
               return (
                 <li key={e.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs"><b className="text-white">{e.name}</b> <span className="text-slate-500">· {e.formName} · {when(e.receivedAt)}</span></div>
+                    <div className="text-xs"><b className="text-white">{e.name}</b> <span className="text-slate-500">· {e.chat ? `Chat, ${e.formName}` : e.formName} · {when(e.receivedAt)}</span></div>
                     <div className="flex gap-1">
                       {c && onOpenContact && <button onClick={() => onOpenContact(c)} className={`${btn} bg-slate-800 text-slate-200`}>Open customer</button>}
                       {e.status !== 'done' && <button onClick={() => db.enquiries.update(e.id, { status: 'done', updatedAt: new Date().toISOString() })} className={`${btn} bg-emerald-600 text-white`}><Check className="w-3 h-3" /> Dealt with</button>}
@@ -105,6 +106,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                   </div>
                   {!e.added && <p className="text-[11px] text-amber-200 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5" /> Matches a customer you already have. Nothing about them was changed, as anyone can type someone’s details.</p>}
                   <dl className="grid sm:grid-cols-[160px_1fr] gap-x-3 gap-y-1 text-xs">{e.answers.filter(a => a.key !== 'name').map(a => <React.Fragment key={a.key}><dt className="text-slate-500">{a.label}</dt><dd className="text-slate-200 whitespace-pre-wrap break-words">{a.value}</dd></React.Fragment>)}{e.marketing && <><dt className="text-slate-500">Ticked</dt><dd className="text-slate-200">{e.marketing}</dd></>}</dl>
+                  {e.chat && <details className="text-xs" open={e.chat.length < 5}><summary className="cursor-pointer text-slate-400">What was said ({e.chat.length})</summary><ol className="mt-1.5 space-y-1">{e.chat.map(l => <li key={l.id} className="text-slate-200 whitespace-pre-wrap break-words"><b className={l.from === 'us' ? 'text-emerald-300' : 'text-slate-400'}>{l.name}:</b> {l.text}</li>)}</ol></details>}
                 </li>
               );
             })}
@@ -204,6 +206,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
               <label className="space-y-1">Button<input className={input} value={f.button} onChange={e => set({ button: e.target.value })} /></label>
               <label className="space-y-1">Colour<input className="block w-full h-8 rounded-lg bg-slate-950 border border-slate-800" type="color" value={f.colour} onChange={e => set({ colour: e.target.value })} /></label>
             </div>
+            <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!f.chat} onChange={e => set({ chat: e.target.checked || undefined })} /><span><b className="text-white">Live chat too</b><span className="block text-[10px] text-slate-500">A button for your website. Visitors can chat while someone in Biscuit has said they’re here. The rest of the time it opens this form.</span></span></label>
             <label className="block space-y-1">What they see afterwards<textarea rows={2} className={input} value={f.thanks} onChange={e => set({ thanks: e.target.value })} /></label>
           </div>
 

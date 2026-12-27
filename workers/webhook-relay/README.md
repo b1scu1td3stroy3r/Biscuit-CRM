@@ -23,6 +23,10 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   `PUT /forms/<form>` and collects what's sent with `GET /submissions`, both with
   `PULL_TOKEN`. Visitors' addresses are counted to limit spam, as a keyed hash that
   expires after 10 minutes. The pages have no scripts.
+- **`/c/<form>`**: live chat, for forms that have it on. `/c/<form>/widget.js` is the button for your
+  website, and costs one request each time a page with it is opened. Visitors and Biscuit each keep a
+  WebSocket open, which costs nothing while it's quiet. Biscuit gets a one-use pass for its own from
+  `POST /chats/ticket`, with `PULL_TOKEN`. When a chat ends it joins `/submissions`.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -67,8 +71,8 @@ events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `relayStore.ts` and
-`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/relayStore.test.ts`.
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)

@@ -100,6 +100,7 @@ import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
 import TeamSyncConflictBanner, { TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
@@ -1790,6 +1791,9 @@ function Dashboard() {
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
       <InboundCallWatcher contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
+
+      {/* Website chats on every screen, once a form with live chat is published */}
+      <LiveChat contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
       {/* Screen: Telephony & CTI */}
       {viewMode === 'telephony' && (isMD || allowedTabs.includes('telephony')) && (

@@ -27,6 +27,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Moving from Xero or QuickBooks:** import customers, invoices, products and opening balances from their exports. No subscription to either needed afterwards.
 - **Marketing:** campaigns sent from your own mailbox, consent records, unsubscribes, and attribution from campaign to paid invoice.
   - **Website forms:** an enquiry form for your website, or a page of its own to link to. Enquiries become leads. It runs on your own free Cloudflare account.
+  - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit has said they're here, and each chat becomes an enquiry.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step. They run while Biscuit is open on the computer that switched them on.
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; three-way match before paying suppliers.
 - **People:** leave requests and approvals with real balances and UK bank holidays, org chart, company directory, starter and leaver checklists, compliance and training expiry reminders.
@@ -83,6 +84,7 @@ What has actually been proven, and how. Updated for every release.
 **Built, not yet proven on real accounts or data:**
 
 - Lead scores: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026). The points for warm and cold are a sensible starting guess, not worked out from real sales.
+- Live chat: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): a website button, replies both ways, changing page, reloading Biscuit, the relay going down mid-chat, nobody answering, and the chat arriving as an enquiry. Not yet on a relay deployed to Cloudflare, in Firefox or Safari, or with real visitors.
 - Automations: automated tests with a stand-in mailbox, plus a run in Chrome on a production build with the sample business (27 December 2026). No automated email has gone through a real mailbox yet.
 - The business set-up reaching colleagues: two people passed on a production build through one test server (26 December 2026), not yet on Google or SharePoint.
 - Google Workspace business accounts, and a mixed Google and Microsoft team sharing through anything but a network drive.
@@ -107,7 +109,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 938 tests across 83 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 957 tests across 85 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |
@@ -163,7 +165,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
 | Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
-| Your website | Enquiry forms and pages | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).

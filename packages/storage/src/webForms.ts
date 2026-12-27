@@ -24,6 +24,8 @@ export interface PublicForm {
   /** Wording of the marketing tick box. Empty for no box. */
   marketing: string;
   colour: string;
+  /** Offer live chat, with the form as what people get when nobody's here (chatRelay.ts). */
+  chat?: boolean;
 }
 
 export interface WebForm extends PublicForm {
@@ -41,7 +43,9 @@ export interface WebForm extends PublicForm {
 }
 
 export interface Answer { key: string; label: string; value: string }
-export interface Submission { form: string; answers: Answer[]; marketing: string }
+/** One thing said in a chat: by the visitor, or by the business. */
+export interface ChatLine { id: string; from: 'them' | 'us'; name: string; text: string; at: string }
+export interface Submission { form: string; answers: Answer[]; marketing: string; chat?: ChatLine[] }
 
 export const FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_FIELDS = 12;
@@ -50,8 +54,8 @@ const EMAIL = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/;
 
 /** Takes out control characters and the marks that make text run backwards, which can disguise what it says. */
 const plain = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
-const line = (v: unknown, max = SHORT) => plain(v).replace(/\s+/g, ' ').trim().slice(0, max);
-const long = (v: unknown, max = LONG) => plain(v).trim().slice(0, max);
+export const line = (v: unknown, max = SHORT) => plain(v).replace(/\s+/g, ' ').trim().slice(0, max);
+export const long = (v: unknown, max = LONG) => plain(v).trim().slice(0, max);
 
 export const STANDARD_FIELDS: FormField[] = [
   { key: 'name', label: 'Your name', type: 'text', required: true },
@@ -74,6 +78,7 @@ export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] 
     title: line(r.title, 120), intro: long(r.intro, 1500), points: list(r.points).slice(0, 6).map((p) => line(p, 160)).filter(Boolean), fields,
     button: line(r.button, 40) || 'Send', thanks: long(r.thanks, 500) || 'Thanks. We’ll be in touch soon.', business: line(r.business, 120),
     privacyUrl: line(r.privacyUrl, 300), marketing: line(r.marketing, 300), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937',
+    ...(r.chat === true ? { chat: true } : {}),
   };
   const problems: string[] = [];
   if (!form.title) problems.push('Give the form a heading.');
@@ -114,7 +119,7 @@ export function checkAnswers(form: Pick<PublicForm, 'fields'>, get: (key: string
 
 // ---------------------------------------------------------------- the page
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const paras = (s: string) => esc(s).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 
 /** Black or white, whichever can be read on the chosen colour. */
@@ -133,6 +138,8 @@ export interface PageOptions {
   marketing?: boolean;
   errors?: Record<string, string>;
   notice?: string;
+  /** They came for a chat and nobody's here. */
+  away?: boolean;
 }
 
 const shell = (title: string, colour: string, embed: boolean, body: string) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${embed ? '<meta name="robots" content="noindex">' : ''}<title>${esc(title)}</title><style>
@@ -160,7 +167,7 @@ export function renderForm(form: PublicForm, o: PageOptions = {}): string {
   }).join('');
   const notice = o.notice || (Object.keys(errors).length ? 'Some answers need another look.' : '');
   const privacy = `${esc(form.business)} will use your details to reply to you.${form.privacyUrl ? ` <a href="${esc(form.privacyUrl)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>` : ''}`;
-  const body = `${o.embed ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form></div>`;
+  const body = `${o.embed ? '' : `<h1>${esc(form.title)}</h1>${form.intro ? paras(form.intro) : ''}${form.points.length ? `<ul>${form.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}`}<div class="card">${o.away ? '<p>Nobody’s here to chat right now. Send us a message and we’ll get back to you.</p>' : ''}${notice ? `<p class="n" role="alert">${esc(notice)}</p>` : ''}<form method="post">${fields}<div class="x" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>${form.marketing ? `<label class="t"><input type="checkbox" name="marketing" value="yes"${o.marketing ? ' checked' : ''}><span>${esc(form.marketing)}</span></label>` : ''}<input type="hidden" name="token" value="${esc(o.token || '')}"><button type="submit">${esc(form.button)}</button><small>${privacy}</small></form></div>`;
   return shell(`${form.title} | ${form.business}`, form.colour, !!o.embed, body);
 }
 
