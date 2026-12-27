@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { scopeWith, wantedExtras } from '../../../../../lib/extraScopes';
 import { GOOGLE_AUTHORIZE, GOOGLE_OAUTH_COOKIE, GOOGLE_OAUTH_MAX_AGE, GOOGLE_SCOPE, googleOauthCookieOptions, googleRedirectUri, newPkce } from '../../../../../lib/googleAuth';
+import { appBaseUrl } from '../../../../../lib/oauthPkce';
 
 export const runtime = 'nodejs';
 
@@ -9,7 +10,7 @@ export const runtime = 'nodejs';
 export async function GET(req: NextRequest) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) {
-    return NextResponse.redirect(new URL('/?google=not_configured', req.nextUrl.origin));
+    return NextResponse.redirect(`${appBaseUrl(req.nextUrl.origin)}/?google=not_configured`);
   }
   // ?mail=1 adds sending email as the person; ?team=1 adds team sync (lib/extraScopes.ts).
   const extras = wantedExtras('google', req.nextUrl.searchParams, n => req.cookies.get(n)?.value);

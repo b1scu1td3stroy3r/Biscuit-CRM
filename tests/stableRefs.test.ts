@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SyncEngine, newSyncState } from '../packages/storage/src/sync/engine';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
+import { asSignedIn, samePersonByName } from '../packages/storage/src/selfProfile';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import {
   applyRemoteChanges, BridgeMeta, buildRefIndex, incomingData, LocalTable, outgoingData, recordLocalChanges, resolvePendingRefs, Row, TableSpec,
@@ -31,7 +32,7 @@ class Table implements LocalTable {
 }
 
 const CONTACT: TableSpec = { entityType: 'contact', table: 'contacts', key: 'auto' };
-const EMPLOYEE: TableSpec = { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } };
+const EMPLOYEE: TableSpec = { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', matchAlso: samePersonByName, automatic: asSignedIn, refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } };
 const QUOTE: TableSpec = { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } };
 const APPROVAL: TableSpec = { entityType: 'approval', table: 'approvals', key: 'text', refs: { requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } };
 const ONE: TableSpec = { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } };
@@ -147,6 +148,60 @@ describe('stable references through team sync', () => {
     const settled = v();
     await cycle(priya); await cycle(tom); await cycle(priya);
     expect(v()).toBe(settled);
+  });
+
+  it('two undated entries for one person settle on the last change, manager included', async () => {
+    const { priya, tom } = setup();
+    const boss = await priya.tables.employees.add({ name: 'Priya', email: 'priya@co.example.test', role: 'Managing Director', department: 'MD' });
+    const sam = { name: 'Sam', email: 'sam@co.example.test', department: 'Sales' };
+    const onPriyas = await priya.tables.employees.add({ ...sam, role: 'Account Executive', tier: 'Staff', primaryManagerId: boss });
+    const self = await tom.tables.employees.add({ ...sam, role: 'Sales team', tier: 'Staff' });
+    const both = () => [priya.tables.employees.rows.get(String(onPriyas))!, tom.tables.employees.rows.get(String(self))!];
+    for (let i = 0; i < 6; i++) {
+      await cycle(tom); await cycle(priya);
+      if (i > 1) for (const r of both()) expect(r).toMatchObject({ role: 'Account Executive', primaryManagerId: expect.any(Number) });
+    }
+    await tom.tables.employees.update(self, { phone: '01632 960123' });
+    for (let i = 0; i < 4; i++) { await cycle(tom); await cycle(priya); }
+    for (const r of both()) expect(r).toMatchObject({ phone: '01632 960123', role: 'Account Executive' });
+  });
+
+  describe('someone who signs in with only a name', () => {
+    const director = { name: 'Rajan Mistry', role: 'Finance Director', department: 'Finance', tier: 'Director' };
+    const signedIn = { name: 'rajan mistry ', role: 'Finance team', department: 'Finance', tier: 'Staff', email: '' };
+    const all = (d: Dev, name = /rajan/i) => [...d.tables.employees.rows.values()].filter((r) => name.test(r.name));
+    it.each([['with emails', 'rajan@co.example.test'], ['without emails', '']])('takes over the entry their business made, on a roster %s', async (_, email) => {
+      const { priya, tom } = setup();
+      const boss = await priya.tables.employees.add({ name: 'Priya', email: 'priya@co.example.test', role: 'Managing Director', department: 'MD', tier: 'Director' });
+      const theirs = await priya.tables.employees.add({ ...director, email, primaryManagerId: boss });
+      const self = await tom.tables.employees.add(signedIn);
+      await priya.tables.approvals.add({ id: 'claim', status: 'pending', requestedById: boss, approverIds: [theirs] });
+      for (let i = 0; i < 4; i++) { await cycle(tom); await cycle(priya); }
+      expect(all(tom)).toHaveLength(1);
+      expect(all(priya)).toHaveLength(1);
+      // He's still the director on both, and the claim is his to decide.
+      expect(all(tom)[0]).toMatchObject({ id: self, ...director });
+      expect(all(priya)[0]).toMatchObject({ id: theirs, ...director });
+      expect(tom.tables.approvals.rows.get('claim')!.approverIds).toEqual([self]);
+      expect(priya.engine.list('employee', { includeDeleted: true }).filter((r) => r.deleted)).toHaveLength(0);
+      const v = () => [...priya.engine.list('employee'), ...tom.engine.list('employee')].map((r) => r.version).sort().join();
+      const settled = v();
+      await cycle(priya); await cycle(tom); await cycle(priya);
+      expect(v()).toBe(settled);
+    });
+    it('isn’t guessed at when two people have that name', async () => {
+      const { priya, tom } = setup();
+      await priya.tables.employees.add({ ...director, email: 'rajan@co.example.test' });
+      await priya.tables.employees.add({ ...director, role: 'Fitter', department: 'Operations', tier: 'Staff', email: 'rajan2@co.example.test' });
+      await cycle(priya); await tom.tables.employees.add(signedIn);
+      for (let i = 0; i < 3; i++) { await cycle(tom); await cycle(priya); }
+      expect(all(priya).filter((r) => r.email)).toHaveLength(2);
+      expect(all(priya).find((r) => r.tier === 'Director')).toMatchObject(director);
+    });
+    it('is never a match for two people who both have emails', () => {
+      expect(samePersonByName({ ...director, email: 'a@x.test' } as any, { ...director, email: 'b@x.test' } as any)).toBeNull();
+      expect(samePersonByName({ ...signedIn } as any, { ...director, name: 'Rajan Mistri' } as any)).toBeNull();
+    });
   });
 
   it('shares references as sync IDs, never as a device’s own numbers', () => {

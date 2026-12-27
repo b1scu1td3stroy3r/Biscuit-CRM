@@ -45,4 +45,12 @@ describe('own profile', () => {
     expect(canManageUsers(await db.employees.get(id))).toBe(true);
     expect(await db.employees.count()).toBe(1);
   });
+  it('is the entry the business made, if signing in had made a second one', async () => {
+    const base = { name: 'Rajan Mistry', department: 'Finance', status: 'Active', xp: 0, level: 1, dealsClosed: 0, handoverActive: false, clearanceLevel: 1 };
+    await db.employees.add({ ...base, role: 'Finance team', tier: 'Staff', email: '' } as any);
+    const real = await db.employees.add({ ...base, role: 'Finance Director', tier: 'Director' } as any);
+    localStorage.setItem('biscuit_identity', JSON.stringify({ provider: 'local', email: '', name: 'Rajan Mistry', personal: false, role: 'Finance', roleSource: 'picked' }));
+    expect((await ensureSelfProfile('Rajan Mistry')).id).toBe(real);
+    expect(await db.employees.count()).toBe(2);
+  });
 });
