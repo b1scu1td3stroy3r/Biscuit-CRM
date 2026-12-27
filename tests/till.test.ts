@@ -4,9 +4,11 @@ import { db, InventoryItem } from '../packages/storage/src/db';
 import { loadInvoiceSettings, saveInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { findRecordedBankEntries, ledgerStatements } from '../packages/storage/src/ledger';
 import type { PriceRule } from '../packages/storage/src/pricing';
-import { basketTotal, CARD_MACHINE, changeOf, closingPostings, expectedCash, nextNumber, receiptEmail, receiptHtml, refundFor, report, settle, shopPrice, stockNote, TILL_CASH, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
-import { closeTill, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver } from '../packages/storage/src/tillStore';
+import { basketTotal, CARD_MACHINE, cardLeft, changeOf, closingPostings, expectedCash, fixedPaid, giveBack, nextNumber, receiptEmail, receiptHtml, refundFor, report, settle, shopPrice, stockNote, TILL_CASH, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
+import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, sell, takeOver } from '../packages/storage/src/tillStore';
 import { computeVatReturn, VatCode } from '../packages/storage/src/vat';
+import { moveStock } from '../packages/storage/src/stockStore';
+import { movesOf, trace } from '../packages/storage/src/warehouse';
 
 const L = (id: string, quantity: number, each: number, code: VatCode = 'standard', sku?: string): TillLine => ({ id, name: id, quantity, each, code, sku });
 const S = (id: string, lines: TillLine[], how: 'cash' | 'card' = 'cash', day = '2027-01-04'): TillSale => ({ id, number: id, shiftId: 's', till: 'Till 1', at: `${day}T10:00:00Z`, day, by: 'Ann', lines, total: basketTotal(lines), vat: vatInside(lines), paid: [{ how, amount: basketTotal(lines) }], updatedAt: '' });
@@ -34,6 +36,9 @@ describe('prices', () => {
     expect(tillPrice(mug, 1, [rule({ contactIds: [4] })], '2027-01-04', true)!.each).toBe(9.99);
     expect(tillPrice(mug, 1, [rule({ contactIds: [4] })], '2027-01-04', true, 4)!.each).toBe(8.99);
     expect(tillPrice(mug, 1, [rule({ code: 'SAVE10' })], '2027-01-04', true)!.each).toBe(9.99);
+    // “From 1” is everyone's price, so it's for part of one too, but “from 3” isn't for 2.5.
+    expect(tillPrice(mug, 0.345, [rule({})], '2027-01-04', true)!.each).toBe(8.99);
+    expect(tillPrice(mug, 2.5, [rule({ breaks: [{ from: 3, kind: 'price', amount: 7 }] })], '2027-01-04', true)!.each).toBe(9.99);
     // Under a pound, prices are still whole pennies.
     expect(tillPrice(item({ tillPrice: 0.75, vatCode: 'zero' }), 1, [rule({ breaks: [{ from: 1, kind: 'off', amount: 15 }] })], '2027-01-04', true)!.each).toBe(0.64);
   });
@@ -166,12 +171,12 @@ describe('on the day', () => {
     const [x, y] = await Promise.all([sell(d), sell(d)]);
     expect([x.number, y.number, await db.tillSales.count(), (await db.inventory.toArray())[0].onHand]).toEqual(['TILL1-00001', 'TILL1-00001', 1, 9]);
   });
-  it('a wrong count doesn’t stop a sale, but batches and serial numbers do, and nothing is half saved', async () => {
+  it('a wrong count doesn’t stop a sale, but a batch that isn’t there does, and nothing is half saved', async () => {
     const t = await openTill({ till: 'Till 1', float: 0, by: 'Ann' });
     await sell({ id: 'a', shiftId: t.id, lines: [mug(12)], card: 144, given: 0, by: 'Ann' });
     const m = (await db.inventory.toArray())[0]; expect([m.onHand, m.availableToSell]).toEqual([-2, 0]);
     await db.inventory.add(item({ sku: 'PILL', name: 'Pills', tracks: 'batch' }));
-    await expect(sell({ id: 'b', shiftId: t.id, lines: [mug(), { ...L('l2', 1, 3), sku: 'PILL' }], card: 15, given: 0, by: 'Ann' })).rejects.toThrow(/batch or serial/);
+    await expect(sell({ id: 'b', shiftId: t.id, lines: [mug(), { ...L('l2', 1, 3), sku: 'PILL', batch: 'P1' }], card: 15, given: 0, by: 'Ann' })).rejects.toThrow(/Only 0/);
     expect([await db.tillSales.count(), (await db.inventory.toArray())[0].onHand]).toEqual([1, -2]);
   });
   it('takes it off the shelf it’s on, even if its code has changed since', async () => {
@@ -212,5 +217,92 @@ describe('on the day', () => {
     await expect(moveCash(t.id, { kind: 'spent', amount: 2, note: '', by: '' })).rejects.toThrow(/spent on/);
     await moveCash(t.id, { kind: 'spent', amount: 2, note: 'Milk', by: '' });
     expect(expectedCash((await db.tillShifts.get(t.id))!, [])).toBe(18);
+  });
+});
+
+describe('refunds to a card', () => {
+  const back = (saleId: string, how: 'cash' | 'card', id = `r-${saleId}`, quantity = 1) => async () => refund({ id, shiftId: (await db.tillShifts.toArray())[0].id, saleId, back: [{ lineId: 'l1', quantity, restock: false }], how, reason: 'x', by: 'Ann' });
+  it('never come to more than was paid by card', async () => {
+    const t = await openTill({ till: 'Till 1', float: 100, from: 'own', by: 'Ann' }), s = (id: string, card: number, q = 1) => sell({ id, shiftId: t.id, lines: [mug(q)], card, given: 12 * q - card, by: 'Ann' });
+    await s('cash', 0); await expect(back('cash', 'card')()).rejects.toThrow(/didn’t pay for it by card/); expect((await back('cash', 'cash')()).paid).toEqual([{ how: 'cash', amount: -12 }]);
+    await s('both', 15, 2);
+    expect((await back('both', 'card')()).paid).toEqual([{ how: 'card', amount: -12 }]);
+    expect((await back('both', 'card', 'second')()).paid).toEqual([{ how: 'cash', amount: -9 }, { how: 'card', amount: -3 }]);
+  });
+  it('and cash can’t be given back that isn’t there', async () => {
+    const t = await openTill({ till: 'Till 1', float: 5, from: 'own', by: 'Ann' }); await sell({ id: 'a', shiftId: t.id, lines: [mug()], card: 12, given: 0, by: 'Ann' });
+    await expect(back('a', 'cash')()).rejects.toThrow(/only be £5.00/); expect(await db.tillSales.count()).toBe(1);
+  });
+  it('split to the penny', () => {
+    expect(giveBack(-0, 'card', 5)).toEqual([{ how: 'cash', amount: 0 }]);
+    expect(giveBack(-10.05, 'card', 10)).toEqual([{ how: 'cash', amount: -0.05 }, { how: 'card', amount: -10 }]);
+    expect(giveBack(-10, 'cash', 10)).toEqual([{ how: 'cash', amount: -10 }]);
+    expect(cardLeft(S('a', [L('x', 1, 5)], 'card'), [{ ...S('r', [L('x', 1, 5)]), refundOf: 'a', paid: [{ how: 'card', amount: -7 }] }])).toBe(0);
+  });
+});
+
+describe('putting right how it was paid', () => {
+  it('changes what the drawer and card machine should say, and what goes in the books', async () => {
+    const t = await openTill({ till: 'Till 1', float: 0, by: 'Ann' }); await sell({ id: 'a', shiftId: t.id, lines: [mug()], card: 0, given: 20, by: 'Ann' });
+    await fixPaid('a', 12, 'Bob'); await fixPaid('a', 12, 'Bob');
+    const s = (await db.tillSales.get('a'))!; expect([s.paid, s.given, s.paidFixedBy]).toEqual([[{ how: 'card', amount: 12 }], undefined, 'Bob']);
+    await expect(fixPaid('a', 12.01, 'Bob')).rejects.toThrow(/£0 to £12.00/); await expect(fixPaid('a', -1, 'Bob')).rejects.toThrow(/£0/); await expect(fixPaid('a', NaN, 'Bob')).rejects.toThrow(/£0/); await expect(fixPaid('zz', 1, '')).rejects.toThrow(/isn’t here/);
+    await refund({ id: 'r', shiftId: t.id, saleId: 'a', back: [{ lineId: 'l1', quantity: 1, restock: false }], how: 'card', reason: 'x', by: '' });
+    await expect(fixPaid('a', 0, 'Bob')).rejects.toThrow(/already been refunded/);
+    await fixPaid('r', 5, 'Bob'); expect((await db.tillSales.get('r'))!.paid).toEqual([{ how: 'cash', amount: -7 }, { how: 'card', amount: -5 }]);
+    await fixPaid('a', 5, 'Bob'); await expect(fixPaid('r', 6, 'Bob')).rejects.toThrow(/more than they paid by card/);
+    await closeTill(t.id, { counted: 0, banked: 0, note: '', by: '' });
+    await expect(fixPaid('a', 12, 'Bob')).rejects.toThrow(/closed/);
+    const j = await db.journalEntries.toArray(); expect([on(j, TILL_CASH), on(j, CARD_MACHINE)]).toEqual([0, 0]);
+  });
+  it('only from the computer the till is on', async () => {
+    const t = await openTill({ till: 'Till 1', float: 0, by: 'Ann' }); await sell({ id: 'a', shiftId: t.id, lines: [mug()], card: 0, given: 12, by: '' });
+    store.delete('biscuit_till_device'); await expect(fixPaid('a', 12, '')).rejects.toThrow(/another computer/);
+  });
+  it('keeps something free as it was', () => expect(fixedPaid(S('a', [L('x', 1, 0)]), 0)).toEqual([{ how: 'cash', amount: 0 }]));
+});
+
+describe('batches and serial numbers', () => {
+  const tracked = async (sku: string, tracks: 'batch' | 'serial', parts: any[]) => { await db.inventory.add(item({ sku, name: sku, tracks, onHand: 0, tillPrice: 12, vatCode: 'standard' })); await moveStock({ sku, type: 'goods_in', onHandDelta: parts.reduce((t, p) => t + p.qty, 0), reservedDelta: 0, parts }); };
+  const steps = async (sku: string, b: string) => trace(movesOf((await db.inventory.where('sku').equals(sku).first())!, await db.stockMovements.toArray()), b).map((x) => [x.what, x.qty]);
+  it('come off the right batch, from more than one shelf, and go back to it', async () => {
+    await tracked('CAKE', 'batch', [{ batch: 'B1', qty: 1, place: 'p1', expires: '2027-01-09' }, { batch: 'B1', qty: 2, place: 'p2', expires: '2027-01-09' }, { batch: 'B2', qty: 5 }]);
+    const t = await openTill({ till: 'Till 1', float: 0, by: '' }), s = (id: string, l: Partial<TillLine>) => sell({ id, shiftId: t.id, lines: [{ ...L('l1', 1, 12, 'standard', 'CAKE'), ...l }], card: 12 * (l.quantity ?? 1), given: 0, by: '' });
+    await s('a', { quantity: 2, batch: 'b1' });
+    expect((await db.stockMovements.get('till-a-l1'))!.parts!.map((p) => [p.place, p.qty])).toEqual([['p1', -1], ['p2', -1]]);
+    await expect(s('b', { quantity: 2, batch: 'B1' })).rejects.toThrow(/Only 1 of CAKE B1/);
+    await refund({ id: 'r', shiftId: t.id, saleId: 'a', back: [{ lineId: 'l1', quantity: 1, restock: true }], how: 'card', reason: 'x', by: '' });
+    expect(await steps('CAKE', 'B1')).toEqual([['in', 3], ['out', -2], ['back', 1]]);
+    // “Not sure” still sells it.
+    await s('c', {}); expect((await db.stockMovements.get('till-c-l1'))!.parts).toBeUndefined();
+    expect((await db.inventory.where('sku').equals('CAKE').first())!.onHand).toBe(6);
+  });
+  it('one serial number is one thing, sold once', async () => {
+    await tracked('CLOCK', 'serial', [{ batch: 'SN1', qty: 1 }]);
+    const t = await openTill({ till: 'Till 1', float: 0, by: '' }), s = (id: string, quantity: number) => sell({ id, shiftId: t.id, lines: [{ ...L('l1', quantity, 12, 'standard', 'CLOCK'), batch: 'SN1' }], card: 12 * quantity, given: 0, by: '' });
+    await expect(s('a', 2)).rejects.toThrow(/for one item/); await s('b', 1); await expect(s('c', 1)).rejects.toThrow(/Only 0/);
+    expect(receiptHtml((await db.tillSales.get('b'))!, { name: 'Oak' } as any)).toContain('SN1');
+  });
+  it('what comes back goes to an order waiting for it', async () => {
+    const t = await openTill({ till: 'Till 1', float: 0, by: '' }); await sell({ id: 'a', shiftId: t.id, lines: [mug(10)], card: 120, given: 0, by: '' });
+    await db.table('dispatchOrders').put({ id: 'o', orderNumber: 'SO-1', status: 'Pending', recordedAt: '2026-01-01', items: [{ id: 'x', sku: 'MUG', name: 'Mug', quantity: 1, reservedQty: 0, status: 'Backordered' }] });
+    await refund({ id: 'r', shiftId: t.id, saleId: 'a', back: [{ lineId: 'l1', quantity: 1, restock: true }], how: 'card', reason: 'x', by: '' });
+    expect((await db.table('dispatchOrders').get('o')).items[0].reservedQty).toBe(1);
+  });
+});
+
+describe('something bought with cash from the drawer', () => {
+  it('claims the VAT back, and goes under its kind of cost', async () => {
+    const t = await openTill({ till: 'Till 1', float: 50, from: 'own', by: '' }), b = (o: any) => moveCash(t.id, { kind: 'spent', amount: 12, note: 'Mop', by: '', ...o });
+    await b({ account: '7800 Repairs and Maintenance', code: 'standard' }); await b({ amount: 3, note: 'Tip', account: '7800 Repairs and Maintenance' }); await b({ amount: 5, note: 'Milk', code: 'zero' });
+    await expect(b({ account: '4000 Sales Revenue' })).rejects.toThrow(/kind of cost/); await expect(b({ code: 'overseas' })).rejects.toThrow(/VAT on the receipt/);
+    await closeTill(t.id, { counted: 30, banked: 0, note: '', by: '' });
+    const j = await db.journalEntries.toArray(), v = computeVatReturn(j);
+    expect([on(j, '7800 Repairs and Maintenance'), on(j, '2201 VAT on Purchases (Input)'), on(j, '5000 Cost of Sales / Expense'), on(j, TILL_CASH), v.box4, v.box7, v.unclassified]).toEqual([13, 2, 5, 30, 2, 15, 0]);
+  });
+  it('claims none if the business isn’t registered', async () => {
+    const i = await loadInvoiceSettings(); await saveInvoiceSettings({ ...i, company: { ...i.company, vatNumber: '' } });
+    const t = await openTill({ till: 'Till 1', float: 50, from: 'own', by: '' });
+    await expect(moveCash(t.id, { kind: 'spent', amount: 12, note: 'Mop', by: '', code: 'standard' })).rejects.toThrow(/registered/);
   });
 });

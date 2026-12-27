@@ -3,14 +3,16 @@
 // Saves till sales, refunds and closings. A sale, its stock and its receipt
 // number are saved together or not at all. The rules are in till.ts.
 
-import { db } from './db';
+import { db, InventoryItem } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { posting, SOURCE } from './postings';
-import { findItem, moveStock } from './stockStore';
+import { fillBackorders, findItem, moveStock } from './stockStore';
 import {
-  basketTotal, CashKind, closeProblem, closingPostings, codeOf, expectedCash, FloatFrom, lineProblem, nextNumber, openProblem, PaidBy, refundFor, settle, TillLine, TillSale, TillShift, vatInside,
+  basketTotal, cardLeft, CashKind, closeProblem, closingPostings, codeOf, expectedCash, fixedPaid, fixProblem, FloatFrom, giveBack, lineProblem, nextNumber, openProblem, PaidBy, refundFor, settle, spentProblem, TillLine, TillSale, TillShift, vatInside,
 } from './till';
+import type { VatCode } from './vat';
+import { batchKey, holdings, movesOf, StockPart } from './warehouse';
 
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -58,6 +60,17 @@ async function mine(id: string): Promise<TillShift> {
   return s;
 }
 
+/** Which shelves a batch or serial number comes off. */
+async function partsFor(item: InventoryItem, l: TillLine): Promise<StockPart[] | undefined> {
+  if (!item.tracks || !l.batch) return undefined;
+  if (item.tracks === 'serial' && l.quantity !== 1) throw new Error('Each serial number is for one item.');
+  const code = db.stockMovements.where('sku').equals(item.sku), moves = await (item.syncId ? code.or('itemSyncId').equals(item.syncId) : code).toArray(), parts: StockPart[] = [];
+  let need = l.quantity;
+  for (const h of holdings(movesOf(item, moves)).filter((x) => x.batch === batchKey(l.batch!) && x.qty > 0)) { const n = Math.round(Math.min(need, h.qty) * 1000) / 1000; if (n > 0) { parts.push({ place: h.place, batch: h.batch, expires: h.expires, qty: -n }); need = Math.round((need - n) * 1000) / 1000; } }
+  if (need > 0) throw new Error(`Only ${Math.round((l.quantity - need) * 1000) / 1000} of ${item.name} ${l.batch} left in stock. Choose another, or “Not sure”.`);
+  return parts;
+}
+
 /** Saves a sale. The same ID twice is one sale, so pressing twice can't charge twice. */
 export async function sell(d: { id: string; shiftId: string; lines: TillLine[]; card: number; given: number; by: string; contactId?: number; customerName?: string }): Promise<TillSale> {
   const registered = await chargesVat();
@@ -77,9 +90,8 @@ export async function sell(d: { id: string; shiftId: string; lines: TillLine[]; 
     for (const l of d.lines) {
       const item = l.sku ? await findItem(l.sku) : undefined;
       if (!item) continue;
-      if (item.tracks) throw new Error(`${item.name} is followed by batch or serial number, so sell it with an order instead.`);
       // It's in the customer's hand, so a wrong count can't stop it.
-      await moveStock({ id: `till-${sale.id}-${l.id}`, sku: item.sku, type: 'dispatch', onHandDelta: -l.quantity, reservedDelta: 0, short: true, ref: sale.number, note: 'Sold at the till', by: d.by });
+      await moveStock({ id: `till-${sale.id}-${l.id}`, sku: item.sku, type: 'dispatch', onHandDelta: -l.quantity, reservedDelta: 0, short: true, parts: await partsFor(item, l), ref: sale.number, note: 'Sold at the till', by: d.by });
     }
     return sale;
   });
@@ -89,30 +101,49 @@ const numbers = async (till: string) => (await db.tillSales.where('number').star
 
 export async function refund(d: { id: string; shiftId: string; saleId: string; back: { lineId: string; quantity: number; restock: boolean }[]; how: PaidBy; reason: string; by: string }): Promise<TillSale> {
   if (!d.reason.trim()) throw new Error('Say why it’s coming back.');
-  return db.transaction('rw', db.tillShifts, db.tillSales, db.inventory, db.stockMovements, async () => {
+  return db.transaction('rw', db.tillShifts, db.tillSales, db.inventory, db.stockMovements, db.table('dispatchOrders'), async () => {
     const had = await db.tillSales.get(d.id);
     if (had) return had;
     const shift = await mine(d.shiftId), sale = await db.tillSales.get(d.saleId);
     if (!sale) throw new Error('That receipt isn’t here.');
-    const r = refundFor(sale, await db.tillSales.where('refundOf').equals(sale.id).toArray(), d.back);
+    const before = await db.tillSales.where('refundOf').equals(sale.id).toArray(), r = refundFor(sale, before, d.back);
     if ('problem' in r) throw new Error(r.problem);
+    const paid = giveBack(r.total, d.how, cardLeft(sale, before)), cash = -(paid.find((p) => p.how === 'cash')?.amount ?? 0), inside = expectedCash(shift, await salesIn(shift.id));
+    if (d.how === 'card' && r.total && !paid.some((p) => p.how === 'card')) throw new Error('None of this can go back to a card, because they didn’t pay for it by card. Give it back in cash.');
+    if (cash > inside) throw new Error(`There should only be £${inside.toFixed(2)} in the till.`);
     const out: TillSale = {
-      id: d.id, number: nextNumber(shift.till, await numbers(shift.till)), shiftId: shift.id, till: shift.till, at: now(), day: today(), by: d.by, ...r, paid: [{ how: d.how, amount: r.total }],
+      id: d.id, number: nextNumber(shift.till, await numbers(shift.till)), shiftId: shift.id, till: shift.till, at: now(), day: today(), by: d.by, ...r, paid,
       refundOf: sale.id, reason: d.reason.trim().slice(0, 200), ...(sale.contactId != null ? { contactId: sale.contactId, customerName: sale.customerName } : {}), updatedAt: now(),
     };
     await db.tillSales.add(out);
-    for (const l of r.lines) if (l.restock && l.sku && await findItem(l.sku)) await moveStock({ id: `till-${out.id}-${l.id}`, sku: l.sku, type: 'return', onHandDelta: l.quantity, reservedDelta: 0, ref: out.number, note: `Returned, ${sale.number}`, by: d.by });
+    for (const l of r.lines) {
+      if (!l.restock || !l.sku || !(await findItem(l.sku))) continue;
+      await moveStock({ id: `till-${out.id}-${l.id}`, sku: l.sku, type: 'return', onHandDelta: l.quantity, reservedDelta: 0, parts: l.batch ? [{ batch: l.batch, expires: l.expires, qty: l.quantity }] : undefined, ref: out.number, note: `Returned, ${sale.number}`, by: d.by });
+      await fillBackorders(l.sku, d.by);
+    }
     return out;
   });
 }
 
-export async function moveCash(shiftId: string, m: { kind: CashKind; amount: number; note: string; by: string }): Promise<void> {
+/** Puts right how something was paid, until the till is closed. Saying the same thing twice changes nothing. */
+export const fixPaid = (id: string, card: number, by: string) => db.transaction('rw', db.tillShifts, db.tillSales, async () => {
+  const s = await db.tillSales.get(id);
+  if (!s) throw new Error('That receipt isn’t here.');
+  await mine(s.shiftId);
+  const sale = s.refundOf ? await db.tillSales.get(s.refundOf) : s, problem = fixProblem(s, card, sale, sale ? await db.tillSales.where('refundOf').equals(sale.id).toArray() : []);
+  if (problem) throw new Error(problem);
+  const { given: _, ...rest } = s;
+  await db.tillSales.put({ ...rest, paid: fixedPaid(s, card), paidFixedBy: by, updatedAt: now() });
+});
+
+export async function moveCash(shiftId: string, m: { kind: CashKind; amount: number; note: string; by: string; account?: string; code?: VatCode }): Promise<void> {
   if (!(m.amount > 0 && m.amount <= 100_000)) throw new Error('Enter an amount.');
-  if (m.kind === 'spent' && !m.note.trim()) throw new Error('Say what it was spent on.');
+  const problem = m.kind === 'spent' ? spentProblem(m, await chargesVat()) : null;
+  if (problem) throw new Error(problem);
   await db.transaction('rw', db.tillShifts, db.tillSales, async () => {
     const s = await mine(shiftId), inside = expectedCash(s, await salesIn(shiftId));
     if (m.kind !== 'from_bank' && m.amount > inside) throw new Error(`There should only be £${inside.toFixed(2)} in it.`);
-    await db.tillShifts.update(shiftId, { cash: [...s.cash, { id: newRecordId(), at: now(), day: today(), kind: m.kind, amount: Math.round(m.amount * 100) / 100, note: m.note.trim().slice(0, 200), by: m.by }], updatedAt: now() });
+    await db.tillShifts.update(shiftId, { cash: [...s.cash, { id: newRecordId(), at: now(), day: today(), kind: m.kind, amount: Math.round(m.amount * 100) / 100, note: m.note.trim().slice(0, 200), by: m.by, ...(m.kind === 'spent' ? { ...(m.account ? { account: m.account } : {}), code: m.code ?? 'outside_scope' as const } : {}) }], updatedAt: now() });
   });
 }
 

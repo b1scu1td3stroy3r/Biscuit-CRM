@@ -9,11 +9,12 @@
 // known when it's sold (VAT Notice 727).
 
 import type { InventoryItem, JournalEntry } from './db';
+import { costAccount, onAccount } from './costKinds';
 import type { CompanyDetails } from './invoicing';
 import { ukDate } from './invoicing';
 import { priceFor, PriceRule } from './pricing';
 import { available } from './stock';
-import { ACCOUNTS, rateFor, splitGross, splitNet, VAT_CODES, VatCode } from './vat';
+import { ACCOUNTS, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatCode } from './vat';
 
 export const TILL_CASH = '1230 Cash in Tills';
 export const CARD_MACHINE = '1220 Card Machine Takings';
@@ -40,6 +41,9 @@ export interface TillLine {
   /** Why: a price rule's name, or that someone changed it. */
   why?: string;
   code: VatCode;
+  /** One batch or serial number to a line. */
+  batch?: string;
+  expires?: string;
   /** On a refund: the line it's for, and whether it went back on the shelf. */
   of?: string;
   restock?: boolean;
@@ -65,6 +69,8 @@ export interface TillSale {
   /** The sale this refunds, and why. */
   refundOf?: string;
   reason?: string;
+  /** Who put right how it was paid. */
+  paidFixedBy?: string;
   updatedAt: string;
 }
 
@@ -86,7 +92,7 @@ export interface TillShift {
   carried: number;
   /** Where any extra came from. */
   from?: FloatFrom;
-  cash: { id: string; at: string; day: string; kind: CashKind; amount: number; note: string; by: string }[];
+  cash: { id: string; at: string; day: string; kind: CashKind; amount: number; note: string; by: string; /** What was bought: its kind of cost, and the VAT on its receipt. */ account?: string; code?: VatCode }[];
   closed?: { at: string; day: string; by: string; counted: number; expected: number; banked: number; left: number; note: string };
   updatedAt: string;
 }
@@ -174,6 +180,25 @@ export function refundFor(sale: TillSale, all: TillSale[], back: { lineId: strin
   });
   return { lines, total: pounds(-total), vat };
 }
+const cardOf = (s: Pick<TillSale, 'paid'>) => add(s.paid.filter((p) => p.how === 'card').map((p) => p.amount));
+/** What can still go back to their card. More than was paid on it is how refund fraud works. */
+export const cardLeft = (sale: TillSale, all: TillSale[]) => Math.max(0, add([cardOf(sale), ...refundsOf(sale, all).map(cardOf)]));
+/** A refund's payments, below zero. Asked for a card, as much as can go to it does, and the rest is cash. */
+export function giveBack(total: number, how: PaidBy, left: number): TillSale['paid'] {
+  const all = pence(-total), card = how === 'card' ? Math.min(all, pence(left)) : 0;
+  return [...(all - card || !all ? [{ how: 'cash' as const, amount: pounds(card - all) }] : []), ...(card ? [{ how: 'card' as const, amount: pounds(-card) }] : [])];
+}
+/** Rung up as cash when it was card, or the other way round. `card` is how much really was. */
+export function fixProblem(s: TillSale, card: number, sale: TillSale | undefined, all: TillSale[]): string | null {
+  const size = Math.abs(pence(s.total)), c = pence(card);
+  if (!Number.isFinite(card) || c < 0 || c > size) return `The card part goes from £0 to ${gbp(pounds(size))}.`;
+  if (s.refundOf) return !sale || c > pence(cardLeft(sale, all.filter((x) => x.id !== s.id))) ? 'That’s more than they paid by card.' : null;
+  return c < pence(cardOf(s)) - pence(cardLeft(s, all)) ? 'Some of this has already been refunded to their card.' : null;
+}
+export function fixedPaid(s: TillSale, card: number): TillSale['paid'] {
+  const sign = s.refundOf ? -1 : 1, c = pence(card), cash = Math.abs(pence(s.total)) - c;
+  return [...(cash || !c ? [{ how: 'cash' as const, amount: pounds(sign * cash) }] : []), ...(c ? [{ how: 'card' as const, amount: pounds(sign * c) }] : [])];
+}
 /** What a refund's line came to: its price each can hide a penny, so the total is what counts. */
 export const isRefund = (s: Pick<TillSale, 'refundOf'>) => !!s.refundOf;
 
@@ -199,6 +224,14 @@ export const CHANGED = 'Price changed at the till';
 
 /** What should be in the drawer. */
 export const expectedCash = (shift: TillShift, sales: TillSale[]) => add([shift.float, report(sales).cash, ...shift.cash.map((c) => (c.kind === 'from_bank' ? c.amount : -c.amount))]);
+
+/** Something bought with cash from the drawer. */
+export function spentProblem(m: { note: string; account?: string; code?: VatCode }, registered: boolean): string | null {
+  if (!m.note.trim()) return 'Say what it was spent on.';
+  if (m.account && !costAccount(m.account)) return 'Choose what kind of cost it was.';
+  if (m.code && !PURCHASE_VAT_CODES.some((c) => c.code === m.code)) return 'Choose the VAT on the receipt.';
+  return !registered && m.code && m.code !== 'outside_scope' ? 'You can only claim VAT back if you’re registered for it.' : null;
+}
 
 export function openProblem(o: { till: string; float: number; carried: number; from?: FloatFrom }): string | null {
   if (!codeOf(o.till)) return 'Give the till a name, such as Till 1.';
@@ -239,7 +272,10 @@ export function closingPostings(shift: TillShift, sales: TillSale[], now = new D
     put(`card:${day}`, move(day, `card takings, ${ukDate(day)}`, CARD_MACHINE, TILL_CASH, r.card, inside));
   }
   for (const m of shift.cash) {
-    if (m.kind === 'spent') put(`cash:${m.id}`, move(m.day, `spent on ${m.note}`, ACCOUNTS.nonVatCosts, TILL_CASH, m.amount, inside));
+    if (m.kind === 'spent') {
+      const code = m.code ?? 'outside_scope', { net, vat } = splitGross(m.amount, code), tax = { reconciled: true, vatCode: code, vatRate: rateFor(code), grossAmount: m.amount };
+      put(`cash:${m.id}`, onAccount([...move(m.day, `spent on ${m.note}`, code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases, TILL_CASH, net, tax), ...move(m.day, `VAT on ${m.note}`, ACCOUNTS.inputVat, TILL_CASH, vat, tax)], m.account));
+    }
     else put(`cash:${m.id}`, move(m.day, CASH_KINDS[m.kind].toLowerCase(), m.kind === 'to_bank' ? ACCOUNTS.bank : TILL_CASH, m.kind === 'to_bank' ? TILL_CASH : ACCOUNTS.bank, m.amount, { vatCode: 'outside_scope', vatRate: 0 }));
   }
   put('difference', move(c.day, pence(c.counted) < pence(c.expected) ? 'short when counted' : 'over when counted', TILL_DIFFERENCES, TILL_CASH, pounds(pence(c.expected) - pence(c.counted)), inside));
@@ -289,7 +325,7 @@ export function receiptHtml(s: TillSale, company: Pick<CompanyDetails, 'name' | 
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${title} ${esc(s.number)}</title><style>@page{margin:4mm}body{font:12px/1.4 Arial,sans-serif;color:#000;width:${to ? '170mm' : '72mm'};max-width:100%;margin:0 auto}h1{font-size:15px;margin:0;text-align:center}p{margin:4px 0;text-align:center;white-space:pre-line}.to{text-align:left}table{width:100%;border-collapse:collapse;margin:6px 0;border-top:1px dashed #000}td{padding:2px 0;vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:6px}.t td{font-size:15px;font-weight:bold}small{display:block}</style></head><body>
 <h1>${esc(company.name)}</h1><p>${esc([company.address, company.phone].filter((x) => x?.trim()).join('\n'))}${vat ? `\nVAT number ${esc(company.vatNumber)}` : ''}${company.companyNumber ? `\nCompany number ${esc(company.companyNumber)}` : ''}</p>
 <p><b>${title}</b> ${esc(s.number)}\n${esc(ukDate(s.day))} ${esc(time(s.at))}, ${esc(s.till)}${s.by ? `, ${esc(s.by)}` : ''}${original ? `\nFor ${esc(original.number)}, ${esc(ukDate(original.day))}` : ''}</p>${to ? `<p class="to"><b>To</b>\n${esc(to)}</p>` : ''}
-<table>${rows(s).map(({ l, total }) => cell(`${esc(l.name)}${vat ? ` <span>${LETTER[l.code]}</span>` : ''}<small>${l.quantity} × ${gbp(l.each)}${l.usual != null && l.usual > l.each ? `, was ${gbp(l.usual)}` : ''}${to ? `. Before VAT: ${gbp(net(l.code, total))}` : ''}</small>`, gbp(total))).join('')}</table>
+<table>${rows(s).map(({ l, total }) => cell(`${esc(l.name)}${vat ? ` <span>${LETTER[l.code]}</span>` : ''}<small>${l.quantity} × ${gbp(l.each)}${l.usual != null && l.usual > l.each ? `, was ${gbp(l.usual)}` : ''}${l.batch ? `, ${esc(l.batch)}` : ''}${to ? `. Before VAT: ${gbp(net(l.code, total))}` : ''}</small>`, gbp(total))).join('')}</table>
 <table>${cell(s.refundOf ? 'Refunded' : 'Total', gbp(Math.abs(s.total)), ' class="t"')}${s.paid.map((p) => cell(PAID[p.how], gbp(Math.abs(p.how === 'cash' && s.given ? s.given : p.amount)))).join('')}${s.given ? cell('Change', gbp(changeOf(s))) : ''}</table>
 ${vat ? `<table>${s.vat.map((v) => cell(`${LETTER[v.code]}: ${VAT_CODES.find((c) => c.code === v.code)!.label}<small>${gbp(v.gross)} with VAT</small>`, `VAT ${gbp(v.vat)}`)).join('')}${to ? cell('Total before VAT', gbp(pounds(pence(s.total) - s.vat.reduce((t, v) => t + pence(v.vat), 0)))) : ''}</table>` : ''}
 <p>${s.refundOf ? '' : 'Thank you'}</p></body></html>`;

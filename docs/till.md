@@ -26,13 +26,15 @@ For a sale over £250, a business customer claiming the VAT back needs a **Full 
 
 ## Refunds
 
-Find the receipt under **Receipts and refunds**, and say how many are coming back. Biscuit works out the amount and the VAT, and puts things back in stock unless you tick **Can't be sold again**. For a card, refund it on your card machine as well.
+Find the receipt under **Receipts and refunds**, and say how many are coming back. Biscuit works out the amount and the VAT, and puts things back in stock unless you tick **Can't be sold again**. For a card, refund it on your card machine as well. No more can go back to a card than was paid by card: anything over that is given back in cash.
 
 A refund needs a receipt that's in Biscuit.
 
+**Rung up the wrong way?** If it says cash and it was card, open the receipt and choose **It was all card**. You can do this until the till is closed.
+
 ## Stock
 
-Each sale comes off your stock. If the count says there aren't enough, the till still sells it and tells you to count. Things followed by batch or serial number can't be sold here: use an order.
+Each sale comes off your stock. If the count says there aren't enough, the till still sells it and tells you to count. For things followed by batch or serial number, scan or choose which one in the basket. If you can't tell, **Not sure** still sells it, but a recall won't find who had it.
 
 ## In your books
 
@@ -41,6 +43,7 @@ Each sale comes off your stock. If the count says there aren't enough, the till 
 | Sales and VAT | One entry for each VAT rate, each day |
 | Cash | Cash in Tills, until it's banked |
 | Card takings | Card Machine Takings, until your card company pays out |
+| Something bought with cash from the drawer | Its kind of cost, with the VAT claimed back if you have a VAT receipt |
 | Too much or too little cash | Till Differences |
 
 In **Bank**, match the card company's payout to the days it covers, and Biscuit records the fee. Cash you took out for the bank matches when it's paid in.
