@@ -4,6 +4,7 @@
 // and email them or download the list (customerGroups.ts).
 
 import React, { useMemo, useState } from 'react';
+import { groupsUsed } from '../packages/storage/src/automation';
 import { Download, Mail, Plus, Trash2, Users, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -25,7 +26,7 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
 
   const remove = async (g: CustomerGroup) => {
     const used = campaigns.filter(c => c.status === 'draft' && c.segment.groupId === g.id).length;
-    const autos = (await db.automations.toArray()).filter(a => a.trigger.groupId === g.id || a.steps.some(s => s.kind === 'only_if' && 'groupId' in s.condition && s.condition.groupId === g.id)).map(a => `“${a.name || 'Untitled'}”`);
+    const autos = (await db.automations.toArray()).filter(a => a.trigger.groupId === g.id || groupsUsed(a.steps).includes(g.id)).map(a => `“${a.name || 'Untitled'}”`);
     if (confirm(`Delete “${g.name}”? The customers in it aren’t touched.${used ? `\n\n${used} draft ${used === 1 ? 'campaign goes' : 'campaigns go'} to it, and will go to nobody until you choose someone else.` : ''}${autos.length ? `\n\nAutomations use it too: ${autos.join(', ')}. Nobody will start or get past a check on it.` : ''}`)) await db.customerGroups.delete(g.id);
   };
   const download = (g: CustomerGroup, list: Contact[]) => downloadCsv([['Name', 'Company', 'Email', 'Phone', 'Stage', 'Marketing consent'], ...list.map(c => [c.name, c.company || '', c.email, c.phone || '', c.stage, c.marketingConsent || 'unknown'])], `${g.name.replace(/[^\w -]+/g, '').trim() || 'group'}.csv`);

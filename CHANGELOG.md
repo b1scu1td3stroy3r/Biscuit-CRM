@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Automations that split** (27 December 2026)
+- Send people two ways depending on what they do, such as thanking those who accept a quote and reminding those who don't. ([guide](docs/marketing.md#automations))
+- A split can wait for something to happen: the yes side runs as soon as it does, and the no side when the time is up.
+- Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
+- If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
+- A new starting point: **Thank or remind after a quote**.
+
 **Sales territories** (27 December 2026)
 - Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
 - With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.

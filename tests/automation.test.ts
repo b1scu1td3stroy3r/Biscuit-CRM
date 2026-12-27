@@ -473,3 +473,145 @@ it('an email with no mailbox yet doesn’t end with a blank address', async () =
 });
 
 it('every starter is ready to switch on', () => { for (const s of STARTERS) expect(automationProblems(s.make()), s.title).toEqual([]); });
+
+describe('splitting', () => {
+  const split = (over: object): Step => ({ ...newStep('split'), within: undefined, ...over }) as Step;
+  const finish = () => newStep('finish');
+  const mails = () => mail.sent.map(m => m.subject);
+  const quote = (id: string, contactId: number, over: object = {}) => db.quotes.put({ id, number: 'Q-1', version: 1, contactId, status: 'sent', sentAt: after(0, 1).toISOString(), lines: [], payments: [], createdAt: '', updatedAt: after(0, 1).toISOString(), ...over } as any);
+  const journey = () => make([
+    split({ condition: { kind: 'quote_accepted' }, within: { amount: 5, unit: 'days' }, yes: [email({ subject: 'Thanks' })], no: [email({ subject: 'Reminder' })] }),
+    task(),
+  ], { trigger: { kind: 'quote_sent' } });
+
+  it('takes one side, then carries on with the steps after it', async () => {
+    await make([split({ condition: { kind: 'value_at_least', amount: 1000 }, yes: [email({ subject: 'Big' })], no: [email({ subject: 'Small' }), finish()] }), email({ subject: 'After' })]);
+    await customer({ dealValue: 5000 });
+    await runAutomations(after(0, 2));
+    expect(mails()).toEqual(['Big', 'After']);
+    await customer({ dealValue: 5 });
+    await runAutomations(after(0, 3));
+    expect(mails()).toEqual(['Big', 'After', 'Small']);
+    expect((await runs()).map(r => r.status)).toEqual(['done', 'done']);
+  });
+
+  it('goes the yes way as soon as it happens, and only once', async () => {
+    const id = await customer();
+    await journey();
+    await quote('q', id);
+    await runAutomations(after(0, 2));
+    await runAutomations(after(1));
+    expect(mails()).toEqual([]);
+    expect(await last()).toEqual(['waiting', 'Waiting to see if they accept a quote']);
+    expect((await runs())[0].log).toHaveLength(2);
+    await db.quotes.update('q', { status: 'accepted' });
+    await runAutomations(after(2));
+    await runAutomations(after(9));
+    expect(mails()).toEqual(['Thanks']);
+    expect(await db.tasks.count()).toBe(1);
+    expect((await runs())[0].deadline).toBeUndefined();
+  });
+
+  it('goes the no way when the time is up, not before', async () => {
+    const id = await customer();
+    await journey();
+    await quote('q', id);
+    await runAutomations(after(0, 2));
+    await runAutomations(after(5, 1));
+    expect(mails()).toEqual([]);
+    await runAutomations(after(5, 3));
+    expect(mails()).toEqual(['Reminder']);
+  });
+
+  it('never reminds anyone about a quote that was replaced or deleted', async () => {
+    const id = await customer();
+    await journey();
+    await quote('q1', id);
+    await quote('q2', id, { number: 'Q-2' });
+    await runAutomations(after(0, 2));
+    await db.quotes.update('q1', { status: 'superseded' });
+    await db.quotes.delete('q2');
+    await runAutomations(after(6));
+    expect(mails()).toEqual([]);
+    expect((await runs()).map(r => [r.status, r.log.at(-1)!.text]).sort()).toEqual([
+      ['stopped', 'Stopped here: the quote has gone'], ['stopped', 'Stopped here: the quote was replaced by a newer version'],
+    ]);
+  });
+
+  it('a group that has gone is not taken as a no', async () => {
+    const g = { ...newGroup(), name: 'VIP', rules: [{ kind: 'stage', is: true, stage: 'Lead' } as Rule] };
+    await db.customerGroups.put(g);
+    await make([{ ...newStep('wait'), amount: 1 } as Step, split({ condition: { kind: 'in_group', groupId: g.id }, no: [email({ subject: 'Not in it' })] })]);
+    await customer();
+    await runAutomations(after(0, 2));
+    await db.customerGroups.delete(g.id);
+    await runAutomations(after(2));
+    expect(mails()).toEqual([]);
+    expect(await last()).toEqual(['stopped', 'Stopped here: the group it asks about has gone']);
+  });
+
+  it('can split inside a split, and holds emails for checking on either side', async () => {
+    await make([split({ condition: { kind: 'stage_is', stage: 'Lead' }, yes: [split({ condition: { kind: 'value_at_least', amount: 10 }, no: [email({ subject: 'Inner' })] }), email({ subject: 'Outer' })] })], { review: true });
+    await customer({ dealValue: 1 });
+    await runAutomations(after(0, 2));
+    let r = (await runs())[0];
+    expect([r.status, (r.steps[r.at] as any).subject]).toEqual(['review', 'Inner']);
+    await skipEmail(r.id, after(0, 3));
+    await runAutomations(after(0, 4));
+    r = (await runs())[0];
+    expect([r.status, (r.steps[r.at] as any).subject]).toEqual(['review', 'Outer']);
+    await approveEmail(r.id, after(0, 5), 'pat@example.com');
+    await runAutomations(after(0, 6));
+    expect(mails()).toEqual(['Outer']);
+  });
+
+  it('for anyone else, only what’s happened since they started counts', async () => {
+    const id = await customer();
+    await quote('old', id, { status: 'accepted', decidedOn: '2027-01-02', updatedAt: '2027-01-02T09:00:00.000Z' });
+    await make([split({ condition: { kind: 'quote_accepted' }, within: { amount: 2, unit: 'days' }, yes: [email({ subject: 'Yes' })], no: [email({ subject: 'No' })] })], { trigger: { kind: 'stage', stage: 'Callback' } });
+    await db.contacts.update(id, { stage: 'Callback' });
+    await runAutomations(after(0, 2));
+    expect(mails()).toEqual([]);
+    await quote('new', id, { status: 'accepted', decidedOn: '2027-01-05', updatedAt: after(1).toISOString() });
+    await runAutomations(after(1, 1));
+    expect(mails()).toEqual(['Yes']);
+  });
+
+  it('sees an overdue invoice being paid, and someone getting in touch', async () => {
+    const id = await customer();
+    await db.invoices.put({ id: 'i', number: 'INV-1', contactId: id, status: 'sent', customerName: 'Pat', customerEmail: 'pat@example.com', issueDate: '2026-12-01', dueDate: '2027-01-04', lines: [{ description: 'x', quantity: 1, unitPrice: 10, vatCode: 'zero' }], payments: [], updatedAt: '' } as any);
+    await make([split({ condition: { kind: 'invoice_paid' }, within: { amount: 3, unit: 'days' }, yes: [email({ subject: 'Paid' })] }), split({ condition: { kind: 'in_touch' }, within: { amount: 3, unit: 'days' }, yes: [email({ subject: 'Spoke' })] })], { trigger: { kind: 'invoice_overdue' } });
+    await runAutomations(after(1));
+    await db.invoices.update('i', { status: 'paid' });
+    await runAutomations(after(2));
+    expect(mails()).toEqual(['Paid']);
+    await db.callLogs.add({ contactId: id, timestamp: after(2, 5).toISOString(), outcome: 'Spoke with DM' } as any);
+    await runAutomations(after(2, 6));
+    expect(mails()).toEqual(['Paid', 'Spoke']);
+  });
+
+  it('switching off stops someone waiting at a split', async () => {
+    const id = await customer();
+    const a = await journey();
+    await quote('q', id);
+    await runAutomations(after(0, 2));
+    await switchOff(a, after(1));
+    await db.quotes.update('q', { status: 'accepted' });
+    await runAutomations(after(2));
+    expect(mails()).toEqual([]);
+    expect((await runs())[0].status).toBe('stopped');
+  });
+
+  it('says what’s wrong with one, wherever it is', () => {
+    const p = (steps: Step[], over: Partial<Automation> = {}) => automationProblems({ ...newAutomation('', { name: 'x', steps }), ...over }).join(' ');
+    expect(p([split({}), task()])).toMatch(/Step 1: add a step to the yes or the no side/);
+    expect(p([task(), split({ no: [task(), email({ subject: '' })] })])).toBe('Step 2, no, 2: write a subject.');
+    expect(p([split({ yes: [finish(), task()] })])).toMatch(/never run/);
+    expect(p([split({ yes: [task()] })], { stopWhen: ['bought'] })).toMatch(/yes side would never run/);
+    expect(p([split({ no: [task()] })], { stopWhen: ['bought'] })).toBe('');
+    expect(p([split({ condition: { kind: 'quote_unanswered' }, yes: [task()] })])).toMatch(/quote is sent/);
+    const deep = (n: number): Step => split({ yes: n ? [deep(n - 1)] : [task()] });
+    expect(p([deep(2)])).toBe('');
+    expect(p([deep(3)])).toMatch(/3 deep/);
+  });
+});
