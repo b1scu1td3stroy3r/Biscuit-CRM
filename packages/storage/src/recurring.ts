@@ -7,9 +7,11 @@
 
 import { Contact, db } from './db';
 import { newRecordId } from './contract/ids';
+import { occurrence, Unit } from './repeatDates';
 import { addDays, Invoice, InvoiceLine, lineNet, newDraft, ukDate } from './invoicing';
 
-export type Unit = 'week' | 'month' | 'year';
+export { howOften, occurrence } from './repeatDates';
+export type { Unit } from './repeatDates';
 export interface RecurringInvoice {
   id: string;
   contactId?: number;
@@ -25,22 +27,16 @@ export interface RecurringInvoice {
   made: number;
   status: 'active' | 'paused' | 'ended';
   termsDays: number;
-  /** Who's buying. Consumers have their own rules for subscriptions, so their cards aren't kept (savedCards.ts). */
+  /** Who's buying. Subscriptions sold to people have rules of their own (subscriptions.ts). */
   buyer?: 'business' | 'consumer';
+  /** For a person: 'page' if they subscribe on a page of their own, or 'none' if the rules don't cover it. */
+  rules?: 'page' | 'none';
+  consumer?: import('./subscriptionStore').ConsumerSub;
   card?: import('./savedCards').SavedCard;
   /** The last time their card didn't work, until it does. */
   cardProblem?: { invoiceId: string; at: string; text: string };
   createdAt: string;
   updatedAt: string;
-}
-
-/** The date of invoice number n, counting from 0. Worked out from the start each time, so the 31st doesn't drift to the 28th. */
-export function occurrence(r: Pick<RecurringInvoice, 'start' | 'every' | 'unit'>, n: number): string {
-  if (r.unit === 'week') return addDays(r.start, 7 * r.every * n);
-  const [y, m, d] = r.start.split('-').map(Number);
-  const month = m - 1 + (r.unit === 'year' ? 12 : 1) * r.every * n;
-  const last = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, month, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
 /** The next invoice's date, or null if there won't be one. */
@@ -63,7 +59,6 @@ export function dueDates(r: RecurringInvoice, today: string): string[] {
   return out;
 }
 
-export const howOften = (r: Pick<RecurringInvoice, 'every' | 'unit'>) => (r.every === 1 ? `every ${r.unit}` : `every ${r.every} ${r.unit}s`);
 export const eachTime = (r: Pick<RecurringInvoice, 'lines'>) => Math.round(r.lines.reduce((t, l) => t + lineNet(l), 0) * 100) / 100;
 /** What the active ones come to in an average month, before VAT. */
 export function monthlyValue(rs: RecurringInvoice[], today: string): number {
@@ -83,7 +78,7 @@ export function recurringProblem(r: Pick<RecurringInvoice, 'contactId' | 'lines'
   return null;
 }
 
-type Details = Pick<RecurringInvoice, 'contactId' | 'customerName' | 'lines' | 'every' | 'unit' | 'start' | 'end' | 'termsDays' | 'buyer'>;
+type Details = Pick<RecurringInvoice, 'contactId' | 'customerName' | 'lines' | 'every' | 'unit' | 'start' | 'end' | 'termsDays' | 'buyer' | 'rules'>;
 
 /** Saves a new one, or changes to the lines, terms and end date. Those apply from the next invoice. */
 export async function saveRecurring(p: Details, today: string, id?: string): Promise<void> {
@@ -93,8 +88,12 @@ export async function saveRecurring(p: Details, today: string, id?: string): Pro
     const problem = recurringProblem(p, today, !!was?.made);
     if (problem) throw new Error(problem);
     if (was?.made && (p.start !== was.start || p.every !== was.every || p.unit !== was.unit || p.contactId !== was.contactId)) throw new Error('It has already billed, so its customer and dates can’t change. End it and start another.');
+    const terms = (x: Partial<RecurringInvoice>) => JSON.stringify([x.lines, x.every, x.unit, x.contactId, x.buyer, x.rules ?? 'none']);
+    if (was?.consumer && terms(p) !== terms(was)) throw new Error(was.consumer.joined ? 'They’ve subscribed at this price, so it can’t change. End it and offer them a new one.' : 'They’ve been sent a page with these terms. Take it back first, then change it.');
+    const page = p.buyer === 'consumer' && p.rules === 'page';
+    if (page && was?.made && !was.consumer) throw new Error('This has already billed them, so a sign-up page can’t be added. End it and start another.');
     const at = new Date().toISOString();
-    await db.recurringInvoices.put({ ...(was ?? { id: newRecordId(), made: 0, status: 'active', createdAt: at }), ...p, end: p.end || undefined, updatedAt: at });
+    await db.recurringInvoices.put({ ...(was ?? { id: newRecordId(), made: 0, status: 'active', createdAt: at }), ...p, end: page ? undefined : p.end || undefined, ...(page && !was?.consumer?.joined ? { status: 'paused' as const } : {}), updatedAt: at });
   });
 }
 
@@ -103,6 +102,7 @@ export async function setRecurringStatus(id: string, status: RecurringInvoice['s
     const r = await db.recurringInvoices.get(id);
     if (!r) throw new Error('That repeat invoice no longer exists.');
     if (r.status === 'ended') throw new Error('It has ended. Start another instead.');
+    if (status === 'active' && r.rules === 'page' && !r.consumer?.joined) throw new Error('They haven’t subscribed yet, so there’s nothing to bill.');
     let made = r.made;
     // Periods that began while it was paused aren't billed.
     if (r.status === 'paused' && status === 'active') while (occurrence(r, made) < today) made++;

@@ -52,9 +52,7 @@ Your key also needs **Payment Methods: Write** and **Customers: Read**.
 
 ### Selling to people, not businesses
 
-Biscuit won't keep a person's card. From 1 January 2027, contracts that renew by themselves and are sold to consumers have their own rules under the Digital Markets, Competition and Consumers Act 2024: key information before they sign up, reminders, cooling-off notices, and a way to leave online if they joined online. An email address alone isn't enough for that. Biscuit doesn't do these for you yet.
-
-**They can apply to repeat invoices without a card too.** Read the [government's guidance](https://www.gov.uk/search/all?keywords=consumer+subscription+contracts+guidance&order=relevance) or ask a solicitor if you bill people this way. This isn't legal advice.
+Biscuit keeps a person's card only if they [subscribed on a page of their own](subscriptions-for-people.md), where they can see what they agreed to and end it. Before each charge it checks whether they've ended it. If it can't find out, it doesn't charge.
 
 ## Typing a card in
 

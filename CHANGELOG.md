@@ -4,12 +4,18 @@
 
 **Orders, VAT and portal fixes** (27 December 2026)
 - New: **New sales order** on a customer's panel, for an order without a quote. The form existed but no button ever opened it. It uses the customer's own prices, and anything over your approval limits has to be a quote instead.
-- New: stock items can say what VAT they're sold with (Warehouse → edit an item). Quotes and orders start with it.
-- Fixed: an order with no VAT rate saved was invoiced with 20% VAT, even by a business that isn't registered for VAT.
+- New: stock items can say what VAT they're sold with (Procurement → Live Stock Levels → Edit). Quotes and orders start with it.
+- Fixed: an order with no VAT rate saved, such as one from an old version, would have been invoiced with 20% VAT, even by a business that isn't registered for VAT.
 - Fixed: pressing **Make sales order** twice could make two orders. Stock is now reserved and the order saved together, or not at all, and two orders raised at the same moment can't replace each other.
 - Fixed: Biscuit told the customer portal to delete anything it didn't recognise. If someone was using an older version, something a customer sent could be lost. It's now left for a newer one.
 - Fixed: customers added by import could be given an account number another customer already had. Ones already doubled up aren't changed.
 - Fixed: a loyalty reward couldn't be given to one of two customers with the same account number.
+
+**Subscriptions sold to people** (27 December 2026)
+- UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
+- Billing starts the day they subscribe. Once they have, the terms can't be changed.
+- Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
+- Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
 
 **Promo codes and loyalty** (27 December 2026)
 - Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
@@ -58,6 +64,7 @@
 - Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
 - If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
 - A new starting point: **Thank or remind after a quote**.
+
 **Biscuit Intelligence** (27 December 2026)
 - Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
 - Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.

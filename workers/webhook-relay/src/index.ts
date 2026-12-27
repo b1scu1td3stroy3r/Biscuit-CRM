@@ -8,6 +8,7 @@ import { handleRelayRequest } from '../../../packages/storage/src/edgeWorkerRela
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
 import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
 import { handleOutRequest } from '../../../packages/storage/src/outRelay';
+import { handleSubscriptionRequest } from '../../../packages/storage/src/subscriptionRelay';
 import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
 import { isTeam, TeamDesk, type TeamEnv } from '../../../packages/storage/src/teamRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
@@ -57,7 +58,7 @@ export class Relay {
       if (!isTeam(chat.who)) await this.chat.joined(ours);
       return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
     }
-    return (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
+    return (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleSubscriptionRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
   async webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
     return isTeam(ws.deserializeAttachment() as never) ? this.team.said(ws, data) : this.chat.said(ws, data);

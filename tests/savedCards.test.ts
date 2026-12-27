@@ -156,10 +156,10 @@ describe('in Biscuit', () => {
   });
   it('is for businesses only', async () => {
     const inv = await issueInvoice(await due({ buyer: 'consumer', card: kept }));
-    await expect(linkThatKeepsCard(inv.id, links)).rejects.toThrow(/as a business/);
-    await expect(chargeCard(INV, TODAY, calls())).rejects.toThrow(/as a business/);
+    await expect(linkThatKeepsCard(inv.id, links)).rejects.toThrow(/businesses, and for people who’ve subscribed/);
+    await expect(chargeCard(INV, TODAY, calls())).rejects.toThrow(/businesses, and for people who’ve subscribed/);
     await db.recurringInvoices.update(RID, { buyer: undefined });
-    await expect(chargeCard(INV, TODAY, calls())).rejects.toThrow(/as a business/);
+    await expect(chargeCard(INV, TODAY, calls())).rejects.toThrow(/businesses, and for people who’ve subscribed/);
     expect(charged).toEqual([]);
   });
   it('charges what’s owed, records it once and puts it with Stripe’s money', async () => {

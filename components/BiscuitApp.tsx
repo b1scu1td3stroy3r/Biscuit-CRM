@@ -47,6 +47,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startPortal } from '../packages/storage/src/portalClient';
+import { startSubs } from '../packages/storage/src/subscriptionStore';
 import { startCharging } from '../packages/storage/src/savedCards';
 import { startAutomations } from '../packages/storage/src/automationRunner';
 import type { Area } from '../packages/storage/src/briefing';
@@ -604,6 +605,7 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+  useEffect(() => (identity ? startSubs() : undefined), [!!identity]);
   // Saved cards, for people who can take payments, on a computer with Stripe connected.
   useEffect(() => (identity && (department === 'MD' || department === 'Finance') ? startCharging(() => loadData()) : undefined), [!!identity, department]); // eslint-disable-line react-hooks/exhaustive-deps
   // The same for boards (Boards → Automations), as whoever's signed in.

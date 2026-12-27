@@ -6,10 +6,10 @@
 // Stripe's names for it and its last four digits, which are no use without the
 // business's key.
 //
-// Businesses only. Since 1 January 2027 a subscription sold to a consumer needs
-// key information before they sign up, reminders, cooling-off notices and a way
-// to leave online (Digital Markets, Competition and Consumers Act 2024, Part 4
-// Chapter 2), which Biscuit doesn't do yet.
+// For businesses, and for people who subscribed on their own page
+// (subscriptions.ts), where they can see what they agreed to and end it. Nobody
+// else's card is kept: subscriptions sold to people have had rules of their own
+// since 1 January 2027.
 
 import { unrecordedCards } from './cardCheck';
 import { db } from './db';
@@ -40,6 +40,9 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 export const repeatIdOf = (invoiceId: string) => /^rec-(.+)-\d{4}-\d{2}-\d{2}$/.exec(invoiceId)?.[1];
 export const cardName = (c: Pick<SavedCard, 'brand' | 'last4'>) => `${c.brand ? c.brand[0].toUpperCase() + c.brand.slice(1) : 'Card'} ending ${c.last4}`;
 
+/** A business, or a person with a subscription that's running and a page to end it on. */
+export const mayKeep = (r: Pick<RecurringInvoice, 'buyer' | 'consumer'>) => r.buyer === 'business' || (r.buyer === 'consumer' && !!r.consumer?.joined && !r.consumer.ended);
+
 /** What they see beside the button when they pay. */
 export function termsFor(r: Pick<RecurringInvoice, 'lines' | 'every' | 'unit'>, amount: number, company: { name: string; email?: string }): string {
   if (!company.name.trim() || !company.email?.trim()) throw new Error('Add your business name and email in invoice settings first, so they know who’s keeping their card and how to cancel.');
@@ -51,7 +54,7 @@ export function termsFor(r: Pick<RecurringInvoice, 'lines' | 'every' | 'unit'>, 
 export async function linkThatKeepsCard(invoiceId: string, call: Ask = askLinks): Promise<Invoice> {
   const inv = await db.invoices.get(invoiceId), r = inv && await db.recurringInvoices.get(repeatIdOf(inv.id) || '');
   if (!inv || !r) throw new Error('That isn’t one of their repeat invoices.');
-  if (r.buyer !== 'business') throw new Error('Cards can only be kept for customers buying as a business. Press Change and say who’s buying.');
+  if (!mayKeep(r)) throw new Error('Cards can only be kept for businesses, and for people who’ve subscribed on their own page. Press Change and say who’s buying.');
   if (r.status !== 'active') throw new Error('This repeat isn’t running, so there’s nothing to keep a card for.');
   if (!isOpen(inv)) throw new Error('Issue the invoice first, or use the next one if it’s been paid.');
   return withPayLink(inv, call, termsFor(r, invoiceTotals(inv).gross, (await loadInvoiceSettings()).company));
@@ -72,7 +75,7 @@ export function cantCharge(r: RecurringInvoice | undefined, inv: Invoice, today:
   const c = r?.card;
   if (!r || !c || repeatIdOf(inv.id) !== r.id) return 'There’s no card for this.';
   if (r.status !== 'active') return 'This repeat isn’t running.';
-  if (r.buyer !== 'business') return 'Cards can only be charged for customers buying as a business.';
+  if (!mayKeep(r)) return 'Cards can only be charged for businesses, and for people who’ve subscribed on their own page.';
   if (inv.currency !== 'GBP') return 'Only invoices in pounds can be charged.';
   if (inv.status !== 'draft' && !isOpen(inv)) return 'There’s nothing to pay on it.';
   const owed = invoiceTotals(inv).balance;
@@ -84,14 +87,22 @@ export function cantCharge(r: RecurringInvoice | undefined, inv: Invoice, today:
 
 const setProblem = (id: string, cardProblem: RecurringInvoice['cardProblem']) => db.recurringInvoices.update(id, { cardProblem, updatedAt: new Date().toISOString() });
 
-export interface Calls { card?: Ask; links?: Ask; typed?: () => Promise<{ invoiceId: string }[]> }
+export interface Calls { card?: Ask; links?: Ask; typed?: () => Promise<{ invoiceId: string }[]>; /** Asks whether they've ended it. */ heard?: () => Promise<unknown> }
 /** Issues it if it's still a draft, charges what's owed and records the payment. */
 export async function chargeCard(invoiceId: string, today: string, calls: Calls = {}): Promise<Invoice> {
   if (isSample()) throw new Error('This is the sample business, so no card is charged.');
   const call = calls.card ?? ask, links = calls.links ?? askLinks;
-  const found = await db.invoices.get(invoiceId), r = await db.recurringInvoices.get(repeatIdOf(invoiceId) || '');
+  const found = await db.invoices.get(invoiceId);
+  let r = await db.recurringInvoices.get(repeatIdOf(invoiceId) || '');
   if (!found || !r) throw new Error('That invoice no longer exists.');
-  const no = cantCharge(r, found, today);
+  if (r.consumer) {
+    // They may have ended it a minute ago on their own page. If the relay can't say, nothing is charged.
+    try { await (calls.heard ?? (async () => { const { loadRelaySettings } = await import('./relayClient'); if (!loadRelaySettings()) throw new Error('Connect your relay on this computer.'); return (await import('./subscriptionStore')).syncSubs(); }))(); } catch (e: any) { throw new Error(`Biscuit couldn’t check whether they’ve ended it, so nothing was charged. ${e?.message || ''}`.trim()); }
+    r = await db.recurringInvoices.get(r.id);
+  }
+  const now = await db.invoices.get(invoiceId);
+  if (!now || !r) throw new Error('They’ve ended their subscription, so nothing was charged.');
+  const no = cantCharge(r, now, today);
   if (no) throw new Error(no);
   // Somebody may have read their card out over the phone already.
   if ((await (calls.typed ?? unrecordedCards)()).some((u) => u.invoiceId === invoiceId)) throw new Error('A card payment for this invoice is waiting to be recorded. Deal with that first.');
@@ -148,7 +159,7 @@ export async function endRepeat(id: string, today: string, call: Ask = ask): Pro
 export const LATEST_DAYS = 14;
 /** What would be charged by itself, or why someone needs to look first. */
 export function autoPlan(r: RecurringInvoice, invoices: Pick<Invoice, 'id' | 'status'>[], today: string): { charge?: string; make?: boolean; hold?: string } {
-  if (!r.card?.auto || r.status !== 'active' || r.buyer !== 'business') return {};
+  if (!r.card?.auto || r.status !== 'active' || !mayKeep(r)) return {};
   const dates = dueDates(r, today).map((d) => `rec-${r.id}-${d}`);
   const mine = invoices.filter((i) => repeatIdOf(i.id) === r.id && i.status !== 'paid' && i.status !== 'void').map((i) => i.id);
   const waiting = [...new Set([...mine, ...dates])];
