@@ -81,8 +81,33 @@ repository. In `workers/webhook-relay`:
 events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
+**Turn Cloudflare's logs off if you deployed one before this was added.** Your `wrangler.toml` is your
+own copy, so it won't change by itself. Add this to the end and deploy again:
+
+```toml
+[observability]
+enabled = false
+```
+
+Then open the Worker's **Observability** page in the dashboard and check nothing new appears. Anything
+already logged goes within 7 days.
+
+## What Cloudflare keeps
+
+- **Logs:** Cloudflare can log each request's address and the visitor's IP address for up to 7 days. Unsubscribe links
+  have the customer's email in the address, and booking, survey and `/in/` links have a secret in it.
+  Cloudflare hides some of these, but says not to rely on it. The settings above turn the logs off, and
+  `set-keys.sh` won't make keys until they are.
+- **Deleted data:** Cloudflare can restore this kind of storage to any point in the past 30 days. So
+  something Biscuit has collected, or that ran out, can still be recovered by whoever controls your
+  Cloudflare account for up to 30 days more. There's no setting to turn that off.
+- **What's readable in storage:** enquiries, bookings' details, survey answers, chats, calls, payment events,
+  unsubscribes and busy times are encrypted with `STORAGE_KEY`, which isn't kept with them. Your published forms,
+  surveys and help articles, the times that are booked, and daily counts aren't.
+- Whoever controls the Cloudflare account can change the relay's code, so turn on two-factor sign-in.
+
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `relayStore.ts` and
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `chatRelay.ts`, `bookingRelay.ts`, `surveyRelay.ts`, `helpRelay.ts`, `relayStore.ts` and
 `tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/liveChat.test.ts`, `tests/bookings.test.ts`, `tests/surveys.test.ts`, `tests/relayStore.test.ts`.
 
 
