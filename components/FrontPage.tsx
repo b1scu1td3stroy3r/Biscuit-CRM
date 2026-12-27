@@ -22,7 +22,7 @@ const DOES: [string, React.ReactNode][] = [
   ['Jobs and hire', 'Book work at customers’ addresses with photos, hours and a signature, hire out equipment, and invoice when it’s done.'],
   ['Builders and trades', <>Hold back the right amount from subcontractors, with <a href={GUIDES.cis.path}>CIS statements</a> and the figures for your monthly return.</>],
   ['A till', 'Sell over the counter for cash or on your own card machine, give refunds, and count up at the end of the day.'],
-  ['Your website', 'Enquiry forms, live chat, meeting booking and surveys. They run on a free Cloudflare account of your own, which you set up.'],
+  ['Your website', 'Make a simple website and host it yourself, or add enquiry forms, live chat, meeting booking and surveys. Those run on a free Cloudflare account of your own.'],
   ['Marketing', 'Emails from your own mailbox, follow-ups that run while Biscuit is open, and social posts to plan and check, with consent kept properly.'],
   ['Customer problems', 'Tickets with a history of who did what, and targets for answering in time.'],
   ['Your team', 'Rota, leave, training, hiring, messages and a handbook, when you take people on.'],
