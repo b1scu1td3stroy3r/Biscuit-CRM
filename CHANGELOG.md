@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Security** (audit of 27 December 2026)
+- Webhook relay: Cloudflare's request logs are now turned off in the set-up file. They could keep visitors' IP addresses, and customers' emails from unsubscribe links, for up to 7 days. **If you have a relay, add the setting and deploy it again** ([how](workers/webhook-relay/README.md#deploy)). The privacy notice now says Cloudflare can restore deleted relay data for 30 days.
 - Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.
 - Own servers: a file with an unreadable name no longer stops a space or your backups from loading; redirects aren't followed, so a backup can't be sent on to another server; an address with a username and password in it is refused, and taken out of storage if it was saved before.
 - Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
