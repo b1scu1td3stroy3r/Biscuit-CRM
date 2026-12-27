@@ -11,25 +11,30 @@ import { downloadCsv } from '../packages/storage/src/csv';
 import { addDays } from '../packages/storage/src/invoicing';
 import { taxYearStart } from '../packages/storage/src/simpleView';
 import { accountCode } from '../packages/storage/src/vat';
+import ShareBooks from './ShareBooks';
 
 const money = (n: number) => (n ? n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
 
 export default function AccountantPack() {
+  const [ledger, setLedger] = useState<JournalEntry[] | null>(null);
+  useEffect(() => { const s = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setLedger, error: () => setLedger([]) }); return () => s.unsubscribe(); }, []);
+  return <div className="space-y-8"><ShareBooks /><TrialView ledger={ledger} title="Or download the figures" /></div>;
+}
+
+export function TrialView({ ledger, title = 'Trial balance' }: { ledger: JournalEntry[] | null; title?: string }) {
   const today = new Date().toISOString().slice(0, 10);
   const start = taxYearStart(today);
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(`${Number(start.slice(0, 4)) + 1}-04-05`);
-  const [ledger, setLedger] = useState<JournalEntry[] | null>(null);
-  useEffect(() => { const s = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setLedger, error: () => setLedger([]) }); return () => s.unsubscribe(); }, []);
   const ok = !!from && !!to && from <= to;
   const t = useMemo(() => (ledger && ok ? trialBalance(ledger, from, to) : null), [ledger, from, to, ok]);
   const lastYear = () => { const y = addDays(start, -1); setFrom(taxYearStart(y)); setTo(y); };
   return (
-    <section aria-label="For your accountant" className="space-y-4 text-slate-100">
+    <section aria-label="Trial balance" className="space-y-4 text-slate-100">
       <div>
-        <h3 className="text-base font-bold">For your accountant</h3>
+        <h3 className="text-base font-bold">{title}</h3>
         <p className="max-w-2xl text-xs text-slate-400">A trial balance and every ledger entry for a period, as spreadsheets. They come from what’s recorded in Biscuit and haven’t been checked by an accountant.</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

@@ -30,6 +30,7 @@ export default function Privacy() {
         <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, nothing about you reaches Biscuit&apos;s servers except the hosting logs below.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
+        <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
       </ul>
 

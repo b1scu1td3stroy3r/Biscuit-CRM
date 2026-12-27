@@ -3031,7 +3031,7 @@ export default function FinanceDesk({
                   const inv = await issueFor(phonePaymentContact);
                   if (inv && isOpen(inv) && inv.currency === 'GBP') {
                     const take = Math.min(amount, invoiceTotals(inv).balance);
-                    const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card' });
+                    const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)' });
                     await mirrorToContact(after, [phonePaymentContact]);
                     settled = !isOpen(after);
                     if (amount > take) alert(`The card was charged £${amount.toFixed(2)}, but only £${take.toFixed(2)} was owed on ${inv.number}. Refund the difference or raise another invoice for it.`);
