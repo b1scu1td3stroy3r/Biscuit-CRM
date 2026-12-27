@@ -41,6 +41,31 @@ A bar from when each item starts to when it's due, with today marked. Choose whi
 
 Boards made before 27 December 2026 may have no start date. Add a date column called **Starts** and the roadmap picks it up.
 
+### All projects
+
+Press **All projects** on the **Boards** screen to see every project from every board you can open on one page. A board counts if it has a deadline, and either a budget or a percentage. The button appears once one of those boards has something on it.
+
+| | Why |
+|---|---|
+| **Needs attention** | Late, over budget, or its status has a red choice |
+| **Keep an eye on** | Progress is over 20 points behind the time gone, 90% of the budget is used, its status has an amber choice, something linked to it is late, or it has no deadline |
+| **On track** | None of those |
+
+Each one says why. **Spent** adds up columns called cost, spent or spend on boards linked to the project, such as materials for a building site. It isn't taken from your accounts, so it's only as complete as what's typed in. If nothing with a cost column is linked, only the budget shows. There's a **Projects needing attention** tile for dashboards too.
+
+### Automations
+
+Open a board and press **Automations**. You need to have made the board, or manage people.
+
+- **What starts it:** an item is added, a choice changes (a repair becomes **Approved**), or a date comes up (3 days before an MOT).
+- **What it does:** tells someone, adds a task, changes a choice, sets a date, or adds an item to a board. An item it adds is linked to the same thing where the boards share a link, so a failed check on a van can add a repair for that van. Use **Insert** to put a column's contents in the words.
+- **Telling someone** leaves a comment that's waiting on their **Boards** screen. It doesn't send email or a phone notification.
+- **Where it runs:** on the computer that switched it on, about once a minute while Biscuit is open there and you're signed in. It catches up when it's next opened. Automations aren't shared through team sync. If two people set up the same one, it happens twice.
+- **What counts:** changes after it was switched on. If a choice changes and changes back between checks, it isn't noticed. Items added by an automation don't set off "an item is added".
+- **A flood:** if more than 25 things set it off at once, nothing happens until you decide.
+- **Loops:** an automation acts on one item at most 3 times a day, and switches off after 100 times in a day.
+- **If something's wrong:** it switches off and says why, for example when a column it uses is deleted. Restoring a backup switches them all off.
+
 ### Comments
 
 Open an item to comment on it. Write @ and a name, or use **Mention someone**, and it's waiting at the top of that person's **Boards** screen until they open it. Only people who can open the board can be mentioned. Nothing is emailed, and on other computers it arrives with the next team sync.
