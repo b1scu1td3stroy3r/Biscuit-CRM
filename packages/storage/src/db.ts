@@ -688,6 +688,9 @@ export class BiscuitDB extends Dexie {
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
+  website!: Table<import('./website').SiteRow, string>;
+  webPages!: Table<import('./website').WebPage, string>;
+  webPics!: Table<import('./website').WebPic, string>;
   trainingPics!: Table<import('./courses').TrainingPic, string>;
   automations!: Table<import('./automation').Automation, string>;
   automationRuns!: Table<import('./automation').AutomationRun, string>;
@@ -1044,8 +1047,14 @@ export class BiscuitDB extends Dexie {
     this.version(55).stores({
       trainingPics: 'id, moduleId'
     });
-    // What the phone system says about incoming calls (missedCalls.ts), and lists of people to ring (callCampaigns.ts).
+    // The business's own website: how it looks, its pages and its pictures (website.ts).
     this.version(56).stores({
+      website: 'id',
+      webPages: 'id',
+      webPics: 'id'
+    });
+    // What the phone system says about incoming calls (missedCalls.ts), and lists of people to ring (callCampaigns.ts).
+    this.version(57).stores({
       phoneEvents: 'id, at',
       phoneSetup: 'id',
       callCampaigns: 'id',

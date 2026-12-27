@@ -11,6 +11,12 @@
 - Fixed: a phone system saying "unanswered" was read as answered.
 - Fixed: the next step chosen for one call could carry over to the next.
 
+**Your own website** (27 December 2026)
+- Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
+- Download it as plain files and put it on your own hosting. Biscuit doesn't host it.
+- It checks what's missing first, including the business details the law asks for, and shows what's changed since last time.
+- It has no code, no cookies and no tracking, so it needs no cookie banner.
+
 **Fixes from finishing the test list** (27 December 2026)
 - Calls: a competitor's name is spotted however it's written down. Speech recognition splits names, so "Fastprint" came out as "fast print" and was missed.
 - Forms: something that only needs one person to agree no longer says "step 1 of 2".
