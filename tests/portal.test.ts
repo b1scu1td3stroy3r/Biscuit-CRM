@@ -258,12 +258,13 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     await biscuit('PUT', `${pat.customer}/access/${pat.id}/copy`, await lockCopy(pat.customer, pat.id, pat.publicKey, { business: { name: nasty, phone: nasty, email: nasty }, customer: nasty, updated: 'soon' }));
     const fresh = await invite('Pat');
     const home = await call('/', { cookie: pat.cookie });
-    expect(await home.clone().text()).not.toMatch(/<script|<img|"">/);
+    const hostile = async (r: Response) => { const html = (await r.text()).toLowerCase(); return ['<script', '<img'].filter((tag) => html.includes(tag)); };
+    expect(await home.clone().text()).toContain('&quot;&gt;&lt;script&gt;');
     for (const r of [home, await call('/'), await call('/nowhere'), await call(fresh.link), await call('/in/x'), await call('/sign-out', { method: 'POST', cookie: pat.cookie }), await call('/sign-out', { method: 'POST', cookie: pat.cookie, origin: null })]) {
       const h = r.headers, csp = h.get('content-security-policy')!;
       expect(csp).toMatch(/^default-src 'none'; style-src 'nonce-[\w-]{43}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'$/);
       expect([h.get('cache-control'), h.get('referrer-policy'), h.get('x-content-type-options'), h.get('x-robots-tag'), h.get('access-control-allow-origin')]).toEqual(['no-store', 'same-origin', 'nosniff', 'noindex, nofollow', null]);
-      expect(await r.text()).not.toMatch(/<script|onerror=alert\(1\)>/);
+      expect(await hostile(r)).toEqual([]);
     }
   });
 
