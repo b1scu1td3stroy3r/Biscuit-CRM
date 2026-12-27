@@ -11,7 +11,11 @@ import { BookOpen, CheckCircle2, ExternalLink, GraduationCap, Plus, Trash2, User
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { scopeOf, TIERS, Tier } from '../packages/storage/src/progression';
 import { AssignmentState, canAssign, canWriteModules, MAX_TRAINING_XP, QuizQuestion, stateOf, TrainingAssignment, TrainingModule } from '../packages/storage/src/training';
-import { assign, complete, reopen, saveModule, unassign } from '../packages/storage/src/trainingStore';
+import { assign, complete, reopen, saveModule, startFrom, tidyPics, unassign } from '../packages/storage/src/trainingStore';
+import { dueACheck, gaps, lessonsDone } from '../packages/storage/src/courses';
+import { STARTER_COURSES } from '../packages/storage/src/starterCourses';
+import { CertificateButton, CoursePlayer, EarlierTimes, FillIn, LessonsEditor, newQuestion, OriginNote, QuestionEditor } from './Courses';
+import { ukDate } from '../packages/storage/src/invoicing';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const DEPARTMENTS = ['Sales', 'Customer Services', 'Operations', 'Procurement', 'Finance', 'Marketing', 'HR', 'IT', 'MD'];
@@ -35,6 +39,8 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
   const [answers, setAnswers] = useState<number[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [assigning, setAssigning] = useState<{ moduleId: string; people: number[]; dueOn: string } | null>(null);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -73,8 +79,10 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
     if (!draft) return;
     setMsg(null);
     try {
-      await saveModule({ ...draft, status: status || draft.status, xp: Number(draft.xp) || 0, renewMonths: draft.renewMonths ? Number(draft.renewMonths) : undefined, minutes: draft.minutes ? Number(draft.minutes) : undefined });
-      setDraft(null);
+      const saved = await saveModule({ ...draft, status: status || draft.status, xp: Number(draft.xp) || 0, renewMonths: draft.renewMonths ? Number(draft.renewMonths) : undefined, minutes: draft.minutes ? Number(draft.minutes) : undefined });
+      await tidyPics(saved.id);
+      // A new course stays open, so pictures can go in.
+      setDraft(!draft.id && saved.lessons?.length && status !== 'published' ? { ...saved } : null);
       setMsg(status === 'published' ? 'Published. Anyone in its audience now has it on their list.' : 'Saved.');
       await load();
     } catch (e: any) { setMsg(e?.message || 'Could not save the module.'); }
@@ -106,7 +114,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
           {(['mine', ...(assigner ? ['team'] : []), ...(writer ? ['modules'] : [])] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => { setView(v as any); setMsg(null); }}
               className={`px-3 py-1 rounded-md font-semibold ${view === v ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}>
-              {v === 'mine' ? `My training (${mine.filter((r) => stateOf(r, today) !== 'done').length})` : v === 'team' ? 'My team' : 'Modules'}
+              {v === 'mine' ? `My training (${mine.filter((r) => stateOf(r, today) !== 'done').length})` : v === 'team' ? 'My team' : 'Courses and modules'}
             </button>
           ))}
         </div>
@@ -126,19 +134,22 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
                 </div>
                 {m.summary && <p className="text-[11px] text-slate-400">{m.summary}</p>}
                 <p className="text-[10px] text-slate-500">
-                  {m.minutes ? `${m.minutes} min · ` : ''}{m.xp ? `+${m.xp} XP · ` : ''}{r.dueOn && r.status !== 'completed' ? `due ${r.dueOn}` : ''}{r.completedOn ? `done ${r.completedOn}` : ''}{r.expiresOn ? ` · renew by ${r.expiresOn}` : ''}
+                  {[m.lessons?.length && `${r.status === 'completed' ? m.lessons.length : `${lessonsDone(m, r)} of ${m.lessons.length}`} lessons`, m.minutes && `${m.minutes} min`, m.xp && `+${m.xp} XP`, r.status !== 'completed' && r.dueOn && `due ${ukDate(r.dueOn)}`, r.status === 'completed' && r.completedOn && `done ${ukDate(r.completedOn)}`, r.status === 'completed' && r.expiresOn && `renew by ${ukDate(r.expiresOn)}`].filter(Boolean).join(' · ')}
                 </p>
                 <div className="flex gap-2 pt-1">
-                  {r.status !== 'completed' && <button onClick={() => { setOpenId(r.id); setAnswers([]); setMsg(null); }} className={`${btn} bg-amber-500 text-slate-950`}><BookOpen className="w-3.5 h-3.5" /> Start</button>}
+                  {r.status !== 'completed' && <button onClick={() => { setOpenId(r.id); setAnswers([]); setMsg(null); }} className={`${btn} bg-amber-500 text-slate-950`}><BookOpen className="w-3.5 h-3.5" /> {r.done?.length ? 'Carry on' : 'Start'}</button>}
+                  {r.status === 'completed' && <CertificateButton a={r} title={m.title} />}
                   {(st === 'expiring' || st === 'expired') && <button onClick={async () => { await reopen(r.id); await load(); }} className={`${btn} border border-slate-700 text-slate-200`}>Redo now</button>}
                 </div>
+                <EarlierTimes a={r} />
               </div>
             );
           })}
         </div>
       )}
 
-      {view === 'mine' && open && openModule && (
+      {view === 'mine' && open && !!openModule?.lessons?.length && <CoursePlayer key={open.id} m={openModule} a={open} onBack={() => setOpenId(null)} onChanged={(finished) => { void load(); if (finished) onChanged?.(); }} />}
+      {view === 'mine' && open && openModule && !openModule.lessons?.length && (
         <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-slate-100">{openModule.title}</h4>
@@ -180,7 +191,8 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
                         const a = rows.find((r) => r.moduleId === m.id && r.employeeId === p.id);
                         if (!a) return <td key={m.id} className="px-3 py-2 text-slate-600">—</td>;
                         const st = stateOf(a, today);
-                        return <td key={m.id} className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full border ${STATE_STYLE[st]}`}>{STATE_LABEL[st]}</span>
+                        return <td key={m.id} className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full border ${STATE_STYLE[st]}`}>{a.status !== 'completed' && m.lessons?.length && a.done?.length ? `${lessonsDone(m, a)} of ${m.lessons.length} lessons` : STATE_LABEL[st]}</span>
+                          {a.status === 'completed' && <span className="ml-1 inline-block"><CertificateButton a={a} title={m.title} /></span>}
                           {a.status !== 'completed' && <button aria-label={`Remove ${m.title} from ${p.name}`} onClick={async () => { await unassign(a.id); await load(); }} className="ml-1 text-slate-600 hover:text-rose-300"><Trash2 className="w-3 h-3 inline" /></button>}</td>;
                       })}
                     </tr>
@@ -215,6 +227,9 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
       {view === 'modules' && writer && !draft && (
         <div className="space-y-2">
           <button onClick={() => setDraft(blank(me.name))} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="w-3.5 h-3.5" /> New module</button>
+          <button onClick={() => setDraft({ ...blank(me.name), lessons: [{ id: crypto.randomUUID(), title: '', body: '' }] })} className={`${btn} ml-2 bg-amber-500 text-slate-950`}><Plus className="w-3.5 h-3.5" /> New course</button>
+          <button aria-expanded={starting} onClick={() => setStarting(!starting)} className={`${btn} ml-2 border border-slate-700 text-slate-200`}>Start from a ready-made one</button>
+          {starting && <ul className="grid gap-2 md:grid-cols-2">{STARTER_COURSES.map((c) => { const had = modules.find((m) => m.origin?.id === c.id && m.status !== 'archived'); return <li key={c.id} className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5"><h4 className="text-sm font-semibold text-slate-100">{c.title}</h4><p className="text-xs text-slate-400">{c.summary} {c.lessons.length} lessons and a quiz.</p>{c.caution && <p className="text-xs text-amber-200">{c.caution}</p>}{had ? <p className="text-xs text-slate-400">You have this one already.</p> : <button className={`${btn} bg-amber-500 text-slate-950`} onClick={async () => { setMsg(null); try { const m = await startFrom(c, me.name); setStarting(false); setDraft({ ...m }); await load(); setMsg('It’s a draft, so nobody else has it yet. Fill in the gaps, read it through, then publish it.'); } catch (e: any) { setMsg(e?.message || 'Could not add that.'); } }}>Use this</button>}</li>; })}</ul>}
           {modules.length === 0 && <p className="text-xs text-slate-500">No modules yet. Write your own (inductions, fire safety, how you do things) or link to an outside course.</p>}
           {modules.map((m) => {
             const done = rows.filter((r) => r.moduleId === m.id && r.status === 'completed').length;
@@ -223,7 +238,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
               <div key={m.id} className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5">
                 <div>
                   <p className="text-xs font-semibold text-slate-100">{m.title} <span className="text-[10px] text-slate-500 font-normal">· {m.status}{m.renewMonths ? ` · renew every ${m.renewMonths} months` : ''}</span></p>
-                  <p className="text-[10px] text-slate-500">{done}/{total} completed · +{m.xp} XP{m.quiz?.length ? ` · ${m.quiz.length}-question quiz` : ''}</p>
+                  <p className="text-[10px] text-slate-500">{done}/{total} completed · +{m.xp} XP{m.lessons?.length ? ` · ${m.lessons.length} lessons` : ''}{m.quiz?.length ? ` · ${m.quiz.length}-question quiz` : ''}{m.status === 'draft' && m.origin && gaps(m).length ? ` · ${gaps(m).length} things to fill in` : ''}{m.origin?.sources.length && dueACheck(m.origin, today) ? <span className="text-amber-300"> · facts need checking again</span> : ''}</p>
                 </div>
                 <button onClick={() => setDraft({ ...m })} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>
               </div>
@@ -232,15 +247,18 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
         </div>
       )}
 
-      {view === 'modules' && writer && draft && (
+      {view === 'modules' && writer && draft && looking && <CoursePlayer m={draft as TrainingModule} onBack={() => setLooking(false)} />}
+      {view === 'modules' && writer && draft && !looking && (
         <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5 space-y-3">
+          <FillIn draft={draft} onChange={(d) => { setDraft(d); setMsg(null); }} />
+          <OriginNote draft={draft} today={today} onChange={setDraft} />
           <div className="grid md:grid-cols-2 gap-3">
             <label className="text-[11px] text-slate-400 space-y-1">Title<input aria-label="Module title" className={input} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
             <label className="text-[11px] text-slate-400 space-y-1">One-line summary<input className={input} value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} /></label>
           </div>
-          <label className="block text-[11px] text-slate-400 space-y-1">The training itself (leave a blank line between paragraphs)<textarea aria-label="Module material" rows={6} className={input} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>
+          {draft.lessons?.length ? <LessonsEditor draft={draft} onChange={setDraft} /> : <label className="block text-[11px] text-slate-400 space-y-1">The training itself (leave a blank line between paragraphs)<textarea aria-label="Module material" rows={6} className={input} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>}
           <div className="grid md:grid-cols-4 gap-3">
-            <label className="text-[11px] text-slate-400 space-y-1">Or a link to a course<input className={input} placeholder="https://" value={draft.link || ''} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></label>
+            {!draft.lessons?.length && <label className="text-[11px] text-slate-400 space-y-1">Or a link to a course<input className={input} placeholder="https://" value={draft.link || ''} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></label>}
             <label className="text-[11px] text-slate-400 space-y-1">Minutes<input type="number" min={1} className={input} value={draft.minutes ?? ''} onChange={(e) => setDraft({ ...draft, minutes: e.target.value ? Number(e.target.value) : undefined })} /></label>
             <label className="text-[11px] text-slate-400 space-y-1">XP for finishing (max {MAX_TRAINING_XP})<input aria-label="XP for finishing" type="number" min={0} max={MAX_TRAINING_XP} className={input} value={draft.xp} onChange={(e) => setDraft({ ...draft, xp: Number(e.target.value) })} /></label>
             <label className="text-[11px] text-slate-400 space-y-1">Renew every (months, blank = once)<input type="number" min={1} max={120} className={input} value={draft.renewMonths ?? ''} onChange={(e) => setDraft({ ...draft, renewMonths: e.target.value ? Number(e.target.value) : undefined })} /></label>
@@ -254,25 +272,15 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
           </fieldset>
           <fieldset className="space-y-2">
             <legend className="text-[11px] text-slate-400">Quiz (optional) · pass mark <input type="number" min={1} max={100} value={draft.passMark ?? 80} onChange={(e) => setDraft({ ...draft, passMark: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 text-slate-200" />%</legend>
-            {(draft.quiz || []).map((q, qi) => (
-              <div key={qi} className="rounded-lg border border-slate-800 p-2 space-y-1">
-                <div className="flex gap-2"><input aria-label={`Question ${qi + 1}`} className={input} placeholder={`Question ${qi + 1}`} value={q.q} onChange={(e) => setQuiz(draft.quiz!.map((x, i) => i === qi ? { ...x, q: e.target.value } : x))} />
-                  <button aria-label={`Delete question ${qi + 1}`} onClick={() => setQuiz(draft.quiz!.filter((_, i) => i !== qi))} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></div>
-                {q.options.map((o, oi) => (
-                  <label key={oi} className="flex items-center gap-2 text-[11px] text-slate-400">
-                    <input type="radio" name={`ans${qi}`} checked={q.answer === oi} onChange={() => setQuiz(draft.quiz!.map((x, i) => i === qi ? { ...x, answer: oi } : x))} aria-label={`Answer ${oi + 1} is correct`} />
-                    <input className={input} placeholder={`Answer ${oi + 1}`} value={o} onChange={(e) => setQuiz(draft.quiz!.map((x, i) => i === qi ? { ...x, options: x.options.map((y, j) => j === oi ? e.target.value : y) } : x))} />
-                  </label>
-                ))}
-              </div>
-            ))}
-            <button onClick={() => setQuiz([...(draft.quiz || []), { q: '', options: ['', '', '', ''], answer: 0 }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add question</button>
+            {(draft.quiz || []).map((q, qi) => <QuestionEditor key={qi} q={q} name={`Question ${qi + 1}`} onChange={(x) => setQuiz(draft.quiz!.map((y, i) => (i === qi ? x : y)))} onRemove={() => setQuiz(draft.quiz!.filter((_, i) => i !== qi))} />)}
+            <button onClick={() => setQuiz([...(draft.quiz || []), newQuestion()])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add question</button>
           </fieldset>
           <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
             <button onClick={() => save('published')} className={`${btn} bg-emerald-500 text-slate-950`}>Publish</button>
             <button onClick={() => save(draft.status === 'published' ? 'published' : 'draft')} className={`${btn} border border-slate-700 text-slate-200`}>Save</button>
+            {!!draft.lessons?.length && <button onClick={() => setLooking(true)} className={`${btn} border border-slate-700 text-slate-200`}>See it as staff will</button>}
             {draft.id && draft.status !== 'archived' && <button onClick={() => save('archived')} className={`${btn} text-slate-400`}>Archive</button>}
-            <button onClick={() => setDraft(null)} className={`${btn} text-slate-400`}>Cancel</button>
+            <button onClick={() => { if (draft.id) void tidyPics(draft.id); setDraft(null); }} className={`${btn} text-slate-400`}>Cancel</button>
           </div>
         </div>
       )}
