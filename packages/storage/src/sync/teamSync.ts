@@ -34,6 +34,7 @@ import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger,
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
+import { mergeCustomer } from './customerMerge';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
@@ -597,7 +598,8 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
- * a payment (both are kept), and records both people left the same. Skipped
+ * a payment (both are kept), customers where they changed different details, and
+ * records both people left the same. Skipped
  * for people who can only view.
  */
 export async function combinePayments(engine: SyncEngine, spaceId: string, report: SyncReport): Promise<void> {
@@ -605,7 +607,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
     const versions = versionsOf(r);
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(engine.before(r.id), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

@@ -22,6 +22,9 @@ import type { BatchRef, ChangeBatch, ChangeLogStore, RecordChange, RecordStatus,
 const MAX_BATCH_CHANGES = 5_000;
 /** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
 const CHANGES_PER_FILE = 1_000;
+/** Kinds of record whose last few versions are kept, so two people's changes can be put together (customerMerge.ts). */
+const KEEPS_BEFORE = new Set(['contact']);
+const VERSIONS_KEPT = 20;
 const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface SyncState {
@@ -41,6 +44,8 @@ export interface SyncState {
   appliedMutations: Record<string, true>;
   /** Per record: versions that a later version was built on, or that were resolved. */
   superseded: Record<string, Record<string, true>>;
+  /** For KEEPS_BEFORE: what each recent version was built on, and what it said once something replaced it. This device's own, never sent. */
+  before?: Record<string, Record<string, { from: string[]; data?: Record<string, unknown> }>>;
   /** Last error per space, e.g. permission_denied. */
   spaceErrors: Record<string, StorageError['kind']>;
 }
@@ -172,6 +177,30 @@ export class SyncEngine {
     return Object.values(this.state.records).filter((r) => r.conflicts.some((c) => !agree(c, r))).map(clone);
   }
 
+  /**
+   * The record as it was before its conflicting versions went separate ways.
+   * Null if this device doesn't know, which is never a reason to guess.
+   */
+  before(id: string): Record<string, unknown> | null {
+    const r = this.state.records[id], known = this.state.before?.[id];
+    if (!r || !known || !r.conflicts.length || [r, ...r.conflicts].some((v) => v.deleted)) return null;
+    const older = (version: string) => {
+      const seen = new Set<string>(), todo = [version];
+      while (todo.length) {
+        const v = todo.pop()!;
+        for (const f of Object.hasOwn(known, v) ? known[v].from : []) if (!seen.has(f)) { seen.add(f); todo.push(f); }
+      }
+      return seen;
+    };
+    const lines = [r, ...r.conflicts].map((v) => older(v.version));
+    const shared = [...lines[0]].filter((v) => lines.every((l) => l.has(v))).sort();
+    const last = shared.pop();
+    // If the versions meet at two places and neither came from the other, there's no single "before".
+    if (!last || !Object.hasOwn(known, last) || !shared.every((v) => older(last).has(v))) return null;
+    const data = known[last].data;
+    return data ? clone(data) : null;
+  }
+
   status(id: string): RecordStatus {
     const r = this.state.records[id];
     if (!r) return 'local_only';
@@ -262,6 +291,7 @@ export class SyncEngine {
       (h) => !superseded[h.version] && h.version !== c.version
     );
     if (!superseded[c.version]) heads.push(incoming);
+    if (KEEPS_BEFORE.has(current?.entityType ?? c.entityType)) this.remember(c, incoming, current ? [head(current), ...current.conflicts] : [], heads);
     if (!heads.length) return; // everything here has been built on already
 
     heads.sort((x, y) => y.version.localeCompare(x.version));
@@ -276,6 +306,21 @@ export class SyncEngine {
       updatedBy: winner.updatedBy,
       conflicts: rest.sort((x, y) => x.version.localeCompare(y.version)),
     };
+  }
+
+  /** Keeps what a version said when something is built on it. Nothing is kept of a deleted record. */
+  private remember(c: RecordChange, incoming: SyncedRecord['conflicts'][number], were: SyncedRecord['conflicts'], heads: SyncedRecord['conflicts']): void {
+    const all = (this.state.before ??= {});
+    if (incoming.deleted || heads.some((h) => h.deleted)) { delete all[c.id]; return; }
+    const known = Object.hasOwn(all, c.id) ? all[c.id] : (all[c.id] = {});
+    known[c.version] = { from: [...new Set([c.baseVersion, ...(c.resolves ?? [])].filter((v): v is string => !!v))] };
+    const showing = new Set(heads.map((h) => h.version));
+    for (const v of [...were, incoming]) {
+      if (showing.has(v.version) || v.deleted) continue;
+      known[v.version] = { from: Object.hasOwn(known, v.version) ? known[v.version].from : [], data: v.data };
+    }
+    const old = Object.keys(known).filter((v) => !showing.has(v)).sort();
+    for (const v of old.slice(0, Math.max(0, old.length - VERSIONS_KEPT))) delete known[v];
   }
 
   // ---- talking to the provider ----
