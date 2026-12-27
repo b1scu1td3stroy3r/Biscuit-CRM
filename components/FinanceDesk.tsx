@@ -58,6 +58,7 @@ import ExpensesDesk from './ExpensesDesk';
 import FixedAssets from './FixedAssets';
 import CashFlowPanel from './CashFlowPanel';
 import AccountantPack from './AccountantPack';
+import AskBiscuit from './AskBiscuit';
 import BudgetsPanel from './BudgetsPanel';
 import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
@@ -1308,6 +1309,7 @@ export default function FinanceDesk({
       </>}
 
       {/* VIEW 1: DASHBOARD OVERVIEW */}
+      {activeTab === 'dashboard' && <AskBiscuit onOpen={setActiveTab} />}
       {activeTab === 'dashboard' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Quick Actions & Compliance */}
