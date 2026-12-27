@@ -23,3 +23,12 @@ A matching invoice can be **approved for payment**. It goes to Finance → Recei
 ## Moving from the old stock list
 
 Stock that older versions kept in a single block moves into the stock table automatically on first load (made-up demo rows excluded), with an opening-stock movement for each item.
+
+## Checking deliveries
+
+Tick **Check first** when recording a delivery, or set a stock item to always be checked. What arrives is counted in but held as reserved, so no order or job can take it. Under **To check**, pass it, or say how many failed, what was wrong and what happens to them:
+
+- **Going back to the supplier:** they come off stock and off what the purchase order has received. The order opens again for replacements, and the supplier invoice check won't match if they're billed. If that invoice is already approved for payment, Biscuit tells you to ask for a credit note instead.
+- **Written off:** they come off stock. The purchase order is unchanged.
+
+The rest go to orders waiting for them. Each supplier's failures are added up underneath.

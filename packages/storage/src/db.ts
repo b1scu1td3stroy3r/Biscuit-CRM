@@ -139,6 +139,8 @@ export interface InventoryItem {
   /** What it costs to buy (for purchase orders and stock value). */
   unitCost?: number;
   preferredVendor?: string;
+  /** Hold deliveries of this until someone has checked them (qualityChecks.ts). */
+  checkOnArrival?: boolean;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -661,6 +663,9 @@ export class BiscuitDB extends Dexie {
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
   jobs!: Table<import('./jobs').Job, string>;
   jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  equipment!: Table<import('./equipment').Equipment, string>;
+  equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
+  qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
@@ -816,6 +821,12 @@ export class BiscuitDB extends Dexie {
       jobs: 'id, date, status, contactId, employeeId',
       jobPhotos: 'id, jobId',
       recurringInvoices: 'id, contactId, status'
+    });
+    // Equipment and what's been done to it, and checks on deliveries.
+    this.version(29).stores({
+      equipment: 'id, contactId',
+      equipmentLog: 'id, equipmentId',
+      qualityChecks: 'id, status'
     });
   }
 }

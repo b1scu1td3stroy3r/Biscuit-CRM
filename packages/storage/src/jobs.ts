@@ -9,6 +9,8 @@ import { hours } from './timeTracking';
 import { Invoice, InvoiceLine, lineNet } from './invoicing';
 import { normaliseSku } from './stock';
 import type { VatCode } from './vat';
+import { occurrence, Unit } from './recurring';
+import type { WorkKind } from './equipment';
 
 export interface JobMaterial {
   id: string;
@@ -21,6 +23,9 @@ export interface JobMaterial {
   /** What one cost you, before VAT. */
   unitCost?: number;
 }
+
+/** A run of visits: this is number n, counting from 0, and later ones keep to the first one's date. */
+export interface Repeat { id: string; start: string; n: number; every: number; unit: Unit; end?: string }
 
 export type JobStatus = 'booked' | 'started' | 'done' | 'cancelled';
 
@@ -46,7 +51,14 @@ export interface Job {
   finishedBy?: string;
   /** How long it took. */
   minutes: number;
-  pricing: 'fixed' | 'time';
+  /** 'quote' charges exactly what the customer accepted. */
+  pricing: 'fixed' | 'time' | 'quote';
+  quote?: { id: string; label: string; lines: InvoiceLine[]; depositPct: number; deposit: number };
+  /** The visits after this one, booked as each is finished. */
+  repeat?: Repeat;
+  /** What's being serviced or repaired (equipment.ts). */
+  equipmentId?: string;
+  equipmentWork?: WorkKind;
   fixedPrice?: number;
   /** Pounds an hour charged, before VAT. */
   rate?: number;
@@ -68,7 +80,7 @@ export const JOB_STATUS: Record<JobStatus, string> = { booked: 'Booked', started
 const round = (n: number) => Math.round(n * 100) / 100;
 const num = (n: unknown) => Number(n) || 0;
 
-export function bookingProblem(j: Pick<Job, 'contactId' | 'title' | 'address' | 'date' | 'startTime' | 'plannedMinutes' | 'pricing' | 'fixedPrice' | 'rate' | 'costRate'>): string | null {
+export function bookingProblem(j: Pick<Job, 'contactId' | 'title' | 'address' | 'date' | 'startTime' | 'plannedMinutes' | 'pricing' | 'fixedPrice' | 'rate' | 'costRate'> & Pick<Partial<Job>, 'repeat'>): string | null {
   if (j.contactId == null) return 'Choose the customer.';
   if (!j.title.trim()) return 'Say what the job is.';
   if (!j.address.trim()) return 'Add the address.';
@@ -76,7 +88,19 @@ export function bookingProblem(j: Pick<Job, 'contactId' | 'title' | 'address' | 
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(j.startTime)) return 'Choose the start time.';
   if (!(j.plannedMinutes > 0) || j.plannedMinutes > 24 * 60) return 'Say how long it should take, such as 2:00, up to 24 hours.';
   if (num(j.fixedPrice) < 0 || num(j.rate) < 0 || num(j.costRate) < 0) return 'Prices can’t be less than nothing.';
+  if (j.repeat && (!Number.isInteger(j.repeat.every) || j.repeat.every < 1 || j.repeat.every > 52)) return 'Say how often to go back, from 1 to 52.';
+  if (j.repeat && j.pricing === 'quote') return 'A quoted job is billed once, so it can’t repeat. Book the visits as a separate job.';
+  if (j.repeat?.end && j.repeat.end < j.date) return 'The visits stop before this one.';
   return null;
+}
+
+/** The visit after this one, or null if there isn't one. Any that would already have passed are skipped. */
+export function nextVisit(j: Pick<Job, 'repeat' | 'date'>, after: string): { date: string; repeat: Repeat } | null {
+  if (!j.repeat) return null;
+  let n = j.repeat.n + 1;
+  while (occurrence(j.repeat, n) <= after || occurrence(j.repeat, n) <= j.date) n++;
+  const date = occurrence(j.repeat, n);
+  return j.repeat.end && date > j.repeat.end ? null : { date, repeat: { ...j.repeat, n } };
 }
 
 /** Materials with nothing filled in are dropped rather than complained about. */
@@ -100,8 +124,9 @@ export function stockUsed(j: Pick<Job, 'materials'>): Map<string, number> {
   return by;
 }
 
-/** What goes on the invoice. A fixed price is one line, so the customer isn't shown the hours. */
+/** What goes on the invoice. A fixed price is one line, so the customer isn't shown the hours. A quoted job has the quote's own lines and VAT. */
 export function jobLines(j: Job, vatCode: VatCode): InvoiceLine[] {
+  if (j.pricing === 'quote') return j.quote?.lines ?? [];
   if (j.pricing === 'fixed') return num(j.fixedPrice) > 0 ? [{ description: `${j.title} (${j.number})`, quantity: 1, unitPrice: num(j.fixedPrice), vatCode }] : [];
   const lines: InvoiceLine[] = num(j.rate) > 0 && j.minutes > 0 ? [{ description: `${j.title} (${j.number}), labour (hours)`, quantity: hours(j.minutes), unitPrice: num(j.rate), vatCode }] : [];
   for (const m of usedMaterials(j.materials)) if (num(m.unitPrice) > 0) lines.push({ description: m.description.trim(), quantity: num(m.quantity), unitPrice: num(m.unitPrice), vatCode });

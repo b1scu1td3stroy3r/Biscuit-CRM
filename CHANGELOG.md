@@ -26,6 +26,10 @@
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
 
 **New**
+- Accepted quotes can be booked as a job. The invoice is exactly what the customer agreed, and the quote can't be billed twice.
+- Repeat visits: a job can say how often to go back, and the next visit is booked when one is finished.
+- Equipment (Jobs → Equipment): customers' and your own, with a service schedule, warranty and history. Finishing a service job sets when it's next due.
+- Delivery checks: hold what arrives until someone has passed it. What fails comes off stock, and off the purchase order if it's going back.
 - Jobs: book work at a customer's address for a person and a time, with a warning if they're already busy or on leave. On the day, add photos, hours, materials and the customer's signature. Materials can come out of stock, managers see what the job made, and **Bill a job…** in Invoices turns it into a draft.
 - Repeat invoices (Invoices → Repeat invoices): subscriptions, retainers and service plans by the week, month or year. Biscuit makes a draft for each one due, for you to check and send.
 - Fill in an expense or a supplier's bill from a photo. It's read on your own computer, free, and nothing is sent anywhere. Check what it fills in.

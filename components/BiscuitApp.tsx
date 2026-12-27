@@ -428,6 +428,7 @@ function Dashboard() {
   const [rosterReady, setRosterReady] = useState(false);
   useEffect(() => { const t = setTimeout(() => setRosterReady(true), 4000); return () => clearTimeout(t); }, []);
   const [quoteFor, setQuoteFor] = useState<number | null>(null);
+  const [quoteToBook, setQuoteToBook] = useState<string | null>(null);
   const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -1909,12 +1910,12 @@ function Dashboard() {
 
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
-        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} />
+        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} onBookJob={isMD || allowedTabs.includes('jobs') ? (id) => { setQuoteToBook(id); goTo('jobs'); } : undefined} />
       )}
 
       {/* Screen: Jobs */}
       {viewMode === 'jobs' && (isMD || allowedTabs.includes('jobs')) && (
-        <JobsDesk me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
+        <JobsDesk fromQuote={quoteToBook} onFromQuote={() => setQuoteToBook(null)} me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
       )}
 
       {/* Screen: Employee Hub */}
