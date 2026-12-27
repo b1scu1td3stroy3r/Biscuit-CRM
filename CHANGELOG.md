@@ -9,6 +9,18 @@
 - List the jobs you have on the web on any page. Closed ones come off the next time you download.
 - Fixed: the website preview could stay on the old version after a save.
 
+**Details only some people can see** (27 December 2026)
+- Management → Who can see what: make a group of people, then lock one of your own fields for them, or keep a private note on each customer. ([guide](docs/field-permissions.md))
+- They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
+- What's already been shared stays in the shared folder and in people's backups.
+- Nothing can be locked until every computer your team has used in the last 30 days is up to date.
+- Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
+
+**The front page, guides and README brought up to date** (27 December 2026)
+- Two new guides people can find by searching: Making Tax Digital for Income Tax, and CIS deductions and statements. Both say what Biscuit can't send to HMRC.
+- The front page lists what's been added lately, and no longer says Biscuit does nothing for Income Tax. The VAT, invoicing and moving guides are corrected the same way.
+- The README sums up what was new on 27 December, and its notes on what's been proven match the day's tests.
+
 **Your own website** (27 December 2026)
 - Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
 - Download it as plain files and put it on your own hosting. Biscuit doesn't host it.

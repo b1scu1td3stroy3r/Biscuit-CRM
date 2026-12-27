@@ -1,14 +1,18 @@
 import React from 'react';
+import { headers } from 'next/headers';
 import BiscuitLogo from './BiscuitLogo';
-import { Guide, GUIDES } from '../lib/guides';
+import { Guide, guideData, GUIDES } from '../lib/guides';
+import { SITE_URL } from '../lib/site';
 import { REPO } from '../lib/supportLinks';
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** A page someone finds by searching: plain HTML, one column, and a way to try Biscuit. */
-export default function GuidePage({ guide, heading, intro, sources, children }: { guide: Guide; heading: string; intro: string; sources: [string, string][]; children: React.ReactNode }) {
+export default async function GuidePage({ guide, heading, intro, sources, children }: { guide: Guide; heading: string; intro: string; sources: [string, string][]; children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   return (
     <div className="bg-slate-950 text-slate-100">
+      <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify(guideData(guide, SITE_URL)).replace(/</g, '\\u003c') }} />
       <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-6">
         <a href="/" className="slab flex items-center gap-2.5 text-xl font-bold"><BiscuitLogo className="w-8 h-8" /> Biscuit CRM</a>
         <a href="/#start" className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold">Try it free</a>

@@ -59,6 +59,8 @@ export interface TableSpec {
   automatic?: (row: Row) => boolean;
   /** Records that must never leave the device, such as someone's wages. */
   isPrivate?: (row: Row) => boolean;
+  /** Takes locked details out of a row before it's shared, and out of one that arrives (lockedDetails.ts). */
+  strip?: (data: Row) => Row;
 }
 
 export interface RefField {
@@ -99,7 +101,7 @@ export function syncableData(spec: TableSpec, row: Row): Row {
   for (const [k, v] of Object.entries(row)) if (!skip.has(k) && v !== undefined && (!spec.only || spec.only.includes(k))) out[k] = v;
   // Stored under another ID here because that one was taken. It's still sent as it came, or two devices would swap IDs for ever.
   if (spec.key === 'text' && typeof row.sharedId === 'string' && 'id' in out) out.id = row.sharedId;
-  return out;
+  return spec.strip ? spec.strip(out) : out;
 }
 
 /**

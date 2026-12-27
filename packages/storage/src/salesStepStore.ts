@@ -6,9 +6,13 @@
 
 import { db, Contact, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
+import { loadLocks, ownDetail } from './locks';
 import { approversFor } from './businessStructure';
 import { ApprovalRequest, loadStructure, requestApproval } from './approvals';
 import { Evidence, nextGuarded, outstanding, SalesStep, Stage, stepLabel, stepsForMove, stepState, StepState } from './salesSteps';
+
+/** A step that asks for a locked field can't be checked by people who can't see it, so it's left out for everyone. */
+const stepsInUse = async (): Promise<SalesStep[]> => { const [setup, locks] = await Promise.all([loadStructure(), loadLocks()]); return (setup.salesSteps ?? []).filter((s) => !s.field || !locks.has(ownDetail(s.field))); };
 
 export async function evidenceFor(contactId: number): Promise<Evidence> {
   const [calls, jobs, quotes, contracts, skips] = await Promise.all([
@@ -25,7 +29,7 @@ const skipRequests = (contactId: number): Promise<ApprovalRequest[]> =>
   db.approvals.filter((a) => a.kind === 'sales_steps' && a.contactId === contactId).toArray();
 
 async function check(c: Contact, wanted: (steps: SalesStep[]) => SalesStep[]): Promise<StepState[]> {
-  const steps = wanted((await loadStructure()).salesSteps ?? []);
+  const steps = wanted(await stepsInUse());
   if (!steps.length || c.id == null) return [];
   const e = await evidenceFor(c.id);
   return steps.map((s) => stepState(s, c, e));
@@ -40,7 +44,7 @@ export async function stepsLeft(contactId: number, to: Stage): Promise<StepState
 export interface StepView { to: Stage; states: StepState[]; /** The latest request to skip, if it's waiting or was sent back. */ request?: ApprovalRequest }
 export async function stepView(contactId: number): Promise<StepView | null> {
   const c = await db.contacts.get(contactId);
-  const next = c && nextGuarded((await loadStructure()).salesSteps ?? [], c.stage);
+  const next = c && nextGuarded(await stepsInUse(), c.stage);
   if (!next) return null;
   const from = typeof c.stepsFrom === 'string' ? c.stepsFrom : '';
   const request = (await skipRequests(contactId)).filter((r) => r.status !== 'withdrawn' && r.createdAt >= from).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];

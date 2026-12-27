@@ -135,7 +135,7 @@ export function startTest(f: OwnField): OwnTest {
 export function testProblem(t: OwnTest, fields?: OwnField[]): string | null {
   if (!t.field) return 'Choose one of your fields.';
   const f = fields?.find((x) => x.id === t.field && x.on === 'customer' && !x.off);
-  if (fields && !f) return 'This uses a field that’s been taken away. Choose another, or remove the rule.';
+  if (fields && !f) return 'This uses a field that’s been taken away or locked. Choose another, or remove the rule.';
   if (f && !OWN_OPS[f.type].includes(t.op)) return 'Choose what to ask about this field.';
   switch (t.op) {
     case 'filled': return null;
