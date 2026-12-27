@@ -148,4 +148,6 @@ Nothing else. Customers can't change their address, email or anything on their r
 
 Added since: [signing contracts](contract-signing.md).
 
+Proposed, not built: [ordering](online-ordering.md).
+
 Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.
