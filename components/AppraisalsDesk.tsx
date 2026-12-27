@@ -51,7 +51,7 @@ export default function AppraisalsDesk({ me }: { me: EmployeeProfile }) {
   const start = async (id: number) => { setError(''); try { setOpen((await startAppraisal(me, id)).id); } catch (e) { setError(why(e)); } };
   return (
     <section aria-label="Appraisals" className="space-y-4 text-slate-100">
-      <p className="flex gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300"><Lock className="h-4 w-4 shrink-0 text-emerald-300" /> <span>These stay on this computer. Team sync never shares them. They’re in your backups, so lock those with a passphrase (Backups → Encrypt), and give each person their own copy as a PDF.</span></p>
+      <p className="flex gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300"><Lock className="h-4 w-4 shrink-0 text-emerald-300" /> <span>These stay on this computer. Team sync never shares them. They’re in your backups, so lock those with a passphrase (Backups → Encrypt my backups), and give each person their own copy as a PDF.</span></p>
       <div className="flex justify-end"><button aria-expanded={taking} onClick={() => setTaking(!taking)} className={quiet}><Upload className="h-4 w-4" /> Open ones handed to you</button></div>
       {taking && <Take me={me} onClose={() => setTaking(false)} />}
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
