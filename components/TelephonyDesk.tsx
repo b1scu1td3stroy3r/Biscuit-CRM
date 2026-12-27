@@ -7,13 +7,15 @@
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, Square } from 'lucide-react';
+import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, ShieldAlert, Square } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { CALL_LOG_OUTCOME, dialUrl, DialProtocol, safeProtocol, toE164 } from '../packages/storage/src/telephony';
 import { ActiveRecording, recordingFileName, recordingSupported, SavedRecording, saveRecordingToGoogleDrive, saveRecordingToOneDrive, startCallRecording } from '../packages/storage/src/callRecorder';
 import { dispatchTestScreenPop, loadRelaySettings, onRelayStatus, relayStatus, RelayStatus, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
 import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/googleSession';
 import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
+import CallScamHelper from './CallScamHelper';
+import { isUnproven } from '../packages/storage/src/scamDomains';
 
 interface TelephonyDeskProps {
   contacts: Contact[];
@@ -36,6 +38,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
   const [followUpOn, setFollowUpOn] = useState('');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [search, setSearch] = useState('');
+  const [feelsOff, setFeelsOff] = useState(false);
 
   // Recording
   const [consent, setConsent] = useState(false);
@@ -66,6 +69,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
 
   const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound') => {
     setActive({ contact, direction, startedAt: Date.now() });
+    setFeelsOff(false);
     setSeconds(0);
     setNotes('');
     setOutcome('Connected');
@@ -296,12 +300,17 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+            <button onClick={() => setFeelsOff(true)} className="inline-flex items-center gap-1.5 border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 font-semibold px-4 py-2 rounded-lg text-xs">
+              <ShieldAlert className="w-3.5 h-3.5" /> Something feels off
+            </button>
             <button onClick={endCall} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
               <PhoneOff className="w-3.5 h-3.5" /> End call and log it
             </button>
           </div>
         </div>
       )}
+
+      {feelsOff && active && <CallScamHelper who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onClose={() => setFeelsOff(false)} />}
 
       {/* Dialling and phone system */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

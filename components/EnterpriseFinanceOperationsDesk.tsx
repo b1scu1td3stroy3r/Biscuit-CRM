@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
-import { localDocs } from '../packages/storage/src/localDocs';
-import { buildPaymentCsv, buildStandard18, checkBatch, PayerAccount, SupplierPayment } from '../packages/storage/src/bacs';
 import { randomRef } from '../packages/storage/src/refs';
 import { 
   ShieldCheck, Calculator, Download, CheckCircle2, 
@@ -11,21 +9,12 @@ import {
 } from 'lucide-react';
 
 export default function EnterpriseFinanceOperationsDesk() {
-  const [activeTab, setActiveTab] = useState<'threeWay' | 'assets' | 'bacs'>('threeWay');
+  const [activeTab, setActiveTab] = useState<'threeWay' | 'assets'>('threeWay');
   const [matches, setMatches] = useState<any[]>([]);
   const [assets, setAssets] = useState<any[]>([]);
   const [bills, setBills] = useState<any[]>([]);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
-  // BACS: the business's own account, and each supplier's bank details by name.
-  const [payer, setPayer] = useState<PayerAccount>(() => {
-    try { return { accountName: '', sortCode: '', accountNumber: '', ...JSON.parse(localDocs.getItem('biscuit_crm_bank_details') || '{}') }; } catch { return { accountName: '', sortCode: '', accountNumber: '' }; }
-  });
-  const [supplierBank, setSupplierBank] = useState<Record<string, { sortCode: string; accountNumber: string }>>(() => {
-    try { return JSON.parse(localDocs.getItem('biscuit_crm_supplier_bank_details') || '{}'); } catch { return {}; }
-  });
-  const [paymentRefs, setPaymentRefs] = useState<Record<string, string>>({});
-  
   // New Asset Modal
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [assetName, setAssetName] = useState('');
@@ -198,65 +187,6 @@ export default function EnterpriseFinanceOperationsDesk() {
     setNotice({ kind: 'ok', text: `Depreciation run complete: posted £${totalDepreciation.toFixed(2)} to the general ledger.` });
   };
 
-  // BACS supplier payments: approved, matched bills not yet in a payment batch.
-  const supplierKey = (name: string) => String(name || '').trim().toLowerCase();
-  const payable = matches.filter((m) => m.approved && m.status === 'Matched' && !m.bacsBatchRef);
-  const batchPayments: SupplierPayment[] = payable.map((m) => {
-    const bank = supplierBank[supplierKey(m.supplierName)] || { sortCode: '', accountNumber: '' };
-    return {
-      id: m.id,
-      payeeName: m.supplierName,
-      sortCode: bank.sortCode,
-      accountNumber: bank.accountNumber,
-      amount: m.billAmount,
-      reference: paymentRefs[m.id] ?? (m.purchaseOrderId || m.billId || ''),
-    };
-  });
-  const batchProblems = payable.length ? checkBatch(payer, batchPayments) : [];
-
-  const savePayer = (next: PayerAccount) => {
-    setPayer(next);
-    localDocs.setItem('biscuit_crm_bank_details', JSON.stringify(next));
-  };
-  const saveSupplierBank = (name: string, field: 'sortCode' | 'accountNumber', value: string) => {
-    const key = supplierKey(name);
-    const next = { ...supplierBank, [key]: { sortCode: '', accountNumber: '', ...supplierBank[key], [field]: value } };
-    setSupplierBank(next);
-    localDocs.setItem('biscuit_crm_supplier_bank_details', JSON.stringify(next));
-  };
-
-  const handleExportBatch = async (format: 'std18' | 'csv') => {
-    setNotice(null);
-    let built;
-    try {
-      built = format === 'std18' ? buildStandard18(payer, batchPayments) : buildPaymentCsv(payer, batchPayments);
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : 'The batch could not be built.' });
-      return;
-    }
-    const batchRef = randomRef('BACS', 8);
-    const date = new Date().toISOString().split('T')[0];
-    const blob = new Blob([built.content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=us-ascii' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${batchRef}_${date}.${format === 'csv' ? 'csv' : 'txt'}`;
-    link.click();
-    URL.revokeObjectURL(url);
-
-    // Mark the bills as batched so the next export can't pay them twice.
-    const exportedAt = new Date().toISOString();
-    const updated = matches.map((m) => (payable.some((p) => p.id === m.id) ? { ...m, bacsBatchRef: batchRef, bacsExportedAt: exportedAt } : m));
-    setMatches(updated);
-    if ((db as any)?.threeWayMatches) {
-      await (db as any).threeWayMatches.bulkPut(updated.filter((m) => m.bacsBatchRef === batchRef));
-    }
-    setNotice({
-      kind: 'ok',
-      text: `Batch ${batchRef}: ${built.count} payment${built.count === 1 ? '' : 's'}, £${(built.totalPence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}. Upload the file to your bank and approve it there; nothing is paid until you do.`,
-    });
-  };
-
   return (
     <div className="p-6 bg-slate-950 min-h-screen text-slate-100 font-sans">
       {/* Top Header */}
@@ -269,7 +199,7 @@ export default function EnterpriseFinanceOperationsDesk() {
             <h1 className="text-xl font-bold tracking-tight text-white">Enterprise Financial Operations Desk</h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Three-way matching (PO, goods received, bill), fixed asset register, and Bacs supplier payment files
+            Three-way matching (PO, goods received, bill) and fixed asset register
           </p>
         </div>
 
@@ -292,15 +222,6 @@ export default function EnterpriseFinanceOperationsDesk() {
               }`}
             >
               Fixed Asset Register
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('bacs')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeTab === 'bacs' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              BACS Payment Files
             </button>
           </div>
         </div>
@@ -461,112 +382,6 @@ export default function EnterpriseFinanceOperationsDesk() {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {/* Tab 3: BACS Standard 18 Batch Export */}
-      {activeTab === 'bacs' && (
-        <div className="space-y-4">
-          <p className="text-xs text-slate-400 max-w-3xl">
-            Pays approved, matched supplier bills by Bacs. Export a Standard 18 file (or CSV) and upload it to your business bank, such as NatWest Bankline, Barclays.net or Lloyds Commercial Banking Online, where you approve the payments. Biscuit checks the format of bank details; your bank runs the full account check on upload.
-          </p>
-
-          <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2"><Building className="w-4 h-4 text-emerald-400" /> Paying from</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {([
-                ['accountName', 'Account name', 'e.g. Acme Ltd'],
-                ['sortCode', 'Sort code', '12-34-56'],
-                ['accountNumber', 'Account number', '12345678'],
-              ] as const).map(([field, label, placeholder]) => (
-                <label key={field} className="text-[10px] uppercase font-bold text-slate-500">
-                  {label}
-                  <input
-                    value={payer[field]}
-                    onChange={(e) => savePayer({ ...payer, [field]: e.target.value })}
-                    placeholder={placeholder}
-                    className="block w-full mt-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 font-mono normal-case focus:outline-hidden focus:border-emerald-500"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-slate-400 border-b border-slate-800 bg-slate-900/80">
-                  <th className="p-3">Supplier</th>
-                  <th className="p-3">Sort code</th>
-                  <th className="p-3">Account number</th>
-                  <th className="p-3">Reference they’ll see</th>
-                  <th className="p-3 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {payable.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-500">No approved bills waiting to be paid. Bills appear here once they pass three-way matching.</td>
-                  </tr>
-                ) : (
-                  batchPayments.map((p) => (
-                    <tr key={p.id} className="text-slate-300">
-                      <td className="p-3 font-semibold text-white">{p.payeeName}</td>
-                      <td className="p-3">
-                        <input value={p.sortCode} onChange={(e) => saveSupplierBank(p.payeeName, 'sortCode', e.target.value)} placeholder="12-34-56" className="w-24 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg font-mono focus:outline-hidden focus:border-emerald-500" />
-                      </td>
-                      <td className="p-3">
-                        <input value={p.accountNumber} onChange={(e) => saveSupplierBank(p.payeeName, 'accountNumber', e.target.value)} placeholder="12345678" className="w-28 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg font-mono focus:outline-hidden focus:border-emerald-500" />
-                      </td>
-                      <td className="p-3">
-                        <input value={p.reference} maxLength={18} onChange={(e) => setPaymentRefs((r) => ({ ...r, [p.id]: e.target.value }))} className="w-40 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg font-mono uppercase focus:outline-hidden focus:border-emerald-500" />
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-white">£{p.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-              {payable.length > 0 && (
-                <tfoot>
-                  <tr className="border-t border-slate-800 text-slate-300">
-                    <td colSpan={4} className="p-3 text-right text-slate-400">Batch total</td>
-                    <td className="p-3 text-right font-mono font-bold text-emerald-400">£{payable.reduce((a, m) => a + m.billAmount, 0).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
-
-          {batchProblems.length > 0 && (
-            <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 text-[11px] text-amber-300 space-y-0.5">
-              <p className="font-semibold">Fix these before exporting:</p>
-              {batchProblems.map((p) => <p key={p}>{p}</p>)}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => handleExportBatch('std18')} disabled={!payable.length || batchProblems.length > 0} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold">
-              <Download className="w-3.5 h-3.5" /> Export Standard 18 file
-            </button>
-            <button type="button" onClick={() => handleExportBatch('csv')} disabled={!payable.length || batchProblems.length > 0} className="flex items-center gap-1.5 px-4 py-2 border border-slate-700 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 rounded-xl text-xs font-bold">
-              <Download className="w-3.5 h-3.5" /> Export CSV
-            </button>
-            <span className="text-[11px] text-slate-500">Exported bills leave this list so they can’t be paid twice.</span>
-          </div>
-
-          {matches.some((m) => m.bacsBatchRef) && (
-            <div className="space-y-1">
-              <p className="text-[10px] uppercase font-bold text-slate-500">Exported batches</p>
-              {[...new Set(matches.filter((m) => m.bacsBatchRef).map((m) => m.bacsBatchRef))].map((ref) => {
-                const inBatch = matches.filter((m) => m.bacsBatchRef === ref);
-                return (
-                  <p key={ref} className="text-[11px] text-slate-400">
-                    <span className="font-mono text-slate-200">{ref}</span> · {inBatch.length} bill{inBatch.length === 1 ? '' : 's'} · £{inBatch.reduce((a, m) => a + m.billAmount, 0).toLocaleString('en-GB', { minimumFractionDigits: 2 })} · {new Date(inBatch[0].bacsExportedAt).toLocaleString('en-GB')}
-                  </p>
-                );
-              })}
-            </div>
-          )}
         </div>
       )}
 

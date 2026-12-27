@@ -5,7 +5,9 @@
 // the tab is visible; does nothing until the relay is set up in Telephony.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PhoneIncoming, UserPlus, X } from 'lucide-react';
+import { PhoneIncoming, ShieldAlert, UserPlus, X } from 'lucide-react';
+import CallScamHelper from './CallScamHelper';
+import { isUnproven } from '../packages/storage/src/scamDomains';
 import { Contact, db } from '../packages/storage/src/db';
 import { pullRelayEvents } from '../packages/storage/src/edgeWorkerRelay';
 import { applyUnsubscribeEvent } from '../packages/storage/src/unsubscribes';
@@ -35,6 +37,7 @@ const POLL_MS = 5000;
 
 export default function InboundCallWatcher({ contacts, onOpenContact, currentUser }: Props) {
   const [pops, setPops] = useState<Pop[]>([]);
+  const [worry, setWorry] = useState<Pop | null>(null);
   const contactsRef = useRef(contacts);
   contactsRef.current = contacts;
   const busy = useRef(false);
@@ -138,9 +141,13 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
     onOpenContact(contact);
   };
 
-  if (!pops.length) return null;
+  // Kept apart from the pop-ups: a caller hanging up clears theirs, but not the advice being read.
+  const helper = worry && <CallScamHelper who={worry.contact?.company || worry.contact?.name} numberHeld={isUnproven(worry.contact) ? undefined : worry.contact?.phone} onClose={() => setWorry(null)} />;
+  if (!pops.length) return helper || null;
 
   return (
+    <>
+    {helper}
     <div className="fixed top-4 right-4 z-50 space-y-2 w-[22rem] max-w-[calc(100vw-2rem)]">
       {pops.map((p) => (
         <div key={p.key} role="alert" className="p-4 rounded-xl bg-slate-900 border-2 border-indigo-500 shadow-2xl">
@@ -161,7 +168,9 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="mt-3 flex justify-end">
+          {p.contact && !p.missed && <p className="mt-2 text-[11px] text-slate-400">Caller ID can be faked. If they ask for money, codes or access, ring back.</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            {!p.missed && <button onClick={() => setWorry(p)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/10"><ShieldAlert className="h-3.5 w-3.5" /> Feels off</button>}
             <button onClick={() => open(p)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">
               {p.contact ? 'Open record' : <><UserPlus className="w-3.5 h-3.5" /> Add as new contact</>}
             </button>
@@ -169,5 +178,6 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
         </div>
       ))}
     </div>
+    </>
   );
 }

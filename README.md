@@ -34,6 +34,10 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
+- **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
+  - **Payments:** a supplier's new or changed bank details are held until someone confirms them with the supplier.
+  - **Scam check:** look over a saved email or a pasted message for fake senders, lookalike domains, misleading links and risky files.
+  - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
 - **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
@@ -90,6 +94,7 @@ What has actually been proven, and how. Updated for every release.
 - Website forms: built, published and filled in on Cloudflare's own runtime, run locally, with Biscuit in Chrome on a production build (27 December 2026): a phone-sized page, a form inside another website, both enquiries becoming leads, and spam removed. Not yet on a relay deployed to Cloudflare, or by real visitors.
 - Incoming-call pop-ups: simulated calls went through the relay on Cloudflare's own runtime, run locally, into a production build in Chrome (27 December 2026). Not yet through a relay deployed to Cloudflare, or from a real phone system.
 - Call recording on a real call.
+- Scam protection: automated tests, including hostile emails, plus a run in Chromium on a production build with the sample business (27 December 2026). Not yet tried on real scam emails, or with a payment file uploaded to a bank. **Listening on calls is experimental:** the controls and safeguards are tested, but no browser has yet turned a test call into words.
 
 **Not yet:**
 
@@ -105,7 +110,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 839 tests across 78 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 1004 tests across 83 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |
