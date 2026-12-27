@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A till, for selling over the counter** (27 December 2026)
+- Scan or pick, take cash or use your own card machine, print or email a receipt, and give refunds. Switch it on in Management → Business set-up. ([guide](docs/till.md))
+- Count up at the end of the day, and Biscuit puts that day's sales and VAT in your books. The VAT return says if a till hasn't been closed.
+- Stock items can have a shop price and a VAT rate. Price rules work at the till.
+- Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
+- Moving stock is much quicker once there's a long history.
+
 **Subscriptions sold to people** (27 December 2026)
 - UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.

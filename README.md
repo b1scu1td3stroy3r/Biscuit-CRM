@@ -58,6 +58,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Making:** recipes for what you make, parts kept and used up as you go, what to order or make next, when it could be ready, and what each one really cost. See [making.md](docs/making.md).
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
+- **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
 - **Saved cards:** charge a business customer's card for each repeat invoice, through your own Stripe account, once they've agreed. See [card-payments.md](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).

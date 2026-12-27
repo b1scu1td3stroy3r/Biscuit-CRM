@@ -65,11 +65,11 @@ export function billDue(b: WaitingBill, today: string): string {
   return b.category === 'Supplier Payable' ? addDays((b.invoiceDate || b.timestamp || today).slice(0, 10), 30) : today;
 }
 
-export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments Stripe hasn't paid out yet. */ withStripe?: number; /** Wages, PAYE, pensions and CIS tax recorded and not yet paid. */ pay?: { label: string; due?: string; amount: number }[] }): CashFlow {
+export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments that haven't been paid out yet. */ withStripe?: number; /** Wages, PAYE, pensions and CIS tax recorded and not yet paid. */ pay?: { label: string; due?: string; amount: number }[] }): CashFlow {
   const { today } = input;
   const end = addDays(today, WEEKS * 7 - 1);
   const items: CashItem[] = [];
-  if (pence(input.withStripe) > 0) items.push({ date: addDays(today, 3), label: 'Card payments Stripe hasn’t paid out yet, before its fee', amount: pence(input.withStripe) / 100, direction: 'in', kind: 'planned' });
+  if (pence(input.withStripe) > 0) items.push({ date: addDays(today, 3), label: 'Card payments not paid out yet, before fees', amount: pence(input.withStripe) / 100, direction: 'in', kind: 'planned' });
   for (const i of input.invoices) {
     if (!isOpen(i)) continue;
     const amount = pence(invoiceTotals(i).balance * i.fxRate);

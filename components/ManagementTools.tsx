@@ -397,6 +397,12 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <h3 className="text-xs font-bold text-slate-100">Selling over the counter</h3>
+        <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={!!s.till} onChange={(e) => setS({ ...s, till: e.target.checked || undefined })} /> Show the till to everyone</label>
+        <p className="text-[11px] text-slate-400">Scan or pick, take cash or use your own card machine, print or email receipts, and count up at the end of the day.</p>
+      </section>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Orders you take</h3>
         {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((t) => (
           <label key={t} className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={s.orders.types.includes(t)} onChange={() => toggleType(t)} /> {ORDER_TYPE_LABEL[t]}</label>

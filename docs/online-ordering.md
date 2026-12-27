@@ -107,7 +107,7 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 
 ## What has to change in Biscuit first
 
-- **Stock items have no VAT rate.** Quotes ask for one on each line. An item can't be offered until it has one.
+- **Many stock items have no VAT rate yet.** They can have one since the [till](till.md) was added. An item can't be offered until it has one.
 - **Raising an order is written twice,** for quotes and by hand. It should be one piece of code before there's a third way.
 - **Nothing records when a customer's delivery address last changed.** The warning about a recent change needs that.
 - Only orders in pounds.

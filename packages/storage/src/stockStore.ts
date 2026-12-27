@@ -34,7 +34,9 @@ export async function findItem(sku: string): Promise<InventoryItem | undefined> 
 /** Moves stock and records why. Creates the item on goods in if it doesn't exist yet. */
 export async function moveStock(p: { /** For a movement that must only happen once, whoever records it. */ id?: string; sku: string; type: MovementType; onHandDelta: number; reservedDelta: number; ref?: string; note?: string; by?: string; name?: string; location?: string;
   /** Which places and batches. Left out, stock going out comes from wherever it is, except batches and serial numbers, which are never guessed. */
-  parts?: StockPart[] }) {
+  parts?: StockPart[];
+  /** It has already gone, so record it even if the count says there weren't enough. */
+  short?: boolean }) {
   const sku = normaliseSku(p.sku);
   await db.transaction('rw', db.inventory, db.stockMovements, async () => {
     let item = await findItem(sku);
@@ -44,10 +46,13 @@ export async function moveStock(p: { /** For a movement that must only happen on
       item = await db.inventory.get(id);
     }
     const next = withStatus({ ...item!, onHand: tidy((Number(item!.onHand) || 0) + p.onHandDelta), reserved: tidy(Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta)), binLocation: p.location || item!.binLocation });
-    if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
+    if (next.onHand < 0 && p.type !== 'adjust' && !p.short) throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
     let parts: StockPart[] | undefined = p.parts?.map((x) => ({ place: x.place || undefined, batch: x.batch?.trim() ? batchKey(x.batch) : undefined, expires: x.expires || undefined, qty: x.qty }));
     if (parts?.length || (!parts && p.onHandDelta < 0 && !item!.tracks)) {
-      const held = holdings(movesOf(item!, await db.stockMovements.toArray()));
+      // Only this item's, by its code or its ID: loading every movement makes a till slow.
+      const byCode = db.stockMovements.where('sku').anyOf([...new Set([item!.sku, sku])]);
+      const mine = await (item!.syncId ? byCode.or('itemSyncId').equals(item!.syncId) : byCode).toArray();
+      const held = holdings(movesOf(item!, mine));
       const problem = parts && partsProblem(parts, p.onHandDelta, item!, held);
       if (problem) throw new Error(problem);
       if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, now().slice(0, 10)).parts.map((x) => ({ ...x, qty: -x.qty }));

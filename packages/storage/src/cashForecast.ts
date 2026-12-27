@@ -3,6 +3,7 @@
 // The cash-flow forecast from the records as they stand. Every screen that
 // mentions it asks here, so two of them can't disagree.
 
+import { CARD_MACHINE } from './till';
 import { waitingPayouts } from './cardPayouts';
 import { bankBalance, billDue, cashFlow, CashFlow, CashPlan, WaitingBill } from './cashFlow';
 import { cisOwed, monthDates, taxMonth } from './cis';
@@ -19,7 +20,7 @@ const cisToCome = (bills: WaitingBill[], today: string) => bills.filter((b) => b
 export function forecast(r: { today: string; invoices: Invoice[]; ledger: JournalEntry[]; bills: WaitingBill[]; plan: CashPlan; quarterly: boolean }): CashFlow {
   return cashFlow({
     today: r.today, start: r.plan.balance?.amount ?? bankBalance(r.ledger, r.today), invoices: r.invoices, bills: r.bills, plan: r.plan.items,
-    withStripe: waitingPayouts(r.ledger).reduce((t, w) => t + w.amount, 0),
+    withStripe: [...waitingPayouts(r.ledger), ...waitingPayouts(r.ledger, CARD_MACHINE)].reduce((t, w) => t + w.amount, 0),
     pay: [
       ...stillOwed(r.ledger, r.quarterly).map((o) => ({ label: OWED[o.to].label, due: o.due, amount: o.amount })),
       ...cisOwed(r.ledger).map((o) => ({ label: 'CIS tax held back, to HMRC', ...o })),

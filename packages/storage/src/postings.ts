@@ -47,6 +47,7 @@ export const SOURCE = {
   bill: (id: string) => `bill:${id}`,
   billPayment: (transactionId: string) => `billpay:${transactionId}`,
   bankLine: (key: string) => `bank:${key}`,
+  till: (shiftId: string, key: string) => `till:${shiftId}:${key}`,
   opening: 'opening',
 };
 

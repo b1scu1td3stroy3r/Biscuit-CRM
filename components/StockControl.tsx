@@ -4,6 +4,7 @@
 // the stock engine: every count change is a recorded movement.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { TILL_VAT } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
@@ -208,7 +209,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, tillPrice: f.tillPrice, vatCode: f.vatCode || undefined, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
     const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
     if (same) return setErr(`${same.name} already has that barcode.`);
     let mine: ReturnType<typeof readDrafts>;
@@ -237,6 +238,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderQty', 'How many to order')}
         {num('unitCost', 'Cost price (£)', '0.01')}
         {num('unitPrice', 'Selling price (£)', '0.01')}
+        {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400">VAT at the till<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not chosen</option>{TILL_VAT.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

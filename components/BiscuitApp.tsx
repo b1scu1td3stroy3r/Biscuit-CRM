@@ -12,6 +12,8 @@ import { startChatServices } from '../packages/storage/src/chatServices';
 import { openRecord } from '../components/openRecord';
 import type { LinkKind, Message } from '../packages/storage/src/messages';
 import WarehouseDesk from '../components/WarehouseDesk';
+import TillDesk from '../components/TillDesk';
+import { loadStructure } from '../packages/storage/src/approvals';
 import DocumentsDesk from '../components/DocumentsDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
@@ -60,7 +62,7 @@ import { Package,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
   Cloud, CloudOff, Hash, Users, Download, FileSpreadsheet, AlertTriangle, AlertCircle, Timer,
   Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, PoundSterling, Crown,
-  Lock, Phone, PhoneCall, Upload, Flame, Sparkles, LogOut, Trophy } from 'lucide-react';
+  Lock, Phone, PhoneCall, Upload, Flame, Sparkles, LogOut, Trophy, ShoppingBasket } from 'lucide-react';
 import {
   db,
   DepartmentRole,
@@ -143,7 +145,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -512,9 +514,11 @@ function Dashboard() {
   });
   // Live stock list (stock engine), for sales order lines.
   const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
+  const [hasTill, setHasTill] = useState(false);
   useEffect(() => {
+    const shop = liveQuery(loadStructure).subscribe({ next: (s) => setHasTill(!!s.till), error: () => {} });
     const sub = liveQuery(() => db.inventory.toArray()).subscribe({ next: setStockItems, error: () => {} });
-    return () => sub.unsubscribe();
+    return () => { sub.unsubscribe(); shop.unsubscribe(); };
   }, []);
   // Campaign codes, offered as lead sources when adding a contact.
   const [campaignCodes, setCampaignCodes] = useState<{ id: string; code: string }[]>([]);
@@ -1240,6 +1244,7 @@ function Dashboard() {
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
   const moreScreens: { title: string; items: MoreItem[] }[] = [
     { title: 'Selling', items: [
+      ...(hasTill ? [more('Till', 'till', 'Sell over the counter, for cash or card')] : []),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
       { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
@@ -1806,6 +1811,15 @@ function Dashboard() {
           </button>
         )}
 
+        {hasTill && (
+          <button
+            onClick={() => setViewMode('till')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('making')) && (
           <button
             onClick={() => setViewMode('making')}
@@ -2061,6 +2075,9 @@ function Dashboard() {
 
       {/* Screen: Making */}
       {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
+
+      {/* Screen: Till. For everyone, once it's switched on in Business set-up. */}
+      {viewMode === 'till' && hasTill && <TillDesk by={currentProfile?.name || senderName || ''} seesDays={seesMoney || canAccessManagerHub(currentProfile)} />}
 
       {/* Screen: Warehouse */}
       {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}
