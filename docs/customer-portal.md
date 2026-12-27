@@ -1,6 +1,6 @@
 # Customer portal: security design
 
-**Status, 27 December 2026: part 1 of 3 is built, and it's not ready to use.** [The Worker](../workers/customer-portal/README.md) has the links, devices, keys and an empty page. Biscuit can't publish to it yet. Everything below about quotes, invoices, visits, messages and asking for a new link is still a plan. Cloudflare facts were checked against its documentation on that date.
+**Status, 27 December 2026: parts 1 and 2 of 3 are built. It's experimental: don't put real customers on it yet.** [The Worker](../workers/customer-portal/README.md) and Biscuit's side (Customer Services → Customer portal) work together, and customers can see their quotes, invoices and visits. Accepting quotes, messages, card links and asking for a new link are still a plan. Cloudflare facts were checked against its documentation on that date.
 
 A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message.
 
@@ -30,13 +30,13 @@ Built from a list of allowed fields, never by removing fields from a record.
 
 | Shown | Never sent |
 | :--- | :--- |
-| Quotes that have been sent: lines, prices, VAT, expiry | Drafts, costs, margins, discount rules, approvals |
+| Quotes that have been sent: lines, prices, discount, VAT, deposit, expiry, and the notes and terms written for the customer | Drafts, costs, margins, discount rules, approvals |
 | Issued invoices: number, dates, lines, VAT, paid and owed | Bank details, reminders sent, credit holds, ledger entries |
 | Card payment links, only on `https://buy.stripe.com` | Stripe IDs or keys |
 | Visits: date, time, job title, status | Job notes, photos, signatures, what the job cost, staff phone numbers |
 | The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
 
-Invoices are limited to unpaid ones and the last 24 months. The emailed PDF stays the official invoice; the page says so, and says when it was last updated.
+Invoices are limited to unpaid ones and the last 24 months. Quotes go back 24 months and visits 12. If it's all too big, settled ones are left out first, never what's still owed, and the page says so. Wording that staff type for customers, such as a job's title, is shown as typed, so Biscuit has a preview drawn by the same code as the page. The emailed PDF stays the official invoice; the page says so, and says when it was last updated.
 
 ## Who gets in
 
@@ -53,7 +53,7 @@ The link works once, for 7 days. Up to 5 devices per customer, each listed in Bi
 
 **Asking for a new link.** They type an email address and always get the same answer, so nobody can find out who's a customer. The request goes to Biscuit, and a person sends a link to the address **already on the customer's record**, never the one typed.
 
-**Changing a customer's email** removes their devices and unused links. A person has to give access again, with a reminder to ring first: "please update my email" is how someone would ask for another customer's portal.
+**Changing a customer's email** removes their devices and unused links, within a minute while Biscuit is open on a connected computer. If none is, it waits until one is. A person has to give access again, with a reminder to ring first: "please update my email" is how someone would ask for another customer's portal.
 
 ## Who can see what
 
@@ -61,7 +61,7 @@ This is where portals usually fail: change an ID in the address, see someone els
 
 - **Each customer has a separate Durable Object**, with its own storage. There's no shared table to query with the wrong ID.
 - The cookie is `<customer's random ID>.<secret>`. The ID picks the object; the object checks the secret's hash in its own storage. Swapping in another customer's ID reaches an object that has never seen that secret.
-- An invoice's address uses a random reference, looked up only inside the signed-in customer's own copy. No request says which customer it's for.
+- Everything is on one page, so there's no address for an invoice to change. No request says which customer it's for.
 - Nothing is written before the secret has been checked, so guessing at IDs can't create objects or use up storage.
 - "Not yours", "doesn't exist" and "removed" give the same answer.
 
@@ -71,7 +71,7 @@ Access goes to one customer record. Two records for the same company stay separa
 
 Every access link gets its own key pair, made in Biscuit. Biscuit keeps the public half and locks that device's copy with it. The private half goes to the portal locked with the link's secret, then is locked again with the device's secret when the link is used.
 
-Biscuit only locks copies for keys in **its own** records, never for a device the portal reports. Otherwise someone with the publishing token could add a device of theirs and wait for the next update.
+Biscuit only locks copies for keys in **its own** records, never for a device the portal reports. Those records are shared by team sync, so a colleague's Biscuit can keep copies fresh. It also means anyone who can change the team's shared folder could add a key; they can already read the same invoices there. A device in the portal that isn't in the records is pointed out, with a button to remove it. Otherwise someone with the publishing token could add a device of theirs and wait for the next update.
 
 | Someone who has… | Can read a customer's copy? |
 | :--- | :--- |
@@ -121,7 +121,7 @@ Nothing else. Customers can't change their address, email or anything on their r
 | Accepting a quote that has since changed | Fingerprint of what was shown, checked in Biscuit; a person confirms | A typed name is weak proof of who agreed |
 | Hostile text in a message | Treated like an enquiry: escaped, capped, plain text | None known |
 | Flooding | Limits above; failed requests write nothing | **The free plan's daily limits are for the whole Cloudflare account**, so flooding the portal could also stop website forms and call pop-ups until midnight UTC |
-| Out-of-date information | "Updated" time on every page; copies run out | A payment made an hour ago may still show as owed if Biscuit is closed |
+| Out-of-date information | "Updated" time on every page; copies run out | A payment made an hour ago may still show as owed if Biscuit is closed. A computer that team sync hasn't caught up doesn't publish |
 
 ## Proving it before release
 
