@@ -48,7 +48,7 @@ Scope: team leaders and assistant managers see the people who report to them; ma
 - **Appraisals:** see below. These are never shared.
 - **Approvals:** quotes and purchase orders over the business's limits, plus leave waiting for you.
 - **Announcements:** post to the ticker; remove your own.
-- **KPIs and targets:** the existing targets screen.
+- **KPIs and targets:** see [Targets](#targets).
 - **Business set-up (directors):** see below.
 
 ## Appraisals
@@ -98,3 +98,20 @@ A canvas per team, department, the whole company or just you: sticky notes, boxe
 ## Importing
 
 Import data takes four CSV files, in this order: staff (name, job title, department, position, email, manager), customers (account managers are linked to staff), suppliers, and quotes (one row per line; rows with the same quote number make one quote, matched to customers by company name). Importing the same file again skips what's already there. Sent, accepted and declined quotes come in as they were, without being approved again.
+
+## Targets
+
+**Management → KPIs & targets → New target.** Choose who it's for (a person, a department or, for directors, the whole business), what to count, and whether it's each day, week or month. It starts again each time. People see theirs in **Employee Hub**, and monthly sales targets show above the pipeline.
+
+What's counted:
+
+- **Sales won:** each sale once, on the day the quote was accepted, the order was raised or, if there was neither, the invoice was sent. Cancelled orders and jobs, repeat invoices, and anything brought in from another system don't count. Editing a customer never does.
+- **Value of sales won:** the same sales, before VAT. Refunds given later aren't taken off.
+- **Calls:** from the call log, by whoever made them.
+- **Tickets sorted out:** customers' and IT tickets, on the day they were resolved.
+
+A sale is credited to the customer's account manager, or whoever wrote the quote if there isn't one. Every sale counts for the sales team. If an order is invoiced without linking the two, it can count twice, so make the invoice from the order.
+
+"Behind" compares what's done with how much of the period has passed, in finished working days, leaving out bank holidays.
+
+With team sync on, everyone who can open the shared space can see targets.

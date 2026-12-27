@@ -70,6 +70,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Dashboards:** sales, profit, stock, delivery and the team side by side, with charts made from any board, and a list of what needs attention and what to do about it. See [dashboards.md](docs/dashboards.md).
   - **Workload:** how full each person's weeks are, and whether the people with the right skills have room for a new piece of work.
   - **Whiteboard:** a canvas per team, department or company with stickies, shapes, connectors and drawing.
+- **Targets:** for a person, a department or the whole business, counted from real sales, calls and tickets. See [people-and-management.md](docs/people-and-management.md#targets).
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Scam protection:** all of it runs in the browser. See [scam-protection.md](docs/scam-protection.md).
   - **Payments:** a supplier's new or changed bank details are held until someone confirms them with the supplier. You can ask for two people, so nobody can do both.
@@ -124,6 +125,7 @@ What has actually been proven, and how. Updated for every release.
 
 **Built, not yet proven on real accounts or data:**
 
+- Targets: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026), with the figures checked by hand. Not yet by two people through team sync, or in a real business.
 - Prices and bundles: automated tests, including an order's refund adding up to what was paid, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a trade price, a price for ten, a bundle, a quote through to an order. Not yet by two people through team sync, or in a real business.
 - Quick actions: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): notes, an email handed to the mail app, a list, a supplier form, and the extension on a test page. Not yet tried: sending from a real Gmail or Outlook account, the extension in Gmail or Outlook, sharing between two real accounts, and the browser's own AI.
 - Hiring: automated tests, including applications sent through the relay's own code, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a vacancy, two people scored, one turned down, one interviewed, offered and hired onto a starter's checklist. Not yet on a relay deployed to Cloudflare, with an email sent from a real mailbox, or with real applicants.

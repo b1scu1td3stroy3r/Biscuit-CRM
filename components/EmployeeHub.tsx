@@ -16,6 +16,7 @@ import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
 import MyGoals from './MyGoals';
+import { MyTargets } from './ManagementHub';
 import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
@@ -108,23 +109,6 @@ export default function EmployeeHub({
     dealsClosed: 0,
     handoverActive: false,
   });
-
-    const [activeKpis, setActiveKpis] = useState<any[]>([]);
-
-  useEffect(() => {
-    async function loadDepartmentKpis() {
-      try {
-        const empDept = profile?.department || 'Sales';
-        const kpis = await db.teamKpis
-          .filter(k => k.department === empDept || (k.department as string) === 'All' || (k as any).assigneeId === profile?.id || (k as any).assignee === profile?.name)
-          .toArray();
-        setActiveKpis(kpis);
-      } catch (err) {
-        console.error('Failed to load KPIs:', err);
-      }
-    }
-    loadDepartmentKpis();
-  }, [profile?.department, profile?.id]);
 
   const [notes, setNotes] = useState<WhiteboardNote[]>([]);
   // Achievements from real activity, not hard-coded.
@@ -988,7 +972,7 @@ export default function EmployeeHub({
 
       {activeTab === 'profile' && profile.id != null && <XpPanel me={profile} />}
 
-      {activeTab === 'goals' && profile.id != null && <MyGoals me={profile} />}
+      {activeTab === 'goals' && profile.id != null && <><MyTargets me={profile} /><MyGoals me={profile} /></>}
 
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
