@@ -4,6 +4,7 @@
 // sales order it takes. Pure rules; saved under one settings key.
 
 import { rank, Tier } from './progression';
+import { cleanTerritories, territoriesProblem, Territory } from './territories';
 import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
@@ -29,6 +30,8 @@ export interface BusinessStructure {
   tickets?: TicketTargets;
   /** What has to happen before a customer moves on (salesSteps.ts). None until someone adds them. */
   salesSteps?: SalesStep[];
+  /** Who looks after which area (territories.ts). None until someone adds them. */
+  territories?: Territory[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -95,6 +98,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const p = preset(shape);
   const tickets = cleanTargets(raw?.tickets);
   const salesSteps = cleanSteps(raw?.salesSteps);
+  const territories = cleanTerritories(raw?.territories);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -105,6 +109,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
     ...(tickets ? { tickets } : {}),
     ...(salesSteps.length ? { salesSteps } : {}),
+    ...(territories.length ? { territories } : {}),
   };
 }
 
@@ -119,6 +124,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (late) errs.push(late);
   const steps = s.salesSteps && stepsProblem(s.salesSteps);
   if (steps) errs.push(steps);
+  const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
+  if (areas) errs.push(areas);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

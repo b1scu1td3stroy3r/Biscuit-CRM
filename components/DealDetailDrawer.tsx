@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
 import { CustomerSteps } from './SalesSteps';
+import { CoveredBy } from './Territories';
+import { findSelf } from '../packages/storage/src/selfProfile';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
@@ -163,6 +165,8 @@ export default function DealDetailDrawer({
         if (left.length) { setStepsBlock(`Still to do before ${to}: ${left.map((s) => stepLabel(s.step)).join(', ')}. Nothing was saved. Put the stage back to save the rest.`); return; }
         if (to === 'Winback') details.stepsFrom = now;
       }
+      // Otherwise the last person would still see them, and get the credit when they pay.
+      if ((details.accountManager || '') !== (contact.accountManager || '')) details.ownerId = findSelf(await db.employees.toArray(), details.accountManager || '')?.id;
       setStepsBlock('');
       const updated = {
         ...details,
@@ -291,6 +295,13 @@ export default function DealDetailDrawer({
                           Account Manager
                         </span>
                         <p className="text-xs text-slate-200">{contact.accountManager || 'Unassigned'}</p>
+                        {contact.leadArea && <p className="text-[11px] text-slate-500">Said they’re in {contact.leadArea}</p>}
+                        <CoveredBy contact={contact} onGive={async (to) => {
+                          const change = { ...to, updatedAt: new Date().toISOString() };
+                          await db.contacts.update(contact.id!, { ...change, synced: false });
+                          await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contact.id, ...change }, timestamp: Date.now() });
+                          onContactUpdated();
+                        }} />
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">

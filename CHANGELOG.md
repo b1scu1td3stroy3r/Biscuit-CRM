@@ -13,6 +13,13 @@
 - Call recordings now have you on the left and the other person on the right.
 - A call's length no longer includes the time spent saving its recording.
 
+**Sales territories** (27 December 2026)
+- Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
+- With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.
+- Share out customers you already have, after seeing who'd go where.
+- Website forms: a ready-made postcode question, and enquiries say who they're with.
+- Fixed: changing a customer's account manager left the last person able to see them on their own computer, and getting the credit when they paid.
+
 **CIS tax in the cash forecast** (27 December 2026)
 - Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
 - "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.
