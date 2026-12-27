@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**CIS tax in the cash forecast** (27 December 2026)
+- Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
+- "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.
+
 **Ask about your money could be wrong once there was a payday** (27 December 2026)
 - "Will I run out of money?" left out wages, PAYE and pensions waiting in Payroll, so it could say you were fine when Cash coming up said you weren't. Both now use the same forecast.
 - "Do I owe HMRC anything?" said there were no bills to pay, whatever you owed. It now adds up PAYE, CIS and VAT so far, and says what it leaves out.
