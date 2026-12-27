@@ -9,9 +9,14 @@
 - Best calls: names in a pasted transcript are taken out even when no customer was chosen for the call.
 - Corrected: the guide said that stopping sharing a call takes the words out of the shared space. It takes them off your colleagues' Biscuit, but the files already in the space keep them. Biscuit now says so before you share, and afterwards.
 - Making: parts that are on the shelf no longer show as short after some went wrong. It says they aren't kept yet, with a button to keep them.
-- When two people change the same thing being made, the choice is shown in plain words.
+- When two people change the same thing being made, or your own fields on one record, the choice is shown in plain words.
 - The Backups window's close button has a name for screen readers.
 
+**Subscriptions sold to people** (27 December 2026)
+- UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
+- Billing starts the day they subscribe. Once they have, the terms can't be changed.
+- Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
+- Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
 **Promo codes and loyalty** (27 December 2026)
 - Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
 - A code for everything also comes off lines typed by hand, such as labour. What it takes off doesn't need approving.
@@ -59,6 +64,7 @@
 - Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
 - If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
 - A new starting point: **Thank or remind after a quote**.
+
 **Biscuit Intelligence** (27 December 2026)
 - Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
 - Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.

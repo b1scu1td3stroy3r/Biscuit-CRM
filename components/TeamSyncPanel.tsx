@@ -31,6 +31,8 @@ import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
+import { type OwnField, spellOwn } from '../packages/storage/src/ownFields';
+import { ownFields } from '../packages/storage/src/ownFieldStore';
 import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER_READY_EVENT } from '../packages/storage/src/sync/webdavStore';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
@@ -80,7 +82,9 @@ function spellOut(fields: Field[], data: Record<string, unknown>): Record<string
 function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
   const devices = useDevices(), people = usePeople();
   const fields = useBoardFields(record);
-  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : v));
+  const [own, setOwn] = useState<OwnField[]>([]);
+  useEffect(() => { ownFields().then(setOwn).catch(() => {}); }, []);
+  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : { ...v, data: spellOwn(v.data, own) }));
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
