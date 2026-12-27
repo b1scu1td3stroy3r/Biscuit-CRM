@@ -28,6 +28,7 @@
 - Own servers: the nginx example in the guide stopped old backups being tidied and forged files being set aside, and refused backups over 1 MB. **If you copied it, update yours** ([own-storage.md](docs/own-storage.md#2-let-biscuit-reach-your-server)).
 - Google backups only ever go to a folder you own. Biscuit found its folder by name, so once team sync was allowed, someone could share a folder with the same name and a new browser could have sent its backups there. A remembered folder is checked too.
 - The cross-site check and security headers can't be skipped by adding a prefetch header to a request.
+- An email address with `?bcc=` hidden in it can't add a recipient to an email that opens in your mail app.
 - A device's signing key is left out of backups and kept through a restore. Restoring used to replace it with a dead copy, which stopped team sync through folders and servers.
 - A malformed record from a colleague can't crash everyone's screens, and record IDs that name built-in object parts are refused.
 - Wrong passcodes on the screen lock are counted across reloads.

@@ -9,6 +9,7 @@ import { actionProblem, answer, blank, cleanAction, cleanList, fill, findActions
 import { countUse, customerFacts, deleteAction, doThen, lastMonths, loadActions, loadLists, myFacts, newAction, newList, saveAction, saveList, usage } from '../packages/storage/src/quickActionStore';
 import { draftTemplate, reword } from '../packages/storage/src/quickAi';
 import { businessRecords, buildSnapshot } from '../packages/storage/src/driveBackup';
+import { mailtoLink } from '../packages/storage/src/mailer';
 import { pastedRows } from '../components/QuickActions';
 
 const gbp = (money: number): Value => ({ money, currency: 'GBP' });
@@ -203,6 +204,12 @@ describe('customers', () => {
     await expect(addCustomerNote(id, '  ')).rejects.toThrow(/Write something/);
     await expect(addCustomerNote(999, 'x')).rejects.toThrow(/isn’t here/);
   });
+});
+
+it('an address can’t slip in another recipient', () => {
+  const link = mailtoLink({ to: ['x?bcc=spy@example.com', 'sam+a@example.com'], subject: 'Hi & bye', text: 'a?b' });
+  expect(link).toBe('mailto:x%3Fbcc%3Dspy@example.com,sam%2Ba@example.com?subject=Hi%20%26%20bye&body=a%3Fb');
+  expect(new URL(link).searchParams.has('bcc')).toBe(false);
 });
 
 describe('counting', () => {

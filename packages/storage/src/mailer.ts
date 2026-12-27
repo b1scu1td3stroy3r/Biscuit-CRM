@@ -166,5 +166,6 @@ export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch)
 /** Fallback when sending isn't allowed: a mailto link the person sends themselves. */
 export function mailtoLink(m: Pick<OutgoingMail, 'to' | 'subject' | 'text'>): string {
   const q = new URLSearchParams({ subject: m.subject, body: m.text }).toString().replace(/\+/g, '%20');
-  return `mailto:${m.to.filter(isEmail).map(a => a.trim()).join(',')}?${q}`;
+  // Encoded, so an address such as "x?bcc=someone@else.com" can't add a recipient.
+  return `mailto:${m.to.filter(isEmail).map(a => encodeURIComponent(a.trim()).replace('%40', '@')).join(',')}?${q}`;
 }

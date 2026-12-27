@@ -143,7 +143,7 @@ function ActionForm({ was, d, by, me, onClose }: { was: QuickAction; d: Data; by
           <button type="button" onClick={() => put('{{money(quantity * price)}}')} className={small}>A sum</button>
           <button type="button" onClick={() => put('{{stop if discount > 20: Ask a manager first}}')} className={small}>Stop if…</button>
         </div>
-        {unknown.length > 0 && <div className="space-y-1.5 text-xs text-amber-200">{unknown.map((n) => <p key={n} className="flex flex-wrap items-center gap-2">Nothing fills in “{factLabel(n)}” yet. {a.questions.length < MAX_QUESTIONS && <button type="button" onClick={() => set({ questions: [...a.questions, ask(factLabel(n), /quantity|how many|discount|number of/.test(n) ? 'number' : /price|cost|amount/.test(n) ? 'money' : /date|day$/.test(n) ? 'date' : 'text')] })} className={small}>Ask for it each time</button>}</p>)}</div>}
+        {unknown.length > 0 && <div className="space-y-1.5 text-xs text-amber-200">{unknown.map((n) => <p key={n} className="flex flex-wrap items-center gap-2">Nothing fills in “{factLabel(n)}” yet. {a.questions.length < MAX_QUESTIONS && <button type="button" onClick={() => set({ questions: [...a.questions, ask(factLabel(n), /quantity|how many|discount|number of/.test(n) ? 'number' : /price|cost|amount/.test(n) ? 'money' : /\b(date|day)\b/.test(n) ? 'date' : 'text')] })} className={small}>Ask for it each time</button>}</p>)}</div>}
         {!unknown.length && problem && (a.text || a.boxes.length > 0) && <p className="text-xs text-amber-200">{problem}</p>}
       </div>
 
