@@ -677,6 +677,8 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
+  helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
   workComments!: Table<import('./workComments').WorkComment, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
@@ -852,7 +854,12 @@ export class BiscuitDB extends Dexie {
       workBoards: 'id',
       workItems: 'id, boardId'
     });
-    // What people say about an item on a board. Version 32 is for help articles (#156).
+    // Help articles for customers, and whose help page it is (helpStore.ts).
+    this.version(32).stores({
+      helpArticles: 'id',
+      helpSite: 'id'
+    });
+    // What people say about an item on a board.
     this.version(33).stores({
       workComments: 'id, itemId, boardId'
     });
