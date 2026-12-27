@@ -15,6 +15,8 @@
 - The experimental LAN relay needs a token, checks where browsers come from and listens on one computer by default; its built-in TURN password is gone.
 - An automation's email goes only to the address you were shown when you approved it. If it has changed since, you check it again.
 - Calendar event IDs can't lead a request anywhere but the calendar.
+- Removed two unused screens that claimed single sign-on and protections Biscuit doesn't have.
+- Builds use Node 24, and the GitHub Actions they run are pinned to exact versions.
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **New**
