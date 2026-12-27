@@ -136,7 +136,8 @@ describe('what a stranger can’t do', () => {
     for (let i = 0; i < PER_ADDRESS; i++) expect((await r.send(f.id, { ip: `2001:db8:1:2::${i}` })).status).toBe(200);
     expect((await r.send(f.id, { ip: '2001:db8:1:2:ffff::9' })).status).toBe(429);
     expect((await r.send(f.id, { ip: '2001:db8:1:3::1' })).status).toBe(200);
-    expect([...r.m.keys()].join()).not.toMatch(/2001|db8/);
+    // With the colon: the random IDs and hashes in these keys often hold "db8" by chance.
+    expect([...r.m.keys()].join()).not.toMatch(/2001:db8/);
     for (let i = r.stored(); i < PER_FORM_DAY; i++) await r.send(f.id, { ip: `10.0.${i >> 8}.${i & 255}` });
     expect([(await r.send(f.id, { ip: '192.0.2.77' })).status, r.stored()]).toEqual([503, PER_FORM_DAY]);
     expect((await r.send(f.id, { extra: { q_message: 'x'.repeat(40_000) } })).status).toBe(413);

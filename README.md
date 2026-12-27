@@ -36,6 +36,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Management:** by position (team, department, everyone): team overview, 1:1s and goals, XP awards, an approvals inbox, announcements, and business set-up for any shape of business, from sole trader to multi-site.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
+  - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).
 - **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
 
@@ -90,6 +91,7 @@ What has actually been proven, and how. Updated for every release.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud, for storage and for signing in, and servers at their own web address. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).
 - Incoming-call pop-ups: simulated calls went through the relay on Cloudflare's own runtime, run locally, into a production build in Chrome (27 December 2026). Not yet through a relay deployed to Cloudflare, or from a real phone system.
 - Call recording on a real call.
+- Encrypted backups: automated tests, including tampering and opening one without Biscuit, plus the whole journey in Chromium on a production build (27 December 2026): turned on, backed up to a folder, browser wiped, and everything restored with only the recovery key. Not yet run on real Google, Microsoft or WebDAV storage.
 
 **Not yet:**
 
@@ -105,7 +107,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
-| Automated tests | 839 tests across 78 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Automated tests | 938 tests across 83 files: finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |

@@ -31,7 +31,7 @@ These are tracked openly rather than hidden:
 | Issue | Severity | Status |
 | :--- | :--- | :--- |
 | Role checks run in the browser and only shape the screens | Medium | By design: shared data is protected by Google Drive or SharePoint sharing ([docs/sync-and-access.md](docs/sync-and-access.md)). |
-| A backup's checksum is kept beside it | Low | It catches damage, not someone who can edit the folder and replaces both. Keep the backup folder to yourself |
+| Backups are readable, and their checksum is kept beside them, unless encryption is turned on | Low | [Encrypted backups](docs/encrypted-backups.md) can't be read or changed without the passphrase or recovery key |
 | Pages may connect to any `*.workers.dev` address | Low | Each business runs its own webhook relay there |
 
 Fixed after 0.2.0: the findings of the 27 December 2026 audit, listed in [CHANGELOG.md](CHANGELOG.md).

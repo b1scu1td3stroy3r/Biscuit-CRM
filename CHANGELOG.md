@@ -20,6 +20,8 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **New**
+- Encrypted backups (Backups → Encrypt my backups): a passphrase or a printed recovery key opens them, and nothing else does. It isn't switched on until both have opened a test backup. While it's on, customers aren't copied to the Google Sheet unless you ask for that.
+- Restore from a file: a downloaded backup can be opened again from Backups, including ones made before.
 - Website forms (Marketing → Website forms): build an enquiry form, put it live as its own page or inside your website, and each enquiry becomes a lead. Someone filling it in can't change a customer you already have. It needs the webhook relay; if you have one, deploy it again.
 - Setting up the relay: one script makes the keys and hands them to Cloudflare, and the steps now warn that Cloudflare can name your public address after your email.
 - Lead scores: each open lead is hot, warm or cold. Hot means they've had the price, said they'll order and have no objections, recorded on their panel or after a call, or they've accepted a quote. Warm and cold come from points, with the reasons listed (calls, quotes, past purchases, where they came from, how long since you last spoke). The warmest are at the top of their pipeline column and of “Not bought yet”, and an automation can start when a lead becomes hot.
@@ -57,6 +59,7 @@
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
 - Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
 **Fixed**
+- The copy downloaded before a restore, and from Export Full Snapshot, couldn't be restored, and included settings that backups leave out on purpose. It's now an ordinary backup file. If making it fails, the restore stops.
 - The webhook relay couldn't be read by a browser, so incoming-call pop-ups and one-click unsubscribe links never reached Biscuit. It now works, and keeps events in storage that suits checking every few seconds. If you've deployed a relay, deploy it again (`workers/webhook-relay/README.md`).
 - Calls that rang while Biscuit was closed would have shown as ringing now, and been logged as answered. They show as missed, with the time.
 - Nothing is collected from the relay into the sample business, or into another account's records after a switch in another tab.

