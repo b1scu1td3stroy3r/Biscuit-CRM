@@ -32,7 +32,7 @@ If the token gets out, delete `biscuit-portal-key.txt` if it's still there, run 
 | `GET /` | A signed-in device | The customer's page |
 | `POST /sign-out` | A signed-in device | Signs it out |
 | `POST /answer`, `POST /message` | A signed-in device | Says yes or no to a quote, or sends a message |
-| `POST /order/check`, `POST /order` | A signed-in device | Shows what an order comes to, then sends it. Only if Biscuit has switched ordering on, which it can't yet |
+| `POST /order/check`, `POST /order` | A signed-in device | Shows what an order comes to, then sends it. Only for customers you've let order |
 | `GET, POST /new-link` | Anyone | Asks for a new link. The answer is the same whoever asks |
 | `GET /in/<link>` | Anyone with an unused link | A page with one button. Opening it uses nothing up |
 | `POST /in/<link>` | Anyone with an unused link | Signs the device in and uses the link up |

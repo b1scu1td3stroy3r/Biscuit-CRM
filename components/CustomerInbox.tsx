@@ -6,19 +6,20 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send } from 'lucide-react';
-import { CallLog, Contact, db } from '../packages/storage/src/db';
+import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart } from 'lucide-react';
+import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { addTheirs, AnsweredAlready, giveItem, InboxItem, inboxItems, InboxKind, InboxWorld, pastWith, recordSent, saidSoFar, sendReply } from '../packages/storage/src/customerInbox';
 import { mailStatus, MailStatus, mailtoLink } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { markSpam } from '../packages/storage/src/webFormStore';
 import { PortalItem } from './CustomerPortal';
+import { PortalOrderCard } from './PortalOrders';
 import { SuggestedArticles } from './HelpArticles';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
-const KIND: Record<InboxKind, [string, typeof Inbox]> = { enquiry: ['Enquiry', Globe], chat: ['Chat', MessageCircle], meeting: ['Meeting', CalendarClock], ticket: ['Ticket', LifeBuoy], survey: ['Survey', Star], portal: ['Portal', KeyRound] };
+const KIND: Record<InboxKind, [string, typeof Inbox]> = { enquiry: ['Enquiry', Globe], chat: ['Chat', MessageCircle], meeting: ['Meeting', CalendarClock], ticket: ['Ticket', LifeBuoy], survey: ['Survey', Star], portal: ['Portal', KeyRound], order: ['Order', ShoppingCart] };
 const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const waited = (at: string, now: number) => { const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} hr` : `${Math.floor(m / 1440)} day${m < 2880 ? '' : 's'}`; };
 type World = InboxWorld & { calls: CallLog[] };
@@ -27,8 +28,8 @@ function useWorld(contacts: Contact[]): World | null | 'failed' {
   const [w, setW] = useState<Omit<World, 'contacts'> | null | 'failed'>(null);
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [enquiries, tickets, responses, invites, portal, calls] = await Promise.all([db.enquiries.toArray(), db.customerTickets.toArray(), db.surveyResponses.toArray(), db.surveyInvites.toArray(), db.portalReplies.toArray(), db.callLogs.toArray()]);
-      return { enquiries, tickets, responses, invites, portal, calls };
+      const [enquiries, tickets, responses, invites, portal, calls, orders] = await Promise.all([db.enquiries.toArray(), db.customerTickets.toArray(), db.surveyResponses.toArray(), db.surveyInvites.toArray(), db.portalReplies.toArray(), db.callLogs.toArray(), db.portalOrders.toArray()]);
+      return { enquiries, tickets, responses, invites, portal, calls, orders };
     }).subscribe({ next: setW, error: () => setW('failed') });
     return () => s.unsubscribe();
   }, []);
@@ -41,7 +42,7 @@ export function InboxCount({ contacts }: { contacts: Contact[] }) {
   return n ? <> ({n})</> : null;
 }
 
-export default function CustomerInbox({ me, contacts, onOpenContact, onTickets }: { me: string; contacts: Contact[]; onOpenContact?: (c: Contact) => void; onTickets: () => void }) {
+export default function CustomerInbox({ me, profile, contacts, onOpenContact, onTickets }: { me: string; profile?: EmployeeProfile; contacts: Contact[]; onOpenContact?: (c: Contact) => void; onTickets: () => void }) {
   const w = useWorld(contacts);
   const [show, setShow] = useState<'waiting' | 'mine' | 'answered'>('waiting');
   const [key, setKey] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export default function CustomerInbox({ me, contacts, onOpenContact, onTickets }
               <span className="flex items-center gap-1 text-[11px] text-slate-400"><Icon className="h-3 w-3" /> {label}{i.owner ? ` · ${i.owner}` : ''}</span>
             </button></li>); })}
         </ul>
-        {open ? <Item key={open.key} i={open} w={w} me={me} people={people} contact={contacts.find((c) => c.id === open.contactId)} onOpenContact={onOpenContact} onTickets={onTickets} onBack={() => setKey(null)} /> : <p className="hidden rounded-xl border border-dashed border-slate-800 p-10 text-center text-xs text-slate-400 lg:block">Choose one to read it and reply.</p>}
+        {open ? <Item key={open.key} i={open} w={w} me={me} profile={profile} people={people} contact={contacts.find((c) => c.id === open.contactId)} onOpenContact={onOpenContact} onTickets={onTickets} onBack={() => setKey(null)} /> : <p className="hidden rounded-xl border border-dashed border-slate-800 p-10 text-center text-xs text-slate-400 lg:block">Choose one to read it and reply.</p>}
       </div>
     </div>
   );
@@ -79,11 +80,11 @@ const Line = ({ who, at, us, children }: { who: string; at?: string; us?: boolea
   <li className={`max-w-[90%] rounded-xl border p-2.5 text-xs ${us ? 'ml-auto border-emerald-500/30 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/60'}`}><span className="block text-[11px] text-slate-400">{who}{at ? `, ${when(at)}` : ''}</span><span className="whitespace-pre-wrap break-words text-slate-100">{children}</span></li>
 );
 
-function Item({ i, w, me, people, contact, onOpenContact, onTickets, onBack }: { i: InboxItem; w: World; me: string; people: string[]; contact?: Contact; onOpenContact?: (c: Contact) => void; onTickets: () => void; onBack: () => void }) {
+function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, onBack }: { i: InboxItem; w: World; me: string; profile?: EmployeeProfile; people: string[]; contact?: Contact; onOpenContact?: (c: Contact) => void; onTickets: () => void; onBack: () => void }) {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<string>) => { setBusy(true); setNote(null); try { setNote({ ok: true, text: await f() }); } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
-  const e = w.enquiries.find((x) => x.id === i.id), t = i.kind === 'ticket' ? w.tickets.find((x) => x.id === i.id) : undefined, r = i.kind === 'survey' ? w.responses.find((x) => x.id === i.id) : undefined, p = i.kind === 'portal' ? w.portal.find((x) => x.id === i.id) : undefined;
-  const asked = !!e && !t && !r && !p;
+  const e = w.enquiries.find((x) => x.id === i.id), t = i.kind === 'ticket' ? w.tickets.find((x) => x.id === i.id) : undefined, r = i.kind === 'survey' ? w.responses.find((x) => x.id === i.id) : undefined, p = i.kind === 'portal' ? w.portal.find((x) => x.id === i.id) : undefined, o = i.kind === 'order' ? w.orders?.find((x) => x.id === i.id) : undefined;
+  const asked = !!e && !t && !r && !p && !o;
   const past = i.contactId === undefined ? [] : pastWith(i.contactId, w, i.key);
   const stamp = () => new Date().toISOString();
   return (
@@ -106,6 +107,7 @@ function Item({ i, w, me, people, contact, onOpenContact, onTickets, onBack }: {
         {r && <Line who={i.name} at={r.receivedAt}>{[`${r.score} out of 5`, ...r.answers.map((a) => `${a.label}: ${a.value}`)].join('\n')}</Line>}
       </ol>
       {p && <PortalItem reply={p} contacts={contact ? [contact] : w.contacts} by={me} onOpen={(c) => onOpenContact?.(c)} />}
+      {o && <PortalOrderCard request={o} by={me} me={profile} />}
       {i.kind === 'survey' && <p className="text-xs text-slate-300">They’re not happy, so a call will do more than an email.{contact?.phone ? <> Ring <a className="underline" href={`tel:${contact.phone}`}>{contact.phone}</a>.</> : ''}</p>}
 
       {(asked || t) && <Reply i={i} me={me} contact={contact} act={act} busy={busy} text={i.about} />}

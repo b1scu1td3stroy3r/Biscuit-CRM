@@ -89,10 +89,10 @@ export async function migrateLegacyStock(): Promise<number> {
 
 // ---------------------------------------------------------------- sales orders
 
-export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine, 'reservedQty' | 'status'>[], by?: string) {
+export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine, 'reservedQty' | 'status'>[], by?: string, /** For something that must only be reserved once, whoever does it. */ once?: string) {
   const stock = (await db.inventory.toArray()).map(i => ({ sku: normaliseSku(i.sku), name: i.name, onHand: i.onHand, reserved: i.reserved }));
   const plan = planReservation(lines, stock);
-  for (const m of plan.moves) await moveStock({ sku: m.sku, type: 'reserve', onHandDelta: 0, reservedDelta: m.qty, ref: orderNumber, by });
+  for (const [n, m] of plan.moves.entries()) await moveStock({ ...(once ? { id: `${once}-${n}-${m.sku}` } : {}), sku: m.sku, type: 'reserve', onHandDelta: 0, reservedDelta: m.qty, ref: orderNumber, by });
   return plan;
 }
 

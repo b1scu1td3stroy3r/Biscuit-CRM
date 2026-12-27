@@ -1,6 +1,6 @@
 # Ordering through the customer portal: security design
 
-**Status, 27 December 2026: agreed, with all seven suggestions. Steps 1 and 2 are built, so the portal can take an order. Biscuit can't offer or collect one yet, so no customer sees any of this.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
+**Status, 27 December 2026: agreed, with all seven suggestions. All three steps are built. It hasn't run on a deployed portal, and nobody outside the project has tried to break it, so use made-up customers until both are done.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
 
 A customer who's already in the portal sees what they can buy, at their own prices, and sends an order. A person in Biscuit confirms it, and it becomes a sales order: stock is reserved, and it's picked, dispatched and invoiced as usual. It's free, and nothing is hosted by Biscuit.
 
@@ -46,13 +46,26 @@ There's no script on the page, so there's no basket that updates as they type. C
 
 A copy holds one customer's prices, and only the prices: not the name of the rule that gave them, the usual price, what it costs you, or your margin. "Difficult customer, +10%" is the kind of thing people call a rule.
 
+## Using it
+
+1. Procurement → Live Stock Levels: give each item a selling price and a VAT rate.
+2. Customer service → Customer portal → **What customers can order**: tick what's on the list.
+3. Management → Business set-up → **Orders from the customer portal**: say when you deliver and what it costs.
+4. On a customer with portal access and a delivery address, press **Let them order**. **See what they'll see** shows their list.
+5. Orders arrive in Customer service → **Inbox**. Confirm, or say no and why. Your limits on discounts apply here too.
+
+"Only a few left" is at or below the item's reorder point, or 5 if it has none. Their note is only shown to whoever confirms the order, not to pickers, in case it asks for the goods to go somewhere else.
+
+If you confirm at a price other than the one they saw, the email says so. Paying more than they were shown isn't something they've agreed to, so ring first.
+
 ## The last one in stock
 
 Two customers can order the last one at the same moment. Nothing on the internet is allowed to reserve stock, so **neither gets it by ordering**. The first one a person confirms does.
 
 - Confirming reserves what's there through the same code as any other order. What's short goes on back order, and the person sees that before they confirm.
 - **An order can only be confirmed once.** The sales order's ID is made from the ID of what the customer sent. Two people confirming at once, even offline, make one order and not two.
-- Two different orders confirmed offline on two computers can still promise the same item. That's already true of orders today. Team sync shows it as a clash.
+- If one person says no while another, offline, confirms, the order stands and that's what the customer sees. Cancel it in Operations if it shouldn't.
+- Two different orders confirmed offline on two computers can still promise the same item. That's already true of orders today. Nothing points that out.
 
 ## What an older Biscuit would do
 
@@ -113,7 +126,7 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 - ~~Stock items have no VAT rate.~~ Done. An item can't be offered until someone has set one.
 - ~~Raising an order is written twice.~~ Done, in `orderStore.ts`.
 - ~~Biscuit deletes what it doesn't recognise.~~ Done.
-- **Nothing records when a customer's delivery address last changed.** The warning about a recent change needs that.
+- ~~Nothing records when a customer's delivery address last changed.~~ Done, however the record is changed. Changes made before 27 December 2026 weren't noted.
 - Only orders in pounds.
 
 ## Proving it
@@ -133,7 +146,7 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 
 1. Stop Biscuit deleting what it doesn't recognise, give stock items a VAT rate, and make one way to raise an order. Useful by themselves, and no risk to the portal.
 2. The portal: the list, checking and sending, with the attacks above that reach it. **Built.** Tested on Cloudflare's local runtime with a made-up customer, not on a deployed portal.
-3. Biscuit: choosing items and customers, confirming, and the customer's order history.
+3. Biscuit: choosing items and customers, confirming, and the customer's order history. **Built.** The whole journey was run in Chrome with the portal on Cloudflare's local runtime.
 
 Not planned: a public shop, paying at the time of ordering, promo codes typed by customers, photos, delivery prices worked out by weight or distance, or orders accepted without a person.
 

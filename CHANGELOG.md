@@ -2,10 +2,15 @@
 
 ## Unreleased
 
-**Ordering in the customer portal, part 2 of 3** (27 December 2026)
-- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
-- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
-- Orders wait where older versions of Biscuit can't find or delete them.
+**Ordering in the customer portal** (27 December 2026)
+- Business customers you switch on can order stock from their portal page, at their own prices. You choose the items, and they see stock in words, never numbers.
+- Orders arrive in the Customer inbox. A person confirms each one, and it becomes a sales order with stock reserved. Or say no, and they see why.
+- Biscuit works the price out again. If it's changed, you see both and choose.
+- It warns you if their delivery address changed in the last 14 days, their email changed, or they sent the same order twice.
+- Customers see their orders from the last 12 months, with tracking, and can order again.
+- Still experimental: use made-up customers for now. Deploy your portal again to use it.
+- Fixed: two computers collecting the same answer from the portal at the same moment showed it twice.
+- Fixed: if two computers saved different records with the same ID, team sync sent them back and forth every minute.
 
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.

@@ -147,6 +147,10 @@ export interface InventoryItem {
   barcode?: string;
   /** Follow it by batch, or by each one's serial number (warehouse.ts). */
   tracks?: import('./warehouse').Tracks;
+  /** Customers with ordering switched on can order it in the portal (portalShop.ts). */
+  offered?: boolean;
+  /** A random name for it in the portal, so its stock code never goes there. */
+  orderKey?: string;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -199,6 +203,7 @@ export interface BankStatementLine {
   matchedTo?: { kind: 'invoice' | 'payable' | 'posted'; id?: string; label: string };
   importedAt?: string;
 }
+import { addressNote } from './addressNote';
 import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
@@ -448,6 +453,10 @@ export interface Contact {
   secondaryAssigneeIds?: number[];   // Matrix co-management
   billingAddress?: string;
   shippingAddress?: string;
+  /** The day that last changed. Kept by every way of changing it: see addressNote.ts. */
+  addressChangedOn?: string;
+  /** They buy as a business and can order in the portal. */
+  ordering?: { by: string; at: string };
   stage: 'Prospect' | 'Lead' | 'Callback' | 'Sales' | 'Procurement' | 'Logistics' | 'Customer Service' | 'Winback';
   dealValue?: number;
   invoiceStatus?: 'Draft' | 'Sent' | 'Issued' | 'Paid' | 'Overdue';
@@ -688,6 +697,7 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   teamForms!: Table<import('./teamForms').TeamForm, string>;
+  portalOrders!: Table<import('./portalShop').OrderRequest, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
   customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
@@ -993,6 +1003,11 @@ export class BiscuitDB extends Dexie {
     this.version(50).stores({
       teamForms: 'id, boardId'
     });
+    // Orders customers send in the portal (portalOrderStore.ts). A table of its own, because older versions can't show one.
+    this.version(51).stores({
+      portalOrders: 'id, contactId, state'
+    });
+    this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
   }
 }
 
