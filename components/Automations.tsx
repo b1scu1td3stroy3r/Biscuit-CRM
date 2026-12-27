@@ -157,7 +157,7 @@ function ReviewCard({ run, automation, act }: { run: AutomationRun; automation?:
       <div className="flex justify-end gap-2">
         <button onClick={() => act(() => stopRun(run.id))} className={`${btn} bg-slate-800 text-slate-400`}>Stop for them</button>
         <button onClick={() => act(() => skipEmail(run.id))} className={`${btn} bg-slate-800 text-slate-200`}>Skip this email</button>
-        <button disabled={!mail} onClick={() => act(() => approveEmail(run.id))} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Send</button>
+        <button disabled={!mail} onClick={() => act(() => approveEmail(run.id, new Date(), mail?.to))} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Send</button>
       </div>
     </div>
   );

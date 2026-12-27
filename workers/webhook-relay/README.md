@@ -42,4 +42,4 @@ See `wrangler.toml.example`. The code and its tests are in
 
 ## Unsubscribe links (marketing)
 
-The relay also serves `GET/POST /u?c=<campaign>&e=<email>&t=<tag>` for one-click unsubscribe links in Biscuit campaigns. Opening the link shows a confirm page, and the POST stores an `unsubscribe` event for Biscuit to collect. Biscuit checks the tag with the campaign's own key before suppressing the address, so forged requests are ignored. You don't need any extra settings for this.
+The relay also serves `GET/POST /u?c=<campaign>&e=<email>&t=<tag>` for one-click unsubscribe links in Biscuit campaigns. Opening the link shows a confirm page, and the POST stores an `unsubscribe` event for Biscuit to collect. Biscuit checks the tag with the campaign's own key before suppressing the address, so forged requests are ignored. Links also carry a signature (`s`) made with `STORAGE_KEY`, which the relay checks before storing anything; links without one, sent before 27 December 2026, are taken up to 100 a week. You don't need any extra settings for this. Redeploy the relay after updating Biscuit.

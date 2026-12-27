@@ -90,6 +90,8 @@ export function validateBatch(raw: unknown, ref: BatchRef): ChangeBatch | null {
   for (const c of b.changes as RecordChange[]) {
     if (!c || typeof c !== 'object') return null;
     if (typeof c.mutationId !== 'string' || typeof c.id !== 'string' || typeof c.entityType !== 'string') return null;
+    // These become keys in the engine's own lists, so names of built-in object parts are refused.
+    if ([c.mutationId, c.id, c.entityType, c.baseVersion, ...(Array.isArray(c.resolves) ? c.resolves : [])].some((k) => DANGEROUS.has(k as string))) return null;
     if (c.op !== 'put' && c.op !== 'delete') return null;
     if (typeof c.version !== 'string' || !parseVersion(c.version) || !c.version.endsWith(`-${ref.deviceId}`)) return null;
     if (c.baseVersion !== null && typeof c.baseVersion !== 'string') return null;

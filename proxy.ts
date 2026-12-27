@@ -41,8 +41,9 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
   const extra = (process.env.NEXT_PUBLIC_CSP_CONNECT_EXTRA || '').split(/\s+/).filter(s => /^https:\/\/[a-z0-9.*-]+(:\d+)?$/i.test(s));
   const connect = [
     "'self'",
-    // Google: Drive, Sheets, Gmail, Calendar, directory
-    'https://*.googleapis.com',
+    // Google: Drive and Calendar, Sheets, Gmail, directory. Named one by one, because
+    // *.googleapis.com includes storage buckets anyone can make and read.
+    'https://www.googleapis.com', 'https://sheets.googleapis.com', 'https://gmail.googleapis.com', 'https://admin.googleapis.com',
     // Microsoft: Graph, SharePoint, and OneDrive's download servers
     'https://graph.microsoft.com', 'https://*.sharepoint.com', 'https://*.1drv.com', 'https://*.microsoftpersonalcontent.com',
     // Card payments
@@ -56,7 +57,8 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://js.stripe.com https://*.js.stripe.com${dev ? " 'unsafe-eval'" : ''}`,
     // Inline style attributes are used throughout; styles can't run code.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
+    // Biscuit shows no pictures from other sites, and an image address can carry data out.
+    "img-src 'self' data: blob: https://*.stripe.com",
     "font-src 'self' data:",
     `connect-src ${connect.join(' ')}`,
     'frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com',
@@ -99,13 +101,7 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  // No `missing` or `has` conditions: the caller chooses its headers, so a condition on
+  // one would let any request skip the cross-site check and the security headers.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

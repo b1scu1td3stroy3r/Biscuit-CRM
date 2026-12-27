@@ -1,18 +1,21 @@
-# Biscuit CRM - Zero-Knowledge On-Premises Star Relay
+# Biscuit CRM: LAN relay (experimental)
 
-Deploy this daemon on any local office workstation, mini PC, NAS, or server to coordinate 100+ concurrent workstations over the office LAN without cloud vendor database hosting.
+Passes messages between workstations on one office network without saving anything. **The app doesn't use it today**; it's kept for experiments. Team sync through a shared folder or your own server is the supported way to work together ([own-storage.md](../docs/own-storage.md)).
 
-### Quick Start (Node.js)
+It doesn't encrypt or check what it passes on. Every connection needs a shared token, and by default it only listens on this computer.
+
 ```bash
 cd relay
-npm install ws
-node server.js
+npm install ws@8
+RELAY_TOKEN=$(openssl rand -hex 24) node server.js
 ```
 
-### Quick Start (Docker)
-```bash
-cd relay
-docker compose up -d
-```
+| Setting | What it does |
+| :--- | :--- |
+| `RELAY_TOKEN` | Required, 32+ letters and numbers. Clients send it as the WebSocket subprotocol `biscuit.<token>` |
+| `RELAY_ORIGINS` | Web addresses allowed to connect from a browser. Default `https://biscuitcrm.app` |
+| `RELAY_HOST` | Address to listen on. Default `127.0.0.1` |
 
-All connected workstations point their "Fleet Hub (100+)" modal to `ws://<HOST_IP>:8080`.
+Before using it across a network, put it behind a proxy with TLS (`wss://`).
+
+With Docker, set `RELAY_TOKEN` and `TURN_PASSWORD` in your shell or a `.env` file here (git ignores it), then `docker compose up -d`.

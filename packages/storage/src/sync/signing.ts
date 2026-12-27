@@ -52,7 +52,8 @@ export const deviceSigner: Signer = () => {
   cached ??= (async () => {
     try {
       const saved = (await db.settings.get(KEY_SETTING))?.value as { privateKey: CryptoKey; jwk: JsonWebKey } | undefined;
-      if (saved?.privateKey && saved.jwk) {
+      // A backup made before 27 December 2026 could put a dead copy here, so check it's a real key.
+      if (saved?.privateKey instanceof CryptoKey && saved.jwk) {
         return { jwk: saved.jwk, fp: await fingerprint(saved.jwk), sign: async (d: Uint8Array) => new Uint8Array(await subtle().sign(SIG, saved.privateKey, d as BufferSource)) };
       }
       const pair = (await subtle().generateKey(ALG, false, ['sign', 'verify'])) as CryptoKeyPair;
@@ -68,6 +69,9 @@ export const deviceSigner: Signer = () => {
   })();
   return cached;
 };
+
+/** Reads the key from storage again next time. For tests. */
+export const forgetDeviceKey = () => { cached = null; };
 
 export async function verify(jwk: JsonWebKey, data: string, sig: string): Promise<boolean> {
   try {

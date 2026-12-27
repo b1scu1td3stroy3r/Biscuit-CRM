@@ -15,6 +15,7 @@ import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
+import { quoteHtml } from '../packages/storage/src/quoteHtml';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -30,7 +31,6 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
@@ -97,15 +97,7 @@ export default function QuotesDesk({ me, contacts, onAddCustomer, startFor, onSt
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
   const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules) : null), [editing, structure]);
 
-  const printQuote = (q: Quote) => {
-    const t = quoteTotals(q);
-    const rows = q.lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="n">${l.quantity}</td><td class="n">${gbp(l.unitPrice)}</td><td class="n">${l.discountPct ? l.discountPct + '%' : ''}</td><td class="n">${gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td></tr>`).join('');
-    printHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Quote ${esc(q.number)}</title><style>body{font-family:system-ui;padding:32px;color:#111}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.n{text-align:right}</style></head><body><h1>Quote ${esc(q.number)}${q.version > 1 ? ` (version ${q.version})` : ''}</h1>
-      <p>For ${esc(q.customerName)}<br>Valid until ${esc(q.validUntil)}</p>
-      <table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Discount</th><th class="n">Net</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="n">Net ${gbp(t.net)}<br>VAT ${gbp(t.vat)}<br><strong>Total ${gbp(t.total)}</strong>${t.deposit ? `<br>Deposit to confirm (${q.depositPct}%): ${gbp(t.deposit)}` : ''}</p>
-      ${q.notes ? `<p>${esc(q.notes)}</p>` : ''}${q.terms ? `<p style="font-size:11px">${esc(q.terms)}</p>` : ''}</body></html>`);
-  };
+  const printQuote = (q: Quote) => { printHtml(quoteHtml(q, quoteTotals(q))); };
 
   if (!me) return <p className="text-xs text-slate-400">Loading…</p>;
 

@@ -42,6 +42,13 @@ export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState']);
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
 
 /**
+ * Settings that only mean something on this device: its signing key (the private
+ * half can't be exported, so a backup would hold a dead copy) and the folders it
+ * may open. Left out of backups, and kept through a restore.
+ */
+const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder']);
+
+/**
  * Business data that still lives in localStorage rather than IndexedDB (see
  * docs/inventory.md). This is an allowlist: tokens, sessions and API keys such
  * as biscuit_crm_mailchimp_key are deliberately absent.
@@ -110,7 +117,7 @@ export async function buildSnapshot(): Promise<BackupSnapshot> {
     if (EXCLUDED_TABLES.has(table.name)) continue;
     let rows = await table.toArray();
     if (table.name === 'settings') {
-      rows = rows.filter((r: any) => !SECRET_SETTING.test(String(r?.key ?? '')));
+      rows = rows.filter((r: any) => !SECRET_SETTING.test(String(r?.key ?? '')) && !DEVICE_SETTINGS.has(r?.key));
     }
     tables[table.name] = rows;
   }
@@ -232,7 +239,11 @@ export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ table
   let rows = 0;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns])], async () => {
     for (const table of targets) {
-      const data = snapshot.tables[table.name];
+      let data = snapshot.tables[table.name];
+      if (table.name === 'settings') {
+        const own = (await table.toArray()).filter((r: any) => DEVICE_SETTINGS.has(r?.key));
+        data = [...data.filter((r: any) => !DEVICE_SETTINGS.has(r?.key)), ...own];
+      }
       await table.clear();
       if (data.length) await table.bulkPut(data as any[]);
       rows += data.length;

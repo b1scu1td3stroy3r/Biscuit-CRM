@@ -13,6 +13,19 @@ export interface UserWorkspaceConfig {
   driveFolderId: string;
 }
 
+/** False only when Google says the remembered folder is someone else's, in the bin or gone. A failed check keeps it. */
+async function isOwnFolder(token: string, id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=ownedByMe,trashed`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 404) return false;
+    if (!res.ok) return true;
+    const f = await res.json();
+    return f.ownedByMe !== false && !f.trashed;
+  } catch {
+    return true;
+  }
+}
+
 export async function resolveUserWorkspace(token: string): Promise<UserWorkspaceConfig> {
   // 1. Fetch user identity from Google UserInfo endpoint
   const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -33,7 +46,7 @@ export async function resolveUserWorkspace(token: string): Promise<UserWorkspace
   // 2. Check local cache first
   const cacheKey = `biscuit_workspace_${userEmail}`;
   const cachedFolder = localStorage.getItem(cacheKey);
-  if (cachedFolder) {
+  if (cachedFolder && (await isOwnFolder(token, cachedFolder))) {
     return {
       userEmail,
       accountId,
@@ -44,8 +57,10 @@ export async function resolveUserWorkspace(token: string): Promise<UserWorkspace
     };
   }
 
-  // 3. Search user's own Drive for existing "Biscuit CRM Workspace" folder
-  const query = encodeURIComponent("name = 'Biscuit CRM Workspace' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  // 3. Search user's own Drive for existing "Biscuit CRM Workspace" folder. With team sync
+  // allowed, Biscuit can see folders other people shared, so the name alone proves nothing:
+  // a stranger could share one with this name and receive every backup.
+  const query = encodeURIComponent("name = 'Biscuit CRM Workspace' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and 'me' in owners");
   const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id, name)`, {
     headers: { Authorization: `Bearer ${token}` },
   });

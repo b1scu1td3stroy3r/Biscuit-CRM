@@ -1,6 +1,9 @@
 import { NextRequest } from 'next/server';
+import { overLimit } from '../../../../../lib/rateLimit';
 import { appFor } from '../../../../../lib/hmrcApp';
 import { applicationAccessToken, hmrcFetch, reply, sameOrigin } from '../../../../../lib/hmrcServer';
+
+const PER_MINUTE = 5;
 
 export const runtime = 'nodejs';
 
@@ -9,6 +12,7 @@ export const runtime = 'nodejs';
 // test values that work only in the sandbox.
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return reply({ code: 'FORBIDDEN' }, 403);
+  if (overLimit(req, 'hmrc-test-user', PER_MINUTE)) return reply({ code: 'TOO_MANY', message: 'Wait a minute, then try again.' }, 429);
   const app = appFor(req);
   if (!app) return reply({ code: 'NOT_CONFIGURED' }, 503);
   if (app.env !== 'sandbox') return reply({ code: 'SANDBOX_ONLY', message: 'Test businesses exist only in the HMRC sandbox.' }, 400);
