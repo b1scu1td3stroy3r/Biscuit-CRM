@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Sales steps** (27 December 2026)
+- Choose what has to happen before a customer moves to each stage, such as a visit booked or a budget confirmed, in Management → Business set-up. Off until you add some. ([guide](docs/sales-steps.md))
+- Biscuit checks what it can see, such as calls, visits, quotes and signed contracts. Someone ticks the rest.
+- Skipping needs a reason, and someone senior enough to agree. Requests go to Management → Approvals.
+- The board, a logged call and automations follow the same steps. An order still moves a customer on, and any steps missed go in the audit log.
+- Fixed: a customer's panel kept showing their old stage after they'd moved, Callback was missing from its list of stages, and an MD had no Pipeline button to get back to the board.
+
 **Ask about your money could be wrong once there was a payday** (27 December 2026)
 - "Will I run out of money?" left out wages, PAYE and pensions waiting in Payroll, so it could say you were fine when Cash coming up said you weren't. Both now use the same forecast.
 - "Do I owe HMRC anything?" said there were no bills to pay, whatever you owed. It now adds up PAYE, CIS and VAT so far, and says what it leaves out.

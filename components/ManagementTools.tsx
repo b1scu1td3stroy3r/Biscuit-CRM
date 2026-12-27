@@ -17,6 +17,7 @@ import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVote
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ClaimDetails } from './ExpensesDesk';
+import { SalesStepsForm } from './SalesSteps';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -171,7 +172,7 @@ function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: bool
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-100">{APPROVAL_LABEL[a.kind] ?? 'Request'}: {a.title} · {gbp(a.amount)}</p>
+        <p className="text-xs font-semibold text-slate-100">{APPROVAL_LABEL[a.kind] ?? 'Request'}: {a.title}{a.kind === 'sales_steps' && !a.amount ? '' : ` · ${gbp(a.amount)}`}</p>
         <span className="text-[10px] text-slate-500">from {a.requestedBy} · {a.createdAt.slice(0, 10)}</span>
       </div>
       <ul className="text-[11px] text-amber-200 list-disc ml-5">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
@@ -317,7 +318,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, salesSteps: s.salesSteps, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -365,6 +366,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         <TwoPeople run={run} setup={s} onSetup={setS} />
       </section>
 
+      <SalesStepsForm value={s.salesSteps} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
+
       <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
@@ -386,7 +389,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules, and so does leave. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes, purchase orders, leave and sales steps follow these rules. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
     </div>
   );
 }

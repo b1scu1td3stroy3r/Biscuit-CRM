@@ -5,7 +5,7 @@
 // the business's own phone system for incoming-call screen pops.
 
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
-import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
+import { FollowUpDone, NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, ShieldAlert, Square } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
@@ -187,8 +187,8 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
       timestamp: Date.now(),
     });
     const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: await ourBankHolidays() });
-    const done = await applyFollowUp(contact.id, plan).catch(() => ({} as { taskId?: string; stage?: Contact['stage'] }));
-    const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : ''].filter(Boolean).join('; ');
+    const done = await applyFollowUp(contact.id, plan).catch(() => ({} as FollowUpDone));
+    const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : '', done.left ? `not moved to ${plan.stage} yet, still to do: ${done.left.join(', ')}` : ''].filter(Boolean).join('; ');
     setNextStepTouched(false);
     setFollowUpOn('');
     setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.` });
