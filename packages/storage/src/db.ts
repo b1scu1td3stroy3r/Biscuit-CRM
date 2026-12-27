@@ -679,6 +679,7 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
@@ -864,6 +865,10 @@ export class BiscuitDB extends Dexie {
     // What people say about an item on a board.
     this.version(33).stores({
       workComments: 'id, itemId, boardId'
+    });
+    // Saved rules for who's in a group of customers. 34 is taken by contracts.
+    this.version(35).stores({
+      customerGroups: 'id'
     });
   }
 }
