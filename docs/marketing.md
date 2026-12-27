@@ -68,10 +68,13 @@ There are no files, typing signals or automatic replies.
 
 **Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.
 
-- **What starts it:** a customer is added, someone moves to a stage, a lead becomes hot, a quote is sent or accepted, an invoice is paid or goes overdue, or a customer ticket is resolved. Only things that happen after you switch it on count, and customers imported from a file don't.
+- **What starts it:** a customer is added, someone moves to a stage, a lead becomes hot, a quote is sent or accepted, an invoice is paid or goes overdue, a customer ticket is resolved, or someone comes into one of your groups. Or nothing does, and you choose who with **Start for…**. Only things that happen after you switch it on count, and customers imported from a file don't.
 - **Steps:** wait, check (carry on only if…), email, add a task, move stage.
+- **Start for…** takes a group or one customer. It shows who'll start and who's left out: anyone part-way through it, anyone who started it in the last 30 days and, unless you say otherwise, anyone part-way through another follow-up. People who can't be emailed only get the other steps.
+- **Groups:** people already in a group when you switch it on aren't started, only those who come in later. If you change the group's rules, Biscuit asks before starting anyone that brings in.
+- **Stopping early:** tick **they buy** (they accept a quote, or you issue an invoice) or **they get in touch** (a website form, booking or chat, a ticket, or a call you've logged where you spoke). It's checked every minute while Biscuit is open, and again before each email. A sale that set the automation off doesn't count.
 - **Where it runs:** on the computer that switched it on, while Biscuit is open there and you're signed in. Closed for the weekend? It catches up when you next open it. Automations aren't shared through team sync, so two computers can't both email the same person unless you set the same one up on both.
-- **Checking emails:** each email waits for you to press Send, until you untick **Let me check each email before it goes**.
+- **Checking emails:** each email waits for you to press Send, until you untick **Let me check each email before it goes**. When several people are waiting for the same one, **Send all** approves the lot, so read one or two first.
 - **Consent:** marketing emails follow the rules below, checked again right before sending, and carry an unsubscribe line. Tick **not marketing** only for emails about something the person bought or asked for.
 - **A flood:** if more than 25 things set it off at once, nobody is contacted until you decide.
 - **Never twice:** if Biscuit closes while an email is going, it stops and asks you to check your Sent folder. Restoring a backup switches every automation off, because the backup doesn't know what's been sent since.

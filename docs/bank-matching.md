@@ -7,7 +7,7 @@ Finance → **Bank Reconciliation**. Export a statement from your online banking
 1. Each line is saved with a fingerprint (the bank's own transaction ID for OFX), so importing an overlapping statement never creates duplicates.
 2. Biscuit looks for what each line pays:
    - **Money in** → open sales invoices. Clues: the invoice number in the description (banks often drop the dash, so `INV0042` and `42` both count), the exact amount owed, and the customer's name. Foreign-currency invoices match on the sterling amount within 3%.
-   - **Money out** → supplier bills waiting for payment (Received Invoices & Payables). The amount must be exact; the supplier's reference and name raise confidence.
+   - **Money out** → supplier bills waiting for payment (Bills to pay). The amount must be exact; the supplier's reference and name raise confidence.
 3. A match is applied by itself only when it is strong (reference + amount, or amount + name) **and** clearly better than every other candidate. Two lines can never claim the same invoice.
 4. Everything else is shown with up to three suggestions. Part payments are always suggested, never automatic.
 

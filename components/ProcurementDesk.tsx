@@ -679,7 +679,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
       {/* Advanced Filter Ribbon (Vendor Filter, Item Search & Status Selector) */}
       <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3 w-full md:w-auto flex-1">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto flex-1">
           {/* Item / Part Number / Keyword Search */}
           <div className="relative flex-1 max-w-sm">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5"/>

@@ -1283,13 +1283,13 @@ function Dashboard() {
         </>
       ) : (<>
       {/* Top Header */}
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-800 pb-5 mb-5 gap-4">
+      <header className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-5 mb-5 gap-x-6 gap-y-3">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-extrabold tracking-tight whitespace-nowrap flex items-center gap-2">
               <BiscuitLogo /> Biscuit CRM
             </h1>
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${DEPARTMENT_CONFIG[department].color}`}>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border ${DEPARTMENT_CONFIG[department].color}`}>
               <CurrentDeptIcon className="w-3.5 h-3.5" />
               {DEPARTMENT_CONFIG[department].label}
             </span>
@@ -1299,8 +1299,8 @@ function Dashboard() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <span>{currentProfile?.email || ""}</span>
+          {currentProfile?.email && <div className="flex items-center gap-1.5 text-xs text-slate-400">
+            <span>{currentProfile.email}</span>
             <button 
               type="button"
               onClick={() => setShowEmail(!showEmail)} 
@@ -1309,13 +1309,13 @@ function Dashboard() {
             >
               {showEmail ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
-          </div>
+          </div>}
         </div>
 
         {/* MD Persona Switcher */}
         {isMD ? (
-          <div className="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-amber-500/40 shadow-inner">
-              <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-amber-500/40 shadow-inner">
+              <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider whitespace-nowrap flex items-center gap-1.5">
                 <Crown className="w-3.5 h-3.5 text-amber-400" /> MD Console:
               </span>
               <select
@@ -1333,8 +1333,8 @@ function Dashboard() {
                 <option value="Marketing">📢 Marketing & Outreach</option>
                 <option value="IT">💻 IT & Systems</option>
               </select>
-              <button onClick={() => chooseView('simple')} className="text-[11px] text-slate-400 hover:text-slate-200 underline">Simple view</button>
-              <button onClick={handleSignOut} className="text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+              <button onClick={() => chooseView('simple')} className="whitespace-nowrap text-[11px] text-slate-400 hover:text-slate-200 underline">Simple view</button>
+              <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
             </div>
         ) : (
           <div className="flex items-center gap-2">
@@ -1350,7 +1350,7 @@ function Dashboard() {
                 {identity?.roleSource === 'job_title' ? 'Role from your job title' : 'Your role'}: {DEPARTMENT_CONFIG[department]?.label || department}
               </span>
             )}
-            <button onClick={handleSignOut} className="text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+            <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
           </div>
         )}
 
@@ -1407,7 +1407,7 @@ function Dashboard() {
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>span]:whitespace-nowrap">
               <span className="font-bold text-slate-100 text-sm">{senderName}</span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-sm border ${prog.badge}`}>
                 {prog.title}
@@ -1677,38 +1677,38 @@ function Dashboard() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1 mb-6 shadow-xs overflow-x-auto">
+      <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
         {(!isMD && allowedTabs.includes('kanban')) && (
           <button
             onClick={() => setViewMode('kanban')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <LayoutGrid className="w-3.5 h-3.5" /> Pipeline Board
+            <LayoutGrid className="w-3.5 h-3.5" /> Pipeline
           </button>
         )}
 
         {(!isMD && allowedTabs.includes('telephony')) && (
           <button
             onClick={() => setViewMode('telephony')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'telephony' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'telephony' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Phone className="w-3.5 h-3.5 text-sky-400" /> CTI Telephony & Dialing
+            <Phone className="w-3.5 h-3.5 text-sky-400" /> Phone
           </button>
         )}
 
         {(!isMD && allowedTabs.includes('mailchimp')) && (
           <button
             onClick={() => setViewMode('mailchimp')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'mailchimp' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'mailchimp' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Marketing & Campaigns
+            <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Marketing
           </button>
         )}
 
         {(isMD || allowedTabs.includes('quotes')) && (
           <button
             onClick={() => setViewMode('quotes')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'quotes' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'quotes' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <FileText className="w-3.5 h-3.5 text-amber-400" /> Quotes
           </button>
@@ -1717,62 +1717,62 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('jobs')) && (
           <button
             onClick={() => setViewMode('jobs')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'jobs' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'jobs' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-sky-400" /> Jobs
           </button>
         )}
 
         {(isMD || allowedTabs.includes('finance')) && (
-            <>
-              <button
+          <button
             onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <PoundSterling className="w-3.5 h-3.5 text-emerald-400" /> Finance & Billing Desk
-            </button>
-              <button
-              onClick={() => setViewMode('procurement')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Procurement & Vendors
-            </button>
+            <PoundSterling className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
+          </button>
+        )}
 
-            </>
-          )}
+        {(isMD || allowedTabs.includes('finance') || allowedTabs.includes('procurement')) && (
+          <button
+            onClick={() => setViewMode('procurement')}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Building2 className={`w-3.5 h-3.5 ${viewMode === 'procurement' ? '' : 'text-indigo-400'}`} /> Procurement
+          </button>
+        )}
 
         {(isMD || department === 'Customer Services' || allowedTabs.includes('customer-services')) && (
           <button
             onClick={() => setViewMode('customer-services' as any)}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('customer-services' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Headphones className="w-3.5 h-3.5 text-teal-400" /> CS Desk & Actions
+            <Headphones className="w-3.5 h-3.5 text-teal-400" /> Customer service
           </button>
         )}
 
         {(isMD || department === 'Operations' || allowedTabs.includes('operations')) && (
           <button
             onClick={() => setViewMode('operations' as any)}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('operations' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Wrench className="w-3.5 h-3.5 text-purple-400" /> Operations & Dispatch
+            <Wrench className="w-3.5 h-3.5 text-purple-400" /> Operations
           </button>
         )}
 
         {(isMD || allowedTabs.includes('hub')) && (
           <button
             onClick={() => setViewMode('hub')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'hub' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'hub' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Users className="w-3.5 h-3.5" /> Employee Hub & Leave
+            <Users className="w-3.5 h-3.5" /> Employee Hub
           </button>
         )}
 
@@ -1780,11 +1780,11 @@ function Dashboard() {
         {(isMD || isIT || currentProfile?.department === 'IT' || allowedTabs?.includes('it_helpdesk')) && (
           <button
             onClick={() => setViewMode('it_helpdesk' as any)}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'it_helpdesk' ? 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/30' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <LifeBuoy className="w-3.5 h-3.5" /> IT Helpdesk & Audits
+            <LifeBuoy className="w-3.5 h-3.5" /> IT Helpdesk
           </button>
         )}
 
@@ -1792,7 +1792,7 @@ function Dashboard() {
         {canAccessManagerHub(currentProfile) && (
           <button
             onClick={() => setViewMode('management' as any)}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'management' ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -1803,25 +1803,25 @@ function Dashboard() {
         {(isMD || isIT) && (
           <button
             onClick={() => setViewMode('roster')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'roster' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'roster' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <Crown className="w-3.5 h-3.5 text-sky-400" /> Org Roster & Offboarding
+            <Crown className="w-3.5 h-3.5 text-sky-400" /> Org Roster
           </button>
         )}
 
         {/* Cross-Department Live Stock HUD (Item 45) */}
         <button
           onClick={() => setIsStockHUDOpen(true)}
-          className="px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 hover:bg-emerald-900/60 hover:text-emerald-200 transition"
+          className="px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 hover:bg-emerald-900/60 hover:text-emerald-200 transition"
           title="Open live stock and reserved inventory lookup"
         >
-          <Package className="w-3.5 h-3.5 text-emerald-400" /> Live Stock HUD
+          <Package className="w-3.5 h-3.5 text-emerald-400" /> Live stock
         </button>
 
         {(isMD || isIT) && (
           <button
             onClick={() => setViewMode('import')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'import' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'import' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Upload className="w-3.5 h-3.5 text-amber-400" /> Import data
           </button>
