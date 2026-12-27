@@ -40,6 +40,7 @@ import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './busi
 import { followChat } from '../messageStore';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
+import { KeptDownloads, KeptTable } from './keptDownloads';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
@@ -348,6 +349,8 @@ export interface TeamSyncStatus {
   running: boolean;
   /** This run is taking far longer than usual. */
   slow?: boolean;
+  /** Change files fetched so far, when there are enough to take a while. */
+  progress?: { done: number; total: number } | null;
   lastRunAt: string | null;
   lastResult: { recorded: number; added: number; updated: number; removed: number; pushed: number } | null;
   /**
@@ -403,6 +406,7 @@ export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provid
     return e.kind === 'not_found' ? `Biscuit can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
   }
   const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
+  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit to slow down. Nothing is lost, and it will carry on by itself.`;
   if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
   if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;
   return e.message;
@@ -412,6 +416,11 @@ export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provid
 
 const ANSWER_WITHIN_MS = 15_000;
 const SLOW_AFTER_MS = 20_000;
+/** Fewer files than this arrive too quickly to be worth counting on screen. */
+const SHOW_PROGRESS_FROM = 100;
+const LONGEST_WAIT_MS = 60 * 60_000;
+/** Storage that asked for a pause, and until when. Asking again sooner makes the pause longer. */
+let pause: { key: string; until: number } | null = null;
 let asking: { key: string; answer: Promise<Result<SpaceInfo>> } | null = null;
 
 /**
@@ -467,15 +476,20 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled || !workspaceIsCurrent() || isSample()) return null; // made-up records must never reach a real team
-    emit({ running: true, slow: false, error: null });
+    if (pause && pause.key === stateKey(s) && Date.now() < pause.until) return null;
+    pause = null;
+    emit({ running: true, slow: false, error: null, progress: null });
     const slow = setTimeout(() => emit({ slow: true }), SLOW_AFTER_MS);
+    let downloads: KeptDownloads | null = null;
     try {
       if (s.provider === 'folder' || s.provider === 'webdav') {
         const problem = await storageAnswers(`${s.provider}/${s.spaceId}`, async () => storeFor(s).getSpace(s.spaceId));
         if (problem) throw new Error(problem);
       }
       const saved = await loadSaved(s);
-      const engine = new SyncEngine(storeFor(s), saved.engine);
+      downloads = new KeptDownloads(storeFor(s), db.syncState as unknown as KeptTable, stateKey(s));
+      await downloads.open();
+      const engine = new SyncEngine(downloads, saved.engine);
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -495,7 +509,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
-      const report = await engine.sync(s.spaceId);
+      const report = await engine.sync(s.spaceId, (done, total) => {
+        if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } });
+      });
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
         for (const spec of shareLedger ? [...LEDGER_TABLES, ...SYNCED_TABLES] : SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -566,18 +582,22 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+      await downloads.clear();
       const errors = Object.values(report.errors);
+      const slowDown = errors.find((e) => e.kind === 'quota');
+      if (slowDown) pause = { key: stateKey(s), until: Date.now() + Math.min(slowDown.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
       const at = new Date().toISOString();
       const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
       const received = applied.added + applied.updated + applied.removed;
       emit({
         running: false,
+        progress: null,
         lastRunAt: at,
         lastResult: { recorded, ...applied, pushed },
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
-        stopped: whyStopped(s, errors.filter((e) => e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
+        stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || report.pulled[s.spaceId]))).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
@@ -586,8 +606,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
     } catch (err) {
+      await downloads?.stopped();
       const text = err instanceof Error ? err.message : 'Sync failed.';
-      emit({ running: false, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
+      emit({ running: false, progress: null, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
       return null;
     } finally {
       clearTimeout(slow);
