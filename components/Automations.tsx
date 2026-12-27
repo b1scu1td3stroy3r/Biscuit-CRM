@@ -5,10 +5,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { ArrowDown, ArrowUp, Check, Clock, Filter, ListChecks, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Clock, Filter, Flag, GitBranch, ListChecks, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
-  Automation, AutomationRun, automationProblems, canStartByHand, Condition, describeStep, newAutomation, newStep, STARTERS, Step, STOPS, SURGE, TriggerKind, TRIGGERS, whoStarts,
+  Automation, AutomationRun, automationProblems, allSteps, canStartByHand, canWaitFor, Condition, MAX_DEPTH, describeStep, newAutomation, newStep, STARTERS, Step, STOPS, SURGE, TriggerKind, TRIGGERS, whoStarts,
 } from '../packages/storage/src/automation';
 import { approveEmail, deleteAutomation, draftEmail, retryRun, runAutomations, runsHere, settleHeld, skipEmail, startFor, stopRun, switchOff, switchOn } from '../packages/storage/src/automationRunner';
 import { CustomerGroup, groupProblems } from '../packages/storage/src/customerGroups';
@@ -22,8 +22,9 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'nume
 const ICONS: Record<Step['kind'], React.ReactNode> = {
   wait: <Clock className="w-3.5 h-3.5 text-sky-300" />, only_if: <Filter className="w-3.5 h-3.5 text-amber-300" />, email: <Mail className="w-3.5 h-3.5 text-rose-300" />,
   task: <ListChecks className="w-3.5 h-3.5 text-emerald-300" />, move: <MoveRight className="w-3.5 h-3.5 text-indigo-300" />,
+  split: <GitBranch className="w-3.5 h-3.5 text-fuchsia-300" />, finish: <Flag className="w-3.5 h-3.5 text-slate-400" />,
 };
-const ADD: [Step['kind'], string][] = [['wait', 'Wait'], ['only_if', 'Check'], ['email', 'Email'], ['task', 'Task'], ['move', 'Move stage']];
+const ADD: [Step['kind'], string][] = [['wait', 'Wait'], ['only_if', 'Check'], ['email', 'Email'], ['task', 'Task'], ['move', 'Move stage'], ['split', 'Split'], ['finish', 'Finish']];
 type GroupName = (id: string) => string;
 const triggerText = (a: Automation, group: GroupName) => (a.trigger.kind === 'by_hand' ? 'For people you choose' : a.trigger.kind === 'joins_group' ? `Someone comes into ${group(a.trigger.groupId || '')}` : a.trigger.kind === 'stage' ? `Someone moves to ${a.trigger.stage || '…'}` : TRIGGERS.find(t => t.kind === a.trigger.kind)!.label);
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -110,9 +111,7 @@ export default function Automations({ sources, canSend, contacts }: { sources: s
                     {!a.enabled && <button onClick={() => { if (confirm(`Delete “${a.name}” and its history?`)) act(() => deleteAutomation(a.id)); }} aria-label={`Delete ${a.name}`} className={`${btn} bg-slate-800 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                   </div>
                 </div>
-                <ol className="flex flex-wrap items-center gap-1.5">
-                  {a.steps.map((s, i) => <li key={s.id} className="flex items-center gap-1.5 text-[11px] text-slate-300 px-2 py-1 rounded-md bg-slate-950 border border-slate-800">{ICONS[s.kind]}<span>{i + 1}. {describeStep(s, groupName)}</span></li>)}
-                </ol>
+                <StepChips steps={a.steps} group={groupName} />
                 {here && a.held.length > 0 && (
                   <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2">
                     <span>{a.trigger.kind === 'joins_group' ? `${people(a.held.length)} came into the group at once, or since its rules were changed` : `${a.held.length} things set this off at once, which looks like an import or a first sync`}, so nobody has been contacted.</span>
@@ -170,7 +169,7 @@ function StartFor({ a, contacts, groups, runs, onClose, onStarted }: { a: Automa
   const { start, left, noEmail } = useMemo(() => whoStarts(a, chosen, runs, new Set((stopped || []).map(s => s.id)), { busyToo }), [a, chosen, runs, stopped, busyToo]);
   const why = [...left.reduce((m, l) => m.set(l.why, (m.get(l.why) || 0) + 1), new Map<string, number>())];
   const go = async () => {
-    if (!confirm(`Start “${a.name}” for ${people(start.length)}?${a.review ? '\n\nYou’ll check each email before it goes.' : a.steps.some(s => s.kind === 'email') ? '\n\nEmails go without you checking them, because that’s how this is set up.' : ''}`)) return;
+    if (!confirm(`Start “${a.name}” for ${people(start.length)}?${a.review ? '\n\nYou’ll check each email before it goes.' : allSteps(a.steps).some(x => x.step.kind === 'email') ? '\n\nEmails go without you checking them, because that’s how this is set up.' : ''}`)) return;
     setBusy(true); setError('');
     try { onStarted(await startFor(a.id, start.map(c => c.id!), { busyToo })); } catch (e: any) { setError(e.message); setBusy(false); }
   };
@@ -218,13 +217,96 @@ function ReviewCard({ run, automation, act }: { run: AutomationRun; automation?:
   );
 }
 
+/** A list of steps to edit. A split holds two more of them. */
+function Steps({ steps, onChange, sources, groups, depth = 1, before = '' }: { steps: readonly Step[]; onChange: (s: Step[]) => void; sources: string[]; groups: CustomerGroup[]; depth?: number; before?: string }) {
+  const setStep = (id: string, p: object) => onChange(steps.map(s => (s.id === id ? { ...s, ...p } as Step : s)));
+  const shift = (i: number, by: number) => { const l = [...steps]; [l[i], l[i + by]] = [l[i + by], l[i]]; onChange(l); };
+  return (
+    <div className="space-y-3">
+        {steps.map((s, i) => (
+          <div key={s.id}>
+            <div className="mx-auto w-px h-3 bg-slate-700 -mt-3" aria-hidden="true" />
+            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold text-white flex items-center gap-1.5">{ICONS[s.kind]} {before}{i + 1}. {s.kind === 'only_if' ? 'Carry on only if' : ADD.find(x => x[0] === s.kind)![1]}</div>
+                <div className="flex gap-1 text-slate-500">
+                  <button disabled={i === 0} onClick={() => shift(i, -1)} aria-label={`Move step ${before}${i + 1} up`} className="p-1 disabled:opacity-30 hover:text-white"><ArrowUp className="w-3.5 h-3.5" /></button>
+                  <button disabled={i === steps.length - 1} onClick={() => shift(i, 1)} aria-label={`Move step ${before}${i + 1} down`} className="p-1 disabled:opacity-30 hover:text-white"><ArrowDown className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => onChange(steps.filter(x => x.id !== s.id))} aria-label={`Remove step ${before}${i + 1}`} className="p-1 hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+              {s.kind === 'wait' && (
+                <div className="flex gap-2">
+                  <input aria-label="How long" className={`${input} max-w-24`} type="number" min={1} max={365} value={s.amount} onChange={e => setStep(s.id, { amount: Math.floor(Number(e.target.value)) || 0 })} />
+                  <select aria-label="Hours or days" className={`${input} max-w-32`} value={s.unit} onChange={e => setStep(s.id, { unit: e.target.value })}><option value="hours">hours</option><option value="days">days</option></select>
+                </div>
+              )}
+              {s.kind === 'move' && <StagePick value={s.stage} onChange={stage => setStep(s.id, { stage })} />}
+              {s.kind === 'only_if' && <ConditionPick c={s.condition} sources={sources} groups={groups} onChange={condition => setStep(s.id, { condition })} />}
+              {s.kind === 'task' && (
+                <div className="grid grid-cols-[1fr_110px] gap-2">
+                  <label className="space-y-1 text-[11px] text-slate-400">Task<input className={input} value={s.title} onChange={e => setStep(s.id, { title: e.target.value })} /></label>
+                  <label className="space-y-1 text-[11px] text-slate-400">Due in days<input className={input} type="number" min={0} max={365} value={s.dueInDays} onChange={e => setStep(s.id, { dueInDays: Math.floor(Number(e.target.value)) || 0 })} /></label>
+                </div>
+              )}
+              {s.kind === 'finish' && <p className="text-[11px] text-slate-400">It ends here for them. Without this, they carry on with the steps after the split.</p>}
+              {s.kind === 'split' && (
+                <>
+                  <ConditionPick c={s.condition} sources={sources} groups={groups} onChange={condition => setStep(s.id, { condition, ...(canWaitFor(condition) ? {} : { within: undefined }) })} />
+                  {canWaitFor(s.condition) && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+                      <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!s.within} onChange={e => setStep(s.id, { within: e.target.checked ? { amount: 5, unit: 'days' } : undefined })} /> Wait for it, up to</label>
+                      <input aria-label="How long to wait for it" disabled={!s.within} className={`${input} max-w-20`} type="number" min={1} max={365} value={s.within?.amount ?? 5} onChange={e => setStep(s.id, { within: { unit: s.within!.unit, amount: Math.floor(Number(e.target.value)) || 0 } })} />
+                      <select aria-label="Hours or days to wait for it" disabled={!s.within} className={`${input} max-w-24`} value={s.within?.unit ?? 'days'} onChange={e => setStep(s.id, { within: { amount: s.within!.amount, unit: e.target.value } })}><option value="hours">hours</option><option value="days">days</option></select>
+                    </div>
+                  )}
+                  {(['yes', 'no'] as const).map(side => (
+                    <section key={side} aria-label={`Step ${before}${i + 1}, ${side}`} className={`border-l-2 pl-3 space-y-2 ${side === 'yes' ? 'border-emerald-500/60' : 'border-amber-500/60'}`}>
+                      <h4 className={`text-[11px] font-bold ${side === 'yes' ? 'text-emerald-300' : 'text-amber-300'}`}>{side === 'yes' ? (s.within ? 'Yes, as soon as it happens' : 'Yes') : s.within ? 'No, once the time is up' : 'No'}</h4>
+                      {!s[side].length && <p className="text-[11px] text-slate-500">Nothing extra.</p>}
+                      <Steps steps={s[side]} onChange={list => setStep(s.id, { [side]: list })} sources={sources} groups={groups} depth={depth + 1} before={`${before}${i + 1}, ${side}, `} />
+                    </section>
+                  ))}
+                  <p className="text-[10px] text-slate-500">Both sides then carry on with the steps below, unless they reach a Finish.</p>
+                </>
+              )}
+              {s.kind === 'email' && (
+                <>
+                  <label className="block space-y-1 text-[11px] text-slate-400">Subject<input className={input} value={s.subject} onChange={e => setStep(s.id, { subject: e.target.value })} /></label>
+                  <label className="block space-y-1 text-[11px] text-slate-400">Message<textarea rows={7} className={input} value={s.body} onChange={e => setStep(s.id, { body: e.target.value })} /></label>
+                  <p className="text-[10px] text-slate-500">You can use {MERGE_FIELDS.map(f => `{{${f}}}`).join(' ')}.</p>
+                  <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={s.service} onChange={e => setStep(s.id, { service: e.target.checked })} />
+                    <span>It’s about something they bought or asked for, not marketing<span className="block text-[10px] text-slate-500">{s.service ? 'It goes without an unsubscribe line. Offers and news are marketing, so untick this for those.' : 'Only people you’re allowed to email get it, and it carries an unsubscribe line.'}</span></span></label>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+      <div role="group" aria-label={before ? `Add to ${before.replace(/, $/, '')}` : 'Add a step'} className="flex flex-wrap items-center gap-2"><span className="text-[11px] text-slate-400">Add:</span>
+        {ADD.filter(([kind]) => kind !== 'split' || depth <= MAX_DEPTH).map(([kind, label]) => <button key={kind} onClick={() => onChange([...steps, newStep(kind)])} className={`${btn} bg-slate-800 text-slate-200`}>{ICONS[kind]} {label}</button>)}
+      </div>
+    </div>
+  );
+}
+
+function StepChips({ steps, group, before = '' }: { steps: readonly Step[]; group: GroupName; before?: string }) {
+  return (
+    <ol className="flex flex-wrap items-start gap-1.5">
+      {steps.map((s, i) => (
+        <li key={s.id} className={`text-[11px] text-slate-300 px-2 py-1 rounded-md bg-slate-950 border border-slate-800 ${s.kind === 'split' ? 'w-full space-y-1.5' : ''}`}>
+          <span className="flex items-center gap-1.5">{ICONS[s.kind]}<span>{before}{i + 1}. {describeStep(s, group)}</span></span>
+          {s.kind === 'split' && (['yes', 'no'] as const).map(side => <div key={side} className={`border-l-2 pl-2 space-y-1 ${side === 'yes' ? 'border-emerald-500/60' : 'border-amber-500/60'}`}><span className="text-slate-400">{side === 'yes' ? 'Yes' : 'No'}{s[side].length ? '' : ': nothing extra'}</span>{s[side].length > 0 && <StepChips steps={s[side]} group={group} />}</div>)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Editor({ initial, sources, groups, onClose }: { initial: Automation; sources: string[]; groups: CustomerGroup[]; onClose: () => void }) {
   const [a, setA] = useState(initial);
   const [error, setError] = useState('');
   const problems = useMemo(() => automationProblems(a, groups.filter(g => !groupProblems(g).length)), [a, groups]);
   const set = (p: Partial<Automation>) => setA(x => ({ ...x, ...p }));
-  const setStep = (id: string, p: object) => set({ steps: a.steps.map(s => (s.id === id ? { ...s, ...p } as Step : s)) });
-  const shift = (i: number, by: number) => { const l = [...a.steps]; [l[i], l[i + by]] = [l[i + by], l[i]]; set({ steps: l }); };
   const save = async (on: boolean) => {
     setError('');
     try {
@@ -233,7 +315,7 @@ function Editor({ initial, sources, groups, onClose }: { initial: Automation; so
       onClose();
     } catch (e: any) { setError(e.message); }
   };
-  const marketing = a.steps.some(s => s.kind === 'email' && !s.service);
+  const marketing = allSteps(a.steps).some(({ step: s }) => s.kind === 'email' && !s.service);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Automation">
@@ -257,48 +339,7 @@ function Editor({ initial, sources, groups, onClose }: { initial: Automation; so
           <p className="text-[10px] text-slate-500">{a.trigger.kind === 'by_hand' ? '' : 'Only from when you switch it on. '}{TRIGGERS.find(t => t.kind === a.trigger.kind)!.hint}</p>
         </div>
 
-        {a.steps.map((s, i) => (
-          <div key={s.id}>
-            <div className="mx-auto w-px h-3 bg-slate-700 -mt-3" aria-hidden="true" />
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">{ICONS[s.kind]} {i + 1}. {s.kind === 'only_if' ? 'Carry on only if' : ADD.find(x => x[0] === s.kind)![1]}</div>
-                <div className="flex gap-1 text-slate-500">
-                  <button disabled={i === 0} onClick={() => shift(i, -1)} aria-label={`Move step ${i + 1} up`} className="p-1 disabled:opacity-30 hover:text-white"><ArrowUp className="w-3.5 h-3.5" /></button>
-                  <button disabled={i === a.steps.length - 1} onClick={() => shift(i, 1)} aria-label={`Move step ${i + 1} down`} className="p-1 disabled:opacity-30 hover:text-white"><ArrowDown className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => set({ steps: a.steps.filter(x => x.id !== s.id) })} aria-label={`Remove step ${i + 1}`} className="p-1 hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
-                </div>
-              </div>
-              {s.kind === 'wait' && (
-                <div className="flex gap-2">
-                  <input aria-label="How long" className={`${input} max-w-24`} type="number" min={1} max={365} value={s.amount} onChange={e => setStep(s.id, { amount: Math.floor(Number(e.target.value)) || 0 })} />
-                  <select aria-label="Hours or days" className={`${input} max-w-32`} value={s.unit} onChange={e => setStep(s.id, { unit: e.target.value })}><option value="hours">hours</option><option value="days">days</option></select>
-                </div>
-              )}
-              {s.kind === 'move' && <StagePick value={s.stage} onChange={stage => setStep(s.id, { stage })} />}
-              {s.kind === 'only_if' && <ConditionPick c={s.condition} sources={sources} groups={groups} onChange={condition => setStep(s.id, { condition })} />}
-              {s.kind === 'task' && (
-                <div className="grid grid-cols-[1fr_110px] gap-2">
-                  <label className="space-y-1 text-[11px] text-slate-400">Task<input className={input} value={s.title} onChange={e => setStep(s.id, { title: e.target.value })} /></label>
-                  <label className="space-y-1 text-[11px] text-slate-400">Due in days<input className={input} type="number" min={0} max={365} value={s.dueInDays} onChange={e => setStep(s.id, { dueInDays: Math.floor(Number(e.target.value)) || 0 })} /></label>
-                </div>
-              )}
-              {s.kind === 'email' && (
-                <>
-                  <label className="block space-y-1 text-[11px] text-slate-400">Subject<input className={input} value={s.subject} onChange={e => setStep(s.id, { subject: e.target.value })} /></label>
-                  <label className="block space-y-1 text-[11px] text-slate-400">Message<textarea rows={7} className={input} value={s.body} onChange={e => setStep(s.id, { body: e.target.value })} /></label>
-                  <p className="text-[10px] text-slate-500">You can use {MERGE_FIELDS.map(f => `{{${f}}}`).join(' ')}.</p>
-                  <label className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={s.service} onChange={e => setStep(s.id, { service: e.target.checked })} />
-                    <span>It’s about something they bought or asked for, not marketing<span className="block text-[10px] text-slate-500">{s.service ? 'It goes without an unsubscribe line. Offers and news are marketing, so untick this for those.' : 'Only people you’re allowed to email get it, and it carries an unsubscribe line.'}</span></span></label>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-
-        <div className="flex flex-wrap items-center gap-2"><span className="text-[11px] text-slate-400">Add:</span>
-          {ADD.map(([kind, label]) => <button key={kind} onClick={() => set({ steps: [...a.steps, newStep(kind)] })} className={`${btn} bg-slate-800 text-slate-200`}>{ICONS[kind]} {label}</button>)}
-        </div>
+        <Steps steps={a.steps} onChange={steps => set({ steps })} sources={sources} groups={groups} />
 
         <fieldset className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3"><legend className="px-1 text-xs font-bold text-white">Stop early for someone if</legend>{STOPS.map(s => <label key={s.kind} className="flex items-start gap-2 text-[11px] text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!a.stopWhen?.includes(s.kind)} onChange={e => set({ stopWhen: STOPS.map(x => x.kind).filter(k => (k === s.kind ? e.target.checked : a.stopWhen?.includes(k))) })} /><span>{s.label}<span className="block text-[10px] text-slate-500">{s.hint}</span></span></label>)}</fieldset>
 
@@ -331,6 +372,7 @@ function ConditionPick({ c, sources, groups, onChange }: { c: Condition; sources
         <option value="stage_is">their stage is</option><option value="stage_is_not">their stage isn’t</option><option value="source_is">their lead source is</option>
         <option value="in_group">they’re in the group</option><option value="not_in_group">they’re not in the group</option>
         <option value="value_at_least">their deal is worth at least</option><option value="quote_unanswered">they haven’t answered the quote</option><option value="invoice_unpaid">the invoice is still unpaid</option>
+        <option value="quote_accepted">they accept a quote</option><option value="quote_declined">they turn a quote down</option><option value="invoice_paid">they pay an invoice</option><option value="bought">they buy</option><option value="in_touch">they get in touch</option>
       </select>
       {(c.kind === 'stage_is' || c.kind === 'stage_is_not') && <StagePick value={c.stage} onChange={stage => onChange({ ...c, stage })} />}
       {c.kind === 'source_is' && <select aria-label="Lead source" className={input} value={c.source} onChange={e => onChange({ ...c, source: e.target.value })}>{sources.map(s => <option key={s}>{s}</option>)}</select>}

@@ -11,6 +11,12 @@
 - Fixed: a sales order's announcement always said it was by the Managing Director. It says who raised it.
 - Sales, value, calls and tickets are counted from your records, once each. Targets can be for a person, a department or the whole business, show in Employee Hub, leave out bank holidays, and are shared by team sync.
 
+**Automations that split** (27 December 2026)
+- Send people two ways depending on what they do, such as thanking those who accept a quote and reminding those who don't. ([guide](docs/marketing.md#automations))
+- A split can wait for something to happen: the yes side runs as soon as it does, and the no side when the time is up.
+- Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
+- If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
+- A new starting point: **Thank or remind after a quote**.
 **Biscuit Intelligence** (27 December 2026)
 - Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
 - Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
