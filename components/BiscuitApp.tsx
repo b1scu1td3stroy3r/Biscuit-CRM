@@ -1704,22 +1704,22 @@ function Dashboard() {
         )}
 
         {(isMD || allowedTabs.includes('finance')) && (
-            <>
-              <button
+          <button
             onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
-            <PoundSterling className="w-3.5 h-3.5 text-emerald-400" /> Finance
-            </button>
-              <button
-              onClick={() => setViewMode('procurement')}
-              className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Procurement
-            </button>
+            <PoundSterling className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
+          </button>
+        )}
 
-            </>
-          )}
+        {(isMD || allowedTabs.includes('finance') || allowedTabs.includes('procurement')) && (
+          <button
+            onClick={() => setViewMode('procurement')}
+            className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Building2 className={`w-3.5 h-3.5 ${viewMode === 'procurement' ? '' : 'text-indigo-400'}`} /> Procurement
+          </button>
+        )}
 
         {(isMD || department === 'Customer Services' || allowedTabs.includes('customer-services')) && (
           <button

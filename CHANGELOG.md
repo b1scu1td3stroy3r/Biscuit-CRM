@@ -25,6 +25,7 @@
 
 **Fixed**
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
+- People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
 - Card payments: if the tab closed just after a card was charged, the invoice stayed unpaid and could be charged again. Biscuit now finds these at Stripe, asks before recording them, and won't charge a card again for an invoice with one waiting.
 - Invoices: the list fits on the screen instead of scrolling sideways, and scrollbars match the dark screens.
 - Leaving the sample business with Biscuit open in two tabs could wipe your real workspace's settings: who it belongs to, the relay connection and your preferences. Records weren't touched. The same could happen when removing your data from a computer.
