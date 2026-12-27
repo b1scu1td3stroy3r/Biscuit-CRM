@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Fixes from two people testing on Microsoft 365** (27 December 2026)
+- Org Roster: a Team Leader or above can be chosen as someone's manager straight away. You had to raise their clearance level as well, and nothing said so.
+- Org Roster: Customer Services is in the list of departments when you add someone.
+- When two people change the same thing, a colleague's version shows their name as well as their email.
+
 **Biscuit Intelligence** (27 December 2026)
 - Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
 - Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
