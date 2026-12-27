@@ -156,7 +156,7 @@ function Add({ me, all, contacts, onDone, onClose }: { me: EmployeeProfile; all:
     } catch (e) { setError(why(e)); }
   };
   const pick = async (f?: File) => { if (!f) return; if (f.size > MAX_TRANSCRIPT) { setError('That file’s too big to be one call’s transcript.'); return; } const t = await f.text(); setText(t); read(t); };
-  const save = async (lines: Line[], source: CallReview['source'], more: { spans?: any; seconds?: number } = {}) => {
+  const save = async (lines: Line[], source: CallReview['source'], more: { spans?: any; seconds?: number; names?: string[] } = {}) => {
     const person = staff.find((p) => String(p.id) === employee) ?? me, c = people.find((x) => String(x.id) === who);
     const time = new Date(at);
     const r = await saveReview({ lines, source, employee: person, madeById: me.id, contactId: c?.id, contactName: c?.name, cardId, at: Number.isNaN(time.getTime()) ? undefined : time.toISOString(), ...more });
@@ -191,7 +191,7 @@ function Add({ me, all, contacts, onDone, onClose }: { me: EmployeeProfile; all:
       </> : <>
         {got.names.length ? <fieldset className="space-y-1.5"><legend className="mb-1 text-sm font-semibold">Who was on your side?</legend>{got.names.map((n) => <label key={n} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ours.includes(n)} onChange={(e) => setOurs(e.target.checked ? [...ours, n] : ours.filter((x) => x !== n))} /> {n}</label>)}</fieldset>
           : <p className="text-xs text-amber-300">There are no names in this, so Biscuit can’t tell who said what. You can say who’s who on the next screen.</p>}
-        <div className="flex gap-2"><button disabled={!!got.names.length && !ours.length} onClick={() => save(toLines(got, ours), 'transcript').catch((e) => setError(why(e)))} className={main}>Go through it</button><button onClick={() => setGot(null)} className={quiet}>Use something else</button></div>
+        <div className="flex gap-2"><button disabled={!!got.names.length && !ours.length} onClick={() => save(toLines(got, ours), 'transcript', { names: got.names }).catch((e) => setError(why(e)))} className={main}>Go through it</button><button onClick={() => setGot(null)} className={quiet}>Use something else</button></div>
       </>) : speech.support?.state !== 'ready' ? (speech.support ? <SpeechNote speech={speech} /> : <p className="text-xs text-slate-400">Checking this browser…</p>) : <>
         <label className={label}><span>The recording</span><input type="file" accept="audio/*,video/webm,video/mp4" disabled={busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className={input} /></label>
         <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={told} disabled={busy} onChange={(e) => setTold(e.target.checked)} className="mt-0.5" /> The people on it were told it was recorded, and that calls are used for training.</label>

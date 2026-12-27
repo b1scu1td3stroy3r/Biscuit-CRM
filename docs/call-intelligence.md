@@ -42,7 +42,7 @@ Open leads where something worrying came up the last time you spoke. The lead sc
 
 ### Best calls
 
-Save part of a good call for the team to learn from. Biscuit takes out the names, numbers and addresses it knows about; you check the rest before saving. Team leaders can turn a few into a training module.
+Save part of a good call for the team to learn from. Biscuit takes out the names (including everyone a transcript names), numbers and addresses it knows about; you check the rest before saving. Team leaders can turn a few into a training module.
 
 ### Team
 

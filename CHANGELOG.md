@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Fixes from a second round of two-person testing** (27 December 2026)
+- Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
+- Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.
+- Best calls: names in a pasted transcript are taken out even when no customer was chosen for the call.
+- Making: parts that are on the shelf no longer show as short after some went wrong. It says they aren't kept yet, with a button to keep them.
+- When two people change the same thing being made, the choice is shown in plain words.
+- The Backups window's close button has a name for screen readers.
+
 **Competitors and referrals** (27 December 2026)
 - Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
 - When a quote is turned down, record why and who they chose. It can be filled in later.

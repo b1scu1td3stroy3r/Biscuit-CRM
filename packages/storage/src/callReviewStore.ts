@@ -35,6 +35,8 @@ export interface CallReview {
   source: 'live' | 'recording' | 'transcript';
   recordingUrl?: string;
   lines: Line[];
+  /** Everyone the transcript named, so they can be taken out of a best call. */
+  names?: string[];
   /** When each side was speaking, measured from the sound. */
   spans?: Span[];
   figures: Figures;
@@ -145,7 +147,7 @@ export function safeReview(r: any): CallReview | null {
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []), at = (n: unknown) => (inside(n) ? (n as number) : undefined);
   const f = r.figures ?? {}, spans = arr(r.spans).filter((s) => ['us', 'them', 'unknown'].includes(s.who) && num(s.from) !== undefined && num(s.to) !== undefined);
   return {
-    ...r, lines, spans: spans.length ? spans : undefined, shared: ['no', 'score', 'all'].includes(r.shared) ? r.shared : 'no', contactName: text(r.contactName), employeeName: text(r.employeeName), summary: text(r.summary), coachNote: text(r.coachNote), theirNote: text(r.theirNote), checkedBy: text(r.checkedBy) || undefined, keepUntil: text(r.keepUntil),
+    ...r, lines, names: strings(r.names), spans: spans.length ? spans : undefined, shared: ['no', 'score', 'all'].includes(r.shared) ? r.shared : 'no', contactName: text(r.contactName), employeeName: text(r.employeeName), summary: text(r.summary), coachNote: text(r.coachNote), theirNote: text(r.theirNote), checkedBy: text(r.checkedBy) || undefined, keepUntil: text(r.keepUntil),
     recordingUrl: /^https:\/\//i.test(text(r.recordingUrl)) ? r.recordingUrl : undefined,
     figures: { ...Object.fromEntries(['share', 'seconds', 'longest', 'interruptions', 'interrupted', 'wordsPerMinute'].map((k) => [k, num(f[k])])), basis: f.basis === 'time' ? 'time' : 'words', questions: num(f.questions) ?? 0 },
     card: { id: text(r.card.id), name: text(r.card.name), criteria: arr(r.card.criteria).filter((c) => typeof c.id === 'string').map((c) => ({ ...c, label: text(c.label), tip: text(c.tip), points: num(c.points) ?? 0, phrases: strings(c.phrases) })) },
@@ -187,7 +189,7 @@ const put = (r: CallReview) => db.transaction('rw', db.callReviews, db.callScore
   if (r.callLogId != null) await db.callLogs.update(r.callLogId, { risks: reviewRisk(r).codes });
 });
 
-export interface NewReview { lines: Line[]; spans?: Span[]; seconds?: number; source: CallReview['source']; at?: string; callLogId?: number; contactId?: number; contactName?: string; employee: Pick<EmployeeProfile, 'id' | 'name'>; madeById?: number; cardId?: string; recordingUrl?: string }
+export interface NewReview { lines: Line[]; names?: string[]; spans?: Span[]; seconds?: number; source: CallReview['source']; at?: string; callLogId?: number; contactId?: number; contactName?: string; employee: Pick<EmployeeProfile, 'id' | 'name'>; madeById?: number; cardId?: string; recordingUrl?: string }
 export async function saveReview(n: NewReview): Promise<CallReview> {
   const lines = dropEchoes(n.lines.filter((l) => l.text.trim())).slice(0, 5000);
   if (!lines.length) throw new Error('No words were heard, so there’s nothing to go through.');
@@ -196,7 +198,7 @@ export async function saveReview(n: NewReview): Promise<CallReview> {
   const next = enough(lines) ? marks.find((m) => m.id === 'next')?.result : undefined;
   const r: CallReview = {
     id: newRecordId(), shared: 'no', callLogId: n.callLogId, contactId: n.contactId, contactName: n.contactName ?? '', employeeId: n.employee.id, employeeName: n.employee.name, madeById: n.madeById ?? n.employee.id, at, source: n.source, recordingUrl: n.recordingUrl,
-    lines, spans: n.spans?.length ? n.spans : undefined, figures, card: { id: card.id, name: card.name, criteria: card.criteria }, marks, signals, actions, summary: plainSummary(figures, signals, actions, next),
+    lines, names: n.names?.length ? n.names : undefined, spans: n.spans?.length ? n.spans : undefined, figures, card: { id: card.id, name: card.name, criteria: card.criteria }, marks, signals, actions, summary: plainSummary(figures, signals, actions, next),
     keepUntil: ukDay(Date.now() + rules.keepDays * DAY), createdAt: now(), updatedAt: now(),
   };
   await put(r);
@@ -310,7 +312,7 @@ export async function tidyCalls(today = ukDay()): Promise<number> {
 
 /** A first draft, with the customer's details taken out, for a person to read. */
 export async function draftExample(r: CallReview, from: number, to: number): Promise<CallExample['lines']> {
-  const c = r.contactId != null ? await db.contacts.get(r.contactId) : undefined, names = [r.contactName, c?.name, c?.company, r.employeeName];
+  const c = r.contactId != null ? await db.contacts.get(r.contactId) : undefined, names = [r.contactName, c?.name, c?.company, r.employeeName, ...(r.names ?? []).filter((n) => !/^(?:speaker|customer|caller|agent|adviser|advisor|guest|participant|user|unknown|someone|them|us|me|you)\b/i.test(n))];
   return r.lines.slice(Math.max(0, from), to + 1).slice(0, 60).map((l) => ({ who: l.who, text: hideDetails(l.text, names) }));
 }
 export async function saveExample(me: EmployeeProfile, e: Pick<CallExample, 'title' | 'topic' | 'why' | 'lines'>): Promise<CallExample> {

@@ -188,6 +188,12 @@ it('best calls lose the customer’s details, and make a training draft', async 
   expect(await trainingFrom(boss, 'Openings', [e])).toMatchObject({ title: 'Openings', status: 'draft', body: expect.stringContaining('Customer: Two big ones') });
 });
 
+it('best calls lose the names in the transcript too, when no customer was chosen', async () => {
+  const lines = await draftExample(await make({ contactId: undefined, contactName: undefined, names: ['Priya', 'Sam', 'Customer 1'] }), 0, 1);
+  expect(lines[0].text).toMatch(/^Hi \[customer\], it’s \[customer\]\./);
+  expect((await draftExample(await saveReview({ lines: [L('them', 'The customer 1 desk said so')], names: ['Customer 1'], source: 'transcript', employee: sam }), 0, 0))[0].text).toBe('The customer 1 desk said so');
+});
+
 it('shows the team’s progress, and what happened to customers after good calls', () => {
   const s = (id: string, day: string, score: number | null, more: Partial<CallScore> = {}): CallScore => ({ id, shared: 'score', employeeId: 2, employeeName: 'Sam', at: `${day}T10:00:00Z`, cardName: 'Sales', score, results: [{ id: 'b', label: 'Budget', result: score && score > 70 ? 'yes' : 'no' }], checked: false, updatedAt: '', share: 50, ...more });
   const rows = [s('a', '2026-12-20', 80), s('b', '2026-12-10', 40), s('c', '2026-12-11', 60), s('d', '2026-12-12', null), s('e', '2026-11-10', 50, { contactId: 1 }), s('f', '2026-11-12', 90, { contactId: 1 }), s('g', '2026-11-12', 20, { contactId: 2 })];
