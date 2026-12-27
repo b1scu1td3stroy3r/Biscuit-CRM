@@ -28,6 +28,7 @@ export const STRUCTURED_DATA = {
   image: `${SITE_URL}/opengraph-image.png`,
   screenshot: `${SITE_URL}/front/customers.webp`,
   isAccessibleForFree: true,
+  featureList: ['Quotes and invoices', 'Accounts and VAT', 'Stock and purchasing', 'Jobs and hire', 'Customer service tickets', 'Website forms, booking and live chat', 'Rota, leave and training'],
   license: 'https://opensource.org/license/mit',
   sameAs: [REPO, SOURCEFORGE_URL],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
