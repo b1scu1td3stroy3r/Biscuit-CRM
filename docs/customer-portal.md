@@ -1,6 +1,6 @@
 # Customer portal: security design
 
-**Status, 27 December 2026: parts 1 and 2 of 3 are built. It's experimental: don't put real customers on it yet.** [The Worker](../workers/customer-portal/README.md) and Biscuit's side (Customer Services → Customer portal) work together, and customers can see their quotes, invoices and visits. Accepting quotes, messages, card links and asking for a new link are still a plan. Cloudflare facts were checked against its documentation on that date.
+**Status, 27 December 2026: all three parts are built. It's experimental: don't put real customers on it until someone outside the project has tried to break in.** [The Worker](../workers/customer-portal/README.md) and Biscuit's side (Customer Services → Customer portal) work together on Cloudflare's local runtime; it hasn't run on a deployed portal yet. Cloudflare facts were checked against its documentation on that date.
 
 A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message.
 
@@ -51,7 +51,7 @@ The link works once, for 7 days. Up to 5 devices per customer, each listed in Bi
 
 **Someone else opens the link first.** The customer then finds it already used. That page tells them to contact the business, and Biscuit shows a device they don't recognise. A forwarded, unused link does let the other person in.
 
-**Asking for a new link.** They type an email address and always get the same answer, so nobody can find out who's a customer. The request goes to Biscuit, and a person sends a link to the address **already on the customer's record**, never the one typed.
+**Asking for a new link.** They type an email address and always get the same answer, so nobody can find out who's a customer. The request goes to Biscuit, which shows whose record has that address, if anyone's. A person sends a link to the address **already on the customer's record**, never the one typed.
 
 **Changing a customer's email** removes their devices and unused links, within a minute while Biscuit is open on a connected computer. If none is, it waits until one is. A person has to give access again, with a reminder to ring first: "please update my email" is how someone would ask for another customer's portal.
 
@@ -76,7 +76,8 @@ Biscuit only locks copies for keys in **its own** records, never for a device th
 | Someone who has… | Can read a customer's copy? |
 | :--- | :--- |
 | An export of the portal's storage, now or from Cloudflare's 30-day history | No. The device's secret isn't in it |
-| The portal's publishing token, from a stolen laptop | No, but they could publish false pages (below). The laptop's own Biscuit data is the bigger loss |
+| The portal's publishing token alone | No, and they can't publish a false page to an existing device either: that takes its public key, which the portal never has. They can remove people, and read addresses typed by people asking for a new link |
+| A stolen laptop with Biscuit open | It has the token and the keys, so they could publish false pages (below). The laptop's own Biscuit data is the bigger loss |
 | The customer's unlocked device or cookie | Yes, until it's removed or runs out |
 | Control of the business's Cloudflare account | Yes, for anyone who visits afterwards, by changing the code. Nothing in this design stops that |
 
@@ -96,7 +97,11 @@ The last row is why the account needs two-factor sign-in, and the set-up steps s
 | Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
 | New link | The email they typed | Shows the request to a person |
 
-Nothing else. Customers can't change their address, email or anything on their record. Limits: 20 sends a day for each customer, and 5 new-link requests in 10 minutes for each network address, counted with a keyed hash.
+Nothing else. Customers can't change their address, email or anything on their record.
+
+**How it's kept.** Each link has a second key pair for replies. Biscuit keeps the private half, and the public half is inside the locked copy. So the portal's storage can't be read, and someone with the token alone can't read a reply or make one up. A request for a new link comes from someone who isn't signed in, so it's locked with a key made from the publishing token instead. Things wait up to 30 days. Biscuit checks them all again and drops anything from access that ended because an email changed.
+
+**How Biscuit hears.** It looks in one shared inbox each minute, which says which customers have sent something. Looking at every customer each minute would pass the free plan's daily limit at about 70 customers. Once an hour it looks at all of them, in case the inbox missed one. Limits: 20 sends a day for each customer, and 5 new-link requests in 10 minutes for each network address, counted with a keyed hash.
 
 ## The page itself
 
@@ -116,8 +121,8 @@ Nothing else. Customers can't change their address, email or anything on their r
 | Customer's mailbox broken into | Single use, 7 days; devices listed and removable | **An unused link gives access. So does talking the business into sending another** |
 | Stolen cookie | HttpOnly, no scripts, time limits, remove a device | Works until it's noticed or runs out |
 | Fake portal page, to phish customers | No password to steal; no bank details on the real page | A fake page can still ask for a card. Customers need telling that the business never sends bank details this way |
-| Payment details swapped | No bank details; only `buy.stripe.com` links | Someone with the publishing token could link to **their own** Stripe page. Biscuit re-reads what's published and warns if it differs, but only while open |
-| Stolen publishing token | Can publish and remove, never read copies or make a link that opens an existing one | False pages until the token is changed. Changing it is one command |
+| Payment details swapped | No bank details; only `buy.stripe.com` links | Someone with a stolen laptop could link to **their own** Stripe page. Remove the customers' access and change the token |
+| Stolen publishing token | Can add and remove links, never read copies or replies. Without a device's public key, it can't publish anything that device will open. A link it adds is pointed out in Biscuit | They can sign customers out, and read addresses typed by people asking for a link, until the token is changed. Changing it is one command |
 | Accepting a quote that has since changed | Fingerprint of what was shown, checked in Biscuit; a person confirms | A typed name is weak proof of who agreed |
 | Hostile text in a message | Treated like an enquiry: escaped, capped, plain text | None known |
 | Flooding | Limits above; failed requests write nothing | **The free plan's daily limits are for the whole Cloudflare account**, so flooding the portal could also stop website forms and call pop-ups until midnight UTC |

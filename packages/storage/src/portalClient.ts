@@ -1,7 +1,7 @@
 // packages/storage/src/portalClient.ts
 //
 // Biscuit's side of the customer portal: who has access, and keeping their
-// copies up to date. The portal's address and publishing token stay in this
+// copies up to date. What customers send back is in portalReplies.ts. The portal's address and publishing token stay in this
 // browser. Who has access is shared with the team, so a colleague's Biscuit can
 // keep the copies fresh and see who's been let in.
 //
@@ -13,8 +13,8 @@ import { sha256Hex } from './driveBackup';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
 import { buildCopy } from './portalCopy';
-import { linkAddress, lockCopy, newAccessLink, newPortalId, PORTAL_ID } from './portalKeys';
-import type { PortalCopy } from './portalPage';
+import { linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
+import { canAnswer, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { isSample, workspaceIsCurrent } from './workspace';
@@ -27,6 +27,9 @@ export interface PortalAccess {
   /** The customer's random ID in the portal. */
   portalId: string;
   publicKey: string;
+  /** For what they send back: the page has the first, and only Biscuit has the second. */
+  replyTo?: string;
+  replyKey?: string;
   /** Where the link was sent. If the customer's email changes, access ends. */
   email: string;
   madeAt: string;
@@ -53,13 +56,14 @@ export function loadPortal(): PortalSettings | null {
 const savePortal = (s: PortalSettings | null) => { if (s) globalThis.localStorage?.setItem(KEY, JSON.stringify(s)); else globalThis.localStorage?.removeItem(KEY); };
 
 /** `gone` when the portal doesn't have what was asked about. */
-class PortalError extends Error { constructor(message: string, readonly gone = false) { super(message); } }
-async function ask(s: PortalSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
+export class PortalError extends Error { constructor(message: string, readonly gone = false) { super(message); } }
+/** `path` is under /api/. */
+export async function askPortal(s: PortalSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the portal from here.');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
   try {
-    res = await fetchImpl(`${s.url}/api/customers/${path}`, { method, redirect: 'error', credentials: 'omit', headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetchImpl(`${s.url}/api/${path}`, { method, redirect: 'error', credentials: 'omit', headers: { Authorization: `Bearer ${s.token}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch { throw new PortalError('Biscuit couldn’t reach your portal. Check its address and that you’re online, then try again.'); }
   const told = await res.json().catch(() => null);
   if (res.ok && told) return told;
@@ -73,7 +77,7 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
   try { at = new URL(url.trim()); } catch { throw new Error('That address isn’t right. It looks like https://biscuit-customer-portal.yourname.workers.dev'); }
   if (at.protocol !== 'https:' && at.hostname !== 'localhost') throw new Error('The address must start with https://');
   const s = { url: at.origin, token: token.trim() };
-  const told = await ask(s, 'GET', newPortalId(), undefined, fetchImpl);
+  const told = await askPortal(s, 'GET', `customers/${newPortalId()}`, undefined, fetchImpl);
   if (!Array.isArray(told?.access)) throw new Error('That address answered, but it isn’t a Biscuit portal.');
   savePortal(s);
 }
@@ -82,7 +86,7 @@ const settings = () => { const s = loadPortal(); if (!s) throw new Error('Connec
 /** An old copy of the books mustn't replace a colleague's newer one. */
 const caughtUp = () => { const s = loadTeamSyncSettings(), t = teamSyncStatus(); return !s?.enabled || (!!t.lastRunAt && !t.error); };
 const BEHIND = 'Team sync hasn’t caught up yet, so what’s here may be out of date. Try again once it has.';
-const sameEmail = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+export const sameEmail = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const stamp = () => new Date().toISOString();
 
 /** Exactly what this customer would see now. */
@@ -93,8 +97,15 @@ export async function copyFor(contactId: number, now = Date.now()): Promise<Port
 }
 const printOf = ({ updated: _, ...rest }: PortalCopy) => sha256Hex(JSON.stringify(rest));
 
+/** The copy as one link gets it, with quotes that can be answered and a way to answer. */
+export async function withActs(copy: PortalCopy, portalId: string, replyTo?: string): Promise<PortalCopy> {
+  if (!replyTo) return copy;
+  const today = londonDay(copy.updated);
+  return { ...copy, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))) };
+}
+
 async function publish(s: PortalSettings, a: PortalAccess, copy: PortalCopy, print: string, fetchImpl: typeof fetch): Promise<void> {
-  await ask(s, 'PUT', `${a.portalId}/access/${a.id}/copy`, await lockCopy(a.portalId, a.id, a.publicKey, copy), fetchImpl);
+  await askPortal(s, 'PUT', `customers/${a.portalId}/access/${a.id}/copy`, await lockCopy(a.portalId, a.id, a.publicKey, await withActs(copy, a.portalId, a.replyTo)), fetchImpl);
   await db.portalAccess.update(a.id, { published: { print, at: copy.updated } });
 }
 
@@ -117,13 +128,13 @@ export async function giveAccess(contactId: number, by?: string, fetchImpl: type
   for (const a of await db.portalAccess.where('contactId').equals(contactId).toArray()) if (!a.ended && !sameEmail(a.email, email)) await end(a, 'email');
   await clearEnded(s, fetchImpl);
   const had = (await db.portalAccess.where('contactId').equals(contactId).toArray()).find((a) => !a.ended);
-  const portalId = had?.portalId ?? newPortalId(), link = await newAccessLink(portalId), now = stamp();
-  const row: PortalAccess = { id: link.id, contactId, portalId, publicKey: link.publicKey, email, madeAt: now, by, updatedAt: now };
+  const portalId = had?.portalId ?? newPortalId(), link = await newAccessLink(portalId), reply = await newReplyKeys(), now = stamp();
+  const row: PortalAccess = { id: link.id, contactId, portalId, publicKey: link.publicKey, replyTo: reply.publicKey, replyKey: reply.privateKey, email, madeAt: now, by, updatedAt: now };
   // Kept first, so a link that reached the portal is always listed here.
   await db.portalAccess.add(row);
   const undo = () => removeAccess(row.id, fetchImpl);
   try {
-    await ask(s, 'PUT', `${portalId}/access/${link.id}`, link.forPortal, fetchImpl);
+    await askPortal(s, 'PUT', `customers/${portalId}/access/${link.id}`, link.forPortal, fetchImpl);
     await publish(s, row, copy, await printOf(copy), fetchImpl);
   } catch (e) { await undo().catch(() => {}); throw e; }
   // What they said about the last time has been read by now.
@@ -142,7 +153,7 @@ async function end(a: PortalAccess, why: Ended): Promise<void> {
 /** Tells the portal about access that ended here. Tried again until it hears. */
 async function clearEnded(s: PortalSettings, fetchImpl: typeof fetch): Promise<void> {
   for (const a of await db.portalAccess.filter((x) => !!x.ended && !x.cleared).toArray()) {
-    await ask(s, 'DELETE', `${a.portalId}/access/${a.id}`, undefined, fetchImpl);
+    await askPortal(s, 'DELETE', `customers/${a.portalId}/access/${a.id}`, undefined, fetchImpl);
     await db.portalAccess.update(a.id, { cleared: true });
   }
 }
@@ -151,19 +162,19 @@ async function clearEnded(s: PortalSettings, fetchImpl: typeof fetch): Promise<v
 export async function removeAccess(id: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const a = await db.portalAccess.get(id);
   if (!a) return;
-  if (!a.cleared) await ask(settings(), 'DELETE', `${a.portalId}/access/${a.id}`, undefined, fetchImpl);
+  if (!a.cleared) await askPortal(settings(), 'DELETE', `customers/${a.portalId}/access/${a.id}`, undefined, fetchImpl);
   await db.portalAccess.delete(id);
 }
 /** Everything one customer has in the portal, including anything there that Biscuit doesn't know about. */
 export async function removeCustomer(contactId: number, fetchImpl: typeof fetch = fetch): Promise<void> {
   const rows = await db.portalAccess.where('contactId').equals(contactId).toArray();
-  for (const portalId of new Set(rows.map((a) => a.portalId))) await ask(settings(), 'DELETE', portalId, undefined, fetchImpl);
+  for (const portalId of new Set(rows.map((a) => a.portalId))) await askPortal(settings(), 'DELETE', `customers/${portalId}`, undefined, fetchImpl);
   await db.portalAccess.bulkDelete(rows.map((a) => a.id));
 }
 /** Empties the portal, then forgets it. */
 export async function switchOffPortal(fetchImpl: typeof fetch = fetch): Promise<void> {
   const s = settings(), rows = await db.portalAccess.toArray();
-  for (const portalId of new Set(rows.map((a) => a.portalId))) await ask(s, 'DELETE', portalId, undefined, fetchImpl);
+  for (const portalId of new Set(rows.map((a) => a.portalId))) await askPortal(s, 'DELETE', `customers/${portalId}`, undefined, fetchImpl);
   await db.portalAccess.bulkDelete(rows.map((a) => a.id));
   savePortal(null);
 }
@@ -172,7 +183,7 @@ export const disconnectPortal = () => savePortal(null);
 
 /** Asks the portal about one customer. Returns anything there that has no record here. */
 export async function checkCustomer(portalId: string, fetchImpl: typeof fetch = fetch): Promise<AccessInfo[]> {
-  const told = await ask(settings(), 'GET', portalId, undefined, fetchImpl);
+  const told = await askPortal(settings(), 'GET', `customers/${portalId}`, undefined, fetchImpl);
   const there: AccessInfo[] = (Array.isArray(told?.access) ? told.access : []).filter((x: any) => PORTAL_ID.test(String(x?.id)));
   const mine = await db.portalAccess.where('portalId').equals(portalId).toArray();
   for (const a of mine) {
@@ -184,7 +195,7 @@ export async function checkCustomer(portalId: string, fetchImpl: typeof fetch = 
   return there.filter((t) => !mine.some((a) => a.id === t.id));
 }
 /** Removes something in the portal that isn't in Biscuit's records. */
-export const removeStranger = (portalId: string, id: string, fetchImpl: typeof fetch = fetch) => ask(settings(), 'DELETE', `${portalId}/access/${id}`, undefined, fetchImpl);
+export const removeStranger = (portalId: string, id: string, fetchImpl: typeof fetch = fetch) => askPortal(settings(), 'DELETE', `customers/${portalId}/access/${id}`, undefined, fetchImpl);
 
 export interface PortalRun { at: string; sent: number; error: string | null }
 let last: PortalRun | null = null, busy = false, checked = 0;
@@ -227,7 +238,11 @@ export async function keepPortal(force = false, fetchImpl: typeof fetch = fetch)
 
 /** Every minute while Biscuit is open and a portal is connected. Returns a function that stops it. */
 export function startPortal(everyMs = 60_000): () => void {
-  const go = () => { keepPortal().catch(() => {}); };
+  const go = async () => {
+    await keepPortal().catch(() => {});
+    if (!loadPortal()) return;
+    try { await (await import('./portalReplies')).collectReplies(); } catch (e) { if (last && !last.error) { last = { ...last, error: e instanceof Error ? e.message : String(e) }; globalThis.dispatchEvent?.(new Event('biscuit-portal')); } }
+  };
   const first = setTimeout(go, 8_000), timer = setInterval(go, everyMs);
   return () => { clearTimeout(first); clearInterval(timer); };
 }

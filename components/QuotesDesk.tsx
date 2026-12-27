@@ -17,6 +17,7 @@ import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
 import { quoteHtml } from '../packages/storage/src/quoteHtml';
 import SalesForecast from './SalesForecast';
+import { CustomerSaid } from './CustomerPortal';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -197,6 +198,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             </div>
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
             {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : view.convertedTo.kind === 'job' ? `Booked as ${view.convertedTo.ref}, in Jobs.` : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
+            <CustomerSaid quote={view} by={me.name} onDone={(text) => { setMsg({ ok: true, text }); load(); }} />
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
               {acts.includes('send') && <button onClick={() => { printQuote(view); run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); }} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}

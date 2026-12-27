@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleCustomerRequest, handlePortalRequest, PORTAL_COOKIE, ROUTES, type RouteName } from '../packages/storage/src/portal';
-import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, openCopy, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
-import { MAX_ACCESS } from '../packages/storage/src/portalStore';
+import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, newReplyKeys, openCopy, openReply, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
+import { INBOX, MAX_ACCESS, SENDS_A_DAY } from '../packages/storage/src/portalStore';
 import { portalObjects, sqlite } from './portalObjects';
 
 const HOST = 'https://portal.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
@@ -16,23 +16,28 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     if (origin) headers.origin = origin;
     if (init.cookie) headers.cookie = `${PORTAL_COOKIE}=${init.cookie}`;
     if (init.token) headers.authorization = `Bearer ${init.token}`;
-    return handlePortalRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN }, (c, r) => handleCustomerRequest(r, objectFor(c).store));
+    return handlePortalRequest(new Request(HOST + path, { method: init.method, headers, body: init.body }), { PUBLISH_TOKEN: TOKEN }, (c, r) => handleCustomerRequest(r, objectFor(c)));
   };
   const biscuit = (method: string, path: string, body?: unknown) => call(`/api/customers/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string }
-  const copyFor = (name: string) => ({ business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
+  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string }
+  const quote = (ref: string, over = {}) => ({ number: `Q-Marker-${ref.slice(0, 4)}`, version: 1, accepted: false, validUntil: '2027-12-31', lines: [{ what: 'Tap', qty: 1, each: 10, off: 0, net: 10 }], net: 10, vat: 2, total: 12, deposit: 0, notes: '', terms: '', ref, ...over });
+  const copyFor = (name: string, reply = '', quotes: object[] = []) => ({ reply, quotes, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
   async function invite(name: string, customer = newPortalId()): Promise<Person> {
-    const made = await newAccessLink(customer);
+    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId();
     expect((await biscuit('PUT', `${customer}/access/${made.id}`, made.forPortal)).status).toBe(200);
-    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name)))).status).toBe(200);
-    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '' };
+    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)])))).status).toBe(200);
+    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref };
   }
   const cookieFrom = (r: Response) => /^__Host-portal=([^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
   async function signIn(p: Person) { p.cookie = cookieFrom(await call(p.link, { method: 'POST' })); expect(p.cookie).not.toBe(''); return p; }
   const secretOf = (p: Person) => p.cookie.split('.')[1];
   const nonce = (html: string) => html.replace(/nonce="[^"]+"/g, '');
   const text = async (r: Response) => nonce(await r.text());
+
+  /** Sends one of the page's forms. The token is the page's own unless a test says otherwise. */
+  const post = async (p: Person, path: string, fields: Record<string, string>, turn = 0) => call(path, { method: 'POST', cookie: p.cookie, body: new URLSearchParams({ token: await formToken(secretOf(p), `send|${turn}`), ...fields }).toString() });
+  const waiting = async (p: Person) => (await (await biscuit('GET', `${p.customer}/sends`)).json()).sends;
 
   let pat: Person, sam: Person;
   beforeEach(async () => {
@@ -60,7 +65,32 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   });
   const badTokens = [undefined, 'x', TOKEN.slice(0, -1), `${TOKEN}x`];
   const api = (method: string, path: () => string): Attack[] => badTokens.map((token) => () => call(`/api/customers/${path()}`, { method, token, body: method === 'PUT' ? '{}' : undefined }));
+  /** For the forms that send something: the wrong person, the wrong page, and the wrong place. */
+  const sending = async (path: string, good: Record<string, string>): Promise<Attack[]> => {
+    const token = await formToken(secretOf(pat), 'send|0'), form = (cookie: string | undefined, fields: Record<string, string>, origin?: string | null): Attack => () => call(path, { method: 'POST', cookie, origin, body: new URLSearchParams(fields).toString() });
+    return [
+      ...Object.values(swaps()).map((c) => form(c, { token, ...good })),
+      ...['', 'x', await formToken(secretOf(sam), 'send|0'), await formToken(secretOf(pat), 'send|1'), await formToken(secretOf(pat), 'sign-out')].map((t) => form(pat.cookie, { token: t, ...good })),
+      ...[null, 'null', 'https://relay.test', 'http://portal.test'].map((o) => form(pat.cookie, { token, ...good }, o)),
+      form(pat.cookie, { token, ...good, pad: 'x'.repeat(20_000) }),
+    ];
+  };
   const ATTACKS: Record<RouteName, () => Promise<Attack[]>> = {
+    answer: async () => [
+      ...(await sending('/answer', { quote: pat.ref, say: 'yes', name: 'Pat' })),
+      ...[{ quote: sam.ref }, { quote: newPortalId() }, { quote: '' }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: ' \u200b ' }].map((bad) => () => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Pat', ...bad })),
+    ],
+    message: async () => [...(await sending('/message', { text: 'Hello' })), ...['', '  \n ', 'x'.repeat(2001)].map((text) => () => post(pat, '/message', { text }))],
+    newLink: async () => ['PUT', 'DELETE', 'PATCH'].map((method) => () => call('/new-link', { method, cookie: pat.cookie, token: TOKEN })),
+    askLink: async () => [
+      ...[null, 'null', 'https://relay.test'].map((origin) => () => call('/new-link', { method: 'POST', origin, body: 'email=pat%40example.com' })),
+      ...['', 'pat', 'a@b', '<b>@example.com', `${'x'.repeat(250)}@example.com`].map((email) => () => call('/new-link', { method: 'POST', body: new URLSearchParams({ email }).toString() })),
+    ],
+    sends: async () => api('GET', () => `${pat.customer}/sends`),
+    doneSend: async () => api('DELETE', () => `${pat.customer}/sends/${newPortalId()}`),
+    forgetAnswer: async () => api('DELETE', () => `${pat.customer}/answers/${pat.ref}`),
+    inbox: async () => badTokens.map((token) => () => call('/api/inbox', { token })),
+    doneInbox: async () => badTokens.map((token) => () => call(`/api/inbox/${newPortalId()}`, { method: 'DELETE', token })),
     home: async () => Object.values(swaps()).map(get),
     signOut: async () => [
       ...(await Promise.all(Object.values(swaps()).map(async (c) => out(c, await formToken(secretOf(pat), 'sign-out'))))),
@@ -89,15 +119,101 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     it(`gives nothing away and changes nothing: ${name}`, async () => {
       const attacks = await ATTACKS[name]();
       expect(attacks.length).toBeGreaterThan(2);
-      const before = JSON.stringify([objectFor(pat.customer).dump(), objectFor(sam.customer).dump()]);
+      const before = objectFor(pat.customer).everything() + objectFor(sam.customer).everything();
       for (const attack of attacks) {
         const r = await attack(), body = await r.text();
         expect([r.status >= 400, /Marker|Acme/.test(body), r.headers.get('set-cookie')], `${name}: ${r.status}`).toEqual([true, false, null]);
       }
-      expect(JSON.stringify([objectFor(pat.customer).dump(), objectFor(sam.customer).dump()])).toBe(before);
+      expect(objectFor(pat.customer).everything() + objectFor(sam.customer).everything()).toBe(before);
       for (const [id, o] of objects.all) if (id !== pat.customer && id !== sam.customer) expect([o.tables(), o.alarm], 'an unknown ID left something behind').toEqual([0, null]);
     });
   }
+
+  it('passes on a yes once, locked, saying exactly what was shown', async () => {
+    const both = await Promise.all([1, 2, 3].map(() => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: '  Pat\u202e\n Jones ' })));
+    expect(both.map((r) => r.status).sort()).toEqual([303, 409, 409]);
+    expect(both.every((r) => !r.headers.has('x-biscuit-rang'))).toBe(true);
+    const [send, ...rest] = await waiting(pat);
+    expect(rest).toEqual([]);
+    expect(JSON.stringify(send)).not.toMatch(/Jones|Marker/);
+    expect(await openReply(pat.customer, pat.id, send.id, pat.replyKey, send.body)).toEqual({ kind: 'yes', name: 'Pat Jones', quote: { ref: pat.ref, number: `Q-Marker-${pat.ref.slice(0, 4)}`, version: 1, total: 12 }, at: expect.any(Number) });
+    await expect(openReply(pat.customer, pat.id, newPortalId(), pat.replyKey, send.body)).rejects.toThrow(); // can't be passed off as another
+    await expect(openReply(pat.customer, pat.id, send.id, sam.replyKey, send.body)).rejects.toThrow();
+    // The page says so, and a second answer with a fresh form does nothing.
+    const html = await (await call('/', { cookie: pat.cookie })).text();
+    expect([html.includes('You said yes to this'), html.includes('action="/answer"')]).toEqual([true, false]);
+    expect((await post(pat, '/answer', { quote: pat.ref, say: 'no' }, 1)).status).toBe(303);
+    expect((await waiting(pat)).length).toBe(1);
+    // Biscuit can let them answer again.
+    await biscuit('DELETE', `${pat.customer}/answers/${pat.ref}`);
+    expect(await (await call('/', { cookie: pat.cookie })).text()).toContain('action="/answer"');
+    // It rang once, for the right customer, and says nothing about it but its ID.
+    const items = (await (await call('/api/inbox', { token: TOKEN })).json()).items;
+    expect(items.map((i: any) => [i.kind, i.body])).toEqual([['ring', pat.customer]]);
+  });
+
+  it('takes no answer to a quote that has run out, been accepted, or can’t all be shown', async () => {
+    for (const over of [{ validUntil: '2020-01-01' }, { accepted: true }, { lines: [] }, { ref: '' }]) {
+      const p = await signIn(await invite('Pat')), copy = copyFor('Pat', (await newReplyKeys()).publicKey, [quote(p.ref, over)]);
+      await biscuit('PUT', `${p.customer}/access/${p.id}/copy`, await lockCopy(p.customer, p.id, p.publicKey, copy));
+      expect(await (await call('/', { cookie: p.cookie })).text()).not.toContain('action="/answer"');
+      expect([(await post(p, '/answer', { quote: p.ref, say: 'yes', name: 'Pat' })).status, await waiting(p)]).toEqual([409, []]);
+    }
+  });
+
+  it('takes 20 a day from a customer, on all their devices together', async () => {
+    const second = await signIn(await invite(pat.name, pat.customer));
+    for (let i = 0; i < SENDS_A_DAY; i++) expect((await post(i % 2 ? pat : second, '/message', { text: `m${i}` }, Math.floor(i / 2))).status).toBe(303);
+    const n = SENDS_A_DAY / 2, before = objectFor(pat.customer).everything();
+    expect([(await post(pat, '/message', { text: 'x' }, n)).status, (await post(second, '/message', { text: 'x' }, n)).status, (await post(sam, '/message', { text: 'x' })).status]).toEqual([429, 429, 303]);
+    expect(objectFor(pat.customer).everything()).toBe(before);
+    time += DAY;
+    expect((await post(pat, '/message', { text: 'x' }, n)).status).toBe(303);
+  });
+
+  it('keeps what a customer said if they sign out, and drops it if Biscuit removes them', async () => {
+    await post(pat, '/message', { text: 'hi' }); await post(sam, '/message', { text: 'hi' });
+    await out(pat.cookie, await formToken(secretOf(pat), 'sign-out'))();
+    await biscuit('DELETE', `${sam.customer}/access/${sam.id}`);
+    const kept = await waiting(pat);
+    expect([kept.length, await waiting(sam), objectFor(sam.customer).tables()]).toEqual([1, [], 0]);
+    await biscuit('DELETE', `${pat.customer}/sends/${kept[0].id}`);
+    expect(objectFor(pat.customer).tables()).toBe(0); // the last of it
+  });
+
+  it('refuses something sent while the device is being removed', async () => {
+    // At the last moment: after every check on the way in, just before it's saved.
+    await invite(pat.name, pat.customer); // so there's still something here once it's gone
+    const { store } = objectFor(pat.customer), send = store.send.bind(store);
+    store.send = (s) => { void store.remove(pat.id); return send(s); };
+    const r = await post(pat, '/message', { text: 'hi' });
+    expect([r.status, await waiting(pat)]).toEqual([409, []]);
+  });
+
+  it('gives everyone who asks for a link the same answer, and only so many times', async () => {
+    const ask = (email: string, ip = '203.0.113.5') => handlePortalRequest(new Request(`${HOST}/new-link`, { method: 'POST', headers: { origin: HOST, 'cf-connecting-ip': ip }, body: new URLSearchParams({ email }) }), { PUBLISH_TOKEN: TOKEN }, (c, r) => handleCustomerRequest(r, objectFor(c)));
+    const answers = await Promise.all(['pat@example.com', 'nobody@example.com', 'x@y.test'].map(async (e) => { const r = await ask(e); return `${r.status}${await text(r)}`; }));
+    expect(new Set(answers).size).toBe(1);
+    await ask('a@b.test'); await ask('a@b.test');
+    const box = objectFor(INBOX), before = box.everything();
+    expect([(await ask('a@b.test')).status, box.everything() === before]).toEqual([429, true]);
+    // Not readable in storage: neither what was typed nor who from.
+    for (const s of ['example.com', '203.0.113', TOKEN]) expect(before).not.toContain(s);
+    // One person has billions of IPv6 addresses, so those count by network.
+    for (let i = 0; i < 5; i++) await ask('v6@b.test', `2001:db8:1:2:${i}::1`);
+    expect([(await ask('v6@b.test', '2001:db8:1:2:ffff::9')).status, (await ask('v6@b.test', '2001:db8:1:3::1')).status]).toEqual([429, 200]);
+    // A flood from everywhere fills up at 100, and still looks the same.
+    for (let i = 0; i < 100; i++) await ask('f@b.test', `198.51.100.${i}`);
+    expect([box.inbox.items().length, (await ask('z@b.test', '192.0.2.1')).status]).toEqual([100, 200]);
+    time += 11 * 60_000; expect((await ask('a@b.test')).status).toBe(200);
+    time += 31 * DAY; await box.inbox.sweep(); expect([box.tables(), box.alarm]).toEqual([0, null]);
+  });
+
+  it('answers nobody outside about its own workings', async () => {
+    for (const path of ['/~ring', '//~ring', '/%7Ering']) expect((await call(path, { method: 'POST', body: pat.customer, cookie: pat.cookie })).status).toBe(404);
+    expect((await call('/api/customers/inbox/sends', { token: TOKEN })).status).toBe(404);
+    expect(objectFor(INBOX).tables()).toBe(0);
+  });
 
   it('gives the same answer whether something is wrong, removed, run out or never existed', async () => {
     const answers = [];
@@ -205,7 +321,9 @@ describe.skipIf(!sqlite)('the customer portal', () => {
 
   it('stores nothing readable, and no secret', async () => {
     await invite('Jo Marker-Smith', pat.customer); // an unused link as well
-    const all = JSON.stringify([...objects.all.values()].map((o) => o.dump()));
+    await post(pat, '/message', { text: 'Marker message' }); await post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Marker name' }, 1);
+    await call('/new-link', { method: 'POST', body: 'email=marker%40acme.test' });
+    const all = [...objects.all.values()].map((o) => o.everything()).join();
     expect(all.length).toBeGreaterThan(1000);
     for (const s of ['Marker', 'Acme', 'acme', '01925', secretOf(pat), secretOf(sam), pat.linkSecret]) expect(all, s).not.toContain(s);
     const row = objectFor(pat.customer).dump()[0], key = JSON.parse(row.key), copy = JSON.parse(row.copy);
