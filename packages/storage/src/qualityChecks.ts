@@ -8,6 +8,7 @@ import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { normaliseSku, POLike, poLines } from './stock';
 import { fillBackorders, moveStock } from './stockStore';
+import { heldAt, holdings, movesOf, StockPart } from './warehouse';
 
 export interface QualityCheck {
   id: string;
@@ -17,6 +18,8 @@ export interface QualityCheck {
   sku: string;
   name: string;
   quantity: number;
+  /** Where it was put and which batch, if anyone said. */
+  parts?: StockPart[];
   status: 'waiting' | 'done';
   failed?: number;
   /** What was wrong with it. */
@@ -30,7 +33,7 @@ export interface QualityCheck {
   createdAt: string;
 }
 
-export const newCheck = (p: Pick<QualityCheck, 'poId' | 'poNumber' | 'vendorName' | 'sku' | 'name' | 'quantity'>): QualityCheck => ({ ...p, id: newRecordId(), status: 'waiting', createdAt: new Date().toISOString() });
+export const newCheck = (p: Pick<QualityCheck, 'poId' | 'poNumber' | 'vendorName' | 'sku' | 'name' | 'quantity' | 'parts'>): QualityCheck => ({ ...p, id: newRecordId(), status: 'waiting', createdAt: new Date().toISOString() });
 
 export interface Verdict { failed: number; reason?: string; outcome?: 'return' | 'scrap'; action?: string; by?: string }
 
@@ -44,8 +47,11 @@ export async function decideCheck(id: string, v: Verdict): Promise<string | null
     if (!Number.isInteger(v.failed) || v.failed < 0 || v.failed > c.quantity) throw new Error(`Say how many failed, from 0 to ${c.quantity}.`);
     if (v.failed && !v.reason?.trim()) throw new Error('Say what was wrong.');
     if (v.failed && !v.outcome) throw new Error('Say whether they’re going back or being written off.');
+    // Take the bad ones from where they were put, if it's clear which those are.
+    const only = c.parts?.length === 1 ? c.parts[0] : undefined;
+    const parts = v.failed && only && heldAt(holdings(movesOf({ sku: c.sku }, await db.stockMovements.toArray())), only) >= v.failed ? [{ place: only.place, batch: only.batch, qty: -v.failed }] : undefined;
     // One movement with the check's own ID, so two people recording a result apart can't take stock off twice.
-    await moveStock({ id: `check-${c.id}`, sku: c.sku, type: v.failed ? 'adjust' : 'release', onHandDelta: 0 - v.failed, reservedDelta: -c.quantity, ref: c.poNumber, note: v.failed ? `${v.failed} failed the check: ${v.reason!.trim()}` : 'Passed the check', by: v.by });
+    await moveStock({ id: `check-${c.id}`, sku: c.sku, type: v.failed ? 'adjust' : 'release', onHandDelta: 0 - v.failed, reservedDelta: -c.quantity, parts, ref: c.poNumber, note: v.failed ? `${v.failed} failed the check: ${v.reason!.trim()}` : 'Passed the check', by: v.by });
     let note: string | null = null;
     if (v.failed && v.outcome === 'return') {
       const po: any = await pos.get(c.poId);

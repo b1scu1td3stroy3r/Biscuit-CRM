@@ -9,6 +9,7 @@ import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck,
 import { db, InventoryItem } from '../packages/storage/src/db';
 import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, poLines, suggestedOrderQty, threeWayMatch } from '../packages/storage/src/stock';
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
+import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import DeliveryChecks from './DeliveryChecks';
@@ -18,7 +19,8 @@ import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock' };
+const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved' };
+const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
   const [items, setItems] = useState<InventoryItem[] | null>(null);
@@ -202,7 +204,9 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
+    const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
+    if (same) return setErr(`${same.name} already has that barcode.`);
     if (isNew) {
       await moveStock({ sku, name: fields.name, location: fields.binLocation, type: 'opening', onHandDelta: Math.max(0, Math.round(Number(f.opening) || 0)), reservedDelta: 0, note: 'Opening stock' });
       const created = await findItem(sku);
@@ -227,6 +231,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('unitCost', 'Cost price (£)', '0.01')}
         {num('unitPrice', 'Selling price (£)', '0.01')}
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
+        <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
+        <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="flex items-center gap-2 text-[11px] text-slate-300 col-span-2"><input type="checkbox" checked={!!f.checkOnArrival} onChange={e => setF({ ...f, checkOnArrival: e.target.checked })} /> Always check deliveries of this before they’re used</label>
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
@@ -282,6 +288,18 @@ function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: Inv
   const [note, setNote] = useState('');
   const [location, setLocation] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [places, setPlaces] = useState<StockPlace[]>([]);
+  const [put, setPut] = useState<{ place: string; batch: string; expires: string }[]>(lines.map(() => ({ place: '', batch: '', expires: '' })));
+  useEffect(() => { db.stockPlaces.toArray().then(p => setPlaces(p.filter(x => !x.retired).sort((a, b) => placeName(a).localeCompare(placeName(b), undefined, { numeric: true }))), () => {}); }, []);
+  const tracks = (i: number) => items.find(x => lines[i].sku && normaliseSku(x.sku) === normaliseSku(lines[i].sku!))?.tracks;
+  const change = (i: number, p: Partial<(typeof put)[number]>) => setPut(put.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  // Scanning the supplier's own barcode into the batch box fills in the date as well.
+  const batchIn = (i: number, v: string) => { const s = readScan(v); change(i, tracks(i) === 'batch' && s.gtin && s.batch ? { batch: s.batch, ...(s.expires ? { expires: s.expires } : {}) } : { batch: v }); };
+  const partsFor = (i: number): StockPart[] | undefined => {
+    const p = put[i], place = p.place || undefined, expires = p.expires || undefined;
+    if (tracks(i) === 'serial') return p.batch.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(s => ({ place, batch: readScan(s).serial ?? s, expires, qty: 1 }));
+    return place || p.batch.trim() ? [{ place, batch: tracks(i) ? p.batch.trim() || undefined : undefined, expires: tracks(i) ? expires : undefined, qty: qty[i] }] : undefined;
+  };
   return (
     <Modal title={`Delivery for ${po.poNumber}`} onClose={onClose} wide>
       <p className="text-xs text-slate-400">From {po.vendorName || 'the supplier'}. Enter what actually arrived: part deliveries are fine.</p>
@@ -291,16 +309,23 @@ function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: Inv
           <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
         ))}</tbody>
       </table>
+      {lines.map((l, i) => qty[i] > 0 && (tracks(i) || places.length > 0) && (
+        <fieldset key={i} className="grid gap-2 rounded-lg border border-slate-800 p-2 sm:grid-cols-3"><legend className="px-1 text-[11px] text-slate-300">{l.name}</legend>
+          {tracks(i) && <label className="space-y-1 text-[11px] text-slate-400">{tracks(i) === 'serial' ? `${qty[i]} serial numbers, one on each line` : 'Batch number'}{tracks(i) === 'serial' ? <textarea rows={3} className={`${input} font-mono`} value={put[i].batch} onChange={e => change(i, { batch: e.target.value })} /> : <input className={`${input} font-mono`} value={put[i].batch} onChange={e => batchIn(i, e.target.value)} />}</label>}
+          {tracks(i) && <label className="space-y-1 text-[11px] text-slate-400">Expires (optional)<input type="date" className={input} value={put[i].expires} onChange={e => change(i, { expires: e.target.value })} /></label>}
+          {places.length > 0 && <label className="space-y-1 text-[11px] text-slate-400">Put on<select className={input} value={put[i].place} onChange={e => change(i, { place: e.target.value })}><option value="">Put away later</option>{places.map(p => <option key={p.id} value={p.id}>{placeName(p)}</option>)}</select></label>}
+        </fieldset>
+      ))}
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1 text-[11px] text-slate-400">Delivery note number<input className={input} value={note} onChange={e => setNote(e.target.value)} /></label>
-        <label className="space-y-1 text-[11px] text-slate-400">Put away at (location)<input className={input} placeholder="Leave blank to keep each item's location" value={location} onChange={e => setLocation(e.target.value)} /></label>
+        {!places.length && <label className="space-y-1 text-[11px] text-slate-400">Put away at (location)<input className={input} placeholder="Leave blank to keep each item's location" value={location} onChange={e => setLocation(e.target.value)} /></label>}
       </div>
       {err && <p className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
         <button onClick={async () => {
           try {
-            const r = await receiveGoods(po.id, qty.map((q2, index) => ({ index, qty: q2, check: check[index] })), { deliveryNote: note || undefined, location: location || undefined, by });
+            const r = await receiveGoods(po.id, qty.map((q2, index) => ({ index, qty: q2, check: check[index], parts: q2 > 0 ? partsFor(index) : undefined })), { deliveryNote: note || undefined, location: location || undefined, by });
             await db.newsFeed.add({ title: `Goods in: ${po.poNumber}`, content: `${qty.reduce((a, b) => a + b, 0)} units received from ${po.vendorName}.`, category: 'Goods In', department: 'Operations', actor: by, createdAt: new Date().toISOString() } as any).catch(() => {});
             onSaved(`${po.poNumber}: ${r.status === 'Received' ? 'fully received' : 'part received'}. Stock updated${r.warnings.length ? `. Note: ${r.warnings.join('; ')}` : ''}${qty.some((n, i) => n > 0 && check[i]) ? '. Items to check are held under To check until they pass' : ''}. Orders waiting for the rest have been reserved.`);
           } catch (e: any) { setErr(e.message); }

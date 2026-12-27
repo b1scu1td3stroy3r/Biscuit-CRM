@@ -84,7 +84,7 @@ function securityHeaders(res: NextResponse) {
   res.headers.set('X-Frame-Options', 'DENY');
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   // Microphone and screen audio are for call recording; nothing else is needed.
-  res.headers.set('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self), display-capture=(self), payment=(self), usb=(), interest-cohort=()');
+  res.headers.set('Permissions-Policy', 'camera=(self), geolocation=(), microphone=(self), display-capture=(self), payment=(self), usb=(), interest-cohort=()');
   res.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   return res;

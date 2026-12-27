@@ -15,6 +15,7 @@ import {
 } from './stock';
 import { newCheck } from './qualityChecks';
 import { postingsForPurchaseInvoice, splitNet } from './vat';
+import { batchKey, holdings, loose, movesOf, partsProblem, StockPart, suggest } from './warehouse';
 
 const now = () => new Date().toISOString();
 
@@ -29,7 +30,9 @@ export async function findItem(sku: string): Promise<InventoryItem | undefined> 
 }
 
 /** Moves stock and records why. Creates the item on goods in if it doesn't exist yet. */
-export async function moveStock(p: { /** For a movement that must only happen once, whoever records it. */ id?: string; sku: string; type: MovementType; onHandDelta: number; reservedDelta: number; ref?: string; note?: string; by?: string; name?: string; location?: string }) {
+export async function moveStock(p: { /** For a movement that must only happen once, whoever records it. */ id?: string; sku: string; type: MovementType; onHandDelta: number; reservedDelta: number; ref?: string; note?: string; by?: string; name?: string; location?: string;
+  /** Which places and batches. Left out, stock going out comes from wherever it is, except batches and serial numbers, which are never guessed. */
+  parts?: StockPart[] }) {
   const sku = normaliseSku(p.sku);
   await db.transaction('rw', db.inventory, db.stockMovements, async () => {
     let item = await findItem(sku);
@@ -40,10 +43,17 @@ export async function moveStock(p: { /** For a movement that must only happen on
     }
     const next = withStatus({ ...item!, onHand: (Number(item!.onHand) || 0) + p.onHandDelta, reserved: Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta), binLocation: p.location || item!.binLocation });
     if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
+    let parts: StockPart[] | undefined = p.parts?.map((x) => ({ place: x.place || undefined, batch: x.batch?.trim() ? batchKey(x.batch) : undefined, expires: x.expires || undefined, qty: x.qty }));
+    if (parts?.length || (!parts && p.onHandDelta < 0 && !item!.tracks)) {
+      const held = holdings(movesOf(item!, await db.stockMovements.toArray()));
+      const problem = parts && partsProblem(parts, p.onHandDelta, item!, held);
+      if (problem) throw new Error(problem);
+      if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, now().slice(0, 10)).parts.map((x) => ({ ...x, qty: -x.qty }));
+    }
     await db.inventory.update(item!.id!, next);
     await db.stockMovements.add({ id: p.id ?? newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
       // What actually changed: reserved never goes below zero, and history must add up to the count.
-      reservedDelta: next.reserved - (Number(item!.reserved) || 0), ref: p.ref, note: p.note, by: p.by, at: now() });
+      reservedDelta: next.reserved - (Number(item!.reserved) || 0), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });
   });
 }
 
@@ -85,16 +95,20 @@ export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine
 }
 
 export async function dispatchOrder(orderId: string, by?: string) {
-  const order: any = await db.table('dispatchOrders').get(orderId);
-  if (!order) throw new Error('Order not found.');
-  if (order.status === 'Dispatched') return order;
-  for (const l of order.items as OrderLine[]) {
-    if (!l.sku || !(l.reservedQty! > 0)) continue;
-    await moveStock({ sku: l.sku, type: 'dispatch', onHandDelta: -l.reservedQty!, reservedDelta: -l.reservedQty!, ref: order.orderNumber, by });
-  }
-  const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
-  await db.table('dispatchOrders').put(done);
-  await advanceCustomer(order.contactId, 'dispatched');
+  const { done, fresh } = await db.transaction('rw', db.table('dispatchOrders'), db.inventory, db.stockMovements, async () => {
+    const order: any = await db.table('dispatchOrders').get(orderId);
+    if (!order) throw new Error('Order not found.');
+    if (order.status === 'Dispatched') return { done: order, fresh: false };
+    for (const l of order.items as OrderLine[]) {
+      if (!l.sku || !(l.reservedQty! > 0)) continue;
+      const picked = l.picks && l.picks.reduce((t, x) => t + x.qty, 0) <= l.reservedQty! ? l.picks.map((x) => ({ ...x, qty: -x.qty })) : undefined;
+      await moveStock({ sku: l.sku, type: 'dispatch', onHandDelta: -l.reservedQty!, reservedDelta: -l.reservedQty!, parts: picked, ref: order.orderNumber, by });
+    }
+    const done = { ...order, status: 'Dispatched', dispatchedAt: now(), items: order.items.map((l: OrderLine) => ({ ...l, status: 'Dispatched' })) };
+    await db.table('dispatchOrders').put(done);
+    return { done, fresh: true };
+  });
+  if (fresh) await advanceCustomer(done.contactId, 'dispatched');
   return done;
 }
 
@@ -109,7 +123,9 @@ export async function cancelOrder(orderId: string, by?: string) {
 
 // ---------------------------------------------------------------- purchase orders
 
-export async function receiveGoods(poId: string, delivered: { index: number; qty: number; /** Hold it until it's been checked. */ check?: boolean }[], opts: { deliveryNote?: string; location?: string; by?: string }) {
+export async function receiveGoods(poId: string, delivered: { index: number; qty: number; /** Hold it until it's been checked. */ check?: boolean; /** Where it was put, and its batch or serial numbers. */ parts?: StockPart[] }[], opts: { deliveryNote?: string; location?: string; by?: string }) {
+  // All of a delivery or none of it, so a wrong batch on the last line can't leave the rest half booked in.
+  return db.transaction('rw', [db.table('purchaseOrders'), db.table('dispatchOrders'), db.inventory, db.stockMovements, db.qualityChecks], async () => {
   const po: any = await db.table('purchaseOrders').get(poId);
   if (!po) throw new Error('Purchase order not found.');
   if (po.status === 'Cancelled') throw new Error('This purchase order was cancelled.');
@@ -122,16 +138,19 @@ export async function receiveGoods(poId: string, delivered: { index: number; qty
     const sku = normaliseSku(l.sku || skuFromName(l.name));
     after[d.index].sku = sku;
     receipt.lines.push({ sku, name: l.name, qty: d.qty });
-    await moveStock({ sku, name: l.name, location: opts.location, type: 'goods_in', onHandDelta: d.qty, reservedDelta: d.check ? d.qty : 0, ref: po.poNumber, note: opts.deliveryNote ? `Delivery note ${opts.deliveryNote}` : undefined, by: opts.by });
+    const tracks = (await findItem(sku))?.tracks, parts = d.parts?.length ? d.parts : undefined;
+    if (tracks && (parts ?? []).filter((x) => x.batch?.trim()).reduce((t, x) => t + x.qty, 0) !== d.qty) throw new Error(tracks === 'serial' ? `Add ${d.qty} serial numbers for ${l.name}.` : `Add the batch number for ${l.name}.`);
+    await moveStock({ sku, name: l.name, location: opts.location, type: 'goods_in', onHandDelta: d.qty, reservedDelta: d.check ? d.qty : 0, parts, ref: po.poNumber, note: opts.deliveryNote ? `Delivery note ${opts.deliveryNote}` : undefined, by: opts.by });
     const item = await findItem(sku);
     if (item && l.unitCost > 0) await db.inventory.update(item.id!, { unitCost: l.unitCost, preferredVendor: item.preferredVendor || po.vendorName });
-    if (d.check) await db.qualityChecks.put(newCheck({ poId, poNumber: po.poNumber, vendorName: po.vendorName || '', sku, name: l.name, quantity: d.qty }));
+    if (d.check) await db.qualityChecks.put(newCheck({ poId, poNumber: po.poNumber, vendorName: po.vendorName || '', sku, name: l.name, quantity: d.qty, ...(parts ? { parts } : {}) }));
     else await fillBackorders(sku, opts.by);
   }
   if (!receipt.lines.length) throw new Error('Enter how many arrived.');
   const status = poReceiptStatus(after);
   await db.table('purchaseOrders').put({ ...po, lines: after, receipts: [...(po.receipts || []), receipt], status: status === 'Received' ? 'Received' : 'Part received', receivedAt: status === 'Received' ? now() : po.receivedAt });
   return { warnings, status };
+  });
 }
 
 /** New stock goes to orders waiting for it, oldest first. */

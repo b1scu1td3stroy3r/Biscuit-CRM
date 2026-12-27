@@ -15,7 +15,7 @@ export interface StockLevel {
   reorderQty?: number;
 }
 
-export type MovementType = 'goods_in' | 'reserve' | 'release' | 'dispatch' | 'adjust' | 'return' | 'opening';
+export type MovementType = 'goods_in' | 'reserve' | 'release' | 'dispatch' | 'adjust' | 'return' | 'opening' | 'transfer';
 
 export interface StockMovement {
   id: string;
@@ -27,6 +27,8 @@ export interface StockMovement {
   onHandDelta: number;
   /** Change to reserved (reserve +, release −, dispatch −). */
   reservedDelta: number;
+  /** Which places and batches it touched, if anyone said (warehouse.ts). */
+  parts?: import('./warehouse').StockPart[];
   ref?: string;
   note?: string;
   by?: string;
@@ -76,6 +78,8 @@ export interface OrderLine {
   /** How many are reserved against stock. The rest is on back order. */
   reservedQty?: number;
   location?: string;
+  /** Which places and batches it was picked from. */
+  picks?: import('./warehouse').StockPart[];
   status: 'Reserved' | 'Picked' | 'Packaged' | 'Dispatched' | 'Backordered';
 }
 
