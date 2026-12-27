@@ -90,6 +90,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Scam check:** look over a saved email or a pasted message for fake senders, lookalike domains, misleading links and risky files.
   - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
+  - **Before you ring:** what to be careful about, what was promised, what's open and what to ask, on their record and beside the call.
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).

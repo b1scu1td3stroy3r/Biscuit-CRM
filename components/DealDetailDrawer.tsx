@@ -8,7 +8,7 @@ import {
   Handshake, X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
-import { Contact, CallLog, db } from '../packages/storage/src/db';
+import { Contact, CallLog, db, EmployeeProfile } from '../packages/storage/src/db';
 import { CustomerSteps } from './SalesSteps';
 import { CoveredBy } from './Territories';
 import { findSelf } from '../packages/storage/src/selfProfile';
@@ -17,6 +17,8 @@ import { OwnFieldsCard } from './OwnFields';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerRivals } from './Competitors';
+import CallBrief from './CallBrief';
+import type { Sees } from '../packages/storage/src/callBrief';
 import { ReferredBy } from './Referrals';
 import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
@@ -42,6 +44,9 @@ interface DealDetailDrawerProps {
   onOrder?: (contact: Contact) => void;
   /** Who is logging calls (shown as the caller and given any follow-up task). */
   currentUser?: string;
+  me: EmployeeProfile | null;
+  /** Which screens they have, so nothing shows here that they couldn't see there. */
+  sees: Sees;
 }
 
 const STAGES = [
@@ -62,6 +67,8 @@ export default function DealDetailDrawer({
   onAdvanceStage,
   onMoveTo,
   onTalk,
+  me,
+  sees,
   onContactUpdated,
   onOrder,
   currentUser = '',
@@ -283,6 +290,7 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
+                      <CallBrief key={contact.id} contact={contact} me={me} sees={sees} />
                       <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
                       <CustomerDeals contact={contact} by={currentUser} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
