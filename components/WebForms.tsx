@@ -175,7 +175,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
       if (f.booking?.skipHolidays && !holidays.length) throw new Error('The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.');
       const saved = await publishForm(f.booking ? { ...f, booking: { ...f.booking, holidays, daysOff: f.booking.daysOff.filter(d => d >= today) } } : f);
       onLive(`“${f.name}” is live.`);
-      if (saved.booking?.calendar) await sendBusyNow(saved).catch(() => { onLive(`“${f.name}” is live, but your calendar couldn’t be read, so the booking page isn’t offering times yet. Biscuit will keep trying.`); });
+      if (saved.booking?.calendar) await sendBusyNow(saved).catch((e: any) => { onLive(`“${f.name}” is live, but the booking page isn’t offering times yet. ${e?.message || 'Your calendar couldn’t be read.'}`); });
       onClose();
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
