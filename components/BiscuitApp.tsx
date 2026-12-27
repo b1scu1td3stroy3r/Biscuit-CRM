@@ -190,7 +190,7 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
 const customerField = 'mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-normal text-slate-100 focus:outline-hidden focus:border-emerald-400';
 const PIPELINE_STAGES = [
   { key: 'Prospect', label: '0. Cold Prospects', desc: 'Target list for cold calling (never bought)', color: 'border-slate-500/40 text-slate-300 bg-slate-500/10' },
-  { key: 'Lead', label: '1. Hot Leads', desc: 'Inbound inquiries or warmed prospects ready for proposal', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
+  { key: 'Lead', label: '1. Leads', desc: 'Inbound inquiries or warmed prospects ready for proposal', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
     { key: 'Callback', label: '1.5. Callback', desc: 'Scheduled follow-up & telephone callbacks', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
   { key: 'Sales', label: '2. Active Sales (Closed Deals)', desc: 'Converted deals alerted to Operations for picking & packaging', color: 'border-sky-500/40 text-sky-400 bg-sky-500/10' },
   { key: 'Logistics', label: '3. Logistics', desc: 'Dispatch SLA & delivery fulfillment', color: 'border-indigo-500/40 text-indigo-400 bg-indigo-500/10' },
