@@ -25,6 +25,11 @@ export interface RecurringInvoice {
   made: number;
   status: 'active' | 'paused' | 'ended';
   termsDays: number;
+  /** Who's buying. Consumers have their own rules for subscriptions, so their cards aren't kept (savedCards.ts). */
+  buyer?: 'business' | 'consumer';
+  card?: import('./savedCards').SavedCard;
+  /** The last time their card didn't work, until it does. */
+  cardProblem?: { invoiceId: string; at: string; text: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -78,7 +83,7 @@ export function recurringProblem(r: Pick<RecurringInvoice, 'contactId' | 'lines'
   return null;
 }
 
-type Details = Pick<RecurringInvoice, 'contactId' | 'customerName' | 'lines' | 'every' | 'unit' | 'start' | 'end' | 'termsDays'>;
+type Details = Pick<RecurringInvoice, 'contactId' | 'customerName' | 'lines' | 'every' | 'unit' | 'start' | 'end' | 'termsDays' | 'buyer'>;
 
 /** Saves a new one, or changes to the lines, terms and end date. Those apply from the next invoice. */
 export async function saveRecurring(p: Details, today: string, id?: string): Promise<void> {
@@ -105,11 +110,12 @@ export async function setRecurringStatus(id: string, status: RecurringInvoice['s
   });
 }
 
-/** Makes a draft for every period that's due. */
-export async function makeDueInvoices(today: string): Promise<{ made: Invoice[]; problems: string[] }> {
+/** Makes a draft for every period that's due, for everyone or just one. */
+export async function makeDueInvoices(today: string, only?: string): Promise<{ made: Invoice[]; problems: string[] }> {
   return db.transaction('rw', db.recurringInvoices, db.invoices, db.contacts, async () => {
     const made: Invoice[] = [], problems: string[] = [];
     for (const r of await db.recurringInvoices.toArray()) {
+      if (only !== undefined && r.id !== only) continue;
       const dates = dueDates(r, today);
       if (!dates.length) continue;
       const c: Contact | undefined = r.contactId != null ? await db.contacts.get(r.contactId) : undefined;

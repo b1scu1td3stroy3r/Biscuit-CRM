@@ -57,6 +57,9 @@ export function normaliseTier(t: string | undefined | null): Tier {
   return 'Staff';
 }
 
+/** Can be chosen as someone's manager: by position, or by clearance for a roster set up before positions. */
+export const canHaveReports = (e: { tier?: string; clearanceLevel?: number }) => normaliseTier(e.tier) !== 'Staff' || (e.clearanceLevel || 1) >= 2;
+
 export function ladderFor(tier: Tier | string): Ladder {
   switch (normaliseTier(tier)) {
     case 'Director': return LADDERS.director;

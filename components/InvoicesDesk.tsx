@@ -439,7 +439,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         )}
       </div>
 
-      {canEdit && <RecurringInvoices contacts={contacts} settings={settings} onMade={() => setFilter('draft')} />}
+      {canEdit && <RecurringInvoices contacts={contacts} settings={settings} invoices={invoices ?? []} stripe={!!stripe?.connected} onMade={() => setFilter('draft')} onPaid={onContactUpdated} />}
 
       {/* List */}
       {shown.length === 0 ? (

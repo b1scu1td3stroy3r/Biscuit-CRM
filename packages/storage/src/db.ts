@@ -661,6 +661,9 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  recipes!: Table<import('./making').Recipe, string>;
+  makes!: Table<import('./making').Make, string>;
+  stations!: Table<import('./making').Station, string>;
   stockPlaces!: Table<import('./warehouse').StockPlace, string>;
   stockMovements!: Table<import('./stock').StockMovement, string>;
   xpEvents!: Table<XpEvent, number>;
@@ -970,6 +973,12 @@ export class BiscuitDB extends Dexie {
       callScores: 'id',
       callExamples: 'id',
       callSetup: 'id'
+    });
+    // What you make, what's being made, and where (making.ts).
+    this.version(48).stores({
+      recipes: 'id',
+      makes: 'id, status',
+      stations: 'id'
     });
   }
 }

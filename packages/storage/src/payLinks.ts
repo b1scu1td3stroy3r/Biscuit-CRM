@@ -8,13 +8,14 @@
 
 import { db } from './db';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
+import { cardKept, NewCard } from './savedCards';
 import { payInvoice } from './invoiceStore';
 
-export interface PayLink { id: string; url: string; amount: number; turn: number; closed?: true }
+export interface PayLink { id: string; url: string; amount: number; turn: number; closed?: true; /** Paying it also agrees to these terms for keeping their card (savedCards.ts). */ terms?: string }
 type Asked = { ok: boolean; status: number; data: any };
 export type Ask = (body: object) => Promise<Asked>;
 
-const ask: Ask = async (body) => {
+export const askLinks: Ask = async (body) => {
   const res = await fetch('/api/stripe/payment-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 };
@@ -23,11 +24,12 @@ export const paymentId = (session: string) => `stripe-${session}`;
 export const canHaveLink = (inv: Invoice) => isOpen(inv) && inv.currency === 'GBP' && invoiceTotals(inv).balance >= 0.3;
 
 /** The invoice with a link for exactly what's still owed. A link for a different amount is switched off first. */
-export async function withPayLink(inv: Invoice, call: Ask = ask): Promise<Invoice> {
+export async function withPayLink(inv: Invoice, call: Ask = askLinks, terms?: string): Promise<Invoice> {
   if (!canHaveLink(inv)) return inv;
   const owed = invoiceTotals(inv).balance;
   const old = inv.payLink;
-  if (old && !old.closed && old.amount === owed) return inv;
+  // One that keeps their card is left alone unless a different one like it is asked for.
+  if (old && !old.closed && old.amount === owed && (terms === undefined || old.terms === terms)) return inv;
   if (old && !old.closed) {
     orThrow(await call({ close: old.id }));
     // Closed first, then asked: nobody can pay the old one in between.
@@ -35,8 +37,8 @@ export async function withPayLink(inv: Invoice, call: Ask = ask): Promise<Invoic
     if (payments.some((p) => !inv.payments.some((x) => x.id === paymentId(p.id)))) throw new Error(`${inv.number} has just been paid by card. Press “Check card payments” to record it.`);
   }
   const turn = (old?.turn ?? -1) + 1;
-  const made = orThrow(await call({ invoice: inv.id, number: inv.number, amount: owed, turn }));
-  const payLink: PayLink = { id: made.id, url: made.url, amount: owed, turn };
+  const made = orThrow(await call({ invoice: inv.id, number: inv.number, amount: owed, turn, ...(terms ? { terms } : {}) }));
+  const payLink: PayLink = { id: made.id, url: made.url, amount: owed, turn, ...(terms ? { terms } : {}) };
   await db.invoices.update(inv.id, { payLink, updatedAt: new Date().toISOString() });
   return { ...inv, payLink };
 }
@@ -44,13 +46,14 @@ export async function withPayLink(inv: Invoice, call: Ask = ask): Promise<Invoic
 export interface LinkCheck { paid: { number: string; amount: number }[]; look: string[]; changed: Invoice[] }
 
 /** Asks Stripe about every link still open, and records the payments. */
-export async function checkPayLinks(call: Ask = ask): Promise<LinkCheck> {
+export async function checkPayLinks(call: Ask = askLinks): Promise<LinkCheck> {
   const out: LinkCheck = { paid: [], look: [], changed: [] };
   for (const { id } of (await db.invoices.toArray()).filter((i) => i.payLink && !i.payLink.closed)) {
     const link = (await db.invoices.get(id))!.payLink!;
-    const { payments } = orThrow(await call({ check: link.id })) as { payments: { id: string; amount: number; date: string }[] };
+    const { payments } = orThrow(await call({ check: link.id, ...(link.terms ? { card: true } : {}) })) as { payments: { id: string; amount: number; date: string; card?: NewCard | null }[] };
     for (const p of payments) {
       const inv = (await db.invoices.get(id))!;
+      if (link.terms && p.card) await cardKept(inv, p.card, link.terms);
       if (inv.payments.some((x) => x.id === paymentId(p.id))) continue;
       const owed = isOpen(inv) ? invoiceTotals(inv).balance : 0;
       if (p.amount > owed) { out.look.push(`${inv.number}: £${p.amount.toFixed(2)} was paid by card, but only £${owed.toFixed(2)} was owed. Look in Stripe: it may need refunding.`); continue; }
