@@ -14,7 +14,8 @@ How colleagues share data through their company's own Google or Microsoft storag
 
 - An edit made on top of the latest version replaces it.
 - Two edits made from the same starting point are a **conflict**. Both versions are kept. Every device shows the same one (the newer, by a hybrid logical clock), and the person resolves it by choosing. Nothing is silently overwritten.
-- Two things are combined instead of asked about. **Stock counts** aren't shared: every movement is, and each device adds them up. **Payments** on the same invoice are all kept, unless they could be one payment entered twice (the same amount within a week) or come to more than the invoice; then a person decides.
+- If two people changed **different details of one customer**, nobody is asked: both changes are kept (`sync/customerMerge.ts`). Each device remembers what a customer said before its last 20 or so changes, so it can tell who changed what. It still asks if they changed the same detail, if one of them deleted the customer, if it no longer knows the starting point, or if the details belong together, such as an email address and the consent given for it, or the account manager and their colleagues.
+- Two things are combined instead of asked about. **Stock counts** aren't shared: every movement is, and each device adds them up. **Payments** on the same invoice are all kept, unless they could be one payment entered twice (the same amount within a week) or come to more than the invoice; then a person decides. A movement that must only happen once, such as the parts for one lot being made, has a fixed ID, so recorded on two computers it still counts once.
 - Quote, purchase order and invoice numbers carry a short code for the device that made them (`Q-K7Q-0001`), so two people can't give out the same number.
 - Moving to a different space shares everything this browser holds with the new one, except what that space has already deleted.
 - The ledger and bank lines are only shared once Finance or the MD switches that on: see [Sharing the accounts](#sharing-the-accounts).
@@ -22,7 +23,9 @@ How colleagues share data through their company's own Google or Microsoft storag
 - If the business asks for two people to approve supplier bank details, those details and who entered and confirmed them are shared too (`sync/bankVoteSync.ts`), so anyone who can open the space can read them. Who counts comes from the storage's own record of the author.
 - The name, address, contact and bank details that go on invoices are shared too (`sync/businessDetailsSync.ts`), so anyone who can open the space can read them. Finance or the MD can change them, and each detail is settled on its own: the latest change to it counts. A blank counts only if someone saved it after the last sync, so restoring an old backup can't bring old bank details back. When Finance or the MD joins with different details, that device keeps its own and Team sync asks which to use. Payment terms, invoice numbering, reminders and credit rules stay on each device.
 - The business set-up is shared (`sync/businessSetupSync.ts`): its shape, the approval limits for quotes and purchase orders, who can approve leave, quote settings and order types. The newest one saved by a director or the MD counts, so restoring an old backup can't bring old rules back. As with the VAT number, that is a check on screen: anyone who can write to the folder could change it.
+- The extra tools each department has are shared (`sync/departmentToolsSync.ts`). The newest saved by the MD or IT counts, and each device only ever shows tools that are allowed to be shared.
 - Wages recorded person by person in Finance, which older versions did, are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
+- Messages are shared. Private channels and direct messages are encrypted first ([messages.md](messages.md)).
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
@@ -34,6 +37,11 @@ How colleagues share data through their company's own Google or Microsoft storag
 - A change written twice (after a crash or retry) is applied once.
 - A device's read position only moves after a file has been applied. If a file isn't visible yet, the engine waits for it rather than skipping it.
 - All state is plain JSON, so it can be saved and resumed after a reload.
+- **Files are fetched six at a time and applied one by one**, in the same order as before.
+- **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.
+- **When storage says to slow down** (a 429, or SharePoint's 503 with a wait), the run stops there, keeps what arrived, and doesn't ask again until the time it was given. If it gives no time that the browser can read, the next run is a minute later as usual.
+
+Proposed, not built: [details only some people can see](field-permissions.md).
 
 ## What is built
 
@@ -131,6 +139,8 @@ Google fills `lastModifyingUser` only when a signed-in user made the last change
 ### 4. Speed
 
 Needs real accounts. The in-app live check (Tools → Team sync) times listing and writing on the person's own account; a space with thousands of files still needs a test with a seeded folder before deciding when to compact old files into a snapshot.
+
+With each file taking 0.3 s (simulated), 200 files took 60 s one at a time and 10 s six at a time. Speed isn't the only limit: SharePoint allows each person 3,000 requests every 5 minutes, so 30,000 files can't take less than 50 minutes there however many are fetched at once. Only snapshots would fix that. A shared folder or WebDAV server gains less, because Biscuit already reads every file there to check its signature before the sync starts, and that part isn't kept.
 
 ## Test accounts needed
 

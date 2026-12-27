@@ -5,10 +5,10 @@
 // the business's own phone system for incoming-call screen pops.
 
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
-import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
+import { FollowUpDone, NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Mic, Phone, PhoneCall, PhoneIncoming, PhoneOff, Radio, ShieldAlert, Square } from 'lucide-react';
-import { Contact, db } from '../packages/storage/src/db';
+import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { CALL_LOG_OUTCOME, dialUrl, DialProtocol, safeProtocol, toE164 } from '../packages/storage/src/telephony';
 import { ActiveRecording, recordingFileName, recordingSupported, SavedRecording, saveRecordingToGoogleDrive, saveRecordingToOneDrive, startCallRecording } from '../packages/storage/src/callRecorder';
 import { dispatchTestScreenPop, loadRelaySettings, onRelayStatus, relayStatus, RelayStatus, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
@@ -16,18 +16,25 @@ import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/g
 import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import CallScamHelper from './CallScamHelper';
 import { isUnproven } from '../packages/storage/src/scamDomains';
+import { Transcriber, Transcript, transcribe } from '../packages/storage/src/callTranscriber';
+import { CallRules, dropEchoes, figuresOf, Line, livePrompts, Scorecard } from '../packages/storage/src/callReview';
+import { loadCards, loadRules, saveReview, sideName } from '../packages/storage/src/callReviewStore';
+import { SpeechNote, useSpeech } from './SpeechSetup';
 
 interface TelephonyDeskProps {
   contacts: Contact[];
   onOpenContact: (contact: Contact) => void;
   currentUser: string;
+  me: EmployeeProfile | null;
+  /** Opens a call in Biscuit Intelligence. */
+  onOpenReview: (id: string) => void;
 }
 
 type Outcome = keyof typeof CALL_LOG_OUTCOME;
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
 
-export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: TelephonyDeskProps) {
+export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol>('tel');
   const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -48,6 +55,21 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
   const [bothSides, setBothSides] = useState(false);
   const [saved, setSaved] = useState<SavedRecording | null>(null);
 
+  // Writing it down
+  const speech = useSpeech();
+  const canWrite = speech.support?.state === 'ready' && me?.id != null;
+  const [writeDown, setWriteDown] = useState(false);
+  const [keepAudio, setKeepAudio] = useState(true);
+  const [cards, setCards] = useState<Scorecard[]>([]);
+  const [cardId, setCardId] = useState('');
+  const rules = useRef<CallRules | null>(null);
+  const writer = useRef<{ t: Transcriber; startedAt: number } | null>(null);
+  const written = useRef<(Transcript & { seconds: number }) | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [writing, setWriting] = useState(false);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  useEffect(() => { Promise.all([loadCards(), loadRules()]).then(([c, r]) => { setCards(c); setCardId((id) => id || c[0].id); rules.current = r; }).catch(() => {}); }, []);
+
   // Relay
   const [relay, setRelay] = useState(() => loadRelaySettings() || { url: '', pullToken: '', storageKey: '' });
   const [status, setStatus] = useState<RelayStatus>(relayStatus());
@@ -65,7 +87,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
   }, [active]);
 
   // Don't leave a microphone open if the screen closes mid-call.
-  useEffect(() => () => recording.current?.cancel(), []);
+  useEffect(() => () => { writer.current?.t.stop(); recording.current?.cancel(); }, []);
 
   const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound') => {
     setActive({ contact, direction, startedAt: Date.now() });
@@ -76,6 +98,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
     setConsent(false);
     setSaved(null);
     setNotice(null);
+    setLines([]);
+    setReviewId(null);
+    written.current = null;
   };
 
   const dial = (contact: Contact) => {
@@ -92,13 +117,25 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
     a.click();
   };
 
+  const write = canWrite && writeDown, keep = keepAudio || !write;
   const startRecording = async () => {
     setRecState('starting');
     setNotice(null);
     try {
-      const r = await startCallRecording(includeComputerSound);
+      const r = await startCallRecording(includeComputerSound, keep);
       recording.current = r;
       setBothSides(r.bothSides);
+      if (write) {
+        try {
+          const t = await transcribe(r.sound, { onLines: setLines, onStop: (why) => { setWriting(false); setNotice({ kind: 'error', text: why }); } });
+          writer.current = { t, startedAt: Date.now() };
+          setWriting(true);
+        } catch (err) {
+          // Carry on recording if there's something to record; otherwise there's no point holding the microphone.
+          if (!keep) { recording.current = null; r.cancel(); throw err; }
+          setNotice({ kind: 'error', text: `${err instanceof Error ? err.message : 'The call couldn’t be written down.'} It’s still being recorded.` });
+        }
+      }
       setRecState('recording');
       if (includeComputerSound && !r.bothSides) {
         setNotice({ kind: 'error', text: 'Recording your microphone only: the computer’s sound wasn’t shared, so the other person won’t be on the recording. Stop and try again, ticking “Share system audio” (or “Share tab audio”).' });
@@ -115,7 +152,16 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
     if (!r || !active) return null;
     recording.current = null;
     setRecState('saving');
+    // The words first: stopping the recording closes the sound they come from.
+    if (writer.current) {
+      const w = writer.current;
+      writer.current = null;
+      written.current = { ...(await w.t.stop()), seconds: Math.round((Date.now() - w.startedAt) / 1000) };
+      setLines(written.current.lines);
+      setWriting(false);
+    }
     const blob = await r.stop();
+    if (!r.keepsAudio) { setRecState('idle'); return null; }
     const name = recordingFileName(active.contact.name, r.startedAt, r.mimeType);
     try {
       let result: SavedRecording | null = null;
@@ -156,18 +202,20 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
 
   const endCall = async () => {
     if (!active) return;
+    // Before saving the recording, which can take a while.
+    const duration = Math.floor((Date.now() - active.startedAt) / 1000);
     const rec = recState === 'recording' ? await stopRecording() : saved;
     const { contact, direction } = active;
-    const duration = Math.floor((Date.now() - active.startedAt) / 1000);
     setActive(null);
     if (!contact.id) return;
 
     const recNote = rec ? ` Recording: ${rec.webUrl || rec.name}.` : '';
     const now = new Date().toISOString();
     const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${notes || 'No notes.'}${recNote}`;
-    const internalNotes = `${contact.internalNotes || ''}${entry}`;
+    // Read again: a note may have been added during the call.
+    const internalNotes = `${(await db.contacts.get(contact.id))?.internalNotes || ''}${entry}`;
 
-    await db.callLogs.add({
+    const callLogId = await db.callLogs.add({
       contactId: contact.id,
       contactName: contact.name,
       companyName: contact.company,
@@ -187,8 +235,15 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
       timestamp: Date.now(),
     });
     const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: await ourBankHolidays() });
-    const done = await applyFollowUp(contact.id, plan).catch(() => ({} as { taskId?: string; stage?: Contact['stage'] }));
-    const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : ''].filter(Boolean).join('; ');
+    const done = await applyFollowUp(contact.id, plan).catch(() => ({} as FollowUpDone));
+    const said = written.current;
+    written.current = null;
+    setLines([]);
+    if (said && me?.id != null) {
+      await saveReview({ lines: said.lines, spans: said.spans, seconds: said.seconds, source: 'live', at: now, callLogId, contactId: contact.id, contactName: contact.name, employee: me, cardId, recordingUrl: rec?.webUrl })
+        .then((r) => setReviewId(r.id), (err) => setNotice({ kind: 'error', text: `The call is logged. ${err instanceof Error ? err.message : 'What was said couldn’t be saved.'}` }));
+    }
+    const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : '', done.left ? `not moved to ${plan.stage} yet, still to do: ${done.left.join(', ')}` : ''].filter(Boolean).join('; ');
     setNextStepTouched(false);
     setFollowUpOn('');
     setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.` });
@@ -211,8 +266,18 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
   const shown = contacts.filter((c) => !search || `${c.name} ${c.company || ''} ${c.phone || ''}`.toLowerCase().includes(search.toLowerCase()));
   const relayBase = relay.url.trim().replace(/\/+$/, '') || 'https://your-relay.workers.dev';
 
+  // What's been covered, and what's left to ask.
+  const heard = writing || lines.length ? dropEchoes(lines) : [], liveCard = cards.find((c) => c.id === cardId), took = writer.current ? (Date.now() - writer.current.startedAt) / 1000 : 0;
+  const prompts = writing && liveCard ? livePrompts(heard, liveCard, took, rules.current?.competitors, figuresOf(heard, writer.current?.t.spans, took)) : [];
+
   return (
     <div className="space-y-6">
+      {reviewId && !active && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3">
+          <p className="min-w-0 flex-1 text-xs text-sky-100">That call was written down. See how it went, what they need and what you said you’d do.</p>
+          <button onClick={() => onOpenReview(reviewId)} className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-500">Go through it</button>
+        </div>
+      )}
       {notice && (
         <p className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
       )}
@@ -234,12 +299,12 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
             <div className="text-right">
               <div className="text-xl font-mono font-extrabold text-emerald-400">{fmt(seconds)}</div>
               {recState === 'recording' && (
-                <span className="text-[11px] text-rose-400 font-semibold inline-flex items-center gap-1"><Circle className="w-2.5 h-2.5 fill-rose-500 animate-pulse" /> Recording {bothSides ? 'both sides' : 'your side only'}</span>
+                <span className="text-[11px] text-rose-400 font-semibold inline-flex items-center gap-1"><Circle className="w-2.5 h-2.5 fill-rose-500 animate-pulse" /> {recording.current?.keepsAudio === false ? 'Writing down' : 'Recording'} {bothSides ? 'both sides' : 'your side only'}</span>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div data-quick-customer={active.contact.id} className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="text-[11px] font-semibold text-slate-400">
               Outcome
               <select value={outcome} onChange={(e) => { const o = e.target.value as Outcome; setOutcome(o); if (!nextStepTouched) setNextStep(suggestedNextStep(CALL_LOG_OUTCOME[o])); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
@@ -251,7 +316,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
               Notes
-              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, follow up by email" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, or type / for a quick action" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
               Next step
@@ -269,28 +334,59 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser }: 
 
           {recordingSupported() && (
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-              {recState === 'idle' && !saved && (
+              {recState === 'idle' && !saved && !lines.length && (
                 <>
                   <label className="flex items-start gap-2 text-xs text-slate-300">
                     <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
-                    <span>I’ve told the other person this call is being recorded and why.</span>
+                    <span>I’ve told the other person this call is being {write ? (keep ? 'recorded and written down' : 'written down') : 'recorded'}, and why.</span>
                   </label>
                   <label className="flex items-start gap-2 text-xs text-slate-400">
                     <input type="checkbox" checked={includeComputerSound} onChange={(e) => setIncludeComputerSound(e.target.checked)} className="mt-0.5" />
                     <span>The call is on this computer (softphone, Teams, headset). Record the computer’s sound too, so both sides are captured. Your browser will ask you to share and tick “Share system audio”.</span>
                   </label>
+                  {canWrite && (
+                    <div className="space-y-2 rounded-lg border border-slate-800 p-2.5">
+                      <label className="flex items-start gap-2 text-xs text-slate-300">
+                        <input type="checkbox" checked={writeDown} onChange={(e) => setWriteDown(e.target.checked)} className="mt-0.5" />
+                        <span>Write down what’s said, and show me what I haven’t asked yet. It happens on this computer. Wear headphones, or the microphone hears them too.</span>
+                      </label>
+                      {writeDown && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6 text-xs text-slate-300">
+                          <label className="flex items-center gap-1.5">Mark it on <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1">{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+                          <label className="flex items-center gap-1.5"><input type="checkbox" checked={keepAudio} onChange={(e) => setKeepAudio(e.target.checked)} /> Keep the recording as well</label>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {speech.support?.state !== 'ready' && <SpeechNote speech={speech} />}
                   <button onClick={startRecording} disabled={!consent} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold">
-                    <Mic className="w-3.5 h-3.5" /> Record call
+                    <Mic className="w-3.5 h-3.5" /> {write ? (keep ? 'Record and write it down' : 'Write it down') : 'Record call'}
                   </button>
                 </>
               )}
               {recState === 'starting' && <p className="text-xs text-slate-400 inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Starting… allow the microphone and choose what to share.</p>}
               {recState === 'recording' && (
                 <button onClick={() => stopRecording()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 text-xs font-bold">
-                  <Square className="w-3.5 h-3.5" /> Stop and save recording
+                  <Square className="w-3.5 h-3.5" /> {recording.current?.keepsAudio === false ? 'Stop writing it down' : 'Stop and save recording'}
                 </button>
               )}
-              {recState === 'saving' && <p className="text-xs text-slate-400 inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving to your cloud…</p>}
+              {recState === 'saving' && <p className="text-xs text-slate-400 inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…</p>}
+              {(writing || lines.length > 0) && (
+                <div className="grid gap-3 border-t border-slate-800 pt-3 md:grid-cols-2">
+                  <div className="min-w-0">
+                    <h4 className="mb-1 text-xs font-bold text-slate-200">What’s being said</h4>
+                    {!heard.length && <p className="text-xs text-amber-300">No words are getting through yet. If it stays like this, stop and check the sound.</p>}
+                    <ol className="space-y-1 text-xs">{heard.slice(-6).map((l, i) => <li key={`${l.at}-${i}`} className="flex gap-2"><span className={`w-16 shrink-0 font-bold ${l.who === 'us' ? 'text-sky-300' : l.who === 'them' ? 'text-emerald-300' : 'text-slate-400'}`}>{sideName(l.who)}</span><span className="min-w-0 break-words text-slate-200">{l.text}</span></li>)}</ol>
+                  </div>
+                  {writing && (
+                    <div role="status" className="min-w-0">
+                      <h4 className="mb-1 text-xs font-bold text-slate-200">You could say next</h4>
+                      {!prompts.length && <p className="text-xs text-slate-400">Nothing to add. Keep listening.</p>}
+                      <ul className="space-y-2">{prompts.map((p) => <li key={p.id} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs"><span className="font-semibold text-amber-200">{p.text}</span>{p.tip && <span className="block text-slate-200">{p.tip}</span>}</li>)}</ul>
+                    </div>
+                  )}
+                </div>
+              )}
               {saved && recState === 'idle' && (
                 <p className="text-xs text-emerald-400 inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Saved: {saved.webUrl ? <a href={saved.webUrl} target="_blank" rel="noopener noreferrer" className="underline">{saved.name}</a> : saved.name}

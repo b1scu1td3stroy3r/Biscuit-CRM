@@ -27,7 +27,7 @@ export async function saveContacts(list: ImportedContact[], source: string): Pro
       billingAddress: c.billingAddress,
       stage: 'Customer Service',
       leadSource: 'Existing customer',
-      customFields: c.vatNumber ? { vatNumber: c.vatNumber } : undefined,
+      customFields: c.vatNumber || c.customFields ? { ...c.customFields, ...(c.vatNumber ? { vatNumber: c.vatNumber } : {}) } : undefined,
       internalNotes: `Imported from ${source}`,
       updatedAt: now,
     } as any);

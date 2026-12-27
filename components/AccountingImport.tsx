@@ -5,9 +5,10 @@
 // connected to either service, so the subscription can be cancelled after.
 
 import React, { useState } from 'react';
+import { useOwnFields } from './OwnFields';
 import { CheckCircle2, FileUp, Info, X } from 'lucide-react';
 import {
-  ImportKind, ImportSource, detect, mapBalances, mapContacts, mapInvoices, mapItems, toTable, Table, biscuitAccount, OPENING_ACCOUNT,
+  ImportKind, ImportSource, detect, mapBalances, mapContacts, mapInvoices, mapItems, toTable, withOwnFields, Table, biscuitAccount, OPENING_ACCOUNT,
 } from '../packages/storage/src/accountingImport';
 import { hasOpeningBalances, saveContacts, saveInvoices, saveItems, saveOpeningBalances } from '../packages/storage/src/accountingImportStore';
 import { formatMoney, invoiceTotals } from '../packages/storage/src/invoicing';
@@ -49,6 +50,7 @@ function preview(l: Loaded, preferUS: boolean) {
 }
 
 export default function AccountingImport({ onImported }: { onImported: () => void }) {
+  const own = useOwnFields('customer') ?? [];
   const [files, setFiles] = useState<Loaded[]>([]);
   const [preferUS, setPreferUS] = useState(false);
   const [openingDate, setOpeningDate] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; });
@@ -69,7 +71,7 @@ export default function AccountingImport({ onImported }: { onImported: () => voi
 
   const importOne = async (l: Loaded): Promise<string> => {
     const from = SOURCE_LABEL[l.source];
-    if (l.kind === 'contacts') { const r = await saveContacts(mapContacts(l.table, l.source), from); return `${r.added} customers added${r.skipped ? `, ${r.skipped} already here` : ''}.`; }
+    if (l.kind === 'contacts') { const o = withOwnFields(l.table, l.source, own, preferUS), r = await saveContacts(o.list, from); return `${r.added} customers added${r.skipped ? `, ${r.skipped} already here` : ''}.${o.found.length ? ` Filled in ${o.found.join(', ')}${o.bad ? `, except ${o.bad} that didn’t fit and ${o.bad === 1 ? 'was' : 'were'} left empty` : ''}.` : ''}`; }
     if (l.kind === 'invoices') { const r = await saveInvoices(mapInvoices(l.table, l.source, { preferUS }).invoices, from); return `${r.added} invoices added${r.skipped ? `, ${r.skipped} already here` : ''}${r.newCustomers ? `, ${r.newCustomers} new customers created` : ''}.`; }
     if (l.kind === 'items') { const r = await saveItems(mapItems(l.table, l.source), from); return `${r.added} products added${r.skipped ? `, ${r.skipped} already here` : ''}.`; }
     if (l.kind === 'balances') {

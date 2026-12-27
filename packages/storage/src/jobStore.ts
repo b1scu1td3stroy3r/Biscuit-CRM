@@ -4,8 +4,11 @@
 // leaves when a job is finished, in the same transaction, and comes back if
 // it's reopened. A job counts as billed while its invoice exists.
 
+import { stillToFill } from './ownFields';
+import { ownFields } from './ownFieldStore';
 import { Contact, db } from './db';
 import { newRecordId } from './contract/ids';
+import { normaliseSku } from './stock';
 import { randomRef } from './refs';
 import { Invoice, newDraft } from './invoicing';
 import { advanceCustomer } from './customerStage';
@@ -52,6 +55,7 @@ export const quoteLabel = (q: Pick<Quote, 'number' | 'version'>) => `${q.number}
 /** Books an accepted quote as a job, at the price the customer agreed. The quote is then done, so it can't be billed another way as well. */
 export async function bookQuote(quoteId: string, b: Booking): Promise<Job> {
   const settings = await loadInvoiceSettings();
+  const costs = new Map((await db.inventory.toArray()).map((i) => [normaliseSku(i.sku), i.unitCost]));
   const job = await db.transaction('rw', db.jobs, db.quotes, db.invoices, db.contacts, async () => {
     const q = await db.quotes.get(quoteId);
     if (!q || !allowedActions(q, now().slice(0, 10)).includes('convert')) throw new Error('Only an accepted quote that hasn’t been used can become a job.');
@@ -66,7 +70,7 @@ export async function bookQuote(quoteId: string, b: Booking): Promise<Job> {
       ...newJob({ ...b, pricing: 'quote', fixedPrice: undefined }, `quote-${q.id}`),
       quote: { id: q.id, label: quoteLabel(q), lines: toInvoiceLines(q), depositPct: q.depositPct, deposit: quoteTotals(q).deposit },
       // Stock items on the quote are what the job is likely to use. They're already in the price.
-      materials: q.lines.filter((l) => l.sku).map((l) => ({ id: newRecordId(), sku: l.sku, description: l.description, quantity: l.quantity, unitPrice: 0, unitCost: l.unitCost })),
+      materials: q.lines.flatMap((l) => (l.bundle ? l.bundle.parts.map((p) => ({ id: newRecordId(), sku: p.sku, description: p.name, quantity: p.quantity * l.quantity, unitPrice: 0, unitCost: costs.get(p.sku) })) : l.sku ? [{ id: newRecordId(), sku: l.sku, description: l.description, quantity: l.quantity, unitPrice: 0, unitCost: l.unitCost }] : [])),
     };
     const problem = bookingProblem(job);
     if (problem) throw new Error(problem);
@@ -113,13 +117,15 @@ export interface Finish { minutes: number; materials: JobMaterial[]; workDone?: 
 
 export async function finishJob(id: string, f: Finish): Promise<Job & { next?: Job }> {
   if (f.signature && (!f.signature.name.trim() || receiptKind(f.signature.data) !== 'image')) throw new Error('Add the name of the person who signed.');
+  const fields = await ownFields('job');
   const done = await db.transaction('rw', db.jobs, db.inventory, db.stockMovements, db.equipmentLog, async () => {
     const j = await db.jobs.get(id);
     if (!j) throw new Error('That job no longer exists.');
     if (j.status !== 'booked' && j.status !== 'started') throw new Error('This job is already closed.');
     const next: Job = { ...j, minutes: f.minutes, materials: usedMaterials(f.materials), workDone: f.workDone?.trim() || undefined, finishedOn: f.finishedOn, finishedBy: f.by, signature: f.signature, status: 'done', updatedAt: now() };
-    const problem = finishProblem(next);
+    const problem = finishProblem(next), empty = stillToFill(fields, j.customFields);
     if (problem) throw new Error(problem);
+    if (empty.length) throw new Error(`Fill in ${empty.map((x) => x.label).join(', ')} first, under Your own fields.`);
     for (const [sku, qty] of stockUsed(next)) {
       const item = await findItem(sku);
       const free = item ? available(item) : 0;

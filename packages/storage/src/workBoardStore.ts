@@ -88,9 +88,11 @@ export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardSc
 }
 
 export async function deleteWorkBoard(me: EmployeeProfile, id: string): Promise<void> {
-  await db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
+  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.teamForms, db.approvals], async () => {
     const b = await open(id, me);
     if (!canDesign(b, me)) throw new Error('Only the person who made this board, or a manager, can delete it.');
+    await db.teamForms.where('boardId').equals(id).delete();
+    await stopAsking(await db.workItems.where('boardId').equals(id).primaryKeys());
     await db.workItems.where('boardId').equals(id).delete();
     await db.workComments.where('boardId').equals(id).delete();
     await db.workBoards.delete(id);
@@ -137,11 +139,17 @@ export async function setItem(me: EmployeeProfile, itemId: string, change: { nam
   });
 }
 
+/** Nobody needs to agree something that's gone. */
+async function stopAsking(itemIds: string[]) {
+  await db.approvals.where('ref').anyOf(itemIds).filter((r) => r.kind === 'form' && r.status === 'pending').modify({ status: 'withdrawn' });
+}
+
 export async function deleteItem(me: EmployeeProfile, itemId: string): Promise<void> {
-  await db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
+  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.approvals], async () => {
     const i = await db.workItems.get(itemId);
     if (!i) return;
     await open(i.boardId, me);
+    await stopAsking([itemId]);
     await db.workItems.delete(itemId);
     await db.workComments.where('itemId').equals(itemId).delete();
   });

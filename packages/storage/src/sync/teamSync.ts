@@ -23,7 +23,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import { folderSyncStore, webDavSyncStore } from '../ownStorage';
-import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
+import type { ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
@@ -34,8 +34,13 @@ import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger,
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
+import { mergeCustomer } from './customerMerge';
+import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
+import { followChat } from '../messageStore';
+import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
+import { KeptDownloads, KeptTable } from './keptDownloads';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
@@ -51,7 +56,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'vendor', table: 'procurementVendors', key: 'text' },
   { entityType: 'purchaseOrder', table: 'purchaseOrders', key: 'text' },
   { entityType: 'vendorQuote', table: 'vendorQuotes', key: 'text' },
-  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'dispatchOrder', table: 'dispatchOrders', key: 'text', matchBy: 'portalOrderId', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'creditNote', table: 'creditNotes', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // What people are paid stays on the device that recorded it: a space is open to every department in it.
   { entityType: 'transaction', table: 'financialTransactions', key: 'text', isPrivate: (t) => t.category === 'Payroll' },
@@ -80,32 +85,70 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'helpSite', table: 'helpSite', key: 'text' },
   { entityType: 'surveyInvite', table: 'surveyInvites', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   // Only these: the secret in a link is never kept, and the rest is about this computer.
-  { entityType: 'portalAccess', table: 'portalAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['contactId', 'portalId', 'publicKey', 'replyTo', 'replyKey', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
+  { entityType: 'portalAccess', table: 'portalAccess', key: 'text', refs: { contactId: { entityType: 'contact' } }, only: ['contactId', 'vendorId', 'portalId', 'publicKey', 'replyTo', 'replyKey', 'email', 'madeAt', 'by', 'ended', 'updatedAt'] },
   // The team sees a shift once it's published, not while the rota is being worked out.
   { entityType: 'shift', table: 'shifts', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (s) => !s.publishedAt },
   { entityType: 'hireItem', table: 'hireItems', key: 'text' },
   { entityType: 'hire', table: 'hires', key: 'text', refs: { contactId: { entityType: 'contact' } } },
-  { entityType: 'portalReply', table: 'portalReplies', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  // Ones kept on this computer, and handbook pages that aren't published, stay here.
+  { entityType: 'document', table: 'documents', key: 'text', refs: { contactId: { entityType: 'contact' } }, isPrivate: (d) => d.onlyHere === true },
+  { entityType: 'documentFile', table: 'docFiles', key: 'text', isPrivate: (f) => f.onlyHere === true },
+  { entityType: 'handbookPage', table: 'handbook', key: 'text', isPrivate: (p) => !p.publishedAt },
+  { entityType: 'handbookRead', table: 'handbookReads', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  // The portal gives each of these its ID, so two computers collecting the same one have the same thing.
+  { entityType: 'portalOrder', table: 'portalOrders', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'portalReply', table: 'portalReplies', key: 'text', matchBy: 'id', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'deal', table: 'deals', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
+  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
+  { entityType: 'bundle', table: 'bundles', key: 'text' },
+  // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
+  { entityType: 'quickAction', table: 'quickActions', key: 'text', isPrivate: (a) => a.scope === 'mine' },
+  { entityType: 'quickList', table: 'quickLists', key: 'text' },
+  { entityType: 'quickUse', table: 'quickUses', key: 'text', isPrivate: (u) => u.mine === true },
+  { entityType: 'socialPost', table: 'socialPosts', key: 'text' },
+  { entityType: 'socialPic', table: 'socialPics', key: 'text' },
+  { entityType: 'tillShift', table: 'tillShifts', key: 'text' },
+  { entityType: 'tillSale', table: 'tillSales', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'recipe', table: 'recipes', key: 'text' },
+  { entityType: 'make', table: 'makes', key: 'text' },
+  { entityType: 'station', table: 'stations', key: 'text' },
   { entityType: 'stockPlace', table: 'stockPlaces', key: 'text' },
-  { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
+  // Some movements have a fixed ID because they must only happen once (moveStock): recorded on two computers, they're still one.
+  { entityType: 'stockMovement', table: 'stockMovements', key: 'text', matchBy: 'id' },
   // People and management (#71): shared once records could point at staff by a shared ID.
   { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
+  // What was said on a call stays on the computer it was made on until someone shares it. The score can be shared without the words.
+  { entityType: 'callReview', table: 'callReviews', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' }, madeById: { entityType: 'employee' } }, localOnly: ['callLogId'], isPrivate: (r) => r.shared !== 'all' },
+  { entityType: 'callScore', table: 'callScores', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } }, isPrivate: (r) => r.shared !== 'all' && r.shared !== 'score' },
+  { entityType: 'callExample', table: 'callExamples', key: 'text' },
+  { entityType: 'callSetup', table: 'callSetup', key: 'text' },
   { entityType: 'quote', table: 'quotes', key: 'text', refs: { contactId: { entityType: 'contact' }, createdById: { entityType: 'employee' } } },
-  { entityType: 'approval', table: 'approvals', key: 'text', refs: { requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true } } },
+  { entityType: 'approval', table: 'approvals', key: 'text', refs: { contactId: { entityType: 'contact' }, requestedById: { entityType: 'employee' }, approverIds: { entityType: 'employee', many: true }, decidedById: { entityType: 'employee' } } },
   // Who, when and the decision, so it reaches the approver. The type of leave and any notes can be about someone's health or family, so they stay private.
   { entityType: 'leaveRequest', table: 'leaveRequests', key: 'auto', refs: { employeeId: { entityType: 'employee' }, approverId: { entityType: 'employee' } },
     only: ['employeeName', 'employeeId', 'department', 'startDate', 'endDate', 'halfStart', 'halfEnd', 'days', 'status', 'approverId', 'approverName', 'reviewedBy', 'reviewedAt', 'createdAt'] },
   { entityType: 'trainingModule', table: 'trainingModules', key: 'text' },
+  { entityType: 'trainingPic', table: 'trainingPics', key: 'text' },
   { entityType: 'staffSkill', table: 'staffSkills', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'trainingAssignment', table: 'trainingAssignments', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'oneToOne', table: 'oneToOnes', key: 'text', refs: { employeeId: { entityType: 'employee' }, managerId: { entityType: 'employee' } } },
   { entityType: 'goal', table: 'goals', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
+  { entityType: 'target', table: 'teamKpis', key: 'auto', refs: { managerId: { entityType: 'employee' }, targetEmployeeId: { entityType: 'employee' } } },
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
+  { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true },
+  // Words in a private channel are encrypted before they're stored, so what's shared is already sealed (privateChannels.ts).
+  { entityType: 'chatChannel', table: 'chatChannels', key: 'text' },
+  { entityType: 'chatMessage', table: 'chatMessages', key: 'text', localOnly: ['author', 'authorOf', 'gotAt'] },
+  { entityType: 'chatReaction', table: 'chatReactions', key: 'text' },
+  { entityType: 'chatDoc', table: 'chatDocs', key: 'text' },
+  { entityType: 'chatPart', table: 'chatParts', key: 'text' },
+  { entityType: 'chatSignal', table: 'chatSignals', key: 'text' },
+  { entityType: 'chatShared', table: 'chatShared', key: 'text' },
   { entityType: 'xpEvent', table: 'xpEvents', key: 'auto', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'task', table: 'tasks', key: 'text' },
 ];
@@ -129,13 +172,13 @@ export async function loadRefIndex(): Promise<RefIndex> {
 }
 
 export const ENTITY_LABELS: Record<string, string> = {
-  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', giftAidClaim: 'Gift Aid claim',
+  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
-  shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire',
-  portalAccess: 'Portal access record', portalReply: 'Reply from the portal',
-  employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
+  portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
+  employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -200,7 +243,7 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   restartTeamSync();
 }
 
-export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
+export type StoreWithSpaces = ChangeLogStore & SpaceFiles & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
@@ -306,6 +349,8 @@ export interface TeamSyncStatus {
   running: boolean;
   /** This run is taking far longer than usual. */
   slow?: boolean;
+  /** Change files fetched so far, when there are enough to take a while. */
+  progress?: { done: number; total: number } | null;
   lastRunAt: string | null;
   lastResult: { recorded: number; added: number; updated: number; removed: number; pushed: number } | null;
   /**
@@ -361,6 +406,7 @@ export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provid
     return e.kind === 'not_found' ? `Biscuit can't find “${s.spaceName}” any more, so nothing is being sent or received. Check the folder or server is connected and hasn't been moved.` : e.message;
   }
   const where = s.provider === 'google' ? 'Google Drive' : 'SharePoint';
+  if (e.kind === 'quota' && !/\(507\)$/.test(e.message)) return `${where} has asked Biscuit to slow down. Nothing is lost, and it will carry on by itself.`;
   if (e.kind === 'not_found') return `You can no longer open “${s.spaceName}”. It was unshared or deleted, so nothing is being sent or received. Ask its owner to share it with you again in ${where}.`;
   if (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message)) return `You can view “${s.spaceName}” but not change it. Your own changes stay on this device until its owner gives you edit access in ${where}.`;
   return e.message;
@@ -370,6 +416,11 @@ export function syncErrorText(e: StorageError, s: Pick<TeamSyncSettings, 'provid
 
 const ANSWER_WITHIN_MS = 15_000;
 const SLOW_AFTER_MS = 20_000;
+/** Fewer files than this arrive too quickly to be worth counting on screen. */
+const SHOW_PROGRESS_FROM = 100;
+const LONGEST_WAIT_MS = 60 * 60_000;
+/** Storage that asked for a pause, and until when. Asking again sooner makes the pause longer. */
+let pause: { key: string; until: number } | null = null;
 let asking: { key: string; answer: Promise<Result<SpaceInfo>> } | null = null;
 
 /**
@@ -425,15 +476,20 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled || !workspaceIsCurrent() || isSample()) return null; // made-up records must never reach a real team
-    emit({ running: true, slow: false, error: null });
+    if (pause && pause.key === stateKey(s) && Date.now() < pause.until) return null;
+    pause = null;
+    emit({ running: true, slow: false, error: null, progress: null });
     const slow = setTimeout(() => emit({ slow: true }), SLOW_AFTER_MS);
+    let downloads: KeptDownloads | null = null;
     try {
       if (s.provider === 'folder' || s.provider === 'webdav') {
         const problem = await storageAnswers(`${s.provider}/${s.spaceId}`, async () => storeFor(s).getSpace(s.spaceId));
         if (problem) throw new Error(problem);
       }
       const saved = await loadSaved(s);
-      const engine = new SyncEngine(storeFor(s), saved.engine);
+      downloads = new KeptDownloads(storeFor(s), db.syncState as unknown as KeptTable, stateKey(s));
+      await downloads.open();
+      const engine = new SyncEngine(downloads, saved.engine);
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -453,7 +509,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
-      const report = await engine.sync(s.spaceId);
+      const report = await engine.sync(s.spaceId, (done, total) => {
+        if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } });
+      });
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
         for (const spec of shareLedger ? [...LEDGER_TABLES, ...SYNCED_TABLES] : SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -470,7 +528,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
         const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
         const who = loadIdentity();
-        const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId);
+        const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId), toolsBefore = sharedDepartmentTools(engine, s.spaceId);
         ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
         const detailsBefore = JSON.stringify(sharedDetails(engine, s.spaceId));
         const followed = await followDetails(engine, s.spaceId, details, { name: who?.name || 'Someone', email: who?.email, mayChange: writes && ['MD', 'Finance'].includes(who?.role || ''), isMD: who?.role === 'MD' }, detailsChoice);
@@ -478,7 +536,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         details = followed.seen;
         detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
         newSetup = await followSetup(engine, s.spaceId, writes);
-        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
+        newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
           const sent = await engine.push();
           for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
           Object.assign(report.errors, sent.errors);
@@ -512,21 +571,33 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
       } else scheme = undefined;
       const recounted = await recountStock();
-      const conflicts = conflictsFor(engine, s.spaceId);
+      try {
+        const chatWrites = !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
+        if (await followChat(engine, s.spaceId, chatWrites)) {
+          const sent = await engine.push();
+          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+          Object.assign(report.errors, sent.errors);
+        }
+      } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
+      const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+      await downloads.clear();
       const errors = Object.values(report.errors);
+      const slowDown = errors.find((e) => e.kind === 'quota');
+      if (slowDown) pause = { key: stateKey(s), until: Date.now() + Math.min(slowDown.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
       const at = new Date().toISOString();
       const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
       const received = applied.added + applied.updated + applied.removed;
       emit({
         running: false,
+        progress: null,
         lastRunAt: at,
         lastResult: { recorded, ...applied, pushed },
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
-        stopped: whyStopped(s, errors.filter((e) => e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
+        stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || report.pulled[s.spaceId]))).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
@@ -535,8 +606,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return { report, recorded, applied, conflicts };
     } catch (err) {
+      await downloads?.stopped();
       const text = err instanceof Error ? err.message : 'Sync failed.';
-      emit({ running: false, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
+      emit({ running: false, progress: null, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
       return null;
     } finally {
       clearTimeout(slow);
@@ -555,7 +627,8 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
- * a payment (both are kept), and records both people left the same. Skipped
+ * a payment (both are kept), customers where they changed different details, and
+ * records both people left the same. Skipped
  * for people who can only view.
  */
 export async function combinePayments(engine: SyncEngine, spaceId: string, report: SyncReport): Promise<void> {
@@ -563,7 +636,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
     const versions = versionsOf(r);
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(engine.before(r.id), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
@@ -648,6 +721,19 @@ export async function shareBankVote(c: Cast): Promise<void> {
   });
   const done = await runTeamSyncNow();
   if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+}
+
+const CLOSE_EVERY_MS = 12_000;
+let soon: ReturnType<typeof setTimeout> | null = null;
+/** Sends what's just been written without waiting for the next minute. A few in a row go together, as one file. */
+export function syncSoon(ms = 1500) {
+  if (soon || !loadTeamSyncSettings()?.enabled) return;
+  soon = setTimeout(() => { soon = null; runTeamSyncNow(); }, ms);
+}
+/** Looks for colleagues' changes more often while a conversation is on screen. Returns how to stop. */
+export function syncClosely(everyMs = CLOSE_EVERY_MS): () => void {
+  const t = setInterval(() => { if (document.visibilityState === 'visible' && !status.running && loadTeamSyncSettings()?.enabled) runTeamSyncNow(); }, everyMs);
+  return () => clearInterval(t);
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

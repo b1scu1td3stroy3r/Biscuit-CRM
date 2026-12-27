@@ -35,6 +35,8 @@ Announcements, wins, level-ups and promotions from the last 14 days. Biscuit pos
 
 ## Training (Employee Hub → Training)
 
+For courses made of several lessons, and the ready-made ones, see [Courses for staff](courses.md).
+
 - Managers, directors and HR write modules: the material itself or a link to an outside course, minutes, XP, renewal period, an optional quiz with a pass mark, and who gets it automatically (everyone, departments, positions).
 - Team leaders and above assign modules to their team with a due date and see a progress grid.
 - Completing one records a training compliance entry, so renewals show up in HR's compliance reminders.
@@ -44,11 +46,32 @@ Announcements, wins, level-ups and promotions from the last 14 days. Biscuit pos
 Scope: team leaders and assistant managers see the people who report to them; managers see their department plus anyone below them; directors see everyone.
 
 - **Team overview:** who's in or on leave today, open and overdue tasks, training, compliance, last 1:1, goals, and a "needs your attention" list.
-- **1:1s, goals and XP:** 1:1 notes with actions, goals with progress, XP awards.
+- **1:1s, goals and XP:** 1:1 notes with actions, goals with progress, XP awards. With team sync on, anyone who can open the shared space can read these.
+- **Appraisals:** see below. These are never shared.
 - **Approvals:** quotes and purchase orders over the business's limits, plus leave waiting for you.
 - **Announcements:** post to the ticker; remove your own.
-- **KPIs and targets:** the existing targets screen.
+- **KPIs and targets:** see [Targets](#targets).
 - **Business set-up (directors):** see below.
+
+## Appraisals
+
+Management → **Appraisals**, for the people in your team. Nobody can open their own.
+
+- **Start one** and it covers the time since the last. Whatever was agreed then is listed to look back on; the first one uses their goals. It saves as you type.
+- **Finish it** once you've talked it through. After that you can add notes, but not change it.
+- **Their copy** makes a PDF with everything in it and a line for each of you to sign. There's nowhere to write something they wouldn't see. Letters outside Western European alphabets come out as question marks in it.
+- A goal goes on their list in Biscuit only if you choose **Add to their goals**.
+- Whoever's most overdue is at the top. Biscuit doesn't send reminders.
+
+### Where they're kept
+
+On your computer and in your own backups. Team sync never shares them, because everyone who can open the shared space can read what's in it. That means:
+
+- A director sees only what's on their own computer, not what other managers have written.
+- Anyone who can open your backups can read them, so [encrypt your backups](encrypted-backups.md).
+- When someone moves to a new manager, use **Hand them to a new manager**. It saves their finished appraisals in a locked file and shows a code. Send the two separately. The new manager chooses **Open ones handed to you**. Then delete your copies.
+
+What's written about someone is their personal data, so they can ask for a copy. Leave out health details, and delete old ones you no longer need. Deleted ones stay in older backups until those are gone.
 
 ## Business set-up
 
@@ -77,3 +100,20 @@ A canvas per team, department, the whole company or just you: sticky notes, boxe
 ## Importing
 
 Import data takes four CSV files, in this order: staff (name, job title, department, position, email, manager), customers (account managers are linked to staff), suppliers, and quotes (one row per line; rows with the same quote number make one quote, matched to customers by company name). Importing the same file again skips what's already there. Sent, accepted and declined quotes come in as they were, without being approved again.
+
+## Targets
+
+**Management → KPIs & targets → New target.** Choose who it's for (a person, a department or, for directors, the whole business), what to count, and whether it's each day, week or month. It starts again each time. People see theirs in **Employee Hub**, and monthly sales targets show above the pipeline.
+
+What's counted:
+
+- **Sales won:** each sale once, on the day the quote was accepted, the order was raised or, if there was neither, the invoice was sent. Cancelled orders and jobs, repeat invoices, and anything brought in from another system don't count. Editing a customer never does.
+- **Value of sales won:** the same sales, before VAT. Refunds given later aren't taken off.
+- **Calls:** from the call log, by whoever made them.
+- **Tickets sorted out:** customers' and IT tickets, on the day they were resolved.
+
+A sale is credited to the customer's account manager, or whoever wrote the quote if there isn't one. Every sale counts for the sales team. If an order is invoiced without linking the two, it can count twice, so make the invoice from the order.
+
+"Behind" compares what's done with how much of the period has passed, in finished working days, leaving out bank holidays.
+
+With team sync on, everyone who can open the shared space can see targets.

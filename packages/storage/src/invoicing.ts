@@ -188,6 +188,8 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
  * without a VAT number it starts with none.
  */
 export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
+/** What a stock item is sold with. Its own rate only counts for a business that charges VAT. */
+export const stockVat = (item?: { vatCode?: VatCode }, company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => { const usual = startingVat(company); return usual === 'standard' && item?.vatCode ? item.vatCode : usual; };
 /** Says so if VAT is about to be charged with no VAT number saved, or left off by a business that has one. */
 export function vatProblem(lines: Pick<InvoiceLine, 'vatCode' | 'quantity' | 'unitPrice'>[], company?: Pick<CompanyDetails, 'vatNumber'>): string | null {
   if (!company) return null;

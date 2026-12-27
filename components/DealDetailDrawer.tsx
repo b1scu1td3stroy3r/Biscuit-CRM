@@ -1,25 +1,46 @@
 'use client';
 
+import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
-  X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
+  Handshake, X, Building2, User, Mail, Phone, PhoneCall, MapPin, Hash, CheckCircle2, 
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
+import { CustomerSteps } from './SalesSteps';
+import { CoveredBy } from './Territories';
+import { findSelf } from '../packages/storage/src/selfProfile';
+import { stepsLeft } from '../packages/storage/src/salesStepStore';
+import { OwnFieldsCard } from './OwnFields';
+import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
+import { CustomerRivals } from './Competitors';
+import { ReferredBy } from './Referrals';
+import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
 import { CompanyCard } from './CompanyDetails';
+import { CustomerDeals } from './Deals';
 import { CustomerPortalCard } from './CustomerPortal';
+import { addCustomerNote } from '../packages/storage/src/customerNotes';
+import EmailCustomer from './EmailCustomer';
+import { QuickButton } from './QuickType';
+import RecordTalk from './RecordTalk';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
+  /** Opens the channel shared with them, making it the first time. */
+  onTalk?: (contact: Contact) => void;
   contact: Contact | null;
   isOpen: boolean;
   onClose: () => void;
   onAdvanceStage: (contact: Contact) => void;
+  /** Moves them straight to a stage, if their sales steps allow it. */
+  onMoveTo: (contact: Contact, to: Contact['stage']) => Promise<unknown>;
   onContactUpdated: () => void;
+  /** Raises a sales order without a quote, for people who sell. */
+  onOrder?: (contact: Contact) => void;
   /** Who is logging calls (shown as the caller and given any follow-up task). */
   currentUser?: string;
 }
@@ -27,6 +48,7 @@ interface DealDetailDrawerProps {
 const STAGES = [
   'Prospect',
   'Lead',
+  'Callback',
   'Sales',
   'Procurement',
   'Logistics',
@@ -39,24 +61,14 @@ export default function DealDetailDrawer({
   isOpen,
   onClose,
   onAdvanceStage,
+  onMoveTo,
+  onTalk,
   onContactUpdated,
+  onOrder,
   currentUser = '',
 }: DealDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'notes' | 'milestones'>('overview');
   const [enableCreativeSignoffs, setEnableCreativeSignoffs] = useState<boolean>(false);
-  const [customFieldDefs, setCustomFieldDefs] = useState<any[]>([]);
-
-  useEffect(() => {
-    async function loadCustomFields() {
-      try {
-        const setting = await db.settings.get('biscuit_custom_fields');
-        if (setting && setting.value) setCustomFieldDefs(setting.value);
-      } catch (err) {
-        console.warn('Could not read custom fields:', err);
-      }
-    }
-    loadCustomFields();
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -81,8 +93,12 @@ export default function DealDetailDrawer({
   }, [activeTab]);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState<Partial<Contact>>({});
+  const [stepsBlock, setStepsBlock] = useState('');
   const [newNote, setNewNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
   const [showCallLog, setShowCallLog] = useState(false);
   const [callOutcome, setCallOutcome] = useState<CallLog['outcome']>('Spoke with DM');
   const [callNext, setCallNext] = useState<NextStep>('quote');
@@ -90,11 +106,12 @@ export default function DealDetailDrawer({
   const [callDuration, setCallDuration] = useState('');
   const [callNotes, setCallNotes] = useState('');
 
+  useEffect(() => { setStepsBlock(''); setIsEditing(false); }, [contact?.id]);
   useEffect(() => {
-    if (contact) {
-      setFormData(contact);
-    }
-  }, [contact]);
+    // Not while they're typing: a colleague's change arriving mustn't wipe it.
+    if (contact && !isEditing) setFormData(contact);
+  }, [contact, isEditing]);
+  useEffect(() => { setNewNote(''); setEmailing(false); setSaid(null); }, [contact?.id]);
 
   if (!isOpen || !contact) return null;
 
@@ -124,7 +141,8 @@ export default function DealDetailDrawer({
       timestamp: new Date().toISOString(),
     });
     const plan = planFollowUp(contact, callNext, { today: new Date().toISOString(), dueOn: callFollowOn || undefined, assignee: currentUser || 'Unassigned', bankHolidays: await ourBankHolidays() });
-    await applyFollowUp(contact.id, plan).catch(() => undefined);
+    const done = await applyFollowUp(contact.id, plan).catch(() => undefined);
+    if (done?.left) alert(`The call is logged. ${contact.name} hasn’t moved to ${plan.stage} yet. Still to do: ${done.left.join(', ')}.`);
     if (plan.task || plan.stage) onContactUpdated();
     setShowCallLog(false);
     setCallDuration('');
@@ -140,7 +158,16 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
-      const { saidYesAt: _, ...details } = formData; // changed by its own button since the panel opened
+      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, internalNotes: __, rivals: _r, referredById: _i, referredBy: _b, referralReward: _w, ...details } = formData; // changed by their own buttons since the panel opened
+      const to = formData.stage;
+      if (to && to !== contact.stage) {
+        const left = await stepsLeft(contact.id, to);
+        if (left.length) { setStepsBlock(`Still to do before ${to}: ${left.map((s) => stepLabel(s.step)).join(', ')}. Nothing was saved. Put the stage back to save the rest.`); return; }
+        if (to === 'Winback') details.stepsFrom = now;
+      }
+      // Otherwise the last person would still see them, and get the credit when they pay.
+      if ((details.accountManager || '') !== (contact.accountManager || '')) details.ownerId = findSelf(await db.employees.toArray(), details.accountManager || '')?.id;
+      setStepsBlock('');
       const updated = {
         ...details,
         synced: false,
@@ -167,40 +194,21 @@ export default function DealDetailDrawer({
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNote.trim() || !contact.id) return;
-    setIsSaving(true);
-
+    setIsSaving(true); setSaid(null);
     try {
-      const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-      const stampedNote = `\n[NOTE ${timestamp}]: ${newNote.trim()}`;
-      const updatedNotes = `${contact.internalNotes || ''}${stampedNote}`;
-
-      await db.contacts.update(contact.id, {
-        internalNotes: updatedNotes,
-        synced: false,
-        updatedAt: new Date().toISOString(),
-      });
-
-      await db.outbox.add({
-        type: 'UPDATE',
-        table: 'contacts',
-        payload: {
-          id: contact.id,
-          internalNotes: updatedNotes,
-          updatedAt: new Date().toISOString(),
-        },
-        timestamp: Date.now(),
-      });
-
+      const internalNotes = await addCustomerNote(contact.id, newNote);
       setNewNote('');
-      setFormData({ ...formData, internalNotes: updatedNotes });
+      setFormData((f) => ({ ...f, internalNotes }));
       onContactUpdated();
+    } catch (err) {
+      setSaid({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden" data-quick-customer={contact.id}>
       <div 
         className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
@@ -262,6 +270,7 @@ export default function DealDetailDrawer({
             </div>
 
             <div className="p-6 overflow-y-auto max-h-[calc(100vh-220px)] space-y-6">
+              {said && <p role={said.ok ? 'status' : 'alert'} className={`rounded-lg border p-2.5 text-xs ${said.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-200'}`}>{said.text}</p>}
               {activeTab === 'overview' && (
                 <div>
                   {!isEditing ? (
@@ -275,15 +284,31 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
+                      <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
+                      <CustomerDeals contact={contact} by={currentUser} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
+                      <CustomerRivals contact={contact} onChanged={onContactUpdated} />
+                      <ReferredBy contact={contact} onChanged={onContactUpdated} />
+                      <CustomerLoyalty contact={contact} by={currentUser} />
+                      <OwnFieldsCard on="customer" id={contact.id!} values={contact.customFields} onSaved={onContactUpdated} />
+                      <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
+                      {onTalk && contact.id != null && <button type="button" onClick={() => onTalk(contact)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"><Handshake className="h-3.5 w-3.5" /> Message them on their page</button>}
+                      {contact.id != null && <RecordTalk key={contact.id} kind="customer" id={contact.id} />}
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
                           Account Manager
                         </span>
                         <p className="text-xs text-slate-200">{contact.accountManager || 'Unassigned'}</p>
+                        {contact.leadArea && <p className="text-[11px] text-slate-500">Said they’re in {contact.leadArea}</p>}
+                        <CoveredBy contact={contact} onGive={async (to) => {
+                          const change = { ...to, updatedAt: new Date().toISOString() };
+                          await db.contacts.update(contact.id!, { ...change, synced: false });
+                          await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contact.id, ...change }, timestamp: Date.now() });
+                          onContactUpdated();
+                        }} />
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
@@ -294,6 +319,7 @@ export default function DealDetailDrawer({
                           <a href={`mailto:${encodeURIComponent(String(contact.email || "").trim())}`} className="text-xs text-indigo-400 hover:underline break-all">
                             {contact.email}
                           </a>
+                          <button onClick={() => { setSaid(null); setEmailing(true); }} className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"><Mail className="h-3.5 w-3.5" /> Write an email</button>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
@@ -397,6 +423,7 @@ export default function DealDetailDrawer({
                             <option key={s} value={s}>{s}</option>
                           ))}
                         </select>
+                        {stepsBlock && <p role="alert" className="mt-1 text-[11px] text-amber-200">{stepsBlock}</p>}
                       </div>
 
                       <div>
@@ -493,9 +520,12 @@ export default function DealDetailDrawer({
               {activeTab === 'notes' && (
                 <div className="space-y-4">
                   <form onSubmit={handleAddNote} className="space-y-2">
+                    <div className="flex items-center justify-between"><label htmlFor="deal-note" className="text-xs text-slate-300">Add a note</label><QuickButton box={noteBox} /></div>
                     <textarea
-                      rows={3}
-                      placeholder="Type a new update, call note, or objection..."
+                      id="deal-note"
+                      ref={noteBox}
+                      rows={4}
+                      placeholder="What’s happened? Type / for a quick action"
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400"
@@ -567,7 +597,7 @@ export default function DealDetailDrawer({
                                     ? { completed: false }
                                     : { completed: true, signedBy: contact.accountManager || 'Producer', timestamp: new Date().toISOString()}
                                 };
-                                const updatedCustom = { ...(contact.customFields || {}), creativeSignoffs: newSignoffs };
+                                const updatedCustom = { ...((await db.contacts.get(contact.id!))?.customFields || {}), creativeSignoffs: newSignoffs };
                                 await db.contacts.update(contact.id!, { customFields: updatedCustom, updatedAt: new Date().toISOString() });
                                 onContactUpdated();
                               }}
@@ -594,6 +624,7 @@ export default function DealDetailDrawer({
             <span className="text-[10px] text-slate-500 font-mono">
               Updated: {contact.updatedAt?.slice(0, 10)}
             </span>
+            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto mr-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
             <button
               onClick={() => onAdvanceStage(contact)}
               className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"
@@ -603,6 +634,7 @@ export default function DealDetailDrawer({
           </div>
         </div>
       </div>
+      {emailing && <EmailCustomer contact={contact} by={currentUser} onClose={() => setEmailing(false)} onSent={(text) => { setEmailing(false); setSaid({ ok: true, text }); onContactUpdated(); }} />}
     </div>
   );
 }

@@ -6,6 +6,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
+import RecordTalk from './RecordTalk';
+import { useOpenRecord } from './openRecord';
+import { OwnFieldsCard } from './OwnFields';
 import { AlertTriangle, Camera, ChevronLeft, MapPin, Phone, Plus, Trash2, X } from 'lucide-react';
 import { Contact, db, EmployeeProfile, InventoryItem, LeaveRequest } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -51,6 +54,7 @@ export default function JobsDesk({ me, seesCosts, fromQuote, onFromQuote }: Prop
   const [open, setOpen] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ job?: Job; start?: Start } | null>(null);
   const [part, setPart] = useState<'jobs' | 'equipment' | 'hire'>('jobs');
+  useOpenRecord('job', (id) => { setPart('jobs'); setBooking(null); setOpen(id); });
   useEffect(() => {
     if (!fromQuote) return;
     db.quotes.get(fromQuote).then((quote) => { if (quote) { setOpen(null); setBooking({ start: { quote } }); } }).finally(() => onFromQuote?.());
@@ -229,7 +233,9 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
         </div>
       </div>
       {live && clashes(job, d.jobs, d.leave).map((c) => <p key={c} className="flex items-start gap-1.5 text-xs text-amber-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {c}</p>)}
+      <OwnFieldsCard on="job" id={job.id} values={job.customFields} />
       <Photos job={job} onError={(text) => setMsg({ ok: false, text })} />
+      <RecordTalk kind="job" id={job.id} />
       {live && !finishing && (
         <div className="flex flex-wrap gap-2">
           {job.status === 'booked' && <button onClick={run(() => startJob(job.id))} className={`${btn} bg-amber-500 text-slate-950`}>Start the job</button>}

@@ -53,6 +53,10 @@ Press **All projects** on the **Boards** screen to see every project from every 
 
 Each one says why. **Spent** adds up columns called cost, spent or spend on boards linked to the project, such as materials for a building site. It isn't taken from your accounts, so it's only as complete as what's typed in. If nothing with a cost column is linked, only the budget shows. There's a **Projects needing attention** tile for dashboards too.
 
+### Forms
+
+Press **Forms** on a board to make a form people fill in to add to it, with people who have to agree it if you like. See [team-forms.md](team-forms.md).
+
 ### Automations
 
 Open a board and press **Automations**. You need to have made the board, or manage people.

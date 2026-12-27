@@ -1,3 +1,4 @@
+import { OwnField, ownColumns, readOwn } from './ownFields';
 import { stageFromImport } from './pipelineStage';
 import { Contact, EmployeeProfile, DepartmentRole, StaffHierarchyTier, db } from './db';
 
@@ -48,7 +49,8 @@ export function parseCSV(text: string): string[][] {
   return lines;
 }
 
-export function parseContactsCSV(csvText: string): ParseResult<Partial<Contact>> {
+/** `own` are the business's own fields: a column with one's name fills it in. */
+export function parseContactsCSV(csvText: string, own: OwnField[] = []): ParseResult<Partial<Contact>> {
   const rows = parseCSV(csvText);
   if (rows.length < 2) return { valid: [], errors: ['CSV contains no data rows.'] };
 
@@ -67,6 +69,8 @@ export function parseContactsCSV(csvText: string): ParseResult<Partial<Contact>>
   const dealValueIdx = getIdx(['dealvalue', 'value', 'amount', 'contractvalue', 'revenue']);
   const managerIdx = getIdx(['accountmanager', 'rep', 'owner', 'assignedto']);
   const billingIdx = getIdx(['billingaddress', 'address', 'billing']);
+  const used = [nameIdx, companyIdx, emailIdx, phoneIdx, stageIdx, crnIdx, dealValueIdx, managerIdx, billingIdx];
+  const mine = ownColumns(rows[0], own).filter((c) => !used.includes(c.at));
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
@@ -82,7 +86,15 @@ export function parseContactsCSV(csvText: string): ParseResult<Partial<Contact>>
 
     const dealValueRaw = dealValueIdx !== -1 ? parseFloat(row[dealValueIdx]?.replace(/[^0-9.]/g, '') || '0') : 0;
 
+    const customFields: Record<string, unknown> = {};
+    for (const { f, at } of mine) {
+      const v = readOwn(f, row[at] || '');
+      if (v === null) errors.push(`Row ${r + 1}: “${row[at].slice(0, 40)}” doesn’t fit ${f.label}, so it was left empty.`);
+      else if (v !== undefined) customFields[f.id] = v;
+    }
+
     valid.push({
+      ...(Object.keys(customFields).length ? { customFields } : {}),
       name: name || email.split('@')[0],
       company: companyIdx !== -1 ? row[companyIdx] : '',
       email: email || `${(name || 'client').toLowerCase().replace(/\s+/g, '.')}@unknown.internal`,

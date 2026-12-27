@@ -5,6 +5,7 @@
 // is sent anywhere, and nothing is changed. It only ever suggests.
 
 import type { Records } from './dashboards';
+import { due } from './documents';
 import { gbp } from './dashboards';
 import { bankBalance } from './cashFlow';
 import { daysBetween, daysOverdue, invoiceTotals, isOpen } from './invoicing';
@@ -12,10 +13,11 @@ import { isProjectBoard, projects } from './portfolio';
 import { isExpired, quoteTotals } from './quoting';
 import { available, needsReorder } from './stock';
 import { isWaiting, nextClock, showDue, standing } from './ticketTargets';
+import { firstWords, stageOf } from './socialPosts';
 import { dueOn, isLate } from './workBoards';
 import { loadOf, planWorkload } from './workload';
 
-export type Area = 'invoices' | 'quotes' | 'stock' | 'boards' | 'jobs' | 'team' | 'tickets' | 'bank';
+export type Area = 'invoices' | 'quotes' | 'stock' | 'boards' | 'jobs' | 'team' | 'tickets' | 'bank' | 'documents' | 'social';
 export interface Point {
   /** The same thing keeps the same ID from day to day, so it can be put off. */
   id: string;
@@ -28,8 +30,8 @@ export interface Point {
   /** Bigger comes first within its level and area. */
   size: number;
 }
-export const AREA_LABEL: Record<Area, string> = { invoices: 'Invoices', quotes: 'Quotes', stock: 'Stock', boards: 'Boards', jobs: 'Jobs', team: 'Team', tickets: 'Customer tickets', bank: 'Bank' };
-const ORDER: Area[] = ['bank', 'invoices', 'tickets', 'boards', 'jobs', 'stock', 'quotes', 'team'];
+export const AREA_LABEL: Record<Area, string> = { invoices: 'Invoices', quotes: 'Quotes', stock: 'Stock', boards: 'Boards', jobs: 'Jobs', team: 'Team', tickets: 'Customer tickets', bank: 'Bank', documents: 'Documents', social: 'Social posts' };
+const ORDER: Area[] = ['bank', 'invoices', 'tickets', 'boards', 'jobs', 'stock', 'quotes', 'documents', 'social', 'team'];
 
 export const QUOTE_QUIET = 14, QUOTE_ENDING = 5, DRAFT_OLD = 7, TICKET_OLD = 7;
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
@@ -86,6 +88,16 @@ export function briefing(r: Records, today: string, money: boolean, now = Date.n
   const low = r.stock.filter(needsReorder), gone = low.filter((s) => available(s) <= 0), running = low.filter((s) => available(s) > 0);
   if (gone.length) add({ id: 'stock-out', area: 'stock', level: 'now', what: `${gone.length === 1 ? `${gone[0].name} has` : `${gone.length} things have`} run out`, why: gone.length === 1 ? 'There’s none left that isn’t promised to someone.' : `${and(gone.map((s) => s.name))}. There’s none left that isn’t promised to someone.`, next: 'Order more, and tell anyone who’s waiting.', size: gone.length });
   if (running.length) add({ id: 'stock-low', area: 'stock', level: 'soon', what: `${running.length === 1 ? `${running[0].name} is` : `${running.length} things are`} running low`, why: running.length === 1 ? `${available(running[0])} left that ${available(running[0]) === 1 ? 'isn’t' : 'aren’t'} promised to someone.` : `${and(running.map((s) => `${s.name} (${available(s)} left)`))}.`, next: 'Order more.', size: running.length });
+
+  const here = new Date(now), clock = `${today}T${String(here.getHours()).padStart(2, '0')}:${String(here.getMinutes()).padStart(2, '0')}`;
+  for (const p of r.posts ?? []) {
+    const s = stageOf(p, clock);
+    if (s === 'late' || s === 'today') add({ id: `post:${p.id}:${p.day}`, area: 'social', level: s === 'late' ? 'now' : 'soon', what: `A social post ${s === 'late' ? 'should have gone out' : 'is due today'}`, why: `“${firstWords(p)}” was planned for ${uk(p.day)}${p.time ? ` at ${p.time}` : ''}.`, next: p.ready ? 'Post it, then say it’s posted.' : 'Finish it and check it, or move it to another day.', size: -daysBetween(today, p.day) });
+  }
+  for (const d of r.documents ?? []) {
+    const when = due(d, today);
+    if (when) add({ id: `doc:${d.id}:${d.reviewOn}`, area: 'documents', level: when, what: `${d.title} ${when === 'now' ? 'needs' : 'will soon need'} looking at`, why: `${d.aboutName ? `For ${d.aboutName}. ` : ''}Its date ${when === 'now' ? 'was' : 'is'} ${uk(d.reviewOn!)}.`, next: 'Renew or check it, then give it a new date.', size: -daysBetween(today, d.reviewOn!) });
+  }
 
   for (const p of planWorkload(r.team, r.work, r.leave, r.pattern, today, 3)) {
     const over = p.weeks.map((w, n) => ({ w, n })).find(({ w }) => loadOf(w) === 'over');

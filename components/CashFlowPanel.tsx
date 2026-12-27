@@ -6,12 +6,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
-import { waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { db, JournalEntry } from '../packages/storage/src/db';
-import { bankBalance, cashFlow, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
+import { forecast } from '../packages/storage/src/cashForecast';
+import { bankBalance, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
-import { OWED, PAYROLL_KEY, readPayroll, stillOwed } from '../packages/storage/src/payroll';
+import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -38,7 +38,7 @@ export default function CashFlowPanel() {
   const t = today();
   const booked = useMemo(() => (data ? bankBalance(data.ledger, t) : 0), [data, t]);
   const typed = data?.plan.balance;
-  const flow = useMemo(() => data && cashFlow({ today: t, start: typed?.amount ?? booked, invoices: data.invoices, bills: data.bills, plan: data.plan.items, withStripe: waitingPayouts(data.ledger).reduce((a, w) => a + w.amount, 0), pay: stillOwed(data.ledger, data.quarterly).map((o) => ({ label: OWED[o.to].label, due: o.due, amount: o.amount })) }), [data, t, typed, booked]);
+  const flow = useMemo(() => data && forecast({ today: t, ...data }), [data, t]);
   if (problem && !data) return <p role="alert" className="text-sm text-rose-300">{problem}</p>;
   if (!data || !flow) return <p className="text-sm text-slate-400">Adding it up…</p>;
 
@@ -64,7 +64,7 @@ export default function CashFlowPanel() {
     <section aria-label="Cash flow" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Cash flow: the next 13 weeks</h3>
-        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid, wages and PAYE recorded in Payroll, and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid, wages and PAYE recorded in Payroll, CIS tax you’ve held back, and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -97,7 +97,7 @@ export default function CashFlowPanel() {
           </details>
         ))}
       </div>
-      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. VAT, tax and wages aren’t included unless you add them.</p>
+      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. Wages, PAYE and pensions are there once a payday is in Payroll. CIS tax you hold back from subcontractors goes out by the 22nd after the tax month they’re paid in. VAT, other tax and future wages aren’t included unless you add them.</p>
 
       <div className="space-y-3">
         <h4 className="text-sm font-bold">Regular and one-off payments</h4>

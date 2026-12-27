@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answer, EXAMPLES, namesIn, Question, readPeriod, Records, understand } from '../packages/storage/src/ask';
+import { forecast } from '../packages/storage/src/cashForecast';
 import { aiState, understandWithAi } from '../packages/storage/src/askAi';
 import type { JournalEntry } from '../packages/storage/src/db';
 
@@ -26,6 +27,8 @@ describe('what someone means', () => {
     ['what costs me the most?', 'biggest_costs'], ['biggest expense', 'biggest_costs'], ['where does my money go', 'biggest_costs'], ['what do I spend the most on', 'biggest_costs'],
     ['Will I run out of money?', 'cash'], ['cash flow', 'cash'], ['have I got enough money', 'cash'], ['how much is in the bank', 'bank'], ['how much money do I have', 'bank'], ['How much VAT do I owe?', 'vat'], ['vat this quarter', 'vat'],
     ['how much does Harbour Café owe', 'customer'], ['what did harbour cafe pay', 'customer'], ['timber direct', null], ['how much have I spent with Timber Direct', 'supplier'], ['what do we owe timber', 'supplier'],
+    ['do I owe HMRC anything', 'hmrc'], ['what do I owe the taxman', 'hmrc'], ['how much tax do I owe', 'hmrc'], ['is any PAYE due', 'hmrc'], ['when is my tax bill due', 'hmrc'], ['what did I pay HMRC', null], ['did I make a profit this tax year', 'profit'], ['who owes me this tax year', 'owed'], ['how much vat do I owe hmrc', 'vat'],
+    ['how much did I invoice in November', 'sales'], ['what did we bill last month', 'sales'], ['who do I owe on a bill', 'bills'],
     ['hello', null], ['write me a poem', null], ['what is the weather', null], ['', null], ['???', null], ['should I hire someone', null],
   ])('%s', (q, t) => { if (q === 'timber direct') return expect(topic(q)).toBe('supplier'); expect(topic(q)).toBe(t); });
   it('knows its own examples', () => { for (const x of EXAMPLES) expect(topic(x), x).toBeTruthy(); });
@@ -43,6 +46,31 @@ describe('when', () => {
     expect(readPeriod('last 3 months', '2027-01-31', 4)).toMatchObject({ to: '2027-01-31' });
   });
   it('doesn’t hear a date that isn’t there', () => { for (const q of ['may I spend more', 'who owes me', 'what did May & Sons pay', 'marching on']) expect(readPeriod(q, T, 4)).toBeNull(); });
+});
+
+const payday = [e('2026-11-30', '7050 Wages and Salaries', '2220 Wages Owed to Staff', 4000), e('2026-11-30', '7050 Wages and Salaries', '2221 PAYE and National Insurance Owed to HMRC', 800), e('2026-11-30', '7050 Wages and Salaries', '2230 Pension Contributions Owed', 350)];
+describe('what’s owed and whether it can be paid, once there’s a payday', () => {
+  const ledger = [e('2026-12-01', '1200 Bank Current Account', '1100 Trade Debtors', 1640), e('2026-12-01', '1100 D', '2200 VAT on Sales (Output)', 750.8), e('2026-12-02', '2201 VAT on Purchases (Input)', '2100 C', 100), e('2026-12-03', '2100 C', '2210 CIS Tax Owed to HMRC', 160), ...payday];
+  const w: Records = { today: T, startMonth: 4, invoices: [], bills: [], ledger, flow: forecast({ today: T, invoices: [], ledger, bills: [], plan: { items: [] }, quarterly: false }) };
+  const say = (q: string, x = w) => answer(understand(q, x)!, x);
+  it('says money runs out when wages can’t be met, as the cash screen does, CIS tax included', () => { expect(say('will I run out of money').text).toBe('You could run short in the week of 27 December 2026. The lowest point is -£3,670.00, in the week of 27 December 2026.'); });
+  it('counts wages, PAYE and pensions in what’s owed', () => {
+    const a = say('what do I owe');
+    expect(a).toMatchObject({ text: 'You owe £5,150.00. The most is to your staff, for take-home pay: £4,000.00.', open: 'payroll' });
+    expect(a.rows).toHaveLength(3);
+  });
+  it('adds up what HMRC is owed', () => {
+    const a = say('do I owe HMRC anything');
+    expect(a.text).toBe('You owe HMRC £1,610.80, from what’s recorded.');
+    expect(a.rows).toEqual([['PAYE and National Insurance', 800], ['CIS tax held back', 160], ['VAT so far', 650.8]]);
+    expect(a.note).toContain('it was due by 22 December 2026');
+    expect(say('do I owe HMRC anything', { ...w, quarterly: true, ledger: ledger.filter((x) => !x.creditAccount.startsWith('2210')) }).note).not.toContain('late');
+  });
+  it('drops it once it’s paid, and shows a VAT refund the right way round', () => {
+    const paid = { ...w, ledger: [...payday, e('2026-12-22', '2221 PAYE and National Insurance Owed to HMRC', '1200 Bank Current Account', 800), e('2026-12-02', '2201 VAT on Purchases (Input)', '2100 C', 100)] };
+    expect(say('do I owe HMRC anything', paid).text).toBe('Nothing is recorded as owed to HMRC. £100.00 is due back to you.');
+    expect(say('do I owe HMRC anything', { ...w, ledger: [] }).text).toBe('Nothing is recorded as owed to HMRC.');
+  });
 });
 
 describe('answers', () => {

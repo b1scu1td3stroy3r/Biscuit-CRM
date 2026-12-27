@@ -3,6 +3,7 @@
 // Team sync settings and status, plus the conflict screen. Sync is off until
 // someone switches it on, picks a provider and a shared space.
 
+import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -31,6 +32,8 @@ import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
+import { type OwnField, spellOwn } from '../packages/storage/src/ownFields';
+import { ownFields } from '../packages/storage/src/ownFieldStore';
 import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER_READY_EVENT } from '../packages/storage/src/sync/webdavStore';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
@@ -39,7 +42,7 @@ import type { SpaceDevice } from '../packages/storage/src/sync/signedFileStore';
 
 import { db } from '../packages/storage/src/db';
 import { cleanBoard, cleanValue, Field, showValue } from '../packages/storage/src/workBoards';
-import { nameFor, useDevices } from './deviceNames';
+import { nameFor, useDevices, usePeople } from './deviceNames';
 
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
@@ -49,13 +52,18 @@ function describeVersion(version: string, updatedBy?: string) {
   return `${updatedBy || 'You'} · ${when}`;
 }
 
-const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to' };
+const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assignedTo: 'With', history: 'History', description: 'Description', resolutionNotes: 'Resolution', priority: 'Priority', category: 'Category', title: 'Title', payments: 'Payments', reminders: 'Reminders', status: 'Status', dueDate: 'Due date', binLocation: 'Location', name: 'Name', company: 'Company', email: 'Email', phone: 'Phone', stage: 'Stage', dealValue: 'Deal value', internalNotes: 'Notes', billingAddress: 'Billing address', shippingAddress: 'Shipping address', accountManager: 'Account manager', matchedTo: 'Matched to', unitCost: 'Cost price', unitPrice: 'Selling price', finishes: 'What was made', doneAt: 'Finished', crn: 'Company number', companyHouseStatus: 'Company status', companyVerifiedAt: 'Checked', companyFacts: 'Companies House', creditHold: 'Credit hold', creditHoldReason: 'Reason for hold', upfrontOnly: 'Pays up front' };
 
 /** A field's value as a person would say it. */
-function describeValue(key: string, value: unknown): string {
+export function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
     return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
   }
+  if (key === 'finishes' && Array.isArray(value)) return value.map((f: any) => `${f.good} by ${f.by || 'someone'}${f.scrap ? `, ${f.scrap} went wrong` : ''}${f.undone ? ' (undone)' : ''}`).join('; ') || 'none yet';
+  if (key === 'companyFacts' && value && typeof value === 'object') { const f = value as Partial<CompanyFacts>; return `${f.name || 'A company'}${f.number ? ` (${f.number})` : ''}: ${sayStatus(f.status)}`; }
+  if (key === 'companyHouseStatus') return sayStatus(value);
+  if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
+  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('en-GB');
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
@@ -76,9 +84,11 @@ function spellOut(fields: Field[], data: Record<string, unknown>): Record<string
 }
 
 function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: (version: string, bothPayments?: boolean) => void; busy: boolean }) {
-  const devices = useDevices();
+  const devices = useDevices(), people = usePeople();
   const fields = useBoardFields(record);
-  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : v));
+  const [own, setOwn] = useState<OwnField[]>([]);
+  useEffect(() => { ownFields().then(setOwn).catch(() => {}); }, []);
+  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : { ...v, data: spellOwn(v.data, own) }));
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);
@@ -95,7 +105,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
       <div className={`grid gap-2 ${versions.length > 2 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
         {versions.map((v) => (
           <div key={v.version} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
-            <p className="text-[10px] text-slate-400">{describeVersion(v.version, nameFor(v.updatedBy, devices))}</p>
+            <p className="text-[10px] text-slate-400">{describeVersion(v.version, nameFor(v.updatedBy, devices, people))}</p>
             {v.deleted ? (
               <p className="text-xs text-rose-300">Deleted it</p>
             ) : (
@@ -375,7 +385,7 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? (status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
+                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString('en-GB')} of ${status.progress.total.toLocaleString('en-GB')} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt

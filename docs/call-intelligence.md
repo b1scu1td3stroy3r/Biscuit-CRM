@@ -1,0 +1,80 @@
+# Biscuit Intelligence
+
+What was said on a call, how it went, and what to do about it. It's free, and all of it runs on your own computer.
+
+Open it from **More → Biscuit Intelligence** (Tools in the full view). Anyone with the Calls screen has it.
+
+## Writing a call down
+
+On a live call in **Calls**, tick **Write down what's said**. You choose the scorecard and whether to keep the recording as well. As the call goes on, Biscuit shows the words and up to two things you could say next.
+
+- **It needs a browser that can turn speech into words on the computer.** Up-to-date Chrome or Edge on a desktop may be able to; there's a one-off download. If it can't, Biscuit won't do it, because the alternative is sending the call to a company's servers.
+- **Your microphone is you, and the computer's sound is them.** That's how it knows who said what, so the call has to be on this computer (a softphone or Teams) and shared when the browser asks. On a desk phone only your side is heard.
+- **Wear headphones.** Without them the microphone hears the other person too. Biscuit drops what it can spot as an echo.
+- Tell the other person, every time. Biscuit asks you to confirm that you have.
+
+You can also **Add a call**:
+
+- **A transcript** from Teams, Zoom or a phone system: `.vtt`, `.srt`, or text with a name before each line. This works in any browser.
+- **A recording.** The browser listens to it, so it takes as long as the call did. Biscuit's own recordings have you on the left and them on the right. If a recording has both people mixed together, you say who's who.
+
+## What you get
+
+| | |
+| --- | --- |
+| Scorecard | Out of 100, for what was covered. Each mark links to the words it came from |
+| Coaching | What went well, what to try next time with words to use, and moments worth another look. Any of it can become a goal |
+| How the talking went | Share of the talking, questions, longest stretch, interruptions and speed |
+| The deal | Competitors, price, doubts, someone else deciding, no hurry, and no next step |
+| Who said they'd do what | One click makes a task |
+
+Marks come from listening for phrases, so something done well in other words shows as **Not heard**. Words can also be misheard. Until a person has checked it, a score says **unchecked**. Under 60 words, there's no score.
+
+**If your browser has its own AI** (some versions of Chrome, after a large download), you can ask it to read a call. It writes a summary and can find things the phrases missed. It can't lower a mark, change one a person set, or give one without quoting words that are really in the transcript. It runs on your computer.
+
+### Scorecards
+
+There's one for sales and one for customer service. Managers can change them, add others, list competitors to notice, and set how long words are kept. Calls already marked keep the scorecard they had.
+
+### Deals at risk
+
+Open leads where something worrying came up the last time you spoke. The lead score goes down by up to 20 points, with the reason, until you next speak to them. Press **Not right** beside anything that's wrong.
+
+### Best calls
+
+Save part of a good call for the team to learn from. Biscuit takes out the names (including everyone a transcript names), numbers and addresses it knows about; you check the rest before saving. Team leaders can turn a few into a training module.
+
+### Team
+
+For anyone who manages people: average scores and how they've changed, what's covered least often, and whether customers bought or were happier after better calls. That last one waits until there are at least five customers on each side, and it can't prove the coaching was the reason.
+
+## Who can see it
+
+What's said on a call stays on the computer it was made on. For each call, the person chooses:
+
+| | In the team's shared space |
+| --- | --- |
+| Nobody else | Nothing |
+| The score and marks | Results only, none of the words |
+| Everything | The words too |
+
+Biscuit only shows a shared call to the person and whoever manages them, but **anyone who can open the shared space can open the files in it**. Stopping sharing takes it off your colleagues' Biscuit, but **the files already written to the space keep what was said**, because team sync adds files and never changes old ones. Only share everything if you're happy for it to stay there. To clear it, start a new shared space and delete the old folder. Best calls and scorecards are always shared.
+
+The call log says which kinds of thing came up (such as "worried about price"), never what was said. Call logs are shared with the team.
+
+People can't change their own marks, unless they work alone or run the business. They can write their side of it.
+
+## How long it's kept
+
+Words are deleted 90 days after they're saved, or whatever a manager sets. Scores go after a year. It's checked whenever Biscuit is open. Three things aren't deleted: recordings in Google Drive or OneDrive, copies in older backups, so [encrypt your backups](encrypted-backups.md), and the files in the shared space for any call you shared in full.
+
+## Before you use it with staff and customers
+
+This is personal data about your customers and a form of monitoring your staff, so under UK data protection law:
+
+- Tell customers calls are recorded or written down, and why, before it starts.
+- Tell staff what's looked at, who sees it and what it's for. Do a data protection impact assessment first; the ICO publishes guidance on monitoring workers.
+- Don't use scores on their own to decide someone's pay, warnings or job.
+- Speech recognition does worse with some accents and speech differences. Check the words before you judge the person.
+- Keep card details out: pause or stop before someone reads one out.
+- Both sides can ask for a copy of what's kept about them.

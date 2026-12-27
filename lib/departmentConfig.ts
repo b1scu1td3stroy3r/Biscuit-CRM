@@ -16,7 +16,7 @@ import { db } from '../packages/storage/src/db';
 
 export const SHAREABLE_TABS = [
   'kanban', 'table', 'gantt', 'templates', 'hub',
-  'telephony', 'mailchimp', 'procurement', 'customer-services', 'operations', 'jobs', 'warehouse',
+  'telephony', 'mailchimp', 'procurement', 'customer-services', 'operations', 'jobs', 'warehouse', 'making',
 ] as const;
 
 const SHAREABLE_SET = new Set<string>(SHAREABLE_TABS);

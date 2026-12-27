@@ -16,6 +16,7 @@ import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
 import MyGoals from './MyGoals';
+import { MyTargets } from './ManagementHub';
 import WhiteboardCanvas from './WhiteboardCanvas';
 import { db, Contact, StaffHierarchyTier, EmployeeProfile, WhiteboardNote, LeaveRequest, ComplianceCertificate, IndustryModulesConfig } from '../packages/storage/src/db';
 import { newestVerifiedBackup } from '../packages/storage/src/driveBackup';
@@ -23,12 +24,14 @@ import LeaveDesk from './LeaveDesk';
 import ExpensesDesk from './ExpensesDesk';
 import TimeDesk from './TimeDesk';
 import RotaDesk from './RotaDesk';
+import Handbook, { HandbookCount } from './Handbook';
 import HubRequests from './HubRequests';
 import { randomRef } from '../packages/storage/src/refs';
 import PeopleOps from './PeopleOps';
 import { canAccessManagerHub, canManageUsers } from '../lib/permissions';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgChart from './OrgChart';
+import { useWanted } from './openRecord';
 import { loadIdentity } from '../packages/storage/src/identity';
 
 interface EmployeeHubProps {
@@ -75,7 +78,8 @@ export default function EmployeeHub({
   onAuthenticateMicrosoft,
   canManageLeave,
 }: EmployeeHubProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'handover' | 'whiteboard' | 'leave' | 'approvals' | 'support' | 'compliance' | 'directory' | 'orgchart' | 'people' | 'training' | 'goals' | 'expenses' | 'time' | 'rota' | 'handbook'>('profile');
+  useWanted('page', () => setActiveTab('handbook'));
   const [allEmployees, setAllEmployees] = useState<EmployeeProfile[]>([]);
   const [leaveRule, setLeaveRule] = useState(DEFAULT_STRUCTURE.leave);
   const [directorySearch, setDirectorySearch] = useState('');
@@ -107,23 +111,6 @@ export default function EmployeeHub({
     dealsClosed: 0,
     handoverActive: false,
   });
-
-    const [activeKpis, setActiveKpis] = useState<any[]>([]);
-
-  useEffect(() => {
-    async function loadDepartmentKpis() {
-      try {
-        const empDept = profile?.department || 'Sales';
-        const kpis = await db.teamKpis
-          .filter(k => k.department === empDept || (k.department as string) === 'All' || (k as any).assigneeId === profile?.id || (k as any).assignee === profile?.name)
-          .toArray();
-        setActiveKpis(kpis);
-      } catch (err) {
-        console.error('Failed to load KPIs:', err);
-      }
-    }
-    loadDepartmentKpis();
-  }, [profile?.department, profile?.id]);
 
   const [notes, setNotes] = useState<WhiteboardNote[]>([]);
   // Achievements from real activity, not hard-coded.
@@ -498,6 +485,14 @@ export default function EmployeeHub({
           <GraduationCap className="w-4 h-4" /> Training
         </button>
         <button
+          onClick={() => setActiveTab('handbook')}
+          className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
+            activeTab === 'handbook' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" /> Handbook {profile.id != null && <HandbookCount me={profile} />}
+        </button>
+        <button
           onClick={() => setActiveTab('directory')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -744,6 +739,7 @@ export default function EmployeeHub({
       {/* Tab: Org chart */}
       {activeTab === 'expenses' && profile.id != null && <ExpensesDesk me={profile} />}
       {activeTab === 'time' && profile.id != null && <TimeDesk me={profile} />}
+      {activeTab === 'handbook' && profile.id != null && <Handbook me={profile} />}
       {activeTab === 'rota' && profile.id != null && <RotaDesk me={profile} />}
       {activeTab === 'orgchart' && <OrgChart />}
       {activeTab === 'people' && canManagePeople && <PeopleOps me={{ name: profile.name }} canHire={canManageUsers(profile)} canContract={canAccessManagerHub(profile) || profile.department === 'Finance'} />}
@@ -978,7 +974,7 @@ export default function EmployeeHub({
 
       {activeTab === 'profile' && profile.id != null && <XpPanel me={profile} />}
 
-      {activeTab === 'goals' && profile.id != null && <MyGoals me={profile} />}
+      {activeTab === 'goals' && profile.id != null && <><MyTargets me={profile} /><MyGoals me={profile} /></>}
 
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

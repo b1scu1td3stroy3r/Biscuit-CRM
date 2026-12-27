@@ -35,23 +35,19 @@ import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
 import { useTicketTargets } from './TicketTargets';
+import { liveQuery } from 'dexie';
+import { orderNet } from '../packages/storage/src/quoteStore';
+import type { TargetOrder } from '../packages/storage/src/targets';
+import { sortNewestFirst } from '../packages/storage/src/recordTables';
 
-export interface CustomerOrderSummary {
-  orderId: string;
-  accountRef: string;
-  customerName: string;
-  stage: "Active Sales" | "Logistics (Dispatched)" | "Delivered" | "Retention / CS";
-  carrier: string;
-  trackingNumber: string;
-  estimatedDelivery: string;
-  items: string;
-  total: number;
-}
+type CsOrder = TargetOrder & { id: string; customer: string; carrier?: string; trackingCode?: string; dispatchedAt?: string; items?: { name: string; quantity: number }[] };
+const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 export default function CustomerServicesDesk({
   currentEmployee,
   contacts = [],
   onOpenContact,
+  onTalk,
   onWork,
   ticketsAsked = 0
 }: {
@@ -60,6 +56,8 @@ export default function CustomerServicesDesk({
   currentEmployee?: any;
   contacts?: Contact[];
   onOpenContact?: (contact: Contact) => void;
+  /** Opens a channel shared with a customer. */
+  onTalk?: (room: string) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
   const [activeSubTab, setActiveSubTab] = useState<"inbox" | "calls" | "tickets" | "orders" | "help" | "portal">(ticketsAsked ? "tickets" : "inbox");
@@ -103,41 +101,6 @@ export default function CustomerServicesDesk({
   const [ticketPriority, setTicketPriority] = useState<"Urgent" | "High" | "Normal">("Normal");
   const [ticketCategory, setTicketCategory] = useState<string>("Complaint");
 
-  // KPI SLA Target Tracking
-  const [csKpis, setCsKpis] = useState<{
-    maxAnswerSec: number;
-    maxTicketMins: number;
-    maxRefundCap: number;
-  }>({
-    maxAnswerSec: 8,
-    maxTicketMins: 60,
-    maxRefundCap: 500
-  });
-
-  useEffect(() => {
-    async function loadCsKpiTargets() {
-      try {
-        const kpis = await db.teamKpis.toArray();
-        const csTargets = kpis.filter(k => k.department === 'Customer Services');
-        
-        let ansSec = 8;
-        let tktMins = 60;
-        let refCap = 500;
-
-        csTargets.forEach(k => {
-          if (k.metric === 'max_phone_answer_time_sec') ansSec = k.targetValue;
-          if (k.metric === 'max_ticket_response_time_min') tktMins = k.targetValue;
-          if (k.metric === 'max_refunds_requested') refCap = k.targetValue;
-        });
-
-        setCsKpis({ maxAnswerSec: ansSec, maxTicketMins: tktMins, maxRefundCap: refCap });
-      } catch (err) {
-        console.warn('Unable to load CS KPI targets:', err);
-      }
-    }
-    loadCsKpiTargets();
-  }, []);
-
   // Screen Pop Target Account derived dynamically from caller match or first available contact
   const selectedContact = matchedContact; // never a guess: it used to fall back to the first customer in the list
 
@@ -148,30 +111,17 @@ export default function CustomerServicesDesk({
     phone: selectedContact ? (selectedContact.phone || "No direct dial") : "—",
     email: selectedContact ? (selectedContact.email || "No email registered") : "—",
     tier: selectedContact?.value && selectedContact.value > 5000 ? "Enterprise Key Account" : "Standard Account",
-    slaHoursRemaining: 4.0
   };
 
   // Dynamic Service Tickets
   const tickets = useCustomerTickets();
   const { targets } = useTicketTargets();
 
-  // Dynamically map real client accounts to orders
-  const orders: CustomerOrderSummary[] = React.useMemo(() => {
-    return (contacts || [])
-      .filter(c => (c.value && c.value > 0) || c.stage === 'Logistics' || c.stage === 'Sales')
-      .slice(0, 10)
-      .map((c, idx) => ({
-        orderId: `ORD-${c.id ? 1000 + c.id : 9000 + idx}`,
-        accountRef: c.accountNumber || `ACC-${c.id || 1000 + idx}`,
-        customerName: c.company || c.name,
-        stage: c.stage === 'Logistics' ? "Logistics (Dispatched)" : "Active Sales",
-        carrier: "Courier not booked",
-        trackingNumber: "No tracking yet",
-        estimatedDelivery: "To be confirmed",
-        items: `${c.dealTitle || 'Commercial Order Items'}`,
-        total: c.value || 0
-      }));
-  }, [contacts]);
+  const [orders, setOrders] = useState<CsOrder[] | null>(null);
+  useEffect(() => {
+    const sub = liveQuery(() => db.table('dispatchOrders').toArray()).subscribe({ next: (all: CsOrder[]) => setOrders(sortNewestFirst(all as any[]) as CsOrder[]), error: () => setOrders([]) });
+    return () => sub.unsubscribe();
+  }, []);
 
   // Ring timer simulation
   useEffect(() => {
@@ -242,7 +192,7 @@ export default function CustomerServicesDesk({
         </div>
 
         {/* Customer Services Target & SLA Performance Ribbon */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs">
           {/* Operational SLA: Avg Call Wait Time */}
           <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
             <div className="flex items-center justify-between text-slate-400 text-xs">
@@ -250,25 +200,8 @@ export default function CustomerServicesDesk({
               <Clock className="w-4 h-4 text-amber-400" />
             </div>
             <div className="text-xl font-bold font-mono text-slate-500">—</div>
-            <div className="text-[10px] text-slate-500 font-medium">Needs wait times from your phone system · target &lt; 30s</div>
+            <div className="text-[10px] text-slate-500 font-medium">Needs wait times from your phone system</div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold">
-              <Timer className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400">Answer Speed SLA</div>
-              <div className="font-mono font-bold text-white flex items-center gap-1.5">
-                Target: &le; {csKpis.maxAnswerSec}s
-                {incomingCall && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-sm font-semibold ${ringTimeSeconds <= csKpis.maxAnswerSec ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
-                    {ringTimeSeconds <= csKpis.maxAnswerSec ? 'Compliant' : 'Breached'}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold">
               <Target className="w-4 h-4" />
@@ -276,22 +209,10 @@ export default function CustomerServicesDesk({
             <div>
               <div className="text-[10px] uppercase font-bold text-slate-400">Ticket Turnaround SLA</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
-                {targets ? 'By priority' : <>Target: &le; {csKpis.maxTicketMins}m</>}
+                {targets ? 'By priority' : 'No targets set'}
                 <span className="text-[10px] px-1.5 py-0.2 rounded-sm font-semibold bg-indigo-500/20 text-indigo-300">
                   {tickets.filter(t => t.status !== 'Resolved').length} Open
                 </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400">Monthly Refund Cap</div>
-              <div className="font-mono font-bold text-amber-400">
-                Allowance: £{csKpis.maxRefundCap.toLocaleString()}
               </div>
             </div>
           </div>
@@ -349,7 +270,7 @@ export default function CustomerServicesDesk({
         </div>
       </div>
 
-      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} contacts={contacts} onOpenContact={onOpenContact} onTickets={() => setActiveSubTab("tickets")} />}
+      {activeSubTab === "inbox" && <CustomerInbox me={currentEmployee?.name || 'Customer Services'} profile={currentEmployee} contacts={contacts} onOpenContact={onOpenContact} onTalk={onTalk} onTickets={() => setActiveSubTab("tickets")} />}
 
       {/* SUB-TAB 1: INBOUND CALL & SCREEN POP */}
       {activeSubTab === "calls" && (
@@ -429,7 +350,7 @@ export default function CustomerServicesDesk({
             <div className="bg-slate-900/80 border border-slate-800 p-3 rounded-lg text-xs space-y-2">
               <div className="flex justify-between text-slate-400">
                 <span>Avg Answer Speed:</span>
-                <span className="font-mono text-slate-500">— (target &lt;{csKpis.maxAnswerSec}s)</span>
+                <span className="font-mono text-slate-500">—</span>
               </div>
               <div className="flex justify-between text-slate-400">
                 <span>First Contact Resolution:</span>
@@ -544,60 +465,36 @@ export default function CustomerServicesDesk({
 
       {/* SUB-TAB 2: SERVICE & COMPLAINT TICKETS */}
       {activeSubTab === "help" && <HelpArticles />}
-      {activeSubTab === "portal" && <CustomerPortal contacts={contacts} by={currentEmployee?.name} />}
+      {activeSubTab === "portal" && <CustomerPortal contacts={contacts} by={currentEmployee?.name} me={currentEmployee} />}
       {activeSubTab === "tickets" && (
-        <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} targetMinutes={csKpis.maxTicketMins} onWork={onWork} />
+        <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} onWork={onWork} />
       )}
 
-      {/* SUB-TAB 3: ORDER & LOGISTICS TRACKING */}
+      {/* SUB-TAB 3: orders, from Operations */}
       {activeSubTab === "orders" && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xs uppercase tracking-wider font-bold text-slate-400">
-              Cross-Pipeline Order & Delivery SLA Status
-            </h3>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">Order ID</th>
-                  <th className="py-3 px-4">Customer Account</th>
-                  <th className="py-3 px-4">Pipeline Stage</th>
-                  <th className="py-3 px-4">Items</th>
-                  <th className="py-3 px-4">Carrier / Tracking</th>
-                  <th className="py-3 px-4">Est. Delivery</th>
-                  <th className="py-3 px-4 text-right">Order Value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {orders.map(ord => (
-                  <tr key={ord.orderId} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3 px-4 font-mono font-bold text-indigo-300">{ord.orderId}</td>
-                    <td className="py-3 px-4 font-medium text-white">{ord.customerName}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                        ord.stage.includes("Logistics") ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30" :
-                        ord.stage.includes("Active Sales") ? "bg-sky-500/20 text-sky-300 border-sky-500/30" :
-                        "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                      }`}>
-                        {ord.stage}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-slate-300">{ord.items}</td>
-                    <td className="py-3 px-4 font-mono">
-                      <div>{ord.carrier}</div>
-                      <div className="text-[10px] text-teal-400">{ord.trackingNumber}</div>
-                    </td>
-                    <td className="py-3 px-4 font-medium text-amber-300">{ord.estimatedDelivery}</td>
-                    <td className="py-3 px-4 font-bold text-white text-right">£{ord.total.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <section aria-label="Orders" className="space-y-3">
+          {!orders ? <p className="text-xs text-slate-400">Loading orders…</p> : !orders.length ? <p className="text-xs text-slate-400">No orders yet. They show here once one is raised from a quote or a customer.</p> : (
+            <div className="overflow-x-auto rounded-xl border border-slate-800">
+              <table className="stack-on-phone w-full text-left text-xs text-slate-300">
+                <thead className="bg-slate-950 text-slate-400"><tr>{['Order', 'Customer', 'Raised', 'Where it is', 'What’s in it', 'Carrier and tracking'].map((h) => <th key={h} className="px-3 py-2.5">{h}</th>)}<th className="px-3 py-2.5 text-right">Before VAT</th></tr></thead>
+                <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
+                  {orders.slice(0, 100).map((o) => (
+                    <tr key={o.id} className="align-top">
+                      <td className="px-3 py-2.5 font-mono font-bold text-indigo-300">{o.orderNumber}</td>
+                      <td className="px-3 py-2.5 font-medium text-white">{o.customer}</td>
+                      <td data-label="Raised" className="px-3 py-2.5">{orderDay(o.recordedAt) || 'Not recorded'}</td>
+                      <td data-label="Where it is" className="px-3 py-2.5">{o.status}{o.status === 'Dispatched' && o.dispatchedAt ? `, ${orderDay(o.dispatchedAt)}` : ''}</td>
+                      <td data-label="What’s in it" className="px-3 py-2.5">{(o.items || []).map((i) => `${i.quantity} × ${i.name}`).join(', ') || 'Nothing listed'}</td>
+                      <td data-label="Carrier and tracking" className="px-3 py-2.5">{[o.carrier, o.trackingCode].filter(Boolean).join(' · ') || 'Not booked yet'}</td>
+                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }) : 'Not recorded'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {orders && orders.length > 100 && <p className="text-[11px] text-slate-500">The newest 100 of {orders.length}. The rest are in Operations.</p>}
+        </section>
       )}
       {/* MODAL: LIVE STOCK INSPECTION FOR CS */}
       {showStockModal && (

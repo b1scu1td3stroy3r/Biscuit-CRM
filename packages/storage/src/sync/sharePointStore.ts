@@ -13,11 +13,11 @@
 
 import { fail, ok, Result } from '../contract/types';
 import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId } from './http';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo } from './types';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
-export class SharePointStore implements ChangeLogStore {
+export class SharePointStore implements ChangeLogStore, SpaceFiles {
   private fileIds = new Map<string, string>();
 
   constructor(
@@ -114,6 +114,25 @@ export class SharePointStore implements ChangeLogStore {
     this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, item.id);
     const u = item.lastModifiedBy?.user;
     return ok({ deviceId: batch.deviceId, seq: batch.seq, author: u?.email || u?.id || 'unknown' });
+  }
+
+  // In a folder of their own, so they don't slow down listing the changes.
+  private fileAt(spaceId: string, id: string) { return `${this.drive()}/items/${encodeURIComponent(spaceId)}:/files/${id}.bin:`; }
+
+  async putFile(spaceId: string, id: string, body: string): Promise<Result<void>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const res = await this.f(`${this.fileAt(spaceId, id)}/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/octet-stream' }, body });
+    return res.ok || res.status === 409 ? ok(undefined) : httpError(res, 'Sending a file');
+  }
+  async getFile(spaceId: string, id: string): Promise<Result<string>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const res = await this.get(`${this.fileAt(spaceId, id)}/content`);
+    return res.ok ? ok(await res.text()) : httpError(res, 'Getting a file');
+  }
+  async dropFile(spaceId: string, id: string): Promise<Result<void>> {
+    if (!FILE_ID.test(id)) return fail('invalid', 'Unsafe file ID.');
+    const res = await this.f(this.fileAt(spaceId, id).replace(/:$/, ''), { method: 'DELETE', headers: { Authorization: `Bearer ${await this.getToken()}` } });
+    return res.ok || res.status === 404 ? ok(undefined) : httpError(res, 'Deleting a file');
   }
 
   async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {

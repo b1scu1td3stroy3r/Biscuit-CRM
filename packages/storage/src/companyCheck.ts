@@ -10,6 +10,9 @@ import { CompanyFacts, inTrouble, sayStatus } from './companyFacts';
 export interface SavedCompany extends CompanyFacts { checkedAt: string; by?: string }
 export const savedCompany = (c: Contact): SavedCompany | null => (c.companyFacts && typeof c.companyFacts === 'object' && c.companyFacts.number && c.companyFacts.status && c.companyFacts.number === c.crn ? (c.companyFacts as SavedCompany) : null);
 
+/** Finance putting a hold on or lifting it. The old reason goes: it was for the hold before. */
+export const changeHold = (hold: boolean): Partial<Contact> => ({ creditHold: hold, creditHoldReason: undefined });
+
 /** Saves the check. Only fills in what's empty: a name or address someone typed is never replaced. */
 export async function saveCompany(contactId: number, f: CompanyFacts, by: string, now = new Date()): Promise<{ held: boolean }> {
   const at = now.toISOString();

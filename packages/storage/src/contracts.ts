@@ -9,6 +9,7 @@
 // afterwards shows. When it ends, and the last day to give notice, are worked
 // out from its terms, so nobody has to keep them up to date.
 
+import { blocks } from './contractWords';
 import { addDays, ukDate } from './invoicing';
 import { safe } from './invoicePdf';
 import { occurrence } from './recurring';
@@ -20,7 +21,25 @@ export const SIDES: Record<Side, string> = { customer: 'Customer', supplier: 'Su
 export type Per = 'once' | 'month' | 'year';
 export const PER: Record<Per, string> = { once: 'in total', month: 'a month', year: 'a year' };
 
-export interface Signature { name: string; at: string; data: string; seal: string }
+export interface Signature {
+  name: string; at: string;
+  /** The drawing. Empty for one made in the customer portal. */
+  data: string;
+  seal: string;
+  portal?: PortalProof;
+}
+/** What's known about a signature typed in the customer portal, sealed along with it. */
+export interface PortalProof {
+  /** What the portal said was signed (contractRef). */
+  ref: string;
+  /** The access link it was signed with, and the address that was sent to. */
+  access: string; sentTo: string;
+  /** Whether they were given a code another way. It's only ever confirmed if it matched. */
+  code: 'matched' | 'none';
+  confirmedBy: string; confirmedAt: string;
+}
+/** Someone's asked the customer to sign it in their portal (portalSigning.ts). */
+export interface SignAsk { who: string; by: string; /** Given by phone or in person, never by email. */ code?: string; at: string; askedBy: string }
 
 export interface Terms {
   title: string;
@@ -54,6 +73,7 @@ export interface Contract extends Terms {
   ours?: Signature;
   theirs?: Signature;
   signedOn?: string;
+  ask?: SignAsk;
   /** Set once someone has given notice, or it was ended another way. */
   ending?: { on: string; by: 'us' | 'them'; lastDay: string };
   createdAt: string;
@@ -119,7 +139,7 @@ export const inOrder = (cs: Contract[], today: string) => cs.map((c) => ({ c, k:
 export function describe(c: Contract, k: KeyDates): string {
   switch (k.state) {
     case 'draft': return c.version ? `Being changed (version ${c.version} was locked)` : 'Draft';
-    case 'locked': return c.ours ? 'Waiting for them to sign' : c.theirs ? 'Waiting for you to sign' : 'Ready to sign';
+    case 'locked': return c.ask && !c.theirs ? `Waiting for ${c.ask.who} to sign in their portal, by ${ukDate(c.ask.by)}` : c.ours ? 'Waiting for them to sign' : c.theirs ? 'Waiting for you to sign' : 'Ready to sign';
     case 'decide': return `Renews after ${ukDate(k.endsOn!)}. To stop it, give notice by ${ukDate(k.noticeBy!)}`;
     case 'renewing': return `Too late to stop it renewing after ${ukDate(k.endsOn!)}`;
     case 'ending': return `Ends on ${ukDate(k.endsOn!)}`;
@@ -147,11 +167,7 @@ export function fill(text: string, c: Terms, us: string): string {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (all, k) => (Object.hasOwn(v, k.toLowerCase()) && v[k.toLowerCase()]) || all);
 }
 
-/** Headings get their numbers here, so moving one never leaves a gap. */
-export function blocks(text: string): { heading?: string; body?: string }[] {
-  let n = 0;
-  return text.split(/\r?\n/).map((l) => { const h = /^#+\s*(.+)$/.exec(l); return h ? { heading: `${++n}. ${h[1].trim()}` } : { body: l }; });
-}
+export { blocks };
 
 /** The PDF's built-in lettering only has western European letters, so anything it would lose is caught before locking. */
 export const pdfText = (s: string) => s.replace(/[•●▪]/g, '-').replace(/…/g, '...').replace(/[\u2010-\u2012\u2212]/g, '-').replace(/[\u2000-\u200A\u202F]/g, ' ').replace(/[\u200B-\u200D\uFEFF]/g, '');
@@ -187,7 +203,21 @@ export function lockProblem(c: Terms, us: string): string | null {
 
 /** Everything someone agrees to by signing. A list, so words can't slide from one part into the next. */
 const agreed = (c: Contract) => JSON.stringify([c.id, c.version, c.title, c.ourName ?? '', c.partyName, c.final ?? '', c.value ?? null, c.per ?? null, c.start ?? null, c.end ?? null, c.renewMonths ?? null, c.noticeDays ?? null]);
-export const sealFor = (c: Contract, who: 'ours' | 'theirs', s: Omit<Signature, 'seal'>) => signatureDigest({ documentTitle: agreed(c), signerName: s.name, signerEmail: who, timestamp: s.at, signature: s.data });
+export const sealFor = (c: Contract, who: 'ours' | 'theirs', s: Omit<Signature, 'seal'>) => signatureDigest({ documentTitle: agreed(c), signerName: s.name, signerEmail: who, timestamp: s.at, signature: s.portal ? JSON.stringify(['portal', s.portal.ref, s.portal.access, s.portal.sentTo, s.portal.code, s.portal.confirmedBy, s.portal.confirmedAt]) : s.data });
+/** Names exactly what's agreed to. The customer sees the start of it, and it's on the PDF. */
+export const contractPrint = async (c: Contract) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(agreed(c)))), (b) => b.toString(16).padStart(2, '0')).join('');
+export { shortPrint } from './portalPage';
+
+/** The terms Biscuit keeps track of, as they're shown on screen, in the PDF and in the portal. */
+export function facts(c: Contract): [string, string][] {
+  return [
+    ...(c.value != null ? [['Worth', `${money(c.value)} ${PER[c.per ?? 'once']}`] as [string, string]] : []),
+    ...(c.start ? [['Starts', ukDate(c.start)] as [string, string]] : []),
+    ...(c.end ? [[c.renewMonths ? 'First term ends' : 'Ends', ukDate(c.end)] as [string, string]] : []),
+    ...(c.renewMonths ? [['Then renews for', `${c.renewMonths} ${c.renewMonths === 1 ? 'month' : 'months'} at a time`] as [string, string]] : []),
+    ...(c.noticeDays != null ? [['Notice', `${c.noticeDays} ${c.noticeDays === 1 ? 'day' : 'days'}`] as [string, string]] : []),
+  ];
+}
 /** Whose signatures no longer match what's written. */
 export async function broken(c: Contract): Promise<('ours' | 'theirs')[]> {
   const out: ('ours' | 'theirs')[] = [];
@@ -223,6 +253,9 @@ export function changes(a: string, b: string): { kind: 'same' | 'out' | 'in'; te
 // -------------------------------------------- records from other computers
 
 function cleanSignature(s: any): Signature | undefined {
+  const p = s?.portal;
+  if (p) return typeof p === 'object' && str(s.name) && typeof s.at === 'string' && Number.isFinite(Date.parse(s.at)) && str(s.seal) && [p.ref, p.access, p.sentTo, p.confirmedBy].every(str) && ['matched', 'none'].includes(p.code) && Number.isFinite(Date.parse(p.confirmedAt))
+    ? { name: s.name, at: s.at, data: '', seal: s.seal, portal: { ref: p.ref, access: p.access, sentTo: p.sentTo, code: p.code, confirmedBy: p.confirmedBy, confirmedAt: p.confirmedAt } } : undefined;
   return s && typeof s === 'object' && str(s.name) && typeof s.at === 'string' && Number.isFinite(Date.parse(s.at)) && str(s.seal) && receiptKind(s.data) === 'image' ? { name: s.name, at: s.at, data: s.data, seal: s.seal } : undefined;
 }
 /** Null if it can't be shown safely. Anything odd is left out, never guessed. */
@@ -235,6 +268,7 @@ export function cleanContract(r: any): Contract | null {
     value: Number.isFinite(r.value) && r.value >= 0 ? r.value : undefined, per: Object.hasOwn(PER, r.per) ? r.per : undefined,
     start: day(r.start), end, renewMonths: end ? whole(r.renewMonths, 1, 120) : undefined, noticeDays: whole(r.noticeDays, 0, 1000), onlyHere: r.onlyHere === true || undefined,
     version: whole(r.version, 0, 1e6) ?? 0, final: str(r.final), ourName: str(r.ourName), ours: cleanSignature(r.ours), theirs: cleanSignature(r.theirs), signedOn: day(r.signedOn),
+    ask: r.ask && typeof r.ask === 'object' && str(r.ask.who) && day(r.ask.by) && str(r.ask.at) ? { who: r.ask.who, by: r.ask.by, at: r.ask.at, askedBy: str(r.ask.askedBy) ?? 'Someone', code: /^\d{7}$/.test(r.ask.code) ? r.ask.code : undefined } : undefined,
     ending: e && typeof e === 'object' && day(e.on) && day(e.lastDay) ? { on: e.on, lastDay: e.lastDay, by: e.by === 'them' ? 'them' : 'us' } : undefined,
     createdAt: str(r.createdAt) ?? '', updatedAt: str(r.updatedAt) ?? '',
   };

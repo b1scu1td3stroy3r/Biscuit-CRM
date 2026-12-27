@@ -8,7 +8,7 @@ How quickly customers' tickets should be answered and sorted out. They're off un
 - **Count only when we're open** uses the days and hours you choose and leaves out bank holidays. Or count day and night.
 - How many hours late a ticket is before **directors** are told.
 
-Tickets opened before targets were switched on are never judged by them. While targets are on, they replace the single ticket target from KPIs & targets.
+Tickets opened before targets were switched on are never judged by them.
 
 ## Working a ticket
 

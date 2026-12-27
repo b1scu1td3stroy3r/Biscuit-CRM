@@ -1,15 +1,26 @@
 'use client';
-import { MoreHorizontal, ChevronDown, Send, ShieldAlert,
+import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import Messages, { MessagesButton } from '../components/Messages';
+import CallBar from '../components/CallBar';
+import { startChatServices } from '../packages/storage/src/chatServices';
+import { openRecord } from '../components/openRecord';
+import { openOutside } from '../packages/storage/src/outsideChat';
+import type { Found } from '../packages/storage/src/findAll';
+import type { LinkKind, Message } from '../packages/storage/src/messages';
 import WarehouseDesk from '../components/WarehouseDesk';
+import TillDesk from '../components/TillDesk';
+import { loadStructure } from '../packages/storage/src/approvals';
+import DocumentsDesk from '../components/DocumentsDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
 import Dashboards from '../components/Dashboards';
 import { TicketNotice } from '../components/TicketTargets';
+import { Pipelines } from './Deals';
 import CustomerTickets from '../components/CustomerTickets';
 import CustomerServicesDesk from '../components/CustomerServicesDesk';
 import ITHelpdesk from '../components/ITHelpdesk';
@@ -33,6 +44,7 @@ import { loadDepartmentExtraTabs, effectiveAllowedTabs, DepartmentExtraTabs } fr
 import DepartmentToolsModal from '../components/DepartmentToolsModal';
 
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
+import SalesOrderForm from '../components/SalesOrderForm';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
 import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
@@ -40,29 +52,29 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startPortal } from '../packages/storage/src/portalClient';
+import { startSubs } from '../packages/storage/src/subscriptionStore';
+import { startCharging } from '../packages/storage/src/savedCards';
 import { startAutomations } from '../packages/storage/src/automationRunner';
 import type { Area } from '../packages/storage/src/briefing';
 import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
-  ShieldCheck, Zap, Database, Building2, Headphones, Calendar as CalendarIcon, 
+  ShieldCheck, Zap, Database, Building2, ClipboardList, Hammer, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
   RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
   Cloud, CloudOff, Hash, Users, Download, FileSpreadsheet, AlertTriangle, AlertCircle, Timer,
   Target, RotateCcw, Laptop, Briefcase, HeartHandshake, LifeBuoy, Megaphone, Wrench, PoundSterling, Crown,
-  Lock, Phone, PhoneCall, Upload, Flame, Sparkles, LogOut, Trophy } from 'lucide-react';
+  Lock, Phone, PhoneCall, Upload, Flame, Sparkles, LogOut, Trophy, ShoppingBasket } from 'lucide-react';
 import {
   db,
   DepartmentRole,
   Contact,
   ProjectTask,
-  StoredTemplate,
   AuditRecord,
   EmployeeProfile,
   OrgStructureType,
-  InventoryItem,
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages/storage/src/driveBackup';
@@ -70,22 +82,23 @@ import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from '../components/BiscuitLogo';
 import SplashPage from '../components/SplashPage';
-import { canTakeOrder } from '../packages/storage/src/invoicing';
-import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
+import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
-import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
-import { DEFAULT_TEMPLATES, replaceTokens, TemplateItem } from '../packages/templates/src/templates';
+import QuickActions from '../components/QuickActions';
+import QuickType from '../components/QuickType';
 import {
   resolveUserWorkspace, UserWorkspaceConfig } from '../packages/storage/src/workspaceManager';
 import CommandPalette from '../components/CommandPalette';
 import HealthWizard from '../components/HealthWizard';
+import { CoveredBy } from '../components/Territories';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
+import { moveCustomer } from '../packages/storage/src/salesStepStore';
 import { boardStage } from '../packages/storage/src/pipelineStage';
 import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
@@ -94,13 +107,14 @@ import ProjectBoard from '../components/ProjectBoard';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
-import { addRecord, migrateLegacyRecords } from '../packages/storage/src/recordTables';
+import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
-import SAPBOMDesk from '../components/SAPBOMDesk';
+import MakingDesk from '../components/MakingDesk';
+import TeamForms from '../components/TeamForms';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
@@ -110,6 +124,8 @@ import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
+import CallIntelligence from '../components/CallIntelligence';
+import { tidyCalls } from '../packages/storage/src/callReviewStore';
 import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
@@ -133,7 +149,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -155,14 +171,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'jobs', 'warehouse', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'warehouse', 'table', 'gantt', 'hub']
+    allowedTabs: ['procurement', 'warehouse', 'making', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
@@ -317,91 +333,37 @@ function Dashboard() {
   };
   // Pipeline label customisation (IT/MD)
   const [stageOverrides, setStageOverrides] = useState<StageOverrides>({});
+  const [ownPipeline, setOwnPipeline] = useState(false); // one of the business's own is on screen, not the main board
   const [showStageConfig, setShowStageConfig] = useState(false);
   useEffect(() => { loadStageOverrides().then(setStageOverrides); }, []);
 
   // Department tool-access customisation (IT/MD)
   const [deptExtraTabs, setDeptExtraTabs] = useState<DepartmentExtraTabs>({});
   const [showDeptTools, setShowDeptTools] = useState(false);
-  useEffect(() => { loadDepartmentExtraTabs().then(setDeptExtraTabs); }, []);
+  useEffect(() => {
+    const load = () => { loadDepartmentExtraTabs().then(setDeptExtraTabs); };
+    load();
+    // Team sync may have just brought in the MD's.
+    window.addEventListener('biscuit-contacts-changed', load);
+    return () => window.removeEventListener('biscuit-contacts-changed', load);
+  }, []);
 
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
-  const [soItems, setSoItems] = useState<{ itemId: string; name: string; quantity: number; unitPrice: number; location: string }[]>([
-    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }
-  ]);
-  const [soPaymentRoute, setSoPaymentRoute] = useState<'Invoice Terms' | 'Immediate Card'>('Invoice Terms');
 
-  // Create Sales Order & Reserve Inventory Lines
-  const handleCreateSalesOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!salesOrderContact) return;
-
-    const totalVal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-
-    // Credit holds: orders on account are blocked for customers on hold or over
-    // their limit. Paying by card up front is always allowed.
-    if (soPaymentRoute === 'Invoice Terms') {
-      const [allInvoices, invSettings] = await Promise.all([db.invoices.toArray(), loadInvoiceSettings()]);
-      const check = canTakeOrder(salesOrderContact, allInvoices, invSettings.credit, new Date().toISOString().slice(0, 10), totalVal * 1.2);
-      if (!check.ok) {
-        alert(`${salesOrderContact.company || salesOrderContact.name} is on credit hold, so this order can't go on account:\n\n• ${check.reasons.join('\n• ')}\n\nTake payment by card, or ask Finance to release the hold in Credit Control.`);
-        return;
-      }
-    }
-    const orderNum = randomRef('ORD');
-
-    // Reserve stock through the stock engine: what's available is reserved,
-    // anything short goes on back order and fills when goods arrive.
-    let shortfalls: { name: string; short: number }[] = [];
-    try {
-      const plan = await reserveForOrder(orderNum, soItems.filter(si => si.quantity > 0).map((si, idx) => ({ id: `line-${idx + 1}`, sku: si.itemId || undefined, name: si.name, quantity: si.quantity, location: si.location })), senderName);
-      shortfalls = plan.shortfalls;
-      await addRecord('dispatchOrders', {
-        id: `DSP-${Date.now()}`,
-        orderNumber: orderNum,
-        customer: salesOrderContact.company || salesOrderContact.name,
-        contactId: salesOrderContact.id,
-        destination: salesOrderContact.shippingAddress || salesOrderContact.billingAddress || '',
-        carrier: '',
-        trackingCode: '',
-        status: 'Ready for Picking',
-        paymentRoute: soPaymentRoute,
-        lineValues: soItems.map(si => ({ name: si.name, quantity: si.quantity, unitPrice: si.unitPrice })),
-        items: plan.lines.map(l => ({ ...l, location: l.location || '' })),
-      });
-    } catch (err) {
-      alert(`The order couldn't be saved: ${err instanceof Error ? err.message : err}`);
-      return;
-    }
-
-    // Move Contact to Active Sales / Closed Deals stage
-    try {
-      setContacts(prev => prev.map(c => c.id === salesOrderContact.id ? { ...c, stage: 'Sales' } : c));
-      await db.contacts.update(salesOrderContact.id, { stage: 'Sales' });
-    } catch (err) {
-      console.warn('Could not update contact stage in db', err);
-    }
-
-    try {
-      await db.newsFeed.add({
-        title: `SALES ORDER RAISED: ${orderNum} for ${salesOrderContact.company || salesOrderContact.name}`,
-        content: `Sales team generated Sales Order ${orderNum} (£${totalVal.toFixed(2)}). Stock moved to 'Reserved' status and dispatched to Operations for picking. Payment method: ${soPaymentRoute}.`,
-        category: 'Sales Order',
-        department: 'Sales',
-        actor: 'Managing Director',
-        badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10',
-        createdAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.warn(err);
-    }
-
+  /** After an order is raised by hand (SalesOrderForm): move them on, tell everyone, and say what's short. */
+  const orderRaised = async ({ orderNumber, shortfalls }: { orderNumber: string; shortfalls: { name: string; short: number }[] }, net: number, route: string) => {
+    const customer = salesOrderContact!;
     setSalesOrderContact(null);
-    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }]);
+    await moveCustomer(customer.id!, 'Sales', senderName, `Order ${orderNumber}`).then(() => setContacts(prev => prev.map(c => c.id === customer.id ? { ...c, stage: 'Sales' } : c))).catch((err) => console.warn('The customer couldn’t be moved on', err));
+    await db.newsFeed.add({
+      title: `Sales order ${orderNumber} for ${customer.company || customer.name}`,
+      content: `£${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
+      category: 'Sales Order', department: 'Sales', actor: senderName || 'Someone', badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10', createdAt: new Date().toISOString()
+    }).catch((err) => console.warn(err));
     alert(shortfalls.length
-      ? `Sales order ${orderNum} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
-      : `Sales order ${orderNum} saved. Stock is reserved and the order is with Operations for picking.`);
+      ? `Sales order ${orderNumber} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
+      : `Sales order ${orderNumber} saved. Stock is reserved and the order is with Operations for picking.`);
   };
   // Who signed in. Nothing but the splash page shows until this has a role.
   const [identity, setIdentityState] = useState<Identity | null>(null);
@@ -421,7 +383,6 @@ function Dashboard() {
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
-  const [customTemplates, setCustomTemplates] = useState<StoredTemplate[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRecord[]>([]);
   const [currentProfile, setCurrentProfile] = useState<EmployeeProfile | null>(null);
   const [orgStructure, setOrgStructure] = useState<OrgStructureType>('Hierarchical');
@@ -438,6 +399,9 @@ function Dashboard() {
   const [rosterReady, setRosterReady] = useState(false);
   useEffect(() => { const t = setTimeout(() => setRosterReady(true), 4000); return () => clearTimeout(t); }, []);
   const [quoteFor, setQuoteFor] = useState<number | null>(null);
+  const [callToOpen, setCallToOpen] = useState<string | null>(null);
+  // What was said on calls is deleted when its time's up, whether or not anyone opens that screen.
+  useEffect(() => { const tidy = () => { tidyCalls().catch((e) => console.warn('Old calls not tidied:', e)); }; const first = setTimeout(tidy, 5_000), again = setInterval(tidy, 6 * 3_600_000); return () => { clearTimeout(first); clearInterval(again); }; }, []);
   const [quoteToBook, setQuoteToBook] = useState<string | null>(null);
   const [financeTab, setFinanceTab] = useState<MoneyScreen | undefined>();
 
@@ -496,11 +460,11 @@ function Dashboard() {
     leadSource: '',
     marketingConsent: 'unknown' as 'opted_in' | 'unknown',
   });
-  // Live stock list (stock engine), for sales order lines.
-  const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
+  // Shown to everyone once it's switched on in Business set-up.
+  const [hasTill, setHasTill] = useState(false);
   useEffect(() => {
-    const sub = liveQuery(() => db.inventory.toArray()).subscribe({ next: setStockItems, error: () => {} });
-    return () => sub.unsubscribe();
+    const shop = liveQuery(loadStructure).subscribe({ next: (s) => setHasTill(!!s.till), error: () => {} });
+    return () => shop.unsubscribe();
   }, []);
   // Campaign codes, offered as lead sources when adding a contact.
   const [campaignCodes, setCampaignCodes] = useState<{ id: string; code: string }[]>([]);
@@ -525,7 +489,7 @@ function Dashboard() {
     const contactList: Contact[] = [];
     for (const c of rawContacts) {
       if (!c.accountNumber && c.id) {
-        const generatedAcc = `ACC-${10000 + c.id}`;
+        const generatedAcc = randomRef('ACC');
         await db.contacts.update(c.id, { accountNumber: generatedAcc });
         c.accountNumber = generatedAcc;
       }
@@ -533,13 +497,11 @@ function Dashboard() {
     }
 
     const taskList = await db.projects.toArray();
-    const storedTpls = await db.templates.toArray();
     const storedAudits = await db.auditLogs.toArray();
     const roster = await db.employees.toArray();
 
     setContacts(contactList);
     setTasks(taskList);
-    setCustomTemplates(storedTpls);
     setRoster(roster);
     const orgSetting = await db.settings.get('biscuit_org_structure');
     if (orgSetting?.value) setOrgStructure(orgSetting.value as OrgStructureType);
@@ -665,11 +627,15 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+  useEffect(() => (identity ? startSubs() : undefined), [!!identity]);
+  // Saved cards, for people who can take payments, on a computer with Stripe connected.
+  useEffect(() => (identity && (department === 'MD' || department === 'Finance') ? startCharging(() => loadData()) : undefined), [!!identity, department]); // eslint-disable-line react-hooks/exhaustive-deps
   // The same for boards (Boards → Automations), as whoever's signed in.
   useEffect(() => (identity && currentProfile?.id != null ? startBoardRules(currentProfile) : undefined), [!!identity, currentProfile?.id, currentProfile?.tier, currentProfile?.department]);
 
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
+  useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
@@ -924,6 +890,8 @@ function Dashboard() {
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const [ticketsAsked, setTicketsAsked] = useState(0);
+  /** A message to go straight to, from a search or a pop-up. */
+  const [firstMessage, setFirstMessage] = useState<{ room: string; id?: string; doc?: string } | null>(null);
   const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
@@ -936,7 +904,7 @@ function Dashboard() {
     const has = (t: ViewTabType) => isMD || !!allowedTabs?.includes(t);
     const to: ViewTabType | null = a === 'invoices' ? (simple ? 'invoices' : has('finance') ? 'finance' : null) : a === 'bank' ? (simple ? 'money' : has('finance') ? 'finance' : null)
       : a === 'quotes' ? (has('quotes') ? 'quotes' : null) : a === 'jobs' ? (has('jobs') ? 'jobs' : null) : a === 'stock' ? (has('procurement') ? 'procurement' : null)
-      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
+      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'documents' ? 'documents' : a === 'social' ? (has('mailchimp') ? 'mailchimp' : null) : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
     return to ? () => goTo(to) : undefined;
   };
   const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
@@ -1011,23 +979,17 @@ function Dashboard() {
   const advanceStage = async (contact: Contact) => {
     const currentIndex = PIPELINE_STAGES.findIndex(s => s.key === boardStage(contact.stage));
     if (currentIndex >= PIPELINE_STAGES.length - 1) return;
+    await moveTo(contact, PIPELINE_STAGES[currentIndex + 1].key);
+  };
 
-    const nextStage = PIPELINE_STAGES[currentIndex + 1].key;
+  /** If sales steps are still to do, they aren't moved and their record opens to show what's left. */
+  const moveTo = async (contact: Contact, nextStage: Contact['stage']) => {
+    const { moved } = await moveCustomer(contact.id!, nextStage, senderName);
+    if (!moved) {
+      setSelectedDealForDrawer(contact);
+      return;
+    }
     const now = new Date().toISOString();
-
-    await db.contacts.update(contact.id!, {
-      stage: nextStage,
-      synced: false,
-      updatedAt: now,
-    });
-
-    await db.outbox.add({
-      type: 'UPDATE',
-      table: 'contacts',
-      payload: { id: contact.id, stage: nextStage, updatedAt: now },
-      timestamp: Date.now(),
-    });
-
 
     if (nextStage === 'Customer Service') {
       const who = contact.company || contact.name;
@@ -1201,30 +1163,44 @@ function Dashboard() {
   ) as ViewTabType[];
   const seesMoney = isMD || allowedTabs.includes('finance');
   const seesDashboards = seesMoney || canAccessManagerHub(currentProfile);
+  const messagesButton = <MessagesButton on={viewMode === 'messages'} onOpen={(m) => openMessage(m)} />;
+  const openMessage = (m?: Message) => { if (m) setFirstMessage({ room: m.room, id: m.id }); setFinanceTab(undefined); goTo('messages'); };
+  /** The records messages can link to: only the kinds this person has a screen for. */
+  const linkKinds: LinkKind[] = [
+    'customer',
+    ...(seesMoney ? (['invoice'] as const) : []), ...(isMD || allowedTabs.includes('quotes') ? (['quote'] as const) : []), ...(isMD || allowedTabs.includes('jobs') ? (['job'] as const) : []),
+    ...(isMD || allowedTabs.includes('customer-services') ? (['ticket'] as const) : []), ...(isMD || allowedTabs.includes('procurement') ? (['purchase'] as const) : []),
+    ...(isMD || allowedTabs.includes('operations') ? (['order'] as const) : []), ...(canAccessManagerHub(currentProfile) ? (['approval'] as const) : []),
+  ];
+  const openLinked = (kind: LinkKind, row: any) => {
+    if (kind === 'customer') return setSelectedDealForDrawer(row);
+    openRecord(kind, row.id);
+    if (kind === 'ticket') setTicketsAsked((n) => n + 1);
+    setFinanceTab(undefined);
+    goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : kind === 'order' ? 'operations' : kind === 'approval' ? 'management' : 'procurement');
+  };
+  const openRoom = (room: string) => { setFirstMessage({ room }); goTo('messages'); };
+  const openFound = (f: Found) => {
+    if (f.type === 'record') return openLinked(f.kind, f.row);
+    if (f.type === 'message') return openMessage(f.message);
+    if (f.type === 'chatDoc') { setFirstMessage({ room: f.room, doc: f.id }); return goTo('messages'); }
+    if (f.type !== 'task') openRecord(f.type, f.id);
+    goTo(f.type === 'task' ? 'tasks' : f.type === 'page' ? 'hub' : 'documents');
+  };
   /** Prices and terms, so the same people as the money, and managers. */
   const seesContracts = seesDashboards;
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
-
-  const allTemplates = [
-    ...DEFAULT_TEMPLATES,
-    ...customTemplates.map(t => ({
-      id: `stored_${t.id}`,
-      category: t.category,
-      title: t.title,
-      subject: t.subject,
-      body: t.body,
-      isCustom: true,
-    })),
-  ];
 
   const businessName = isSample() ? 'Sample business' : localStorage.getItem('biscuit_crm_company_name') || '';
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
   const moreScreens: { title: string; items: MoreItem[] }[] = [
     { title: 'Selling', items: [
+      ...(hasTill ? [more('Till', 'till', 'Sell over the counter, for cash or card')] : []),
       more('Jobs', 'jobs', 'Book work, photos, signatures and hours'),
       more('Calls', 'telephony', 'Dial, and log what was said'),
+      { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
-      more('Email templates', 'templates'),
+      more('Quick actions', 'templates', 'Type / and a word to write it for you'),
       { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
       { label: 'Customer problems', text: 'Tickets and complaints', view: 'customer-services', onPick: () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } },
       more('Projects', 'gantt', 'Milestones and dates'),
@@ -1233,17 +1209,21 @@ function Dashboard() {
       more('Suppliers and purchase orders', 'procurement'),
       more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
+      more('Making', 'making', 'Recipes, what’s being made and what to order'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
       more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
     ] },
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
+      more('Messages', 'messages', 'Talk to your team, about any customer, job or invoice'),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
       ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
+      more('Forms', 'forms', 'Checks, requests and reports your team fills in'),
+      more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
-      more('Rota, leave and training', 'hub'),
+      more('Rota, leave, handbook and training', 'hub'),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1286,6 +1266,7 @@ function Dashboard() {
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
             <AutoSnapshotEngine />
+            {messagesButton}
           </SimpleNav>
           {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
           <div ref={screenRef} className="scroll-mt-20" />
@@ -1387,6 +1368,7 @@ function Dashboard() {
             <Search className="w-3.5 h-3.5" />
             <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
+          {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
           <AutoSnapshotEngine />
           <button
@@ -1533,7 +1515,7 @@ function Dashboard() {
               type="button"
               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border shadow ${
-                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'dashboards', 'templates', 'telephony', 'mailchimp', 'scam-check'].includes(viewMode)
+                ['table', 'gantt', 'tasks', 'boards', 'contracts', 'documents', 'forms', 'dashboards', 'templates', 'telephony', 'intelligence', 'mailchimp', 'scam-check'].includes(viewMode)
                   ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
                   : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
               }`}
@@ -1597,6 +1579,23 @@ function Dashboard() {
                   </button>
                 )}
 
+                <button
+                  onClick={() => { setViewMode('documents'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'documents' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-400" /> Documents
+                </button>
+                <button
+                  onClick={() => { setViewMode('forms'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'forms' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <ClipboardList className="w-3.5 h-3.5 text-slate-400" /> Forms
+                </button>
+
                 {(isMD || allowedTabs.includes('gantt')) && (
                   <button
                     onClick={() => { setViewMode('gantt'); setToolsMenuOpen(false); }}
@@ -1608,16 +1607,14 @@ function Dashboard() {
                   </button>
                 )}
 
-                {(isMD || allowedTabs.includes('templates')) && (
-                  <button
-                    onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
-                      viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
-                    }`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Template Vault
-                  </button>
-                )}
+                <button
+                  onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Quick actions
+                </button>
 
                 {(isMD || allowedTabs.includes('telephony')) && (
                   <button
@@ -1627,6 +1624,17 @@ function Dashboard() {
                     }`}
                   >
                     <Phone className="w-3.5 h-3.5 text-slate-400" /> CTI Telephony & Dialing
+                  </button>
+                )}
+
+                {(isMD || allowedTabs.includes('telephony')) && (
+                  <button
+                    onClick={() => { setCallToOpen(null); setViewMode('intelligence'); setToolsMenuOpen(false); }}
+                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                      viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-slate-400" /> Biscuit Intelligence
                   </button>
                 )}
 
@@ -1687,7 +1695,7 @@ function Dashboard() {
 
       {/* Navigation Tab Bar */}
       <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
-        {(!isMD && allowedTabs.includes('kanban')) && (
+        {allowedTabs.includes('kanban') && (
           <button
             onClick={() => setViewMode('kanban')}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
@@ -1763,6 +1771,24 @@ function Dashboard() {
           </button>
         )}
 
+        {hasTill && (
+          <button
+            onClick={() => setViewMode('till')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
+          </button>
+        )}
+
+        {(isMD || allowedTabs.includes('making')) && (
+          <button
+            onClick={() => setViewMode('making')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')}
@@ -1784,6 +1810,13 @@ function Dashboard() {
             <Wrench className="w-3.5 h-3.5 text-purple-400" /> Operations
           </button>
         )}
+
+        <button
+          onClick={() => openMessage()}
+          className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'messages' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <MessagesSquare className="w-3.5 h-3.5" /> Messages
+        </button>
 
         {(isMD || allowedTabs.includes('hub')) && (
           <button
@@ -1885,6 +1918,7 @@ function Dashboard() {
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
+      <CallBar />
       <InboundCallWatcher contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
       {/* Website chats on every screen, once a form with live chat is published */}
@@ -1896,7 +1930,14 @@ function Dashboard() {
           contacts={contacts}
           onOpenContact={(c) => setSelectedDealForDrawer(c)}
           currentUser={senderName}
+          me={currentProfile}
+          onOpenReview={(id) => { setCallToOpen(id); setViewMode('intelligence'); }}
         />
+      )}
+
+      {/* Screen: Biscuit Intelligence. For anyone who makes calls. */}
+      {viewMode === 'intelligence' && (isMD || allowedTabs.includes('telephony')) && (
+        <CallIntelligence me={currentProfile} contacts={contacts} openId={callToOpen} onOpenContact={(c) => setSelectedDealForDrawer(c)} />
       )}
 
       {/* Screen: Scam check. For everyone: anybody can be sent one. */}
@@ -1936,6 +1977,7 @@ function Dashboard() {
               setSelectedDealForDrawer(contact);
             }}
             onWork={recordMyWork}
+            onTalk={openRoom}
           />
         </div>
       )}
@@ -1992,11 +2034,23 @@ function Dashboard() {
         <JobsDesk fromQuote={quoteToBook} onFromQuote={() => setQuoteToBook(null)} me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
       )}
 
+      {/* Screen: Making */}
+      {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
+
+      {/* Screen: Till. For everyone, once it's switched on in Business set-up. */}
+      {viewMode === 'till' && hasTill && <TillDesk by={currentProfile?.name || senderName || ''} seesDays={seesMoney || canAccessManagerHub(currentProfile)} />}
+
       {/* Screen: Warehouse */}
       {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
       {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
+
+      {/* Screen: Documents */}
+      {viewMode === 'forms' && <TeamForms me={currentProfile} onBoards={() => setViewMode('boards')} />}
+      {viewMode === 'documents' && <DocumentsDesk me={{ name: currentProfile?.name || senderName || '', manages: isMD || canAccessManagerHub(currentProfile) }} />}
+      {/* Screen: Messages. For everyone; private channels only open for the people in them. */}
+      {viewMode === 'messages' && <Messages records={{ kinds: linkKinds, money: seesMoney, onOpen: openLinked, stock: isMD || allowedTabs.some((t) => t === 'warehouse' || t === 'operations' || t === 'procurement') || isSales }} onTeamSync={() => setShowSyncModal(true)} start={firstMessage} onStarted={() => setFirstMessage(null)} />}
 
       {/* Screen: Contracts */}
       {viewMode === 'contracts' && seesContracts && <ContractsDesk by={currentProfile?.name || senderName || ''} />}
@@ -2025,8 +2079,6 @@ function Dashboard() {
         <>
           <SalesPacingHUD
             currentUser={senderName}
-            department={department}
-            contacts={contacts}
           />
           {(isMD || isIT) && (
             <div className="flex justify-end gap-2 mb-3">
@@ -2063,7 +2115,8 @@ function Dashboard() {
           {department === 'Customer Services' && (
             <div className="mb-8"><CustomerTickets me={senderName} contacts={contacts} onWork={recordMyWork} /></div>
           )}
-          <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
+          <Pipelines contacts={scopedContacts} me={currentProfile?.name || senderName || ''} all={isMD} contracts={seesContracts} onOpenContact={setSelectedDealForDrawer} onChoose={setOwnPipeline} />
+          <section aria-label="Customers" className={`${ownPipeline ? 'hidden' : 'grid'} grid-cols-1 md:grid-cols-7 gap-3 mb-8`}>
           {currentPipelineStages.map((col, idx) => {
             const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key).sort(byScore(leadScores));
             const isFirstCol = idx === 0;
@@ -2328,22 +2381,8 @@ function Dashboard() {
       )}
       {viewMode === 'money' && <SimpleMoney onInvoices={() => goTo('invoices')} onOpen={(tab) => { setFinanceTab(tab); goTo('finance'); }} />}
 
-      {/* Screen: Template Vault */}
-      {viewMode === 'templates' && (isMD || allowedTabs.includes('templates')) && (
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {allTemplates.map((tpl) => (
-            <div key={tpl.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-semibold text-amber-400">{tpl.category}</span>
-                <h3 className="font-semibold text-slate-100 text-sm mb-3 mt-1">{tpl.title}</h3>
-                <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-300 max-h-48 overflow-y-auto whitespace-pre-wrap">
-                  {tpl.body}
-                </div>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {/* Text to put in with a shortcut. Every department writes to people, so everyone has it. */}
+      {viewMode === 'templates' && <QuickActions me={currentProfile} manages={isMD || canAccessManagerHub(currentProfile)} />}
 
       {/* Manual Business Intake Modal */}
       {isModalOpen && (
@@ -2444,6 +2483,7 @@ function Dashboard() {
                   className={customerField}
                 />
               </label>
+              <CoveredBy adding contact={newContact} onGive={(to) => setNewContact(prev => ({ ...prev, ...to }))} />
 
               <details className="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3">
                 <summary className="cursor-pointer text-xs font-semibold text-slate-300">More details (optional)</summary>
@@ -2549,195 +2589,36 @@ function Dashboard() {
 
       {/* Deal Detail Drawer */}
       <DealDetailDrawer
-        contact={selectedDealForDrawer}
+        contact={contacts.find(c => c.id === selectedDealForDrawer?.id) ?? selectedDealForDrawer}
         isOpen={Boolean(selectedDealForDrawer)}
         onClose={() => setSelectedDealForDrawer(null)}
         onAdvanceStage={advanceStage}
+        onMoveTo={moveTo}
         currentUser={senderName}
+        onOrder={isMD || allowedTabs.includes('quotes') ? (c) => { setSelectedDealForDrawer(null); setSalesOrderContact(c); } : undefined}
+        onTalk={currentProfile?.id != null ? (c) => { void openOutside(currentProfile, c.id!).then((room) => { setSelectedDealForDrawer(null); openRoom(room); }).catch((e) => alert(e instanceof Error ? e.message : String(e))); } : undefined}
         onContactUpdated={() => {
           loadData();
           triggerDebouncedSync();
         }}
       />
 
+      <QuickType me={currentProfile} contacts={contacts} seesMoney={seesMoney} onManage={() => { setSelectedDealForDrawer(null); goTo('templates'); }} onChanged={loadData} />
+
       {/* Command Palette & Health Wizard */}
       <CommandPalette
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
-        contacts={contacts}
+        kinds={linkKinds}
+        money={seesMoney}
         onSelectView={(mode) => setViewMode(mode)}
         onOpenNewContact={() => handleOpenAddModal('Prospect')}
         onOpenNewMilestone={() => setIsTaskModalOpen(true)}
-        onOpenNewTemplate={() => {}}
+        onOpenNewTemplate={() => goTo('templates')}
+        onOpenFound={openFound}
       />
 
-      {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}
-      {salesOrderContact && (() => {
-        const availableInventory = stockItems.map(i => ({ id: i.sku, item: i.name, available: i.availableToSell, location: i.binLocation, unitPrice: i.unitPrice }));
-
-        const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-
-        return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4">
-              <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-                <div>
-                  <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    <Package className="w-5 h-5 text-sky-400" /> Generate Official Sales Order
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Customer: <span className="text-white font-bold">{salesOrderContact.company || salesOrderContact.name}</span> &bull; Stock will be placed in <span className="text-amber-400 font-bold">'Reserved'</span> status upon creation.
-                  </p>
-                </div>
-                <button onClick={() => setSalesOrderContact(null)} className="text-slate-400 hover:text-white p-1">
-                  ✕
-                </button>
-              </div>
-
-              {/* Payment Route Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Settlement &amp; Invoicing Route</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSoPaymentRoute('Invoice Terms')}
-                    className={`p-3 rounded-xl border text-left text-xs font-bold transition ${
-                      soPaymentRoute === 'Invoice Terms'
-                        ? 'bg-purple-600/20 border-purple-500 text-purple-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <div>Finance Invoices on Credit Terms</div>
-                    <div className="text-[10px] font-normal text-slate-500">Standard Net 30/60 Days</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSoPaymentRoute('Immediate Card')}
-                    className={`p-3 rounded-xl border text-left text-xs font-bold transition ${
-                      soPaymentRoute === 'Immediate Card'
-                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <div>Immediate Card / Stripe Link</div>
-                    <div className="text-[10px] font-normal text-slate-500">Pre-payment or MOTO card terminal</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Multi-Line Items Table */}
-              <form onSubmit={handleCreateSalesOrder} className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-300">Sales Order Line Items</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const defaultItem = availableInventory[0] || { id: '', item: 'Service', location: '', unitPrice: 0 };
-                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: defaultItem.unitPrice || 0, location: defaultItem.location }]);
-                      }}
-                      className="text-xs text-sky-400 hover:text-sky-300 font-bold"
-                    >
-                      + Add Another Line
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {soItems.map((item, idx) => (
-                      <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-12 gap-2 items-center text-xs">
-                        <div className="col-span-5">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Stock Item</label>
-                          <select
-                            value={item.name}
-                            onChange={(e) => {
-                              const match = availableInventory.find(i => i.item === e.target.value);
-                              const updated = [...soItems];
-                              updated[idx] = {
-                                ...updated[idx],
-                                name: e.target.value,
-                                itemId: match?.id || '',
-                                location: match?.location || '',
-                                unitPrice: updated[idx].unitPrice || match?.unitPrice || 0
-                              };
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white"
-                          >
-                            {!availableInventory.some(i => i.item === item.name) && <option value={item.name}>{item.name || 'Choose…'}</option>}
-                            {availableInventory.map(invItem => (
-                              <option key={invItem.id} value={invItem.item}>
-                                {invItem.item} ({invItem.available} available)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="col-span-2">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Qty</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => {
-                              const updated = [...soItems];
-                              updated[idx].quantity = parseInt(e.target.value) || 1;
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white font-mono"
-                          />
-                        </div>
-
-                        <div className="col-span-3">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Unit Price (£)</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(e) => {
-                              const updated = [...soItems];
-                              updated[idx].unitPrice = parseFloat(e.target.value) || 0;
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white font-mono"
-                          />
-                        </div>
-
-                        <div className="col-span-2 text-right">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Subtotal</label>
-                          <div className="font-mono font-bold text-white pt-1">
-                            £{(item.quantity * item.unitPrice).toFixed(2)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs font-mono">
-                  <span className="text-slate-400">Total Order Commitment:</span>
-                  <span className="text-emerald-400 font-black text-sm">£{orderSubtotal.toFixed(2)} Net (£{(orderSubtotal * 1.2).toFixed(2)} with VAT)</span>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSalesOrderContact(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm inline-flex items-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-4 h-4" /> Issue Sales Order &amp; Reserve Stock
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        );
-      })()}
+      {salesOrderContact && <SalesOrderForm key={salesOrderContact.id} contact={salesOrderContact} by={senderName} me={currentProfile} onClose={() => setSalesOrderContact(null)} onRaised={orderRaised} />}
 
       <HealthWizard
         currentUserRole={currentProfile?.role || 'Managing Director'}

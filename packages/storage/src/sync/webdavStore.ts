@@ -251,6 +251,7 @@ export function webDavBackend(dav: WebDavClient): FileBackend {
     move: (from, to) => dav.move(from, to),
     mkdirs: (path) => dav.ensureFolders(path),
     removeFolder: (path) => dav.remove(path.replace(/\/?$/, '/')),
+    removeFile: (path) => dav.remove(path),
     fail: (e) => asResult(e),
   };
 }

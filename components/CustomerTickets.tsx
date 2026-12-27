@@ -5,6 +5,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { SuggestedArticles } from './HelpArticles';
+import RecordTalk from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
 import { Contact, CustomerTicket, CustomerTicketStatus, db } from '../packages/storage/src/db';
@@ -53,6 +55,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
   const dueAt = (t: CustomerTicket) => { const s = standing(t, clock.targets, clock.holidays, clock.now); return s ? nextClock(s).due : Infinity; };
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  useOpenRecord('ticket', setOpenId);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const blank = { customer: '', type: 'General' as CustomerTicket['type'], priority: 'Normal' as CustomerTicket['priority'], description: '' };
@@ -168,8 +171,9 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
             <ol className="space-y-1 border-l border-slate-800 pl-3 text-[11px] text-slate-400">
               {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
             </ol>
+            <RecordTalk key={shown.id} kind="ticket" id={shown.id} />
             <label className="block text-[11px] text-slate-400 space-y-1">Note{shown.status !== 'Resolved' ? ' (needed to resolve it)' : ''}
-              <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
+              <textarea data-quick-customer={shown.contactId} rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
             </label>
             {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
             {shown.status !== 'Resolved' && <div className="flex flex-wrap gap-2">

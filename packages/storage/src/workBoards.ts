@@ -60,6 +60,9 @@ export interface WorkItem {
   personal?: boolean;
   /** Added by an automation (boardRules.ts). */
   auto?: boolean;
+  /** The form it was sent on, and who by (teamForms.ts). */
+  form?: Ref;
+  sentBy?: Ref;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -145,7 +148,8 @@ export function cleanItem(x: any, fields: Field[]): WorkItem | null {
     const v = Object.hasOwn(raw, f.id) ? cleanValue(f, raw[f.id]) : undefined;
     if (v !== undefined) values[f.id] = v;
   }
-  return { ...x, name: str(x.name, 200) || 'Untitled', values, createdBy: str(x.createdBy, 200) || undefined, createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40) };
+  const ref = (v: unknown) => (isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined);
+  return { ...x, form: ref(x.form), sentBy: ref(x.sentBy), name: str(x.name, 200) || 'Untitled', values, createdBy: str(x.createdBy, 200) || undefined, createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40) };
 }
 
 // ------------------------------------------------------------- what it means

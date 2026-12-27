@@ -120,6 +120,27 @@ export const lockAsk = async (token: string, id: string, value: unknown) => lock
 export const openAsk = async (token: string, id: string, locked: Locked): Promise<unknown> => JSON.parse(new TextDecoder().decode(await unlock(await derive(enc.encode(token), 'key|inbox'), `${id}|ask`, locked)));
 
 /**
+ * Names exactly what a customer was asked to sign. Not shortened, unlike a
+ * quote's. Whether your side has signed yet isn't part of it, because that can
+ * change without changing what they're agreeing to.
+ */
+export async function contractRef(customer: string, contract: { ref: string; oursSigned: unknown; signed: unknown }): Promise<string> {
+  const { ref: _, oursSigned: __, signed: ___, ...shown } = contract;
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|contract|${customer}|${JSON.stringify(shown)}`))));
+}
+
+/** An item's name in one customer's portal. It's made from a random key, so it says nothing about the stock code, and two customers can't compare. */
+export async function itemId(customer: string, key: string): Promise<string> {
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|item-id|${customer}|${key}`))).subarray(0, 16));
+}
+
+/** Names an item exactly as one customer was shown it: its name, prices and VAT. Stock words change too often to count. */
+export async function itemRef(customer: string, item: { id: string; name: string; prices: [number, number][]; vat: string }): Promise<string> {
+  const shown = [item.id, item.name, item.prices, item.vat];
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|item|${customer}|${JSON.stringify(shown)}`))).subarray(0, 16));
+}
+
+/**
  * Names exactly what a customer was shown. The portal can't make one, only pass
  * it back; Biscuit works it out again, so a yes to anything different won't match.
  */
@@ -127,3 +148,18 @@ export async function quoteRef(customer: string, quote: { ref?: string }): Promi
   const { ref: _, ...shown } = quote;
   return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|quote|${customer}|${JSON.stringify(shown)}`))).subarray(0, 16));
 }
+
+// ---- files in a conversation ----
+
+/** A chat file's ID as the portal has it, and back. The same 128 bits, written two ways. */
+export const portalFileId = (uuid: string) => toB64Url(Uint8Array.from(uuid.replace(/-/g, '').match(/../g) ?? [], (h) => parseInt(h, 16)));
+export const chatFileId = (id: string) => { const h = Array.from(fromB64Url(id), (b) => b.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+/** Each file has a key of its own, which is only ever inside something locked for one side: a copy, or a reply. */
+export async function lockFile(customer: string, id: string, key: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>> {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${customer}|${id}|file`) }, await aes(fromB64Url(key), 'encrypt'), bytes));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}
+export const openPortalFile = async (customer: string, id: string, key: string, locked: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> =>
+  crypto.subtle.decrypt({ name: 'AES-GCM', iv: locked.subarray(0, 12), additionalData: enc.encode(`${customer}|${id}|file`) }, await aes(fromB64Url(key), 'decrypt'), locked.subarray(12));

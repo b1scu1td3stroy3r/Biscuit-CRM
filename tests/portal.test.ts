@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleCustomerRequest, handlePortalRequest, PORTAL_COOKIE, ROUTES, type RouteName } from '../packages/storage/src/portal';
-import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, newReplyKeys, openCopy, openReply, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
-import { INBOX, MAX_ACCESS, SENDS_A_DAY } from '../packages/storage/src/portalStore';
+import { chatFileId, formToken, itemRef, linkAddress, lockCopy, lockFile, openPortalFile, portalFileId, newAccessLink, newPortalId, newPortalSecret, newReplyKeys, openCopy, openReply, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
+import { FILES_A_DAY, INBOX, MAX_ACCESS, MAX_PORTAL_FILE, SENDS_A_DAY, TALKS_A_DAY } from '../packages/storage/src/portalStore';
 import { portalObjects, sqlite } from './portalObjects';
 
+const GOOD = '1234566'; // its digits add up
 const HOST = 'https://portal.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
 
 describe.skipIf(!sqlite)('the customer portal', () => {
   let time: number;
   let objects: ReturnType<typeof portalObjects>;
   const objectFor = (customer: string) => objects.of(customer);
-  const call = (path: string, init: { method?: string; cookie?: string; origin?: string | null; token?: string; body?: string } = {}) => {
+  const call = (path: string, init: { method?: string; cookie?: string; origin?: string | null; token?: string; body?: string | Uint8Array<ArrayBuffer> | FormData } = {}) => {
     const headers: Record<string, string> = {};
     const origin = init.origin === undefined && init.method === 'POST' ? HOST : init.origin;
     if (origin) headers.origin = origin;
@@ -20,14 +21,21 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   };
   const biscuit = (method: string, path: string, body?: unknown) => call(`/api/customers/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string }
+  const biscuitFile = (customer: string, id: string, body: Uint8Array<ArrayBuffer>) => call(`/api/customers/${customer}/files/${id}`, { method: 'PUT', token: TOKEN, body });
+  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string; deal: string; item: { id: string; ref: string }; file: string; fileKey: string }
   const quote = (ref: string, over = {}) => ({ number: `Q-Marker-${ref.slice(0, 4)}`, version: 1, accepted: false, validUntil: '2027-12-31', lines: [{ what: 'Tap', qty: 1, each: 10, off: 0, net: 10 }], net: 10, vat: 2, total: 12, deposit: 0, notes: '', terms: '', ref, ...over });
-  const copyFor = (name: string, reply = '', quotes: object[] = []) => ({ reply, quotes, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
+  const contract = (ref: string, over = {}) => ({ id: 'c1', title: 'Marker agreement', version: 2, ours: 'Acme Plumbing', party: 'Marker Ltd', text: '# Work\nMarker words', facts: [['Worth', '£1']], print: 'a'.repeat(64), who: 'Pat', by: '2027-12-31', asked: '', code: true, oursSigned: null, signed: null, ref, ...over });
+  /** £10 each, or £9 for 10 or more, and VAT. */
+  const shelf = (id: string, over = {}) => ({ id, name: `Marker shelf ${id.slice(0, 4)}`, prices: [[1, 10], [10, 9]] as [number, number][], vat: 'standard', stock: 'in', ...over });
+  const shopOf = async (customer: string, items: ReturnType<typeof shelf>[]) => ({ to: '1 Marker Street', delivery: 'Marker vans on Fridays', items: await Promise.all(items.map(async (i) => ({ ...i, ref: await itemRef(customer, i) }))) });
+  const copyFor = (name: string, reply = '', quotes: object[] = [], contracts: object[] = [], more: object = {}) => ({ ...more, reply, quotes, contracts, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: Date.now() });
   async function invite(name: string, customer = newPortalId()): Promise<Person> {
-    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId();
+    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId(), deal = newPortalSecret(), file = newPortalId(), fileKey = newPortalSecret(), shop = await shopOf(customer, [shelf(newPortalId()), shelf(newPortalId(), { vat: 'zero', prices: [[1, 6.5]] })]);
+    const talk = [{ at: time, who: 'Jo Marker', us: true, text: `Marker hello to ${name}`, about: [], files: [{ id: file, name: 'Marker plan.pdf', type: 'application/pdf', size: 6, key: fileKey }] }];
     expect((await biscuit('PUT', `${customer}/access/${made.id}`, made.forPortal)).status).toBe(200);
-    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)])))).status).toBe(200);
-    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref };
+    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)], [contract(deal)], { shop, talk })))).status).toBe(200);
+    expect((await biscuitFile(customer, file, await lockFile(customer, file, fileKey, new TextEncoder().encode(`Marker file for ${name}`).buffer as ArrayBuffer))).status).toBe(200);
+    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref, deal, item: shop.items[0], file, fileKey };
   }
   const cookieFrom = (r: Response) => /^__Host-portal=([^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
   async function signIn(p: Person) { p.cookie = cookieFrom(await call(p.link, { method: 'POST' })); expect(p.cookie).not.toBe(''); return p; }
@@ -37,7 +45,14 @@ describe.skipIf(!sqlite)('the customer portal', () => {
 
   /** Sends one of the page's forms. The token is the page's own unless a test says otherwise. */
   const post = async (p: Person, path: string, fields: Record<string, string>, turn = 0) => call(path, { method: 'POST', cookie: p.cookie, body: new URLSearchParams({ token: await formToken(secretOf(p), `send|${turn}`), ...fields }).toString() });
+  /** The conversation's form, which can have a file with it. */
+  const say = async (p: Person, fields: Record<string, string | File>, turn = 0, init: Parameters<typeof call>[1] = {}) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ token: await formToken(secretOf(p), `send|${turn}`), ...fields })) form.append(k, v);
+    return call('/talk', { method: 'POST', cookie: p.cookie, body: form, ...init });
+  };
   const waiting = async (p: Person) => (await (await biscuit('GET', `${p.customer}/sends`)).json()).sends;
+  const talks = async (p: Person) => (await (await biscuit('GET', `${p.customer}/talks`)).json()).sends;
 
   let pat: Person, sam: Person;
   beforeEach(async () => {
@@ -78,15 +93,63 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   const ATTACKS: Record<RouteName, () => Promise<Attack[]>> = {
     answer: async () => [
       ...(await sending('/answer', { quote: pat.ref, say: 'yes', name: 'Pat' })),
-      ...[{ quote: sam.ref }, { quote: newPortalId() }, { quote: '' }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: ' \u200b ' }].map((bad) => () => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Pat', ...bad })),
+      ...[{ quote: sam.ref }, { quote: newPortalId() }, { quote: '' }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: ' \u200b ' }, { quote: pat.deal }].map((bad) => () => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Pat', ...bad })),
     ],
+    sign: async () => [
+      ...(await sending('/sign', { contract: pat.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD })),
+      ...[{ contract: sam.deal }, { contract: newPortalSecret() }, { contract: '' }, { contract: pat.ref }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: 'P' }, { name: 'Paweł' }, { name: ' \u200b\u202e ' }, { agree: '' }, { agree: 'yes' },
+        { code: '' }, { code: '1234567' }, { code: GOOD.slice(1) }, { code: `${GOOD}0` }, { code: 'abcdefg' }, { say: 'no' }, { say: 'no', text: ' \n' }, { say: 'no', text: 'x'.repeat(2001) }]
+        .map((bad) => () => post(pat, '/sign', { contract: pat.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD, ...bad })),
+    ],
+    checkOrder: async () => {
+      const n = `n.${pat.item.id}`;
+      return [
+        ...(await sending('/order/check', { [n]: '2' })),
+        ...['0', '', '-1', '1.5', '1e3', '10000', '1e9', 'two', '+2', '0x2', '٢', '2 2', '1,000'].map((v) => () => post(pat, '/order/check', { [n]: v })),
+        ...[sam.item.id, sam.item.ref, pat.item.ref, newPortalId(), '', '__proto__'].map((id) => () => post(pat, '/order/check', { [`n.${id}`]: '1' })),
+        () => post(pat, '/order/check', {}), () => post(pat, '/order/check', { [n]: '1', note: 'x'.repeat(1001) }),
+        async () => call('/order/check', { method: 'POST', cookie: pat.cookie, body: `token=${await formToken(secretOf(pat), 'send|0')}&${n}=1&${n}=2` }),
+        async () => post(pat, '/order/check', Object.fromEntries(Array.from({ length: 51 }, () => [`n.${newPortalId()}`, '1']))),
+      ];
+    },
+    sendOrder: async () => {
+      const i = (n: string, id = pat.item.id, ref = pat.item.ref) => `${id}.${ref}.${n}`;
+      return [
+        ...(await sending('/order', { i: i('2') })),
+        ...['0', '', '-1', '1.5', '1e3', '10000', '1e9', 'two', '02', ' 2'].map((v) => () => post(pat, '/order', { i: i(v) })),
+        ...[i('1', sam.item.id, sam.item.ref), i('1', sam.item.id), i('1', newPortalId()), i('1', ''), '', 'x', `${i('1')}.1`, `${pat.item.id}.1`].map((v) => () => post(pat, '/order', { i: v })),
+        () => post(pat, '/order', {}), () => post(pat, '/order', { [`n.${pat.item.id}`]: '1' }), () => post(pat, '/order', { i: i('1'), note: 'x'.repeat(1001) }),
+        async () => call('/order', { method: 'POST', cookie: pat.cookie, body: `token=${await formToken(secretOf(pat), 'send|0')}&i=${i('1')}&i=${i('2')}` }),
+      ];
+    },
+    orders: async () => api('GET', () => `${pat.customer}/orders`),
+    doneOrder: async () => api('DELETE', () => `${pat.customer}/orders/${newPortalId()}`),
     message: async () => [...(await sending('/message', { text: 'Hello' })), ...['', '  \n ', 'x'.repeat(2001)].map((text) => () => post(pat, '/message', { text }))],
+    talk: async () => [
+      ...Object.values(swaps()).map((cookie) => async () => say(pat, { text: 'Hello', token: await formToken(secretOf(pat), 'send|0') }, 0, { cookie })),
+      ...['', 'x', await formToken(secretOf(sam), 'send|0'), await formToken(secretOf(pat), 'send|1'), await formToken(secretOf(pat), 'sign-out')].map((token) => () => say(pat, { text: 'Hello', token })),
+      ...[null, 'null', 'https://relay.test', 'http://portal.test'].map((origin) => () => say(pat, { text: 'Hello' }, 0, { origin })),
+      ...['', ' \n ', 'x'.repeat(2001)].map((text) => () => say(pat, { text })),
+      () => say(pat, { text: 'Hello', file: new File([new Uint8Array(MAX_PORTAL_FILE + 1)], 'big.bin') }), () => say(pat, { text: 'Hello', file: new File([new Uint8Array(MAX_PORTAL_FILE + 100_000)], 'bigger.bin') }),
+      () => post(pat, '/talk', { text: 'Not that kind of form' }), async () => call('/talk', { method: 'POST', cookie: pat.cookie, body: 'nonsense' }),
+    ],
+    file: async () => [
+      ...Object.values(swaps()).map((cookie) => () => call(`/file/${pat.file}`, { cookie })),
+      ...[sam.file, newPortalId(), 'x', '..%2f..', pat.customer, `${pat.file}x`].map((id) => () => call(`/file/${id}`, { cookie: pat.cookie })),
+      () => call(`/file/${pat.file}`, { token: TOKEN }), () => call(`/file/${pat.file}`, { method: 'PUT', cookie: pat.cookie, token: TOKEN }),
+    ],
+    files: async () => api('GET', () => `${pat.customer}/files`),
+    getFile: async () => api('GET', () => `${pat.customer}/files/${pat.file}`),
+    putFile: async () => [...api('PUT', () => `${pat.customer}/files/${newPortalId()}`), () => biscuitFile(pat.customer, 'x', new Uint8Array(50)), () => biscuitFile(pat.customer, newPortalId(), new Uint8Array(28)), () => biscuitFile(pat.customer, newPortalId(), new Uint8Array(MAX_PORTAL_FILE + 29)), () => biscuitFile(newPortalId(), newPortalId(), new Uint8Array(50))],
+    dropFile: async () => api('DELETE', () => `${pat.customer}/files/${pat.file}`),
     newLink: async () => ['PUT', 'DELETE', 'PATCH'].map((method) => () => call('/new-link', { method, cookie: pat.cookie, token: TOKEN })),
     askLink: async () => [
       ...[null, 'null', 'https://relay.test'].map((origin) => () => call('/new-link', { method: 'POST', origin, body: 'email=pat%40example.com' })),
       ...['', 'pat', 'a@b', '<b>@example.com', `${'x'.repeat(250)}@example.com`].map((email) => () => call('/new-link', { method: 'POST', body: new URLSearchParams({ email }).toString() })),
     ],
     sends: async () => api('GET', () => `${pat.customer}/sends`),
+    talks: async () => api('GET', () => `${pat.customer}/talks`),
+    doneTalk: async () => api('DELETE', () => `${pat.customer}/talks/${newPortalId()}`),
     doneSend: async () => api('DELETE', () => `${pat.customer}/sends/${newPortalId()}`),
     forgetAnswer: async () => api('DELETE', () => `${pat.customer}/answers/${pat.ref}`),
     inbox: async () => badTokens.map((token) => () => call('/api/inbox', { token })),
@@ -129,6 +192,59 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     });
   }
 
+  it('gives each side’s files only to the other, and only to save', async () => {
+    const mine = await call(`/file/${pat.file}`, { cookie: pat.cookie });
+    expect([await mine.text(), mine.headers.get('content-type'), mine.headers.get('content-security-policy')]).toEqual(['Marker file for Pat Marker-Patel', 'application/octet-stream', "default-src 'none'; sandbox"]);
+    expect(mine.headers.get('content-disposition')).toBe(`attachment; filename="Marker plan.pdf"; filename*=UTF-8''Marker%20plan.pdf`);
+    // Even someone holding Sam's copy of Pat's file can't open it as Sam's: it's locked for Pat.
+    expect((await biscuitFile(sam.customer, pat.file, new Uint8Array(await (await biscuit('GET', `${pat.customer}/files/${pat.file}`)).arrayBuffer()))).status).toBe(200);
+    expect((await call(`/file/${pat.file}`, { cookie: sam.cookie })).status).toBe(404);
+    // One of theirs, with an awkward name.
+    const r = await say(pat, { text: 'Here’s the leak', file: new File(['Marker photo'], 'a\r\nSet-Cookie: x="1.html', { type: 'text/html' }) });
+    expect([r.status, r.headers.get('location')]).toEqual([303, '/']);
+    expect(await waiting(pat)).toEqual([]); // where an older Biscuit looks
+    const [sent] = await talks(pat), body: any = await openReply(pat.customer, pat.id, sent.id, pat.replyKey, sent.body);
+    expect(body).toMatchObject({ kind: 'talk', text: 'Here’s the leak', at: expect.any(Number) });
+    expect(body.file.name).not.toMatch(/[\r\n]/);
+    const held = new Uint8Array(await (await biscuit('GET', `${pat.customer}/files/${body.file.id}`)).arrayBuffer());
+    expect(new TextDecoder().decode(await openPortalFile(pat.customer, body.file.id, body.file.key, held))).toBe('Marker photo');
+    await expect(openPortalFile(sam.customer, body.file.id, body.file.key, held)).rejects.toThrow();
+    // It isn't listed with the business's own, and they can't fetch it back.
+    expect((await (await biscuit('GET', `${pat.customer}/files`)).json()).files).toEqual([pat.file]);
+    expect((await call(`/file/${body.file.id}`, { cookie: pat.cookie })).status).toBe(404);
+    expect(objectFor(pat.customer).everything()).not.toMatch(/Marker|leak|html/);
+    expect(chatFileId(portalFileId('0189f0aa-1234-4abc-8def-0123456789ab'))).toBe('0189f0aa-1234-4abc-8def-0123456789ab');
+  });
+
+  it('takes a conversation’s form once, within limits, and clears up after itself', async () => {
+    const both = await Promise.all([say(pat, { text: 'One' }), say(pat, { text: 'One' })]);
+    expect(both.map((r) => r.status).sort()).toEqual([303, 409]);
+    for (let n = 1; n < TALKS_A_DAY; n++) expect((await say(pat, { text: 'x' }, n)).status).toBe(303);
+    expect((await say(pat, { text: 'x' }, TALKS_A_DAY)).status).toBe(429);
+    for (let n = 0; n < FILES_A_DAY; n++) expect((await say(sam, { text: '', file: new File(['x'], 'x.txt') }, n)).status).toBe(303);
+    expect((await say(sam, { text: '', file: new File(['x'], 'x.txt') }, FILES_A_DAY)).status).toBe(429);
+    expect((await say(sam, { text: 'Words still go' }, FILES_A_DAY)).status).toBe(303);
+    const count = () => new Set(JSON.parse(objectFor(sam.customer).everything()).flat().filter((r: any) => r.part === 0).map((r: any) => r.id)).size;
+    expect(count()).toBe(FILES_A_DAY + 1);
+    expect((await talks(sam)).length).toBe(FILES_A_DAY + 1);
+    // Not collected for 30 days: theirs go. Everything goes with the last link.
+    time += 29 * DAY; await call('/', { cookie: sam.cookie }); time += 2 * DAY; await objectFor(sam.customer).store.sweep();
+    expect([count(), (await talks(sam)).length]).toEqual([1, 0]);
+    await biscuit('DELETE', `${sam.customer}/access/${sam.id}`);
+    expect(objectFor(sam.customer).tables()).toBe(0);
+  });
+
+  it('refuses a conversation that isn’t open', async () => {
+    const reply = await newReplyKeys();
+    await biscuit('PUT', `${pat.customer}/access/${pat.id}/copy`, await lockCopy(pat.customer, pat.id, pat.publicKey, copyFor(pat.name, reply.publicKey)));
+    expect((await say(pat, { text: 'Hello?' })).status).toBe(403);
+    expect((await call(`/file/${pat.file}`, { cookie: pat.cookie })).status).toBe(404);
+    const html = await text(await call('/', { cookie: pat.cookie }));
+    expect([html.includes('action="/talk"'), html.includes('action="/message"')]).toEqual([false, true]);
+    await biscuit('PUT', `${pat.customer}/access/${pat.id}/copy`, await lockCopy(pat.customer, pat.id, pat.publicKey, { ...copyFor(pat.name, reply.publicKey), supplier: true }));
+    expect((await post(pat, '/message', { text: 'Lost words' })).status).toBe(403);
+  });
+
   it('passes on a yes once, locked, saying exactly what was shown', async () => {
     const both = await Promise.all([1, 2, 3].map(() => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: '  Pat\u202e\n Jones ' })));
     expect(both.map((r) => r.status).sort()).toEqual([303, 409, 409]);
@@ -150,6 +266,31 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     // It rang once, for the right customer, and says nothing about it but its ID.
     const items = (await (await call('/api/inbox', { token: TOKEN })).json()).items;
     expect(items.map((i: any) => [i.kind, i.body])).toEqual([['ring', pat.customer]]);
+  });
+
+  it('passes on a signature once, locked, and says when', async () => {
+    expect((await (await call('/', { cookie: pat.cookie })).text()).includes('action="/sign"')).toBe(true);
+    const good = { contract: pat.deal, say: 'yes', name: '  Pat\u202e\n O’Neil ', agree: 'on', code: '123 45-66' };
+    expect((await Promise.all([1, 2, 3].map(() => post(pat, '/sign', good)))).map((r) => r.status).sort()).toEqual([303, 409, 409]);
+    const [send, ...rest] = await waiting(pat); expect(rest).toEqual([]); expect(JSON.stringify(send)).not.toMatch(/Neil|Marker|1234566/);
+    expect(await openReply(pat.customer, pat.id, send.id, pat.replyKey, send.body)).toEqual({ kind: 'signed', name: 'Pat O’Neil', code: '1234566', contract: { ref: pat.deal, id: 'c1', title: 'Marker agreement', version: 2 }, at: expect.any(Number) });
+    const html = await (await call('/', { cookie: pat.cookie })).text();
+    expect([html.includes('You signed this on 15 January 2027'), html.includes('AAAA-AAAA-AAAA-AAAA'), html.includes('action="/sign"')]).toEqual([true, true, false]);
+    expect((await post(pat, '/sign', { ...good, say: 'no', text: 'Wait' }, 1)).status).toBe(303); expect((await waiting(pat)).length).toBe(1); // one answer each
+    await biscuit('DELETE', `${pat.customer}/answers/${pat.deal}`); expect(await (await call('/', { cookie: pat.cookie })).text()).toContain('action="/sign"');
+  });
+  it('gives the same answer whatever the code, so it can’t be guessed', async () => {
+    const answers: [number, string | null, string][] = [];
+    for (const code of [GOOD, '7654320', '0000000']) { const p = await signIn(await invite('Pat')); const r = await post(p, '/sign', { contract: p.deal, say: 'yes', name: 'Pat', agree: 'on', code }); answers.push([r.status, r.headers.get('location'), (await (await call('/', { cookie: p.cookie })).text()).match(/class="said">[^.]*/)![0]]); }
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1); expect(answers[0][0]).toBe(303);
+  });
+  it('takes no signature on one that has run out, is signed already, or came in any way wrong', async () => {
+    for (const [over, shown] of [[{ by: '2020-01-01' }, true], [{ signed: { name: 'Pat', at: 1 } }, true], [{ ref: '' }, true], [{ text: 'x'.repeat(60_001) }, false], [{ text: 'a\u202eb' }, false], [{ text: 'a\u200bb' }, false], [{ title: '' }, false], [{ facts: [['a']] }, false], [{ facts: 'x' }, false], [{ version: '2' }, false], [{ print: 'x' }, false], [{ code: 'no' }, false], [{ by: 'soon' }, false], [{ oursSigned: { name: 'x' } }, false]] as [object, boolean][]) {
+      const p = await signIn(await invite('Pat')), copy = copyFor('Pat', (await newReplyKeys()).publicKey, [], [contract(p.deal, over)]);
+      await biscuit('PUT', `${p.customer}/access/${p.id}/copy`, await lockCopy(p.customer, p.id, p.publicKey, copy)); const html = await (await call('/', { cookie: p.cookie })).text();
+      expect([html.includes('Marker agreement') || html.includes('Marker words'), html.includes('action="/sign"')], JSON.stringify(over).slice(0, 60)).toEqual([shown, false]);
+      expect([(await post(p, '/sign', { contract: p.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD })).status, await waiting(p)]).toEqual([409, []]);
+    }
   });
 
   it('takes no answer to a quote that has run out, been accepted, or can’t all be shown', async () => {
@@ -272,7 +413,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   it('tells Biscuit which links and devices there are, with nothing that opens one', async () => {
     time += 5 * DAY;
     const r = await biscuit('GET', pat.customer), said = await r.text();
-    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }] });
+    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign', 'order', 'talk'] });
     for (const s of [secretOf(pat), pat.linkSecret]) expect(said).not.toContain(s);
   });
 

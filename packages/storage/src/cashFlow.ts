@@ -58,13 +58,18 @@ export function usualDelay(inv: Invoice, all: Invoice[]): number {
   return Math.min(90, Math.max(0, Math.round(late.reduce((a, b) => a + b, 0) / late.length)));
 }
 
-export interface WaitingBill { counterparty?: string; reference?: string; grossAmount?: number; type?: string; status?: string; invoiceDate?: string; timestamp?: string; category?: string }
+export interface WaitingBill { counterparty?: string; reference?: string; grossAmount?: number; type?: string; status?: string; invoiceDate?: string; timestamp?: string; category?: string; /** Tax to hold back when it's paid. The amount is already less this. */ cis?: { deducted?: number } }
 
-export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments Stripe hasn't paid out yet. */ withStripe?: number; /** Wages, PAYE and pensions recorded and not yet paid. */ pay?: { label: string; due?: string; amount: number }[] }): CashFlow {
+/** When a waiting bill is expected to be paid. Suppliers' bills get 30 days. Money owed to staff and refunds go out this week. */
+export function billDue(b: WaitingBill, today: string): string {
+  return b.category === 'Supplier Payable' ? addDays((b.invoiceDate || b.timestamp || today).slice(0, 10), 30) : today;
+}
+
+export function cashFlow(input: { today: string; start: number; invoices: Invoice[]; bills: WaitingBill[]; plan: PlannedMoney[]; /** Card payments that haven't been paid out yet. */ withStripe?: number; /** Wages, PAYE, pensions and CIS tax recorded and not yet paid. */ pay?: { label: string; due?: string; amount: number }[] }): CashFlow {
   const { today } = input;
   const end = addDays(today, WEEKS * 7 - 1);
   const items: CashItem[] = [];
-  if (pence(input.withStripe) > 0) items.push({ date: addDays(today, 3), label: 'Card payments Stripe hasn’t paid out yet, before its fee', amount: pence(input.withStripe) / 100, direction: 'in', kind: 'planned' });
+  if (pence(input.withStripe) > 0) items.push({ date: addDays(today, 3), label: 'Card payments not paid out yet, before fees', amount: pence(input.withStripe) / 100, direction: 'in', kind: 'planned' });
   for (const i of input.invoices) {
     if (!isOpen(i)) continue;
     const amount = pence(invoiceTotals(i).balance * i.fxRate);
@@ -77,9 +82,7 @@ export function cashFlow(input: { today: string; start: number; invoices: Invoic
   }
   for (const b of input.bills) {
     if (b.type !== 'outgoing' || b.status !== 'Pending' || pence(b.grossAmount) <= 0) continue;
-    const got = (b.invoiceDate || b.timestamp || today).slice(0, 10);
-    // Suppliers' bills get 30 days. Money owed to staff and refunds go out this week.
-    const due = b.category === 'Supplier Payable' ? addDays(got, 30) : today;
+    const due = billDue(b, today);
     items.push({ date: due < today ? today : due, label: [b.counterparty, b.reference].filter(Boolean).join(' · '), amount: pence(b.grossAmount) / 100, direction: 'out', kind: 'bill', ...(due < today ? { late: true } : {}) });
   }
   for (const o of input.pay ?? []) {

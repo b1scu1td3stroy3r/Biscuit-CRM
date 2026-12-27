@@ -3,7 +3,14 @@
 // and purchase orders need someone senior to approve them, and which kinds of
 // sales order it takes. Pure rules; saved under one settings key.
 
+import { cleanOwnFields, OwnField, ownFieldsProblem } from './ownFields';
 import { rank, Tier } from './progression';
+import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
+import { cleanPipelines, Pipeline, pipelinesProblem } from './pipelines';
+import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
+import { cleanReward, ReferralReward, rewardProblem } from './referrals';
+import { cleanTerritories, territoriesProblem, Territory } from './territories';
+import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
 export type OrgShape = 'sole_trader' | 'flat' | 'hierarchical' | 'matrix' | 'multi_site';
@@ -24,8 +31,26 @@ export interface BusinessStructure {
   leave: LeaveApproval;
   /** One person enters a supplier's bank details, and a different one confirms them (bankVotes.ts). */
   twoForPayments?: boolean;
+  /** They sell over the counter, so everyone sees the till (till.ts). */
+  till?: boolean;
   /** How quickly customers' tickets should be answered and sorted out (ticketTargets.ts). None until someone sets them. */
   tickets?: TicketTargets;
+  /** What has to happen before a customer moves on (salesSteps.ts). None until someone adds them. */
+  salesSteps?: SalesStep[];
+  /** Competitors, and what to say when they come up (competitors.ts). */
+  competitors?: Competitor[];
+  /** What someone gets for sending a new customer (referrals.ts). None until someone sets it. */
+  referralReward?: ReferralReward;
+  /** What customers earn by spending (loyalty.ts). None until someone sets it. */
+  loyalty?: Loyalty;
+  /** Pipelines of the business's own, beside the main one (pipelines.ts). None until someone adds them. */
+  pipelines?: Pipeline[];
+  /** What customers ordering in the portal are told about delivery (portalShop.ts). */
+  deliveryNote?: string;
+  /** Who looks after which area (territories.ts). None until someone adds them. */
+  territories?: Territory[];
+  /** The business's own fields on customers, jobs, stock and suppliers (ownFields.ts). */
+  ownFields?: OwnField[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -91,6 +116,13 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const shape = (raw?.shape && raw.shape in SHAPE_LABEL ? raw.shape : 'hierarchical') as OrgShape;
   const p = preset(shape);
   const tickets = cleanTargets(raw?.tickets);
+  const salesSteps = cleanSteps(raw?.salesSteps);
+  const competitors = cleanCompetitors(raw?.competitors);
+  const referralReward = cleanReward(raw?.referralReward);
+  const loyalty = cleanLoyalty(raw?.loyalty);
+  const pipelines = cleanPipelines(raw?.pipelines);
+  const territories = cleanTerritories(raw?.territories);
+  const ownFields = cleanOwnFields(raw?.ownFields);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -99,7 +131,16 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     rules: Array.isArray(raw?.rules) ? raw!.rules.filter((r) => r && r.kind in RULE_LABEL && r.threshold >= 0 && [1, 2, 3].includes(r.rank)) : p.rules,
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
+    ...(raw?.till === true ? { till: true } : {}),
     ...(tickets ? { tickets } : {}),
+    ...(salesSteps.length ? { salesSteps } : {}),
+    ...(competitors.length ? { competitors } : {}),
+    ...(referralReward ? { referralReward } : {}),
+    ...(loyalty ? { loyalty } : {}),
+    ...(pipelines.length ? { pipelines } : {}),
+    ...(typeof raw?.deliveryNote === 'string' && raw.deliveryNote.trim() ? { deliveryNote: raw.deliveryNote.trim().slice(0, 1000) } : {}),
+    ...(territories.length ? { territories } : {}),
+    ...(ownFields.length ? { ownFields } : {}),
   };
 }
 
@@ -112,6 +153,20 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (s.shape === 'multi_site' && !s.sites.length) errs.push('Add at least one site.');
   const late = s.tickets && targetsProblem(s.tickets);
   if (late) errs.push(late);
+  const own = s.ownFields && ownFieldsProblem(s.ownFields);
+  if (own) errs.push(own);
+  const steps = s.salesSteps && stepsProblem(s.salesSteps, s.ownFields);
+  if (steps) errs.push(steps);
+  const rivals = s.competitors && competitorsProblem(s.competitors);
+  if (rivals) errs.push(rivals);
+  const reward = s.referralReward && rewardProblem(s.referralReward);
+  if (reward) errs.push(reward);
+  const loyal = s.loyalty && loyaltyProblem(s.loyalty);
+  if (loyal) errs.push(loyal);
+  const lines = s.pipelines && pipelinesProblem(s.pipelines);
+  if (lines) errs.push(lines);
+  const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
+  if (areas) errs.push(areas);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

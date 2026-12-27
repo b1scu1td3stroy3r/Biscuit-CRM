@@ -2,6 +2,7 @@
 
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
+import { changeHold } from '../packages/storage/src/companyCheck';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
@@ -55,6 +56,8 @@ import { useRecords } from '../packages/storage/src/useRecords';
 import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
+import { OpenTills } from './TillDesk';
+import { useWanted } from './openRecord';
 import BankMatchDesk from './BankMatchDesk';
 import ExpensesDesk from './ExpensesDesk';
 import FixedAssets from './FixedAssets';
@@ -297,6 +300,7 @@ export default function FinanceDesk({
     return startOn || 'dashboard';
   });
   useEffect(() => { if (newInvoice) setActiveTab('invoices'); }, [newInvoice]);
+  useWanted('invoice', () => setActiveTab('invoices'));
   const [isGiftAidEnabled, setIsGiftAidEnabled] = useState(false);
   const [giftAidClaims, setGiftAidClaims] = useState<GiftAidClaim[]>([]);
   const [isNewGiftAidModalOpen, setIsNewGiftAidModalOpen] = useState(false);
@@ -572,6 +576,7 @@ export default function FinanceDesk({
     if (!contact.id) return;
     await db.contacts.update(contact.id, {
       ...updates,
+      ...(updates.creditHold === undefined ? {} : changeHold(updates.creditHold)),
       updatedAt: new Date().toISOString()
     });
 
@@ -1886,6 +1891,7 @@ export default function FinanceDesk({
               {vatReturn.warnings.map((w) => (
                 <p key={w} className="text-amber-400">{w}</p>
               ))}
+              <OpenTills to={`${vatYear}-${quarterDates[1]}`} />
             </div>
 
             <HmrcVatPanel

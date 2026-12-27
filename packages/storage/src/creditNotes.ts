@@ -107,9 +107,11 @@ export function creditProblem(e: { refund: number; tooMuch: number }): string | 
 /** Lines from a customer's dispatched orders that could still come back, with what they were charged. */
 export function returnable(contactId: number | undefined, orders: any[]): (Omit<ReturnedItem, 'qty' | 'restock'> & { orderNumber: string; invoiceId?: string; max: number; unitPrice: number; code: VatCode })[] {
   return orders.filter((o) => o.status === 'Dispatched' && contactId != null && o.contactId === contactId).flatMap((o) =>
-    ((o.items || []) as (OrderLine & { returnedQty?: number })[]).flatMap((l, i) => {
+    ((o.items || []) as (OrderLine & { returnedQty?: number; paidEach?: number; vatCode?: VatCode; bundle?: string })[]).flatMap((l, i) => {
       const max = (Number(l.quantity) || 0) - (Number(l.returnedQty) || 0);
       const v = o.lineValues?.length === o.items.length ? o.lineValues[i] : o.lineValues?.find((x: any) => x.name === l.name);
+      // Part of a bundle: its own share of what the bundle cost, never the bundle's price.
+      if (max > 0 && Number.isFinite(l.paidEach)) return [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.bundle ? `${l.name}, from ${l.bundle}` : l.name, max, unitPrice: l.paidEach!, code: l.vatCode ?? 'standard' }];
       return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? 'standard') as VatCode }] : [];
     }));
 }

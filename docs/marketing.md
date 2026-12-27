@@ -37,6 +37,20 @@ Under UK data protection law people can object to being picked out for marketing
 
 There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
 
+## Trying two versions of a form
+
+Tick **Try two versions** on a website form to find out which brings in more enquiries. Version B starts as a copy: change its heading, introduction, reasons or button, or leave out a question. Then publish.
+
+- **Who sees what:** about half the visitors get each. There are no cookies and nothing is kept about who saw which, so someone who comes back may see the other one, and counts as another opening.
+- **On your website:** only the questions and the button show there, so only those are tried. The rest is tried on the form's own page.
+- **How it's going:** each form shows the openings, enquiries and rate for both. Someone who writes twice counts once, and spam doesn't count.
+- **When it's sure:** Biscuit waits for 100 openings of each and 20 enquiries, then only names a winner when the gap is much bigger than chance usually makes. You can look as often as you like. In simulations, two identical pages were given a winner about 3 times in 100.
+- **If it's quiet:** a small gap needs thousands of openings to settle, which a small business may never get. Try a big change, such as leaving out questions, rather than a different word.
+- **Ending it:** **Keep version A** or **Keep version B** shows that one to everyone. How it went stays under **Finished tests**.
+- **Changing either version** starts the count again, so results never mix two different pages. A test can run for up to 190 days.
+
+It needs your relay to be the latest version: [deploy it again](../workers/webhook-relay/README.md#deploy) first. It's for form pages, not campaign emails, booking pages or the rest of your website.
+
 ## Meeting booking
 
 Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.
@@ -69,7 +83,9 @@ There are no files, typing signals or automatic replies.
 **Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.
 
 - **What starts it:** a customer is added, someone moves to a stage, a lead becomes hot, a quote is sent or accepted, an invoice is paid or goes overdue, a customer ticket is resolved, or someone comes into one of your groups. Or nothing does, and you choose who with **Start for…**. Only things that happen after you switch it on count, and customers imported from a file don't.
-- **Steps:** wait, check (carry on only if…), email, add a task, move stage.
+- **Steps:** wait, check (carry on only if…), email, add a task, move stage, split, finish.
+- **Splits** send people two ways, depending on a check or on what they do: accept a quote or turn it down, pay an invoice, buy, or get in touch. Tick **Wait for it, up to** and they go the **yes** way as soon as it happens, or the **no** way when the time is up. Both then carry on with the steps below, unless they reach a **Finish**. You can put splits inside splits, up to 3 deep.
+- **What a split goes by:** if a quote or an overdue invoice set it off, it asks about that one. Otherwise it's anything since they started. If the quote was deleted or replaced by a newer version, it stops instead of taking that for a no. It can't see whether someone opened an email, clicked a link or replied.
 - **Start for…** takes a group or one customer. It shows who'll start and who's left out: anyone part-way through it, anyone who started it in the last 30 days and, unless you say otherwise, anyone part-way through another follow-up. People who can't be emailed only get the other steps.
 - **Groups:** people already in a group when you switch it on aren't started, only those who come in later. If you change the group's rules, Biscuit asks before starting anyone that brings in.
 - **Stopping early:** tick **they buy** (they accept a quote, or you issue an invoice) or **they get in touch** (a website form, booking or chat, a ticket, or a call you've logged where you spoke). It's checked every minute while Biscuit is open, and again before each email. A sale that set the automation off doesn't count.

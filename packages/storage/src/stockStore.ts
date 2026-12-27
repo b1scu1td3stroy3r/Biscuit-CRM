@@ -18,6 +18,8 @@ import { postingsForPurchaseInvoice, splitNet } from './vat';
 import { batchKey, holdings, loose, movesOf, partsProblem, StockPart, suggest } from './warehouse';
 
 const now = () => new Date().toISOString();
+/** Things measured in kg or metres: 0.1 + 0.2 is 0.3 here. */
+const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function withStatus(i: InventoryItem): InventoryItem {
   const level = { sku: i.sku, name: i.name, onHand: Number(i.onHand) || 0, reserved: Number(i.reserved) || 0, reorderPoint: i.reorderPoint, reorderQty: i.reorderQty };
@@ -32,7 +34,9 @@ export async function findItem(sku: string): Promise<InventoryItem | undefined> 
 /** Moves stock and records why. Creates the item on goods in if it doesn't exist yet. */
 export async function moveStock(p: { /** For a movement that must only happen once, whoever records it. */ id?: string; sku: string; type: MovementType; onHandDelta: number; reservedDelta: number; ref?: string; note?: string; by?: string; name?: string; location?: string;
   /** Which places and batches. Left out, stock going out comes from wherever it is, except batches and serial numbers, which are never guessed. */
-  parts?: StockPart[] }) {
+  parts?: StockPart[];
+  /** It has already gone, so record it even if the count says there weren't enough. */
+  short?: boolean }) {
   const sku = normaliseSku(p.sku);
   await db.transaction('rw', db.inventory, db.stockMovements, async () => {
     let item = await findItem(sku);
@@ -41,19 +45,22 @@ export async function moveStock(p: { /** For a movement that must only happen on
       const id = await db.inventory.add(withStatus({ sku, name: p.name || sku, category: 'General', binLocation: p.location || '', onHand: 0, reserved: 0, availableToSell: 0, status: 'Critical', updatedAt: now() }));
       item = await db.inventory.get(id);
     }
-    const next = withStatus({ ...item!, onHand: (Number(item!.onHand) || 0) + p.onHandDelta, reserved: Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta), binLocation: p.location || item!.binLocation });
-    if (next.onHand < 0 && p.type !== 'adjust') throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
+    const next = withStatus({ ...item!, onHand: tidy((Number(item!.onHand) || 0) + p.onHandDelta), reserved: tidy(Math.max(0, (Number(item!.reserved) || 0) + p.reservedDelta)), binLocation: p.location || item!.binLocation });
+    if (next.onHand < 0 && p.type !== 'adjust' && !p.short) throw new Error(`Not enough ${item!.name} in stock (${item!.onHand} on hand).`);
     let parts: StockPart[] | undefined = p.parts?.map((x) => ({ place: x.place || undefined, batch: x.batch?.trim() ? batchKey(x.batch) : undefined, expires: x.expires || undefined, qty: x.qty }));
     if (parts?.length || (!parts && p.onHandDelta < 0 && !item!.tracks)) {
-      const held = holdings(movesOf(item!, await db.stockMovements.toArray()));
+      // Only this item's, by its code or its ID: loading every movement makes a till slow.
+      const byCode = db.stockMovements.where('sku').anyOf([...new Set([item!.sku, sku])]);
+      const mine = await (item!.syncId ? byCode.or('itemSyncId').equals(item!.syncId) : byCode).toArray();
+      const held = holdings(movesOf(item!, mine));
       const problem = parts && partsProblem(parts, p.onHandDelta, item!, held);
       if (problem) throw new Error(problem);
       if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, now().slice(0, 10)).parts.map((x) => ({ ...x, qty: -x.qty }));
     }
-    await db.inventory.update(item!.id!, next);
+    await db.inventory.update(item!.id!, { ...next });
     await db.stockMovements.add({ id: p.id ?? newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
       // What actually changed: reserved never goes below zero, and history must add up to the count.
-      reservedDelta: next.reserved - (Number(item!.reserved) || 0), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });
+      reservedDelta: tidy(next.reserved - (Number(item!.reserved) || 0)), ...(parts?.length ? { parts } : {}), ref: p.ref, note: p.note, by: p.by, at: now() });
   });
 }
 
@@ -61,7 +68,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
 export async function countStock(sku: string, counted: number, reason: string, by?: string) {
   const item = await findItem(sku);
   if (!item) throw new Error('Item not found.');
-  const delta = Math.round(counted) - (Number(item.onHand) || 0);
+  const delta = tidy(counted - (Number(item.onHand) || 0));
   if (delta === 0) return;
   if (counted < (Number(item.reserved) || 0)) throw new Error(`${item.reserved} are reserved for orders: release those first, or count again.`);
   await moveStock({ sku, type: 'adjust', onHandDelta: delta, reservedDelta: 0, note: reason, by });
@@ -87,10 +94,10 @@ export async function migrateLegacyStock(): Promise<number> {
 
 // ---------------------------------------------------------------- sales orders
 
-export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine, 'reservedQty' | 'status'>[], by?: string) {
+export async function reserveForOrder(orderNumber: string, lines: Omit<OrderLine, 'reservedQty' | 'status'>[], by?: string, /** For something that must only be reserved once, whoever does it. */ once?: string) {
   const stock = (await db.inventory.toArray()).map(i => ({ sku: normaliseSku(i.sku), name: i.name, onHand: i.onHand, reserved: i.reserved }));
   const plan = planReservation(lines, stock);
-  for (const m of plan.moves) await moveStock({ sku: m.sku, type: 'reserve', onHandDelta: 0, reservedDelta: m.qty, ref: orderNumber, by });
+  for (const [n, m] of plan.moves.entries()) await moveStock({ ...(once ? { id: `${once}-${n}-${m.sku}` } : {}), sku: m.sku, type: 'reserve', onHandDelta: 0, reservedDelta: m.qty, ref: orderNumber, by });
   return plan;
 }
 
@@ -157,7 +164,7 @@ export async function receiveGoods(poId: string, delivered: { index: number; qty
 export async function fillBackorders(sku: string, by?: string) {
   const item = await findItem(sku);
   if (!item) return;
-  const free = available({ onHand: item.onHand, reserved: item.reserved });
+  const free = tidy(available({ onHand: item.onHand, reserved: item.reserved }));
   if (free <= 0) return;
   const orders: any[] = await db.table('dispatchOrders').toArray();
   const plan = allocateBackorders(orders, sku, free);

@@ -1,30 +1,57 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Building2, Calendar, BookOpen, LayoutGrid, Plus, ArrowRight } from 'lucide-react';
-import { Contact } from '../packages/storage/src/db';
+import { CheckSquare, FileText, MessagesSquare, Search, Building2, Calendar, BookOpen, LayoutGrid, Plus, ArrowRight } from 'lucide-react';
+import { liveQuery } from 'dexie';
+import { db } from '../packages/storage/src/db';
+import { cleanDoc } from '../packages/storage/src/documents';
+import { Everything, findAll, Found } from '../packages/storage/src/findAll';
+import { cleanPage } from '../packages/storage/src/handbook';
+import { LinkKind, LINK_NAME } from '../packages/storage/src/messages';
+import { useRecordRows } from './useChat';
+import { useChat } from './useChat';
+
+const NONE: LinkKind[] = [];
+const ICONS: Record<Found['type'], any> = { record: Building2, task: CheckSquare, page: BookOpen, file: FileText, chatDoc: FileText, message: MessagesSquare };
 
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
-  contacts: Contact[];
   onSelectView: (view: 'kanban' | 'table' | 'gantt' | 'templates') => void;
   onOpenNewContact: () => void;
   onOpenNewMilestone: () => void;
   onOpenNewTemplate: () => void;
+  /** The kinds of record this person has a screen for. */
+  kinds: LinkKind[];
+  money: boolean;
+  onOpenFound: (f: Found) => void;
 }
 
 export default function CommandPalette({
   isOpen,
   onClose,
-  contacts,
+  kinds,
+  money,
   onSelectView,
   onOpenNewContact,
   onOpenNewMilestone,
   onOpenNewTemplate,
+  onOpenFound,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const chat = useChat();
+  const rows = useRecordRows(isOpen ? kinds : NONE);
+  const [rest, setRest] = useState<Pick<Everything, 'tasks' | 'pages' | 'files'>>({ tasks: [], pages: [], files: [] });
+  useEffect(() => {
+    if (!isOpen) return;
+    const s = liveQuery(async () => {
+      const [tasks, pages, docs] = await Promise.all([db.tasks.toArray(), db.handbook.toArray(), db.documents.toArray()]);
+      return { tasks, pages: pages.flatMap((p) => { const x = cleanPage(p); return x?.publishedAt ? [{ id: x.id, title: x.title, text: x.body }] : []; }), files: docs.flatMap((d) => { const x = cleanDoc(d); return x ? [{ id: x.id, title: x.title, about: [x.folder, x.aboutName, ...x.files.slice(0, 1).map((f) => f.name)].filter(Boolean).join(', ') }] : []; }) };
+    }).subscribe({ next: setRest, error: () => {} });
+    return () => s.unsubscribe();
+  }, [isOpen]);
+  const found = useMemo(() => (isOpen && query.trim().length > 1 ? findAll(query, { ...rest, rows, money, messages: chat?.messages ?? [], rooms: chat?.rooms ?? [], chatDocs: (chat?.docs ?? []).map((d) => ({ id: d.id, room: d.room, title: d.title, text: chat!.parts.filter((p) => p.docId === d.id).map((p) => p.text).join(' ') })) }) : []), [isOpen, query, rest, rows, money, chat]);
 
   // Reset query and selection whenever opened
   useEffect(() => {
@@ -33,17 +60,6 @@ export default function CommandPalette({
       setSelectedIndex(0);
     }
   }, [isOpen]);
-
-  const filteredContacts = useMemo(() => {
-    if (!query.trim()) return [];
-    const q = query.toLowerCase();
-    return contacts.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.company.toLowerCase().includes(q) ||
-        (c.crn && c.crn.includes(q))
-    );
-  }, [contacts, query]);
 
   const allActions = useMemo(() => {
     const list: Array<{
@@ -55,17 +71,7 @@ export default function CommandPalette({
       action: () => void;
     }> = [];
 
-    // 1. Matched contacts prioritized first
-    filteredContacts.forEach((c) => {
-      list.push({
-        id: `contact-${c.id}`,
-        label: c.name,
-        sublabel: `${c.company} ${c.crn ? `(#${c.crn})` : ''} • ${c.stage}`,
-        icon: Building2,
-        category: 'Contacts & Accounts',
-        action: () => onSelectView('table'),
-      });
-    });
+    found.forEach((f) => list.push({ id: `${f.type}-${f.type === 'record' ? `${f.kind}${f.row.id}` : f.type === 'message' ? `${f.message.room}${f.message.id}` : f.id}`, label: f.name, sublabel: f.about, icon: ICONS[f.type], category: f.type === 'record' ? LINK_NAME[f.kind] : f.type, action: () => onOpenFound(f) }));
 
     // 2. Action Shortcuts
     const actions = [
@@ -85,7 +91,7 @@ export default function CommandPalette({
       },
       {
         id: 'act-template',
-        label: 'Create Custom Sales Battlecard',
+        label: 'Write a quick action',
         category: 'Quick Actions',
         icon: BookOpen,
         action: onOpenNewTemplate,
@@ -106,7 +112,7 @@ export default function CommandPalette({
       },
       {
         id: 'nav-templates',
-        label: 'Jump to Template Vault',
+        label: 'Jump to Quick actions',
         category: 'Switch Views',
         icon: BookOpen,
         action: () => onSelectView('templates'),
@@ -122,7 +128,7 @@ export default function CommandPalette({
     }
 
     return list;
-  }, [filteredContacts, query, onOpenNewContact, onOpenNewMilestone, onOpenNewTemplate, onSelectView]);
+  }, [found, query, onOpenFound, onOpenNewContact, onOpenNewMilestone, onOpenNewTemplate, onSelectView]);
 
   // Keyboard navigation: Arrows, Enter, Escape
   useEffect(() => {
@@ -166,7 +172,7 @@ export default function CommandPalette({
           <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
           <input
             type="text"
-            placeholder="Search Contact Name, Revolut, CRN, or jump to actions..."
+            placeholder="Search everything: customers, invoices, jobs, messages, documents"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -181,7 +187,7 @@ export default function CommandPalette({
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {allActions.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">
-              No matching contacts or actions found.
+              Nothing matches. It only looks through screens you can open.
             </div>
           ) : (
             allActions.map((item, index) => {

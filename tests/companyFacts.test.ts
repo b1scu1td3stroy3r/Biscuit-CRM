@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
-import { saveCompany, savedCompany } from '../packages/storage/src/companyCheck';
+import { changeHold, saveCompany, savedCompany } from '../packages/storage/src/companyCheck';
 import { cleanProfile, CompanyFacts, companyNumber, findCompanies, inTrouble, lookUpCompany, notices, sayStatus, trades } from '../packages/storage/src/companyFacts';
+import { describeValue } from '../components/TeamSyncPanel';
+import { mergeCustomer } from '../packages/storage/src/sync/customerMerge';
 import { GET } from '../app/api/companies-house/route';
 
 const raw = { company_name: 'HARBOUR CAFE LIMITED', company_number: '01234567', company_status: 'active', type: 'ltd', date_of_creation: '2015-03-02', sic_codes: ['56102', '56103', '47110'], registered_office_address: { premises: '12', address_line_1: 'Quay Street', locality: 'Testford', postal_code: 'TE1 1ST' }, accounts: { next_accounts: { due_on: '2027-09-30', overdue: false }, last_accounts: { type: 'micro-entity' } }, confirmation_statement: { next_due: '2027-03-16', overdue: false }, links: { self: '/x', officers: '/y' } };
@@ -59,6 +61,20 @@ describe('saving it on the customer', () => {
     await saveCompany(1, facts({ status: 'administration' }), 'Sam'); await db.contacts.update(1, { creditHold: false, upfrontOnly: false });
     expect(await saveCompany(1, facts({ status: 'administration' }), 'Sam')).toEqual({ held: false }); expect((await c()).creditHold).toBe(false);
     expect(await saveCompany(1, facts({ status: 'liquidation' }), 'Sam')).toEqual({ held: true });
+  });
+  it('the reason goes when Finance lifts the hold, so the next one isn’t blamed on Companies House', async () => {
+    await saveCompany(1, facts({ status: 'administration' }), 'Sam');
+    await db.contacts.update(1, changeHold(false)); expect((await c()).creditHoldReason).toBeUndefined();
+    await db.contacts.update(1, changeHold(true)); expect((await c())).toMatchObject({ creditHold: true }); expect((await c()).creditHoldReason).toBeUndefined();
+  });
+  it('two people’s checks made apart are never mixed together, and read as words', () => {
+    const was = { name: 'Hannah', company: 'Harbour Café', phone: '1' }, held = { creditHold: true, creditHoldReason: 'Companies House: In administration' };
+    const a = { ...was, crn: '01234567', companyFacts: facts({ status: 'administration' }), ...held };
+    expect(mergeCustomer(was, [{ deleted: false, data: a }, { deleted: false, data: { ...was, creditHoldReason: 'Bounced cheque' } }])).toBeNull();
+    expect(mergeCustomer(was, [{ deleted: false, data: a }, { deleted: false, data: { ...was, companyFacts: facts() } }])).toBeNull();
+    expect(mergeCustomer(was, [{ deleted: false, data: a }, { deleted: false, data: { ...was, phone: '2' } }])).toMatchObject({ ...held, phone: '2' });
+    expect(describeValue('companyFacts', a.companyFacts)).toBe('HARBOUR CAFE LIMITED (01234567): In administration');
+    expect([describeValue('companyHouseStatus', 'liquidation'), describeValue('creditHold', true)]).toEqual(['In liquidation', 'Yes']);
   });
   it('leaves a reason somebody gave alone, and being struck off is only a warning', async () => {
     await db.contacts.update(1, { creditHold: true, creditHoldReason: 'Bounced cheque' }); await saveCompany(1, facts({ status: 'liquidation' }), 'Sam'); expect((await c()).creditHoldReason).toBe('Bounced cheque');

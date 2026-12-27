@@ -106,6 +106,7 @@ export default function RotaDesk({ me }: { me: EmployeeProfile }) {
 function ShiftForm({ me, f: first, d, mine, onClose }: { me: EmployeeProfile; f: Draft; d: Data; mine: EmployeeProfile[]; onClose: (text?: string) => void }) {
   const [f, setF] = useState(first);
   const [error, setError] = useState('');
+  useEffect(() => { const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [onClose]);
   const set = (p: Partial<Draft>) => setF((x) => ({ ...x, ...p }));
   const shift = { employeeId: f.employeeId, date: f.date, start: f.start, end: f.end, breakMinutes: f.breakMinutes.trim() === '' ? 0 : Number(f.breakMinutes), what: f.what };
   const bad = shiftProblem(shift), person = mine.find((p) => p.id === f.employeeId);

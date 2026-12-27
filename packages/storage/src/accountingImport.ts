@@ -7,6 +7,7 @@
 //   balances (a trial balance, or an account list with balances).
 // Pure functions: parsing, detection and mapping. Saving lives in the screen.
 
+import { OwnField, OwnValue, readOwn } from './ownFields';
 import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
 import { ACCOUNTS, type VatCode } from './vat';
@@ -158,6 +159,23 @@ export interface ImportedContact {
   billingAddress?: string;
   accountNumber?: string;
   vatNumber?: string;
+  /** The business's own fields (ownFields.ts), from columns with their names. */
+  customFields?: Record<string, OwnValue>;
+}
+
+/** Adds the business's own fields to what was read. `bad` counts cells that didn't fit, which are left empty. */
+export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = false): { list: ImportedContact[]; found: string[]; bad: number } {
+  const cols = own.filter(f => { const h = norm(f.label); return h && t.headers.includes(h) && !KNOWN.has(h); });
+  let bad = 0;
+  const list = t.rows.flatMap(r => mapContacts({ headers: t.headers, rows: [r] }, source).map(c => {
+    const customFields: Record<string, OwnValue> = {};
+    for (const f of cols) {
+      const cell = r[norm(f.label)] || '', v = f.type === 'date' && cell ? readOwn(f, isoDate(cell, preferUS) || cell) : readOwn(f, cell);
+      if (v === null) bad++; else if (v !== undefined) customFields[f.id] = v;
+    }
+    return Object.keys(customFields).length ? { ...c, customFields } : c;
+  }));
+  return { list, found: cols.map(f => f.label), bad };
 }
 
 export function mapContacts(t: Table, source: ImportSource): ImportedContact[] {

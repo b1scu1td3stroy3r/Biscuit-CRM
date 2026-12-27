@@ -384,7 +384,7 @@ export default function AutoSnapshotEngine() {
                   <p className="text-xs text-slate-400">Copies of your data in your own Google Drive, OneDrive, folder or server</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setShowPrompt(false)} className="text-slate-400 hover:text-slate-200">
+              <button type="button" aria-label="Close" onClick={() => setShowPrompt(false)} className="text-slate-400 hover:text-slate-200">
                 <X className="w-5 h-5" />
               </button>
             </div>

@@ -4,6 +4,7 @@
 // the stock engine: every count change is a recorded movement.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { TILL_VAT } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
@@ -12,6 +13,8 @@ import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, 
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
+import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
+import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
@@ -19,7 +22,7 @@ import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved' };
+const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here' };
 const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
@@ -199,14 +202,18 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
   const [f, setF] = useState<Partial<InventoryItem> & { opening?: number }>({ ...item });
   const [err, setErr] = useState<string | null>(null);
   const isNew = !item.id;
+  const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
+  const drafts = typed ?? draftsOf(own ?? [], item.customFields);
   const save = async () => {
     const sku = normaliseSku(f.sku || '');
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, tillPrice: f.tillPrice, vatCode: f.vatCode || undefined, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
     const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
     if (same) return setErr(`${same.name} already has that barcode.`);
+    let mine: ReturnType<typeof readDrafts>;
+    try { mine = readDrafts(own ?? [], drafts); } catch (e: any) { return setErr(e.message); }
     if (isNew) {
       await moveStock({ sku, name: fields.name, location: fields.binLocation, type: 'opening', onHandDelta: Math.max(0, Math.round(Number(f.opening) || 0)), reservedDelta: 0, note: 'Opening stock' });
       const created = await findItem(sku);
@@ -214,6 +221,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     } else {
       await db.inventory.update(item.id!, fields);
     }
+    if (own?.length) await saveOwn('stock', (await findItem(sku))!.id!, mine);
     onSaved(`${isNew ? 'Added' : 'Saved'} ${fields.name}.`);
   };
   const num = (k: keyof typeof f, label: string, step = '1') => (
@@ -229,13 +237,16 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
         {num('unitCost', 'Cost price (£)', '0.01')}
-        {num('unitPrice', 'Selling price (£)', '0.01')}
+        {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
+        {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="flex items-center gap-2 text-[11px] text-slate-300 col-span-2"><input type="checkbox" checked={!!f.checkOnArrival} onChange={e => setF({ ...f, checkOnArrival: e.target.checked })} /> Always check deliveries of this before they’re used</label>
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
+      {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button onClick={save} className={`${btn} bg-indigo-600 text-white`}>Save</button></div>
@@ -251,7 +262,7 @@ function CountModal({ item, by, onClose, onSaved }: { item: InventoryItem; by: s
   return (
     <Modal title={`Count ${item.name}`} onClose={onClose}>
       <p className="text-xs text-slate-400">Biscuit thinks there are <b className="text-white">{item.onHand}</b> on hand ({item.reserved} reserved for orders).</p>
-      <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Math.round(Number(e.target.value))))} /></label>
+      <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} step="any" value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} /></label>
       <label className="block space-y-1 text-[11px] text-slate-400">Reason<select className={input} value={reason} onChange={e => setReason(e.target.value)}>{['Stock count', 'Damaged', 'Lost or stolen', 'Found', 'Used internally', 'Correction'].map(r => <option key={r}>{r}</option>)}</select></label>
       {diff !== 0 && <p className={`text-xs ${diff < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>Adjustment: {diff > 0 ? '+' : ''}{diff}</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}

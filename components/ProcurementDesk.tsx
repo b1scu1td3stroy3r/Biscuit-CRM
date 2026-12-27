@@ -24,7 +24,8 @@ import {
   X,
   FileSpreadsheet,
   Mail,
-  Send
+  Send,
+  MessagesSquare,
 } from 'lucide-react';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { missingForPurchaseOrder, PurchaseOrderDocument, purchaseOrderEmail, purchaseOrderVat } from '../packages/storage/src/purchaseOrderEmail';
@@ -37,9 +38,13 @@ import { approvalNeeded } from '../packages/storage/src/businessStructure';
 import { db as approvalDb } from '../packages/storage/src/db';
 import { addRecord } from '../packages/storage/src/recordTables';
 import StockControl from './StockControl';
+import { OwnFieldsCard, useOwnFields } from './OwnFields';
+import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { liveQuery } from 'dexie';
 import { randomRef } from '../packages/storage/src/refs';
+import { RecordTalkWindow } from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
@@ -52,6 +57,8 @@ export interface Vendor {
   vatNumber: string;
   status: 'Approved' | 'Pending Review' | 'Dormant';
   paymentTerms: string;
+  /** The business's own fields (ownFields.ts). */
+  customFields?: Record<string, unknown>;
 }
 
 export interface PurchaseOrder {
@@ -144,6 +151,10 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   // Vendors, purchase orders and quotes live in their own tables (recordTables.ts),
   // shared live with every other screen.
   const [vendors, setVendors] = useRecords<Vendor>('procurementVendors');
+  const supplierFields = useOwnFields('supplier');
+  const [openVendor, setOpenVendor] = useState('');
+  const [talk, setTalk] = useState<{ id: string; name: string } | null>(null);
+  useOpenRecord('purchase', (id) => { setActiveTab('pos'); void db.table('purchaseOrders').get(id).then((o: any) => o && setTalk({ id, name: o.poNumber })); });
   const [pos, setPos] = useRecords<PurchaseOrder>('purchaseOrders');
   const [quotes, setQuotes] = useRecords<VendorQuote>('vendorQuotes');
 
@@ -453,7 +464,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     e.preventDefault();
     if (!newVendor.name) return;
     const entry: Vendor = {
-      id: String(vendors.length + 1),
+      id: `ven-${newRecordId()}`,
       ...newVendor,
       status: 'Approved'
     };
@@ -708,7 +719,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           </div>
 
           {/* Status Filter Dropdown */}
-          {activeTab === 'pos' && (
+          {talk && <RecordTalkWindow key={talk.id} kind="purchase" id={talk.id} name={talk.name} onClose={() => setTalk(null)} />}
+      {activeTab === 'pos' && (
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -750,7 +762,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {filteredPOs.map(po => (
                 <tr key={po.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}</td>
+                  <td className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}<button onClick={() => setTalk({ id: po.id, name: po.poNumber })} aria-label={`Messages about ${po.poNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button></td>
                   <td className="py-3 px-4 font-semibold text-white">{po.vendorName}</td>
                   <td className="py-3 px-4">
                     <div className="font-bold text-slate-200">{po.item}</div>
@@ -898,8 +910,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             </thead>
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {vendors.map(v => (
-                <tr key={v.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-bold text-white">{v.name}</td>
+                <React.Fragment key={v.id}>
+                <tr className="hover:bg-slate-800/40 transition">
+                  <td className="py-3 px-4 font-bold text-white">{v.name}{!!supplierFields?.length && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</td>
                   <td className="py-3 px-4 text-slate-300">{v.contact}</td>
                   <td className="py-3 px-4 text-slate-400">{v.email}</td>
                   <td className="py-3 px-4 font-mono text-purple-300">{v.vatNumber}</td>
@@ -914,6 +927,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                   </td>
                 </tr>
+                {openVendor === v.id && <tr><td colSpan={6} className="px-4 pb-3"><OwnFieldsCard on="supplier" id={v.id} values={v.customFields} /></td></tr>}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
