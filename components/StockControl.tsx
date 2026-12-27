@@ -14,6 +14,7 @@ import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
 import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
+import { LockedDetails } from './LockedDetails';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
@@ -247,6 +248,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
       {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
+      {!isNew && <LockedDetails on="stock" id={item.id!} />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button onClick={save} className={`${btn} bg-indigo-600 text-white`}>Save</button></div>

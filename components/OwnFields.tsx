@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import {
   cantRead, fieldsOn, MAX_OWN, newOwnId, OWN_ON, OWN_OPS, OWN_TYPE, OwnField, OwnOn, OwnTest, OwnType, OwnValue, OwnValues, ownValue, readOwn, showOwn, startTest,
 } from '../packages/storage/src/ownFields';
-import { ownFields, saveOwn } from '../packages/storage/src/ownFieldStore';
+import { everyOwnField, ownFields, saveOwn } from '../packages/storage/src/ownFieldStore';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -20,6 +20,13 @@ export function useOwnFields(on: OwnOn): OwnField[] | null {
   const [all, setAll] = useState<OwnField[] | null>(null);
   useEffect(() => { const s = liveQuery(() => ownFields(on)).subscribe({ next: setAll, error: () => setAll([]) }); return () => s.unsubscribe(); }, [on]);
   return all;
+}
+
+/** Whether there are any at all, counting locked ones. */
+export function useHasOwn(on: OwnOn): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => { const s = liveQuery(everyOwnField).subscribe({ next: (all) => setHas(fieldsOn(all, on).length > 0), error: () => {} }); return () => s.unsubscribe(); }, [on]);
+  return has;
 }
 
 export type Drafts = Record<string, string>;
@@ -79,7 +86,7 @@ export function OwnFieldsForm({ value, onChange }: { value?: OwnField[]; onChang
   const fields = value ?? [];
   // A saved field's type can't change, because what's on people's records wouldn't fit it any more.
   const [saved, setSaved] = useState<Set<string>>(new Set());
-  useEffect(() => { const s = liveQuery(() => ownFields()).subscribe({ next: (all) => setSaved(new Set(all.map((f) => f.id))), error: () => {} }); return () => s.unsubscribe(); }, []);
+  useEffect(() => { const s = liveQuery(everyOwnField).subscribe({ next: (all) => setSaved(new Set(all.map((f) => f.id))), error: () => {} }); return () => s.unsubscribe(); }, []);
   const set = (id: string, p: Partial<OwnField>) => onChange(fields.map((f) => (f.id === id ? { ...f, ...p } : f)));
   const swap = (a: string, b: string) => { const l = [...fields], i = l.findIndex((f) => f.id === a), j = l.findIndex((f) => f.id === b); [l[i], l[j]] = [l[j], l[i]]; onChange(l); };
   const remove = (f: OwnField) => onChange(saved.has(f.id) ? fields.map((x) => (x.id === f.id ? { ...x, off: true } : x)) : fields.filter((x) => x.id !== f.id));
@@ -87,7 +94,7 @@ export function OwnFieldsForm({ value, onChange }: { value?: OwnField[]; onChang
     <section aria-label="Your own fields" className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div>
         <h3 className="text-xs font-bold text-slate-100">Your own fields</h3>
-        <p className="text-[11px] text-slate-400">Anything you need to keep that Biscuit doesn’t ask for, such as a renewal date or a gate code. Customers’ fields work in groups, sales steps, automations, website forms and imports too. Everyone you share Biscuit with can see them, so don’t keep health details, passwords or card numbers here.</p>
+        <p className="text-[11px] text-slate-400">Anything you need to keep that Biscuit doesn’t ask for, such as a renewal date or a gate code. Customers’ fields work in groups, sales steps, automations, website forms and imports too. Everyone you share Biscuit with can see them, unless you lock one in Who can see what. Don’t keep health details, passwords or card numbers here.</p>
       </div>
       {(Object.keys(OWN_ON) as OwnOn[]).map((on) => { const here = fieldsOn(fields, on), gone = fields.filter((f) => f.on === on && f.off); return (
         <div key={on} className="space-y-2 border-t border-slate-800 pt-2">

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Details only some people can see** (27 December 2026)
+- Management → Who can see what: make a group of people, then lock one of your own fields for them, or keep a private note on each customer. ([guide](docs/field-permissions.md))
+- They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
+- What's already been shared stays in the shared folder and in people's backups.
+- Nothing can be locked until every computer your team has used in the last 30 days is up to date.
+- Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
+
 **Pipelines of your own** (27 December 2026)
 - Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
 - They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.

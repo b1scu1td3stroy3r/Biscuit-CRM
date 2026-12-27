@@ -726,6 +726,7 @@ export class BiscuitDB extends Dexie {
   chatChannels!: Table<import('./messages').ChatChannel, string>;
   chatMessages!: Table<import('./messages').StoredMessage, string>;
   chatReactions!: Table<import('./messages').StoredReaction, string>;
+  lockedValues!: Table<import('./locks').LockedValue, string>;
   chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
   chatFiles!: Table<import('./chatFiles').ChatFile, string>;
   chatDocs!: Table<import('./chatDocs').StoredDoc, string>;
@@ -1028,6 +1029,10 @@ export class BiscuitDB extends Dexie {
     // Deals in the business's own pipelines (deals.ts).
     this.version(54).stores({
       deals: 'id, pipelineId, contactId'
+    });
+    // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
+    this.version(55).stores({
+      lockedValues: 'id, rec, detail'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

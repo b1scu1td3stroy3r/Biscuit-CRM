@@ -14,6 +14,7 @@ import { CoveredBy } from './Territories';
 import { findSelf } from '../packages/storage/src/selfProfile';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
 import { OwnFieldsCard } from './OwnFields';
+import { LockedDetails } from './LockedDetails';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
 import { CustomerRivals } from './Competitors';
@@ -290,6 +291,7 @@ export default function DealDetailDrawer({
                       <ReferredBy contact={contact} onChanged={onContactUpdated} />
                       <CustomerLoyalty contact={contact} by={currentUser} />
                       <OwnFieldsCard on="customer" id={contact.id!} values={contact.customFields} onSaved={onContactUpdated} />
+                      <LockedDetails on="customer" id={contact.id!} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />

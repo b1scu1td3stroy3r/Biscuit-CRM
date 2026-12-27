@@ -38,6 +38,9 @@ import { mergeCustomer } from './customerMerge';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
+import { followLocks, withoutLocked } from '../lockStore';
+import { loadLocks, strip } from '../locks';
+import { LOCK_TYPES } from './lockedDetails';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 
@@ -176,7 +179,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -475,6 +478,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       const saved = await loadSaved(s);
       const engine = new SyncEngine(storeFor(s), saved.engine);
+      let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
+      engine.clean = (_type, d) => strip(d, locks);
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -489,7 +494,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await prepareLedger();
         for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
-      for (const spec of SYNCED_TABLES) {
+      for (const spec of tables) {
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -497,7 +502,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const report = await engine.sync(s.spaceId);
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
-        for (const spec of shareLedger ? [...LEDGER_TABLES, ...SYNCED_TABLES] : SYNCED_TABLES) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
         if (missing) {
           recorded += missing;
           const sent = await engine.push();
@@ -505,6 +510,17 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           Object.assign(report.errors, sent.errors);
         }
       }
+      try {
+        // Before anything reaches the records, so a detail that's just been locked never lands on one.
+        const r = await followLocks(engine, s.spaceId, !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write', SYNCED_TABLES, ix);
+        ({ locks } = r);
+        tables = withoutLocked(SYNCED_TABLES, locks);
+        if (r.changed) {
+          const sent = await engine.push();
+          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+          Object.assign(report.errors, sent.errors);
+        }
+      } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       await combinePayments(engine, s.spaceId, report);
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       let details = saved.details, detailsDiffer: string[] = [];
@@ -528,7 +544,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       await followBankVotes(engine, s.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
-      for (const spec of SYNCED_TABLES) {
+      for (const spec of tables) {
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
         applied.added += a.added;
         applied.updated += a.updated;
@@ -536,7 +552,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         // New staff or customers from this table can be pointed at by the tables after it.
         if (spec.key === 'auto' && a.added) ix = await loadRefIndex();
       }
-      for (const spec of SYNCED_TABLES) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
+      for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
       const ledger = ledgerSharing(engine, s.spaceId);
       if (ledger?.on) {
@@ -562,7 +578,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           Object.assign(report.errors, sent.errors);
         }
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
-      const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType));
+      const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
       const errors = Object.values(report.errors);
@@ -613,8 +629,10 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   if (report.errors[spaceId] || report.spaces.find((x) => x.id === spaceId)?.access !== 'write') return;
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
-    const versions = versionsOf(r);
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(engine.before(r.id), versions) : mergeLedger(r.entityType, versions);
+    // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
+    const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
+    const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;
@@ -635,7 +653,8 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
     const s = loadTeamSyncSettings();
     if (!s) throw new Error('Team sync is not set up.');
     const saved = await loadSaved(s);
-    const engine = new SyncEngine(storeFor(s), saved.engine);
+    const engine = new SyncEngine(storeFor(s), saved.engine), locks = await loadLocks();
+    engine.clean = (_type, d) => strip(d, locks);
     const r = engine.get(recordId);
     const versions = r ? versionsOf(r) : [];
     const keep = versions.find((v) => v.version === keepVersion);

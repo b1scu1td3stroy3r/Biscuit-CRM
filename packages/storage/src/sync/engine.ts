@@ -116,6 +116,8 @@ export interface SyncReport {
 
 export class SyncEngine {
   private state: SyncState;
+  /** Takes out what must never be shared, whoever is writing it: an edit, a merge or a settled clash (lockedDetails.ts). */
+  clean?: (entityType: string, data: Record<string, unknown>) => Record<string, unknown>;
 
   constructor(private readonly store: ChangeLogStore, state: SyncState = newSyncState(), private readonly now: () => number = Date.now) {
     this.state = clone(state);
@@ -140,6 +142,15 @@ export class SyncEngine {
     const device = r.version === null ? this.state.deviceId : r.version.slice(23);
     const known = this.state.deviceAuthors[r.spaceId] ?? {};
     return Object.hasOwn(known, device) ? known[device] : '';
+  }
+
+  /** When each device last changed something in a space, by its own clock, and who the storage says it is. */
+  lastWrites(spaceId: string): { deviceId: string; at: number; author: string }[] {
+    const at = new Map<string, number>();
+    const saw = (version: string) => { const v = parseVersion(version), d = version.slice(23); if (v && v.ms > (at.get(d) ?? 0)) at.set(d, v.ms); };
+    for (const r of Object.values(this.state.records)) if (r.spaceId === spaceId) for (const v of [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[r.id] ?? {})]) saw(v);
+    const authors = this.state.deviceAuthors[spaceId] ?? {};
+    return [...at].map(([deviceId, ms]) => ({ deviceId, at: ms, author: Object.hasOwn(authors, deviceId) ? authors[deviceId] : '' }));
   }
 
   // Hybrid logical clock: never goes backwards, and moves past any version seen.
@@ -228,7 +239,7 @@ export class SyncEngine {
       // basedOn: what the person was looking at, if a colleague's change has arrived since.
       baseVersion: opts.basedOn ?? current?.version ?? null,
       version: this.tick(),
-      data: clone(data),
+      data: clone(this.clean ? this.clean(entityType, data) : data),
       ...(settled.length ? { resolves: settled } : {}),
     };
     this.applyChange(spaceId, change, this.state.actor);
