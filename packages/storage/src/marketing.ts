@@ -56,6 +56,8 @@ export interface Segment {
   leadSources: string[];
   /** Include corporate addresses with nothing recorded (PECR allows B2B unless they object). */
   includeBusinessUnknown: boolean;
+  /** Only people in this customer group (customerGroups.ts). If it's been deleted, nobody. */
+  groupId?: string;
   search?: string;
 }
 

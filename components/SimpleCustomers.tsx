@@ -10,6 +10,7 @@ import { byScore } from '../packages/storage/src/leadScore';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
 import { LeadBadge, useLeadScores } from './LeadScore';
+import { useGroups } from './useGroups';
 import { CustomerFilter, customerRows } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -32,10 +33,12 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
     return () => sub.unsubscribe();
   }, []);
   const scores = useLeadScores(contacts);
+  const groups = useGroups(contacts), [groupId, setGroupId] = useState('');
+  const group = groups?.groups.find((g) => g.id === groupId);
   const rows = useMemo(() => {
-    const list = customerRows(contacts, invoices, new Date().toISOString().slice(0, 10), search, filter);
+    const list = customerRows(group ? groups!.find(group) : contacts, invoices, new Date().toISOString().slice(0, 10), search, filter);
     return filter === 'leads' ? list.sort((a, b) => byScore(scores)(a.contact, b.contact)) : list;
-  }, [contacts, invoices, search, filter, scores]);
+  }, [contacts, invoices, search, filter, scores, groups, group]);
   const act = 'rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800';
   return (
     <section aria-label="Customers" className="space-y-4">
@@ -50,6 +53,7 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
           </label>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
             {FILTERS.map(([id, label]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)} className={`rounded-lg px-3 py-2 text-sm ${filter === id ? 'bg-slate-700 font-semibold text-white' : 'text-slate-300 hover:bg-slate-800'}`}>{label}</button>)}
+            {!!groups?.groups.length && <select aria-label="Group" value={group ? groupId : ''} onChange={(e) => setGroupId(e.target.value)} className="max-w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-300"><option value="">Any group</option>{groups.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
           </div>
         </div>
       )}
