@@ -15,6 +15,7 @@ import { cleanBooking, calendarFile, Booking, freeTimes, sayDay, sayTime, Span, 
 import { EVENT_TTL_SECONDS, hasPullToken, hmacHex, json, newEventId, openEvent, sealEvent, timingSafeEqualStr } from './edgeWorkerRelay';
 import { addressKey, DAY, FormEnv, html, newToken, PER_ADDRESS, PER_ADDRESS_SECONDS, PER_FORM_DAY, tokenState } from './formRelay';
 import { checkAnswers, esc, FORM_ID, FormField, line, PublicForm, renderForm, renderMessage, shell, STANDARD_FIELDS, Submission } from './webForms';
+import { cleanFrom, countOpening, fromOf } from './visits';
 
 /** A day, so one person can't fill the week. */
 export const PER_EMAIL_DAY = 3;
@@ -83,22 +84,25 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
     return say(url.searchParams.get('new') === '1' ? 'You’re booked in' : 'Your booking', `${when}\n${where}`, 200, `<p><a href="/b/${id}/${what}?file=1">Add it to your calendar</a></p><p>Keep this page’s address: it’s how you can cancel.</p><form method="post"><button type="submit" class="q">Cancel this booking</button></form>`);
   }
 
+  // Where they came from goes along with them, so each visit is counted once.
+  const seen = url.searchParams.has('w'), from = cleanFrom(url.searchParams.get('w')) || (seen ? 'direct' : fromOf(request, url)), w = `&w=${encodeURIComponent(from)}`;
   if (!form || !booking) return say('This booking page isn’t here any more', 'Please get in touch another way.', 404);
   const busy = await busyTimes(env, id, booking);
-  if (!busy) return say('We can’t take bookings here right now', 'Send us a message instead, and we’ll find a time.', 503, `<p><a href="/f/${id}?${q.slice(1)}">Send a message</a></p>`);
+  if (!busy) return say('We can’t take bookings here right now', 'Send us a message instead, and we’ll find a time.', 503, `<p><a href="/f/${id}?${(q + w).slice(1)}">Send a message</a></p>`);
   const free = async () => freeTimes(booking, now, await spans(env, id), busy);
 
   const at = Number(url.searchParams.get('at'));
   if (!url.searchParams.has('at')) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405);
-    return html(renderTimes(form, booking, id, await free(), { embed, gone: url.searchParams.get('gone') === '1' }), 200, embed);
+    if (!seen) await countOpening(kv, request, id, from, now);
+    return html(renderTimes(form, booking, id, await free(), { embed, from, gone: url.searchParams.get('gone') === '1' }), 200, embed);
   }
   // Only times that are really offered: anything else goes back to the list.
-  const gone = () => Response.redirect(`${url.origin}/b/${id}?gone=1${q}`, 303);
+  const gone = () => Response.redirect(`${url.origin}/b/${id}?gone=1${q}${w}`, 303);
   if (!(await free()).includes(at)) return gone();
   const page: PublicForm = { ...form, title: `${sayDay(at)}, ${sayTime(at)}`, intro: `${booking.minutes} minutes, UK time. ${booking.where}`, points: [], fields: FIELDS, button: 'Book this time', marketing: '' };
-  const scope = `book|${id}|${at}`, back = `<p><a href="/b/${id}?${q.slice(1)}">Choose a different time</a></p>`;
-  if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(page, { embed, heading: true, after: back, token: await newToken(key, scope, secs) }), 200, embed);
+  const scope = `book|${id}|${at}`, back = `<p><a href="/b/${id}?${(q + w).slice(1)}">Choose a different time</a></p>`;
+  if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(page, { embed, from, heading: true, after: back, token: await newToken(key, scope, secs) }), 200, embed);
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
 
   const body = await request.arrayBuffer();
@@ -109,7 +113,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
   const token = sent.get('token') || '', state = await tokenState(key, scope, token, secs);
   if (state !== 'ok' || Object.keys(errors).length) {
     const values = Object.fromEntries(FIELDS.map((f) => [f.key, (sent.get(`q_${f.key}`) || '').slice(0, 4000)]));
-    return html(renderForm(page, { embed, heading: true, after: back, token: await newToken(key, scope, secs), values, errors, notice: Object.keys(errors).length ? undefined : 'Please check your answers and press the button once more.' }), 400, embed);
+    return html(renderForm(page, { embed, from, heading: true, after: back, token: await newToken(key, scope, secs), values, errors, notice: Object.keys(errors).length ? undefined : 'Please check your answers and press the button once more.' }), 400, embed);
   }
   const email = answers.find((a) => a.key === 'email')!.value.toLowerCase();
   if ((await kv.bump(await addressKey(request, key), PER_ADDRESS_SECONDS)) > PER_ADDRESS || (await kv.bump(`bem:${(await hmacHex(key, `booker|${id}|${email}`)).slice(0, 32)}`, DAY)) > PER_EMAIL_DAY) return say('That’s a lot of bookings', 'You’ve booked several times today. This one wasn’t booked. Please get in touch if you need more.', 429);
@@ -117,7 +121,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
 
   const event = { id: newEventId(now), source: 'booking', receivedAt: new Date(now).toISOString(), body: '' };
   const start = at, end = at + booking.minutes * 60_000, ref = `${event.id}.${await hmacHex(key, `booking|${event.id}`)}`;
-  const submission: Submission = { form: id, answers, marketing: '', booking: { start: new Date(start).toISOString(), end: new Date(end).toISOString(), where: booking.where, link: `${url.origin}/b/${id}/${ref}` } };
+  const submission: Submission = { form: id, answers, marketing: '', booking: { start: new Date(start).toISOString(), end: new Date(end).toISOString(), where: booking.where, link: `${url.origin}/b/${id}/${ref}` }, from };
   const sealed = JSON.stringify(await sealEvent(key, { ...event, body: JSON.stringify(submission) }));
   const ttl = Math.ceil((end - now) / 1000) + DAY;
   // The slow part is done, so nothing can come between taking the time and keeping it. A second person, or a second press, is told it's gone.
@@ -129,10 +133,10 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
 }
 
 /** Every free time as a link, a day at a time. */
-export function renderTimes(form: PublicForm, b: Booking, id: string, free: number[], o: { embed: boolean; gone?: boolean }): string {
+export function renderTimes(form: PublicForm, b: Booking, id: string, free: number[], o: { embed: boolean; gone?: boolean; from?: string }): string {
   const days = new Map<string, number[]>();
   for (const t of free) days.set(ukDate(t), [...(days.get(ukDate(t)) || []), t]);
-  const q = o.embed ? '&amp;embed=1' : '';
+  const q = `${o.embed ? '&amp;embed=1' : ''}&amp;w=${encodeURIComponent(o.from || 'direct')}`;
   const list = [...days].map(([, times], i) => `<details${i === 0 ? ' open' : ''}><summary>${sayDay(times[0])}<span class="o"> · ${times.length} free</span></summary><p class="ts">${times.map((t) => `<a class="ti" href="/b/${id}?at=${t}${q}" aria-label="${sayDay(t)}, ${sayTime(t)}">${sayTime(t)}</a>`).join('')}</p></details>`).join('');
-  return shell(`Book a time | ${form.business}`, form.colour, o.embed, `<div class="card"><h1>Book a time with ${esc(form.business)}</h1><p>${b.minutes} minutes. ${esc(b.where)}. Times are UK time.</p>${o.gone ? '<p class="n" role="alert">That time has just gone. Please choose another.</p>' : ''}${list || `<p>There are no free times in the next ${b.aheadDays} days. <a href="/f/${id}?${o.embed ? 'embed=1' : ''}">Send us a message</a> and we’ll find one.</p>`}</div>`);
+  return shell(`Book a time | ${form.business}`, form.colour, o.embed, `<div class="card"><h1>Book a time with ${esc(form.business)}</h1><p>${b.minutes} minutes. ${esc(b.where)}. Times are UK time.</p>${o.gone ? '<p class="n" role="alert">That time has just gone. Please choose another.</p>' : ''}${list || `<p>There are no free times in the next ${b.aheadDays} days. <a href="/f/${id}?${q.slice(5)}">Send us a message</a> and we’ll find one.</p>`}</div>`);
 }

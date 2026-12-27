@@ -59,7 +59,10 @@ cp .env.example .env.local     # add your settings
 npm run build && npm start     # serves on port 3000; put it behind https
 ```
 
-You don't need Google, Microsoft or HMRC settings unless you use them.
+You don't need Google, Microsoft or HMRC settings unless you use them. Always set these two in `.env.local`, before building:
+
+- `NEXT_PUBLIC_APP_URL`: the address people type, such as `https://crm.yourcompany.co.uk`. Without it, Biscuit behind a web server refuses its own requests, because they look as if they come from another site.
+- `TOKEN_ENCRYPTION_KEY`: from `openssl rand -base64 32`. Without it, Biscuit won't save a Stripe key unless Google or Microsoft sign-in is set up.
 
 ### 2. Let Biscuit reach your server
 

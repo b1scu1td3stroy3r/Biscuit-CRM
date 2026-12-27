@@ -17,6 +17,7 @@ import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
+import { asSignedIn, samePersonByName } from '../selfProfile';
 import { isSample, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
@@ -40,7 +41,7 @@ import type { SyncReport } from './engine';
 export const SYNCED_TABLES: TableSpec[] = [
   CONTACT_SPEC,
   // Staff come straight after contacts: almost everything below points at them.
-  { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
+  { entityType: 'employee', table: 'employees', key: 'auto', matchBy: 'email', matchAlso: samePersonByName, automatic: asSignedIn, refs: { primaryManagerId: { entityType: 'employee' }, matrixManagerIds: { entityType: 'employee', many: true } } },
   { entityType: 'project', table: 'projects', key: 'auto' },
   { entityType: 'itTicket', table: 'itTickets', key: 'auto', refs: { assignedTechId: { entityType: 'employee' } } },
   { entityType: 'customerTicket', table: 'customerTickets', key: 'text', refs: { contactId: { entityType: 'contact' } } },

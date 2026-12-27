@@ -5,9 +5,36 @@
 import { db, EmployeeProfile } from './db';
 import { loadIdentity } from './identity';
 
+/** Still just as signing in made it: nobody has given them a job title. */
+export const asSignedIn = (p: Partial<EmployeeProfile>) => p.role === (p.department === 'MD' ? 'Managing Director' : `${p.department} team`);
+/** Made by signing in without an email address. */
+export const madeBySigningIn = (p: Partial<EmployeeProfile>) => !p.email?.trim() && !!p.name && asSignedIn(p);
+const sameName = (a?: string, b?: string) => !!a?.trim() && a.trim().toLowerCase() === b?.trim().toLowerCase();
+
+/**
+ * Whether two roster entries are one person when there's no email to go by:
+ * someone who signed in with only a name, and the entry their business made for
+ * them. 'theirs' means this device's entry gives way to the other, 'ours' that it
+ * stays as it is. Without this they'd be on the roster twice, and anything sent to
+ * one of them, such as a claim to approve, would never reach the other.
+ */
+export function samePersonByName(mine: Partial<EmployeeProfile>, theirs: Partial<EmployeeProfile>): 'ours' | 'theirs' | null {
+  if (!sameName(mine.name, theirs.name)) return null;
+  if (madeBySigningIn(theirs)) return 'ours';
+  if (madeBySigningIn(mine)) return 'theirs';
+  // The entry they took over, coming back from their own computer.
+  return !mine.email?.trim() && !theirs.email?.trim() && mine.role === theirs.role && mine.department === theirs.department && mine.tier === theirs.tier ? 'ours' : null;
+}
+
 export function findSelf(roster: EmployeeProfile[], name: string, email?: string): EmployeeProfile | undefined {
   const e = (email || '').trim().toLowerCase();
-  return (e && roster.find(p => (p.email || '').trim().toLowerCase() === e)) || roster.find(p => p.name.trim().toLowerCase() === name.trim().toLowerCase());
+  return (e && roster.find(p => (p.email || '').trim().toLowerCase() === e)) || named(roster, name);
+}
+
+/** The entry the business made for them, over one made by signing in. */
+function named(roster: EmployeeProfile[], name: string) {
+  const all = roster.filter((p) => sameName(p.name, name));
+  return all.find((p) => !madeBySigningIn(p)) ?? all[0];
 }
 
 const inFlight = new Map<string, Promise<EmployeeProfile>>();
