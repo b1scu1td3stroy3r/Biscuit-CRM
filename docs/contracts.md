@@ -22,6 +22,18 @@ To change it, unlock it. That removes any signature, because they agreed to the 
 
 **Biscuit doesn't write contracts, check them or give legal advice.** Use your own wording, or have a solicitor look at it.
 
+## Ask a customer to sign on their own device
+
+**Experimental.** For a customer who has access to your [customer portal](customer-portal.md).
+
+1. Lock the contract, then **Ask them to sign in their portal**. Say who should sign and by when, and look at what they'll see.
+2. Ring them on a number you already have and give them the code. **Email them to say it's there** sends the address of their page, and never the code.
+3. They read it, type their name and the code, and press **Sign**. Or they say what they'd like changed.
+4. Within about a minute it's on the contract and in the customer inbox. Check who signed, then **Confirm the signature**.
+5. Sign it yourself, then **Email it**, so they have the signed PDF.
+
+**Don't use it for a deed, or anything that needs a witness:** the witness has to be in the room. A typed name doesn't prove who typed it, so sign anything large in person. What it does and doesn't protect against is in [the design](contract-signing.md).
+
 ## Dates
 
 | | How it's worked out |
@@ -36,6 +48,8 @@ Contracts count notice in different ways: working days, "in writing", or from wh
 
 A drawing, a name and a time, sealed (SHA-256) over the exact words, terms and version. If any of them is changed afterwards, the contract says so in red.
 
+One made in the portal has no drawing. It has the name they typed, which address their link went to, whether the code was right, and who checked it, all sealed too.
+
 It shows that someone signed on that screen, and whether the record still matches. It doesn't prove who they were, and someone who can edit Biscuit's own database could make a new seal as well. Email everyone their signed PDF, so there's a copy that isn't only yours.
 
 ## Who can see them
@@ -45,4 +59,4 @@ It shows that someone signed on that screen, and whether the record still matche
 - Any other can be kept on one computer too: tick **Keep it on this computer** before it's been shared. It can't be taken back afterwards, because colleagues already have it.
 - A contract that's been locked or signed can't be deleted, so there's always a record.
 
-**Not yet:** signing from the customer's own device ([design](contract-signing.md)), making a repeat invoice from a contract, reminders by email, and contracts in other currencies.
+**Not yet:** making a repeat invoice from a contract, reminders by email, and contracts in other currencies.

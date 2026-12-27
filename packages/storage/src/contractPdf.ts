@@ -3,22 +3,13 @@
 // A locked contract as a PDF, made in the browser, to email, print or keep.
 
 import { PDFDocument, PDFFont, rgb, StandardFonts } from 'pdf-lib';
-import { blocks, Contract, money, pdfText, PER } from './contracts';
+import { blocks, Contract, contractPrint, facts, pdfText, shortPrint } from './contracts';
 import { safe, wrap } from './invoicePdf';
 import { ukDate } from './invoicing';
 
 const plain = (s: string) => safe(pdfText(s));
 
-/** The terms Biscuit keeps track of, as they're shown on screen and in the PDF. */
-export function facts(c: Contract): [string, string][] {
-  return [
-    ...(c.value != null ? [['Worth', `${money(c.value)} ${PER[c.per ?? 'once']}`] as [string, string]] : []),
-    ...(c.start ? [['Starts', ukDate(c.start)] as [string, string]] : []),
-    ...(c.end ? [[c.renewMonths ? 'First term ends' : 'Ends', ukDate(c.end)] as [string, string]] : []),
-    ...(c.renewMonths ? [['Then renews for', `${c.renewMonths} ${c.renewMonths === 1 ? 'month' : 'months'} at a time`] as [string, string]] : []),
-    ...(c.noticeDays != null ? [['Notice', `${c.noticeDays} ${c.noticeDays === 1 ? 'day' : 'days'}`] as [string, string]] : []),
-  ];
-}
+export { facts };
 
 export async function contractPdf(c: Contract): Promise<Uint8Array> {
   if (!c.final) throw new Error('Lock the contract first.');
@@ -45,7 +36,8 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
     else if (!b.body!.trim()) y -= 7;
     else put(b.body!, { gap: 2 });
   }
-  room(150);
+  const typed = !!(c.ours?.portal || c.theirs?.portal), when = (at: string) => new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+  room(typed ? 260 : 150);
   y -= 24;
   const top = y, half = (W - 2 * M - 24) / 2;
   for (const [i, who] of (['ours', 'theirs'] as const).entries()) {
@@ -53,7 +45,10 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
     y = top;
     put(`Signed for ${who === 'ours' ? c.ourName : c.partyName}`, { x, width: half, f: bold, size: 10 });
     const line = top - 88;
-    if (s) {
+    if (s?.portal) {
+      y = top - 44;
+      put('Signed by typing their name and agreeing, in the customer portal', { x, width: half, size: 10 });
+    } else if (s) {
       const pic = /^data:image\/jpe?g/i.test(s.data) ? await doc.embedJpg(s.data) : await doc.embedPng(s.data);
       const k = Math.min(half / pic.width, 48 / pic.height);
       page.drawImage(pic, { x, y: line + 3, width: pic.width * k, height: pic.height * k });
@@ -62,6 +57,10 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
     y = line - 6;
     put(s ? `Name: ${s.name}` : 'Name:', { x, width: half, size: 10 });
     put(s ? `Date: ${new Date(s.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' })}` : 'Date:', { x, width: half, size: 10 });
+    if (s?.portal) {
+      const p = s.portal;
+      for (const l of [`Signed in with a link sent to ${p.sentTo}`, p.code === 'matched' ? 'Gave the right code, passed on another way' : 'No code was asked for', `Checked by ${p.confirmedBy}, ${when(p.confirmedAt)}`, `Reference ${shortPrint(await contractPrint(c))}`]) put(l, { x, width: half, size: 9, color: grey });
+    }
   }
   const pages = doc.getPages();
   pages.forEach((p, i) => p.drawText(plain(`Version ${c.version}. Page ${i + 1} of ${pages.length}`), { x: M, y: 36, size: 9, font, color: grey }));

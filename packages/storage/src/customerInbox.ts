@@ -85,7 +85,7 @@ export function inboxItems(w: InboxWorld): InboxItem[] {
     }),
     ...w.portal.filter((p) => p.state === 'new').map((p): InboxItem => {
       const c = contacts.get(p.contactId ?? -1);
-      return { key: `portal:${p.id}`, kind: 'portal', id: p.id, name: nameOf(c) || p.email || 'Someone', contactId: c?.id, at: p.at, about: p.kind === 'ask' ? 'Asked for a new portal link' : `Said ${p.kind} to ${p.quote?.number || 'a quote'}`, owner: p.assignedTo, answered: false };
+      return { key: `portal:${p.id}`, kind: 'portal', id: p.id, name: nameOf(c) || p.email || 'Someone', contactId: c?.id, at: p.at, about: p.kind === 'ask' ? 'Asked for a new portal link' : p.kind === 'signed' ? `Signed ${p.contract?.title || 'a contract'}` : p.kind === 'changes' ? `Wants ${p.contract?.title || 'a contract'} changed` : `Said ${p.kind} to ${p.quote?.number || 'a quote'}`, owner: p.assignedTo, answered: false };
     }),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
