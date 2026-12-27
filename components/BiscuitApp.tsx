@@ -1244,7 +1244,7 @@ function Dashboard() {
       more('Import data', 'import', 'From a spreadsheet, Xero or QuickBooks'),
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
-      more('Leave and training', 'hub'),
+      more('Rota, leave and training', 'hub'),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
