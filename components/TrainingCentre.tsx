@@ -38,6 +38,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
   const [openId, setOpenId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<number[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [picFor, setPicFor] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [looking, setLooking] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -57,7 +58,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
   useSyncRefresh(load);
 
   const byId = (id: string) => modules.find((m) => m.id === id);
-  const mine = rows.filter((r) => r.employeeId === me.id && byId(r.moduleId)?.status !== 'archived');
+  const mine = rows.filter((r) => r.employeeId === me.id && (byId(r.moduleId)?.status ?? 'archived') !== 'archived');
   const order: AssignmentState[] = ['overdue', 'expired', 'due', 'expiring', 'done'];
   mine.sort((a, b) => order.indexOf(stateOf(a, today)) - order.indexOf(stateOf(b, today)));
   const open = mine.find((r) => r.id === openId);
@@ -77,6 +78,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
 
   const save = async (status?: TrainingModule['status']) => {
     if (!draft) return;
+    if (picFor && status !== 'archived') { setMsg(`Finish adding the picture in lesson ${picFor} first: say what’s in it and press Use it, or press Cancel.`); return; }
     setMsg(null);
     try {
       const saved = await saveModule({ ...draft, status: status || draft.status, xp: Number(draft.xp) || 0, renewMonths: draft.renewMonths ? Number(draft.renewMonths) : undefined, minutes: draft.minutes ? Number(draft.minutes) : undefined });
@@ -256,7 +258,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
             <label className="text-[11px] text-slate-400 space-y-1">Title<input aria-label="Module title" className={input} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
             <label className="text-[11px] text-slate-400 space-y-1">One-line summary<input className={input} value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} /></label>
           </div>
-          {draft.lessons?.length ? <LessonsEditor draft={draft} onChange={setDraft} /> : <label className="block text-[11px] text-slate-400 space-y-1">The training itself (leave a blank line between paragraphs)<textarea aria-label="Module material" rows={6} className={input} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>}
+          {draft.lessons?.length ? <LessonsEditor draft={draft} onChange={setDraft} onWaiting={setPicFor} /> : <label className="block text-[11px] text-slate-400 space-y-1">The training itself (leave a blank line between paragraphs)<textarea aria-label="Module material" rows={6} className={input} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>}
           <div className="grid md:grid-cols-4 gap-3">
             {!draft.lessons?.length && <label className="text-[11px] text-slate-400 space-y-1">Or a link to a course<input className={input} placeholder="https://" value={draft.link || ''} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></label>}
             <label className="text-[11px] text-slate-400 space-y-1">Minutes<input type="number" min={1} className={input} value={draft.minutes ?? ''} onChange={(e) => setDraft({ ...draft, minutes: e.target.value ? Number(e.target.value) : undefined })} /></label>

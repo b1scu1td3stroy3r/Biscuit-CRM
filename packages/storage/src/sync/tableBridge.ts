@@ -233,12 +233,28 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
   let recorded = 0;
   const rows = await local.all();
   const present = new Set<string>();
+  // A screen that saves the copy it was showing can wipe the sync ID, if it was
+  // opened before the record was first shared. It's still the same record. Taken
+  // for a new one, colleagues would get it under another ID, and whatever pointed
+  // at it on their side (someone's place on a course, say) would point at nothing.
+  const lost = new Map<string, SyncedRecord>();
+  if (spec.key === 'text' && rows.some((r) => !r.syncId)) {
+    const held = new Set(rows.map((r) => r.syncId));
+    for (const r of engine.list(spec.entityType)) if (r.spaceId === spaceId && !r.deleted && meta.known[r.id] && !held.has(r.id) && typeof r.data.id === 'string') lost.set(r.data.id, r);
+  }
   for (const row of rows) {
     if (keyOf(row) == null || spec.isPrivate?.(row)) continue;
     // A teammate's record for the same person lives on in their copy: never treat it as deleted here.
     if (Array.isArray(row.syncAliases) && !row.isDeleted) for (const alias of row.syncAliases) present.add(alias);
     let syncId = row.syncId as string | undefined;
-    if (!syncId) {
+    const was = syncId ? undefined : lost.get(String(row.id));
+    if (was) {
+      const back = { syncId: was.id, syncHash: fingerprint(syncableData(spec, was.data)), syncVersion: was.version };
+      await local.update(keyOf(row), back);
+      Object.assign(row, back);
+      syncId = was.id;
+      lost.delete(String(row.id));
+    } else if (!syncId) {
       syncId = newRecordId();
       await local.update(keyOf(row), { syncId });
       row.syncId = syncId;

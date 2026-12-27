@@ -101,7 +101,7 @@ export function advert(v: Vacancy): PublicForm {
 // Asking about these before offering a job, or choosing by them, can be unlawful (Equality Act 2010). A nudge, not a full check.
 const RISKY: [RegExp, string][] = [
   [/\b(health(?!\s*(and|&)\s*safety)|medical|illness|sick(ness)?( days| leave)?|disab\w*|medication)\b/i, 'health or disability'],
-  [/\b(how old|your age|date of birth|d\.?o\.?b\.?|year of birth)\b/i, 'age'],
+  [/\b(how old|your age|date of birth|d\.?o\.?b\.?|year of birth|(too|very|quite|rather|a bit) (old|young)|elderly|retire(d|s|ment)?|pensioners?|aged? \d{2}|\d{2}[- ]?(years?|yrs?)[- ]old|in (his|her|their) (early |mid[- ]|late )?(\d0s|twenties|thirties|forties|fifties|sixties|seventies))\b/i, 'age'],
   [/\b(married|marital|pregnan\w*|(have|having|got|any|your) (any )?(kids|children)|start a family)\b/i, 'family or pregnancy'],
   [/\b(religio\w*|faith|ethnic\w*|nationality|where are you from|sexual\w*|gender)\b/i, 'religion, race, nationality, sex or sexuality'],
 ];
