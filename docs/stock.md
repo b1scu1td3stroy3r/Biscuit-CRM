@@ -11,6 +11,8 @@ There is one stock count per SKU. It only changes through a recorded **movement*
 5. **Dispatch.** Record the courier, tracking number and shipping cost (logged once). Dispatching takes the stock out: on-hand and reserved both go down.
 6. **Cancel.** Cancelling an order that hasn't gone puts its reserved stock back on the shelf.
 
+If you make what you sell, see [making.md](making.md).
+
 ## Supplier invoice check (three-way match)
 
 Under Live Stock Levels → **Supplier invoice check**, enter the supplier's invoice against the purchase order. Biscuit compares each line with what was **ordered** and what actually **arrived**:

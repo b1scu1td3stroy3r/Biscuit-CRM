@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
-import { LADDERS, audiencesFor, canAward, ladderFor, onTierChange, progressFor, scopeOf, tickerFor, normaliseTier } from '../packages/storage/src/progression';
+import { LADDERS, audiencesFor, canAward, canHaveReports, ladderFor, onTierChange, progressFor, scopeOf, tickerFor, normaliseTier } from '../packages/storage/src/progression';
 import { awardXp, changeTier, managerAward, postAnnouncement, postWin, recordWork } from '../packages/storage/src/progressionStore';
 import { addMonths, grade, matchesAudience, missingAssignments, stateOf, validateModule, TrainingModule } from '../packages/storage/src/training';
 import { complete, saveModule } from '../packages/storage/src/trainingStore';
@@ -178,4 +178,11 @@ describe('training', () => {
     expect(comp[0]).toMatchObject({ kind: 'training', title: 'Fire safety', employeeId: 7 });
     expect(m.id).toBeTruthy();
   });
+});
+
+it('a team leader can be someone’s manager without a clearance level as well', () => {
+  expect(canHaveReports(emp({ tier: 'Team Leader', clearanceLevel: 1 }))).toBe(true);
+  expect(canHaveReports(emp({ tier: 'Staff', clearanceLevel: 1 }))).toBe(false);
+  expect(canHaveReports(emp({ tier: 'Staff', clearanceLevel: 2 }))).toBe(true);
+  expect(canHaveReports({})).toBe(false);
 });

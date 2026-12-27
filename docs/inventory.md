@@ -17,7 +17,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | settings | `key` | page, DealDetailDrawer, EmployeeHub, FinanceDesk, ITHelpdesk, IndustrySetupWizardModal, OrgRosterDesk, departmentConfig, workspaceConfig |
 | journalEntries | `++id` | FinanceDesk, EnterpriseFinanceOperationsDesk, BackgroundJobWorkerModal, BiscuitAICopilotDrawer |
 | bankLines | `++id` | FinanceDesk |
-| inventory | `++id` | BiscuitAICopilotDrawer, CPQModal, LiveStockHUDModal, SAPBOMDesk |
+| inventory | `++id` | BiscuitAICopilotDrawer, CPQModal, LiveStockHUDModal |
 | callLogs | `++id` | CustomerServicesDesk, DealDetailDrawer, ManagementHub, SalesPacingHUD |
 | teamKpis | `++id` | CustomerServicesDesk, EmployeeHub, ManagementHub, SalesPacingHUD |
 | customerTickets | `id` | CustomerServicesDesk, CustomerTickets |
@@ -32,7 +32,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | tasks | `id` (string) | ProjectBoard |
 | fixedAssets, threeWayMatches | `id` (string) | EnterpriseFinanceOperationsDesk |
 | organisations, intercompanyEliminations | `id` (string) | MultiEntityConsolidationDesk |
-| billOfMaterials | `id` (string) | SAPBOMDesk |
+| billOfMaterials | `id` (string) | Nothing (its screen was never reachable, and has been removed) |
 | signedContracts | `id` (string) | Nothing now. Its screen could never be opened, and was replaced by contracts |
 | quickActions, quickLists, quickUses | `id` (string) | QuickActions, QuickType, quickActionStore.ts |
 | contracts, contractLog, contractClauses | `id` (string) | ContractsDesk, contractStore.ts |

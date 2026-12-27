@@ -15,7 +15,7 @@ export interface StockLevel {
   reorderQty?: number;
 }
 
-export type MovementType = 'goods_in' | 'reserve' | 'release' | 'dispatch' | 'adjust' | 'return' | 'opening' | 'transfer';
+export type MovementType = 'goods_in' | 'reserve' | 'release' | 'dispatch' | 'adjust' | 'return' | 'opening' | 'transfer' | 'used' | 'made';
 
 export interface StockMovement {
   id: string;
