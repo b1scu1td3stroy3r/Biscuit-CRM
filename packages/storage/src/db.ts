@@ -832,8 +832,8 @@ export class BiscuitDB extends Dexie {
       equipmentLog: 'id, equipmentId',
       qualityChecks: 'id, status'
     });
-    // Boards people design themselves, and what's on them.
-    this.version(30).stores({
+    // Boards people design themselves, and what's on them. Version 30 is for surveys (#147).
+    this.version(31).stores({
       workBoards: 'id',
       workItems: 'id, boardId'
     });
