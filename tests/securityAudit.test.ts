@@ -14,6 +14,7 @@ import { handleRelayRequest, MAX_WAITING_UNSUBSCRIBES, newStorageKey } from '../
 import { deleteCalendarEvent } from '../packages/storage/src/calendarSync';
 import { approveEmail, automationDevice, draftEmail, runAutomations } from '../packages/storage/src/automationRunner';
 import { newAutomation } from '../packages/storage/src/automation';
+import { scoreLeads } from '../packages/storage/src/leadScore';
 import { newCampaign, unsubscribeUrl, verifyUnsubscribe } from '../packages/storage/src/marketing';
 import { quoteHtml } from '../packages/storage/src/quoteHtml';
 import { signatureDigest } from '../packages/storage/src/signatureDigest';
@@ -235,5 +236,12 @@ describe('automation emails', () => {
     localStorage.setItem('biscuit_relay_settings', JSON.stringify({ url: 'https://relay.test', pullToken: 'p', storageKey: newStorageKey() }));
     const mail = await draftEmail(newAutomation(), { ...step, service: false }, { name: 'Jo', email: 'jo@example.com' } as any, 'me@example.com');
     expect(mail.headers['List-Unsubscribe']).toMatch(/&s=[0-9a-f]{64}>/);
+  });
+});
+
+describe('lead scores', () => {
+  it('survive quotes from a colleague with no dates', () => {
+    const quotes = [{ id: 'a', contactId: 1, status: 'sent' }, { id: 'b', contactId: 1, status: 'sent', updatedAt: 5 }] as any;
+    expect(scoreLeads([{ id: 1, name: 'Jo', stage: 'Lead' } as any], { calls: [], quotes, invoices: [] }).get(1)?.score).toBeGreaterThan(0);
   });
 });

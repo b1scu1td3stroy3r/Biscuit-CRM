@@ -44,7 +44,7 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
 
   // Their latest quote. Earlier versions don't count against them.
   const today = new Date(now).toISOString().slice(0, 10);
-  const quote = own.quotes.filter(q => ['sent', 'accepted', 'declined'].includes(q.status)).sort((a, b) => (b.sentAt || b.updatedAt).localeCompare(a.sentAt || a.updatedAt))[0];
+  const quote = own.quotes.filter(q => ['sent', 'accepted', 'declined'].includes(q.status)).sort((a, b) => String(b.sentAt || b.updatedAt || '').localeCompare(String(a.sentAt || a.updatedAt || '')))[0];
   if (quote?.status === 'accepted') add(35, `Accepted quote ${quote.number}`);
   else if (quote?.status === 'declined') add(-20, `Turned down quote ${quote.number}`);
   else if (quote && quote.validUntil && quote.validUntil < today) add(-10, `Quote ${quote.number} ran out without an answer`);
