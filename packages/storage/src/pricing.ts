@@ -23,6 +23,20 @@ export interface PriceRule {
   starts?: string;
   ends?: string;
   off?: boolean;
+  /**
+   * A promo code (promos.ts). The rule then counts only on a quote with the code
+   * on it, and contactIds is empty, so a version of Biscuit that doesn't know
+   * about codes gives the price to nobody rather than everybody.
+   */
+  code?: string;
+  minSpend?: number;
+  /** How many quotes can use it. */
+  limit?: number;
+  onceEach?: boolean;
+  /** One customer's own code. */
+  codeFor?: number;
+  /** Earned by spending enough (loyalty.ts). */
+  reward?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,11 +59,11 @@ export const MAX_BREAKS = 6, MAX_PARTS = 30;
 /** Whole pence, except for things that cost less than a pound, where a fraction of a penny counts. */
 const tidy = (n: number) => { const f = Math.abs(n) >= 1 ? 100 : 10_000; return Math.round((n + Number.EPSILON) * f) / f; };
 
-export interface Buying { sku?: string; category?: string; bundleId?: string; /** The usual price each. */ usual: number; quantity: number; contactId?: number; day: string }
+export interface Buying { sku?: string; category?: string; bundleId?: string; /** The usual price each. */ usual: number; quantity: number; contactId?: number; day: string; /** The rule whose code is on the quote. */ codeId?: string }
 export interface Price { each: number; /** The rule that gave it, if it isn't the usual price. */ rule?: PriceRule; /** How many more would make it cheaper. */ next?: { more: number; each: number } }
 
 const covers = (r: PriceRule, b: Buying) => !r.off && !(r.starts && b.day < r.starts) && !(r.ends && b.day > r.ends)
-  && (r.contactIds === null || (b.contactId != null && r.contactIds.includes(b.contactId)))
+  && (r.code ? r.id === b.codeId && (r.codeFor === undefined || r.codeFor === b.contactId) : r.contactIds === null || (b.contactId != null && r.contactIds.includes(b.contactId)))
   && (r.what.kind === 'all' ? !b.bundleId : (r.what.kind === 'bundle' ? r.what.id === b.bundleId : r.what.kind === 'item' ? !!b.sku && normaliseSku(r.what.sku) === normaliseSku(b.sku) : !!b.category && r.what.category.trim().toLowerCase() === b.category.trim().toLowerCase()));
 const at = (r: PriceRule, quantity: number, usual: number): number | null => {
   const hit = r.breaks.filter((x) => quantity >= x.from).sort((a, b) => b.from - a.from)[0];
@@ -70,10 +84,16 @@ export function saysBreaks(r: Pick<PriceRule, 'breaks'>): string {
 }
 export const saysDates = (r: Pick<PriceRule, 'starts' | 'ends'>) => (r.starts && r.ends ? `${ukDate(r.starts)} to ${ukDate(r.ends)}` : r.starts ? `from ${ukDate(r.starts)}` : r.ends ? `until ${ukDate(r.ends)}` : '');
 
+export const CODE = /^[A-Z0-9][A-Z0-9-]{2,19}$/;
+
 export function ruleProblem(r: PriceRule): string | null {
   if (!r.name.trim()) return 'Give it a name, such as Trade price.';
   if ((r.what.kind === 'item' && !r.what.sku) || (r.what.kind === 'bundle' && !r.what.id) || (r.what.kind === 'category' && !r.what.category.trim())) return 'Choose what it’s for.';
-  if (r.contactIds && !r.contactIds.length) return 'Choose at least one customer, or make it for everyone.';
+  if (r.code !== undefined) {
+    if (!CODE.test(r.code)) return 'A code is 3 to 20 letters, numbers and dashes, such as SPRING10.';
+    if (r.minSpend !== undefined && !(Number.isFinite(r.minSpend) && r.minSpend >= 0)) return 'Check the least they have to spend.';
+    if (r.limit !== undefined && !(Number.isInteger(r.limit) && r.limit >= 1)) return 'Say how many times it can be used, as a whole number.';
+  } else if (r.contactIds && !r.contactIds.length) return 'Choose at least one customer, or make it for everyone.';
   if (!r.breaks.length) return 'Add a price.';
   if (r.breaks.some((b) => !Number.isInteger(b.from) || b.from < 1)) return 'Say how many it starts from, as a whole number.';
   if (r.breaks.some((b) => !Number.isFinite(b.amount) || b.amount < 0 || (b.kind === 'off' && b.amount > 100))) return 'Check the prices. A percentage goes from 0 to 100.';
@@ -134,20 +154,38 @@ export const saysParts = (l: Pick<BundleLine, 'parts'>) => l.parts.map((p) => `$
 export interface PriceBook { items: InventoryItem[]; rules: PriceRule[]; bundles: Bundle[] }
 
 /** What a line should cost by the rules today, or null if it's something Biscuit has no price for. */
-export function linePrice(l: Pick<QuoteLine, 'sku' | 'bundle' | 'quantity'>, book: PriceBook, contactId: number | undefined, day: string): (Price & { usual: number }) | null {
+export function linePrice(l: Pick<QuoteLine, 'sku' | 'bundle' | 'quantity'>, book: PriceBook, contactId: number | undefined, day: string, codeId?: string): (Price & { usual: number }) | null {
   if (l.bundle) {
     const b = book.bundles.find((x) => x.id === l.bundle!.id);
     if (!b || bundleProblem(b, book.items)) return null;
     const usual = bundleFigures(b, book.items).price;
     // A bundle is already a deal, so a customer's own prices don't come off it as well. If they'd pay less for the parts apart, they pay that.
-    const own = priceFor({ bundleId: b.id, usual, quantity: l.quantity, contactId, day }, book.rules);
-    const parts = b.parts.map((p) => ({ q: p.quantity, p: linePrice({ sku: p.sku, quantity: p.quantity * l.quantity }, book, contactId, day) }));
+    const own = priceFor({ bundleId: b.id, usual, quantity: l.quantity, contactId, day, codeId }, book.rules);
+    const parts = b.parts.map((p) => ({ q: p.quantity, p: linePrice({ sku: p.sku, quantity: p.quantity * l.quantity }, book, contactId, day, codeId) }));
     const apart = parts.every((x) => x.p) ? tidy(parts.reduce((t, x) => t + x.p!.each * x.q, 0)) : Infinity, rule = parts.find((x) => x.p?.rule)?.p!.rule;
     return apart < own.each && rule ? { usual, each: apart, rule } : { usual, ...own };
   }
   const i = l.sku ? book.items.find((x) => normaliseSku(x.sku) === normaliseSku(l.sku!)) : undefined;
   if (!i || !(i.unitPrice! > 0)) return null;
-  return { usual: i.unitPrice!, ...priceFor({ sku: i.sku, category: i.category, usual: i.unitPrice!, quantity: l.quantity, contactId, day }, book.rules) };
+  return { usual: i.unitPrice!, ...priceFor({ sku: i.sku, category: i.category, usual: i.unitPrice!, quantity: l.quantity, contactId, day, codeId }, book.rules) };
+}
+
+/** What a code for everything takes off a line Biscuit has no price for, such as labour typed by hand. */
+export function typedOff(l: Pick<QuoteLine, 'sku' | 'bundle' | 'quantity'>, book: PriceBook, contactId: number | undefined, day: string, codeId?: string): number {
+  const r = codeId ? book.rules.find((x) => x.id === codeId) : undefined;
+  if (!r || r.what.kind !== 'all' || linePrice(l, book, contactId, day, codeId)) return 0;
+  return Math.max(0, 100 - priceFor({ usual: 100, quantity: l.quantity, contactId, day, codeId }, [r]).each);
+}
+
+/** A line at today's price, unless someone typed their own. */
+export function reprice(l: QuoteLine, book: PriceBook, contactId: number | undefined, day: string, codeId?: string): QuoteLine {
+  const p = linePrice(l, book, contactId, day, codeId);
+  if (p) return l.priced === undefined ? l : { ...l, unitPrice: p.each, priced: p.rule ? (p.rule.code ? `Code ${p.rule.code}` : p.rule.name) : '' };
+  const off = typedOff(l, book, contactId, day, codeId);
+  if (off && (l.promo || !l.discountPct)) return { ...l, discountPct: off, promo: true };
+  if (off || !l.promo) return l;
+  const { promo: _, ...rest } = l;
+  return { ...rest, discountPct: 0 };
 }
 
 /**
@@ -155,12 +193,13 @@ export function linePrice(l: Pick<QuoteLine, 'sku' | 'bundle' | 'quantity'>, boo
  * was typed as a discount or by lowering the price. A price a rule gives has already
  * been agreed by whoever made the rule, so it doesn't count.
  */
-export function discountBeyondRules(lines: QuoteLine[], book: PriceBook, contactId: number | undefined, day: string): number {
+export function discountBeyondRules(lines: QuoteLine[], book: PriceBook, contactId: number | undefined, day: string, codeId?: string): number {
   let due = 0, charged = 0;
   for (const l of lines) {
-    const p = linePrice(l, book, contactId, day), net = l.quantity * l.unitPrice * (1 - (l.discountPct || 0) / 100);
+    const p = linePrice(l, book, contactId, day, codeId), net = l.quantity * l.unitPrice * (1 - (l.discountPct || 0) / 100);
     // Charging more than usual on one line doesn't hide a discount on another.
-    due += Math.max(net, l.quantity * Math.max(l.unitPrice, p?.each ?? 0)); charged += net;
+    // A code was agreed by whoever made it, so what it takes off doesn't need approving again.
+    due += Math.max(net, l.quantity * (p ? Math.max(l.unitPrice, p.each) : l.unitPrice * (1 - typedOff(l, book, contactId, day, codeId) / 100))); charged += net;
   }
   return due > 0 ? Math.round(((due - charged) / due) * 1000) / 10 : 0;
 }
@@ -174,8 +213,13 @@ export function cleanRule(r: any): PriceRule | null {
   const w = r.what, what: What | null = w.kind === 'all' ? { kind: 'all' } : w.kind === 'item' && str(w.sku) ? { kind: 'item', sku: w.sku } : w.kind === 'category' && str(w.category) ? { kind: 'category', category: w.category } : w.kind === 'bundle' && str(w.id) ? { kind: 'bundle', id: w.id } : null;
   if (!what || (r.contactIds !== null && !Array.isArray(r.contactIds))) return null;
   if (r.breaks.some((b: any) => !b || !['price', 'off'].includes(b.kind) || typeof b.amount !== 'number')) return null;
+  const coded = r.code !== undefined;
+  if (coded && typeof r.code !== 'string') return null;
   const rule: PriceRule = {
-    id: r.id, name: r.name, what, contactIds: r.contactIds === null ? null : r.contactIds.filter((n: unknown) => Number.isInteger(n)), breaks: r.breaks.map((b: any) => ({ from: b.from, kind: b.kind, amount: b.amount })),
+    ...(coded ? { code: r.code, minSpend: r.minSpend ?? undefined, limit: r.limit ?? undefined, onceEach: r.onceEach === true || undefined, reward: r.reward === true || undefined,
+      // A customer who hasn't arrived here yet is nobody, not everybody.
+      codeFor: r.codeFor === undefined ? undefined : Number.isInteger(r.codeFor) ? r.codeFor : -1 } : {}),
+    id: r.id, name: r.name, what, contactIds: coded ? [] : r.contactIds === null ? null : r.contactIds.filter((n: unknown) => Number.isInteger(n)), breaks: r.breaks.map((b: any) => ({ from: b.from, kind: b.kind, amount: b.amount })),
     starts: r.starts || undefined, ends: r.ends || undefined, off: r.off === true || undefined, createdAt: str(r.createdAt) ?? '', updatedAt: str(r.updatedAt) ?? '',
   };
   // A customer who hasn't arrived here yet can leave the list empty: that's nobody, not a reason to drop the rule.

@@ -1,17 +1,18 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
 // All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
 // formRelay.ts, chatRelay.ts, bookingRelay.ts,
-// surveyRelay.ts, helpRelay.ts and relayStore.ts.
+// surveyRelay.ts, helpRelay.ts, teamRelay.ts and relayStore.ts.
 import { handleBookingRequest } from '../../../packages/storage/src/bookingRelay';
 import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRelay';
-import { handleRelayRequest, type RelayEnv } from '../../../packages/storage/src/edgeWorkerRelay';
+import { handleRelayRequest } from '../../../packages/storage/src/edgeWorkerRelay';
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
 import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
 import { handleOutRequest } from '../../../packages/storage/src/outRelay';
 import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
+import { isTeam, TeamDesk, type TeamEnv } from '../../../packages/storage/src/teamRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
-type Secrets = Omit<RelayEnv, 'RELAY_KV'>;
+type Secrets = Omit<TeamEnv, 'RELAY_KV'>;
 interface Env extends Secrets {
   RELAY: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
 }
@@ -30,9 +31,11 @@ export class Relay {
   private store: RelayStore;
   private relay: Secrets & { RELAY_KV: RelayStore };
   private chat: ChatDesk;
-  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN }: Env) {
+  private team: TeamDesk;
+  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN }: Env) {
     this.store = new RelayStore(state.storage);
-    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, RELAY_KV: this.store };
+    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, RELAY_KV: this.store };
+    this.team = new TeamDesk(this.relay, { all: (tag) => state.getWebSockets(tag) });
     // Answered without waking this object, so a quiet connection costs nothing.
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.chat = new ChatDesk(this.relay, {
@@ -45,25 +48,25 @@ export class Relay {
     });
   }
   async fetch(request: Request): Promise<Response> {
-    const chat = await this.chat.handle(request);
+    const chat = (await this.chat.handle(request)) || (await this.team.handle(request));
     if (chat instanceof Response) return chat;
     if (chat) {
       const { 0: theirs, 1: ours } = new WebSocketPair();
       ours.serializeAttachment(chat.who);
       this.state.acceptWebSocket(ours, [chat.tag]);
-      await this.chat.joined(ours);
+      if (!isTeam(chat.who)) await this.chat.joined(ours);
       return new Response(null, { status: 101, webSocket: theirs, headers: { 'Sec-WebSocket-Protocol': 'biscuit' } } as ResponseInit);
     }
     return (await handleBookingRequest(request, this.relay)) || (await handleFormRequest(request, this.relay)) || (await handleSurveyRequest(request, this.relay)) || (await handleHelpRequest(request, this.relay)) || handleRelayRequest(request, this.relay);
   }
-  webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
-    return this.chat.said(ws, data);
+  async webSocketMessage(ws: ChatSocket, data: unknown): Promise<void> {
+    return isTeam(ws.deserializeAttachment() as never) ? this.team.said(ws, data) : this.chat.said(ws, data);
   }
-  webSocketClose(ws: ChatSocket): Promise<void> {
-    return this.chat.left(ws);
+  async webSocketClose(ws: ChatSocket): Promise<void> {
+    if (!isTeam(ws.deserializeAttachment() as never)) return this.chat.left(ws);
   }
-  webSocketError(ws: ChatSocket): Promise<void> {
-    return this.chat.left(ws);
+  async webSocketError(ws: ChatSocket): Promise<void> {
+    if (!isTeam(ws.deserializeAttachment() as never)) return this.chat.left(ws);
   }
   async alarm(): Promise<void> {
     await this.store.sweep(); // sets a daily alarm, which the chats may bring forward

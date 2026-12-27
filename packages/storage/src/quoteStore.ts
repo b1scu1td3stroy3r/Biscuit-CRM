@@ -14,6 +14,7 @@ import { randomRef } from './refs';
 import { reserveForOrder } from './stockStore';
 import { discountBeyondRules, sharePrice } from './pricing';
 import { loadPriceBook } from './pricingStore';
+import { checkCode } from './promos';
 import { addRecord } from './recordTables';
 import { rivalsNow, setRivals } from './competitorStore';
 
@@ -44,7 +45,12 @@ export async function submitQuote(q: Quote, by: EmployeeProfile): Promise<{ quot
   if (errs.length) throw new Error(errs.join(' '));
   const saved = await saveDraft(q);
   const s = await loadStructure();
-  const need = approvalFor(saved, s.rules, discountBeyondRules(saved.lines, await loadPriceBook(), saved.contactId, today()));
+  const book = await loadPriceBook();
+  if (saved.promo) {
+    const c = checkCode(saved.promo.code, saved, book, await db.quotes.toArray(), today());
+    if ('problem' in c) throw new Error(`${c.problem} Take the code off, or change the quote.`);
+  }
+  const need = approvalFor(saved, s.rules, discountBeyondRules(saved.lines, book, saved.contactId, today(), saved.promo?.id));
   const req = need.rank ? await requestApproval('quote', saved.id, `${saved.number} v${saved.version} · ${saved.customerName}`, quoteTotals(saved).net, need, by) : null;
   const next: Quote = req
     ? { ...saved, status: 'awaiting_approval', approval: { rank: need.rank, reasons: need.reasons, requestedAt: now() }, updatedAt: now() }

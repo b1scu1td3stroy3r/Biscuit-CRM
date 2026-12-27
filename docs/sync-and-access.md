@@ -24,6 +24,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - The business set-up is shared (`sync/businessSetupSync.ts`): its shape, the approval limits for quotes and purchase orders, who can approve leave, quote settings and order types. The newest one saved by a director or the MD counts, so restoring an old backup can't bring old rules back. As with the VAT number, that is a check on screen: anyone who can write to the folder could change it.
 - The extra tools each department has are shared (`sync/departmentToolsSync.ts`). The newest saved by the MD or IT counts, and each device only ever shows tools that are allowed to be shared.
 - Wages recorded person by person in Finance, which older versions did, are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
+- Messages are shared. Private channels and direct messages are encrypted first ([messages.md](messages.md)).
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 

@@ -2,7 +2,8 @@
 
 // Type / and a shortcut in any box in Biscuit, and the text goes in. One of
 // these listens for the whole app, so no screen has to know about it. A screen
-// that's about one customer says so with data-quick-customer="their number".
+// that's about one customer says so with data-quick-customer="their number". A box
+// with commands of its own lists them in data-quick-own, and they come first.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -30,6 +31,7 @@ export function QuickButton({ box, className = '' }: { box: React.RefObject<Text
 }
 
 const customerAt = (el: Element): number | undefined => { const n = Number(el.closest('[data-quick-customer]')?.getAttribute('data-quick-customer')); return n > 0 ? n : undefined; };
+const isOwn = (el: Element, word: string) => (el.getAttribute('data-quick-own') ?? '').split(' ').some((w) => w && w.startsWith(word));
 interface Spot { el: TextBox; from: number; to: number }
 interface Menu extends Spot { word: string; at: number; moved: boolean; left: number; top: number; up: boolean }
 interface Run extends Spot { action: QuickAction; customer?: number }
@@ -78,6 +80,7 @@ export default function QuickType({ me, contacts, seesMoney, onManage, onChanged
       const el = e.target;
       if (now.current.run || !isTextBox(el)) return;
       const caret = el.selectionStart ?? 0, s = el.selectionEnd === caret ? shortcutBefore(el.value, caret) : null;
+      if (s?.from === 0 && isOwn(el, s.word)) { now.current.menu = null; return setMenu(null); }
       if (s || now.current.menu) show(el, s && { from: s.from, to: caret, word: s.word });
     };
     const key = (e: KeyboardEvent) => {

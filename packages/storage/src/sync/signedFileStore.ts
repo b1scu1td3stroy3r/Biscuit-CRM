@@ -23,7 +23,7 @@
 //   to rejected/ when that device comes to write the real one.
 
 import { fail, ok, Result } from '../contract/types';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo } from './types';
 import { deviceSigner, KeyFile, makeKeyFile, openSigned, readKeyFile, signPayload, Signer } from './signing';
 
 /** The few file operations a backend must offer. Paths use / and are relative to the storage root. */
@@ -37,6 +37,7 @@ export interface FileBackend {
   move(from: string, to: string): Promise<void>;
   mkdirs(path: string): Promise<void>;
   removeFolder(path: string): Promise<void>;
+  removeFile(path: string): Promise<void>;
   /** Turns a thrown error into a sync result. */
   fail(e: unknown, what: string): Result<never>;
 }
@@ -62,7 +63,7 @@ const sameSpace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
-export class SignedFileStore implements ChangeLogStore {
+export class SignedFileStore implements ChangeLogStore, SpaceFiles {
   private readonly keys = new Map<string, Map<string, KeyFile>>(); // space → device → key
   private readonly verified = new Map<string, 'here' | 'unsaid' | 'no'>(); // space/name@version → result
   private readonly saysFrom = new Map<string, Map<string, number>>(); // space → device → its first file that names the space
@@ -176,6 +177,26 @@ export class SignedFileStore implements ChangeLogStore {
       if (!c?.ok || this.tooLate(spaceId, ref.deviceId, ref.seq, c.space)) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
       return ok(c.batch);
     } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
+  }
+
+  private fileAt(spaceId: string, id: string) { return `${this.dir(spaceId)}/files/${id}.bin`; }
+  async putFile(spaceId: string, id: string, body: string): Promise<Result<void>> {
+    if (!safeSpaceName(spaceId) || !FILE_ID.test(id)) return fail('invalid', 'Unsafe space or file ID.');
+    try {
+      if (!(await this.fs.list(this.dir(spaceId)))) return fail('not_found', 'That space no longer exists.');
+      await this.fs.mkdirs(`${this.dir(spaceId)}/files`);
+      await this.fs.writeNew(this.fileAt(spaceId, id), body); // false if it's there already, which is as good
+      return ok(undefined);
+    } catch (e) { return this.fs.fail(e, 'Sending a file'); }
+  }
+  async getFile(spaceId: string, id: string): Promise<Result<string>> {
+    if (!safeSpaceName(spaceId) || !FILE_ID.test(id)) return fail('invalid', 'Unsafe space or file ID.');
+    try { return ok(await this.fs.read(this.fileAt(spaceId, id))); } catch (e) { return this.fs.fail(e, 'Getting a file'); }
+  }
+  async dropFile(spaceId: string, id: string): Promise<Result<void>> {
+    if (!safeSpaceName(spaceId) || !FILE_ID.test(id)) return fail('invalid', 'Unsafe space or file ID.');
+    try { await this.fs.removeFile(this.fileAt(spaceId, id)); return ok(undefined); }
+    catch (e) { const r = this.fs.fail(e, 'Deleting a file'); return !r.ok && r.error.kind === 'not_found' ? ok(undefined) : r; }
   }
 
   /** These folders are listed directly, with no search index to wait for, so the list is enough. */

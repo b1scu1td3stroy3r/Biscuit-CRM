@@ -33,6 +33,7 @@ export default function Privacy() {
         <li>If you choose to have a call written down, your browser turns the speech into words on your own computer. The words are kept in your browser, for 90 days unless your business changes that, and in your backups. They reach your team&apos;s shared storage only if you share that call. If your browser has its own AI, you can ask it to read a call; it runs on your computer.</li>
         <li>Questions you ask about your money are answered in your browser. If your browser has its own AI, it may be given the question, but none of your records. It runs on your computer.</li>
         <li>If you switch on webhooks, the messages you chose go through your own Cloudflare account to the app you named. They don&apos;t pass through Biscuit&apos;s servers.</li>
+        <li>Calls in Messages go straight between the people in them, encrypted, and aren&apos;t recorded. To connect, each browser asks Cloudflare&apos;s free service what its public address is, so Cloudflare sees that address. The people in a call can see each other&apos;s too. If your business adds its own call relay on Cloudflare, calls that can&apos;t go direct pass through it, still encrypted.</li>
         <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
       </ul>
@@ -49,7 +50,7 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, help articles and live chat), it runs on
+        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, help articles, live chat, quicker messages between colleagues and posts from your own programs), it runs on
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
         once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends. If you use your calendar
         for bookings, the times you’re busy are sent to it, but never what you’re doing.

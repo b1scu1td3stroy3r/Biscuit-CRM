@@ -11,6 +11,11 @@
 - When two people change the same thing being made, the choice is shown in plain words.
 - The Backups window's close button has a name for screen readers.
 
+**Promo codes and loyalty** (27 December 2026)
+- Promo codes (Quotes → Prices and bundles): a percentage off, or a price for one item, on quotes with the code on. Set dates, a least spend, how many times it can be used, and once for each customer. See how much each one brought in. ([guide](docs/prices-and-bundles.md#promo-codes))
+- A code for everything also comes off lines typed by hand, such as labour. What it takes off doesn't need approving.
+- Loyalty (Marketing → Loyalty): customers who've paid you enough earn a code of their own that works once. Set how much in Management → Business set-up. ([guide](docs/loyalty.md))
+
 **Competitors and referrals** (27 December 2026)
 - Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
 - When a quote is turned down, record why and who they chose. It can be filled in later.
@@ -147,6 +152,7 @@
 - Staff handbook (Employee Hub → Handbook): how things are done, for your team only, with a record of who's read the pages that matter.
 - Hiring (Employee Hub → Hiring, starters & compliance → Vacancies): a page to apply on, applications scored side by side, interviews, letters to start from, and hiring someone straight onto a starter's checklist. Applications stay on one computer, never become customers, and are deleted when their time is up. Biscuit points out questions that can break equality law. See [recruitment.md](docs/recruitment.md).
 - Customer inbox (Customer service → Inbox): enquiries, chats, bookings, tickets, portal answers and unhappy surveys in one list, longest wait first. Give each to someone, reply from your own mailbox, and see what's happened with that customer before. Biscuit can't read your mailbox, so you add what they write back. See [customer-inbox.md](docs/customer-inbox.md).
+- Messages: channels, replies, mentions, reactions and direct messages inside Biscuit, in the menu for everyone. Link a customer, invoice, quote, job, ticket or purchase order to a message and it shows how that record stands now; customers, invoices, jobs and tickets show what's been said about them. Private channels and direct messages are encrypted, so others who can open your shared folder can't read them. Also calls with cameras and screen sharing for up to 6, files, voice and video clips, documents written together, `/` commands, automations, bots for your own programs, a catch-up, search, tasks from messages and pop-ups. Your own free relay makes messages arrive in a second or two; deploy it again if you have one. See [messages.md](docs/messages.md).
 - Appraisals (Management → Appraisals): look back on goals, agree new ones, and give each person a PDF to sign. They stay on the manager's computer and are never shared by team sync; a locked file passes them to a new manager. The 1:1 form now says who can read those notes. See [people-and-management.md](docs/people-and-management.md#appraisals).
 - Bank statements from a folder: choose a folder once in Bank Reconciliation, save your bank's CSV or OFX files there, and Biscuit brings them in and matches them. It asks about each new layout first, and about files that look like payments you already have. Chrome and Edge only. ([how](docs/bank-matching.md#from-a-folder))
 - Warehouse: shelves across buildings and vans, scanning by camera or USB scanner, printed labels, batches, serial numbers and expiry dates, and tracing a batch to everyone who had it. Picking says when it's the wrong item. Deliveries and dispatches now go through completely or not at all. Biscuit's pages may now ask to use the camera, only when you press Camera. See [warehouse.md](docs/warehouse.md).

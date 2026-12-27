@@ -23,7 +23,7 @@ import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import { folderSyncStore, webDavSyncStore } from '../ownStorage';
-import type { ChangeLogStore, SpaceInfo, SyncedRecord } from './types';
+import type { ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
@@ -36,6 +36,8 @@ import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync
 import { followSetup, sharedSetup } from './businessSetupSync';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
+import { followChat } from '../messageStore';
+import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 
 /** What team sync shares, in the order it is applied. */
@@ -93,7 +95,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'handbookRead', table: 'handbookReads', key: 'text', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'portalReply', table: 'portalReplies', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'surveyResponse', table: 'surveyResponses', key: 'text' },
-  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true } } },
+  { entityType: 'priceRule', table: 'priceRules', key: 'text', refs: { contactIds: { entityType: 'contact', many: true }, codeFor: { entityType: 'contact' } } },
   { entityType: 'bundle', table: 'bundles', key: 'text' },
   // Your own stay on the computer they were made on. Uses are one row per computer a month, with no names.
   { entityType: 'quickAction', table: 'quickActions', key: 'text', isPrivate: (a) => a.scope === 'mine' },
@@ -128,6 +130,14 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true },
+  // Words in a private channel are encrypted before they're stored, so what's shared is already sealed (privateChannels.ts).
+  { entityType: 'chatChannel', table: 'chatChannels', key: 'text' },
+  { entityType: 'chatMessage', table: 'chatMessages', key: 'text', localOnly: ['author', 'authorOf', 'gotAt'] },
+  { entityType: 'chatReaction', table: 'chatReactions', key: 'text' },
+  { entityType: 'chatDoc', table: 'chatDocs', key: 'text' },
+  { entityType: 'chatPart', table: 'chatParts', key: 'text' },
+  { entityType: 'chatSignal', table: 'chatSignals', key: 'text' },
+  { entityType: 'chatShared', table: 'chatShared', key: 'text' },
   { entityType: 'xpEvent', table: 'xpEvents', key: 'auto', refs: { employeeId: { entityType: 'employee' } } },
   { entityType: 'task', table: 'tasks', key: 'text' },
 ];
@@ -157,7 +167,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal',
   employee: 'Staff member', callLog: 'Call log', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -222,7 +232,7 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   restartTeamSync();
 }
 
-export type StoreWithSpaces = ChangeLogStore & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
+export type StoreWithSpaces = ChangeLogStore & SpaceFiles & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
   if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
@@ -535,7 +545,15 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         }
       } else scheme = undefined;
       const recounted = await recountStock();
-      const conflicts = conflictsFor(engine, s.spaceId);
+      try {
+        const chatWrites = !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
+        if (await followChat(engine, s.spaceId, chatWrites)) {
+          const sent = await engine.push();
+          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+          Object.assign(report.errors, sent.errors);
+        }
+      } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
+      const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
       const errors = Object.values(report.errors);
@@ -671,6 +689,19 @@ export async function shareBankVote(c: Cast): Promise<void> {
   });
   const done = await runTeamSyncNow();
   if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+}
+
+const CLOSE_EVERY_MS = 12_000;
+let soon: ReturnType<typeof setTimeout> | null = null;
+/** Sends what's just been written without waiting for the next minute. A few in a row go together, as one file. */
+export function syncSoon(ms = 1500) {
+  if (soon || !loadTeamSyncSettings()?.enabled) return;
+  soon = setTimeout(() => { soon = null; runTeamSyncNow(); }, ms);
+}
+/** Looks for colleagues' changes more often while a conversation is on screen. Returns how to stop. */
+export function syncClosely(everyMs = CLOSE_EVERY_MS): () => void {
+  const t = setInterval(() => { if (document.visibilityState === 'visible' && !status.running && loadTeamSyncSettings()?.enabled) runTeamSyncNow(); }, everyMs);
+  return () => clearInterval(t);
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

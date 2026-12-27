@@ -1,11 +1,16 @@
 'use client';
-import { MoreHorizontal, ChevronDown, Send, ShieldAlert,
+import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
+import Messages, { MessagesButton } from '../components/Messages';
+import CallBar from '../components/CallBar';
+import { startChatServices } from '../packages/storage/src/chatServices';
+import { openRecord } from '../components/openRecord';
+import type { LinkKind, Message } from '../packages/storage/src/messages';
 import WarehouseDesk from '../components/WarehouseDesk';
 import DocumentsDesk from '../components/DocumentsDesk';
 import ContractsDesk, { ContractNotice } from '../components/ContractsDesk';
@@ -137,7 +142,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -684,6 +689,7 @@ function Dashboard() {
 
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
+  useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
@@ -938,6 +944,8 @@ function Dashboard() {
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const [ticketsAsked, setTicketsAsked] = useState(0);
+  /** A message to go straight to, from a search or a pop-up. */
+  const [firstMessage, setFirstMessage] = useState<{ room: string; id: string } | null>(null);
   const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
@@ -1213,6 +1221,21 @@ function Dashboard() {
   ) as ViewTabType[];
   const seesMoney = isMD || allowedTabs.includes('finance');
   const seesDashboards = seesMoney || canAccessManagerHub(currentProfile);
+  const messagesButton = <MessagesButton on={viewMode === 'messages'} onOpen={(m) => openMessage(m)} />;
+  const openMessage = (m?: Message) => { if (m) setFirstMessage({ room: m.room, id: m.id }); setFinanceTab(undefined); goTo('messages'); };
+  /** The records messages can link to: only the kinds this person has a screen for. */
+  const linkKinds: LinkKind[] = [
+    'customer',
+    ...(seesMoney ? (['invoice'] as const) : []), ...(isMD || allowedTabs.includes('quotes') ? (['quote'] as const) : []), ...(isMD || allowedTabs.includes('jobs') ? (['job'] as const) : []),
+    ...(isMD || allowedTabs.includes('customer-services') ? (['ticket'] as const) : []), ...(isMD || allowedTabs.includes('procurement') ? (['purchase'] as const) : []),
+  ];
+  const openLinked = (kind: LinkKind, row: any) => {
+    if (kind === 'customer') return setSelectedDealForDrawer(row);
+    openRecord(kind, row.id);
+    if (kind === 'ticket') setTicketsAsked((n) => n + 1);
+    setFinanceTab(undefined);
+    goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : 'procurement');
+  };
   /** Prices and terms, so the same people as the money, and managers. */
   const seesContracts = seesDashboards;
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
@@ -1240,6 +1263,7 @@ function Dashboard() {
     ] },
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
+      more('Messages', 'messages', 'Talk to your team, about any customer, job or invoice'),
       more('Boards', 'boards', 'Vehicles, vacancies, sites: track anything'),
       ...(seesContracts ? [more('Contracts', 'contracts', 'Write, sign, and know before one renews')] : []),
       more('Documents', 'documents', 'Insurance, certificates and forms, before they run out'),
@@ -1289,6 +1313,7 @@ function Dashboard() {
           <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
             <AutoSnapshotEngine />
+            {messagesButton}
           </SimpleNav>
           {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
           <div ref={screenRef} className="scroll-mt-20" />
@@ -1390,6 +1415,7 @@ function Dashboard() {
             <Search className="w-3.5 h-3.5" />
             <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
+          {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
           <AutoSnapshotEngine />
           <button
@@ -1815,6 +1841,13 @@ function Dashboard() {
           </button>
         )}
 
+        <button
+          onClick={() => openMessage()}
+          className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'messages' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <MessagesSquare className="w-3.5 h-3.5" /> Messages
+        </button>
+
         {(isMD || allowedTabs.includes('hub')) && (
           <button
             onClick={() => setViewMode('hub')}
@@ -1915,6 +1948,7 @@ function Dashboard() {
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}
+      <CallBar />
       <InboundCallWatcher contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
       {/* Website chats on every screen, once a form with live chat is published */}
@@ -2040,6 +2074,8 @@ function Dashboard() {
 
       {/* Screen: Documents */}
       {viewMode === 'documents' && <DocumentsDesk me={{ name: currentProfile?.name || senderName || '', manages: isMD || canAccessManagerHub(currentProfile) }} />}
+      {/* Screen: Messages. For everyone; private channels only open for the people in them. */}
+      {viewMode === 'messages' && <Messages records={{ kinds: linkKinds, money: seesMoney, onOpen: openLinked, stock: isMD || allowedTabs.some((t) => t === 'warehouse' || t === 'operations' || t === 'procurement') || isSales }} onTeamSync={() => setShowSyncModal(true)} start={firstMessage} onStarted={() => setFirstMessage(null)} />}
 
       {/* Screen: Contracts */}
       {viewMode === 'contracts' && seesContracts && <ContractsDesk by={currentProfile?.name || senderName || ''} />}
@@ -2605,6 +2641,7 @@ function Dashboard() {
         onOpenNewContact={() => handleOpenAddModal('Prospect')}
         onOpenNewMilestone={() => setIsTaskModalOpen(true)}
         onOpenNewTemplate={() => goTo('templates')}
+        onOpenMessage={openMessage}
       />
 
       {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}
