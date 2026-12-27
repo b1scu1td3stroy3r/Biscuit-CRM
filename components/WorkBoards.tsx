@@ -304,7 +304,7 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   const was = v === undefined ? '' : String(v);
   const [text, setText] = useState(was);
   const done = async () => { if (text !== was && !(await save(text.trim() === '' ? undefined : text))) setText(was); };
-  const key = (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter' && f.type !== 'notes') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setText(was); e.stopPropagation(); } };
+  const key = (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter' && f.type !== 'notes') (e.target as HTMLElement).blur(); if (e.key === 'Escape' && text !== was) { setText(was); e.stopPropagation(); } };
   const all = { 'aria-label': name, value: text, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), onBlur: done, onKeyDown: key };
   if (f.type === 'notes') return <textarea rows={4} maxLength={5000} className={box} {...all} />;
   const num = ['number', 'money', 'hours', 'percent'].includes(f.type);
