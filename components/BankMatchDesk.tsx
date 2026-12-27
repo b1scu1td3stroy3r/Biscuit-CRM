@@ -11,6 +11,7 @@ import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db'
 import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
 import { Invoice } from '../packages/storage/src/invoicing';
+import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 
@@ -23,6 +24,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
   const [error, setError] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<Record<number, VatCode>>({});
+  const [kinds, setKinds] = useState<Record<number, string>>({});
   const [memos, setMemos] = useState<Record<number, string>>({});
   const [showDone, setShowDone] = useState(false);
 
@@ -143,11 +145,16 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                     <span className="text-slate-500">{already ? 'Or it’s different money:' : sugg.length ? 'Or no document:' : 'No matching document:'}</span>
                     <input value={memos[l.id!] ?? ''} onChange={e => setMemos(m => ({ ...m, [l.id!]: e.target.value }))} placeholder="What was it? (optional)"
                       aria-label="What was it" className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200 w-48" />
+                    {l.type === 'DEBIT' && <select value={kinds[l.id!] ?? ''} onChange={e => setKinds(k => ({ ...k, [l.id!]: e.target.value }))} aria-label="What it was for"
+                      className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
+                      <option value="">Kind: not sure</option>
+                      {COST_KINDS.map(k => <option key={k.account} value={k.account}>{k.label}</option>)}
+                    </select>}
                     <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"
                       className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
                       {(l.type === 'CREDIT' ? VAT_CODES : PURCHASE_VAT_CODES).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                     </select>
-                    <button disabled={busy} onClick={() => run(() => postUnmatched(l.id!, code, memos[l.id!]?.trim() || undefined))}
+                    <button disabled={busy} onClick={() => run(() => postUnmatched(l.id!, code, memos[l.id!]?.trim() || undefined, kinds[l.id!]))}
                       className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-[11px] font-semibold">Post to ledger</button>
                     <button disabled={busy} onClick={() => run(() => ignoreLine(l.id!))} title="For transfers between your own accounts"
                       className="px-2.5 py-1 text-slate-400 hover:text-white rounded-md text-[11px] flex items-center gap-1"><EyeOff className="w-3 h-3" /> Ignore</button>

@@ -94,6 +94,15 @@ It stops if they change their mind, turn down a quote or 30 days pass without an
 
 It's a set of rules, not a prediction, and it only knows what's in Biscuit: it can't see emails you've had from them, or whether they opened yours. Scores are worked out as you look and never saved or shared.
 
+## Surveys
+
+**Marketing → Surveys** asks customers how it went: a score from 1 to 5 and up to six more questions, which they can skip. It needs the webhook relay; if you have one, deploy it again.
+
+- **Who to ask:** customers with a job finished or an order sent out in the last 30 days, or anyone you pick. Nobody is asked more than once in 30 days, and people who've unsubscribed or asked not to be emailed are left out. You press **Ask**; nothing goes by itself.
+- **Their link** belongs to one customer, works for 60 days and takes one set of answers. It has no name or email in it. Anyone they forward it to could answer for them. The page tells them you'll see the answers are theirs.
+- **Replies** come back to Surveys and show on the customer's panel. A score of 1 or 2 is flagged for a call until someone marks it dealt with or opens a ticket.
+- **Keep it to asking how it went.** Adding an offer or a promotion makes it marketing, which needs their consent.
+
 ## Consent (UK PECR and GDPR)
 
 - Personal addresses (Gmail, Hotmail and so on) only get campaigns with recorded opt-in, or the soft opt-in for existing customers.

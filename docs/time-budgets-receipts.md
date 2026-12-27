@@ -14,4 +14,4 @@ Employee Hub → Time, Finance → Time, or Money → Time in the simple view. U
 
 ## Budgets
 
-Finance → Budgets, or Money → Budgets. A monthly amount for each ledger account, against this month and the year so far. Supplier bills all go to one account, so they can't be budgeted by kind yet. Budgets aren't shared through team sync; they are in backups.
+Finance → Budgets, or Money → Budgets. A monthly amount for each ledger account, against this month and the year so far. Say what a bill was for when logging it and it counts under that kind; otherwise it goes to Cost of Sales. Budgets aren't shared through team sync; they are in backups.

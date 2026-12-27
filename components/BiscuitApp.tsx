@@ -1842,7 +1842,7 @@ function Dashboard() {
 
       {/* Screen: Marketing (campaigns from your own mailbox) */}
       {viewMode === 'mailchimp' && (isMD || allowedTabs.includes('mailchimp')) && (
-        <MarketingDesk contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
+        <MarketingDesk by={currentProfile?.name || senderName || 'Marketing'} contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
       )}
 
       {/* Screen: Org Roster Desk */}
