@@ -24,6 +24,9 @@
 
 **Fixed**
 - Marketing results counted a credit note as money paid.
+- Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
+- Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
+- Your own copy of Biscuit: choosing Google or Microsoft sign-in when it isn't set up brings you back to your own address, not the server's internal one.
 - Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
 
 **New**

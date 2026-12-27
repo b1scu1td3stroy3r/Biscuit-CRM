@@ -49,6 +49,13 @@ export interface TableSpec {
    * treated as the same record instead of a second copy.
    */
   matchBy?: string;
+  /**
+   * For when matchBy is blank: whether a row here and a teammate's record are the
+   * same thing anyway, and whose details to keep. Only used if one row fits.
+   */
+  matchAlso?: (mine: Row, theirs: Row) => 'ours' | 'theirs' | null;
+  /** Made by Biscuit rather than a person, so it gives way to one that wasn't. */
+  automatic?: (row: Row) => boolean;
   /** Records that must never leave the device, such as someone's wages. */
   isPrivate?: (row: Row) => boolean;
 }
@@ -294,6 +301,19 @@ export interface Applied {
   removed: number;
 }
 
+/**
+ * Whose details to keep for one person with two records. Not every edit is dated,
+ * so then it's the record that was changed last: if each side took the other's
+ * whenever they differed, the two would swap back and forth for ever.
+ */
+function theirsIsNewer(mine: Row, theirs: Row, theirVersion: string, spec: TableSpec): boolean {
+  const a = mine.updatedAt || '', b = theirs.updatedAt || '';
+  if (a !== b) return b > a;
+  const auto = !!spec.automatic?.(mine);
+  if (auto !== !!spec.automatic?.(theirs)) return auto;
+  return theirVersion > (mine.syncVersion || '');
+}
+
 /** Step 4: apply teammates' changes to this table. */
 export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<Applied> {
   const rows = await local.all();
@@ -322,17 +342,25 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     const { row: localData, pending } = incomingData(spec, data, ix);
     tidyText(localData);
     // The same person added on two devices: keep one row here, and let the other record feed into it.
-    const twin = !mine && spec.matchBy ? byMatch.get(matchOf(data) || '') : undefined;
+    let twin = !mine && spec.matchBy ? byMatch.get(matchOf(data) || '') : undefined;
+    let keep: 'ours' | 'theirs' | null = null;
+    if (!mine && !twin && spec.matchAlso) {
+      twin = rows.find((x) => !x.isDeleted && Array.isArray(x.syncAliases) && x.syncAliases.includes(r.id));
+      const like = twin ? [twin] : rows.filter((x) => !x.isDeleted && keyOf(x) != null && spec.matchAlso!(x, data));
+      if (like.length === 1) { twin = like[0]; keep = spec.matchAlso(twin, data); }
+      // Two of them would fit this row, so don't guess which it is.
+      if (keep === 'theirs' && engine.list(spec.entityType).filter((x) => x.spaceId === spaceId && spec.matchAlso!(twin!, x.data) === 'theirs').length > 1) { twin = undefined; keep = null; }
+    }
     if (twin && twin.syncId !== r.id && keyOf(twin) != null) {
       const aliases: string[] = Array.isArray(twin.syncAliases) ? twin.syncAliases : [];
       const changes: Row = aliases.includes(r.id) ? {} : { syncAliases: [...aliases, r.id] };
       const unrecorded = twin.syncHash && fingerprint(outgoingData(spec, twin, ix)) !== twin.syncHash;
       // Take the teammate's newer details (their own profile, say) unless there's an unshared edit here.
-      if (!unrecorded && fingerprint(outgoingData(spec, { ...twin, ...localData }, ix)) !== fingerprint(outgoingData(spec, twin, ix)) && (data.updatedAt || '') >= (twin.updatedAt || '')) {
+      if (keep !== 'ours' && !unrecorded && fingerprint(outgoingData(spec, { ...twin, ...localData }, ix)) !== fingerprint(outgoingData(spec, twin, ix)) && (keep === 'theirs' || theirsIsNewer(twin, data, r.version, spec))) {
         const { id: _drop, ...rest } = localData;
-        Object.assign(changes, rest);
+        Object.assign(changes, rest, { syncRefs: pending });
       }
-      if (Object.keys(changes).length) { await local.update(keyOf(twin), changes); applied.updated++; }
+      if (Object.keys(changes).length) { await local.update(keyOf(twin), changes); Object.assign(twin, changes); applied.updated++; }
       meta.known[r.id] = true;
       continue;
     }
