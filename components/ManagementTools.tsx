@@ -18,6 +18,7 @@ import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/b
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ClaimDetails } from './ExpensesDesk';
 import { SalesStepsForm } from './SalesSteps';
+import { TerritoriesForm } from './Territories';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -318,7 +319,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
           {(Object.keys(SHAPE_LABEL) as OrgShape[]).map((k) => (
             <label key={k} className={`flex items-center gap-2 text-xs rounded-lg border px-3 py-2 ${s.shape === k ? 'border-amber-500/50 text-amber-200' : 'border-slate-800 text-slate-300'}`}>
               <input type="radio" name="shape" checked={s.shape === k} onChange={() => {
-                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, salesSteps: s.salesSteps, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
+                if (s.shape !== k && confirm('Use the suggested approval rules and order types for this shape? Your quote settings and sites are kept.')) { const p = preset(k); setS({ ...p, twoForPayments: s.twoForPayments, tickets: s.tickets, salesSteps: s.salesSteps, territories: s.territories, quotes: s.quotes, sites: s.sites.length ? s.sites : p.sites }); }
                 else setS({ ...s, shape: k });
               }} />
               {SHAPE_LABEL[k]}
@@ -368,6 +369,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       <SalesStepsForm value={s.salesSteps} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
 
+      <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />
+
       <TargetsForm value={s.tickets} onChange={(tickets) => setS({ ...s, tickets })} />
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
@@ -389,7 +392,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes, purchase orders, leave and sales steps follow these rules. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+      <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes, purchase orders, leave, sales steps and territories follow these rules. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
     </div>
   );
 }

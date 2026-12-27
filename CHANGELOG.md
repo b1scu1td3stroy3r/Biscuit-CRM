@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Sales territories** (27 December 2026)
+- Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
+- With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.
+- Share out customers you already have, after seeing who'd go where.
+- Website forms: a ready-made postcode question, and enquiries say who they're with.
+- Fixed: changing a customer's account manager left the last person able to see them on their own computer, and getting the credit when they paid.
+
 **Sales steps** (27 December 2026)
 - Choose what has to happen before a customer moves to each stage, such as a visit booked or a budget confirmed, in Management → Business set-up. Off until you add some. ([guide](docs/sales-steps.md))
 - Biscuit checks what it can see, such as calls, visits, quotes and signed contracts. Someone ticks the rest.
