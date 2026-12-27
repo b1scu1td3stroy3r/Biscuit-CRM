@@ -49,6 +49,7 @@ import { localDocs } from '../packages/storage/src/localDocs';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { randomRef } from '../packages/storage/src/refs';
 import { useRecords } from '../packages/storage/src/useRecords';
+import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
 import BankMatchDesk from './BankMatchDesk';
@@ -1621,6 +1622,8 @@ export default function FinanceDesk({
               </div>
             </div>
 
+            <SupplierPayments bills={pendingPayables} currentUser={currentUser} />
+
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">
               <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -2473,6 +2476,7 @@ export default function FinanceDesk({
 
               {payMethod === 'Bank Transfer' ? (
                 <div className="space-y-3">
+                  <PayByHandNote name={payingTransaction.counterparty} />
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
                     <input

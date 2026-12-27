@@ -29,6 +29,7 @@ export default function Privacy() {
         <li>Business records are stored in your browser (IndexedDB) on your device.</li>
         <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, nothing about you reaches Biscuit&apos;s servers except the hosting logs below.</li>
+        <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
       </ul>
 
