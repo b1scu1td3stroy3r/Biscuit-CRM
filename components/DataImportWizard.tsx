@@ -11,7 +11,7 @@ import { useOwnFields } from './OwnFields';
 import { parseContactsCSV, parseStaffCSV } from '../packages/storage/src/importUtils';
 import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppliersCSV, QuoteImport, SupplierRow } from '../packages/storage/src/importRecords';
 import { quoteTotals } from '../packages/storage/src/quoting';
-import { givenTo, loadPicker } from '../packages/storage/src/territoryStore';
+import { loadSharer, sharedTo } from '../packages/storage/src/leadSharingStore';
 import { findSelf } from '../packages/storage/src/selfProfile';
 
 type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
@@ -145,7 +145,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         const seen = new Set(existingContacts.map((c) => `${(c.company || '').toLowerCase()}|${(c.email || '').toLowerCase()}`));
         let duplicates = 0;
         let shared = 0;
-        const pick = await loadPicker(undefined, existingContacts);
+        const share = await loadSharer(existingContacts);
 
         for (let i = 0; i < parsedContacts.length; i++) {
           const item = parsedContacts[i];
@@ -156,7 +156,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           // The account manager becomes the account owner (they get XP when its invoices are paid).
           const owner = item.accountManager ? findSelf(roster, item.accountManager) : undefined;
 
-          const given = item.accountManager ? null : pick?.({ billingAddress: item.billingAddress || '', stage: item.stage || 'Lead' });
+          const given = item.accountManager ? null : share?.({ billingAddress: item.billingAddress || '', stage: item.stage || 'Lead', dealValue: item.dealValue });
           if (given) shared++;
 
           const contactPayload: Contact = {
@@ -170,7 +170,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             dealValue: item.dealValue || 0,
             accountManager: item.accountManager || currentUser,
             ownerId: owner?.id,
-            ...(given ? givenTo(given) : {}),
+            ...(given ? sharedTo(given) : {}),
             ...(item.customFields ? { customFields: item.customFields } : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
@@ -191,7 +191,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           importedCount++;
         }
 
-        setImportSummary(`Imported ${importedCount} customers.${duplicates ? ` ${duplicates} already there, skipped.` : ''}${shared ? ` ${shared} given to whoever covers their area.` : ''}`);
+        setImportSummary(`Imported ${importedCount} customers.${duplicates ? ` ${duplicates} already there, skipped.` : ''}${shared ? ` ${shared} given to whoever your rules say.` : ''}`);
         setParsedContacts([]);
       } else if (activeTrack === 'suppliers') {
         const r = await importSuppliers(parsedSuppliers);

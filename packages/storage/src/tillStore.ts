@@ -9,7 +9,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { posting, SOURCE } from './postings';
 import { fillBackorders, findItem, moveStock } from './stockStore';
 import {
-  basketTotal, cardLeft, CashKind, closeProblem, closingPostings, codeOf, expectedCash, fixedPaid, fixProblem, FloatFrom, giveBack, lineProblem, nextNumber, openProblem, PaidBy, refundFor, settle, spentProblem, TillLine, TillSale, TillShift, vatInside,
+  basketTotal, cardLeft, CashKind, closeProblem, closingPostings, codeOf, expectedCash, fixedPaid, fixProblem, FloatFrom, giveBack, lineProblem, nextNumber, openProblem, PaidBy, refundFor, settle, spentProblem, TillLine, TillSale, tooMuchBack, TillShift, vatInside,
 } from './till';
 import type { VatCode } from './vat';
 import { batchKey, holdings, movesOf, StockPart } from './warehouse';
@@ -123,6 +123,12 @@ export async function refund(d: { id: string; shiftId: string; saleId: string; b
     }
     return out;
   });
+}
+
+/** Of these sales and refunds, the receipts that gave back more than was paid, and by how much. */
+export async function refundedTwice(sales: TillSale[]): Promise<{ sale: TillSale; extra: number }[]> {
+  const ids = [...new Set(sales.map((s) => s.refundOf ?? s.id))], [of, back] = await Promise.all([db.tillSales.bulkGet(ids), db.tillSales.where('refundOf').anyOf(ids).toArray()]);
+  return of.filter((s): s is TillSale => !!s).map((sale) => ({ sale, extra: tooMuchBack(sale, back) })).filter((x) => x.extra > 0);
 }
 
 /** Puts right how something was paid, until the till is closed. Saying the same thing twice changes nothing. */

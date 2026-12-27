@@ -132,6 +132,12 @@ export function readAnswers(form: TeamForm, b: Pick<WorkBoard, 'fields'>, a: Ans
 
 // ---------------------------------------------------------------- agreeing
 
+/** Which step this is, leaving out those that don't apply, so £200 that only needs a manager isn't “step 1 of 2”. */
+export function stepOf(chain: Step[], n: number, values: Record<string, unknown>): { at: number; of: number } {
+  const on = chain.map((s, i) => i === n || stepApplies(s, values));
+  return { at: on.slice(0, n + 1).filter(Boolean).length, of: on.filter(Boolean).length };
+}
+
 /** Whether a step applies. If the number can't be read, it does. */
 export const stepApplies = (s: Step, values: Record<string, unknown>) => { const v = s.over && values[s.over.field]; return !s.over || typeof v !== 'number' || v > s.over.amount; };
 

@@ -15,6 +15,8 @@ import { dispatchTestScreenPop, loadRelaySettings, onRelayStatus, relayStatus, R
 import { getGoogleSession, ensureGoogleSession } from '../packages/storage/src/googleSession';
 import { ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import CallScamHelper from './CallScamHelper';
+import CallBrief from './CallBrief';
+import type { Sees } from '../packages/storage/src/callBrief';
 import { isUnproven } from '../packages/storage/src/scamDomains';
 import { Transcriber, Transcript, transcribe } from '../packages/storage/src/callTranscriber';
 import { CallRules, dropEchoes, figuresOf, Line, livePrompts, Scorecard } from '../packages/storage/src/callReview';
@@ -34,6 +36,7 @@ interface TelephonyDeskProps {
   me: EmployeeProfile | null;
   /** Opens a call in Biscuit Intelligence. */
   onOpenReview: (id: string) => void;
+  sees: Sees;
 }
 
 type Outcome = keyof typeof CALL_LOG_OUTCOME;
@@ -42,7 +45,7 @@ type Tab = 'ring' | 'back' | 'campaigns' | 'figures';
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
 
-export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview }: TelephonyDeskProps) {
+export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol>('tel');
   const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number; from?: OnList } | null>(null);
   const [tab, setTab] = useState<Tab>('ring');
@@ -337,6 +340,8 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
               )}
             </div>
           </div>
+
+          <CallBrief key={active.contact.id} contact={active.contact} me={me} sees={sees} start />
 
           <div data-quick-customer={active.contact.id} className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="text-[11px] font-semibold text-slate-400">

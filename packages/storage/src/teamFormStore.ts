@@ -7,7 +7,7 @@
 import { ApprovalRequest, canDecideApproval } from './approvals';
 import { newRecordId } from './contract/ids';
 import { db, EmployeeProfile } from './db';
-import { agreersFor, cleanTeamForm, askedBefore, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, sumOf, TeamForm, titleFor } from './teamForms';
+import { agreersFor, cleanTeamForm, askedBefore, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, stepOf, sumOf, TeamForm, titleFor } from './teamForms';
 import { canApprove, canDesign, canOpen, findRef, refTo } from './workBoardStore';
 import { cleanBoard, cleanItem, MAX_ITEMS, Ref, WorkBoard, WorkItem } from './workBoards';
 
@@ -57,7 +57,8 @@ async function askNext(i: WorkItem, from: number, r: Start, sender: EmployeeProf
     if (!ids.length) throw new Error(`Nobody on the team list can agree step ${n + 1} (${sayWho(s.who)}). It has to be someone other than ${sender.name}${done.length ? ' and whoever has already agreed' : ''}.`);
     // One ID for each step, so two computers moving it on make the same request.
     if (await db.approvals.get(requestId(i.id, n))) return;
-    await db.approvals.add({ id: requestId(i.id, n), kind: 'form', ref: i.id, ...r, amount: 0, reasons: [chain.length > 1 ? `Step ${n + 1} of ${chain.length}: ${sayWho(s.who)}` : sayWho(s.who)], needRank: s.who.kind === 'rank' ? s.who.rank : 3, approverIds: ids, step: n, status: 'pending', createdAt: now() });
+    const { at, of } = stepOf(chain, n, i.values);
+    await db.approvals.add({ id: requestId(i.id, n), kind: 'form', ref: i.id, ...r, amount: 0, reasons: [of > 1 ? `Step ${at} of ${of}: ${sayWho(s.who)}` : sayWho(s.who)], needRank: s.who.kind === 'rank' ? s.who.rank : 3, approverIds: ids, step: n, status: 'pending', createdAt: now() });
     return;
   }
   await decided(i, r, true);
@@ -113,7 +114,7 @@ export async function decideForm(id: string, me: EmployeeProfile, agree: boolean
     if (agree && hasChanged(r, i)) throw new Error('The answers have been changed since this was sent. Send it back, and ask them to send it again.');
     const done: ApprovalRequest = { ...r, status: agree ? 'approved' : 'declined', decidedBy: me.name, decidedById: me.id, decidedAt: now(), note: why?.trim() || undefined };
     await db.approvals.put(done);
-    const many = (r.chain?.length ?? 1) > 1 ? ` step ${(r.step ?? 0) + 1} of ${r.chain!.length}` : ' this';
+    const { at, of } = stepOf(r.chain ?? [], r.step ?? 0, i.values), many = of > 1 ? ` step ${at} of ${of}` : ' this';
     await note(i, me.name, `${agree ? 'Agreed' : 'Turned down'}${many}.${done.note ? ` ${done.note}` : ''}`);
     if (!agree) { await decided(i, r, false); return done; }
     const people = await db.employees.toArray();
@@ -145,7 +146,7 @@ export function standing(i: Pick<WorkItem, 'name' | 'values'>, requests: Approva
   const names = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? 'someone');
   if (no) return { state: 'refused', text: `Turned down by ${no.decidedBy}${no.note ? `: ${no.note}` : ''}` };
   if (back) return { state: 'back', text: 'Taken back' };
-  if (wait) { const who = wait.approverIds.flatMap((x) => people.find((p) => p.id === x)?.name ?? []); return { state: 'waiting', text: `Waiting for ${who.length > 3 ? `one of ${who.length} people` : who.length > 1 ? `${who.slice(0, -1).join(', ')} or ${who.at(-1)}` : who[0] ?? 'someone'}${(wait.chain?.length ?? 1) > 1 ? `, step ${(wait.step ?? 0) + 1} of ${wait.chain!.length}` : ''}`, changed }; }
+  if (wait) { const { at, of } = stepOf(wait.chain ?? [], wait.step ?? 0, i.values), who = wait.approverIds.flatMap((x) => people.find((p) => p.id === x)?.name ?? []); return { state: 'waiting', text: `Waiting for ${who.length > 3 ? `one of ${who.length} people` : who.length > 1 ? `${who.slice(0, -1).join(', ')} or ${who.at(-1)}` : who[0] ?? 'someone'}${of > 1 ? `, step ${at} of ${of}` : ''}`, changed }; }
   return { state: 'agreed', text: `Agreed by ${names(rs.map((r) => r.decidedBy || 'someone'))}`, changed };
 }
 

@@ -4,6 +4,22 @@ What was said on a call, how it went, and what to do about it. It's free, and al
 
 Open it from **More → Biscuit Intelligence** (Tools in the full view). Anyone with the Calls screen has it.
 
+## Before you ring
+
+Open a customer and press **Before you ring**. It opens by itself beside a live call in **Calls**, as **What to know**.
+
+| | |
+| --- | --- |
+| Be careful | Open tickets and complaints, low survey scores, overdue money, credit holds, what worried them last time, calls that aren't getting through, and competitors with your notes on them |
+| Promises | What you and they said you'd do, from the last call that was written down, and follow-up tasks still to do |
+| Open now | Quotes, deals, jobs, meetings, unanswered enquiries and portal answers |
+| Worth asking | Up to four questions, from what's open and what nobody has asked them yet |
+| Lately | The last five things that happened |
+
+It uses fixed rules on your own records, not AI, so it works in any browser and nothing is sent anywhere. Invoices, quotes and jobs only show to people who have those screens, and what was said on a call only shows to the person who made it and their managers.
+
+Follow-up tasks are matched by their title. If you rename one, or type your own, it won't show here. Two customers with exactly the same name and company would show each other's.
+
 ## Writing a call down
 
 On a live call in **Calls**, tick **Write down what's said**. You choose the scorecard and whether to keep the recording as well. As the call goes on, Biscuit shows the words and up to two things you could say next.

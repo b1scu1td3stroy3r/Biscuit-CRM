@@ -9,6 +9,7 @@ import { cleanCompetitors, Competitor, competitorsProblem } from './competitors'
 import { cleanPipelines, Pipeline, pipelinesProblem } from './pipelines';
 import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
 import { cleanReward, ReferralReward, rewardProblem } from './referrals';
+import { cleanSharing, LeadSharing, sharingProblem } from './leadSharing';
 import { cleanTerritories, territoriesProblem, Territory } from './territories';
 import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
@@ -49,6 +50,8 @@ export interface BusinessStructure {
   deliveryNote?: string;
   /** Who looks after which area (territories.ts). None until someone adds them. */
   territories?: Territory[];
+  /** Who gets a new lead by what it's about or worth, and how soon they should reply (leadSharing.ts). */
+  leadSharing?: LeadSharing;
   /** The business's own fields on customers, jobs, stock and suppliers (ownFields.ts). */
   ownFields?: OwnField[];
 }
@@ -122,6 +125,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const loyalty = cleanLoyalty(raw?.loyalty);
   const pipelines = cleanPipelines(raw?.pipelines);
   const territories = cleanTerritories(raw?.territories);
+  const leadSharing = cleanSharing(raw?.leadSharing);
   const ownFields = cleanOwnFields(raw?.ownFields);
   return {
     shape,
@@ -140,6 +144,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(pipelines.length ? { pipelines } : {}),
     ...(typeof raw?.deliveryNote === 'string' && raw.deliveryNote.trim() ? { deliveryNote: raw.deliveryNote.trim().slice(0, 1000) } : {}),
     ...(territories.length ? { territories } : {}),
+    ...(leadSharing ? { leadSharing } : {}),
     ...(ownFields.length ? { ownFields } : {}),
   };
 }
@@ -167,6 +172,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (lines) errs.push(lines);
   const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
   if (areas) errs.push(areas);
+  const share = s.leadSharing && sharingProblem(s.leadSharing);
+  if (share) errs.push(share);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

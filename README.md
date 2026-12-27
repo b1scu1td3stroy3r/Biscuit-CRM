@@ -67,6 +67,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
 - **Competitors and referrals:** who else a customer is talking to, why quotes were lost and how you do against each competitor, and who sent you each customer and what they're owed for it. See [competitors-and-referrals.md](docs/competitors-and-referrals.md).
+- **Sharing out leads:** by what they asked about, what they're worth, skill or area, in turn or by who has room, with a time to reply in and late ones passed on. See [lead-sharing.md](docs/lead-sharing.md).
 - **Sales territories:** give postcodes or places to people, and new leads go to whoever covers them. See [territories.md](docs/territories.md).
 - **Contracts:** write them from your own clauses, lock a version, sign on screen, in the customer portal (experimental) or on paper, and be told before one renews. A change made after signing shows. See [contracts.md](docs/contracts.md).
 - **Hiring:** a page to apply on, applications scored side by side, interviews, letters to start from, and a new starter's checklist when you hire. Applications are never shared by team sync, and are deleted when their time is up. See [recruitment.md](docs/recruitment.md).
@@ -90,6 +91,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Calls:** quick questions and advice when a call feels wrong, with optional listening that only works where speech stays on the computer.
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
   - **Ring back, campaigns and figures:** missed callers with a time to ring them by, lists to ring one after another with a script and UK sales-call checks, and what calls lead to. See [telephony.md](docs/telephony.md).
+  - **Before you ring:** what to be careful about, what was promised, what's open and what to ask, on their record and beside the call.
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).
