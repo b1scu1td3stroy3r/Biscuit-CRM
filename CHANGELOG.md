@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Before you ring** (27 December 2026)
+- On a customer's record, and beside a live call: what to be careful about, what you and they said you'd do, what's open, what's worth asking, and what happened lately. ([guide](docs/call-intelligence.md#before-you-ring))
+- Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
+- It's worked out from your records on your computer. Invoices, quotes and jobs only show to people who have those screens.
+
 **Sharing out new leads** (27 December 2026)
 - Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
 - Share them by who has the fewest open leads, or strictly in turn.
