@@ -6,10 +6,11 @@
 import { db, BoardTask, CallLog, Contact } from './db';
 import { newRecordId } from './contract/ids';
 
-export type NextStep = 'none' | 'callback' | 'quote' | 'email' | 'not_interested';
+export type NextStep = 'none' | 'said_yes' | 'callback' | 'quote' | 'email' | 'not_interested';
 
 export const NEXT_STEPS: { value: NextStep; label: string }[] = [
   { value: 'none', label: 'Nothing for now' },
+  { value: 'said_yes', label: 'Has the price, will order, no objections' },
   { value: 'callback', label: 'Call back' },
   { value: 'quote', label: 'Send a quote' },
   { value: 'email', label: 'Send information by email' },
@@ -30,6 +31,8 @@ export function suggestedNextStep(outcome: CallLog['outcome']): NextStep {
 export interface FollowUpPlan {
   task: Omit<BoardTask, 'id'> | null;
   stage: Contact['stage'] | null;
+  /** Whether they've agreed to order. Left out when the call didn't settle it. */
+  saidYes?: boolean;
 }
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso.slice(0, 10)) + n * 86400000).toISOString().slice(0, 10);
@@ -50,6 +53,7 @@ export function planFollowUp(
   const closed = (d: string) => [0, 6].includes(new Date(Date.parse(d)).getUTCDay()) || !!opts.bankHolidays?.has(d);
   if (!opts.dueOn) while (closed(due)) due = addDays(due, 1);
   const titles: Record<Exclude<NextStep, 'none' | 'not_interested'>, string> = {
+    said_yes: `Get the order from ${who}`,
     callback: `Call back ${who}`,
     quote: `Send a quote to ${who}`,
     email: `Email information to ${who}`,
@@ -57,11 +61,11 @@ export function planFollowUp(
   const early: Contact['stage'][] = ['Prospect', 'Lead', 'Callback', 'Winback'];
   if (step === 'not_interested') {
     // Only early-stage contacts drop back; a customer saying "not now" on one call isn't lost.
-    return { task: null, stage: early.includes(contact.stage) && contact.stage !== 'Winback' ? 'Winback' : null };
+    return { task: null, stage: early.includes(contact.stage) && contact.stage !== 'Winback' ? 'Winback' : null, saidYes: false };
   }
   const stage: Contact['stage'] | null =
     step === 'callback' && (contact.stage === 'Prospect' || contact.stage === 'Lead') ? 'Callback'
-    : step === 'quote' && (contact.stage === 'Prospect' || contact.stage === 'Callback') ? 'Lead'
+    : (step === 'quote' || step === 'said_yes') && (contact.stage === 'Prospect' || contact.stage === 'Callback') ? 'Lead'
     : null;
   return {
     task: {
@@ -71,13 +75,23 @@ export function planFollowUp(
       status: 'Backlog',
       startDate: opts.today.slice(0, 10),
       dueDate: due,
-      priority: step === 'quote' ? 'High' : 'Medium',
+      priority: step === 'quote' || step === 'said_yes' ? 'High' : 'Medium',
       progress: 0,
       dependencies: [],
       durationDays: 1,
     },
     stage,
+    ...(step === 'said_yes' ? { saidYes: true } : {}),
   };
+}
+
+/** Records that they've had the price, said they'll order and have no objections, or that it's no longer so. */
+export async function recordYes(contactId: number, yes: boolean, now = new Date().toISOString()): Promise<void> {
+  const c = await db.contacts.get(contactId);
+  if (!c || (!yes && !c.saidYesAt)) return;
+  const change = { saidYesAt: yes ? now : '', updatedAt: now };
+  await db.contacts.update(contactId, { ...change, synced: false });
+  await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, ...change }, timestamp: Date.parse(now) });
 }
 
 /** Saves the plan: adds the task and moves the contact. Returns what changed. */
@@ -94,5 +108,6 @@ export async function applyFollowUp(contactId: number, plan: FollowUpPlan): Prom
     await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, stage: plan.stage, updatedAt: now }, timestamp: Date.now() });
     out.stage = plan.stage;
   }
+  if (plan.saidYes !== undefined) await recordYes(contactId, plan.saidYes);
   return out;
 }

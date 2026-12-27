@@ -24,11 +24,20 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 
 ## Lead scores
 
-Everyone in Prospect, Lead, Callback or Winback gets a score from 0 to 100. They start at 25; 35 is warm and 60 is hot. Open the customer to see every reason.
+Everyone in Prospect, Lead, Callback or Winback is hot, warm or cold. Open the customer to see why.
+
+**Hot** means you're about 95% sure of the sale: they've had the price, said they'll order and have no objections, and just haven't bought yet. No amount of points gets someone there. It takes one of:
+
+- **They'll order** pressed on the customer's panel, or chosen as the next step after a call
+- an accepted quote
+
+It stops if they change their mind, turn down a quote or 30 days pass without an order.
+
+**Warm or cold** comes from points. Everyone starts at 25, 35 is warm, and points stop at 90.
 
 | What | Points |
 | :--- | ---: |
-| Accepted your latest quote | +35 |
+| Said they'd order over 30 days ago, but hasn't | +15 |
 | Has a quote to answer | +25 |
 | You spoke to them in the last 30 days | +20 |
 | They rang you in the last 30 days | +15 |

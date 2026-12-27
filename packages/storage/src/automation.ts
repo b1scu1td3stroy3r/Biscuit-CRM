@@ -11,7 +11,7 @@
 import type { CallLog, Contact, CustomerTicket } from './db';
 import { newRecordId } from './contract/ids';
 import { belongsTo, daysOverdue, Invoice, isOpen } from './invoicing';
-import { HOT, scoreLeads } from './leadScore';
+import { scoreLeads } from './leadScore';
 import { marketingBlock, unknownMergeFields } from './marketing';
 import type { Quote } from './quoting';
 
@@ -20,7 +20,7 @@ export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent'
 export const TRIGGERS: { kind: TriggerKind; label: string; hint: string }[] = [
   { kind: 'customer_added', label: 'A customer or lead is added', hint: 'Not ones imported from a file.' },
   { kind: 'stage', label: 'Someone moves to a pipeline stage', hint: 'At most once every 30 days for each customer.' },
-  { kind: 'lead_hot', label: 'A lead becomes hot', hint: `Their score reaches ${HOT}. At most once every 30 days for each lead.` },
+  { kind: 'lead_hot', label: 'A lead becomes hot', hint: 'They’ve said they’ll order, or accepted a quote. At most once every 30 days for each lead.' },
   { kind: 'quote_sent', label: 'A quote is sent', hint: 'Each version of a quote counts.' },
   { kind: 'quote_accepted', label: 'A quote is accepted', hint: '' },
   { kind: 'invoice_paid', label: 'An invoice is paid in full', hint: '' },

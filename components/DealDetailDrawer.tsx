@@ -137,8 +137,9 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
+      const { saidYesAt: _, ...details } = formData; // changed by its own button since the panel opened
       const updated = {
-        ...formData,
+        ...details,
         synced: false,
         updatedAt: now,
       };
@@ -271,7 +272,7 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
-                      <LeadReasons contact={contact} />
+                      <LeadReasons contact={contact} onChanged={onContactUpdated} />
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

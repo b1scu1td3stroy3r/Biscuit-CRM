@@ -5,7 +5,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Contact, db } from '../packages/storage/src/db';
-import { Band, HOT, LeadRecords, LeadScore, scoreLeads, isOpenLead, WARM } from '../packages/storage/src/leadScore';
+import { recordYes } from '../packages/storage/src/callFollowUp';
+import { Band, LeadRecords, LeadScore, scoreLeads, isOpenLead, WARM, YES_LASTS_DAYS } from '../packages/storage/src/leadScore';
 
 const LOOK: Record<Band, { label: string; style: string }> = {
   hot: { label: 'Hot', style: 'text-rose-200 bg-rose-500/15 border-rose-500/40' },
@@ -33,7 +34,13 @@ export function LeadBadge({ score, className = '' }: { score?: LeadScore; classN
 }
 
 /** On a customer's panel: the score and every reason for it. */
-export function LeadReasons({ contact }: { contact: Contact }) {
+export function LeadReasons({ contact: given, onChanged }: { contact: Contact; onChanged: () => void }) {
+  // The latest copy: the panel keeps the one it was opened with.
+  const [contact, setContact] = useState(given);
+  useEffect(() => {
+    const sub = liveQuery(() => db.contacts.get(given.id!)).subscribe({ next: c => setContact(c || given), error: () => {} });
+    return () => sub.unsubscribe();
+  }, [given]);
   const list = useMemo(() => [contact], [contact]);
   const score = useLeadScores(list).get(contact.id!);
   if (!isOpenLead(contact) || !score) return null;
@@ -44,7 +51,10 @@ export function LeadReasons({ contact }: { contact: Contact }) {
       <ul className="mt-2 space-y-1">
         {score.reasons.map(r => <li key={r.text} className="flex gap-2 text-xs text-slate-300"><span className={`w-8 shrink-0 text-right font-mono ${r.points > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{r.points > 0 ? '+' : ''}{r.points}</span>{r.text}</li>)}
       </ul>
-      <p className="mt-2 text-[10px] text-slate-500">Every lead starts at 25. {HOT} or more is hot, {WARM} or more is warm. Log calls and send quotes from Biscuit to keep it right.</p>
+      <button onClick={async () => { await recordYes(contact.id!, !contact.saidYesAt); onChanged(); }} aria-pressed={!!contact.saidYesAt} className={`mt-3 w-full rounded-lg border px-3 py-2 text-left text-xs font-semibold ${contact.saidYesAt ? 'border-slate-700 bg-slate-800 text-slate-200' : 'border-rose-500/40 bg-rose-500/10 text-rose-100 hover:bg-rose-500/20'}`}>
+        {contact.saidYesAt ? 'They’ve changed their mind, or have an objection' : 'They’ll order: they’ve had the price, said yes and have no objections'}
+      </button>
+      <p className="mt-2 text-[10px] text-slate-500">Hot means you’re about 95% sure, so points can’t get someone there. It lasts {YES_LASTS_DAYS} days without an order. For the rest, everyone starts at 25 and {WARM} is warm.</p>
     </section>
   );
 }

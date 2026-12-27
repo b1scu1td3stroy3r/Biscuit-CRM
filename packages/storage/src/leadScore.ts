@@ -1,8 +1,11 @@
 // packages/storage/src/leadScore.ts
 //
-// How warm a lead is, from what Biscuit already knows: calls, quotes, past
-// purchases and where they came from. A set of points anyone can check, not a
-// prediction. Worked out when shown and never saved, so it can't go stale and
+// How warm a lead is. Hot means you're about 95% sure: they've had the price,
+// said they'll order and have no objections, and just haven't bought yet. No
+// number of points adds up to that, so only someone recording it, or an
+// accepted quote, makes a lead hot. Points sort out warm from cold, from calls,
+// quotes, past purchases and where they came from. It isn't a prediction.
+// Worked out when shown and never saved, so it can't go stale and
 // everyone on the team sees the same score from the same records.
 
 import type { CallLog, Contact } from './db';
@@ -14,7 +17,11 @@ export interface Reason { points: number; text: string }
 export interface LeadScore { score: number; band: Band; reasons: Reason[] }
 export interface LeadRecords { calls: CallLog[]; quotes: Quote[]; invoices: Invoice[] }
 
-export const HOT = 60, WARM = 35;
+export const HOT = 95, WARM = 35;
+/** As far as points alone go. */
+const MOST = 90;
+/** A yes with no order after this long isn't 95% sure any more. */
+export const YES_LASTS_DAYS = 30;
 const START = 25;
 const OPEN_STAGES = new Set<string>(['Prospect', 'Lead', 'Callback', 'Procurement', 'Winback']);
 const DAY = 86_400_000;
@@ -50,6 +57,15 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   else if (quote && quote.validUntil && quote.validUntil < today) add(-10, `Quote ${quote.number} ran out without an answer`);
   else if (quote) add(25, `Has quote ${quote.number} to answer`);
 
+  // They've agreed, and haven't bought yet.
+  const yes = c.saidYesAt || '', yesAgo = daysAgo(yes, now);
+  const since = (iso?: string) => !!iso && Date.parse(iso) > Date.parse(yes);
+  const boughtSince = own.invoices.some(i => i.status !== 'draft' && i.status !== 'void' && since(i.createdAt));
+  const turnedDown = quote?.status === 'declined' && since(quote.updatedAt);
+  const agreed = yesAgo !== null && !boughtSince && !turnedDown;
+  const hot = quote?.status === 'accepted' || (agreed && yesAgo! <= YES_LASTS_DAYS);
+  if (agreed) add(hot ? 35 : 15, hot ? `Said they’ll order, with no objections (${ago(yesAgo!)})` : `Said they’d order ${ago(yesAgo!)}, but hasn’t yet`);
+
   // Who they are.
   const bought = own.invoices.filter(i => i.status !== 'draft' && i.status !== 'void').length;
   if (bought) add(15, `Has bought before (${times(bought, 'invoice')})`);
@@ -68,8 +84,9 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   if (quiet !== null && quiet > 90) add(-25, `Nothing for ${quiet} days`);
   else if (quiet !== null && quiet > 30) add(-15, `Nothing for ${quiet} days`);
 
-  const score = Math.max(0, Math.min(100, START + reasons.reduce((a, r) => a + r.points, 0)));
-  return { score, band: score >= HOT ? 'hot' : score >= WARM ? 'warm' : 'cold', reasons: reasons.sort((a, b) => Math.abs(b.points) - Math.abs(a.points)) };
+  const points = START + reasons.reduce((a, r) => a + r.points, 0);
+  const score = hot ? HOT : Math.max(0, Math.min(MOST, points));
+  return { score, band: hot ? 'hot' : score >= WARM ? 'warm' : 'cold', reasons: reasons.sort((a, b) => Math.abs(b.points) - Math.abs(a.points)) };
 }
 
 /** Scores for every open lead, by this computer's customer number. */

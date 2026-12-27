@@ -23,7 +23,7 @@ describe('after a call', () => {
     const p = planFollowUp({ ...base, stage: 'Sales' }, 'callback', { today: '2026-12-21', dueOn: '2027-01-05', assignee: 'Alex' });
     expect(p.task?.dueDate).toBe('2027-01-05');
     expect(p.stage).toBeNull();
-    expect(planFollowUp({ ...base, stage: 'Customer Service' }, 'not_interested', { today: '2026-12-21', assignee: 'Alex' })).toEqual({ task: null, stage: null });
+    expect(planFollowUp({ ...base, stage: 'Customer Service' }, 'not_interested', { today: '2026-12-21', assignee: 'Alex' })).toEqual({ task: null, stage: null, saidYes: false });
   });
 
   it('a quote is high priority and moves a prospect to Lead; not interested sends a lead to Win-backs', () => {
@@ -44,6 +44,14 @@ describe('after a call', () => {
       expect((await db.tasks.get(res.taskId!))?.title).toBe('Call back Jo Example (Example Ltd)');
       expect((await db.contacts.get(id))?.stage).toBe('Callback');
       expect(await db.outbox.count()).toBe(1);
+    });
+    it('a yes is recorded with a task to get the order, and “not interested” takes it back', async () => {
+      const id = await db.contacts.add({ name: 'Jo Example', stage: 'Callback', accountNumber: 'ACC-9' } as any);
+      const after = async (step: any) => { await applyFollowUp(id, planFollowUp({ ...base, stage: 'Callback' }, step, { today: '2026-12-21', assignee: 'Alex' })); return db.contacts.get(id); };
+      expect(await after('said_yes')).toMatchObject({ stage: 'Lead', saidYesAt: expect.stringMatching(/^20/) });
+      expect((await db.tasks.toArray())[0]).toMatchObject({ title: 'Get the order from Jo Example (Example Ltd)', priority: 'High' });
+      expect((await after('callback'))!.saidYesAt).toBeTruthy();
+      expect((await after('not_interested'))!.saidYesAt).toBe('');
     });
   });
 });

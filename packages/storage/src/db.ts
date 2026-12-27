@@ -475,6 +475,8 @@ export interface Contact {
   marketingConsent?: 'opted_in' | 'soft_opt_in' | 'opted_out' | 'unknown';
   consentSource?: string;
   consentAt?: string;
+  /** When someone recorded that they've had the price, said they'll order and raised no objections. Empty if that changed. */
+  saidYesAt?: string;
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;

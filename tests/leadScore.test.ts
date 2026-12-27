@@ -13,10 +13,23 @@ const why = (s: ReturnType<typeof score>) => s.reasons.map(r => r.text).join('; 
 describe('lead scores', () => {
   it('adds up to the reasons it shows, and stays between 0 and 100', () => {
     const s = score({ leadSource: 'Referral' }, { calls: [call(2, 'Spoke with DM')] });
-    expect([s.score, s.band]).toEqual([25 + 20 + 15, 'hot']);
-    const best = score({ leadSource: 'Referral', dealValue: 9, createdAt: ago(1) }, { calls: [call(1, 'Spoke with DM', 'Inbound')], quotes: [quote('accepted')], invoices: [{ status: 'paid' }] });
+    expect([s.score, s.band]).toEqual([25 + 20 + 15, 'warm']);
+    const best = score({ leadSource: 'Referral', dealValue: 9, createdAt: ago(1) }, { calls: [call(1, 'Spoke with DM', 'Inbound')], quotes: [quote('sent')], invoices: [{ status: 'paid' }] });
     const worst = score({ email: '', createdAt: ago(200), marketingConsent: 'opted_out' }, { quotes: [quote('declined', 150)] });
-    expect([best.score, worst.score, worst.band]).toEqual([100, 0, 'cold']);
+    expect([best.score, best.band, worst.score, worst.band]).toEqual([90, 'warm', 0, 'cold']);
+  });
+
+  it('is hot only when they’ve said they’ll order, and haven’t yet', () => {
+    const band = (c: object, own?: object) => score(c, own).band;
+    const yes = { saidYesAt: ago(2) };
+    expect(score(yes)).toMatchObject({ score: 95, band: 'hot' });
+    expect(band({}, { quotes: [quote('accepted')] })).toBe('hot');
+    expect(band({ saidYesAt: '' })).toBe('cold');
+    expect(band({ saidYesAt: ago(31), createdAt: ago(31) })).not.toBe('hot');
+    expect(band(yes, { quotes: [quote('declined', 1)] })).not.toBe('hot');
+    expect(band(yes, { quotes: [quote('declined', 9)] })).toBe('hot'); // turned one down, then agreed
+    expect(band(yes, { invoices: [{ status: 'issued', createdAt: ago(1) }] })).not.toBe('hot'); // they've bought
+    expect(band(yes, { invoices: [{ status: 'paid', createdAt: ago(90) }] })).toBe('hot');
   });
 
   it('knows nothing about an imported customer, and doesn’t hold that against them', () => {
@@ -60,7 +73,7 @@ describe('a list of leads', () => {
   });
 
   it('can set off an automation when a lead becomes hot', () => {
-    const w = { contacts: people, tickets: [], ...records, quotes: [quote('sent', 1, { contactId: 2 })] };
+    const w = { contacts: [people[0], { ...people[1], saidYesAt: ago(1) }], tickets: [], ...records };
     expect(matches({ trigger: { kind: 'lead_hot' } }, w, new Date(NOW).toISOString())).toEqual([{ key: 'hot:2', contactId: 2, ref: undefined }]);
   });
 });
