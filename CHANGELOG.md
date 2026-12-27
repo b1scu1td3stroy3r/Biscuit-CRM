@@ -24,6 +24,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Leaving the sample business with Biscuit open in two tabs could wipe your real workspace's settings: who it belongs to, the relay connection and your preferences. Records weren't touched. The same could happen when removing your data from a computer.
 - Card payments and card links work on new Stripe accounts. Stripe had retired a setting Biscuit sent, and some accounts have Stripe's Managed Payments on by default. Biscuit now asks for one fixed version of Stripe's API, so every business gets the same behaviour. Checked against a real Stripe sandbox.
 - Finance → Take payments (was Receive Incomings) shows what each customer's invoices say they owe. It went by the deal value on the customer's record, so someone owing £288 could show as £0.
 - A payment goes against the invoice you picked. With two unpaid invoices for one customer, either could be chosen.
