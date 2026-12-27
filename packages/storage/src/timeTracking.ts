@@ -22,9 +22,15 @@ export interface TimeEntry {
   /** Pounds an hour, before VAT. */
   rate?: number;
   invoiceId?: string;
+  /** The task or board item it was spent on, to compare with the estimate (estimates.ts). */
+  on?: SpentOn;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface SpentOn { kind: 'task' | 'item'; id: string }
+/** Checked, because an entry can come from a colleague's computer. */
+export const onOf = (e: Pick<TimeEntry, 'on'>): SpentOn | undefined => (e.on && typeof e.on === 'object' && (e.on.kind === 'task' || e.on.kind === 'item') && typeof e.on.id === 'string' ? e.on : undefined);
 
 export const TIMER_KEY = 'biscuit_timer';
 export interface Timer { startedAt: string; contactId?: number; note: string }
@@ -56,7 +62,14 @@ export async function saveTime(e: Omit<TimeEntry, 'id' | 'createdAt' | 'updatedA
   const at = new Date().toISOString();
   const problem = timeProblem(e, at.slice(0, 10));
   if (problem) throw new Error(problem);
-  await db.transaction('rw', db.timeEntries, db.invoices, async () => {
+  await db.transaction('rw', db.timeEntries, db.invoices, db.tasks, db.workItems, async () => {
+    if (e.on?.kind === 'task' && !(await db.tasks.get(e.on.id))) throw new Error('That task no longer exists.');
+    if (e.on?.kind === 'item') {
+      const i = await db.workItems.get(e.on.id);
+      if (!i) throw new Error('That item no longer exists.');
+      // Time is shared with the team, and a personal board never is.
+      if (i.personal) throw new Error('Time can’t be recorded on a Just me board, because the team can see recorded time.');
+    }
     const was = e.id ? await db.timeEntries.get(e.id) : undefined;
     if (was && isBilled(was, await db.invoices.toArray())) throw new Error('That time is on an invoice, so it can’t be changed.');
     await db.timeEntries.put({ ...was, ...e, id: e.id ?? newRecordId(), invoiceId: undefined, createdAt: was?.createdAt ?? at, updatedAt: at });
