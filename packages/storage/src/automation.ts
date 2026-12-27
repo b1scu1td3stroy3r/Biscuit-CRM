@@ -8,17 +8,19 @@
 // switched it on, while Biscuit is open there. That also means two people's
 // computers can't both email the same customer.
 
-import type { Contact, CustomerTicket } from './db';
+import type { CallLog, Contact, CustomerTicket } from './db';
 import { newRecordId } from './contract/ids';
 import { belongsTo, daysOverdue, Invoice, isOpen } from './invoicing';
+import { HOT, scoreLeads } from './leadScore';
 import { marketingBlock, unknownMergeFields } from './marketing';
 import type { Quote } from './quoting';
 
-export type TriggerKind = 'customer_added' | 'stage' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved';
+export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved';
 
 export const TRIGGERS: { kind: TriggerKind; label: string; hint: string }[] = [
   { kind: 'customer_added', label: 'A customer or lead is added', hint: 'Not ones imported from a file.' },
   { kind: 'stage', label: 'Someone moves to a pipeline stage', hint: 'At most once every 30 days for each customer.' },
+  { kind: 'lead_hot', label: 'A lead becomes hot', hint: `Their score reaches ${HOT}. At most once every 30 days for each lead.` },
   { kind: 'quote_sent', label: 'A quote is sent', hint: 'Each version of a quote counts.' },
   { kind: 'quote_accepted', label: 'A quote is accepted', hint: '' },
   { kind: 'invoice_paid', label: 'An invoice is paid in full', hint: '' },
@@ -86,7 +88,7 @@ export interface AutomationRun {
   updatedAt: string;
 }
 
-export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[] }
+export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[] }
 
 /** More new matches than this in one go is an import or a first sync, not a day's work. */
 export const SURGE = 25;
@@ -170,7 +172,8 @@ export function automationProblems(a: Automation): string[] {
 }
 
 /** Everything that matches the trigger right now. The runner acts on what's new. */
-export function matches(a: Pick<Automation, 'trigger'>, w: World, today: string): Match[] {
+export function matches(a: Pick<Automation, 'trigger'>, w: World, at: string): Match[] {
+  const today = at.slice(0, 10);
   const live = w.contacts.filter(c => c.id !== undefined && !c.isDeleted);
   const byId = new Map(live.map(c => [c.id!, c]));
   const known = (id?: number) => (id !== undefined && byId.has(id) ? id : undefined);
@@ -181,6 +184,7 @@ export function matches(a: Pick<Automation, 'trigger'>, w: World, today: string)
   switch (a.trigger.kind) {
     case 'customer_added': for (const c of live) if (c.createdAt) add(`added:${c.id}`, c.id); break;
     case 'stage': for (const c of live) if (c.stage === a.trigger.stage) add(`stage:${c.id}`, c.id); break;
+    case 'lead_hot': for (const [id, s] of scoreLeads(live, w, Date.parse(at))) if (s.band === 'hot') add(`hot:${id}`, id); break;
     case 'quote_sent': for (const q of w.quotes) if (q.status === 'sent') add(`quote:${q.id}`, known(q.contactId), q.id); break;
     case 'quote_accepted': for (const q of w.quotes) if (q.status === 'accepted' || q.status === 'converted') add(`accepted:${q.id}`, known(q.contactId), q.id); break;
     case 'invoice_paid': for (const i of w.invoices) if (i.status === 'paid' && !i.importedFrom) add(`paid:${i.id}`, invoiced(i), i.id); break;

@@ -8,6 +8,7 @@ import {
   Clock, ArrowRight, ShieldCheck, FileText, Calendar, Plus, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { Contact, CallLog, db } from '../packages/storage/src/db';
+import { LeadReasons } from './LeadScore';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
@@ -269,6 +270,8 @@ export default function DealDetailDrawer({
                           {contact.stage}
                         </div>
                       </div>
+
+                      <LeadReasons contact={contact} />
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

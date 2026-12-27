@@ -13,7 +13,7 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 
 **Automations** does follow-ups by itself: when something happens to a customer, it works through your steps.
 
-- **What starts it:** a customer is added, someone moves to a stage, a quote is sent or accepted, an invoice is paid or goes overdue, or a customer ticket is resolved. Only things that happen after you switch it on count, and customers imported from a file don't.
+- **What starts it:** a customer is added, someone moves to a stage, a lead becomes hot, a quote is sent or accepted, an invoice is paid or goes overdue, or a customer ticket is resolved. Only things that happen after you switch it on count, and customers imported from a file don't.
 - **Steps:** wait, check (carry on only if…), email, add a task, move stage.
 - **Where it runs:** on the computer that switched it on, while Biscuit is open there and you're signed in. Closed for the weekend? It catches up when you next open it. Automations aren't shared through team sync, so two computers can't both email the same person unless you set the same one up on both.
 - **Checking emails:** each email waits for you to press Send, until you untick **Let me check each email before it goes**.
@@ -21,6 +21,29 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 - **A flood:** if more than 25 things set it off at once, nobody is contacted until you decide.
 - **Never twice:** if Biscuit closes while an email is going, it stops and asks you to check your Sent folder. Restoring a backup switches every automation off, because the backup doesn't know what's been sent since.
 - **Replies:** Biscuit can't read your mailbox, so it doesn't know if someone writes back. Stop their follow-ups by hand.
+
+## Lead scores
+
+Everyone in Prospect, Lead, Callback or Winback gets a score from 0 to 100. They start at 25; 35 is warm and 60 is hot. Open the customer to see every reason.
+
+| What | Points |
+| :--- | ---: |
+| Accepted your latest quote | +35 |
+| Has a quote to answer | +25 |
+| You spoke to them in the last 30 days | +20 |
+| They rang you in the last 30 days | +15 |
+| Bought before, or someone recommended you | +15 each |
+| Came through your website, or met at an event | +10 |
+| Added in the last week | +10 |
+| Deal value recorded | +5 |
+| Unsubscribed from marketing | -5 |
+| Latest quote ran out | -10 |
+| Three or more calls without getting through | -15 |
+| Nothing for over 30 days, or over 90 | -15, or -25 |
+| Turned down your latest quote | -20 |
+| No email or phone number | -20 |
+
+It's a set of rules, not a prediction, and it only knows what's in Biscuit: it can't see emails you've had from them, or whether they opened yours. Scores are worked out as you look and never saved or shared.
 
 ## Consent (UK PECR and GDPR)
 

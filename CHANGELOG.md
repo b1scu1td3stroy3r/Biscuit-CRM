@@ -3,6 +3,7 @@
 ## Unreleased
 
 **New**
+- Lead scores: each open lead is hot, warm or cold, with the reasons listed on their panel (calls, quotes, past purchases, where they came from, how long since you last spoke). The warmest are at the top of their pipeline column and of “Not bought yet”, and an automation can start when a lead becomes hot.
 - Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
 - After a call, choose a next step (call back, send a quote, email information, not interested): Biscuit adds a task on the task board for the next working day or a date you pick, and moves early-stage contacts along the pipeline. The outcome suggests the usual step.

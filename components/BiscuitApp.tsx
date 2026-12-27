@@ -28,6 +28,8 @@ import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
 import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
+import { LeadBadge, useLeadScores } from '../components/LeadScore';
+import { byScore } from '../packages/storage/src/leadScore';
 import { startAutomations } from '../packages/storage/src/automationRunner';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
@@ -647,6 +649,8 @@ function Dashboard() {
     const hourly = setInterval(run, 60 * 60 * 1000);
     return () => { clearTimeout(first); clearInterval(hourly); };
   }, [identity?.role]);
+
+  const leadScores = useLeadScores(contacts);
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
@@ -1938,7 +1942,7 @@ function Dashboard() {
           )}
           <section className="grid grid-cols-1 md:grid-cols-7 gap-3 mb-8">
           {currentPipelineStages.map((col, idx) => {
-            const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key);
+            const colContacts = scopedContacts.filter(c => boardStage(c.stage) === col.key).sort(byScore(leadScores));
             const isFirstCol = idx === 0;
             const isLastCol = idx === PIPELINE_STAGES.length - 1;
 
@@ -1991,10 +1995,11 @@ function Dashboard() {
                           )}
                         </div>
 
-                        <div className="pt-0.5">
+                        <div className="flex flex-wrap gap-1 pt-0.5">
                           <span className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${sla.badgeClass}`}>
                             {sla.badgeLabel}
                           </span>
+                          <LeadBadge score={leadScores.get(c.id!)} />
                         </div>
 
                         <div className="flex items-center gap-1 flex-wrap">
