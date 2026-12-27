@@ -666,6 +666,7 @@ export class BiscuitDB extends Dexie {
   quotes!: Table<import('./quoting').Quote, string>;
   approvals!: Table<import('./approvals').ApprovalRequest, string>;
   oneToOnes!: Table<import('./management').OneToOne, string>;
+  appraisals!: Table<import('./appraisals').Appraisal, string>;
   goals!: Table<import('./management').Goal, string>;
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
@@ -928,8 +929,12 @@ export class BiscuitDB extends Dexie {
       vacancies: 'id',
       applicants: 'id, vacancyId'
     });
-    // What customers pay, and things sold together.
+    // Appraisals. Team sync never shares these (appraisals.ts).
     this.version(43).stores({
+      appraisals: 'id, employeeId'
+    });
+    // What customers pay, and things sold together.
+    this.version(44).stores({
       priceRules: 'id',
       bundles: 'id'
     });
