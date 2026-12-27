@@ -23,6 +23,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Scam check: the listening section stays open after the speech download, and when listening stops. It used to fold shut, hiding what had happened.
 - Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
