@@ -9,6 +9,21 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 - **Send me a test**, then **Send**. Biscuit sends one email at a time and saves progress after each, so you can pause, close the tab and carry on later. Nobody gets a second copy.
 - Sending stops before your mailbox's daily limit: about 400 a day for personal Gmail, 1,500 for Google Workspace and 5,000 for Microsoft 365. It also pauses if the provider asks it to slow down.
 
+## Customer groups
+
+**Groups** saves the kind of customer you want to reach. Biscuit works out who's in a group each time you look, so it's never out of date.
+
+- **Rules:** when they last bought, how much they've paid, how often and what they've bought, what they owe, a quote to answer, stage, lead source, lead score, when they were added, where they are, and what they said in their last survey. Use up to 10, and choose whether people need to match every one or any one.
+- **Using one:** see who's in it, start a campaign to them, download the list, or pick it in the Customers list in the simple view.
+- **Consent still applies.** Being in a group doesn't let you email someone who has unsubscribed or hasn't agreed. The campaign says who's left out and why.
+- **Who gets a campaign** is fixed when you press Send. People who join the group afterwards don't get it.
+- **If a group is deleted or has something wrong with it, nobody's in it.** A campaign to it goes to nobody.
+- **Customers can see a campaign's lead code** in links to your forms, so don't use one that says what you think of them.
+
+How things are counted: a purchase is an invoice you've issued, on its invoice date. One that was voided, or taken back in full with a credit note, doesn't count. "Paid" is money received, including VAT, on the day it came in. "What they bought" looks for your words in the invoice lines. Customers from before December 2026, and imported ones, have no date they were added, so they count as added long ago.
+
+Under UK data protection law people can object to being picked out for marketing this way, as well as to the emails. If someone does, set them to **Unsubscribed** under Audience & consent.
+
 ## Website forms
 
 **Website forms** makes an enquiry form for your website. Each one is also a page of its own, with a heading, an introduction and reasons to get in touch, so you can link to it from an advert or a social media profile.

@@ -681,6 +681,7 @@ export class BiscuitDB extends Dexie {
   equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
   qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
   workBoards!: Table<import('./workBoards').WorkBoard, string>;
+  customerGroups!: Table<import('./customerGroups').CustomerGroup, string>;
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
@@ -875,8 +876,12 @@ export class BiscuitDB extends Dexie {
       webhooks: 'id',
       webhookSends: 'id, hookId, status'
     });
-    // Contracts, everything that's happened to them, and clauses to reuse.
+    // Saved rules for who's in a group of customers.
     this.version(35).stores({
+      customerGroups: 'id'
+    });
+    // Contracts, everything that's happened to them, and clauses to reuse.
+    this.version(36).stores({
       contracts: 'id, contactId',
       contractLog: 'id, contractId',
       contractClauses: 'id'
