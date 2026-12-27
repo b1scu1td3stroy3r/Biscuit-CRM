@@ -143,4 +143,6 @@ Nothing else. Customers can't change their address, email or anything on their r
 2. Biscuit: choosing customers, publishing invoices and quotes, removing access, the privacy notice.
 3. Accepting quotes, messages and card links.
 
+Next, if it's agreed: [signing contracts](contract-signing.md).
+
 Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.
