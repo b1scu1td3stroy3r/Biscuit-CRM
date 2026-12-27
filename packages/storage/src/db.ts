@@ -658,6 +658,9 @@ export class BiscuitDB extends Dexie {
   automationRuns!: Table<import('./automation').AutomationRun, string>;
   webForms!: Table<import('./webForms').WebForm, string>;
   enquiries!: Table<import('./webFormStore').Enquiry, string>;
+  fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
+  expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
+  expenseReceipts!: Table<import('./expenseStore').Receipt, string>;
 
   constructor() {
     super(loadedDatabaseName());
@@ -794,6 +797,11 @@ export class BiscuitDB extends Dexie {
     this.version(25).stores({
       webForms: 'id',
       enquiries: 'id, status, receivedAt'
+    });
+    // Expense claims and their receipts (expenses.ts). Receipts are separate, so a decision doesn't send the pictures again.
+    this.version(26).stores({
+      expenseClaims: 'id, status, createdAt',
+      expenseReceipts: 'id, claimId'
     });
   }
 }

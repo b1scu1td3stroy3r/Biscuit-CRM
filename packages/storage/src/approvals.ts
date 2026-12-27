@@ -8,12 +8,13 @@ import { newRecordId } from './contract/ids';
 import { ApprovalNeed, approversFor, normaliseStructure, BusinessStructure } from './businessStructure';
 import { rank } from './progression';
 
-export type ApprovalKind = 'quote' | 'purchase_order';
+export type ApprovalKind = 'quote' | 'purchase_order' | 'expense';
+export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim' };
 
 export interface ApprovalRequest {
   id: string;
   kind: ApprovalKind;
-  /** The quote or purchase order's ID. */
+  /** The ID of the quote, purchase order or expense claim. */
   ref: string;
   title: string;
   amount: number;
@@ -72,6 +73,12 @@ export async function decideApproval(id: string, me: EmployeeProfile, approve: b
   if (!canDecideApproval(me, r)) throw new Error("You can't decide this one.");
   if (!approve && !note?.trim()) throw new Error('Say why, so they can fix it.');
   const decided: ApprovalRequest = { ...r, status: approve ? 'approved' : 'declined', decidedBy: me.name, decidedAt: new Date().toISOString(), note: note?.trim() || undefined };
+  // Claims first: if one hasn't arrived on this computer, nothing is decided.
+  if (r.kind === 'expense') {
+    const { approveClaim, declineClaim } = await import('./expenseStore');
+    if (approve) await approveClaim(r.ref, me.name, decided.note);
+    else await declineClaim(r.ref, me.name, decided.note!);
+  }
   await db.approvals.put(decided);
   if (r.kind === 'quote') {
     const q = await db.quotes.get(r.ref);

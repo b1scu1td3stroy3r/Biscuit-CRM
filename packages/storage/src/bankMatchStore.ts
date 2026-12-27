@@ -9,6 +9,8 @@ import { findRecordedBankEntries, mentions } from './ledger';
 import { postingsForBankLine, postingsForSettlement, VatBasis, VatCode } from './vat';
 import { bankLineKey, posting, SOURCE } from './postings';
 import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
+import { EXPENSE_CATEGORY, expensePostings, PostedLine } from './expenses';
+import { loadInvoiceSettings } from './invoiceSettings';
 import { billReference, SupplierBill, supplierBillPostings } from './supplierBills';
 
 const now = () => new Date().toISOString();
@@ -45,6 +47,11 @@ export async function supplierPaymentPostings(tx: SupplierBill, date: string, ba
   if ((tx as any).category === REFUND_CATEGORY) return posting(await refundPostings(tx as unknown as Refund, date, reconciled), SOURCE.billPayment(tx.id!));
   const ref = billReference(tx);
   const entries: JournalEntry[] = [];
+  // An expense claim's costs count when it's repaid, on either VAT scheme.
+  if ((tx as any).category === EXPENSE_CATEGORY) {
+    const registered = !!(await loadInvoiceSettings()).company.vatNumber;
+    entries.push(...expensePostings(((tx as any).expenseLines ?? []) as PostedLine[], ref, date, registered));
+  } else
   // Cash basis: the cost and its VAT count when the money goes out, unless they
   // were already counted when the bill arrived (the VAT scheme has changed since).
   // Both belong to the payment: if it's undone, so is the cost it brought in.
@@ -56,9 +63,9 @@ export async function supplierPaymentPostings(tx: SupplierBill, date: string, ba
 /** Pays a waiting supplier bill from the Payables tab: the bill and the ledger change together, once. */
 export async function settleSupplierBill(id: string, date: string, basis: VatBasis, changes: Record<string, unknown> = {}) {
   const bills = db.table('financialTransactions');
-  await db.transaction('rw', bills, db.journalEntries, async () => {
+  await db.transaction('rw', bills, db.journalEntries, db.settings, async () => {
     const tx: any = await bills.get(id);
-    if (!tx || tx.status !== 'Pending') throw new Error(tx?.category === REFUND_CATEGORY ? 'That refund is already paid.' : 'That bill is already paid.');
+    if (!tx || tx.status !== 'Pending') throw new Error(tx?.category === REFUND_CATEGORY ? 'That refund is already paid.' : tx?.category === EXPENSE_CATEGORY ? 'That claim is already repaid.' : 'That bill is already paid.');
     await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, date, basis, false));
     await bills.put({ ...tx, ...changes, status: 'Settled', settledAt: date, updatedAt: now() });
   });
@@ -76,7 +83,7 @@ export async function applyMatch(lineId: number, m: MatchCandidate, basis: VatBa
     return;
   }
   const bills = db.table('financialTransactions');
-  await db.transaction('rw', db.bankLines, bills, db.journalEntries, async () => {
+  await db.transaction('rw', db.bankLines, bills, db.journalEntries, db.settings, async () => {
     const line = await pendingLine(lineId);
     const tx: any = await bills.get(m.id);
     if (!tx || tx.status !== 'Pending') throw new Error('That supplier payment is no longer waiting.');

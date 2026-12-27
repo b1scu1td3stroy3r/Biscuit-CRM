@@ -38,6 +38,7 @@ import { ChevronLeft,
   Truck,
   Ban,
   FileText,
+  Receipt,
   X,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
@@ -53,6 +54,11 @@ import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
 import BankMatchDesk from './BankMatchDesk';
+import ExpensesDesk from './ExpensesDesk';
+import FixedAssets from './FixedAssets';
+import CashFlowPanel from './CashFlowPanel';
+import AccountantPack from './AccountantPack';
+import { EXPENSE_CATEGORY } from '../packages/storage/src/expenses';
 import { liveQuery } from 'dexie';
 import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
 import { invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
@@ -73,7 +79,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -84,7 +90,7 @@ interface FinanceDeskProps {
 export interface FinancialTransaction {
   id: string;
   type: 'incoming' | 'outgoing';
-  category: 'Customer Settlement' | 'Payroll' | 'Shipping Courier' | 'Supplier Payable' | 'Credit Note Adjustment' | 'Customer Refund';
+  category: 'Customer Settlement' | 'Payroll' | 'Shipping Courier' | 'Supplier Payable' | 'Credit Note Adjustment' | 'Customer Refund' | typeof EXPENSE_CATEGORY;
   reference: string;
   counterparty: string;
   grossAmount: number;
@@ -252,7 +258,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn || 'dashboard';
@@ -694,8 +700,8 @@ export default function FinanceDesk({
       return alert(`This payment wasn't recorded: ${err instanceof Error ? err.message : err}`);
     }
 
-    // Post to Newsfeed
-    try {
+    // Post to Newsfeed. What someone was repaid isn't news for everyone.
+    if (payingTransaction.category !== EXPENSE_CATEGORY) try {
       await db.newsFeed.add({
         title: `INVOICE PAID: ${payingTransaction.counterparty}`,
         content: `Finance recorded a payment of £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
@@ -710,7 +716,7 @@ export default function FinanceDesk({
     }
 
     setPayingTransaction(null);
-    alert(`✅ Invoice settled: £${payingTransaction.grossAmount.toFixed(2)} paid to ${payingTransaction.counterparty} via ${methodUsed}.`);
+    alert(`✅ ${payingTransaction.category === EXPENSE_CATEGORY ? 'Expenses repaid' : 'Invoice settled'}: £${payingTransaction.grossAmount.toFixed(2)} paid to ${payingTransaction.counterparty} via ${methodUsed}.`);
   };
 
   /** The VAT on the bill being typed in: what the supplier charged if it's been entered, or what the rate gives. */
@@ -1071,9 +1077,13 @@ export default function FinanceDesk({
             { id: 'credit_control', label: 'Credit Control & Terms', icon: ShieldCheck },
             { id: 'payments', label: 'Receive Incomings', icon: ArrowDownLeft },
             { id: 'payables', label: 'Received Invoices & Payables', icon: ArrowUpRight },
+            { id: 'expenses', label: 'Expenses', icon: Receipt },
             { id: 'payroll', label: 'Staff Payroll & Outgoings', icon: Users },
             { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
+            { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
             { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
+            { id: 'assets', label: 'Assets', icon: Building2 },
+            { id: 'accountant', label: 'For Your Accountant', icon: Download },
             { id: 'tax_hmrc', label: 'Tax & HMRC (MTD)', icon: Building2 },
             ...(isGiftAidEnabled ? [{ id: 'gift_aid', label: 'Gift Aid', icon: HeartHandshake }] : [])
           ].map(tab => {
@@ -1506,7 +1516,7 @@ export default function FinanceDesk({
 
             {/* VIEW: RECEIVED SUPPLIER INVOICES & PAYABLES */}
       {activeTab === 'payables' && (() => {
-        const supplierPayables = transactions.filter(t => t.category === 'Supplier Payable' || t.category === 'Shipping Courier');
+        const supplierPayables = transactions.filter(t => t.category === 'Supplier Payable' || t.category === 'Shipping Courier' || t.category === EXPENSE_CATEGORY);
         const pendingPayables = supplierPayables.filter(t => t.status === 'Pending');
         const settledPayables = supplierPayables.filter(t => t.status === 'Settled');
 
@@ -1622,7 +1632,7 @@ export default function FinanceDesk({
               </div>
             </div>
 
-            <SupplierPayments bills={pendingPayables} currentUser={currentUser} />
+            <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY)} currentUser={currentUser} />
 
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">
@@ -1738,6 +1748,11 @@ export default function FinanceDesk({
       )}
 
       {/* VIEW 5: GRANULAR AUDIT LEDGER */}
+      {activeTab === 'expenses' && (currentProfile?.id != null ? <ExpensesDesk me={currentProfile} onRepay={() => setActiveTab('payables')} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the claim has a name on it.</p>)}
+      {activeTab === 'cash_flow' && <CashFlowPanel />}
+      {activeTab === 'assets' && <FixedAssets />}
+      {activeTab === 'accountant' && <AccountantPack />}
+
       {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} onMatched={onContactUpdated} />}
 
       {activeTab === 'ledger' && (
@@ -2476,7 +2491,7 @@ export default function FinanceDesk({
 
               {payMethod === 'Bank Transfer' ? (
                 <div className="space-y-3">
-                  <PayByHandNote name={payingTransaction.counterparty} />
+                  {payingTransaction.category !== EXPENSE_CATEGORY && <PayByHandNote name={payingTransaction.counterparty} />}
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
                     <input
