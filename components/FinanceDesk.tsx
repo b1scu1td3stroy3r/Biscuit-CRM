@@ -62,6 +62,7 @@ import AskBiscuit from './AskBiscuit';
 import BudgetsPanel from './BudgetsPanel';
 import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
+import IncomeTaxPanel from './IncomeTaxPanel';
 import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
 import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/storage/src/costKinds';
 import { billPostings, inPounds, isForeign } from '../packages/storage/src/supplierBills';
@@ -95,7 +96,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -284,7 +285,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn || 'dashboard';
@@ -1045,6 +1046,7 @@ export default function FinanceDesk({
       { id: 'assets', label: 'Assets', icon: Building2 },
       { id: 'accountant', label: 'For Your Accountant', icon: Download },
       { id: 'tax_hmrc', label: 'Tax & HMRC', icon: Building2 },
+      { id: 'income_tax', label: 'Income Tax', icon: FileText },
       ...(isGiftAidEnabled ? [{ id: 'gift_aid' as const, label: 'Gift Aid', icon: HeartHandshake }] : []),
     ] },
   ];
@@ -1867,6 +1869,7 @@ export default function FinanceDesk({
       {activeTab === 'budgets' && <BudgetsPanel />}
       {activeTab === 'reports' && <ReportsPanel />}
       {activeTab === 'cis' && <CisPanel />}
+      {activeTab === 'income_tax' && <IncomeTaxPanel />}
       {activeTab === 'time' && (currentProfile?.id != null ? <TimeDesk me={currentProfile} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the time has a name on it.</p>)}
       {activeTab === 'accountant' && <AccountantPack />}
 

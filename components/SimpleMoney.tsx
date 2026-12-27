@@ -12,7 +12,7 @@ import AskBiscuit from './AskBiscuit';
 import { moneySummary } from '../packages/storage/src/simpleView';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis';
+export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
   ['payables', 'Bills to pay', 'What you owe suppliers.'],
@@ -24,6 +24,7 @@ const MORE: [MoneyScreen, string, string][] = [
   ['budgets', 'Budgets', 'What you planned to earn and spend, and what happened.'],
   ['credit_control', 'Refunds and credit', 'Credit notes, refunds and customers on hold.'],
   ['tax_hmrc', 'VAT and HMRC', 'Work out and send VAT returns, if you’re registered.'],
+  ['income_tax', 'Income Tax for sole traders', 'Your totals for HMRC each quarter, ready for the software that sends them.'],
   ['accountant', 'For your accountant', 'Send them the books to look at, and see what they ask.'],
   ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
 ];
