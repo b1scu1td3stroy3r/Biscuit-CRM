@@ -92,7 +92,7 @@ export default function FrontPage() {
       <section className={`${wide} pb-20 sm:pb-28 grid lg:grid-cols-[1fr_1.6fr] gap-6 lg:gap-16`}>
         <h2 className={heading}>Before you rely on it</h2>
         <div className="space-y-4 text-slate-300 leading-relaxed max-w-2xl">
-          <p>Biscuit is an early release. An accountant has checked its VAT rules and ledger, and whole sales have been run from first enquiry to money in the bank by two people on real accounts, using made-up data. No business has run on it for a full month yet.</p>
+          <p>Biscuit is an early release. An accountant has checked its VAT rules and ledger, and a made-up business of nine people has taken a sale from first enquiry to money in the bank on real accounts. The first outside business started trying it on 26 December 2026, and none has run on it for a full month yet.</p>
           <p>So use it alongside what you have now, keep your backups switched on, and move over when it has earned it. <a href={`${REPO}#capability-register`} target="_blank" rel="noopener noreferrer" className="text-amber-400 underline">See exactly what’s been tested and what hasn’t</a>.</p>
         </div>
       </section>
@@ -118,6 +118,7 @@ export default function FrontPage() {
             {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href={SOURCEFORGE_URL} target="_blank" rel="noopener noreferrer">Biscuit on SourceForge</a></li>
+            <li><a href="/about">About Biscuit</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>
             <li><a href={DONATE_URL} target="_blank" rel="noopener noreferrer">Chip in</a></li>

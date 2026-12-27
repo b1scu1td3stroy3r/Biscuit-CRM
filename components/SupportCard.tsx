@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { BookOpen, Bug, LifeBuoy, Lightbulb, ShieldAlert } from 'lucide-react';
-import { DONATE_URL, GUIDES_URL, SECURITY_REPORT_URL, issueUrl } from '../lib/supportLinks';
+import { DONATE_URL, GUIDES_URL, SECURITY_REPORT_URL, SUPPORT_EMAIL, issueUrl } from '../lib/supportLinks';
 import pkg from '../package.json';
 
 export default function SupportCard({ screen }: { screen: string }) {
@@ -37,6 +37,12 @@ export default function SupportCard({ screen }: { screen: string }) {
         </a>
       </div>
       <p className="text-[11px] text-slate-500">Biscuit {pkg.version} · free and open source. If it’s useful to you, you can <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-300">chip in towards running costs</a>, such as hosting and the domain. It’s optional and unlocks nothing: every feature stays free.</p>
+      <p className="text-[11px] text-slate-400 flex flex-wrap gap-x-4 gap-y-1 [&_a]:underline [&_a:hover]:text-slate-200">
+        <a href="/about" target="_blank" rel="noopener noreferrer">About Biscuit</a>
+        <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy notice</a>
+        <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of use</a>
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+      </p>
     </section>
   );
 }
