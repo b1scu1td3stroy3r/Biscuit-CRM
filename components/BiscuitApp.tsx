@@ -48,7 +48,7 @@ import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
-  ShieldCheck, Zap, Database, Building2, Headphones, Calendar as CalendarIcon, 
+  ShieldCheck, Zap, Database, Building2, Hammer, Headphones, Calendar as CalendarIcon, 
   FileText, CheckCircle2, Loader2, FolderCheck, Plus, Search, 
   RefreshCw, ExternalLink, ChevronRight, ChevronLeft, ArrowRight, LayoutGrid, List, Clock,
   BookOpen, Copy, Mail, Check, UserCheck, Activity, DownloadCloud, Eye, EyeOff, MapPin,
@@ -105,7 +105,7 @@ import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingMod
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
 import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
 import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
-import SAPBOMDesk from '../components/SAPBOMDesk';
+import MakingDesk from '../components/MakingDesk';
 import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
@@ -137,7 +137,7 @@ declare global {
   }
 }
 
-type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -159,14 +159,14 @@ const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; colo
     icon: Wrench,
     color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
     defaultTab: 'operations',
-    allowedTabs: ['operations', 'jobs', 'warehouse', 'table', 'gantt', 'hub']
+    allowedTabs: ['operations', 'jobs', 'warehouse', 'making', 'table', 'gantt', 'hub']
   },
   Procurement: {
     label: 'Procurement & Stock',
     icon: Building2,
     color: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
     defaultTab: 'procurement',
-    allowedTabs: ['procurement', 'warehouse', 'table', 'gantt', 'hub']
+    allowedTabs: ['procurement', 'warehouse', 'making', 'table', 'gantt', 'hub']
   },
   'Customer Services': {
     label: 'Customer Services & Support',
@@ -1228,6 +1228,7 @@ function Dashboard() {
       more('Suppliers and purchase orders', 'procurement'),
       more('Orders to send out', 'operations', 'Pick, pack and dispatch'),
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
+      more('Making', 'making', 'Recipes, what’s being made and what to order'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
       more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
     ] },
@@ -1777,6 +1778,15 @@ function Dashboard() {
           </button>
         )}
 
+        {(isMD || allowedTabs.includes('making')) && (
+          <button
+            onClick={() => setViewMode('making')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
+          </button>
+        )}
+
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')}
@@ -2012,6 +2022,9 @@ function Dashboard() {
       {viewMode === 'jobs' && (isMD || allowedTabs.includes('jobs')) && (
         <JobsDesk fromQuote={quoteToBook} onFromQuote={() => setQuoteToBook(null)} me={currentProfile} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />
       )}
+
+      {/* Screen: Making */}
+      {viewMode === 'making' && (isMD || allowedTabs.includes('making')) && <MakingDesk by={currentProfile?.name || senderName || ''} seesCosts={isMD || department === 'Finance' || canAccessManagerHub(currentProfile)} />}
 
       {/* Screen: Warehouse */}
       {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}

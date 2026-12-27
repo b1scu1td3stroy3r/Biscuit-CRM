@@ -6,6 +6,10 @@
 - For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
 - Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
 - Repeat invoices ask who's buying. New UK rules for selling subscriptions to people start on 1 January 2027, so Biscuit doesn't keep a person's card.
+**Fixes from two people testing on Microsoft 365** (27 December 2026)
+- Org Roster: a Team Leader or above can be chosen as someone's manager straight away. You had to raise their clearance level as well, and nothing said so.
+- Org Roster: Customer Services is in the list of departments when you add someone.
+- When two people change the same thing, a colleague's version shows their name as well as their email.
 
 **Try two versions of a website form** (27 December 2026)
 - Show each version to about half your visitors and see which brings in more enquiries. No cookies. ([guide](docs/marketing.md#trying-two-versions-of-a-form)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
@@ -27,6 +31,15 @@
 - Private to your computer unless you share a call, and deleted after 90 days unless you change that. See [call-intelligence.md](docs/call-intelligence.md).
 - Call recordings now have you on the left and the other person on the right.
 - A call's length no longer includes the time spent saving its recording.
+
+**Making things** (27 December 2026)
+- New Making screen: recipes, what's being made, what's short, and a timetable. ([guide](docs/making.md))
+- Starting something keeps its parts. Recording some made takes the parts off stock, puts the finished ones on, and gives them to customers waiting.
+- See what each one really cost: parts, time and the ones that went wrong.
+- What's short counts parts inside parts, and drafts a purchase order for each supplier.
+- Batches can be followed from a part into what it was made into, and on to who had it.
+- Stock can be counted in parts of a unit, such as 2.5 kg. Before, a count was rounded to a whole number.
+- Removed: an old bill of materials screen that nothing opened.
 
 **Sales territories** (27 December 2026)
 - Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))

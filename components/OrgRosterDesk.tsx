@@ -9,7 +9,7 @@ import {
 import { startChecklist } from '../packages/storage/src/peopleOpsStore';
 import { db, EmployeeProfile, DepartmentRole, OrgStructureType, ClearanceLevel, Contact } from '../packages/storage/src/db';
 import { CLEARANCE_LABELS } from '../packages/storage/src/orgEngine';
-import { ladderFor, normaliseTier, Tier, TIERS } from '../packages/storage/src/progression';
+import { canHaveReports, ladderFor, normaliseTier, Tier, TIERS } from '../packages/storage/src/progression';
 import { changeTier } from '../packages/storage/src/progressionStore';
 import { canManageUsers } from '../lib/permissions';
 
@@ -139,7 +139,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
     return 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50';
   };
 
-  const potentialManagers = roster.filter(e => (e.clearanceLevel || 1) >= 2);
+  const potentialManagers = roster.filter(canHaveReports);
 
   return (
     <div className="space-y-6">
@@ -607,7 +607,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                     onChange={(e) => setNewHire({ ...newHire, department: e.target.value as DepartmentRole })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
                   >
-                    {(['Sales', 'Operations', 'Procurement', 'Finance', 'HR', 'Marketing', 'IT'] as DepartmentRole[]).map(d => (
+                    {(['Sales', 'Operations', 'Procurement', 'Customer Services', 'Finance', 'HR', 'Marketing', 'IT'] as DepartmentRole[]).map(d => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
