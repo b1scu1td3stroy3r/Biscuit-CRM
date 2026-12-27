@@ -22,7 +22,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - If the business asks for two people to approve supplier bank details, those details and who entered and confirmed them are shared too (`sync/bankVoteSync.ts`), so anyone who can open the space can read them. Who counts comes from the storage's own record of the author.
 - The name, address, contact and bank details that go on invoices are shared too (`sync/businessDetailsSync.ts`), so anyone who can open the space can read them. Finance or the MD can change them, and each detail is settled on its own: the latest change to it counts. A blank counts only if someone saved it after the last sync, so restoring an old backup can't bring old bank details back. When Finance or the MD joins with different details, that device keeps its own and Team sync asks which to use. Payment terms, invoice numbering, reminders and credit rules stay on each device.
 - The business set-up is shared (`sync/businessSetupSync.ts`): its shape, the approval limits for quotes and purchase orders, who can approve leave, quote settings and order types. The newest one saved by a director or the MD counts, so restoring an old backup can't bring old rules back. As with the VAT number, that is a check on screen: anyone who can write to the folder could change it.
-- Wages recorded in Finance are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
+- Wages recorded person by person in Finance, which older versions did, are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
@@ -65,7 +65,7 @@ Things to know:
 
 - Before a VAT return, check everyone who takes payments has synced. Biscuit can't know about a payment still waiting on a laptop that's switched off.
 - A correction takes the date of the entry it corrects, which can be in a VAT period you've already filed. Check the return for that period, or ask your accountant.
-- Wages recorded in Finance stay private, but a wage payment on an imported bank statement is a bank line like any other, so it's shared with the accounts.
+- Wages recorded person by person in older versions stay private. [Payroll](payroll.md) now keeps only each payday's totals, which are in the ledger and shared with it. With one employee, that's their pay. And a wage payment on an imported bank statement is a bank line like any other, so it's shared with the accounts.
 
 ## Other places to sync
 

@@ -14,8 +14,8 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | :--- | :--- | :--- |
 | contacts | `++id` | page, AccountAuditDrawer, BiscuitAICopilotDrawer, DataImportWizard, DealDetailDrawer, EmployeeHub, FinanceDesk, HealthWizard, MailchimpDesk, ManagementHub, TelephonyDesk, microsoftSync, sheetsSync |
 | employees | `++id` | page, DataImportWizard, EmployeeHub, ITHelpdesk, ManagementHub, OrgRosterDesk |
-| settings | `key` | page, DealDetailDrawer, EmployeeHub, FinanceDesk, HMRCComplianceBridgeModal, ITHelpdesk, IndustrySetupWizardModal, OrgRosterDesk, departmentConfig, workspaceConfig |
-| journalEntries | `++id` | FinanceDesk, EnterpriseFinanceOperationsDesk, BackgroundJobWorkerModal, BiscuitAICopilotDrawer, HMRCComplianceBridgeModal |
+| settings | `key` | page, DealDetailDrawer, EmployeeHub, FinanceDesk, ITHelpdesk, IndustrySetupWizardModal, OrgRosterDesk, departmentConfig, workspaceConfig |
+| journalEntries | `++id` | FinanceDesk, EnterpriseFinanceOperationsDesk, BackgroundJobWorkerModal, BiscuitAICopilotDrawer |
 | bankLines | `++id` | FinanceDesk |
 | inventory | `++id` | BiscuitAICopilotDrawer, CPQModal, LiveStockHUDModal, SAPBOMDesk |
 | callLogs | `++id` | CustomerServicesDesk, DealDetailDrawer, ManagementHub, SalesPacingHUD |

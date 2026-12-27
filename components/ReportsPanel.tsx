@@ -31,7 +31,7 @@ export default function ReportsPanel({ books }: { books?: { entries: JournalEntr
   const title = report === 'profit' ? 'Profit and loss' : 'Balance sheet';
   return (
     <section aria-label="Reports" className="space-y-4 text-slate-100">
-      <div><h3 className="text-base font-bold">Reports</h3><p className="max-w-2xl text-xs text-slate-400">Every account, with periods side by side. From what’s recorded in Biscuit, and not checked by an accountant. Wages and courier costs count once you post their bank lines. {books ? 'The year starts in the month the business chose.' : 'Your year starts in the month set under Budgets.'}</p></div>
+      <div><h3 className="text-base font-bold">Reports</h3><p className="max-w-2xl text-xs text-slate-400">Every account, with periods side by side. From what’s recorded in Biscuit, and not checked by an accountant. Wages count once they’re in Payroll or posted from the bank, and courier costs once you post their bank lines. {books ? 'The year starts in the month the business chose.' : 'Your year starts in the month set under Budgets.'}</p></div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1 text-xs text-slate-300"><span className="block">Report</span><select className={input} value={report} onChange={(e) => setReport(e.target.value as 'profit' | 'balance')}><option value="profit">Profit and loss</option><option value="balance">Balance sheet</option></select></label>
         <label className="space-y-1 text-xs text-slate-300"><span className="block">Show</span><select className={input} value={layout} onChange={(e) => setLayout(e.target.value as Layout)}>{LAYOUTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
