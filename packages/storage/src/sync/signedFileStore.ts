@@ -15,6 +15,10 @@
 //   sees, so a replaced key file can't take over a device a colleague knows.
 // - A change file is listed only if its signature matches its device's key.
 //   Forged, edited or unsigned files are never listed or applied.
+// - What's signed includes the space it was written for, so a genuine change
+//   copied into another space is refused. Files from before 27 December 2026
+//   don't say, so they're still accepted, but not after a device's first one
+//   that does. (Older versions of Biscuit ignore the extra field.)
 // - A forged file planted under a device's next number, to block it, is moved
 //   to rejected/ when that device comes to write the real one.
 
@@ -43,11 +47,25 @@ export const safeSpaceName = (s: string) => /^[A-Za-z0-9 _.,()'&-]{1,80}$/.test(
 const safeDevice = (s: string) => /^[A-Za-z0-9_-]{1,64}$/.test(s);
 const author = (k: Pick<KeyFile, 'fp'>) => `key:${k.fp}`;
 
+/** Runs a job for every item, a few at a time: one by one is slow over a network. */
+export async function eachAtOnce<T>(items: readonly T[], job: (item: T) => Promise<void>, atOnce = 6): Promise<void> {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, async () => {
+    while (next < items.length) await job(items[next++]);
+  }));
+}
+
+/** 'here': signed for this space. 'unsaid': signed before files named their space. */
+type Checked = { ok: true; batch: ChangeBatch; space: 'here' | 'unsaid'; why?: undefined } | { ok: false; why: string };
+// Some servers and drives ignore capitals, so "Sales" and "sales" can be one folder.
+const sameSpace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 export interface SpaceDevice { deviceId: string; fp: string; actor?: string; createdAt: string }
 
 export class SignedFileStore implements ChangeLogStore {
   private readonly keys = new Map<string, Map<string, KeyFile>>(); // space → device → key
-  private readonly verified = new Map<string, boolean>(); // space/name@version → valid
+  private readonly verified = new Map<string, 'here' | 'unsaid' | 'no'>(); // space/name@version → result
+  private readonly saysFrom = new Map<string, Map<string, number>>(); // space → device → its first file that names the space
   private readonly signer: Signer;
   private readonly actor?: string;
 
@@ -84,12 +102,12 @@ export class SignedFileStore implements ChangeLogStore {
     const known = this.keys.get(spaceId) ?? new Map<string, KeyFile>();
     this.keys.set(spaceId, known);
     const items = (await this.fs.list(`${this.dir(spaceId)}/keys`)) || [];
-    for (const i of items) {
+    await eachAtOnce(items, async (i) => {
       const m = !i.folder ? KEY.exec(i.name) : null;
-      if (!m || known.has(m[1])) continue;
+      if (!m || known.has(m[1])) return;
       const k = await readKeyFile(await this.fs.read(`${this.dir(spaceId)}/keys/${i.name}`), m[1]);
-      if (k) known.set(m[1], k);
-    }
+      if (k && !known.has(m[1])) known.set(m[1], k);
+    });
     return known;
   }
 
@@ -99,13 +117,22 @@ export class SignedFileStore implements ChangeLogStore {
     catch (e) { return this.fs.fail(e, 'Listing devices'); }
   }
 
-  private async check(spaceId: string, name: string, text: string, key: KeyFile, deviceId: string, seq: number): Promise<ChangeBatch | null> {
+  private async check(spaceId: string, text: string, key: KeyFile, deviceId: string, seq: number): Promise<Checked> {
+    const unsigned: Checked = { ok: false, why: "isn't signed by its device's key" };
     const payload = await openSigned(text, key);
-    if (!payload) return null;
+    if (!payload) return unsigned;
     try {
-      const b = JSON.parse(payload) as ChangeBatch;
-      return b?.deviceId === deviceId && b.seq === seq ? b : null;
-    } catch { return null; }
+      const { space, ...batch } = JSON.parse(payload) as ChangeBatch & { space?: unknown };
+      if (batch.deviceId !== deviceId || batch.seq !== seq) return unsigned;
+      if (space === undefined) return { ok: true, batch, space: 'unsaid' };
+      if (typeof space !== 'string' || !sameSpace(space, spaceId)) return { ok: false, why: 'was written for a different space' };
+      return { ok: true, batch, space: 'here' };
+    } catch { return unsigned; }
+  }
+
+  /** A device that has started naming the space never goes back, so a later file that doesn't is an old one copied in. */
+  private tooLate(spaceId: string, deviceId: string, seq: number, space: 'here' | 'unsaid'): boolean {
+    return space === 'unsaid' && seq > (this.saysFrom.get(spaceId)?.get(deviceId) ?? Infinity);
   }
 
   async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
@@ -114,21 +141,28 @@ export class SignedFileStore implements ChangeLogStore {
       const items = await this.fs.list(this.dir(spaceId));
       if (!items) return fail('not_found', 'That space no longer exists.');
       const keys = await this.loadKeys(spaceId);
-      const refs: BatchRef[] = [];
-      for (const i of items) {
+      const files: { deviceId: string; seq: number; space: 'here' | 'unsaid'; author: string; name: string }[] = [];
+      await eachAtOnce(items, async (i) => {
         const m = !i.folder ? BATCH.exec(i.name) : null;
-        if (!m || Number(m[2]) < 1) continue;
+        if (!m || Number(m[2]) < 1) return;
         const key = keys.get(m[1]);
-        if (!key) continue; // no published key: unsigned or from an unknown device
+        if (!key) return; // no published key: unsigned or from an unknown device
         const cacheKey = `${spaceId}/${i.name}@${i.version ?? ''}`;
-        let valid = i.version ? this.verified.get(cacheKey) : undefined;
-        if (valid === undefined) {
-          valid = !!(await this.check(spaceId, i.name, await this.fs.read(`${this.dir(spaceId)}/${i.name}`), key, m[1], Number(m[2])));
-          if (i.version) this.verified.set(cacheKey, valid);
-          if (!valid) console.warn(`Biscuit: ${spaceId}/${i.name} isn't signed by its device's key, so it was ignored.`);
+        let result = i.version ? this.verified.get(cacheKey) : undefined;
+        if (result === undefined) {
+          const c = await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${i.name}`), key, m[1], Number(m[2]));
+          result = c.ok ? c.space : 'no';
+          if (i.version) this.verified.set(cacheKey, result);
+          if (!c.ok) console.warn(`Biscuit: ${spaceId}/${i.name} ${c.why}, so it was ignored.`);
         }
-        if (valid) refs.push({ deviceId: m[1], seq: Number(m[2]), author: author(key) });
-      }
+        if (result !== 'no') files.push({ deviceId: m[1], seq: Number(m[2]), space: result, author: author(key), name: i.name });
+      });
+      const from = new Map<string, number>();
+      for (const x of files) if (x.space === 'here') from.set(x.deviceId, Math.min(x.seq, from.get(x.deviceId) ?? Infinity));
+      this.saysFrom.set(spaceId, from);
+      const refs: BatchRef[] = files
+        .filter((x) => !this.tooLate(spaceId, x.deviceId, x.seq, x.space))
+        .map(({ deviceId, seq, author }) => ({ deviceId, seq, author }));
       return ok(refs);
     } catch (e) { return this.fs.fail(e, 'Listing change files'); }
   }
@@ -137,10 +171,10 @@ export class SignedFileStore implements ChangeLogStore {
     try {
       const key = (await this.loadKeys(spaceId)).get(ref.deviceId);
       const name = `${ref.deviceId}.${ref.seq}.json`;
-      const batch = key && ref.author === author(key) ? await this.check(spaceId, name, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
+      const c = key && ref.author === author(key) ? await this.check(spaceId, await this.fs.read(`${this.dir(spaceId)}/${name}`), key, ref.deviceId, ref.seq) : null;
       // Changed since it was listed: try again on the next sync rather than skip it.
-      if (!batch) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
-      return ok(batch);
+      if (!c?.ok || this.tooLate(spaceId, ref.deviceId, ref.seq, c.space)) return fail('provider_outage', 'A change file changed while it was being read.', { retryAfterMs: 5000 });
+      return ok(c.batch);
     } catch (e) { return this.fs.fail(e, 'Reading a change file'); }
   }
 
@@ -171,13 +205,16 @@ export class SignedFileStore implements ChangeLogStore {
       if (!mine || mine.fp !== me.fp) return fail('conflict', 'Another device has already published a key under this device ID. Turn team sync off and on again to start a new device.');
 
       const name = `${batch.deviceId}.${batch.seq}.json`;
-      const body = await signPayload(JSON.stringify(batch), this.signer);
+      const body = await signPayload(JSON.stringify({ ...batch, space: spaceId }), this.signer);
       if (await this.fs.writeNew(`${dir}/${name}`, body)) return ok({ deviceId: batch.deviceId, seq: batch.seq, author: author(mine) });
 
       // A file is already there. Ours (from before a crash) is a genuine conflict;
       // anything else is a forgery planted to block this number, so set it aside.
-      const existing = await this.fs.read(`${dir}/${name}`);
-      if (await this.check(spaceId, name, existing, mine, batch.deviceId, batch.seq)) return fail('conflict', 'A batch with this number already exists.');
+      // Colleagues decide the same way, from the whole list, so read that first.
+      const listed = await this.listBatches(spaceId);
+      if (!listed.ok) return listed as Result<never>;
+      const existing = await this.check(spaceId, await this.fs.read(`${dir}/${name}`), mine, batch.deviceId, batch.seq);
+      if (existing.ok && !this.tooLate(spaceId, batch.deviceId, batch.seq, existing.space)) return fail('conflict', 'A batch with this number already exists.');
       await this.fs.mkdirs(`${dir}/rejected`);
       await this.fs.move(`${dir}/${name}`, `${dir}/rejected/${name}.${Date.now()}`);
       if (!(await this.fs.writeNew(`${dir}/${name}`, body))) return fail('conflict', 'A batch with this number already exists.');

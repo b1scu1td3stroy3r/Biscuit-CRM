@@ -45,6 +45,11 @@ describe('proving a login against the server', () => {
   ])('refuses when the server answers %s with the password and %s without', async (a, b, why) => {
     await expect(dav.proveServerLogin(cfg, server(a as number, b as any) as any)).rejects.toThrow(why as RegExp);
   });
+  it('doesn’t follow a redirect to another server', async () => {
+    const f = server(302, 401);
+    await expect(dav.proveServerLogin(cfg, f as any)).rejects.toThrow('different address');
+    expect(f.mock.calls.every(([, o]) => o.redirect === 'manual')).toBe(true);
+  });
   it('refuses a blank password, and a username that could pass for another', async () => {
     await expect(dav.proveServerLogin({ ...cfg, password: '' }, server(207, 401) as any)).rejects.toThrow('Enter');
     await expect(dav.proveServerLogin({ ...cfg, username: 'alex:x' }, server(207, 401) as any)).rejects.toThrow('colon');
@@ -71,6 +76,11 @@ describe('the server password', () => {
     ws.repairWorkspace();
     expect(everything()).not.toContain(cfg.password);
     expect(JSON.parse(localStorage.getItem('biscuit_ws_stash_abc')!)).toEqual({ biscuit_webdav: JSON.stringify({ url: cfg.url, username: 'alex' }), biscuit_x: '1' });
+  });
+  it('inside a saved address is taken out of storage', () => {
+    localStorage.setItem('biscuit_webdav', JSON.stringify({ url: 'https://alex:s3cret-app-pw@nas.example.co.uk/dav/', username: 'alex' }));
+    expect(dav.savedServer()).toEqual({ url: 'https://nas.example.co.uk/dav/', username: 'alex' });
+    expect(everything()).not.toContain(cfg.password);
   });
   it('isn’t used for a different server or username', () => {
     dav.saveWebDavConfig(cfg);
