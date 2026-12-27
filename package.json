@@ -11,8 +11,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit",
-    "predev": "node scripts/copy-ocr.mjs",
-    "prebuild": "node scripts/copy-ocr.mjs"
+    "predev": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs",
+    "prebuild": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^8.0.1",

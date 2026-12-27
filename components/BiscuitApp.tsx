@@ -59,7 +59,6 @@ import {
   DepartmentRole,
   Contact,
   ProjectTask,
-  StoredTemplate,
   AuditRecord,
   EmployeeProfile,
   OrgStructureType,
@@ -80,7 +79,8 @@ import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
 import { logAuditEvent } from '../packages/storage/src/auditLogger';
 import { exportPipelineToCSV, exportAuditLogsToCSV } from '../packages/storage/src/exportUtils';
-import { DEFAULT_TEMPLATES, replaceTokens, TemplateItem } from '../packages/templates/src/templates';
+import QuickActions from '../components/QuickActions';
+import QuickType from '../components/QuickType';
 import {
   resolveUserWorkspace, UserWorkspaceConfig } from '../packages/storage/src/workspaceManager';
 import CommandPalette from '../components/CommandPalette';
@@ -425,7 +425,6 @@ function Dashboard() {
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
-  const [customTemplates, setCustomTemplates] = useState<StoredTemplate[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRecord[]>([]);
   const [currentProfile, setCurrentProfile] = useState<EmployeeProfile | null>(null);
   const [orgStructure, setOrgStructure] = useState<OrgStructureType>('Hierarchical');
@@ -540,13 +539,11 @@ function Dashboard() {
     }
 
     const taskList = await db.projects.toArray();
-    const storedTpls = await db.templates.toArray();
     const storedAudits = await db.auditLogs.toArray();
     const roster = await db.employees.toArray();
 
     setContacts(contactList);
     setTasks(taskList);
-    setCustomTemplates(storedTpls);
     setRoster(roster);
     const orgSetting = await db.settings.get('biscuit_org_structure');
     if (orgSetting?.value) setOrgStructure(orgSetting.value as OrgStructureType);
@@ -1210,18 +1207,6 @@ function Dashboard() {
   const seesContracts = seesDashboards;
   const CurrentDeptIcon = DEPARTMENT_CONFIG[department].icon;
 
-  const allTemplates = [
-    ...DEFAULT_TEMPLATES,
-    ...customTemplates.map(t => ({
-      id: `stored_${t.id}`,
-      category: t.category,
-      title: t.title,
-      subject: t.subject,
-      body: t.body,
-      isCustom: true,
-    })),
-  ];
-
   const businessName = isSample() ? 'Sample business' : localStorage.getItem('biscuit_crm_company_name') || '';
   const more = (label: string, view: ViewTabType, text?: string): MoreItem => ({ label, text, view, onPick: () => { setFinanceTab(undefined); goTo(view); } });
   const moreScreens: { title: string; items: MoreItem[] }[] = [
@@ -1230,7 +1215,7 @@ function Dashboard() {
       more('Calls', 'telephony', 'Dial, and log what was said'),
       { label: 'Biscuit Intelligence', text: 'How calls went, coaching, and deals at risk', view: 'intelligence', onPick: () => { setCallToOpen(null); goTo('intelligence'); } },
       more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
-      more('Email templates', 'templates'),
+      more('Quick actions', 'templates', 'Type / and a word to write it for you'),
       { label: 'Customer inbox', text: 'Enquiries, chats and tickets in one place', view: 'customer-services', onPick: () => { setTicketsAsked(0); goTo('customer-services'); } },
       { label: 'Customer problems', text: 'Tickets and complaints', view: 'customer-services', onPick: () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } },
       more('Projects', 'gantt', 'Milestones and dates'),
@@ -1624,16 +1609,14 @@ function Dashboard() {
                   </button>
                 )}
 
-                {(isMD || allowedTabs.includes('templates')) && (
-                  <button
-                    onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
-                      viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
-                    }`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Template Vault
-                  </button>
-                )}
+                <button
+                  onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
+                  className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
+                    viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-slate-400" /> Quick actions
+                </button>
 
                 {(isMD || allowedTabs.includes('telephony')) && (
                   <button
@@ -2365,22 +2348,8 @@ function Dashboard() {
       )}
       {viewMode === 'money' && <SimpleMoney onInvoices={() => goTo('invoices')} onOpen={(tab) => { setFinanceTab(tab); goTo('finance'); }} />}
 
-      {/* Screen: Template Vault */}
-      {viewMode === 'templates' && (isMD || allowedTabs.includes('templates')) && (
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {allTemplates.map((tpl) => (
-            <div key={tpl.id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-semibold text-amber-400">{tpl.category}</span>
-                <h3 className="font-semibold text-slate-100 text-sm mb-3 mt-1">{tpl.title}</h3>
-                <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-300 max-h-48 overflow-y-auto whitespace-pre-wrap">
-                  {tpl.body}
-                </div>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {/* Text to put in with a shortcut. Every department writes to people, so everyone has it. */}
+      {viewMode === 'templates' && <QuickActions me={currentProfile} manages={isMD || canAccessManagerHub(currentProfile)} />}
 
       {/* Manual Business Intake Modal */}
       {isModalOpen && (
@@ -2603,6 +2572,8 @@ function Dashboard() {
         }}
       />
 
+      <QuickType me={currentProfile} contacts={contacts} seesMoney={seesMoney} onManage={() => { setSelectedDealForDrawer(null); goTo('templates'); }} onChanged={loadData} />
+
       {/* Command Palette & Health Wizard */}
       <CommandPalette
         isOpen={isCommandOpen}
@@ -2611,7 +2582,7 @@ function Dashboard() {
         onSelectView={(mode) => setViewMode(mode)}
         onOpenNewContact={() => handleOpenAddModal('Prospect')}
         onOpenNewMilestone={() => setIsTaskModalOpen(true)}
-        onOpenNewTemplate={() => {}}
+        onOpenNewTemplate={() => goTo('templates')}
       />
 
       {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}

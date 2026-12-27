@@ -7,7 +7,7 @@ const TAB_LABELS: Record<string, string> = {
   kanban: 'Sales Pipeline',
   table: 'Accounts Table',
   gantt: 'Project Timeline',
-  templates: 'Templates',
+  templates: 'Quick actions',
   hub: 'Employee Hub',
   telephony: 'Telephony',
   mailchimp: 'Marketing',

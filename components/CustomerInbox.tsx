@@ -87,7 +87,7 @@ function Item({ i, w, me, people, contact, onOpenContact, onTickets, onBack }: {
   const past = i.contactId === undefined ? [] : pastWith(i.contactId, w, i.key);
   const stamp = () => new Date().toISOString();
   return (
-    <section aria-label={`From ${i.name}`} className="min-w-0 space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <section aria-label={`From ${i.name}`} data-quick-customer={i.contactId} className="min-w-0 space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0"><button onClick={onBack} className={`${btn} mb-1 -ml-2 text-slate-300 lg:hidden`}><ArrowLeft className="h-3 w-3" /> Back to the list</button><h3 className="break-words text-sm font-bold text-white">{i.name}</h3><p className="text-[11px] text-slate-400">{asked ? e!.formName : t ? `${t.ticketNumber}, ${t.status}` : KIND[i.kind][0]} · {when(i.at)}</p></div>
         <div className="flex flex-wrap items-center gap-1.5">

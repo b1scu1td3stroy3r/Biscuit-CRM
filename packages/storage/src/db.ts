@@ -710,6 +710,9 @@ export class BiscuitDB extends Dexie {
   callScores!: Table<import('./callReviewStore').CallScore, string>;
   callExamples!: Table<import('./callReviewStore').CallExample, string>;
   callSetup!: Table<import('./callReview').Scorecard | import('./callReview').CallRules, string>;
+  quickActions!: Table<import('./quickActions').QuickAction, string>;
+  quickLists!: Table<import('./quickActions').QuickList, string>;
+  quickUses!: Table<import('./quickActionStore').QuickUse, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
   contracts!: Table<import('./contracts').Contract, string>;
@@ -955,8 +958,14 @@ export class BiscuitDB extends Dexie {
       handbook: 'id',
       handbookReads: 'id, pageId'
     });
-    // What was said on calls, and how they went (callReviewStore.ts).
+    // Text to put in with a shortcut, lists to choose from, and how often each is used (quickActionStore.ts).
     this.version(46).stores({
+      quickActions: 'id',
+      quickLists: 'id',
+      quickUses: 'id'
+    });
+    // What was said on calls, and how they went (callReviewStore.ts).
+    this.version(47).stores({
       callReviews: 'id',
       callScores: 'id',
       callExamples: 'id',

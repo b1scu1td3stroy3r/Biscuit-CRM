@@ -212,7 +212,8 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     const recNote = rec ? ` Recording: ${rec.webUrl || rec.name}.` : '';
     const now = new Date().toISOString();
     const entry = `\n[CALL ${now.slice(0, 16).replace('T', ' ')} · ${direction} · ${duration}s] ${outcome}, by ${currentUser}. ${notes || 'No notes.'}${recNote}`;
-    const internalNotes = `${contact.internalNotes || ''}${entry}`;
+    // Read again: a note may have been added during the call.
+    const internalNotes = `${(await db.contacts.get(contact.id))?.internalNotes || ''}${entry}`;
 
     const callLogId = await db.callLogs.add({
       contactId: contact.id,
@@ -303,7 +304,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div data-quick-customer={active.contact.id} className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="text-[11px] font-semibold text-slate-400">
               Outcome
               <select value={outcome} onChange={(e) => { const o = e.target.value as Outcome; setOutcome(o); if (!nextStepTouched) setNextStep(suggestedNextStep(CALL_LOG_OUTCOME[o])); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
@@ -315,7 +316,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
               Notes
-              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, follow up by email" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Wants a quote for Q1, or type / for a quick action" className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-emerald-400" />
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
               Next step

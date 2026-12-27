@@ -4,6 +4,7 @@
 // computer). It runs on the computer and is only asked which question someone
 // meant, from a fixed list. It's given the question and nothing else: no
 // figures, no names from the records. Its answer is checked like anything typed.
+// Quick actions and emails use it for wording too (quickAi.ts).
 
 import { KIND_CODES, KIND_WORDS, Question, readPeriod, Records, TOPICS } from './ask';
 
@@ -24,6 +25,15 @@ export async function getAi(onProgress: (part: number) => void): Promise<void> {
   if (!m) throw new Error('This browser doesn’t have its own AI.');
   const s = await m.create({ ...LANGUAGE, monitor: (t: EventTarget) => t.addEventListener('downloadprogress', (e) => onProgress(Number((e as ProgressEvent).loaded) || 0)) });
   s.destroy();
+}
+
+/** One question to the browser's own AI, answered on this computer. Null if it can't or won't. */
+export async function askBrowser(system: string, text: string, o: { schema?: object; signal?: AbortSignal } = {}): Promise<string | null> {
+  let s: Session | undefined;
+  try {
+    s = await model()?.create({ ...LANGUAGE, initialPrompts: [{ role: 'system', content: system }], signal: o.signal });
+    return s ? await s.prompt(text, { ...(o.schema ? { responseConstraint: o.schema } : {}), signal: o.signal }) : null;
+  } catch { return null; } finally { s?.destroy(); }
 }
 
 const PERIODS = ['none', 'today', 'this week', 'last week', 'this month', 'last month', 'this quarter', 'last quarter', 'this year', 'last year', 'this tax year', 'last tax year'];
