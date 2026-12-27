@@ -12,6 +12,12 @@
 - Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
 
+**Courses for staff** (27 December 2026)
+- Training can be a course: several lessons done in order, with pictures, links to videos, and questions along the way. It keeps people's place. ([guide](docs/courses.md))
+- Four to start from: Your first week, Spotting scams, Looking after people's information (GDPR), and Using Biscuit. Fill in your own details, change what you like, then publish.
+- The scams and GDPR courses show the official pages they're based on and when those were last checked. They aren't legal advice.
+- A certificate to print at the end. Earlier ones are kept when a course is done again.
+
 **Pipelines of your own** (27 December 2026)
 - Add pipelines beside the main one, such as New business, Renewals or Tenders, with your own stages. A director does it in Management → Business set-up. ([guide](docs/pipelines.md))
 - They hold deals, so one customer can be in several at once. Each deal has a value, an owner, a date, what happens next, and a history.
@@ -68,7 +74,6 @@
 - A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
 - Orders wait where older versions of Biscuit can't find or delete them.
 
-
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
 - Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.
@@ -93,7 +98,6 @@
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
-
 
 **Forms for your team** (27 December 2026)
 - Make a form from any board: a van check, a purchase request, an accident report. Each one sent becomes an item there. ([guide](docs/team-forms.md))
