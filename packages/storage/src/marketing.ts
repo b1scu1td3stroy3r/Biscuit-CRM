@@ -14,7 +14,8 @@
 
 import { isPersonalEmail } from './identity';
 import { unsubscribeSeal } from './edgeWorkerRelay';
-import { Invoice, belongsTo, invoiceTotals } from './invoicing';
+import { CREDIT_METHOD, Invoice, belongsTo, invoiceTotals } from './invoicing';
+import { tagOf } from './visits';
 
 export type Consent = 'opted_in' | 'soft_opt_in' | 'opted_out' | 'unknown';
 
@@ -194,11 +195,15 @@ function linkify(escaped: string): string {
   return escaped.replace(/\bhttps:\/\/[^\s<]+[^\s<.,;:!?)]/g, u => `<a href="${u}">${u}</a>`);
 }
 
+/** Links to the business's own form and booking pages say which campaign they're from. Never who they were sent to. */
+export const tagLinks = (text: string, code?: string): string =>
+  code && tagOf(code) ? text.replace(/https:\/\/[^\s<>"?#]+\/[fb]\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\w/?#-])/g, (u) => `${u}?from=${tagOf(code)}`) : text;
+
 /** The finished email for one person: text and HTML, both with the legal footer. */
-export function renderCampaignEmail(campaign: Pick<Campaign, 'subject' | 'body'>, c: MarketingContact, ctx: MergeContext) {
+export function renderCampaignEmail(campaign: Pick<Campaign, 'subject' | 'body'> & { code?: string }, c: MarketingContact, ctx: MergeContext) {
   const v = mergeValues(c, ctx);
   const subject = fillMerge(campaign.subject, v).replace(/[\r\n]+/g, ' ').trim();
-  const body = fillMerge(campaign.body, v).trim();
+  const body = tagLinks(fillMerge(campaign.body, v).trim(), campaign.code);
   const unsubText = ctx.unsubscribeUrl
     ? `To stop getting these emails, unsubscribe here: ${ctx.unsubscribeUrl}`
     : `To stop getting these emails, reply with "unsubscribe" in the subject${ctx.unsubscribeMailto ? ` or email ${ctx.unsubscribeMailto.replace(/^mailto:/, '').split('?')[0]}` : ''}.`;
@@ -252,6 +257,9 @@ export async function verifyUnsubscribe(body: string, campaigns: Pick<Campaign, 
 
 // ---------------------------------------------------------------- results
 
+/** What came in, in pounds. A credit note lowers what's owed, but no money moved. */
+export const moneyPaid = (i: Pick<Invoice, 'payments'>): number => i.payments.reduce((a, p) => a + (p.method === CREDIT_METHOD ? 0 : Number(p.amountGBP) || 0), 0);
+
 export interface CampaignResult {
   sent: number;
   failed: number;
@@ -278,7 +286,7 @@ export function campaignResult(campaign: Campaign, contacts: MarketingContact[],
   for (const i of mine) {
     const t = invoiceTotals(i);
     invoiced += t.grossGBP;
-    paid += i.payments.reduce((a, p) => a + (Number(p.amountGBP) || 0), 0);
+    paid += moneyPaid(i);
     buyers.add(i.contactSyncId || String(i.contactId ?? i.customerEmail));
   }
   const count = (s: Recipient['status']) => campaign.recipients.filter(r => r.status === s).length;

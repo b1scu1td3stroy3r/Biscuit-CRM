@@ -22,6 +22,7 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
 import Automations from './Automations';
+import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import type { Enquiry } from '../packages/storage/src/webFormStore';
 
@@ -93,7 +94,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact }
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
-      {tab === 'results' && <Results campaigns={campaigns} contacts={live} invoices={invoices} />}
+      {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
 
       {editing && (
         <CampaignEditor
@@ -407,72 +408,6 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
               <button onClick={async () => { if (confirm(`Take ${s.id} off the list? Only do this if they've asked to hear from you again.`)) { await resubscribe(s.id, 'Asked to resubscribe'); onChanged(); } }} className="text-slate-500 hover:text-slate-200">Remove</button>
             </div>
           ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ results
-
-function Results({ campaigns, contacts, invoices }: { campaigns: Campaign[]; contacts: Contact[]; invoices: Invoice[] }) {
-  const rows = campaigns.map(c => ({ c, r: campaignResult(c, contacts as any, invoices) }));
-  const bySource = useMemo(() => {
-    const m = new Map<string, { leads: number; customers: Set<string>; paid: number }>();
-    for (const c of contacts) {
-      const k = c.leadSource || 'Not set';
-      const e = m.get(k) || { leads: 0, customers: new Set<string>(), paid: 0 };
-      e.leads++;
-      for (const i of invoices) {
-        if (i.status === 'draft' || i.status === 'void') continue;
-        if ((i.contactSyncId && i.contactSyncId === (c as any).syncId) || (!i.contactSyncId && i.contactId === c.id)) {
-          e.customers.add(String(c.id));
-          e.paid += i.payments.reduce((a, p) => a + (Number(p.amountGBP) || 0), 0);
-        }
-      }
-      m.set(k, e);
-    }
-    return [...m.entries()].sort((a, b) => b[1].paid - a[1].paid);
-  }, [contacts, invoices]);
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <h3 className="text-xs font-bold text-white mb-2">By campaign: emailed → leads → customers → paid</h3>
-        {rows.length === 0 ? <p className="text-xs text-slate-500">No campaigns yet.</p> : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800"><tr><th className="py-2.5 px-3">Campaign</th><th className="py-2.5 px-3 text-right">Emailed</th><th className="py-2.5 px-3 text-right">Leads</th><th className="py-2.5 px-3 text-right">Customers</th><th className="py-2.5 px-3 text-right">Invoiced</th><th className="py-2.5 px-3 text-right">Paid</th><th className="py-2.5 px-3 text-right">Cost</th><th className="py-2.5 px-3 text-right">Return per £1</th></tr></thead>
-              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {rows.map(({ c, r }) => (
-                  <tr key={c.id}>
-                    <td className="py-2 px-3 font-bold text-white">{c.name || 'Untitled'} <span className="font-mono text-[10px] text-slate-500">{c.code}</span></td>
-                    <td className="py-2 px-3 text-right font-mono">{r.sent}</td>
-                    <td className="py-2 px-3 text-right font-mono">{r.leads}</td>
-                    <td className="py-2 px-3 text-right font-mono">{r.customers}</td>
-                    <td className="py-2 px-3 text-right font-mono">{formatMoney(r.invoicedGBP, 'GBP')}</td>
-                    <td className="py-2 px-3 text-right font-mono text-emerald-300">{formatMoney(r.paidGBP, 'GBP')}</td>
-                    <td className="py-2 px-3 text-right font-mono">{r.cost ? formatMoney(r.cost, 'GBP') : '—'}</td>
-                    <td className="py-2 px-3 text-right font-mono">{r.returnPerPound != null ? formatMoney(r.returnPerPound, 'GBP') : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="text-[10px] text-slate-500 mt-2">A lead counts for a campaign when its lead source is the campaign's code (set it under Audience, or when adding the contact). Revenue is what those leads have been invoiced and paid.</p>
-      </div>
-      <div>
-        <h3 className="text-xs font-bold text-white mb-2">By lead source</h3>
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider border-b border-slate-800"><tr><th className="py-2.5 px-3">Source</th><th className="py-2.5 px-3 text-right">Contacts</th><th className="py-2.5 px-3 text-right">Customers</th><th className="py-2.5 px-3 text-right">Conversion</th><th className="py-2.5 px-3 text-right">Paid</th></tr></thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-              {bySource.map(([k, v]) => (
-                <tr key={k}><td className="py-2 px-3 text-white">{k}</td><td className="py-2 px-3 text-right font-mono">{v.leads}</td><td className="py-2 px-3 text-right font-mono">{v.customers.size}</td><td className="py-2 px-3 text-right font-mono">{v.leads ? Math.round((v.customers.size / v.leads) * 100) : 0}%</td><td className="py-2 px-3 text-right font-mono text-emerald-300">{formatMoney(v.paid, 'GBP')}</td></tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>

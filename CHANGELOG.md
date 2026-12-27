@@ -23,6 +23,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- Marketing results counted a credit note as money paid.
 - Team sync: someone who signs in with only a name takes over the entry their business made for them. They used to be on the roster twice, so an expense claim or anything else sent for them to approve never reached them.
 - Team sync: two undated entries for one person no longer overwrite each other over and over, which could also clear their manager.
 - Your own copy of Biscuit: choosing Google or Microsoft sign-in when it isn't set up brings you back to your own address, not the server's internal one.
@@ -34,6 +35,8 @@
 - Domestic reverse charge on a supplier's bill, in both boxes of the VAT return.
 - Say what a bill, bank line or outgoing was for (rent, insurance, fuel and so on), so budgets and profit and loss are split by kind. Biscuit remembers the last kind for each supplier.
 - Reports (Finance → Reports): profit and loss or a balance sheet, by month, quarter or year, or against the same dates last year, to download.
+- Marketing → Results: follow people from opening your form or booking page, to enquiring, to buying, for 30 days, 90 days or all time, and see which link, campaign or website they came from. No cookies, and nothing kept about visitors. **Deploy your relay again** to start counting.
+- Links to your form and booking pages in campaign emails say which campaign they're from, so an enquiry through one counts for it by itself.
 - Sales forecast (Quotes → Sales forecast): what's agreed, what's likely and the most it could be, for this month and the next two. It goes by how often your own quotes are accepted, and says so when there aren't enough to tell.
 - Accepted quotes can be booked as a job. The invoice is exactly what the customer agreed, and the quote can't be billed twice.
 - Repeat visits: a job can say how often to go back, and the next visit is booked when one is finished.

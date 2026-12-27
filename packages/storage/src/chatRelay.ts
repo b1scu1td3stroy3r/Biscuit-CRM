@@ -259,7 +259,7 @@ export class ChatDesk {
   }
 
   private async toEnquiry(c: Chat): Promise<void> {
-    const body: Submission = { form: c.form, answers: [{ key: 'name', label: 'Name', value: c.name }, { key: 'email', label: 'Email', value: c.email }], marketing: '', chat: c.lines };
+    const body: Submission = { form: c.form, answers: [{ key: 'name', label: 'Name', value: c.name }, { key: 'email', label: 'Email', value: c.email }], marketing: '', chat: c.lines, from: 'chat' };
     // The chat's own ID, so ending it twice is still one enquiry.
     const event = { id: c.id, source: 'chat', receivedAt: c.startedAt, body: JSON.stringify(body) };
     await this.env.RELAY_KV.put(`fm:${c.id}`, JSON.stringify(await sealEvent(this.env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });

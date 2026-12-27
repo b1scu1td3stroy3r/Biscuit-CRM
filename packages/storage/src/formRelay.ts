@@ -7,6 +7,7 @@
 //   PUT, DELETE /forms/<id>      Biscuit publishes or takes down a form
 //   GET /submissions             Biscuit collects; each is handed out once at a time
 //   DELETE /submissions/<id>     Biscuit has saved it
+//   GET /visits                  how often each page was opened (visits.ts)
 //
 // Forms are open to the whole internet, so before anything is stored: a hidden
 // box that only bots fill in, a one-use token that shows the page was opened
@@ -14,6 +15,7 @@
 
 import { CORS, EVENT_TTL_SECONDS, hasPullToken, hmacHex, json, newEventId, RelayEnv, RelayKV, sealEvent, SealedEvent, timingSafeEqualStr } from './edgeWorkerRelay';
 import { checkAnswers, cleanForm, FORM_ID, PublicForm, renderForm, renderMessage, Submission } from './webForms';
+import { allVisits, cleanFrom, countOpening, fromOf } from './visits';
 
 export interface FormStorage extends RelayKV {
   /** Adds one to a count that forgets itself after `ttlSeconds`, and returns it. Nothing can happen in between. */
@@ -62,7 +64,7 @@ export async function addressKey(request: Request, key: string): Promise<string>
 export async function handleFormRequest(request: Request, env: FormEnv, now = Math.floor(Date.now() / 1000)): Promise<Response | null> {
   const url = new URL(request.url);
   const [, area, id, extra] = url.pathname.split('/');
-  if (!['f', 'forms', 'submissions'].includes(area) || (extra !== undefined && !(extra === 'busy' && request.method === 'OPTIONS'))) return null;
+  if (!['f', 'forms', 'submissions', 'visits'].includes(area) || (extra !== undefined && !(extra === 'busy' && request.method === 'OPTIONS'))) return null;
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
   const kv = env.RELAY_KV;
 
@@ -85,6 +87,8 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
       return json({ published: true, chat: !!form.chat, booking: !!form.booking });
     }
   }
+
+  if (area === 'visits' && !id && request.method === 'GET') return json({ visits: await allVisits(kv) });
 
   if (area === 'submissions') {
     if (!id && request.method === 'GET') {
@@ -116,7 +120,12 @@ async function publicForm(request: Request, env: FormEnv, now: number, url: URL,
   const saved = FORM_ID.test(id) ? await kv.get(`form:${id}`) : null;
   if (!saved) return html(renderMessage('This form isn’t here any more', 'Please get in touch another way.', undefined, embed), 404, embed);
   const form = JSON.parse(saved) as PublicForm;
-  if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(form, { embed, away, token: await newToken(env.STORAGE_KEY, id, now) }), 200, embed);
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    // From the chat button, or from the booking page, which has counted them already.
+    const from = away ? 'chat' : cleanFrom(url.searchParams.get('w')) || fromOf(request, url);
+    if (!away && !url.searchParams.has('w')) await countOpening(kv, request, id, from, now * 1000);
+    return html(renderForm(form, { embed, away, from, token: await newToken(env.STORAGE_KEY, id, now) }), 200, embed);
+  }
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
 
   const sorry = (title: string, text: string, status: number) => html(renderMessage(title, text, form.colour, embed), status, embed);
@@ -128,18 +137,19 @@ async function publicForm(request: Request, env: FormEnv, now: number, url: URL,
   if (sent.get('website')) return thanks(); // a bot: let it think it worked
 
   const { answers, errors } = checkAnswers(form, (k) => sent.get(`q_${k}`));
+  const from = cleanFrom(sent.get('from'));
   const ticked = !!form.marketing && sent.get('marketing') === 'yes';
   const token = sent.get('token') || '', state = await tokenState(env.STORAGE_KEY, id, token, now);
   if (state !== 'ok' || Object.keys(errors).length) {
     const values = Object.fromEntries(form.fields.map((f) => [f.key, (sent.get(`q_${f.key}`) || '').slice(0, 4000)]));
-    return html(renderForm(form, { embed, away, token: await newToken(env.STORAGE_KEY, id, now), values, marketing: ticked, errors, notice: state !== 'ok' && !Object.keys(errors).length ? 'Please check your answers and press the button once more.' : undefined }), 400, embed);
+    return html(renderForm(form, { embed, away, from, token: await newToken(env.STORAGE_KEY, id, now), values, marketing: ticked, errors, notice: state !== 'ok' && !Object.keys(errors).length ? 'Please check your answers and press the button once more.' : undefined }), 400, embed);
   }
   if ((await kv.bump(await addressKey(request, env.STORAGE_KEY), PER_ADDRESS_SECONDS)) > PER_ADDRESS) return sorry('Please wait a few minutes', 'We’ve had several messages from you in a short time. Your last one wasn’t sent.', 429);
   // Pressing Send twice sends one.
   if ((await kv.bump(`ftok:${token.slice(-64)}`, TOKEN_MAX_SECONDS)) > 1) return thanks();
   if ((await kv.bump(`fday:${id}`, DAY)) > PER_FORM_DAY) return sorry('We can’t take messages here right now', 'Please get in touch another way, or try again tomorrow.', 503);
 
-  const body: Submission = { form: id, answers, marketing: ticked ? form.marketing : '' };
+  const body: Submission = { form: id, answers, marketing: ticked ? form.marketing : '', ...(from ? { from } : {}) };
   const event = { id: newEventId(Math.max(Date.now(), now * 1000)), source: 'form', receivedAt: new Date(now * 1000).toISOString(), body: JSON.stringify(body) };
   await kv.put(`fm:${event.id}`, JSON.stringify(await sealEvent(env.STORAGE_KEY, event)), { expirationTtl: EVENT_TTL_SECONDS });
   return thanks();
