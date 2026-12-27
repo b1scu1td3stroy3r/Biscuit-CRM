@@ -1,0 +1,138 @@
+# Customer portal: security design
+
+**Status: proposal, 27 December 2026. Nothing here is built.** It's written to be picked apart first. Cloudflare facts were checked against its documentation on that date.
+
+A customer opens a private page to see their quotes, invoices and visits, says yes to a quote, pays by card link, or sends a message.
+
+## Decisions to make
+
+| # | Question | Proposed |
+| :--- | :--- | :--- |
+| 1 | Part of the webhook relay, or its own Worker? | **Its own Worker.** The relay takes input from the whole internet and its chat page runs a script |
+| 2 | How do customers prove who they are? | **A single-use link by email, then a cookie on that device.** No passwords |
+| 3 | Can the portal's own storage be read by whoever gets a copy of it? | **No.** Each device's copy is locked to a secret only that device holds |
+| 4 | Does "Accept" on a quote take effect by itself? | **No.** It arrives as "the customer says yes", and a person confirms |
+| 5 | Do bank details appear? | **No.** They'd be the best thing on the page to tamper with |
+
+## The main idea
+
+**The portal never has access to Biscuit. Biscuit sends it a copy of a few things, one customer at a time.**
+
+So there's no query to abuse, no path from the portal to the ledger, and the most a break-in can expose is what was published. What a customer sends back is only ever a request: it waits in a queue, and Biscuit checks it as untrusted input.
+
+This is a change for Biscuit. Today the relay holds things in transit; the portal would hold business records for weeks, on the business's own Cloudflare account. It's off until switched on, and each customer is added by hand.
+
+## What's shared
+
+Built from a list of allowed fields, never by removing fields from a record.
+
+| Shown | Never sent |
+| :--- | :--- |
+| Quotes that have been sent: lines, prices, VAT, expiry | Drafts, costs, margins, discount rules, approvals |
+| Issued invoices: number, dates, lines, VAT, paid and owed | Bank details, reminders sent, credit holds, ledger entries |
+| Card payment links, only on `https://buy.stripe.com` | Stripe IDs or keys |
+| Visits: date, time, job title, status | Job notes, photos, signatures, what the job cost, staff phone numbers |
+| The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
+
+Invoices are limited to unpaid ones and the last 24 months. The emailed PDF stays the official invoice; the page says so, and says when it was last updated.
+
+## Who gets in
+
+1. In Biscuit, someone presses **Give access** on a customer. Biscuit makes a random 256-bit secret and emails a link from the business's own mailbox.
+2. The link opens a page with one button. Opening it uses nothing up, because email scanners open links. Pressing the button does.
+3. The secret is swapped for a new one in a cookie on that device, and the link is dead.
+4. The device stays signed in for 30 days after its last visit, and 90 days at most.
+
+The link works once, for 7 days. Up to 5 devices per customer, each listed in Biscuit with when it was last used and a button to remove it.
+
+**Why not a code by email each time?** The portal would have to send it, and on Cloudflare's free plan a Worker can only email addresses verified in the business's own account. Biscuit can send, but only while it's open. **Why not passkeys?** They're better, and free, but need a script on the page. They're a good second step.
+
+**Someone else opens the link first.** The customer then finds it already used. That page tells them to contact the business, and Biscuit shows a device they don't recognise. A forwarded, unused link does let the other person in.
+
+**Asking for a new link.** They type an email address and always get the same answer, so nobody can find out who's a customer. The request goes to Biscuit, and a person sends a link to the address **already on the customer's record**, never the one typed.
+
+**Changing a customer's email** removes their devices and unused links. A person has to give access again, with a reminder to ring first: "please update my email" is how someone would ask for another customer's portal.
+
+## Who can see what
+
+This is where portals usually fail: change an ID in the address, see someone else's invoice.
+
+- **Each customer has a separate Durable Object**, with its own storage. There's no shared table to query with the wrong ID.
+- The cookie is `<customer's random ID>.<secret>`. The ID picks the object; the object checks the secret's hash in its own storage. Swapping in another customer's ID reaches an object that has never seen that secret.
+- An invoice's address uses a random reference, looked up only inside the signed-in customer's own copy. No request says which customer it's for.
+- Nothing is written before the secret has been checked, so guessing at IDs can't create objects or use up storage.
+- "Not yours", "doesn't exist" and "removed" give the same answer.
+
+Access goes to one customer record. Two records for the same company stay separate.
+
+## What's stored, and who could read it
+
+Every access link gets its own key pair, made in Biscuit. Biscuit keeps the public half and locks that device's copy with it. The private half goes to the portal locked with the link's secret, then is locked again with the device's secret when the link is used.
+
+Biscuit only locks copies for keys in **its own** records, never for a device the portal reports. Otherwise someone with the publishing token could add a device of theirs and wait for the next update.
+
+| Someone who has… | Can read a customer's copy? |
+| :--- | :--- |
+| An export of the portal's storage, now or from Cloudflare's 30-day history | No. The device's secret isn't in it |
+| The portal's publishing token, from a stolen laptop | No, but they could publish false pages (below). The laptop's own Biscuit data is the bigger loss |
+| The customer's unlocked device or cookie | Yes, until it's removed or runs out |
+| Control of the business's Cloudflare account | Yes, for anyone who visits afterwards, by changing the code. Nothing in this design stops that |
+
+The last row is why the account needs two-factor sign-in, and the set-up steps should insist on it.
+
+**Deleting.** A copy goes 30 days after Biscuit last refreshed it, or at once when access is removed or the portal is switched off. Cloudflare can restore this kind of storage to any point in the past 30 days, so deleted copies exist there for up to 30 more, still locked. The privacy notice must say that.
+
+**Logs.** Cloudflare's logs can be on by default for a new Worker (its documentation disagrees with itself). They keep request addresses and can include visitors' IP addresses, for up to 7 days. The portal's settings turn them off, and a set-up check confirms it.
+
+**Place.** Storage is created in Cloudflare's EU jurisdiction. That controls where it's kept, not where a request passes through.
+
+## What customers can send
+
+| Action | What the portal passes on | What Biscuit does |
+| :--- | :--- | :--- |
+| Yes or no to a quote | The quote, its version, a fingerprint of exactly what was shown, a typed name and the time | Refuses it if the quote has changed, expired or been answered. Otherwise shows "the customer says yes" for a person to confirm |
+| Message | Up to 2,000 characters | Opens a customer ticket, shown as plain text |
+| New link | The email they typed | Shows the request to a person |
+
+Nothing else. Customers can't change their address, email or anything on their record. Limits: 20 sends a day for each customer, and 5 new-link requests in 10 minutes for each network address, counted with a keyed hash.
+
+## The page itself
+
+- **No scripts**, with a Content-Security-Policy that allows none. Every value is escaped, on Biscuit's side and the portal's.
+- **Cookie:** `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`.
+- **Forms:** the `Origin` must match exactly, plus a one-use token. SameSite isn't enough here. `workers.dev` is on the Public Suffix List, so `portal.example.workers.dev` and `relay.example.workers.dev` count as the **same site**. A flaw in the chat page could otherwise send forms as the customer. The same goes for a custom domain and the business's website.
+- `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `nosniff`, and no search indexing.
+- No redirects to an address taken from the request.
+
+## Attacks, and what's left
+
+| Attack | Defence | What's left |
+| :--- | :--- | :--- |
+| Another customer's records by changing an ID | Separate storage each; the customer comes from the cookie only | A coding mistake, so it's tested as below |
+| Guessing a link or cookie | 256 random bits; only hashes are stored | None known |
+| Customer's mailbox broken into | Single use, 7 days; devices listed and removable | **An unused link gives access. So does talking the business into sending another** |
+| Stolen cookie | HttpOnly, no scripts, time limits, remove a device | Works until it's noticed or runs out |
+| Fake portal page, to phish customers | No password to steal; no bank details on the real page | A fake page can still ask for a card. Customers need telling that the business never sends bank details this way |
+| Payment details swapped | No bank details; only `buy.stripe.com` links | Someone with the publishing token could link to **their own** Stripe page. Biscuit re-reads what's published and warns if it differs, but only while open |
+| Stolen publishing token | Can publish and remove, never read copies or make a link that opens an existing one | False pages until the token is changed. Changing it is one command |
+| Accepting a quote that has since changed | Fingerprint of what was shown, checked in Biscuit; a person confirms | A typed name is weak proof of who agreed |
+| Hostile text in a message | Treated like an enquiry: escaped, capped, plain text | None known |
+| Flooding | Limits above; failed requests write nothing | **The free plan's daily limits are for the whole Cloudflare account**, so flooding the portal could also stop website forms and call pop-ups until midnight UTC |
+| Out-of-date information | "Updated" time on every page; copies run out | A payment made an hour ago may still show as owed if Biscuit is closed |
+
+## Proving it before release
+
+- **Cross-customer tests on every route:** two customers, each trying the other's IDs, references, cookies and form tokens, plus no cookie, a removed device and an expired one. And a device added with the publishing token alone, which must never receive a copy. New routes fail the build until they're in the list.
+- **A field test:** a customer with a marker in every private field, and a check that no marker reaches the portal.
+- **A storage test:** export the portal's storage and confirm no name, amount or address can be found in it.
+- Link used twice, used late, opened by a scanner, and pressed at the same moment on two devices.
+- Forms sent from a sibling Worker's address, an `Origin` of `null`, and none at all.
+- An outside attempt to break it, on a test account with made-up data. It stays marked experimental until then.
+
+## Order of work
+
+1. The Worker: access links, devices, keys, and an empty page. All the cross-customer tests.
+2. Biscuit: choosing customers, publishing invoices and quotes, removing access, the privacy notice.
+3. Accepting quotes, messages and card links.
+
+Not planned: uploads, several people with different access for one customer, or live figures while Biscuit is closed.
