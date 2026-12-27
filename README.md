@@ -49,6 +49,7 @@ Businesses pay for storage several times over: once for Google Workspace or Micr
   - **Live chat:** a chat button for your website, on the same relay. It shows only while someone in Biscuit has said they're here, and each chat becomes an enquiry.
   - **Surveys:** a score and a few questions after a job or an order, on the same relay, with low scores flagged for a call.
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.
+  - **Two versions of a form:** show each to half your visitors and see which brings in more enquiries, without cookies.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step, and split depending on what they do, such as accepting a quote. Start one for a whole group, and have it stop when someone buys or gets in touch. They run while Biscuit is open on the computer that switched them on.
   - **Customer inbox:** enquiries, chats, tickets, portal answers and unhappy surveys in one list, with an owner for each and replies from your own mailbox. See [customer-inbox.md](docs/customer-inbox.md).
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; deliveries held until they're checked; three-way match before paying suppliers.
