@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { Plus, Trash2, X } from 'lucide-react';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
-import { BoardRule, cleanRules, newRule, removeRule, ruleProblem, ruleRunsHere, RULES_KEY, runBoardRules, saveRule, sayThen, sayWhen, settleRule, starters, switchRule, Then, When, Who } from '../packages/storage/src/boardRules';
+import { nth, WEEKDAYS, BoardRule, cleanRules, newRule, removeRule, ruleProblem, ruleRunsHere, RULES_KEY, runBoardRules, saveRule, sayThen, sayWhen, settleRule, starters, switchRule, Then, When, Who } from '../packages/storage/src/boardRules';
 import type { WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { canDesign, canOpen, refTo } from '../packages/storage/src/workBoardStore';
 
@@ -35,7 +35,7 @@ export default function BoardRules({ me, board, boards, people }: { me: Employee
         {rules.map((r) => { const here = ruleRunsHere(r); return (
           <li key={r.id} className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="min-w-0 basis-full text-sm sm:flex-1 sm:basis-0"><b>{sayWhen(r.when, board)}</b>, {r.then.map((t) => sayThen(t, board, boards)).join(', then ').replace(/[.!?]?$/, (end) => end || '.')}</p>
+              <p className="min-w-0 basis-full text-sm sm:flex-1 sm:basis-0"><b>{sayWhen(r.when, board)}</b>{r.then.length ? ', ' : ''}{r.then.map((t) => sayThen(t, board, boards)).join(', then ').replace(/[.!?]?$/, (end) => end || '.')}</p>
               <span className="flex flex-wrap items-center gap-2"><span className={`text-xs ${here ? 'text-emerald-300' : 'text-slate-400'}`}>{here ? 'On' : r.enabled ? 'Set up on another computer' : 'Off'}</span>
                 <button onClick={() => act(() => switchRule(me, r.id, !here))} className={here ? quiet : `${btn} bg-emerald-500 text-slate-950`}>{here ? 'Switch off' : r.enabled ? 'Run it here' : 'Switch on'}</button>
                 {!here && <button onClick={() => setEditing(r)} className={quiet}>Change</button>}
@@ -54,9 +54,9 @@ function Editor({ me, start, board, boards, people, onClose, onSave }: { me: Emp
   const [error, setError] = useState('');
   const by = (type: string) => board.fields.filter((f) => f.type === type);
   const choices = by('status'), dates = by('date'), persons = by('person');
-  const targets = boards.filter((b) => b.board.id !== board.id || r.when.kind !== 'added');
+  const targets = boards.filter((b) => b.board.id !== board.id || (r.when.kind !== 'added' && r.when.kind !== 'every'));
   const patch = (id: string, p: object) => setR({ ...r, then: r.then.map((t) => (t.id === id ? ({ ...t, ...p } as Then) : t)) });
-  const setWhen = (kind: When['kind']) => setR({ ...r, when: kind === 'added' ? { kind } : kind === 'becomes' ? { kind, field: choices[0].id, option: choices[0].options![0].id } : { kind, field: (dates.find((f) => f.deadline) ?? dates[0]).id, days: 3 } });
+  const setWhen = (kind: When['kind']) => setR({ ...r, when: kind === 'added' ? { kind } : kind === 'every' ? { kind, unit: 'week', on: 1, name: '', dueIn: 0 } : kind === 'becomes' ? { kind, field: choices[0].id, option: choices[0].options![0].id } : { kind, field: (dates.find((f) => f.deadline) ?? dates[0]).id, days: 3 } });
   const add = (kind: Then['kind']) => {
     const id = newRecordId(), who: Who | undefined = persons[0] ? { person: persons[0].id } : undefined;
     const t: Then = kind === 'task' ? { id, kind, title: '{{name}}', who, dueInDays: 1 } : kind === 'tell' ? { id, kind, text: '', who: who ?? { person: '' } } : kind === 'choose' ? { id, kind, field: choices[0].id, option: choices[0].options!.at(-1)!.id } : kind === 'date' ? { id, kind, field: dates[0].id, days: 0 } : { id, kind, boardId: targets[0].board.id, name: '{{name}}' };
@@ -71,7 +71,12 @@ function Editor({ me, start, board, boards, people, onClose, onSave }: { me: Emp
   return (
     <form onSubmit={save} aria-label="Automation" className="space-y-3 rounded-xl border border-amber-500/30 bg-slate-950/50 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2"><b className="w-12">When</b>
-        <select aria-label="What sets it off" className={input} value={r.when.kind} onChange={(e) => setWhen(e.target.value as When['kind'])}><option value="added">an item is added</option>{choices.length > 0 && <option value="becomes">a choice changes</option>}{dates.length > 0 && <option value="date">a date comes up</option>}</select>
+        <select aria-label="What sets it off" className={input} value={r.when.kind} onChange={(e) => setWhen(e.target.value as When['kind'])}><option value="added">an item is added</option>{choices.length > 0 && <option value="becomes">a choice changes</option>}{dates.length > 0 && <option value="date">a date comes up</option>}<option value="every">it’s time to do it again</option></select>
+        {r.when.kind === 'every' && (() => { const w = r.when; const put = (p: Partial<typeof w>) => setR({ ...r, when: { ...w, ...p } }); return <>
+          <select aria-label="How often" className={input} value={w.unit} onChange={(e) => put({ unit: e.target.value as 'week' | 'month', on: 1 })}><option value="week">every week</option><option value="month">every month</option></select>
+          <span>on</span><select aria-label="Which day" className={input} value={w.on} onChange={(e) => put({ on: Number(e.target.value) })}>{w.unit === 'week' ? [1, 2, 3, 4, 5, 6, 0].map((n) => <option key={n} value={n}>{WEEKDAYS[n]}</option>) : Array.from({ length: 31 }, (_, n) => <option key={n} value={n + 1}>the {nth(n + 1)}</option>)}</select>
+          <span>add</span><input aria-label="What to add" placeholder="Van check, {{date}}" maxLength={200} className={`${input} min-w-48 flex-1`} value={w.name} onChange={(e) => put({ name: e.target.value })} />
+          {board.fields.some((f) => f.deadline) && <><span>due in</span><input type="number" min="0" max="365" aria-label="Due in days" className={`${input} w-20`} value={w.dueIn ?? 0} onChange={(e) => put({ dueIn: Math.round(Number(e.target.value)) })} /><span>days</span></>}</>; })()}
         {r.when.kind === 'becomes' && option(r.when.field, r.when.option, 'When', (field, o) => setR({ ...r, when: { kind: 'becomes', field, option: o } }))}
         {r.when.kind === 'date' && (() => { const w = r.when; const way = w.days < 0 ? 'after' : w.days === 0 ? 'on' : 'before'; return <>
           {way !== 'on' && <><input type="number" min="1" max="365" aria-label="Days" className={`${input} w-20`} value={Math.abs(w.days)} onChange={(e) => { const n = Math.max(1, Math.round(Number(e.target.value)) || 1); setR({ ...r, when: { ...w, days: way === 'after' ? -n : n } }); }} /><span>days</span></>}
@@ -88,7 +93,7 @@ function Editor({ me, start, board, boards, people, onClose, onSave }: { me: Emp
           <button type="button" aria-label={`Remove step ${n + 1}`} onClick={() => setR({ ...r, then: r.then.filter((x) => x.id !== t.id) })} className="p-1 text-slate-400 hover:text-rose-300"><X className="h-3.5 w-3.5" /></button>
         </div>
       ))}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">{r.then.length ? 'And also:' : 'What should it do?'}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">{r.when.kind === 'every' ? 'And do this to it (optional):' : r.then.length ? 'And also:' : 'What should it do?'}
         <button type="button" onClick={() => add('tell')} className={quiet}>Tell someone</button><button type="button" onClick={() => add('task')} className={quiet}>Add a task</button>{choices.length > 0 && <button type="button" onClick={() => add('choose')} className={quiet}>Change a choice</button>}{dates.length > 0 && <button type="button" onClick={() => add('date')} className={quiet}>Set a date</button>}{targets.length > 0 && <button type="button" onClick={() => add('add')} className={quiet}>Add to a board</button>}</div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button className={`${btn} bg-emerald-500 text-slate-950`}>Save and switch on</button><button type="button" onClick={onClose} className={quiet}>Cancel</button></div>

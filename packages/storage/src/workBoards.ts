@@ -20,7 +20,7 @@ export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
 export type Tone = 'grey' | 'blue' | 'amber' | 'green' | 'red' | 'purple';
 export const TONES: Tone[] = ['grey', 'blue', 'amber', 'green', 'red', 'purple'];
 
-export interface Option { id: string; label: string; tone: Tone; /** Items with this choice are finished. */ done?: boolean }
+export interface Option { id: string; label: string; tone: Tone; /** Items with this choice are finished. */ done?: boolean; /** Only someone who manages people can choose it. */ manager?: boolean }
 export interface Field {
   id: string;
   name: string;
@@ -109,7 +109,7 @@ function cleanField(x: any): Field | null {
   if (f.type === 'status') {
     const seen = new Set<string>();
     f.options = (Array.isArray(x.options) ? x.options : []).filter((o: any) => o && goodId(o.id) && !seen.has(o.id) && !!seen.add(o.id)).slice(0, MAX_OPTIONS)
-      .map((o: any): Option => ({ id: o.id, label: str(o.label, 40) || 'Untitled', tone: TONES.includes(o.tone) ? o.tone : 'grey', ...(o.done === true ? { done: true } : {}) }));
+      .map((o: any): Option => ({ id: o.id, label: str(o.label, 40) || 'Untitled', tone: TONES.includes(o.tone) ? o.tone : 'grey', ...(o.done === true ? { done: true } : {}), ...(o.manager === true ? { manager: true } : {}) }));
   }
   if (f.type === 'date' && x.deadline === true) f.deadline = true;
   if (f.type === 'item' && goodId(x.boardId)) f.boardId = x.boardId;
@@ -284,7 +284,7 @@ export const fromTemplate = (t: Template, newId: () => string): Field[] => fromC
 export function fromColumns(columns: Draft[], newId: () => string, boardFor: (key: string) => string | undefined = () => undefined): Field[] {
   return columns.map(([name, type, extra]) => ({
     id: newId(), name, type,
-    ...(Array.isArray(extra) ? { options: extra.map((o) => { const at = o.lastIndexOf(':'); const tone = o.slice(at + 1); return { id: newId(), label: o.slice(0, at), tone: tone.replace('!', '') as Tone, ...(tone.startsWith('!') ? { done: true } : {}) }; }) } : {}),
+    ...(Array.isArray(extra) ? { options: extra.map((o) => { const at = o.lastIndexOf(':'); const tone = o.slice(at + 1); return { id: newId(), label: o.slice(0, at), tone: tone.replace(/[!^]/, '') as Tone, ...(tone.startsWith('!') ? { done: true } : {}), ...(tone.startsWith('^') ? { manager: true } : {}) }; }) } : {}),
     ...(extra === 'deadline' ? { deadline: true } : {}),
     ...(typeof extra === 'string' && extra.startsWith('>') ? { boardId: boardFor(extra.slice(1)) } : {}),
   }));

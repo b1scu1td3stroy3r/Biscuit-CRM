@@ -40,6 +40,7 @@ import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startPortal } from '../packages/storage/src/portalClient';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import type { Area } from '../packages/storage/src/briefing';
 import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -927,6 +928,14 @@ function Dashboard() {
   const goTo = (view: ViewTabType) => {
     setViewMode(view);
     setTimeout(() => screenRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+  /** Where a point in "What needs your attention" leads, if this person has that screen. */
+  const goToArea = (a: Area): (() => void) | undefined => {
+    const has = (t: ViewTabType) => isMD || !!allowedTabs?.includes(t);
+    const to: ViewTabType | null = a === 'invoices' ? (simple ? 'invoices' : has('finance') ? 'finance' : null) : a === 'bank' ? (simple ? 'money' : has('finance') ? 'finance' : null)
+      : a === 'quotes' ? (has('quotes') ? 'quotes' : null) : a === 'jobs' ? (has('jobs') ? 'jobs' : null) : a === 'stock' ? (has('procurement') ? 'procurement' : null)
+      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
+    return to ? () => goTo(to) : undefined;
   };
   const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
     if (what === 'customer') return handleOpenAddModal('Lead');
@@ -1984,7 +1993,7 @@ function Dashboard() {
       <TicketNotice me={currentProfile} onOpen={isMD || allowedTabs.includes('customer-services') ? () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } : undefined} />
 
       {/* Screen: Dashboards */}
-      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} first={firstDashboard} />}
+      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} first={firstDashboard} onGo={goToArea} />}
 
       {/* Screen: Employee Hub */}
       {viewMode === 'hub' && (isMD || allowedTabs.includes('hub')) && (
