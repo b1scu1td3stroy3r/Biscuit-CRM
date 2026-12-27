@@ -63,23 +63,23 @@ import CisPanel from './CisPanel';
 import ReportsPanel from './ReportsPanel';
 import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
 import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/storage/src/costKinds';
-import { billPostings } from '../packages/storage/src/supplierBills';
+import { billPostings, inPounds, isForeign } from '../packages/storage/src/supplierBills';
 import TimeDesk from './TimeDesk';
 import ReadReceipt from './ReadReceipt';
 import { readReceipt } from './ExpensesDesk';
 import { EXPENSE_CATEGORY } from '../packages/storage/src/expenses';
 import { liveQuery } from 'dexie';
-import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
+import { CURRENCIES, Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
 import { invoiceForContact, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { CreditNote, isRefundTo, Refund, REFUND_CATEGORY } from '../packages/storage/src/creditNotes';
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
-import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import { fetchGbpRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 
 /** What a supplier's bill was for, and what's held back from it. */
-const NO_EXTRAS = { costAccount: '', cis: false, cisRate: 30 as CisRate, materials: '', reverseCharge: false };
+const NO_EXTRAS = { costAccount: '', cis: false, cisRate: 30 as CisRate, materials: '', reverseCharge: false as boolean | 'abroad', currency: 'GBP', fxRate: '' };
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'last_year';
 export type LedgerFilter = 'all' | 'incomings' | 'outgoings';
@@ -114,7 +114,11 @@ export interface FinancialTransaction {
   vatCode?: VatCode;
   costAccount?: string;
   cis?: import('../packages/storage/src/cis').BillCis;
-  reverseCharge?: boolean;
+  reverseCharge?: boolean | 'abroad';
+  currency?: string;
+  fxRate?: number;
+  foreignAmount?: number;
+  paidGBP?: number;
   status: 'Settled' | 'Pending' | 'On Hold';
   paymentMethod: 'Stripe Card' | 'BACS / Direct Debit' | 'Bank Transfer' | 'Direct Payroll' | 'Credit Offset';
   timestamp: string;
@@ -716,13 +720,15 @@ export default function FinanceDesk({
     if (!payingTransaction) return;
 
     const methodUsed = payMethod === 'Corporate Card' ? 'Corporate Card' : 'Bank Transfer';
+    if (isForeign(payingTransaction) && !(Number(paidGBP) > 0)) return alert('Enter what left your bank, in pounds.');
+    const paidOut = isForeign(payingTransaction) ? Number(paidGBP) : payingTransaction.grossAmount;
     const refCode = payMethod === 'Corporate Card' 
       ? (cardDetails.authCode ? `CARD-${cardDetails.authCode}` : randomRef('CARD')) 
       : (bankDetails.remittanceRef || `BACS-${payingTransaction.reference}`);
 
     try {
       const paidAt = new Date().toISOString();
-      await settleSupplierBill(payingTransaction.id, paidAt.slice(0, 10), vatBasis, { paymentMethod: methodUsed, reference: `${payingTransaction.reference} (${refCode})`, timestamp: paidAt });
+      await settleSupplierBill(payingTransaction.id, paidAt.slice(0, 10), vatBasis, { paymentMethod: methodUsed, reference: `${payingTransaction.reference} (${refCode})`, timestamp: paidAt, ...(isForeign(payingTransaction) ? { paidGBP: Math.round(Number(paidGBP) * 100) / 100 } : {}) });
     } catch (err) {
       return alert(`This payment wasn't recorded: ${err instanceof Error ? err.message : err}`);
     }
@@ -731,7 +737,7 @@ export default function FinanceDesk({
     if (payingTransaction.category !== EXPENSE_CATEGORY) try {
       await db.newsFeed.add({
         title: `INVOICE PAID: ${payingTransaction.counterparty}`,
-        content: `Finance recorded a payment of £${payingTransaction.grossAmount.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
+        content: `Finance recorded a payment of £${paidOut.toFixed(2)} via ${methodUsed} [Ref: ${refCode}] for supplier bill ${payingTransaction.reference}.`,
         category: 'Invoice Settlement',
         department: 'Finance',
         actor: currentUser,
@@ -743,7 +749,7 @@ export default function FinanceDesk({
     }
 
     setPayingTransaction(null);
-    alert(`✅ ${payingTransaction.category === EXPENSE_CATEGORY ? 'Expenses repaid' : 'Invoice settled'}: £${payingTransaction.grossAmount.toFixed(2)} paid to ${payingTransaction.counterparty} via ${methodUsed}.`);
+    alert(`✅ ${payingTransaction.category === EXPENSE_CATEGORY ? 'Expenses repaid' : 'Invoice settled'}: £${paidOut.toFixed(2)} paid to ${payingTransaction.counterparty} via ${methodUsed}.`);
   };
 
   /** The VAT on the bill being typed in: what the supplier charged if it's been entered, or what the rate gives. */
@@ -761,6 +767,20 @@ export default function FinanceDesk({
   const billCis = (net: number, gross: number) => (newInvoiceForm.cis ? cisOn(net, gross, Number(newInvoiceForm.materials) || 0, newInvoiceForm.cisRate) : undefined);
   const billToPay = (() => { const net = parseFloat(newInvoiceForm.netAmount) || 0, { gross } = newInvoiceTotals(net); try { const c = billCis(net, gross); return { held: c?.deducted ?? 0, pay: Math.round((gross - (c?.deducted ?? 0)) * 100) / 100, problem: '' }; } catch (e) { return { held: 0, pay: gross, problem: e instanceof Error ? e.message : '' }; } })();
 
+  const [rateMsg, setRateMsg] = useState('');
+  useEffect(() => { if (!isNewInvoiceModalOpen) setRateMsg(''); }, [isNewInvoiceModalOpen]);
+  const getBillRate = async () => {
+    setRateMsg('Getting the rate…');
+    try {
+      const r = await fetchGbpRate(newInvoiceForm.currency, newInvoiceForm.invoiceDate);
+      setNewInvoiceForm((f) => ({ ...f, fxRate: String(r) }));
+      setRateMsg(`The reference rate for the bill’s date: 1 ${newInvoiceForm.currency} = £${r}. You can change it.`);
+    } catch (e) { setRateMsg(e instanceof Error ? e.message : 'The rate couldn’t be found. Type it in.'); }
+  };
+  /** In the bill's own currency, and in pounds if that's different. */
+  const billMoney = (n: number) => { const r = Number(newInvoiceForm.fxRate); return newInvoiceForm.currency === 'GBP' ? `£${n.toFixed(2)}` : `${formatMoney(n, newInvoiceForm.currency)}${r > 0 ? ` (£${(Math.round(n * r * 100) / 100).toFixed(2)})` : ''}`; };
+  const [paidGBP, setPaidGBP] = useState('');
+
   // Add Manual Received Supplier Invoice
   const handleAddReceivedInvoice = (e: React.FormEvent) => {
     e.preventDefault();
@@ -770,16 +790,24 @@ export default function FinanceDesk({
       return;
     }
 
-    const { vat, gross } = newInvoiceTotals(net);
+    let { vat, gross } = newInvoiceTotals(net), sterlingNet = net;
+    const abroad = newInvoiceForm.currency !== 'GBP';
+    if (abroad && newInvoiceForm.cis) return alert('CIS bills need to be in pounds.');
+    const foreign = abroad ? { currency: newInvoiceForm.currency, fxRate: Number(newInvoiceForm.fxRate), foreignAmount: gross } : {};
+    if (abroad) {
+      if (!(Number(newInvoiceForm.fxRate) > 0)) return alert('Enter the exchange rate, or press Get rate.');
+      const p = inPounds(net, vat, Number(newInvoiceForm.fxRate));
+      sterlingNet = p.net; vat = p.vat; gross = p.gross;
+    }
     const invRef = newInvoiceForm.invoiceNumber.trim() || randomRef('INV');
 
     if (billToPay.problem) return alert(billToPay.problem);
     const held = billCis(net, gross);
-    const extras = { ...(newInvoiceForm.costAccount ? { costAccount: newInvoiceForm.costAccount } : {}), ...(held ? { cis: held } : {}), ...(newInvoiceForm.reverseCharge ? { reverseCharge: true } : {}) };
+    const extras = { ...(newInvoiceForm.costAccount ? { costAccount: newInvoiceForm.costAccount } : {}), ...(held ? { cis: held } : {}), ...(newInvoiceForm.reverseCharge ? { reverseCharge: newInvoiceForm.reverseCharge } : {}), ...foreign };
 
     // Invoice basis: input VAT is reclaimable when the supplier invoice arrives.
     if (vatBasis === 'invoice') {
-      postToLedger(billPostings({ invoiceNumber: invRef, counterparty: newInvoiceForm.vendorName, netAmount: net, vatAmount: vat, grossAmount: gross, vatCode: newInvoiceForm.vatCode, ...extras }, newInvoiceForm.invoiceDate));
+      postToLedger(billPostings({ invoiceNumber: invRef, counterparty: newInvoiceForm.vendorName, netAmount: sterlingNet, vatAmount: vat, grossAmount: gross, vatCode: newInvoiceForm.vatCode, ...extras }, newInvoiceForm.invoiceDate));
     }
 
     recordTransaction({
@@ -792,9 +820,9 @@ export default function FinanceDesk({
       counterparty: newInvoiceForm.vendorName,
       ...extras,
       // What the supplier is paid. Tax held back goes to HMRC.
-      grossAmount: billToPay.pay,
+      grossAmount: abroad ? gross : billToPay.pay,
       vatAmount: vat,
-      netAmount: net,
+      netAmount: sterlingNet,
       status: 'Pending',
       paymentMethod: 'Bank Transfer',
       timestamp: new Date().toISOString()
@@ -1643,7 +1671,7 @@ export default function FinanceDesk({
                         <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}</td>
                         <td className="py-3 px-4 text-right text-slate-200">£{tx.netAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right text-slate-400">£{tx.vatAmount.toFixed(2)}</td>
-                        <td className="py-3 px-4 text-right font-black text-rose-400">£{tx.grossAmount.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-right font-black text-rose-400">{isForeign(tx) ? <>{formatMoney(tx.foreignAmount ?? 0, tx.currency!)}<span className="block font-normal text-slate-400">about £{tx.grossAmount.toFixed(2)}</span></> : `£${tx.grossAmount.toFixed(2)}`}</td>
                         <td className="py-3 px-4 text-center font-sans">
                           <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold border bg-amber-500/20 text-amber-300 border-amber-500/30">
                             Awaiting Payment
@@ -1655,6 +1683,7 @@ export default function FinanceDesk({
                             onClick={() => {
                               setPayingTransaction(tx);
                               setPayMethod('Bank Transfer');
+                              setPaidGBP('');
                               setBankDetails({
                                 remittanceRef: `BACS-${tx.reference.substring(0, 12)}`
                               });
@@ -1705,7 +1734,7 @@ export default function FinanceDesk({
                         <td className="py-3 px-4 font-bold text-slate-200">{tx.reference}</td>
                         <td className="py-3 px-4 font-sans font-semibold text-white">{tx.counterparty}</td>
                         <td className="py-3 px-4 font-sans text-slate-300">{tx.paymentMethod}</td>
-                        <td className="py-3 px-4 text-right font-bold text-emerald-400">£{tx.grossAmount.toFixed(2)}</td>
+                        <td className="py-3 px-4 text-right font-bold text-emerald-400">£{(tx.paidGBP ?? tx.grossAmount).toFixed(2)}</td>
                         <td className="py-3 px-4 text-center font-sans">
                           <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
                             Paid & Reconciled
@@ -2528,7 +2557,7 @@ export default function FinanceDesk({
                   <span className="font-mono text-white">£{payingTransaction.netAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-slate-400">
-                  <span>20% Input VAT:</span>
+                  <span>VAT:</span>
                   <span className="font-mono text-slate-300">£{payingTransaction.vatAmount.toFixed(2)}</span>
                 </div>
                 {!!payingTransaction.cis?.deducted && <div className="flex justify-between text-slate-400"><span>CIS tax held back:</span><span className="font-mono text-amber-300">−£{payingTransaction.cis.deducted.toFixed(2)}</span></div>}
@@ -2538,6 +2567,7 @@ export default function FinanceDesk({
                 </div>
               </div>
 
+              {isForeign(payingTransaction) && <label className="block space-y-1 text-xs text-slate-300">What left your bank (£)<input type="number" step="0.01" min="0.01" required value={paidGBP} onChange={(e) => setPaidGBP(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400" /><span className="block text-slate-400">The supplier is owed {formatMoney(payingTransaction.foreignAmount ?? 0, payingTransaction.currency!)}. It was £{payingTransaction.grossAmount.toFixed(2)} at the bill’s rate, and any difference is recorded as an exchange gain or loss.</span></label>}
               <p className="text-[11px] text-slate-400">Biscuit doesn&apos;t send money. Pay the supplier from your bank or card first, then record it here.</p>
 
               {payMethod === 'Bank Transfer' ? (
@@ -2581,7 +2611,7 @@ export default function FinanceDesk({
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Mark £{payingTransaction.grossAmount.toFixed(2)} as paid
+                  <CheckCircle2 className="w-4 h-4" /> Mark {isForeign(payingTransaction) ? formatMoney(payingTransaction.foreignAmount ?? 0, payingTransaction.currency!) : `£${payingTransaction.grossAmount.toFixed(2)}`} as paid
                 </button>
               </div>
             </form>
@@ -2666,7 +2696,7 @@ export default function FinanceDesk({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Net Invoice Amount (£)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Net Invoice Amount{newInvoiceForm.currency === 'GBP' ? ' (£)' : ` (${newInvoiceForm.currency})`}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2704,6 +2734,22 @@ export default function FinanceDesk({
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="bill-currency" className="block text-xs font-semibold text-slate-300 mb-1">Currency</label>
+                    <select id="bill-currency" value={newInvoiceForm.currency} onChange={(e) => { const currency = e.target.value; setRateMsg(''); setNewInvoiceForm({ ...newInvoiceForm, currency, fxRate: '', vatAmount: '', ...(currency !== 'GBP' ? { cis: false, vatCode: 'zero' as VatCode, reverseCharge: false } : {}) }); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+                  </div>
+                  {newInvoiceForm.currency !== 'GBP' && <div>
+                    <label htmlFor="bill-rate" className="block text-xs font-semibold text-slate-300 mb-1">Pounds for 1 {newInvoiceForm.currency}</label>
+                    <div className="flex gap-1"><input id="bill-rate" type="number" step="any" min="0" value={newInvoiceForm.fxRate} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, fxRate: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400" /><button type="button" onClick={getBillRate} className="shrink-0 rounded-xl border border-slate-600 px-2 text-xs text-white">Get rate</button></div>
+                  </div>}
+                </div>
+                {rateMsg && <p role="status" className="text-xs text-slate-400">{rateMsg}</p>}
+                {newInvoiceForm.currency !== 'GBP' && <p className="text-xs text-slate-400">Suppliers abroad don’t usually charge UK VAT, so it’s set to zero. If you’re VAT registered and this is for a service, tick below. For goods, import VAT is separate and isn’t worked out here.</p>}
+                {newInvoiceForm.currency !== 'GBP' && <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" className="mt-0.5" checked={newInvoiceForm.reverseCharge === 'abroad'} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.checked ? 'abroad' : false, vatCode: e.target.checked ? 'standard' : 'zero', vatAmount: '' })} /> <span>A service from abroad, and I’m VAT registered: I account for the VAT (reverse charge).</span></label>}
+              </div>
+
               <div>
                 <label htmlFor="bill-kind" className="block text-xs font-semibold text-slate-300 mb-1">What it was for</label>
                 <select id="bill-kind" value={newInvoiceForm.costAccount} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">
@@ -2712,7 +2758,7 @@ export default function FinanceDesk({
                 </select>
               </div>
               <div className="space-y-2 text-xs text-slate-300">
-                <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>
+                {newInvoiceForm.currency === 'GBP' && <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>}
                 {newInvoiceForm.cis && (
                   <div className="space-y-2 rounded-xl border border-slate-800 p-3">
                     <label className="block space-y-1">Hold back<select value={newInvoiceForm.cisRate} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cisRate: Number(e.target.value) as CisRate })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CIS_RATES.map((r) => <option key={r.rate} value={r.rate}>{r.label}</option>)}</select></label>
@@ -2720,12 +2766,12 @@ export default function FinanceDesk({
                     {billToPay.problem ? <p role="alert" className="text-rose-300">{billToPay.problem}</p> : <p className="text-slate-400">Held back for HMRC: £{billToPay.held.toFixed(2)}</p>}
                   </div>
                 )}
-                {rateFor(newInvoiceForm.vatCode) > 0 && <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={newInvoiceForm.reverseCharge} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.checked, vatAmount: '' })} /> <span>Reverse charge: the bill says you account for the VAT. Only if you’re VAT registered.</span></label>}
+                {newInvoiceForm.currency === 'GBP' && rateFor(newInvoiceForm.vatCode) > 0 && <label className="block space-y-1">Who accounts for the VAT<select value={newInvoiceForm.reverseCharge === 'abroad' ? 'abroad' : newInvoiceForm.reverseCharge ? 'uk' : ''} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.value === 'abroad' ? 'abroad' : e.target.value === 'uk', vatAmount: '' })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">The supplier charged it</option><option value="uk">I do: reverse charge from a UK supplier, such as building work</option><option value="abroad">I do: a service from abroad</option></select></label>}
               </div>
 
               {rateFor(newInvoiceForm.vatCode) > 0 && !newInvoiceForm.reverseCharge && (
                 <div>
-                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice (£)</label>
+                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice ({newInvoiceForm.currency === 'GBP' ? '£' : newInvoiceForm.currency})</label>
                   <input
                     id="bill-vat"
                     type="number"
@@ -2743,7 +2789,7 @@ export default function FinanceDesk({
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono flex justify-between">
                 <span className="text-slate-400">Total to pay:</span>
                 <span className="text-emerald-400 font-bold">
-                  £{billToPay.pay.toFixed(2)}
+                  {billMoney(billToPay.pay)}
                 </span>
               </div>
 

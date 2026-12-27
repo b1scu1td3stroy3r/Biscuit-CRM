@@ -13,7 +13,7 @@ import { bankLineKey, posting, SOURCE } from './postings';
 import { REFUND_CATEGORY, Refund, refundPostings } from './creditNotes';
 import { EXPENSE_CATEGORY, expensePostings, PostedLine } from './expenses';
 import { loadInvoiceSettings } from './invoiceSettings';
-import { billReference, SupplierBill, supplierBillPostings } from './supplierBills';
+import { billReference, foreignPayment, isForeign, SupplierBill, supplierBillPostings } from './supplierBills';
 
 const now = () => new Date().toISOString();
 
@@ -31,7 +31,7 @@ export async function importBankLines(lines: BankLine[]): Promise<{ added: numbe
 
 export async function loadPayables(): Promise<Payable[]> {
   const rows: any[] = await db.table('financialTransactions').toArray();
-  return rows.filter(r => r.type === 'outgoing' && r.status === 'Pending').map(r => ({ id: r.id, reference: r.reference || '', counterparty: r.counterparty || '', grossAmount: Number(r.grossAmount) || 0, status: r.status, refund: r.category === REFUND_CATEGORY || undefined }));
+  return rows.filter(r => r.type === 'outgoing' && r.status === 'Pending').map(r => ({ id: r.id, reference: r.reference || '', counterparty: r.counterparty || '', grossAmount: Number(r.grossAmount) || 0, status: r.status, refund: r.category === REFUND_CATEGORY || undefined, ...(isForeign(r) ? { currency: r.currency } : {}) }));
 }
 
 async function markLine(id: number, matchedTo: BankStatementLine['matchedTo']) {
@@ -45,7 +45,7 @@ async function pendingLine(id: number): Promise<BankStatementLine> {
 }
 
 /** Entries for paying a supplier bill, whether from the Payables tab or a bank line. */
-export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean): Promise<JournalEntry[]> {
+export async function supplierPaymentPostings(tx: SupplierBill, date: string, basis: VatBasis, reconciled: boolean, paidGBP?: number): Promise<JournalEntry[]> {
   if ((tx as any).category === REFUND_CATEGORY) return posting(await refundPostings(tx as unknown as Refund, date, reconciled), SOURCE.billPayment(tx.id!));
   const ref = billReference(tx);
   const entries: JournalEntry[] = [];
@@ -58,7 +58,8 @@ export async function supplierPaymentPostings(tx: SupplierBill, date: string, ba
   // were already counted when the bill arrived (the VAT scheme has changed since).
   // Both belong to the payment: if it's undone, so is the cost it brought in.
   if (basis === 'cash') entries.push(...await supplierBillPostings(tx, date, `Paid ${tx.counterparty}`));
-  entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
+  if (isForeign(tx)) entries.push(...foreignPayment(tx, date, Number(paidGBP), reconciled));
+  else entries.push(...postingsForSettlement({ date, description: `Paid ${tx.counterparty}`, amount: Number(tx.grossAmount) || 0, type: 'DEBIT' }, ref).map((e) => ({ ...e, reconciled })));
   entries.push(...cisPosting(tx.cis, date, ref, tx.counterparty || 'a subcontractor'));
   return tx.id ? posting(entries, SOURCE.billPayment(tx.id)) : entries;
 }
@@ -69,7 +70,7 @@ export async function settleSupplierBill(id: string, date: string, basis: VatBas
   await db.transaction('rw', bills, db.journalEntries, db.settings, async () => {
     const tx: any = await bills.get(id);
     if (!tx || tx.status !== 'Pending') throw new Error(tx?.category === REFUND_CATEGORY ? 'That refund is already paid.' : tx?.category === EXPENSE_CATEGORY ? 'That claim is already repaid.' : 'That bill is already paid.');
-    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, date, basis, false));
+    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, date, basis, false, changes.paidGBP as number | undefined));
     await bills.put({ ...tx, ...changes, status: 'Settled', settledAt: date, updatedAt: now() });
   });
 }
@@ -90,8 +91,8 @@ export async function applyMatch(lineId: number, m: MatchCandidate, basis: VatBa
     const line = await pendingLine(lineId);
     const tx: any = await bills.get(m.id);
     if (!tx || tx.status !== 'Pending') throw new Error('That supplier payment is no longer waiting.');
-    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, line.date, basis, true));
-    await bills.put({ ...tx, status: 'Settled', paymentMethod: 'Bank transfer', settledAt: line.date, bankLine: bankLineKey(line), updatedAt: now() });
+    await db.journalEntries.bulkAdd(await supplierPaymentPostings(tx, line.date, basis, true, line.amount));
+    await bills.put({ ...tx, ...(isForeign(tx) ? { paidGBP: line.amount } : {}), status: 'Settled', paymentMethod: 'Bank transfer', settledAt: line.date, bankLine: bankLineKey(line), updatedAt: now() });
     await markLine(lineId, { kind: 'payable', id: tx.id, label: `${tx.reference} · ${tx.counterparty}` });
   });
 }

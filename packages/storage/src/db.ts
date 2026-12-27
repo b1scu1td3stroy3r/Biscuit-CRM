@@ -195,6 +195,8 @@ export interface JournalEntry {
   source?: string;
   posting?: string;
   line?: number;
+  /** Services bought from abroad also count as a sale in box 6 of the VAT return, though nothing was sold. */
+  box6?: number;
   /** The posting this one cancels or puts back. */
   undoes?: string;
 }

@@ -10,7 +10,7 @@ import { loadStructure } from './approvals';
 import { needsTwo, storedBook, teamBankState } from './bankVotes';
 import { buildPaymentCsv, buildStandard18, BuiltBatch, PayerAccount, SupplierPayment } from './bacs';
 import { bankState, isHeld, storedBanksAndChecks, supplierKey, tidyBank } from './paymentGuard';
-import { billReference, SupplierBill } from './supplierBills';
+import { billReference, isForeign, SupplierBill } from './supplierBills';
 import { randomRef } from './refs';
 
 export interface PayableBill extends SupplierBill {
@@ -25,7 +25,8 @@ export interface PayableBill extends SupplierBill {
 }
 
 const PAYABLE = new Set(['Supplier Payable', 'Shipping Courier']);
-export const waitingToPay = (t: { category?: string; status?: string }) => PAYABLE.has(String(t.category)) && t.status === 'Pending';
+/** Bacs only pays pounds, so a bill in another currency never goes in a file. */
+export const waitingToPay = (t: { category?: string; status?: string; currency?: string }) => PAYABLE.has(String(t.category)) && t.status === 'Pending' && !isForeign(t);
 
 export async function makePaymentFile(o: { ids: string[]; payer: PayerAccount; format: 'std18' | 'csv'; references?: Record<string, string> }): Promise<BuiltBatch & { batchRef: string }> {
   const bills = db.table<PayableBill, string>('financialTransactions');
