@@ -22,7 +22,8 @@ export async function giveLoyaltyReward(contactId: number, by: string, today: st
     const at = new Date().toISOString();
     const rule: PriceRule = {
       // The same reward has the same ID on every computer, so two people giving it at once give one.
-      id: `reward-${c.accountNumber}-${s.loyalty.since}-${now.rewards.length + 1}`,
+      // Not by account number alone: older imports could give two customers the same one.
+      id: `reward-${(c as { syncId?: string }).syncId ?? `${c.accountNumber}-${c.id}`}-${s.loyalty.since}-${now.rewards.length + 1}`,
       name: 'Loyalty reward', what: { kind: 'all' }, contactIds: [], breaks: [{ from: 1, kind: 'off', amount: s.loyalty.off }],
       code: `THANKS-${random(6)}`, codeFor: contactId, limit: 1, reward: true, ends: addDays(today, s.loyalty.days), createdAt: at, updatedAt: at,
     };

@@ -1,14 +1,16 @@
 # Ordering through the customer portal: security design
 
-**Status, 27 December 2026: a proposal. Nothing here is built.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
+**Status, 27 December 2026: agreed, with all seven suggestions. Step 1 is built; ordering isn't.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
 
 A customer who's already in the portal sees what they can buy, at their own prices, and sends an order. A person in Biscuit confirms it, and it becomes a sales order: stock is reserved, and it's picked, dispatched and invoiced as usual. It's free, and nothing is hosted by Biscuit.
 
 It isn't a public shop. Only customers you've given access to can see anything.
 
-## To decide
+## Decisions
 
-| # | Question | Suggested |
+Agreed on 27 December 2026.
+
+| # | Question | Decided |
 | :--- | :--- | :--- |
 | 1 | Does an order take effect by itself? | **No. A person confirms it.** Prices, stock and credit are checked against Biscuit's own records then, not the portal's copy |
 | 2 | Who can order? | **Business customers you switch on, one at a time.** Selling to consumers needs more (see [What the law needs](#what-the-law-needs)), and would come later |
@@ -58,7 +60,7 @@ This one was found by reading the code, not by thinking of attackers. **When Bis
 - Orders wait in a list of their own, at an address older versions never ask for.
 - The note that tells Biscuit to look is of a new kind too, which older versions leave alone.
 - Biscuit only offers ordering once the portal says it can take orders, as for signing.
-- Separately, Biscuit should stop deleting what it doesn't recognise. That's worth fixing whether or not this is built.
+- Biscuit no longer deletes what it doesn't recognise. That only helps from this version on, so the rest is still needed.
 
 ## What's shared
 
@@ -107,8 +109,9 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 
 ## What has to change in Biscuit first
 
-- **Stock items have no VAT rate.** Quotes ask for one on each line. An item can't be offered until it has one.
-- **Raising an order is written twice,** for quotes and by hand. It should be one piece of code before there's a third way.
+- ~~Stock items have no VAT rate.~~ Done. An item can't be offered until someone has set one.
+- ~~Raising an order is written twice.~~ Done, in `orderStore.ts`.
+- ~~Biscuit deletes what it doesn't recognise.~~ Done.
 - **Nothing records when a customer's delivery address last changed.** The warning about a recent change needs that.
 - Only orders in pounds.
 

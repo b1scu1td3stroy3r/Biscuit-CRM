@@ -4,18 +4,16 @@
 import { advanceCustomer } from './customerStage';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { addDays, belongsTo, canTakeOrder, Invoice, invoiceTotals, newDraft } from './invoicing';
+import { addDays, belongsTo, Invoice, invoiceTotals, newDraft, startingVat } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
 import { allowedActions, approvalFor, chargedPrice, lineText, lineTotals, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
 import { loadStructure, requestApproval } from './approvals';
-import { randomRef } from './refs';
-import { reserveForOrder } from './stockStore';
+import { OrderGoods, raiseOrder } from './orderStore';
 import { discountBeyondRules, sharePrice } from './pricing';
 import { loadPriceBook } from './pricingStore';
 import { checkCode } from './promos';
-import { addRecord } from './recordTables';
 import { rivalsNow, setRivals } from './competitorStore';
 
 const now = () => new Date().toISOString();
@@ -115,33 +113,27 @@ export async function convertToInvoice(id: string): Promise<string> {
 
 /** Accepted quote → a sales order for Operations, with stock reserved (anything short goes on back order). */
 export async function convertToOrder(id: string, by: string): Promise<{ orderNumber: string; shortfalls: { name: string; short: number }[] }> {
-  const q = await db.quotes.get(id);
-  if (!q || !allowedActions(q, today()).includes('convert')) throw new Error('Only accepted quotes can become orders.');
-  const contact: any = q.contactId != null ? await db.contacts.get(q.contactId) : undefined;
-  if (q.orderType === 'on_account' && contact) {
-    // The same credit check as an order raised any other way.
-    const [invoices, settings] = await Promise.all([db.invoices.toArray(), loadInvoiceSettings()]);
-    const check = canTakeOrder(contact, invoices, settings.credit, today(), quoteTotals(q).total);
-    if (!check.ok) throw new Error(`${q.customerName} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
-  }
-  const orderNumber = randomRef('ORD');
+  const ready = async () => {
+    const q = await db.quotes.get(id);
+    if (!q || !allowedActions(q, today()).includes('convert')) throw new Error('Only accepted quotes can become orders.');
+    return q;
+  };
+  const q = await ready();
   // A bundle is billed as one line, but each part of it is reserved, picked and returned as itself.
-  const goods = q.lines.flatMap((l, i): { id: string; sku?: string; name: string; quantity: number; paidEach?: number; vatCode?: VatCode; bundle?: string }[] => {
+  const goods = q.lines.flatMap((l, i): OrderGoods[] => {
     if (!l.bundle?.parts.length) return [{ id: `line-${i + 1}`, sku: l.sku, name: l.description, quantity: l.quantity }];
     const each = sharePrice(l.bundle, l.quantity, lineTotals(l).net);
     return l.bundle.parts.map((p, n) => ({ id: `line-${i + 1}-${n + 1}`, sku: p.sku, name: p.name, quantity: p.quantity * l.quantity, paidEach: each[n], vatCode: l.vatCode, bundle: l.description }));
   });
-  const plan = await reserveForOrder(orderNumber, goods, by);
-  await addRecord('dispatchOrders', {
-    id: `DSP-${Date.now()}`, orderNumber, customer: q.customerName, contactId: q.contactId,
-    destination: contact?.shippingAddress || contact?.billingAddress || '', carrier: '', trackingCode: '',
-    status: 'Ready for Picking', paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
-    lineValues: q.lines.map((l) => ({ name: lineText(l), quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })),
-    items: plan.lines.map((l) => ({ ...l, location: l.location || '' })),
+  const done = await raiseOrder({
+    contactId: q.contactId, customer: q.customerName, paymentRoute: q.orderType === 'on_account' ? 'Invoice Terms' : q.orderType, orderType: q.orderType, fromQuote: `${q.number} v${q.version}`,
+    lines: q.lines.map((l) => ({ name: lineText(l), quantity: l.quantity, unitPrice: chargedPrice(l), vatCode: l.vatCode })), goods,
+  }, by, async (orderNumber) => {
+    // Looked at again here, so pressing it twice can't make two orders.
+    await db.quotes.put({ ...(await ready()), status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });
   });
-  await db.quotes.put({ ...q, status: 'converted', convertedTo: { kind: 'order', ref: orderNumber }, updatedAt: now() });
   await advanceCustomer(q.contactId, 'bought');
-  return { orderNumber, shortfalls: plan.shortfalls };
+  return { orderNumber: done.orderNumber, shortfalls: done.shortfalls };
 }
 
 export interface OrderToInvoice {
@@ -198,14 +190,14 @@ export async function linkOrderToInvoice(orderId: string, invoiceId: string): Pr
 
 /** A dispatched order → a draft invoice, ready to check and issue. The order remembers it, so it isn't billed twice. */
 export async function invoiceOrder(orderId: string, termsDays?: number): Promise<Invoice> {
-  const orders = db.table('dispatchOrders');
+  const orders = db.table('dispatchOrders'), { company } = await loadInvoiceSettings();
   return db.transaction('rw', orders, db.contacts, db.invoices, async () => {
     const o = (await orders.get(orderId)) as OrderToInvoice | undefined;
     if (!o || !ordersToInvoice([o], await db.invoices.toArray()).length) throw new Error('That order has already been invoiced, or hasn’t been dispatched.');
     const contact: any = o.contactId != null ? await db.contacts.get(o.contactId) : undefined;
     const inv = newDraft({
       customerName: o.customer, customerEmail: contact?.email || '', contactId: contact?.id, contactSyncId: contact?.syncId, billingAddress: contact?.billingAddress, termsDays,
-      lines: o.lineValues!.map((l) => ({ description: l.name, quantity: l.quantity, unitPrice: l.unitPrice, vatCode: l.vatCode ?? 'standard' })),
+      lines: o.lineValues!.map((l) => ({ description: l.name, quantity: l.quantity, unitPrice: l.unitPrice, vatCode: l.vatCode ?? startingVat(company) })),
     });
     inv.notes = `Order ${o.orderNumber}.`;
     if ((o as any).dispatchedAt) inv.supplyDate = String((o as any).dispatchedAt).slice(0, 10);

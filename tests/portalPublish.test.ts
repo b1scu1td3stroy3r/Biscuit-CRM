@@ -7,7 +7,7 @@ import { buildCopy, MAX_COPY_BYTES } from '../packages/storage/src/portalCopy';
 import { linkAddress, newAccessLink } from '../packages/storage/src/portalKeys';
 import { cleanCopy, copyHtml } from '../packages/storage/src/portalPage';
 import { collectReplies, confirmReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
-import { lockAsk, lockReply, newReplyKeys, quoteRef } from '../packages/storage/src/portalKeys';
+import { lockAsk, lockReply, newPortalId, newReplyKeys, quoteRef } from '../packages/storage/src/portalKeys';
 import { SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
 import { portalObjects, sqlite } from './portalObjects';
 
@@ -242,6 +242,19 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
     expect((await open()).html).toMatch(/£108\.00 · Accepted/);
   });
 
+  it('leaves what it doesn’t recognise for a newer Biscuit, and still takes the rest', async () => {
+    const open = await signIn((await giveAccess(1, 'Jo', via)).text), [a] = await db.portalAccess.toArray(), { store: desk, inbox } = objects.of(a.portalId);
+    const id = newPortalId();
+    expect(desk.send({ id, access: a.id, turn: desk.turn(a.id), body: await lockReply(a.portalId, a.id, id, a.replyTo!, { kind: 'order', items: [], at: Date.now() }) })).toBe('sent');
+    await objects.of('inbox').inbox.ring(newPortalId(), a.portalId);
+    expect(await open.send('/message', { text: 'Hello' })).toBe(303);
+    await collectReplies(false, via); await collectReplies(true, via);
+    expect(desk.sends().map((x) => x.id)).toEqual([id]);
+    expect((await db.customerTickets.toArray()).map((t) => t.description)).toEqual(['Hello']);
+    expect(await db.portalReplies.count()).toBe(0);
+    expect(objects.of('inbox').inbox.items().length).toBeGreaterThan(0);
+  });
+
   it('won’t take a yes to anything but what they saw', async () => {
     const open = await signIn((await giveAccess(1, 'Jo', via)).text); await open.send('/answer', { say: 'yes', name: 'Pat' }); await collectReplies(false, via);
     const [r] = await db.portalReplies.toArray(), was = (await db.quotes.get('q1'))!;
@@ -280,7 +293,7 @@ describe.skipIf(!sqlite)('Biscuit’s side of the customer portal', () => {
     const mk = (n: number) => `${n}`.repeat(22), ref = await quoteRef(a.portalId, (await copyFor(1)).quotes[0]);
     await forge(mk(1), (await newReplyKeys()).publicKey, { kind: 'yes', name: 'Thief', quote: { ref } }, 0);
     // Even with the right key, nonsense is dropped.
-    for (const [n, body] of [[2, { kind: 'pay' }], [3, { kind: 'yes', quote: { ref: '../x' } }], [4, null], [5, { kind: 'message', text: { a: 1 } }], [6, { kind: 'message', text: '   ' }]] as [number, any][]) await forge(mk(n), a.replyTo!, body, n - 1);
+    for (const [n, body] of [[2, { kind: 7 }], [3, { kind: 'yes', quote: { ref: '../x' } }], [4, null], [5, { kind: 'message', text: { a: 1 } }], [6, { kind: 'message', text: '   ' }]] as [number, any][]) await forge(mk(n), a.replyTo!, body, n - 1);
     await collectReplies(true, via);
     expect([await db.portalReplies.count(), await db.customerTickets.count(), store.sends().length]).toEqual([0, 0, 0]);
     // Sent, and then their email was changed: no longer listened to.

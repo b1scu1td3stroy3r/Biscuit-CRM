@@ -11,12 +11,21 @@
 - Making: parts that are on the shelf no longer show as short after some went wrong. It says they aren't kept yet, with a button to keep them.
 - When two people change the same thing being made, or your own fields on one record, the choice is shown in plain words.
 - The Backups window's close button has a name for screen readers.
+**Orders, VAT and portal fixes** (27 December 2026)
+- New: **New sales order** on a customer's panel, for an order without a quote. The form existed but no button ever opened it. It uses the customer's own prices, and anything over your approval limits has to be a quote instead.
+- New: stock items can say what VAT they're sold with (Procurement → Live Stock Levels → Edit). Quotes and orders start with it.
+- Fixed: an order with no VAT rate saved, such as one from an old version, would have been invoiced with 20% VAT, even by a business that isn't registered for VAT.
+- Fixed: pressing **Make sales order** twice could make two orders. Stock is now reserved and the order saved together, or not at all, and two orders raised at the same moment can't replace each other.
+- Fixed: Biscuit told the customer portal to delete anything it didn't recognise. If someone was using an older version, something a customer sent could be lost. It's now left for a newer one.
+- Fixed: customers added by import could be given an account number another customer already had. Ones already doubled up aren't changed.
+- Fixed: a loyalty reward couldn't be given to one of two customers with the same account number.
 
 **Subscriptions sold to people** (27 December 2026)
 - UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
 - Billing starts the day they subscribe. Once they have, the terms can't be changed.
 - Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
 - Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
+
 
 **Forms for your team** (27 December 2026)
 - Make a form from any board: a van check, a purchase request, an accident report. Each one sent becomes an item there. ([guide](docs/team-forms.md))

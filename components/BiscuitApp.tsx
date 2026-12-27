@@ -39,6 +39,7 @@ import { loadDepartmentExtraTabs, effectiveAllowedTabs, DepartmentExtraTabs } fr
 import DepartmentToolsModal from '../components/DepartmentToolsModal';
 
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
+import SalesOrderForm from '../components/SalesOrderForm';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
 import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
@@ -69,7 +70,6 @@ import {
   AuditRecord,
   EmployeeProfile,
   OrgStructureType,
-  InventoryItem,
 } from '../packages/storage/src/db';
 import { syncOutboxToGoogleSheets } from '../packages/storage/src/sheetsSync';
 import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages/storage/src/driveBackup';
@@ -77,10 +77,8 @@ import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from '../components/BiscuitLogo';
 import SplashPage from '../components/SplashPage';
-import { canTakeOrder } from '../packages/storage/src/invoicing';
-import { migrateLegacyStock, reserveForOrder } from '../packages/storage/src/stockStore';
+import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
-import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { sendDueReminders } from '../packages/storage/src/invoiceChaser';
 import { connectGoogle, disconnectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG, GoogleSignInRedirect, purgeLegacyGoogleTokens } from '../packages/storage/src/googleSession';
 import { syncTaskToGoogleCalendar } from '../packages/storage/src/calendarSync';
@@ -95,8 +93,7 @@ import HealthWizard from '../components/HealthWizard';
 import { CoveredBy } from '../components/Territories';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
-import { moveCustomer, stepsLeft } from '../packages/storage/src/salesStepStore';
-import { stepLabel } from '../packages/storage/src/salesSteps';
+import { moveCustomer } from '../packages/storage/src/salesStepStore';
 import { boardStage } from '../packages/storage/src/pipelineStage';
 import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
@@ -105,7 +102,7 @@ import ProjectBoard from '../components/ProjectBoard';
 import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
 import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
-import { addRecord, migrateLegacyRecords } from '../packages/storage/src/recordTables';
+import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
 import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
@@ -344,83 +341,20 @@ function Dashboard() {
 
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
-  const [soItems, setSoItems] = useState<{ itemId: string; name: string; quantity: number; unitPrice: number; location: string }[]>([
-    { itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }
-  ]);
-  const [soPaymentRoute, setSoPaymentRoute] = useState<'Invoice Terms' | 'Immediate Card'>('Invoice Terms');
 
-  // Create Sales Order & Reserve Inventory Lines
-  const handleCreateSalesOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!salesOrderContact) return;
-
-    const totalVal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-
-    // Credit holds: orders on account are blocked for customers on hold or over
-    // their limit. Paying by card up front is always allowed.
-    if (soPaymentRoute === 'Invoice Terms') {
-      const [allInvoices, invSettings] = await Promise.all([db.invoices.toArray(), loadInvoiceSettings()]);
-      const check = canTakeOrder(salesOrderContact, allInvoices, invSettings.credit, new Date().toISOString().slice(0, 10), totalVal * 1.2);
-      if (!check.ok) {
-        alert(`${salesOrderContact.company || salesOrderContact.name} is on credit hold, so this order can't go on account:\n\n• ${check.reasons.join('\n• ')}\n\nTake payment by card, or ask Finance to release the hold in Credit Control.`);
-        return;
-      }
-    }
-    const left = await stepsLeft(salesOrderContact.id!, 'Sales');
-    if (left.length && !confirm(`These sales steps aren't done for ${salesOrderContact.company || salesOrderContact.name}:\n\n• ${left.map(s => stepLabel(s.step)).join('\n• ')}\n\nRaise the order anyway? It will be noted in the audit log.`)) return;
-    const orderNum = randomRef('ORD');
-
-    // Reserve stock through the stock engine: what's available is reserved,
-    // anything short goes on back order and fills when goods arrive.
-    let shortfalls: { name: string; short: number }[] = [];
-    try {
-      const plan = await reserveForOrder(orderNum, soItems.filter(si => si.quantity > 0).map((si, idx) => ({ id: `line-${idx + 1}`, sku: si.itemId || undefined, name: si.name, quantity: si.quantity, location: si.location })), senderName);
-      shortfalls = plan.shortfalls;
-      await addRecord('dispatchOrders', {
-        id: `DSP-${Date.now()}`,
-        orderNumber: orderNum,
-        customer: salesOrderContact.company || salesOrderContact.name,
-        contactId: salesOrderContact.id,
-        destination: salesOrderContact.shippingAddress || salesOrderContact.billingAddress || '',
-        carrier: '',
-        trackingCode: '',
-        status: 'Ready for Picking',
-        paymentRoute: soPaymentRoute,
-        lineValues: soItems.map(si => ({ name: si.name, quantity: si.quantity, unitPrice: si.unitPrice })),
-        items: plan.lines.map(l => ({ ...l, location: l.location || '' })),
-      });
-    } catch (err) {
-      alert(`The order couldn't be saved: ${err instanceof Error ? err.message : err}`);
-      return;
-    }
-
-    // Move Contact to Active Sales / Closed Deals stage
-    try {
-      await moveCustomer(salesOrderContact.id!, 'Sales', senderName, `Order ${orderNum}`);
-      setContacts(prev => prev.map(c => c.id === salesOrderContact.id ? { ...c, stage: 'Sales' } : c));
-    } catch (err) {
-      console.warn('Could not update contact stage in db', err);
-    }
-
-    try {
-      await db.newsFeed.add({
-        title: `SALES ORDER RAISED: ${orderNum} for ${salesOrderContact.company || salesOrderContact.name}`,
-        content: `Sales team generated Sales Order ${orderNum} (£${totalVal.toFixed(2)}). Stock moved to 'Reserved' status and dispatched to Operations for picking. Payment method: ${soPaymentRoute}.`,
-        category: 'Sales Order',
-        department: 'Sales',
-        actor: senderName || 'Someone',
-        badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10',
-        createdAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.warn(err);
-    }
-
+  /** After an order is raised by hand (SalesOrderForm): move them on, tell everyone, and say what's short. */
+  const orderRaised = async ({ orderNumber, shortfalls }: { orderNumber: string; shortfalls: { name: string; short: number }[] }, net: number, route: string) => {
+    const customer = salesOrderContact!;
     setSalesOrderContact(null);
-    setSoItems([{ itemId: '', name: '', quantity: 1, unitPrice: 0, location: '' }]);
+    await moveCustomer(customer.id!, 'Sales', senderName, `Order ${orderNumber}`).then(() => setContacts(prev => prev.map(c => c.id === customer.id ? { ...c, stage: 'Sales' } : c))).catch((err) => console.warn('The customer couldn’t be moved on', err));
+    await db.newsFeed.add({
+      title: `Sales order ${orderNumber} for ${customer.company || customer.name}`,
+      content: `£${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
+      category: 'Sales Order', department: 'Sales', actor: senderName || 'Someone', badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10', createdAt: new Date().toISOString()
+    }).catch((err) => console.warn(err));
     alert(shortfalls.length
-      ? `Sales order ${orderNum} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
-      : `Sales order ${orderNum} saved. Stock is reserved and the order is with Operations for picking.`);
+      ? `Sales order ${orderNumber} saved. Not enough stock for:\n\n${shortfalls.map(s => `• ${s.name}: ${s.short} on back order`).join('\n')}\n\nThose lines will be reserved automatically when goods arrive. The rest is reserved and with Operations for picking.`
+      : `Sales order ${orderNumber} saved. Stock is reserved and the order is with Operations for picking.`);
   };
   // Who signed in. Nothing but the splash page shows until this has a role.
   const [identity, setIdentityState] = useState<Identity | null>(null);
@@ -517,12 +451,6 @@ function Dashboard() {
     leadSource: '',
     marketingConsent: 'unknown' as 'opted_in' | 'unknown',
   });
-  // Live stock list (stock engine), for sales order lines.
-  const [stockItems, setStockItems] = useState<InventoryItem[]>([]);
-  useEffect(() => {
-    const sub = liveQuery(() => db.inventory.toArray()).subscribe({ next: setStockItems, error: () => {} });
-    return () => sub.unsubscribe();
-  }, []);
   // Campaign codes, offered as lead sources when adding a contact.
   const [campaignCodes, setCampaignCodes] = useState<{ id: string; code: string }[]>([]);
 
@@ -546,7 +474,7 @@ function Dashboard() {
     const contactList: Contact[] = [];
     for (const c of rawContacts) {
       if (!c.accountNumber && c.id) {
-        const generatedAcc = `ACC-${10000 + c.id}`;
+        const generatedAcc = randomRef('ACC');
         await db.contacts.update(c.id, { accountNumber: generatedAcc });
         c.accountNumber = generatedAcc;
       }
@@ -2637,6 +2565,7 @@ function Dashboard() {
         onAdvanceStage={advanceStage}
         onMoveTo={moveTo}
         currentUser={senderName}
+        onOrder={isMD || allowedTabs.includes('quotes') ? (c) => { setSelectedDealForDrawer(null); setSalesOrderContact(c); } : undefined}
         onContactUpdated={() => {
           loadData();
           triggerDebouncedSync();
@@ -2657,173 +2586,7 @@ function Dashboard() {
         onOpenMessage={openMessage}
       />
 
-      {/* MODAL: SALES ORDER GENERATOR & STOCK RESERVATION */}
-      {salesOrderContact && (() => {
-        const availableInventory = stockItems.map(i => ({ id: i.sku, item: i.name, available: i.availableToSell, location: i.binLocation, unitPrice: i.unitPrice }));
-
-        const orderSubtotal = soItems.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
-
-        return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4">
-              <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-                <div>
-                  <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    <Package className="w-5 h-5 text-sky-400" /> Generate Official Sales Order
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Customer: <span className="text-white font-bold">{salesOrderContact.company || salesOrderContact.name}</span> &bull; Stock will be placed in <span className="text-amber-400 font-bold">'Reserved'</span> status upon creation.
-                  </p>
-                </div>
-                <button onClick={() => setSalesOrderContact(null)} className="text-slate-400 hover:text-white p-1">
-                  ✕
-                </button>
-              </div>
-
-              {/* Payment Route Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Settlement &amp; Invoicing Route</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSoPaymentRoute('Invoice Terms')}
-                    className={`p-3 rounded-xl border text-left text-xs font-bold transition ${
-                      soPaymentRoute === 'Invoice Terms'
-                        ? 'bg-purple-600/20 border-purple-500 text-purple-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <div>Finance Invoices on Credit Terms</div>
-                    <div className="text-[10px] font-normal text-slate-500">Standard Net 30/60 Days</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSoPaymentRoute('Immediate Card')}
-                    className={`p-3 rounded-xl border text-left text-xs font-bold transition ${
-                      soPaymentRoute === 'Immediate Card'
-                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <div>Immediate Card / Stripe Link</div>
-                    <div className="text-[10px] font-normal text-slate-500">Pre-payment or MOTO card terminal</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Multi-Line Items Table */}
-              <form onSubmit={handleCreateSalesOrder} className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-300">Sales Order Line Items</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const defaultItem = availableInventory[0] || { id: '', item: 'Service', location: '', unitPrice: 0 };
-                        setSoItems([...soItems, { itemId: defaultItem.id, name: defaultItem.item, quantity: 1, unitPrice: defaultItem.unitPrice || 0, location: defaultItem.location }]);
-                      }}
-                      className="text-xs text-sky-400 hover:text-sky-300 font-bold"
-                    >
-                      + Add Another Line
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {soItems.map((item, idx) => (
-                      <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-12 gap-2 items-center text-xs">
-                        <div className="col-span-5">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Stock Item</label>
-                          <select
-                            value={item.name}
-                            onChange={(e) => {
-                              const match = availableInventory.find(i => i.item === e.target.value);
-                              const updated = [...soItems];
-                              updated[idx] = {
-                                ...updated[idx],
-                                name: e.target.value,
-                                itemId: match?.id || '',
-                                location: match?.location || '',
-                                unitPrice: updated[idx].unitPrice || match?.unitPrice || 0
-                              };
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white"
-                          >
-                            {!availableInventory.some(i => i.item === item.name) && <option value={item.name}>{item.name || 'Choose…'}</option>}
-                            {availableInventory.map(invItem => (
-                              <option key={invItem.id} value={invItem.item}>
-                                {invItem.item} ({invItem.available} available)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="col-span-2">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Qty</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => {
-                              const updated = [...soItems];
-                              updated[idx].quantity = parseInt(e.target.value) || 1;
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white font-mono"
-                          />
-                        </div>
-
-                        <div className="col-span-3">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Unit Price (£)</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(e) => {
-                              const updated = [...soItems];
-                              updated[idx].unitPrice = parseFloat(e.target.value) || 0;
-                              setSoItems(updated);
-                            }}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-1.5 text-xs text-white font-mono"
-                          />
-                        </div>
-
-                        <div className="col-span-2 text-right">
-                          <label className="text-[10px] text-slate-500 block mb-0.5">Subtotal</label>
-                          <div className="font-mono font-bold text-white pt-1">
-                            £{(item.quantity * item.unitPrice).toFixed(2)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs font-mono">
-                  <span className="text-slate-400">Total Order Commitment:</span>
-                  <span className="text-emerald-400 font-black text-sm">£{orderSubtotal.toFixed(2)} Net (£{(orderSubtotal * 1.2).toFixed(2)} with VAT)</span>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSalesOrderContact(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm inline-flex items-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-4 h-4" /> Issue Sales Order &amp; Reserve Stock
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        );
-      })()}
+      {salesOrderContact && <SalesOrderForm key={salesOrderContact.id} contact={salesOrderContact} by={senderName} me={currentProfile} onClose={() => setSalesOrderContact(null)} onRaised={orderRaised} />}
 
       <HealthWizard
         currentUserRole={currentProfile?.role || 'Managing Director'}
