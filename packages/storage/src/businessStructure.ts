@@ -6,6 +6,7 @@
 import { rank, Tier } from './progression';
 import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
 import { cleanReward, ReferralReward, rewardProblem } from './referrals';
+import { cleanTerritories, territoriesProblem, Territory } from './territories';
 import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
@@ -35,6 +36,8 @@ export interface BusinessStructure {
   competitors?: Competitor[];
   /** What someone gets for sending a new customer (referrals.ts). None until someone sets it. */
   referralReward?: ReferralReward;
+  /** Who looks after which area (territories.ts). None until someone adds them. */
+  territories?: Territory[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -103,6 +106,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const salesSteps = cleanSteps(raw?.salesSteps);
   const competitors = cleanCompetitors(raw?.competitors);
   const referralReward = cleanReward(raw?.referralReward);
+  const territories = cleanTerritories(raw?.territories);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -115,6 +119,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(salesSteps.length ? { salesSteps } : {}),
     ...(competitors.length ? { competitors } : {}),
     ...(referralReward ? { referralReward } : {}),
+    ...(territories.length ? { territories } : {}),
   };
 }
 
@@ -133,6 +138,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (rivals) errs.push(rivals);
   const reward = s.referralReward && rewardProblem(s.referralReward);
   if (reward) errs.push(reward);
+  const areas = s.territories && territoriesProblem(s.territories.map((t) => ({ ...t, name: t.name.trim() })));
+  if (areas) errs.push(areas);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

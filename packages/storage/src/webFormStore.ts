@@ -14,6 +14,8 @@ import { sameCustomers } from './customerChecks';
 import { pullRelayEvents, RelayEvent, RelaySettings } from './edgeWorkerRelay';
 import { randomRef } from './refs';
 import { loadRelaySettings } from './relayClient';
+import { areaFromAnswers } from './territories';
+import { givenTo, loadPicker } from './territoryStore';
 import { Answer, ChatLine, checkAnswers, cleanForm, FORM_ID, FormField, line, long, STANDARD_FIELDS, WebForm } from './webForms';
 import { isApplication } from './recruitment';
 import { cleanFrom, tagOf, Visits } from './visits';
@@ -148,6 +150,9 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
   const rows: any[] = raw.answers.slice(0, 20).filter((a: any) => a && typeof a === 'object' && /^[a-z0-9]{1,24}$/.test(String(a.key)));
   const at = Number.isNaN(Date.parse(event.receivedAt)) ? new Date().toISOString() : new Date(event.receivedAt).toISOString();
 
+  // Read first: the transaction below doesn't cover the roster.
+  const pick = await loadPicker().catch(() => null);
+
   return db.transaction('rw', [db.webForms, db.enquiries, db.contacts, db.marketingSuppressions, db.outbox, db.campaigns], async () => {
     const had = await db.enquiries.get(event.id);
     if (had) return had;
@@ -175,6 +180,10 @@ export async function receive(event: Pick<RelayEvent, 'id' | 'body' | 'receivedA
         // Someone who unsubscribed stays unsubscribed: anyone could have typed their address.
         ...(stopped ? { marketingConsent: 'opted_out' } : marketing ? { marketingConsent: 'opted_in', consentSource: `Website form: “${marketing}”`, consentAt: at } : { marketingConsent: 'unknown' }),
       } as Contact;
+      const leadArea = areaFromAnswers(answers);
+      if (leadArea) fresh.leadArea = leadArea;
+      const given = pick?.(fresh);
+      if (given) Object.assign(fresh, givenTo(given));
       contactId = (await db.contacts.add(fresh)) as number;
       await db.outbox.add({ type: 'INSERT', table: 'contacts', payload: { accountNumber: fresh.accountNumber }, timestamp: Date.now() });
     }

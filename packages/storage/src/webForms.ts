@@ -69,6 +69,9 @@ export const STANDARD_FIELDS: FormField[] = [
   { key: 'message', label: 'How can we help?', type: 'long', required: true },
 ];
 
+/** Offered when adding a question. Territories (territories.ts) send the lead to whoever covers it. */
+export const POSTCODE_FIELD: FormField = { key: 'postcode', label: 'Your postcode', type: 'text', required: false };
+
 /** A form fit to publish, or why it isn't. The relay runs this on whatever it's sent. */
 export function cleanForm(raw: unknown): { form: PublicForm; problems: string[] } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

@@ -85,6 +85,7 @@ import {
   resolveUserWorkspace, UserWorkspaceConfig } from '../packages/storage/src/workspaceManager';
 import CommandPalette from '../components/CommandPalette';
 import HealthWizard from '../components/HealthWizard';
+import { CoveredBy } from '../components/Territories';
 import DealDetailDrawer from '../components/DealDetailDrawer';
 import EmployeeHub, { computeProgression } from '../components/EmployeeHub';
 import { moveCustomer, stepsLeft } from '../packages/storage/src/salesStepStore';
@@ -2431,6 +2432,7 @@ function Dashboard() {
                   className={customerField}
                 />
               </label>
+              <CoveredBy adding contact={newContact} onGive={(to) => setNewContact(prev => ({ ...prev, ...to }))} />
 
               <details className="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3">
                 <summary className="cursor-pointer text-xs font-semibold text-slate-300">More details (optional)</summary>

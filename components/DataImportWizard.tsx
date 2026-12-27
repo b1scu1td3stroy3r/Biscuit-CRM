@@ -9,6 +9,7 @@ import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
 import { parseContactsCSV, parseStaffCSV } from '../packages/storage/src/importUtils';
 import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppliersCSV, QuoteImport, SupplierRow } from '../packages/storage/src/importRecords';
 import { quoteTotals } from '../packages/storage/src/quoting';
+import { givenTo, loadPicker } from '../packages/storage/src/territoryStore';
 import { findSelf } from '../packages/storage/src/selfProfile';
 
 type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
@@ -141,6 +142,8 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         const [existingContacts, roster] = await Promise.all([db.contacts.toArray(), db.employees.toArray()]);
         const seen = new Set(existingContacts.map((c) => `${(c.company || '').toLowerCase()}|${(c.email || '').toLowerCase()}`));
         let duplicates = 0;
+        let shared = 0;
+        const pick = await loadPicker(undefined, existingContacts);
 
         for (let i = 0; i < parsedContacts.length; i++) {
           const item = parsedContacts[i];
@@ -150,6 +153,9 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           const accNumber = `ACC-${10001 + currentCount + importedCount}`;
           // The account manager becomes the account owner (they get XP when its invoices are paid).
           const owner = item.accountManager ? findSelf(roster, item.accountManager) : undefined;
+
+          const given = item.accountManager ? null : pick?.({ billingAddress: item.billingAddress || '', stage: item.stage || 'Lead' });
+          if (given) shared++;
 
           const contactPayload: Contact = {
             accountNumber: accNumber,
@@ -162,6 +168,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             dealValue: item.dealValue || 0,
             accountManager: item.accountManager || currentUser,
             ownerId: owner?.id,
+            ...(given ? givenTo(given) : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
             internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
@@ -181,7 +188,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           importedCount++;
         }
 
-        setImportSummary(`Imported ${importedCount} customers.${duplicates ? ` ${duplicates} already there, skipped.` : ''}`);
+        setImportSummary(`Imported ${importedCount} customers.${duplicates ? ` ${duplicates} already there, skipped.` : ''}${shared ? ` ${shared} given to whoever covers their area.` : ''}`);
         setParsedContacts([]);
       } else if (activeTrack === 'suppliers') {
         const r = await importSuppliers(parsedSuppliers);

@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Globe, Inbox, Plus, Refr
 import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
-import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, STANDARD_FIELDS, WebForm } from '../packages/storage/src/webForms';
+import { cleanForm, FieldType, FormField, MAX_FIELDS, renderForm, POSTCODE_FIELD, STANDARD_FIELDS, WebForm } from '../packages/storage/src/webForms';
 import { Booking, LENGTHS, newBooking, sayDay, sayTime } from '../packages/storage/src/booking';
 import { calendarChoices, calendarHere, chooseCalendar, sendBusyNow } from '../packages/storage/src/bookings';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
@@ -110,6 +110,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                       {e.status !== 'spam' && <button onClick={() => act(async () => ((await markSpam(e.id)).removed ? `Marked as spam, and ${e.name} is off your customer list.` : 'Marked as spam.'))} className={`${btn} text-slate-400 hover:text-rose-300`}>Spam</button>}
                     </div>
                   </div>
+                  {c?.accountManager && <p className="text-[11px] text-slate-400">With {c.accountManager}</p>}
                   {!e.added && <p className="text-[11px] text-amber-200 flex items-center gap-1"><UserCheck className="w-3.5 h-3.5" /> Matches a customer you already have. Nothing about them was changed, as anyone can type someone’s details.</p>}
                   <dl className="grid sm:grid-cols-[160px_1fr] gap-x-3 gap-y-1 text-xs">{e.answers.filter(a => a.key !== 'name').map(a => <React.Fragment key={a.key}><dt className="text-slate-500">{a.label}</dt><dd className="text-slate-200 whitespace-pre-wrap break-words">{a.value}</dd></React.Fragment>)}{e.marketing && <><dt className="text-slate-500">Ticked</dt><dd className="text-slate-200">{e.marketing}</dd></>}</dl>
                   {e.booking && <p className={`text-xs font-bold ${e.booking.cancelledAt ? 'text-slate-400' : 'text-emerald-300'}`}>{e.booking.cancelledAt ? <><s>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))}</s> · they cancelled</> : <>{sayDay(Date.parse(e.booking.start))}, {sayTime(Date.parse(e.booking.start))} to {sayTime(Date.parse(e.booking.end))}{e.booking.calendarId ? ' · in the calendar' : ''}{e.booking.link && <> · <a className="underline" href={e.booking.link} target="_blank" rel="noopener noreferrer">change or cancel</a></>}</>}</p>}
@@ -181,7 +182,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
   const set = (p: Partial<WebForm>) => setF(x => ({ ...x, ...p }));
   const setField = (key: string, p: Partial<FormField>) => set({ fields: f.fields.map(x => (x.key === key ? { ...x, ...p } : x)) });
   const shift = (i: number, by: number) => { const l = [...f.fields]; [l[i], l[i + by]] = [l[i + by], l[i]]; set({ fields: l }); };
-  const spare = STANDARD_FIELDS.filter(s => !f.fields.some(x => x.key === s.key));
+  const spare = [...STANDARD_FIELDS, POSTCODE_FIELD].filter(s => !f.fields.some(x => x.key === s.key));
   const save = async () => { await db.webForms.put({ ...f, name: f.name.trim() || 'Untitled form', updatedAt: new Date().toISOString() }); onClose(); };
   const live = async () => {
     setBusy(true); setError('');
