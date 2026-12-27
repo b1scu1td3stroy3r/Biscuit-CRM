@@ -911,6 +911,7 @@ function Dashboard() {
   const afterAddRef = useRef<((id: number) => void) | null>(null);
   const [newInvoice, setNewInvoice] = useState<{ for?: number } | null>(null);
   const [ticketsAsked, setTicketsAsked] = useState(0);
+  const [firstDashboard, setFirstDashboard] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Opens a screen from the checklist, and brings it into view: it starts below the fold. */
   const goTo = (view: ViewTabType) => {
@@ -1950,12 +1951,12 @@ function Dashboard() {
       )}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
-      {viewMode === 'boards' && <WorkBoards me={currentProfile} />}
+      {viewMode === 'boards' && <WorkBoards me={currentProfile} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
 
       <TicketNotice me={currentProfile} onOpen={isMD || allowedTabs.includes('customer-services') ? () => { setTicketsAsked((n) => n + 1); goTo('customer-services'); } : undefined} />
 
       {/* Screen: Dashboards */}
-      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} />}
+      {viewMode === 'dashboards' && seesDashboards && <Dashboards me={currentProfile} money={seesMoney} first={firstDashboard} />}
 
       {/* Screen: Employee Hub */}
       {viewMode === 'hub' && (isMD || allowedTabs.includes('hub')) && (

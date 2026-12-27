@@ -118,7 +118,7 @@ export interface BoardChart { boardId: string; by: string; /** The column to add
 export type Tile = { id: string; kind: string } | { id: string; chart: BoardChart };
 export interface Dashboard { id: string; name: string; tiles: Tile[] }
 
-export const splitFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'status' || f.type === 'person' || f.type === 'customer');
+export const splitFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'status' || f.type === 'person' || f.type === 'customer' || f.type === 'item');
 export const sumFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'number' || f.type === 'money' || f.type === 'hours');
 
 /** Null if the board or a column it needs has gone, or isn't shared with this person. */
@@ -132,7 +132,9 @@ export function boardChart(c: BoardChart, boards: Records['boards']): { title: s
   for (const i of b.items) {
     if (c.open && isDone(b.board, i)) continue;
     const v = i.values[by.id], key = v === undefined ? '' : by.type === 'status' ? String(v) : (v as Ref).id;
-    const g = groups.get(key) ?? { label: v === undefined ? 'Not set' : showValue(by, v), value: 0, text: '' };
+    // An item on another board goes by the name it has now, not the one it had when it was picked.
+    const now = by.type === 'item' && v !== undefined ? boards.find((x) => x.board.id === by.boardId)?.items.find((x) => x.id === key)?.name : undefined;
+    const g = groups.get(key) ?? { label: v === undefined ? 'Not set' : now ?? showValue(by, v), value: 0, text: '' };
     g.value = r2(g.value + (sum ? Number(i.values[sum.id]) || 0 : 1));
     groups.set(key, g);
   }
@@ -145,11 +147,12 @@ export function boardChart(c: BoardChart, boards: Records['boards']): { title: s
 // --------------------------------------------------------------- the layout
 
 export const MAX_TILES = 24;
+export const MAX_DASHBOARDS = 20;
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 /** Saved layouts can come from an old backup, so tiles that no longer exist are dropped. */
 export function cleanDashboards(raw: unknown): Dashboard[] {
   const seen = new Set<string>();
-  return (Array.isArray(raw) ? raw : []).filter((d) => d && typeof d === 'object' && text(d.id) && !seen.has(d.id) && !!seen.add(d.id)).slice(0, 20).map((d): Dashboard => ({
+  return (Array.isArray(raw) ? raw : []).filter((d) => d && typeof d === 'object' && text(d.id) && !seen.has(d.id) && !!seen.add(d.id)).slice(0, MAX_DASHBOARDS).map((d): Dashboard => ({
     id: d.id, name: text(d.name).slice(0, 60) || 'Dashboard',
     tiles: (Array.isArray(d.tiles) ? d.tiles : []).filter((t: any) => t && text(t.id)).flatMap((t: any): Tile[] => {
       if (tileKind(t.kind)) return [{ id: t.id, kind: t.kind }];

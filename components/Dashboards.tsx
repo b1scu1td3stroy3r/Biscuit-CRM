@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { ArrowLeft, ArrowRight, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
-import { allowedTiles, BoardChart, boardChart, cleanDashboards, Dashboard, DASH_KEY, Group, MAX_TILES, Records, Row, Shown, splitFields, starter, sumFields, Tile, tileKind } from '../packages/storage/src/dashboards';
+import { allowedTiles, BoardChart, boardChart, cleanDashboards, Dashboard, DASH_KEY, Group, MAX_DASHBOARDS, MAX_TILES, Records, Row, Shown, splitFields, starter, sumFields, Tile, tileKind } from '../packages/storage/src/dashboards';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { loadLeaveSettings, ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { scopeOf } from '../packages/storage/src/progression';
@@ -22,11 +22,11 @@ const label = 'block space-y-1 text-xs text-slate-300';
 
 type Data = Omit<Records, 'pattern'> & { saved: Dashboard[] };
 
-export default function Dashboards({ me, money }: { me: EmployeeProfile | null; money: boolean }) {
+export default function Dashboards({ me, money, first: opening }: { me: EmployeeProfile | null; money: boolean; /** One to open on. */ first?: string | null }) {
   const [d, setD] = useState<Data | null>(null);
   const [pattern, setPattern] = useState<Pattern | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(opening ?? null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function Dashboards({ me, money }: { me: EmployeeProfile | null; 
         <div><h2 className="text-lg font-bold">Dashboards</h2><p className="text-xs text-slate-400">The figures that matter to you, from every part of the business.</p></div>
         <div className="flex gap-2">
           <button aria-pressed={editing} onClick={() => setEditing(!editing)} className={editing ? `${btn} bg-emerald-500 text-slate-950` : quiet}><Settings2 className="h-3.5 w-3.5" /> {editing ? 'Done' : 'Change'}</button>
-          <button onClick={make} disabled={all.length >= 20} className={quiet}><Plus className="h-3.5 w-3.5" /> New dashboard</button>
+          <button onClick={make} disabled={all.length >= MAX_DASHBOARDS} className={quiet}><Plus className="h-3.5 w-3.5" /> New dashboard</button>
         </div>
       </div>
       {all.length > 1 && <div className="flex flex-wrap gap-2">{all.map((x) => <button key={x.id} aria-pressed={x.id === dash.id} onClick={() => setOpen(x.id)} className={x.id === dash.id ? `${btn} bg-slate-200 text-slate-950` : quiet}>{x.name}</button>)}</div>}
