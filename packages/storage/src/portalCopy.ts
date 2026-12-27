@@ -1,0 +1,60 @@
+// packages/storage/src/portalCopy.ts
+//
+// Chooses what one customer's copy holds: quotes they've been sent, invoices
+// that have been issued, and their visits. Everything is picked by name. See
+// "What's shared" in docs/customer-portal.md.
+
+import type { Contact } from './db';
+import { addDays, belongsTo, CompanyDetails, Invoice, invoiceTotals, lineNet } from './invoicing';
+import type { Job } from './jobs';
+import { cleanCopy, londonDay, MAX_INVOICES, MAX_LINES, MAX_QUOTES, MAX_VISITS, PortalCopy } from './portalPage';
+import { lineTotals, Quote, quoteTotals } from './quoting';
+
+export interface PortalSource { contact: Contact; company: CompanyDetails; invoices: Invoice[]; quotes: Quote[]; jobs: Job[] }
+/** Leaves room for the locked copy to be about a third bigger, under the portal's limit. */
+export const MAX_COPY_BYTES = 300_000;
+
+const newest = <T>(rows: T[], by: (r: T) => string) => [...rows].sort((a, b) => by(b).localeCompare(by(a)));
+const bytes = (c: PortalCopy) => new TextEncoder().encode(JSON.stringify(c)).length;
+const n = (v: unknown) => Number(v) || 0;
+
+export function buildCopy(d: PortalSource, now = Date.now()): PortalCopy {
+  const today = londonDay(now), twoYears = addDays(today, -730), lastYear = addDays(today, -365), { contact } = d;
+  const invoices = d.invoices
+    .filter((i) => belongsTo(i, contact) && !!i.number && !!i.issueDate && ['issued', 'sent', 'part_paid', 'paid'].includes(i.status))
+    .map((i) => ({ i, t: invoiceTotals(i) }))
+    .filter(({ i, t }) => t.balance > 0 || i.issueDate! >= twoYears);
+  // What's still owed first, so it's never the part that doesn't fit.
+  const ordered = [...newest(invoices.filter((x) => x.t.balance > 0), (x) => x.i.issueDate!), ...newest(invoices.filter((x) => x.t.balance <= 0), (x) => x.i.issueDate!)];
+  const quotes = newest(d.quotes.filter((q) => contact.id != null && q.contactId === contact.id && !!q.sentAt && q.sentAt.slice(0, 10) >= twoYears && ['sent', 'accepted', 'converted'].includes(q.status)), (q) => q.sentAt!);
+  const visits = newest(d.jobs.filter((j) => contact.id != null && j.contactId === contact.id && j.date >= lastYear && (j.status !== 'cancelled' || j.date >= today)), (j) => j.date);
+
+  // cleanCopy drops anything not named in it, and is what the preview and the portal both show.
+  const copy = cleanCopy({
+    business: { name: d.company.name, phone: d.company.phone, email: d.company.email },
+    customer: contact.company || contact.name,
+    updated: now,
+    trimmed: ordered.length > MAX_INVOICES || quotes.length > MAX_QUOTES || visits.length > MAX_VISITS,
+    invoices: ordered.map(({ i, t }) => ({
+      number: i.number, issued: i.issueDate, due: i.dueDate, currency: i.currency, net: t.net, vat: t.vat, total: t.gross, paid: t.paid, owed: t.balance,
+      // Part of a list would look like all of it, so a very long one is left to the emailed invoice.
+      lines: i.lines.length > MAX_LINES ? [] : i.lines.map((l) => ({ what: l.description, qty: n(l.quantity), each: n(l.unitPrice), off: 0, net: lineNet(l) })),
+    })),
+    quotes: quotes.map((q) => {
+      const t = quoteTotals(q);
+      return {
+        number: q.number, version: n(q.version), accepted: q.status !== 'sent', validUntil: q.validUntil, net: t.net, vat: t.vat, total: t.total, deposit: t.deposit, notes: q.notes, terms: q.terms,
+        lines: q.lines.length > MAX_LINES ? [] : q.lines.map((l) => ({ what: l.description, qty: n(l.quantity), each: n(l.unitPrice), off: n(l.discountPct), net: lineTotals(l).net })),
+      };
+    }),
+    visits: visits.map((j) => ({ date: j.date, time: j.startTime, title: j.title, status: j.status })),
+  });
+  while (bytes(copy) > MAX_COPY_BYTES) {
+    copy.trimmed = true;
+    const settled = copy.invoices.findLastIndex((i) => i.owed <= 0), old = copy.quotes.findLastIndex((q) => q.accepted || q.validUntil < today);
+    if (settled >= 0) copy.invoices.splice(settled, 1);
+    else if (old >= 0) copy.quotes.splice(old, 1);
+    else { for (const x of [...copy.invoices, ...copy.quotes]) x.lines = []; break; }
+  }
+  return copy;
+}

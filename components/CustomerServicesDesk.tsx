@@ -27,8 +27,9 @@ import {
   Target,
   Timer,
   ShieldCheck,
-  DollarSign, BookOpen } from "lucide-react";
+  DollarSign, BookOpen, KeyRound } from "lucide-react";
 import HelpArticles from './HelpArticles';
+import CustomerPortal from './CustomerPortal';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import CustomerTickets, { useCustomerTickets } from './CustomerTickets';
@@ -60,7 +61,7 @@ export default function CustomerServicesDesk({
   onOpenContact?: (contact: Contact) => void;
   onWork?: (source: WorkSource, itemKey: string, what: string) => void;
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders" | "help">(ticketsAsked ? "tickets" : "calls");
+  const [activeSubTab, setActiveSubTab] = useState<"calls" | "tickets" | "orders" | "help" | "portal">(ticketsAsked ? "tickets" : "calls");
   useEffect(() => { if (ticketsAsked) setActiveSubTab("tickets"); }, [ticketsAsked]);
 
   // Inbound Caller Matcher
@@ -328,6 +329,14 @@ export default function CustomerServicesDesk({
           >
             <BookOpen className="w-3.5 h-3.5" /> Help articles
           </button>
+          <button
+            onClick={() => setActiveSubTab("portal")}
+            className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+              activeSubTab === "portal" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <KeyRound className="w-3.5 h-3.5" /> Customer portal
+          </button>
         </div>
       </div>
 
@@ -524,6 +533,7 @@ export default function CustomerServicesDesk({
 
       {/* SUB-TAB 2: SERVICE & COMPLAINT TICKETS */}
       {activeSubTab === "help" && <HelpArticles />}
+      {activeSubTab === "portal" && <CustomerPortal contacts={contacts} by={currentEmployee?.name} />}
       {activeSubTab === "tickets" && (
         <CustomerTickets me={currentEmployee?.name || 'Customer Services'} contacts={contacts} targetMinutes={csKpis.maxTicketMins} onWork={onWork} />
       )}

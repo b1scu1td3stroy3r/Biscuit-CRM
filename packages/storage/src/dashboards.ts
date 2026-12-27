@@ -10,6 +10,7 @@ import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, Leav
 import { bankBalance } from './cashFlow';
 import { agedDebtors, invoiceTotals, isOpen, daysOverdue } from './invoicing';
 import { ledgerStatements } from './ledger';
+import { projects } from './portfolio';
 import { liveEntries } from './postings';
 import { isExpired } from './quoting';
 import { ForecastRecords, salesForecast } from './salesForecast';
@@ -86,6 +87,7 @@ export const TILES: TileKind[] = [
   { id: 'reorder', name: 'Stock to reorder', group: 'Stock', show: (r) => list(r.stock.filter(needsReorder).sort((a, b) => available(a) - available(b)).map((s) => ({ label: s.name, text: `${available(s)} left` })), 'Nothing’s running low.') },
 
   { id: 'boards', name: 'How each board is going', group: 'Delivery', show: (r, today) => ({ kind: 'bars', note: 'How much is finished.', rows: r.boards.filter(({ board, items }) => items.length && board.fields.some((f) => f.options?.some((o) => o.done))).slice(0, 8).map(({ board, items }) => { const s = summarise(board, items, today), p = Math.round((s.done / s.items) * 100); return { label: board.name, value: p, text: `${p}%${s.late ? `, ${s.late} late` : ''}` }; }) }) },
+  { id: 'projects', name: 'Projects needing attention', group: 'Delivery', show: (r, today) => list(projects(r.boards, today).filter((p) => p.health === 'attention').map((p) => ({ label: p.item.name, text: p.why[0] })), 'Every project’s fine.') },
   { id: 'late-items', name: 'Late on boards', group: 'Delivery', show: (r, today) => list(r.boards.flatMap(({ board, items }) => { const f = board.fields.find((x) => x.deadline); return f ? items.filter((i) => isLate(board, i, today)).map((i) => ({ due: String(i.values[f.id]), label: i.name, text: `${board.name}, due ${uk(String(i.values[f.id]))}` })) : []; }).sort((a, b) => a.due.localeCompare(b.due)), 'Nothing’s late.') },
   { id: 'jobs-week', name: 'Jobs in the next 7 days', group: 'Delivery', show: (r, today) => {
     const to = new Date(Date.parse(today) + 6 * 86400000).toISOString().slice(0, 10), open = r.jobs.filter((j) => j.status === 'booked' || j.status === 'started');

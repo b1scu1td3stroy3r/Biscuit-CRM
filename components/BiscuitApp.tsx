@@ -39,7 +39,9 @@ import LiveActivityToasts from '../components/LiveActivityToasts';
 import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
+import { startPortal } from '../packages/storage/src/portalClient';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
@@ -661,12 +663,17 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+  // The same for boards (Boards → Automations), as whoever's signed in.
+  useEffect(() => (identity && currentProfile?.id != null ? startBoardRules(currentProfile) : undefined), [!!identity, currentProfile?.id, currentProfile?.tier, currentProfile?.department]);
 
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
+
+  // Customers' own pages (Customer Services → Customer portal). Nothing is sent without a portal connected.
+  useEffect(() => (identity ? startPortal() : undefined), [!!identity]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
