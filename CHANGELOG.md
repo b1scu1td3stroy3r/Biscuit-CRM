@@ -8,6 +8,12 @@
 - It checks what's missing first, including the business details the law asks for, and shows what's changed since last time.
 - It has no code, no cookies and no tracking, so it needs no cookie banner.
 
+**A faster first team sync, that carries on if it's interrupted** (27 December 2026)
+- Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
+- If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.
+- Team sync shows how many files it has fetched.
+- When Google or Microsoft asks Biscuit to slow down, it now waits as long as they said, and uses what had already arrived. It used to keep asking for other people's files.
+
 **Courses for staff** (27 December 2026)
 - Training can be a course: several lessons done in order, with pictures, links to videos, and questions along the way. It keeps people's place. ([guide](docs/courses.md))
 - Four to start from: Your first week, Spotting scams, Looking after people's information (GDPR), and Using Biscuit. Fill in your own details, change what you like, then publish.

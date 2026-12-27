@@ -17,6 +17,8 @@ export async function httpError<T = never>(res: Response, what: string): Promise
   else if (res.status === 404) kind = 'not_found';
   else if (res.status === 409 || res.status === 412) kind = 'conflict';
   else if (res.status === 429 || res.status === 507) kind = 'quota';
+  // SharePoint also says "slow down" with a 503, and how long to wait.
+  else if (res.status === 503 && retryAfterMs) kind = 'quota';
   else if (res.status >= 500) kind = 'provider_outage';
   else kind = 'invalid';
   return fail(kind, `${what}: ${message} (${res.status})`, {

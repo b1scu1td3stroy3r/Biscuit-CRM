@@ -140,6 +140,7 @@ What has actually been proven, and how. Updated for every release.
 **Built, not yet proven on real accounts or data:**
 
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
+- A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
 - Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR course.
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Pipelines of your own: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
