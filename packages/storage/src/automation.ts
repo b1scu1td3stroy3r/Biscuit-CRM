@@ -15,6 +15,7 @@ import { belongsTo, daysOverdue, Invoice, isOpen } from './invoicing';
 import { scoreLeads } from './leadScore';
 import { marketingBlock, unknownMergeFields } from './marketing';
 import type { Quote } from './quoting';
+import { fieldsOn, fillWith, OwnField, showOwn } from './ownFields';
 import type { Enquiry } from './webFormStore';
 
 export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved' | 'joins_group' | 'by_hand';
@@ -48,6 +49,8 @@ export type Step =
   | { id: string; kind: 'email'; subject: string; body: string; /** About something they bought or asked for, so not marketing. */ service: boolean }
   | { id: string; kind: 'task'; title: string; dueInDays: number }
   | { id: string; kind: 'move'; stage: Contact['stage'] }
+  /** Puts something in one of the business's own fields (ownFields.ts). For a date, a number of days from then. Empty clears it. */
+  | { id: string; kind: 'fill'; field: string; value: string }
   /** Two ways to go. With `within`, it waits that long for it to happen, and takes the yes side as soon as it does. Both sides carry on to the steps after it. `readonly` because Dexie's types can't follow a list inside itself. */
   | { id: string; kind: 'split'; condition: Condition; within?: { amount: number; unit: 'hours' | 'days' }; yes: readonly Step[]; no: readonly Step[] }
   | { id: string; kind: 'finish' };
@@ -126,6 +129,7 @@ export function newStep(kind: Step['kind']): Step {
     case 'email': return { id, kind, subject: '', body: 'Hi {{firstName|there}},\n\n\n\nBest wishes,\n{{senderName}}', service: false };
     case 'task': return { id, kind, title: 'Call {{name}}', dueInDays: 1 };
     case 'move': return { id, kind, stage: 'Callback' };
+    case 'fill': return { id, kind, field: '', value: '' };
     case 'split': return { id, kind, condition: { kind: 'quote_accepted' }, within: { amount: 5, unit: 'days' }, yes: [], no: [] };
     case 'finish': return { id, kind };
   }
@@ -222,7 +226,7 @@ const CAN_HAPPEN = new Set<Condition['kind']>(['quote_accepted', 'quote_declined
 export const canWaitFor = (c: Condition) => CAN_HAPPEN.has(c.kind);
 
 /** What stops an automation being switched on. `groups` are the ones that work; leave it out if they haven't been read. */
-export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, 'id'>[]): string[] {
+export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, 'id'>[], fields?: OwnField[]): string[] {
   const out: string[] = [];
   const gone = (id?: string) => !id || (!!groups && !groups.some(g => g.id === id));
   if (a.trigger.kind === 'joins_group' && gone(a.trigger.groupId)) out.push('Choose the group that starts it.');
@@ -231,12 +235,17 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
   const every = allSteps(a.steps);
   if (every.length > MAX_STEPS) out.push(`Keep it to ${MAX_STEPS} steps.`);
   if (every.some(x => x.depth > MAX_DEPTH + 1)) out.push(`Keep splits inside splits to ${MAX_DEPTH} deep.`);
-  if (!every.some(({ step: s }) => s.kind === 'email' || s.kind === 'task' || s.kind === 'move')) out.push('Add an email, a task or a move, so it does something.');
+  if (!every.some(({ step: s }) => s.kind === 'email' || s.kind === 'task' || s.kind === 'move' || s.kind === 'fill')) out.push('Add an email, a task, a move or a field to fill in, so it does something.');
   every.forEach(({ step: s, at: place }) => {
     const at = `Step ${place}: `;
     if (s.kind === 'wait' && !(s.amount > 0 && s.amount <= 365)) out.push(`${at}wait between 1 and 365.`);
     if (s.kind === 'task' && !s.title.trim()) out.push(`${at}say what the task is.`);
     if (s.kind === 'task' && !(s.dueInDays >= 0 && s.dueInDays <= 365)) out.push(`${at}the task is due within 0 to 365 days.`);
+    if (s.kind === 'fill') {
+      const f = fieldsOn(fields, 'customer').find(x => x.id === s.field);
+      if (!s.field || (fields && !f)) out.push(`${at}choose which of your fields to fill in.`);
+      else if (f && fillWith(f, s.value, new Date()) === null) out.push(`${at}${f.type === 'date' ? 'say how many days from then' : `that can’t go in ${f.label}`}.`);
+    }
     if (s.kind === 'email') {
       if (!s.subject.trim()) out.push(`${at}write a subject.`);
       if (s.body.replace(/\{\{[^}]*\}\}/g, '').trim().length < 20) out.push(`${at}write the message.`);
@@ -362,13 +371,14 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
   }
 }
 
-export function describeStep(s: Step, group?: (id: string) => string): string {
+export function describeStep(s: Step, group?: (id: string) => string, fields?: OwnField[]): string {
   switch (s.kind) {
     case 'wait': return `Wait ${span(s)}`;
     case 'only_if': return `Carry on only if ${describeCondition(s.condition, group)}`;
     case 'email': return `Email: ${s.subject || 'no subject yet'}`;
     case 'task': return `Add a task: ${s.title || 'no title yet'}`;
     case 'move': return `Move to ${s.stage}`;
+    case 'fill': { const f = fields?.find(x => x.id === s.field), v = f && fillWith(f, s.value, new Date()); return `${s.value.trim() ? 'Fill in' : 'Empty'} ${f?.label ?? 'one of your fields'}${f && v != null ? `: ${f.type === 'date' ? `${s.value} days from then` : showOwn(f, { [f.id]: v })}` : ''}`; }
     case 'split': return `${s.within ? `Wait up to ${span(s.within)}, then split` : 'Split'}: if ${describeCondition(s.condition, group)}`;
     case 'finish': return 'Finish';
   }
@@ -406,7 +416,7 @@ export function whoStarts(a: Automation, chosen: Contact[], runs: AutomationRun[
   const byPerson = new Map<number, AutomationRun[]>();
   for (const r of runs) { const l = byPerson.get(r.contactId); if (l) l.push(r); else byPerson.set(r.contactId, [r]); }
   const list = allSteps(a.steps).map(x => x.step);
-  const emails = list.filter((s): s is Extract<Step, { kind: 'email' }> => s.kind === 'email'), onlyEmails = emails.length > 0 && !list.some(s => s.kind === 'task' || s.kind === 'move');
+  const emails = list.filter((s): s is Extract<Step, { kind: 'email' }> => s.kind === 'email'), onlyEmails = emails.length > 0 && !list.some(s => s.kind === 'task' || s.kind === 'move' || s.kind === 'fill');
   const start: Contact[] = [], left: { contact: Contact; why: string }[] = [], seen = new Set<number>();
   for (const c of chosen) {
     if (c.id === undefined || c.isDeleted || seen.has(c.id)) continue;

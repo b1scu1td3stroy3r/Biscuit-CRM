@@ -12,6 +12,8 @@ import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, 
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
+import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
+import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
@@ -199,6 +201,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
   const [f, setF] = useState<Partial<InventoryItem> & { opening?: number }>({ ...item });
   const [err, setErr] = useState<string | null>(null);
   const isNew = !item.id;
+  const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
+  const drafts = typed ?? draftsOf(own ?? [], item.customFields);
   const save = async () => {
     const sku = normaliseSku(f.sku || '');
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
@@ -207,6 +211,8 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
     const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
     if (same) return setErr(`${same.name} already has that barcode.`);
+    let mine: ReturnType<typeof readDrafts>;
+    try { mine = readDrafts(own ?? [], drafts); } catch (e: any) { return setErr(e.message); }
     if (isNew) {
       await moveStock({ sku, name: fields.name, location: fields.binLocation, type: 'opening', onHandDelta: Math.max(0, Math.round(Number(f.opening) || 0)), reservedDelta: 0, note: 'Opening stock' });
       const created = await findItem(sku);
@@ -214,6 +220,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     } else {
       await db.inventory.update(item.id!, fields);
     }
+    if (own?.length) await saveOwn('stock', (await findItem(sku))!.id!, mine);
     onSaved(`${isNew ? 'Added' : 'Saved'} ${fields.name}.`);
   };
   const num = (k: keyof typeof f, label: string, step = '1') => (
@@ -236,6 +243,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         <label className="flex items-center gap-2 text-[11px] text-slate-300 col-span-2"><input type="checkbox" checked={!!f.checkOnArrival} onChange={e => setF({ ...f, checkOnArrival: e.target.checked })} /> Always check deliveries of this before they’re used</label>
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
+      {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button onClick={save} className={`${btn} bg-indigo-600 text-white`}>Save</button></div>

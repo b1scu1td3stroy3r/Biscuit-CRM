@@ -9,6 +9,7 @@
 // It must never mean everybody.
 
 import type { Contact } from './db';
+import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
 import { newRecordId } from './contract/ids';
 import { belongsTo, CREDIT_METHOD, daysOverdue, Invoice, invoiceTotals, isOpen } from './invoicing';
 import { Band, scoreLeads } from './leadScore';
@@ -30,7 +31,8 @@ export type Rule =
   | { kind: 'score'; band: Band }
   | { kind: 'added'; is: boolean; days: number }
   | { kind: 'place'; is: boolean; text: string }
-  | { kind: 'survey'; said: 'happy' | 'unhappy' };
+  | { kind: 'survey'; said: 'happy' | 'unhappy' }
+  | ({ kind: 'own' } & OwnTest);
 export type RuleKind = Rule['kind'];
 
 export interface CustomerGroup {
@@ -57,6 +59,7 @@ export const RULES: { kind: RuleKind; label: string; start: Rule }[] = [
   { kind: 'added', label: 'When they were added', start: { kind: 'added', is: true, days: 30 } },
   { kind: 'place', label: 'Where they are', start: { kind: 'place', is: true, text: '' } },
   { kind: 'survey', label: 'What they said in a survey', start: { kind: 'survey', said: 'unhappy' } },
+  { kind: 'own', label: 'One of your own fields', start: { kind: 'own', field: '', op: 'filled', is: true } },
 ];
 const KINDS = new Set<string>(RULES.map((r) => r.kind));
 
@@ -75,7 +78,7 @@ const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (
 const goodDays = (d: unknown) => d === null || whole(d, 1, 3650);
 
 /** What's wrong with a rule, or null. */
-export function ruleProblem(r: Rule): string | null {
+export function ruleProblem(r: Rule, fields?: OwnField[]): string | null {
   if (!KINDS.has(r?.kind)) return 'One of these rules needs a newer version of Biscuit. Reload the page.';
   if ('days' in r && !(r.kind === 'added' ? whole(r.days, 1, 3650) : goodDays(r.days))) return 'Give a number of days from 1 to 3,650.';
   switch (r.kind) {
@@ -85,20 +88,21 @@ export function ruleProblem(r: Rule): string | null {
     case 'place': return r.text.trim() ? null : 'Give a town or the start of a postcode.';
     case 'stage': return r.stage ? null : 'Choose a stage.';
     case 'source': return r.source ? null : 'Choose a lead source.';
+    case 'own': return testProblem(r, fields);
     default: return null;
   }
 }
-export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>): string[] {
+export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>, fields?: OwnField[]): string[] {
   const out = g.name.trim() ? [] : ['Give the group a name.'];
   if (!g.rules.length) out.push('Add a rule.');
   if (g.rules.length > MAX_RULES) out.push(`Use up to ${MAX_RULES} rules.`);
-  for (const r of g.rules) { const p = ruleProblem(r); if (p && !out.includes(p)) out.push(p); }
+  for (const r of g.rules) { const p = ruleProblem(r, fields); if (p && !out.includes(p)) out.push(p); }
   return out;
 }
 
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
 const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString('en-GB')} days`}`);
-export function sayRule(r: Rule): string {
+export function sayRule(r: Rule, fields?: OwnField[]): string {
   switch (r.kind) {
     case 'bought': return r.is ? (r.days === null ? 'have bought before' : `bought${within(r.days)}`) : r.days === null ? 'have never bought' : `haven’t bought${within(r.days)}`;
     case 'paid': return `paid ${gbp(r.amount)} or ${r.at === 'least' ? 'more' : 'less'}${within(r.days)}`;
@@ -112,12 +116,13 @@ export function sayRule(r: Rule): string {
     case 'added': return r.is ? `were added${within(r.days)}` : `were added more than ${r.days === 1 ? 'a day' : `${r.days.toLocaleString('en-GB')} days`} ago`;
     case 'place': return `${r.is ? 'have' : 'don’t have'} “${r.text.trim()}” in their address`;
     case 'survey': return r.said === 'happy' ? 'gave you 4 or 5 in their last survey' : 'gave you 1 or 2 in their last survey';
+    case 'own': return sayTest(r, fields);
     default: return 'match a rule this version doesn’t know';
   }
 }
-export const sayGroup = (g: Pick<CustomerGroup, 'match' | 'rules'>) => (g.rules.length ? `People who ${g.rules.map(sayRule).join(g.match === 'all' ? ', and ' : ', or ')}` : 'No rules yet');
+export const sayGroup = (g: Pick<CustomerGroup, 'match' | 'rules'>, fields?: OwnField[]) => (g.rules.length ? `People who ${g.rules.map((r) => sayRule(r, fields)).join(g.match === 'all' ? ', and ' : ', or ')}` : 'No rules yet');
 
-export interface GroupRecords extends LeadRecords { quotes: Quote[]; invites: SurveyInvite[]; responses: SurveyResponse[] }
+export interface GroupRecords extends LeadRecords { quotes: Quote[]; invites: SurveyInvite[]; responses: SurveyResponse[]; /** The business's own fields. Without them, a rule about one means nobody. */ fields?: OwnField[] }
 
 const DAY = 86_400_000;
 const flat = (s: unknown) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -169,11 +174,12 @@ export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now
       case 'added': return (!!c.createdAt && now - Date.parse(c.createdAt) <= x.days * DAY) === x.is;
       case 'place': return [c.billingAddress, c.shippingAddress].some((a) => flat(a).includes(flat(x.text))) === x.is;
       case 'survey': { const s = last.get(c.id!)?.score; return s !== undefined && (x.said === 'happy' ? s >= 4 : s <= 2); }
+      case 'own': { const f = r.fields?.find((y) => y.id === x.field); return !!f && testHolds(x, f, c.customFields, now); }
       default: return false;
     }
   };
   return (g: Pick<CustomerGroup, 'match' | 'rules'> | undefined): Contact[] => {
-    if (!g?.rules?.length || g.rules.some((x) => ruleProblem(x))) return [];
+    if (!g?.rules?.length || g.rules.some((x) => ruleProblem(x, r.fields ?? []))) return [];
     return people.filter((c) => (g.match === 'any' ? g.rules.some((x) => holds(c, x)) : g.rules.every((x) => holds(c, x))));
   };
 }

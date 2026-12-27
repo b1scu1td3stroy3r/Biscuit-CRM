@@ -3,6 +3,7 @@
 // and purchase orders need someone senior to approve them, and which kinds of
 // sales order it takes. Pure rules; saved under one settings key.
 
+import { cleanOwnFields, OwnField, ownFieldsProblem } from './ownFields';
 import { rank, Tier } from './progression';
 import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
 import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
@@ -41,6 +42,8 @@ export interface BusinessStructure {
   loyalty?: Loyalty;
   /** Who looks after which area (territories.ts). None until someone adds them. */
   territories?: Territory[];
+  /** The business's own fields on customers, jobs, stock and suppliers (ownFields.ts). */
+  ownFields?: OwnField[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -111,6 +114,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const referralReward = cleanReward(raw?.referralReward);
   const loyalty = cleanLoyalty(raw?.loyalty);
   const territories = cleanTerritories(raw?.territories);
+  const ownFields = cleanOwnFields(raw?.ownFields);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -125,6 +129,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(referralReward ? { referralReward } : {}),
     ...(loyalty ? { loyalty } : {}),
     ...(territories.length ? { territories } : {}),
+    ...(ownFields.length ? { ownFields } : {}),
   };
 }
 
@@ -137,7 +142,9 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (s.shape === 'multi_site' && !s.sites.length) errs.push('Add at least one site.');
   const late = s.tickets && targetsProblem(s.tickets);
   if (late) errs.push(late);
-  const steps = s.salesSteps && stepsProblem(s.salesSteps);
+  const own = s.ownFields && ownFieldsProblem(s.ownFields);
+  if (own) errs.push(own);
+  const steps = s.salesSteps && stepsProblem(s.salesSteps, s.ownFields);
   if (steps) errs.push(steps);
   const rivals = s.competitors && competitorsProblem(s.competitors);
   if (rivals) errs.push(rivals);
