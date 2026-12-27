@@ -147,6 +147,8 @@ export interface InventoryItem {
   barcode?: string;
   /** Follow it by batch, or by each one's serial number (warehouse.ts). */
   tracks?: import('./warehouse').Tracks;
+  /** What it costs in the shop, VAT included (till.ts). */
+  tillPrice?: number;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -648,6 +650,8 @@ export class BiscuitDB extends Dexie {
   complianceRecords!: Table<import('./peopleOps').ComplianceRecord, string>;
   campaigns!: Table<import('./marketing').Campaign, string>;
   marketingSuppressions!: Table<import('./marketing').Suppression, string>;
+  tillSales!: Table<import('./till').TillSale, string>;
+  tillShifts!: Table<import('./till').TillShift, string>;
   recipes!: Table<import('./making').Recipe, string>;
   makes!: Table<import('./making').Make, string>;
   stations!: Table<import('./making').Station, string>;
@@ -992,6 +996,12 @@ export class BiscuitDB extends Dexie {
     // Forms a team fills in (teamForms.ts).
     this.version(50).stores({
       teamForms: 'id, boardId'
+    });
+    // Selling over the counter, and each till's day (till.ts).
+    this.version(51).stores({
+      tillSales: 'id, number, shiftId, refundOf, day',
+      tillShifts: 'id',
+      stockMovements: 'id, sku, type, at, itemSyncId'
     });
   }
 }

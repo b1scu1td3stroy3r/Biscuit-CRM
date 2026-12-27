@@ -1,6 +1,6 @@
 # Ordering through the customer portal: security design
 
-**Status, 27 December 2026: agreed, with all seven suggestions. Step 1 is built; ordering isn't.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
+**Status, 27 December 2026: agreed, with all seven suggestions. Steps 1 and 2 are built, so the portal can take an order. Biscuit can't offer or collect one yet, so no customer sees any of this.** It adds to the [customer portal](customer-portal.md), which is itself still experimental.
 
 A customer who's already in the portal sees what they can buy, at their own prices, and sends an order. A person in Biscuit confirms it, and it becomes a sales order: stock is reserved, and it's picked, dispatched and invoiced as usual. It's free, and nothing is hosted by Biscuit.
 
@@ -24,7 +24,7 @@ Agreed on 27 December 2026.
 
 1. In Biscuit, someone chooses which stock items can be ordered, and gives each a VAT rate. Then they switch ordering on for a customer, and see exactly what that customer will.
 2. The customer's page has a list of those items, with a box for how many of each. They fill in some and press **Check your order**.
-3. The next page shows each item, the price for that many, VAT, the total, where it's going, what you've said about delivery, and room for their order number and a note. They can go back and change it.
+3. The next page shows each item, the price for that many, VAT, the total, where it's going, what you've said about delivery, and room for their order number and a note. They can change how many on the same page. If they change something and press Send without checking again, nothing is sent and they're shown the new total.
 4. They press **Send order**. Their page says it's been sent, when, and a reference. It says the order isn't agreed until the business confirms it.
 5. In Biscuit, it's in the Customer inbox. A person sees what was ordered, what the customer was shown, what it comes to today, whether there's enough, and whether they're on credit hold. They confirm it, or say no and why.
 6. Confirming makes the sales order and offers an email to say so. The customer's page shows the order, its status, and the carrier and tracking number once it's gone.
@@ -40,6 +40,7 @@ There's no script on the page, so there's no basket that updates as they type. C
 - The customer's form carries only how many of each item. There's no price in it to change.
 - The portal reads the price from that customer's own locked copy, which Biscuit made.
 - What it sends to Biscuit names what they were shown, by a fingerprint of each item: its name, price, quantity breaks and VAT rate.
+- The fingerprint leaves out the words for stock, which change too often. Something that sells out before they press Send is taken off, and they're asked to check again.
 - **Biscuit works the price out again** from its own rules, for that customer and quantity. If the fingerprint matches, that's the price they saw. If it doesn't, the person confirming sees both prices and chooses. Honouring the lower one is a choice for a person.
 - Quantities are whole numbers from 1 to 9,999, for up to 50 items. The portal checks, and Biscuit checks again.
 
@@ -125,13 +126,13 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 - Two orders for the last one, confirmed one after the other.
 - **An older version collecting while an order is waiting.** It has to still be there afterwards.
 - A customer switched off, or whose email changed, while an order waits.
-- What the portal and Biscuit each make the total, compared over thousands of made-up baskets.
+- What the portal makes the total and what the invoice does, compared over thousands of made-up baskets.
 - Then the whole journey on a real Cloudflare account, and someone outside the project trying to break it.
 
 ## Order of work
 
 1. Stop Biscuit deleting what it doesn't recognise, give stock items a VAT rate, and make one way to raise an order. Useful by themselves, and no risk to the portal.
-2. The portal: the list, checking and sending, with every attack above.
+2. The portal: the list, checking and sending, with the attacks above that reach it. **Built.** Tested on Cloudflare's local runtime with a made-up customer, not on a deployed portal.
 3. Biscuit: choosing items and customers, confirming, and the customer's order history.
 
 Not planned: a public shop, paying at the time of ordering, promo codes typed by customers, photos, delivery prices worked out by weight or distance, or orders accepted without a person.

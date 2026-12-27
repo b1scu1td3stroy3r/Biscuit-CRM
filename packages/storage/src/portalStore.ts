@@ -69,10 +69,10 @@ export class PortalStore {
   async remove(id: string, keepSends = false): Promise<void> {
     if (!this.used()) return;
     this.run('DELETE FROM access WHERE id = ?', id);
-    if (!keepSends && this.has('sends')) this.run('DELETE FROM sends WHERE access = ?', id);
+    if (!keepSends) for (const t of ['sends', 'orders']) if (this.has(t)) this.run(`DELETE FROM ${t} WHERE access = ?`, id);
     await this.tidy();
   }
-  private async tidy() { if (!this.run('SELECT id FROM access').length && !this.sends().length) await this.removeAll(); }
+  private async tidy() { if (!this.run('SELECT id FROM access').length && !this.sends().length && !this.orders().length) await this.removeAll(); }
 
   async removeAll(): Promise<void> { if (this.used()) await this.storage.deleteAll(); }
 
@@ -111,31 +111,38 @@ export class PortalStore {
   forgetAnswer(ref: string) { if (this.has('state')) this.run('DELETE FROM state WHERE key = ? OR key = ?', `quote|${ref}`, `when|${ref}`); }
 
   /** Takes something a customer sent. Nothing here waits, so two at the same moment can't both use one form. */
-  send(s: { id: string; access: string; turn: number; body: Locked; answer?: { ref: string; yes: boolean } }): 'sent' | 'stale' | 'full' | 'answered' {
+  send(s: { id: string; access: string; turn: number; body: Locked; answer?: { ref: string; yes: boolean }; /** An order, which waits in a list of its own. */ order?: boolean }): 'sent' | 'stale' | 'full' | 'answered' {
     if (!this.used() || !this.run(`SELECT id FROM access WHERE id = ? AND entered IS NOT NULL AND ${LIVE}`, s.access, ...this.live()).length || this.turn(s.access) !== s.turn) return 'stale';
     if (s.answer && this.said(s.answer.ref)) return 'answered';
     const day = `day|${new Date(this.now()).toISOString().slice(0, 10)}`, today = this.state(day) ?? 0;
     if (today >= SENDS_A_DAY) return 'full';
-    this.run('CREATE TABLE IF NOT EXISTS sends (id TEXT PRIMARY KEY, access TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)');
+    const into = s.order ? 'orders' : 'sends';
+    this.run(`CREATE TABLE IF NOT EXISTS ${into} (id TEXT PRIMARY KEY, access TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)`);
     this.run('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires INTEGER NOT NULL)');
-    this.run('INSERT INTO sends (id, access, body, at) VALUES (?, ?, ?, ?)', s.id, s.access, JSON.stringify(s.body), this.now());
+    this.run(`INSERT INTO ${into} (id, access, body, at) VALUES (?, ?, ?, ?)`, s.id, s.access, JSON.stringify(s.body), this.now());
     this.setState(day, today + 1, 2 * DAY);
     this.setState(`turn|${s.access}`, s.turn + 1, DEVICE_LIFE + 10 * DAY); // outlives the device, so it never starts again
     if (s.answer) { this.setState(`quote|${s.answer.ref}`, s.answer.yes ? 1 : 2, DEVICE_LIFE); this.setState(`when|${s.answer.ref}`, this.now(), DEVICE_LIFE); }
+    else if (s.order) this.setState(`order|${s.id}`, this.now(), SEND_LIFE);
     else this.setState(`message|${s.access}`, this.now(), SEND_LIFE);
     return 'sent';
   }
-  sends(): Send[] {
-    return this.has('sends') ? this.run('SELECT id, access, body, at FROM sends WHERE at > ? ORDER BY at, id LIMIT 200', this.now() - SEND_LIFE).map((r) => ({ id: String(r.id), access: String(r.access), body: JSON.parse(String(r.body)), at: Number(r.at) })) : [];
+  sends(): Send[] { return this.kept('sends'); }
+  /** Older versions of Biscuit don't know to ask for these, so they can't collect one and throw it away. */
+  orders(): Send[] { return this.kept('orders'); }
+  /** For the customer's page, whichever of their devices sent it. */
+  ordered(): { id: string; at: number }[] { return this.has('state') ? this.run("SELECT key, n FROM state WHERE key LIKE 'order|%' AND expires > ? ORDER BY n DESC, key LIMIT 20", this.now()).map((r) => ({ id: String(r.key).slice(6), at: Number(r.n) })) : []; }
+  private kept(table: 'sends' | 'orders'): Send[] {
+    return this.has(table) ? this.run(`SELECT id, access, body, at FROM ${table} WHERE at > ? ORDER BY at, id LIMIT 200`, this.now() - SEND_LIFE).map((r) => ({ id: String(r.id), access: String(r.access), body: JSON.parse(String(r.body)), at: Number(r.at) })) : [];
   }
-  async doneSend(id: string): Promise<void> { if (this.has('sends')) { this.run('DELETE FROM sends WHERE id = ?', id); await this.tidy(); } }
+  async doneSend(id: string, table: 'sends' | 'orders' = 'sends'): Promise<void> { if (this.has(table)) { this.run(`DELETE FROM ${table} WHERE id = ?`, id); await this.tidy(); } }
 
   /** Runs daily while anything is here, and leaves nothing once everything has run out. */
   async sweep(): Promise<void> {
     if (!this.used()) return;
     this.run(`DELETE FROM access WHERE NOT ${LIVE}`, ...this.live());
     this.run('UPDATE access SET copy = NULL, copied = NULL WHERE copied <= ?', this.now() - COPY_LIFE);
-    if (this.has('sends')) this.run('DELETE FROM sends WHERE at <= ?', this.now() - SEND_LIFE);
+    for (const t of ['sends', 'orders']) if (this.has(t)) this.run(`DELETE FROM ${t} WHERE at <= ?`, this.now() - SEND_LIFE);
     if (this.has('state')) this.run('DELETE FROM state WHERE expires <= ?', this.now());
     await this.tidy();
     if (this.used()) await this.storage.setAlarm(this.now() + DAY);
@@ -149,12 +156,13 @@ export const MAX_ASKS = 100;
 /** From one network address in 10 minutes. */
 export const ASKS_EACH = 5;
 const ASK_WINDOW = 10 * 60_000;
-export interface InboxItem { id: string; kind: 'ring' | 'ask'; body: string; at: number }
+export interface InboxItem { id: string; kind: 'ring' | 'order' | 'ask'; body: string; at: number }
 
 /**
  * One for the whole portal. Biscuit looks here every minute, instead of at every
  * customer: with 100 of them that would be more than the free plan allows. A
- * `ring` says which customer has sent something; an `ask` is someone wanting a
+ * `ring` says which customer has sent something, and `order` which has ordered:
+ * older versions of Biscuit leave that kind alone. An `ask` is someone wanting a
  * new link.
  */
 export class InboxStore {
@@ -168,7 +176,7 @@ export class InboxStore {
     this.run('INSERT INTO items (id, kind, body, at) VALUES (?, ?, ?, ?)', id, kind, body, this.now());
     if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(this.now() + DAY);
   }
-  ring(id: string, customer: string) { return this.add(id, 'ring', customer); }
+  ring(id: string, customer: string, kind: 'ring' | 'order' = 'ring') { return this.add(id, kind, customer); }
 
   /** `who` is a keyed hash of a network address. Over a limit, nothing is written. */
   async ask(id: string, body: Locked, who: string): Promise<boolean> {

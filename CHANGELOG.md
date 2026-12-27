@@ -4,6 +4,16 @@
 
 **Two people changing one customer** (27 December 2026)
 - When two people change different details of the same customer while apart, such as a phone number and a gate code, Biscuit now keeps both instead of asking which version to keep. It still asks if they changed the same detail, or details that belong together, such as an email address and the consent given for it. Everyone needs the new version: a computer still on an old one may ask as before.
+**A till, for selling over the counter** (27 December 2026)
+- Scan or pick, take cash or use your own card machine, print or email a receipt, and give refunds. Switch it on in Management → Business set-up. ([guide](docs/till.md))
+- Count up at the end of the day, and Biscuit puts that day's sales and VAT in your books. The VAT return says if a till hasn't been closed.
+- Stock items can have a shop price, VAT included. Price rules work at the till.
+- Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
+- Moving stock is much quicker once there's a long history.
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
 
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
@@ -115,6 +125,7 @@
 **CIS tax in the cash forecast** (27 December 2026)
 - Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
 - "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.
+
 **Sales steps** (27 December 2026)
 - Choose what has to happen before a customer moves to each stage, such as a visit booked or a budget confirmed, in Management → Business set-up. Off until you add some. ([guide](docs/sales-steps.md))
 - Biscuit checks what it can see, such as calls, visits, quotes and signed contracts. Someone ticks the rest.
@@ -286,6 +297,7 @@
 
 - Who can approve leave now follows the business set-up (Management → Business set-up): managers, HR or both, with directors and the MD always able to. Teams and managers, matrix and multi-site businesses start with both; a small team starts with HR; a sole trader with neither. If two of them give the same answer at once, the first counts.
 - Three guides anyone can read without signing in: free invoicing for sole traders, Making Tax Digital for VAT, and moving from Xero or QuickBooks. Their rules were checked against GOV.UK and HMRC on 26 December 2026.
+
 **Fixed**
 - The copy downloaded before a restore, and from Export Full Snapshot, couldn't be restored, and included settings that backups leave out on purpose. It's now an ordinary backup file. If making it fails, the restore stops.
 - The webhook relay couldn't be read by a browser, so incoming-call pop-ups and one-click unsubscribe links never reached Biscuit. It now works, and keeps events in storage that suits checking every few seconds. If you've deployed a relay, deploy it again (`workers/webhook-relay/README.md`).

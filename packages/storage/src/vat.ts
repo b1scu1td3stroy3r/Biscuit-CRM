@@ -273,3 +273,11 @@ export function computeVatReturn(entries: Partial<JournalEntry>[], period: { fro
     warnings,
   };
 }
+
+/** With VAT, worked out on each rate's total as the invoice does. The customer portal uses this too. */
+export function orderTotals(lines: { quantity: number; unitPrice: number; vatCode: VatCode }[]): { net: number; total: number } {
+  const by = new Map<VatCode, number>();
+  for (const l of lines) by.set(l.vatCode, (by.get(l.vatCode) || 0) + Math.round(l.quantity * l.unitPrice * 100) / 100);
+  const all = [...by].map(([code, net]) => splitNet(net, code)), add = (k: 'net' | 'gross') => Math.round(all.reduce((t, x) => t + x[k], 0) * 100) / 100;
+  return { net: add('net'), total: add('gross') };
+}

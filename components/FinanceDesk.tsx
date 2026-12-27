@@ -53,6 +53,7 @@ import { useRecords } from '../packages/storage/src/useRecords';
 import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
+import { OpenTills } from './TillDesk';
 import { useWanted } from './openRecord';
 import BankMatchDesk from './BankMatchDesk';
 import ExpensesDesk from './ExpensesDesk';
@@ -1951,6 +1952,7 @@ export default function FinanceDesk({
               {vatReturn.warnings.map((w) => (
                 <p key={w} className="text-amber-400">{w}</p>
               ))}
+              <OpenTills to={`${vatYear}-${quarterDates[1]}`} />
             </div>
 
             <HmrcVatPanel
