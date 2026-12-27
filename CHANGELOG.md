@@ -8,6 +8,8 @@
 - Boards: "snagging", "timber deliveries" and other building words now suggest Building projects.
 - Messages: changing a bot's token says that its address changes too.
 - Team sync lists what's shared in proper English ("time entries", not "time entrys").
+- Vacancies: a note such as "too old" or "in her fifties" now gets the warning about age. Only questions about age did before.
+- Warehouse: typing a shelf's name, such as A-01, finds it. Scanning the wrong thing while putting stock away says so, and no longer loses what you were doing.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
 
 **Pipelines of your own** (27 December 2026)

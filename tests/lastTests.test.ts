@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { suggestApps } from '../packages/storage/src/boardApps';
 import { lockProblem } from '../packages/storage/src/contracts';
+import { riskyWords } from '../packages/storage/src/recruitment';
+import { findScan, readScan } from '../packages/storage/src/warehouse';
 import { findSignals } from '../packages/storage/src/callReview';
 import { ENTITY_LABELS, several, SYNCED_TABLES } from '../packages/storage/src/sync/teamSync';
 import { stepOf } from '../packages/storage/src/teamForms';
@@ -38,4 +40,18 @@ it('names hidden characters instead of printing them', () => {
   const c = { title: 'Work', side: 'customer', partyName: 'Pat', text: 'We pay \u202eeno.' } as any;
   expect(lockProblem(c, 'Oak')).toMatch(/^There are hidden characters/);
   expect(lockProblem({ ...c, text: 'We pay one ⚑.' }, 'Oak')).toMatch(/can’t show ⚑/);
+});
+it('points out remarks about age, and not ordinary words', () => {
+  for (const t of ['He seemed too old, about 60', 'In her late fifties', '58 years old', 'aged 24', 'nearly at retirement']) expect(riskyWords(t)).toContain('age');
+  for (const t of ['Old school sign writing', 'Two years on the job', 'Managed 24 people', 'Good at engaging customers']) expect(riskyWords(t)).toEqual([]);
+});
+it('finds a shelf by its name, if only one has it', () => {
+  const at = (id: string, site: string, name: string, x = {}) => ({ id, site, name, barcode: `BIN-${id}`, updatedAt: '', ...x });
+  const items = [{ sku: 'A-02' }] as any, two = [at('1', 'Unit 1', 'A-01'), at('2', 'Unit 1', 'A-02'), at('3', 'Van', 'Top'), at('4', 'Unit 2', 'Top')];
+  const find = (t: string, places = two) => findScan(readScan(t), items, places);
+  expect(find('a-01').place?.id).toBe('1');
+  expect(find('Unit 2, Top').place?.id).toBe('4');
+  expect(find('A-02')).toMatchObject({ item: { sku: 'A-02' } }); // an item comes first, as before
+  expect(find('Top').place).toBeUndefined();
+  expect(find('a-01', [at('1', 'Unit 1', 'A-01', { retired: true })]).place).toBeUndefined();
 });

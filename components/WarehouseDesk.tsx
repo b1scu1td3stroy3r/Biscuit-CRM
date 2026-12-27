@@ -113,7 +113,7 @@ function Find({ d, by, onPlaces }: { d: Data; by: string; onPlaces: () => void }
           {spare !== 0 && <li className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 basis-48 text-slate-300">{spare > 0 ? 'Not put away' : `Used without saying which ${item.tracks === 'serial' ? 'serial number' : item.tracks ? 'batch' : 'shelf'}`}</span><b className={spare < 0 ? 'text-amber-300' : ''}>{Math.abs(spare)}</b>{spare > 0 && (shelves.length ? <button onClick={() => start('move', 'loose')} className={main}>Put away</button> : <button onClick={onPlaces} className={quiet}>Add a shelf first</button>)}</li>}
           {!held.length && !spare && <li className="py-2 text-slate-400">None in stock.</li>}
         </ul>
-        {act?.kind === 'move' && <Move key={JSON.stringify(act.from)} item={item} from={act.from} most={act.from === 'loose' ? spare : act.from.qty} shelves={shelves} to={to} setTo={setTo} scan={on?.scan} by={by} onScan={pick} onClose={() => setAct(null)} onDone={done} />}
+        {act?.kind === 'move' && <Move key={JSON.stringify(act.from)} item={item} from={act.from} most={act.from === 'loose' ? spare : act.from.qty} shelves={shelves} to={to} setTo={setTo} scan={on?.scan} by={by} onScan={(s) => { const hit = findScan(s, d.items, d.places); setError(''); if (hit.place) setTo(hit.place.id); else setError(hit.item ? `That’s ${hit.item.name}, not a shelf.` : `No shelf here has ${s.text}. Choose it from the list, or add it under Shelves.`); }} onClose={() => setAct(null)} onDone={done} />}
         {act?.kind === 'count' && act.from !== 'loose' && <Count key={JSON.stringify(act.from)} item={item} at={act.from} where={spot(act.from, d, item)} by={by} onClose={() => setAct(null)} onDone={done} />}
       </div>}
     </div>

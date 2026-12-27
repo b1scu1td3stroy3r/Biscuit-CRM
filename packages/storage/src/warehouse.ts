@@ -180,7 +180,11 @@ export function findScan<I extends Item, P extends StockPlace>(s: Scan, items: I
   const t = s.text.toUpperCase();
   const place = places.find((p) => !p.retired && p.barcode.toUpperCase() === t);
   if (place) return { place };
-  return { item: items.find((i) => i.barcode && (s.gtin ? gtin14(i.barcode) === s.gtin : i.barcode.trim().toUpperCase() === t)) ?? items.find((i) => normaliseSku(i.sku) === normaliseSku(s.text)) };
+  const item = items.find((i) => i.barcode && (s.gtin ? gtin14(i.barcode) === s.gtin : i.barcode.trim().toUpperCase() === t)) ?? items.find((i) => normaliseSku(i.sku) === normaliseSku(s.text));
+  if (item) return { item };
+  // A shelf's name, typed. Two buildings can each have an A-01, so it only counts if there's one.
+  const named = places.filter((p) => !p.retired && [p.name, placeName(p)].some((n) => n.trim().toUpperCase() === t.trim()));
+  return { place: named.length === 1 ? named[0] : undefined };
 }
 
 // --------------------------------------------------------- printing barcodes
