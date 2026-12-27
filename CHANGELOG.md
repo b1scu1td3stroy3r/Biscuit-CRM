@@ -33,6 +33,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Ask about your money (Money, or the Finance dashboard): type a question such as “who owes me the most?” or “what did I spend on fuel last month?”. Biscuit works out the answer from your records and says what it counted. It works in any browser. In Chrome on a capable computer, the browser's own AI can help with wording Biscuit doesn't recognise; it only sees the question.
 - Suppliers' bills in other currencies: log one in any of 20 currencies at the rate for its date. When it's paid, say what left your bank and Biscuit records the exchange gain or loss. A bank line close to the amount is suggested as a match.
 - Services bought from abroad: the reverse charge now goes in the right boxes of the VAT return (1, 4, 6 and 7).
 - Help articles (Customer Services → Help articles): write answers once, on a page of your own that customers can search. See how often each is opened and whether it helped. A ticket suggests articles that might answer it. No scripts or cookies. **Deploy your relay again** first.
