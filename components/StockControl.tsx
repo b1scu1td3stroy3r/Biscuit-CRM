@@ -11,6 +11,8 @@ import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, p
 import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
+import DeliveryChecks from './DeliveryChecks';
+import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -21,7 +23,8 @@ const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Res
 export default function StockControl({ currentUser, openReceivePoId, onDone }: { currentUser: string; openReceivePoId?: string | null; onDone?: () => void }) {
   const [items, setItems] = useState<InventoryItem[] | null>(null);
   const [pos, setPos] = useState<any[]>([]);
-  const [tab, setTab] = useState<'stock' | 'goodsin' | 'invoices'>(openReceivePoId ? 'goodsin' : 'stock');
+  const [checks, setChecks] = useState<QualityCheck[]>([]);
+  const [tab, setTab] = useState<'stock' | 'goodsin' | 'checks' | 'invoices'>(openReceivePoId ? 'goodsin' : 'stock');
   const [editing, setEditing] = useState<Partial<InventoryItem> | null>(null);
   const [history, setHistory] = useState<InventoryItem | null>(null);
   const [counting, setCounting] = useState<InventoryItem | null>(null);
@@ -33,7 +36,8 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
   useEffect(() => {
     const a = liveQuery(() => db.inventory.toArray()).subscribe({ next: setItems, error: () => setItems([]) });
     const b = liveQuery(() => db.table('purchaseOrders').toArray()).subscribe({ next: setPos, error: () => {} });
-    return () => { a.unsubscribe(); b.unsubscribe(); };
+    const c = liveQuery(() => db.qualityChecks.toArray()).subscribe({ next: setChecks, error: () => {} });
+    return () => { a.unsubscribe(); b.unsubscribe(); c.unsubscribe(); };
   }, []);
   useEffect(() => {
     if (openReceivePoId && pos.length) {
@@ -76,7 +80,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
     <div className="space-y-4">
       {msg && <div className={`flex justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}><span>{msg.text}</span><button onClick={() => setMsg(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button></div>}
       <div className="flex flex-wrap gap-1">
-        {([['stock', `Stock (${items.length})`], ['goodsin', `Goods in (${openPOs.length})`], ['invoices', `Supplier invoice check (${toCheck.length})`]] as const).map(([id, label]) => (
+        {([['stock', `Stock (${items.length})`], ['goodsin', `Goods in (${openPOs.length})`], ['checks', `To check (${checks.filter(c => c.status === 'waiting').length})`], ['invoices', `Supplier invoice check (${toCheck.length})`]] as const).map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>{label}</button>
         ))}
       </div>
@@ -145,6 +149,8 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
         </div>
       )}
 
+      {tab === 'checks' && <DeliveryChecks checks={checks} by={currentUser} onSaved={say} />}
+
       {tab === 'invoices' && (
         <div className="space-y-2">
           <p className="text-[11px] text-slate-400">A supplier invoice is only passed to Finance for payment when it matches the purchase order (price) and the delivery (quantity). Anything else needs a written reason.</p>
@@ -170,7 +176,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
       {editing && <ItemModal item={editing} onClose={() => setEditing(null)} onSaved={t => { setEditing(null); say('ok', t); }} />}
       {counting && <CountModal item={counting} by={currentUser} onClose={() => setCounting(null)} onSaved={t => { setCounting(null); say('ok', t); }} />}
       {history && <HistoryModal item={history} onClose={() => setHistory(null)} />}
-      {receiving && <ReceiveModal po={receiving} by={currentUser} onClose={() => { setReceiving(null); onDone?.(); }} onSaved={t => { setReceiving(null); say('ok', t); onDone?.(); }} />}
+      {receiving && <ReceiveModal po={receiving} items={items} by={currentUser} onClose={() => { setReceiving(null); onDone?.(); }} onSaved={t => { setReceiving(null); say('ok', t); onDone?.(); }} />}
       {invoicing && <InvoiceCheckModal po={invoicing} by={currentUser} onClose={() => setInvoicing(null)} onSaved={t => { setInvoicing(null); say('ok', t); }} />}
     </div>
   );
@@ -196,7 +202,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival };
     if (isNew) {
       await moveStock({ sku, name: fields.name, location: fields.binLocation, type: 'opening', onHandDelta: Math.max(0, Math.round(Number(f.opening) || 0)), reservedDelta: 0, note: 'Opening stock' });
       const created = await findItem(sku);
@@ -221,6 +227,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('unitCost', 'Cost price (£)', '0.01')}
         {num('unitPrice', 'Selling price (£)', '0.01')}
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
+        <label className="flex items-center gap-2 text-[11px] text-slate-300 col-span-2"><input type="checkbox" checked={!!f.checkOnArrival} onChange={e => setF({ ...f, checkOnArrival: e.target.checked })} /> Always check deliveries of this before they’re used</label>
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
@@ -268,9 +275,10 @@ function HistoryModal({ item, onClose }: { item: InventoryItem; onClose: () => v
   );
 }
 
-function ReceiveModal({ po, by, onClose, onSaved }: { po: any; by: string; onClose: () => void; onSaved: (t: string) => void }) {
+function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: InventoryItem[]; by: string; onClose: () => void; onSaved: (t: string) => void }) {
   const lines = poLines(po);
   const [qty, setQty] = useState<number[]>(lines.map(l => Math.max(0, l.quantity - l.receivedQty)));
+  const [check, setCheck] = useState<boolean[]>(lines.map(l => !!items.find(i => l.sku && normaliseSku(i.sku) === normaliseSku(l.sku))?.checkOnArrival));
   const [note, setNote] = useState('');
   const [location, setLocation] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -278,9 +286,9 @@ function ReceiveModal({ po, by, onClose, onSaved }: { po: any; by: string; onClo
     <Modal title={`Delivery for ${po.poNumber}`} onClose={onClose} wide>
       <p className="text-xs text-slate-400">From {po.vendorName || 'the supplier'}. Enter what actually arrived: part deliveries are fine.</p>
       <table className="w-full text-left text-xs text-slate-300">
-        <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Already in</th><th className="text-right w-28">Arrived now</th></tr></thead>
+        <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Already in</th><th className="text-right w-28">Arrived now</th><th className="text-right w-24">Check first</th></tr></thead>
         <tbody>{lines.map((l, i) => (
-          <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td></tr>
+          <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
         ))}</tbody>
       </table>
       <div className="grid grid-cols-2 gap-2">
@@ -292,9 +300,9 @@ function ReceiveModal({ po, by, onClose, onSaved }: { po: any; by: string; onClo
         <button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
         <button onClick={async () => {
           try {
-            const r = await receiveGoods(po.id, qty.map((q2, index) => ({ index, qty: q2 })), { deliveryNote: note || undefined, location: location || undefined, by });
+            const r = await receiveGoods(po.id, qty.map((q2, index) => ({ index, qty: q2, check: check[index] })), { deliveryNote: note || undefined, location: location || undefined, by });
             await db.newsFeed.add({ title: `Goods in: ${po.poNumber}`, content: `${qty.reduce((a, b) => a + b, 0)} units received from ${po.vendorName}.`, category: 'Goods In', department: 'Operations', actor: by, createdAt: new Date().toISOString() } as any).catch(() => {});
-            onSaved(`${po.poNumber}: ${r.status === 'Received' ? 'fully received' : 'part received'}. Stock updated${r.warnings.length ? `. Note: ${r.warnings.join('; ')}` : ''}. Orders waiting for these items have been reserved.`);
+            onSaved(`${po.poNumber}: ${r.status === 'Received' ? 'fully received' : 'part received'}. Stock updated${r.warnings.length ? `. Note: ${r.warnings.join('; ')}` : ''}${qty.some((n, i) => n > 0 && check[i]) ? '. Items to check are held under To check until they pass' : ''}. Orders waiting for the rest have been reserved.`);
           } catch (e: any) { setErr(e.message); }
         }} className={`${btn} bg-emerald-600 text-white`}>Add to stock</button>
       </div>

@@ -58,6 +58,10 @@ import ExpensesDesk from './ExpensesDesk';
 import FixedAssets from './FixedAssets';
 import CashFlowPanel from './CashFlowPanel';
 import AccountantPack from './AccountantPack';
+import BudgetsPanel from './BudgetsPanel';
+import TimeDesk from './TimeDesk';
+import ReadReceipt from './ReadReceipt';
+import { readReceipt } from './ExpensesDesk';
 import { EXPENSE_CATEGORY } from '../packages/storage/src/expenses';
 import { liveQuery } from 'dexie';
 import { Invoice, agedDebtors, creditStatus, formatMoney, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
@@ -79,7 +83,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -258,7 +262,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn || 'dashboard';
@@ -402,6 +406,8 @@ export default function FinanceDesk({
   const [cardDetails, setCardDetails] = useState({ authCode: '' });
   const [bankDetails, setBankDetails] = useState({ remittanceRef: '' });
   const [isNewInvoiceModalOpen, setIsNewInvoiceModalOpen] = useState(false);
+  const [billPhoto, setBillPhoto] = useState<File | null>(null);
+  useEffect(() => { if (!isNewInvoiceModalOpen) setBillPhoto(null); }, [isNewInvoiceModalOpen]);
   const [newInvoiceForm, setNewInvoiceForm] = useState({
     vendorName: '',
     invoiceNumber: '',
@@ -1081,6 +1087,8 @@ export default function FinanceDesk({
             { id: 'payroll', label: 'Staff Payroll & Outgoings', icon: Users },
             { id: 'reconciliation', label: 'Bank Reconciliation', icon: Landmark },
             { id: 'cash_flow', label: 'Cash Flow', icon: TrendingUp },
+            { id: 'budgets', label: 'Budgets', icon: PoundSterling },
+            { id: 'time', label: 'Time', icon: Clock },
             { id: 'ledger', label: 'Granular Audit Ledger', icon: FileSpreadsheet },
             { id: 'assets', label: 'Assets', icon: Building2 },
             { id: 'accountant', label: 'For Your Accountant', icon: Download },
@@ -1751,6 +1759,8 @@ export default function FinanceDesk({
       {activeTab === 'expenses' && (currentProfile?.id != null ? <ExpensesDesk me={currentProfile} onRepay={() => setActiveTab('payables')} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the claim has a name on it.</p>)}
       {activeTab === 'cash_flow' && <CashFlowPanel />}
       {activeTab === 'assets' && <FixedAssets />}
+      {activeTab === 'budgets' && <BudgetsPanel />}
+      {activeTab === 'time' && (currentProfile?.id != null ? <TimeDesk me={currentProfile} /> : <p className="text-sm text-slate-400">Add yourself to the staff list first, so the time has a name on it.</p>)}
       {activeTab === 'accountant' && <AccountantPack />}
 
       {activeTab === 'reconciliation' && <BankMatchDesk vatBasis={vatBasis} onMatched={onContactUpdated} />}
@@ -2557,6 +2567,26 @@ export default function FinanceDesk({
             </div>
 
             <form onSubmit={handleAddReceivedInvoice} className="space-y-3">
+              <div className="space-y-2 rounded-xl border border-slate-800 p-3">
+                <label className="block text-xs font-semibold text-slate-300">Got a photo of the bill? It’s read on this computer and isn’t kept.
+                  <input type="file" accept="image/*" onChange={(e) => setBillPhoto(e.target.files?.[0] ?? null)} className="mt-1 block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white" />
+                </label>
+                {billPhoto && <ReadReceipt key={`${billPhoto.name}${billPhoto.lastModified}`} picture={() => readReceipt(billPhoto)} onFound={(f) => {
+                  const p: Partial<typeof newInvoiceForm> = {}, said: string[] = [];
+                  if (!newInvoiceForm.vendorName && f.merchant) { p.vendorName = f.merchant; said.push('the supplier'); }
+                  if (!newInvoiceForm.invoiceNumber && f.invoiceNumber) { p.invoiceNumber = f.invoiceNumber; said.push('its number'); }
+                  if (f.date) { p.invoiceDate = f.date; said.push('the date'); }
+                  if (!newInvoiceForm.netAmount && f.total) {
+                    const vat = f.vat ?? 0;
+                    p.netAmount = (Math.round((f.total - vat) * 100) / 100).toFixed(2);
+                    p.vatAmount = vat.toFixed(2);
+                    p.vatCode = !vat ? 'zero' : Math.abs(vat - f.total / 21) < 0.05 ? 'reduced' : 'standard';
+                    said.push(vat ? 'the amounts' : 'the total, with no VAT found');
+                  }
+                  setNewInvoiceForm({ ...newInvoiceForm, ...p });
+                  return said.join(', ');
+                }} />}
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier / Vendor Name</label>
                 <input

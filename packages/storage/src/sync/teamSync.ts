@@ -57,6 +57,13 @@ export const SYNCED_TABLES: TableSpec[] = [
   // Claims and receipts are shared once they're sent for approval, never while they're being written.
   { entityType: 'expenseClaim', table: 'expenseClaims', key: 'text', refs: { employeeId: { entityType: 'employee' } }, isPrivate: (c) => c.status === 'draft' },
   { entityType: 'expenseReceipt', table: 'expenseReceipts', key: 'text', isPrivate: (r) => !r.sent },
+  { entityType: 'timeEntry', table: 'timeEntries', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
+  { entityType: 'job', table: 'jobs', key: 'text', refs: { contactId: { entityType: 'contact' }, employeeId: { entityType: 'employee' } } },
+  { entityType: 'jobPhoto', table: 'jobPhotos', key: 'text' },
+  { entityType: 'equipment', table: 'equipment', key: 'text', refs: { contactId: { entityType: 'contact' } } },
+  { entityType: 'equipmentLog', table: 'equipmentLog', key: 'text' },
+  { entityType: 'qualityCheck', table: 'qualityChecks', key: 'text' },
+  { entityType: 'recurringInvoice', table: 'recurringInvoices', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'shippingCost', table: 'shippingCosts', key: 'text' },
   { entityType: 'invoice', table: 'invoices', key: 'text', localOnly: ['contactId'] },
   { entityType: 'campaign', table: 'campaigns', key: 'text' },
@@ -101,7 +108,7 @@ export async function loadRefIndex(): Promise<RefIndex> {
 export const ENTITY_LABELS: Record<string, string> = {
   contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
-  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', stockMovement: 'Stock movement',
+  creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
   oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check',
 };

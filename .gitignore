@@ -12,3 +12,6 @@ dist/
 workers/webhook-relay/wrangler.toml
 .dev.vars*
 .wrangler/
+
+# The receipt reader’s files, copied from node_modules by scripts/copy-ocr.mjs
+public/ocr/

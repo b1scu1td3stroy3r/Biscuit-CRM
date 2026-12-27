@@ -139,6 +139,8 @@ export interface InventoryItem {
   /** What it costs to buy (for purchase orders and stock value). */
   unitCost?: number;
   preferredVendor?: string;
+  /** Hold deliveries of this until someone has checked them (qualityChecks.ts). */
+  checkOnArrival?: boolean;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;
@@ -659,6 +661,13 @@ export class BiscuitDB extends Dexie {
   webForms!: Table<import('./webForms').WebForm, string>;
   enquiries!: Table<import('./webFormStore').Enquiry, string>;
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
+  jobs!: Table<import('./jobs').Job, string>;
+  jobPhotos!: Table<import('./jobs').JobPhoto, string>;
+  equipment!: Table<import('./equipment').Equipment, string>;
+  equipmentLog!: Table<import('./equipment').EquipmentLog, string>;
+  qualityChecks!: Table<import('./qualityChecks').QualityCheck, string>;
+  recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
+  timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
   expenseReceipts!: Table<import('./expenseStore').Receipt, string>;
 
@@ -802,6 +811,22 @@ export class BiscuitDB extends Dexie {
     this.version(26).stores({
       expenseClaims: 'id, status, createdAt',
       expenseReceipts: 'id, claimId'
+    });
+    // Time spent on customers' work (timeTracking.ts).
+    this.version(27).stores({
+      timeEntries: 'id, date, contactId, employeeId'
+    });
+    // Jobs at customers' addresses, their photos (kept apart, so a change to a job doesn't send them again), and repeat invoices.
+    this.version(28).stores({
+      jobs: 'id, date, status, contactId, employeeId',
+      jobPhotos: 'id, jobId',
+      recurringInvoices: 'id, contactId, status'
+    });
+    // Equipment and what's been done to it, and checks on deliveries.
+    this.version(29).stores({
+      equipment: 'id, contactId',
+      equipmentLog: 'id, equipmentId',
+      qualityChecks: 'id, status'
     });
   }
 }

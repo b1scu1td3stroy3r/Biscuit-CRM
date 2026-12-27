@@ -72,6 +72,13 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
   ].join('; ');
 }
 
+/**
+ * The receipt reader's worker follows its own policy, not the page's. It needs
+ * WebAssembly, which pages aren't allowed, and can reach only Biscuit's own
+ * files, so a receipt can't leave the computer.
+ */
+export const OCR_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'";
+
 function securityHeaders(res: NextResponse) {
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('X-Frame-Options', 'DENY');
@@ -89,6 +96,12 @@ export function proxy(req: NextRequest) {
     return securityHeaders(NextResponse.json({ error: 'Requests from other sites are not accepted.' }, { status: 403 }));
   }
   if (req.nextUrl.pathname.startsWith('/api/')) return securityHeaders(NextResponse.next());
+
+  if (req.nextUrl.pathname.startsWith('/ocr/')) {
+    const res = NextResponse.next();
+    res.headers.set('Content-Security-Policy', OCR_POLICY);
+    return securityHeaders(res);
+  }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');

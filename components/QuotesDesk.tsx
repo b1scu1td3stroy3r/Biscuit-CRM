@@ -34,7 +34,7 @@ const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigit
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
-export default function QuotesDesk({ me, contacts, onAddCustomer, startFor, onStarted, simple }: { me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void; /** Start a quote for this customer straight away. */ startFor?: number | null; onStarted?: () => void; /** One person working alone: no approval talk. */ simple?: boolean }) {
+export default function QuotesDesk({ me, contacts, onAddCustomer, startFor, onStarted, simple, onBookJob }: { /** Books an accepted quote as a job, for people who have the Jobs screen. */ onBookJob?: (quoteId: string) => void; me: EmployeeProfile | null; contacts: Contact[]; /** Opens the customer form, then says who was added. */ onAddCustomer?: (added: (id: number) => void) => void; /** Start a quote for this customer straight away. */ startFor?: number | null; onStarted?: () => void; /** One person working alone: no approval talk. */ simple?: boolean }) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [catalog, setCatalog] = useState<InventoryItem[]>([]);
   const [structure, setStructure] = useState<BusinessStructure | null>(null);
@@ -195,14 +195,15 @@ export default function QuotesDesk({ me, contacts, onAddCustomer, startFor, onSt
               <span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
             </div>
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
-            {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
+            {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : view.convertedTo.kind === 'job' ? `Booked as ${view.convertedTo.ref}, in Jobs.` : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
               {acts.includes('send') && <button onClick={() => { printQuote(view); run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); }} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}
-              {acts.includes('accept') && <button onClick={() => run(() => markAccepted(view.id), 'Accepted. Turn it into an invoice or an order.')} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Customer accepted</button>}
+              {acts.includes('accept') && <button onClick={() => run(() => markAccepted(view.id), 'Accepted. Turn it into an invoice, an order or a job.')} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Customer accepted</button>}
               {acts.includes('decline') && <button onClick={() => run(() => markDeclined(view.id), 'Marked as declined.')} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Customer declined</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToInvoice(view.id), 'Draft invoice made. Check and issue it in Invoices.')} className={`${btn} bg-emerald-500 text-slate-950`}>Make invoice</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToOrder(view.id, me.name), (r) => `Order ${r.orderNumber} sent to Operations.${r.shortfalls.length ? ` On back order: ${r.shortfalls.map((s: any) => `${s.short} × ${s.name}`).join(', ')}.` : ''}`)} className={`${btn} border border-emerald-500/40 text-emerald-300`}>Make sales order</button>}
+              {acts.includes('convert') && onBookJob && <button onClick={() => onBookJob(view.id)} className={`${btn} border border-emerald-500/40 text-emerald-300`}>Book as a job</button>}
               {acts.includes('revise') && <button onClick={() => run(async () => { const v = await revise(view.id, me); setEditing(v); return v; }, (v) => `Version ${v.version} started.`)} className={`${btn} border border-slate-700 text-slate-200`}><Copy className="w-3.5 h-3.5" /> Revise</button>}
               <button onClick={() => printQuote(view)} className={`${btn} text-slate-400`}><Printer className="w-3.5 h-3.5" /> Print</button>
               <button onClick={() => setViewing(null)} className={`${btn} text-slate-400`}>Close</button>
