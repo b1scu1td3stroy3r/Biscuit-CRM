@@ -13,16 +13,13 @@ import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../package
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
 import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
-<<<<<<< HEAD
 import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVotes';
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
-=======
 import { ClaimDetails } from './ExpensesDesk';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
->>>>>>> origin/main
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
