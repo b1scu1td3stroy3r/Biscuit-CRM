@@ -11,7 +11,7 @@ import { localDocs } from '../packages/storage/src/localDocs';
 import { checkBatch, PayerAccount } from '../packages/storage/src/bacs';
 import { billReference } from '../packages/storage/src/supplierBills';
 import { BANK_KEY, bankState, bankWarnings, BankDetails, confirmBank, Held, HOW_LABEL, HowChecked, isHeld, loadBanks, loadChecks, numbersHeld, storedBanksAndChecks, supplierKey, tidyBank } from '../packages/storage/src/paymentGuard';
-import { loadBook, storedBook, teamBankState, TeamHeld } from '../packages/storage/src/bankVotes';
+import { loadBook, needsTwo, storedBook, teamBankState, TeamHeld } from '../packages/storage/src/bankVotes';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { shareBankVote } from '../packages/storage/src/sync/teamSync';
@@ -26,7 +26,7 @@ const spaced = (b: BankDetails) => `${b.sortCode.replace(/(\d\d)(?=\d)/g, '$1-')
 function useTwoPeople(): boolean | null {
   const [two, setTwo] = useState<boolean | null>(null);
   useEffect(() => {
-    const read = () => { loadStructure().then((s) => setTwo(!!s.twoForPayments)).catch(() => {}); };
+    const read = () => { Promise.all([loadStructure(), storedBook()]).then(([s, b]) => setTwo(needsTwo(s, b))).catch(() => {}); };
     read();
     const on = ['biscuit-contacts-changed', BANK_VOTES_EVENT];
     on.forEach((e) => window.addEventListener(e, read));
@@ -40,7 +40,7 @@ export function BankStatus({ name, held, warnings }: { name: string; held: TeamH
   return (
     <div className="space-y-1 text-[11px]">
       {held.state === 'ok' && held.last && <p className="flex items-start gap-1.5 text-emerald-300"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" /> Confirmed {day(held.last.at)} by {held.last.by}: {HOW_LABEL[held.last.how] || 'checked'}{held.last.number ? ` (${held.last.number})` : ''}.{held.enteredBy ? ` Entered by ${held.enteredBy}.` : ''}</p>}
-      {held.state === 'waiting' && <p className="flex items-start gap-1.5 text-amber-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: {held.mine ? `you entered these, so somebody else needs to confirm them with ${name}. They’ll see it in Finance → Payables.` : `${held.enteredBy} entered these. Check them with ${name}, then confirm.`}{held.last && ` They were ${spaced(held.last)}, confirmed on ${day(held.last.at)}.`}</p>}
+      {held.state === 'waiting' && <p className="flex items-start gap-1.5 text-amber-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: {held.mine ? `you entered these, so somebody else needs to confirm them with ${name}. They’ll see it in Finance → Payables.` : `${held.enteredBy} entered these. Check them with ${name}, then confirm.`}{held.last && ` They were ${spaced(held.last)}, confirmed on ${day(held.last.at)}.`}{held.unowned && ' First, whoever set the two-person rule needs to say whose computers these are, in Management → Business set-up.'}</p>}
       {held.state === 'new' && <p className="flex items-start gap-1.5 text-amber-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: nobody has confirmed these bank details with {name}.</p>}
       {held.state === 'changed' && held.last && <p className="flex items-start gap-1.5 font-semibold text-rose-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: these are different from the details confirmed on {day(held.last.at)} ({spaced(held.last)}).</p>}
       {held.state === 'missing' && <p className="text-slate-400">Add a 6-digit sort code and 8-digit account number.</p>}

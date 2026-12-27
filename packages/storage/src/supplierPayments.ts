@@ -7,7 +7,7 @@
 
 import { db } from './db';
 import { loadStructure } from './approvals';
-import { storedBook, teamBankState } from './bankVotes';
+import { needsTwo, storedBook, teamBankState } from './bankVotes';
 import { buildPaymentCsv, buildStandard18, BuiltBatch, PayerAccount, SupplierPayment } from './bacs';
 import { bankState, isHeld, storedBanksAndChecks, supplierKey, tidyBank } from './paymentGuard';
 import { billReference, SupplierBill } from './supplierBills';
@@ -30,7 +30,7 @@ export const waitingToPay = (t: { category?: string; status?: string }) => PAYAB
 export async function makePaymentFile(o: { ids: string[]; payer: PayerAccount; format: 'std18' | 'csv'; references?: Record<string, string> }): Promise<BuiltBatch & { batchRef: string }> {
   const bills = db.table<PayableBill, string>('financialTransactions');
   return db.transaction('rw', bills, db.localDocs, db.settings, async () => {
-    const two = !!(await loadStructure()).twoForPayments, book = await storedBook();
+    const book = await storedBook(), two = needsTwo(await loadStructure(), book);
     const rows = await bills.bulkGet([...new Set(o.ids)]);
     const { banks, checks } = await storedBanksAndChecks();
     const payments = rows.map((b): SupplierPayment => {
