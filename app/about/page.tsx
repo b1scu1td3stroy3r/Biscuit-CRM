@@ -20,7 +20,7 @@ export default function About() {
       <h2>Who I am</h2>
       <p>
         I&rsquo;m {MAINTAINER}, the developer behind Biscuit CRM. I&rsquo;m in the final year of a Computing and IT degree at The Open University, a member of the British
-        Computer Society (MBCS) and an ethical hacker specialising in penetration testing. You can see my work <a href="https://github.com/b1scu1td3stroy3r">on GitHub</a>.
+        Computer Society (MBCS) and an ethical hacker specialising in penetration testing. You can see my work on <a href="https://github.com/b1scu1td3stroy3r">GitHub</a>.
       </p>
 
       <h2>Why I built Biscuit</h2>
