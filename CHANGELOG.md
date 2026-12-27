@@ -17,6 +17,9 @@
 - Calendar event IDs can't lead a request anywhere but the calendar.
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
+**Fixed**
+- Phone card payments: if the connection drops and you try again while Stripe is still working on the first try, it's no longer treated as a decline, which could have led to a second charge. If Stripe has a fault, Biscuit says to check your Stripe payments before trying again.
+
 **New**
 - Lead scores: each open lead is hot, warm or cold. Hot means they've had the price, said they'll order and have no objections, recorded on their panel or after a call, or they've accepted a quote. Warm and cold come from points, with the reasons listed (calls, quotes, past purchases, where they came from, how long since you last spoke). The warmest are at the top of their pipeline column and of “Not bought yet”, and an automation can start when a lead becomes hot.
 - Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.

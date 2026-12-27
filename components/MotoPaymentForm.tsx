@@ -84,7 +84,8 @@ function InnerForm({ contact, onPaid, onClose, initialAmount, moto, testMode }: 
         });
         const data = await res.json();
         if (!res.ok || !data.clientSecret) {
-          if (data.code !== 'RETRY') attempt.current = null;
+          // Keep the attempt while Stripe may still have it, so another press can't be a second charge.
+          if (data.code !== 'RETRY' && data.code !== 'CHECK_STRIPE') attempt.current = null;
           throw new Error(data.error || 'Could not start the payment.');
         }
         now.clientSecret = data.clientSecret;

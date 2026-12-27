@@ -48,7 +48,16 @@ export async function POST(req: NextRequest) {
   if (r.ok) return NextResponse.json({ clientSecret: r.data.client_secret, paymentIntentId: r.data.id, status: r.data.status }, { headers: { 'Cache-Control': 'no-store' } });
   if (r.status === 401) return fail(401, 'Stripe no longer accepts your key. It may have expired: connect a new one.', 'NOT_CONNECTED');
   if (r.status === 403) return fail(403, 'Your Stripe key can’t take payments. In Stripe, edit it and set Payment Intents to Write.');
-  if (r.status >= 500) return fail(502, 'Stripe had a problem. Press the button again: it won’t charge twice.', 'RETRY');
+  // Not a decline. 409: the first try of this same attempt is still running. 429: too many requests at once.
+  // The form has to keep the attempt number, or its next try would be a second charge.
+  if (r.status === 409 || r.status === 429) return fail(503, 'Stripe is busy with this payment. Wait a few seconds, then press the button again: it won’t charge twice.', 'RETRY');
+  if (r.status >= 500) {
+    // Stripe repeats a saved 500 for the same attempt number, so trying it again can't help.
+    // A phone payment is confirmed in this call and may have gone through. Otherwise nothing was charged, and a new attempt is safe.
+    return account.moto
+      ? fail(502, 'Stripe had a problem, and this payment may have gone through. Look under Payments in Stripe. If it’s there, record it on the Invoices tab. If it isn’t, close this form and start again.', 'CHECK_STRIPE')
+      : fail(502, 'Stripe had a problem. No money was taken. Press the button again.', 'START_AGAIN');
+  }
   if (account.moto && /moto/i.test(String(r.data.error?.param ?? '') + String(r.data.error?.message ?? ''))) {
     return fail(400, 'Stripe hasn’t switched on phone payments for your account yet. Ask Stripe support to enable MOTO, or reconnect without that box ticked.');
   }
