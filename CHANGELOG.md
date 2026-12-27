@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Try two versions of a website form** (27 December 2026)
+- Show each version to about half your visitors and see which brings in more enquiries. No cookies. ([guide](docs/marketing.md#trying-two-versions-of-a-form)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
+- Biscuit only names a winner when the gap is much bigger than chance usually makes, so checking every day doesn't fool you.
+
 **Automations that split** (27 December 2026)
 - Send people two ways depending on what they do, such as thanking those who accept a quote and reminding those who don't. ([guide](docs/marketing.md#automations))
 - A split can wait for something to happen: the yes side runs as soon as it does, and the no side when the time is up.
