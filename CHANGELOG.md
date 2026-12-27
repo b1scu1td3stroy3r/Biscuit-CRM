@@ -8,6 +8,12 @@
 - Won and lost (Quotes): how many quotes you win, why the rest are lost, and how you do against each competitor.
 - Referrals (Marketing → Referrals): who sent you each customer, what those customers have been invoiced, and who's owed a reward. Set the reward in Business set-up. Biscuit keeps a note once it's given; it doesn't move money.
 
+**Automations that split** (27 December 2026)
+- Send people two ways depending on what they do, such as thanking those who accept a quote and reminding those who don't. ([guide](docs/marketing.md#automations))
+- A split can wait for something to happen: the yes side runs as soon as it does, and the no side when the time is up.
+- Checks can also ask if someone accepted a quote or turned it down, paid an invoice, bought, or got in touch.
+- If a quote is deleted or replaced, a split stops instead of sending a reminder about it.
+- A new starting point: **Thank or remind after a quote**.
 **Biscuit Intelligence** (27 December 2026)
 - Calls can be written down as they happen, on your own computer, with who said what. Or bring in a transcript from Teams, Zoom or a phone system, or a recording.
 - Each one is marked on your own scorecard, with links to the words behind every mark, coaching, and what each side said they'd do.
