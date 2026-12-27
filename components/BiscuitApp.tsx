@@ -38,6 +38,7 @@ import LiveActivityToasts from '../components/LiveActivityToasts';
 import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
+import { startPortal } from '../packages/storage/src/portalClient';
 import { startAutomations } from '../packages/storage/src/automationRunner';
 import { startBoardRules } from '../packages/storage/src/boardRules';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
@@ -669,6 +670,9 @@ function Dashboard() {
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
+
+  // Customers' own pages (Customer Services → Customer portal). Nothing is sent without a portal connected.
+  useEffect(() => (identity ? startPortal() : undefined), [!!identity]);
 
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
