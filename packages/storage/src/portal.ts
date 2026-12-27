@@ -13,6 +13,7 @@ import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, lockAsk, lockReply, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
 import { digitsAdd } from './signingCode';
 import { canAnswer, canSign, cleanCopy, copyHtml, londonDay, pageHtml, plainName, type PortalCopy } from './portalPage';
+import { checkHtml, freshEnough, MAX_NOTE, MAX_PO, orderBody, readChecked, readList } from './portalOrder';
 import { DEVICE_LIFE, INBOX, PortalStore, type InboxStore } from './portalStore';
 
 export const PORTAL_COOKIE = '__Host-portal';
@@ -27,6 +28,8 @@ export const ROUTES = {
   answer: { method: 'POST', path: /^\/answer$/, who: 'device' },
   sign: { method: 'POST', path: /^\/sign$/, who: 'device' },
   message: { method: 'POST', path: /^\/message$/, who: 'device' },
+  checkOrder: { method: 'POST', path: /^\/order\/check$/, who: 'device' },
+  sendOrder: { method: 'POST', path: /^\/order$/, who: 'device' },
   newLink: { method: 'GET', path: /^\/new-link$/, who: 'anyone' },
   askLink: { method: 'POST', path: /^\/new-link$/, who: 'anyone' },
   link: { method: 'GET', path: /^\/in\/([^/]+)$/, who: 'link' },
@@ -38,6 +41,8 @@ export const ROUTES = {
   setCopy: { method: 'PUT', path: /^\/api\/customers\/([^/]+)\/access\/([^/]+)\/copy$/, who: 'biscuit' },
   sends: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/sends$/, who: 'biscuit' },
   doneSend: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/sends\/([^/]+)$/, who: 'biscuit' },
+  orders: { method: 'GET', path: /^\/api\/customers\/([^/]+)\/orders$/, who: 'biscuit' },
+  doneOrder: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/orders\/([^/]+)$/, who: 'biscuit' },
   forgetAnswer: { method: 'DELETE', path: /^\/api\/customers\/([^/]+)\/answers\/([^/]+)$/, who: 'biscuit' },
   inbox: { method: 'GET', path: /^\/api\/inbox$/, who: 'inbox' },
   doneInbox: { method: 'DELETE', path: /^\/api\/inbox\/([^/]+)$/, who: 'inbox' },
@@ -72,6 +77,7 @@ const deadLink = () => page('This link doesn’t work', '<p>Links work once, for
 const refused = () => page('That didn’t work', '<p>Please <a href="/">go back to your page</a> and try again.</p>', 403);
 const stale = () => page('That page was out of date', '<p>It may have been sent already. <a href="/">Go back to your page</a> to check.</p>', 409);
 const changed = (what = 'quote') => page(`That ${what} has changed or run out`, '<p>Nothing was sent. <a href="/">Go back to your page</a> to see the latest, or contact the business.</p>', 409);
+const oldPrices = () => page('You can’t order here at the moment', '<p>Nothing was sent. The prices haven’t been updated for a few days, so please ring the business.</p><p><a href="/">Go back to your page</a></p>', 409);
 const tooMany = () => page('You’ve sent a lot today', '<p>That wasn’t sent. Please ring the business, or try again tomorrow.</p>', 429);
 const tryAgain = (why: string) => page('That wasn’t sent', `<p>${why}</p><p><a href="/">Go back to your page</a></p>`, 400);
 const askForm = (problem = '') => page('Ask for a new link', `${problem ? `<p>${problem}</p>` : ''}<p>Type the email address the business has for you. If it’s on their records, they can send a new link to it.</p><form method="post"><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><button>Ask</button></form>`, problem ? 400 : 200);
@@ -127,9 +133,10 @@ export async function handlePortalRequest(request: Request, env: PortalEnv, send
   const customer = whose(request, route);
   if (!customer) return api ? json({ error: 'Not found.' }, 404) : who === 'link' ? deadLink() : signedOut();
   const answer = await send(customer, request);
-  if (!answer.headers.has(RANG)) return answer;
+  const rang = answer.headers.get(RANG);
+  if (!rang) return answer;
   // If this fails, Biscuit still finds it when it looks at every customer once an hour.
-  try { await send(INBOX, new Request(`${url.origin}${RING}`, { method: 'POST', body: customer })); } catch { /* found within the hour */ }
+  try { await send(INBOX, new Request(`${url.origin}${RING}?${rang}`, { method: 'POST', body: customer })); } catch { /* found within the hour */ }
   const headers = new Headers(answer.headers);
   headers.delete(RANG);
   return new Response(answer.body, { status: answer.status, headers });
@@ -153,7 +160,8 @@ export interface PortalDesk { store: PortalStore; inbox: InboxStore; token: stri
 
 /** One customer's own object, or the inbox. */
 export async function handleCustomerRequest(request: Request, { store, inbox, token }: PortalDesk): Promise<Response> {
-  if (new URL(request.url).pathname === RING) { await inbox.ring(newPortalId(), await request.text()); return json({ rang: true }); }
+  const asked = new URL(request.url);
+  if (asked.pathname === RING) { await inbox.ring(newPortalId(), await request.text(), asked.search === '?order' ? 'order' : 'ring'); return json({ rang: true }); }
   const route = findRoute(request), customer = route && whose(request, route);
   if (!route || !customer) return notFound();
   const [, id] = route.parts;
@@ -169,7 +177,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       if (!copy) return page('Nothing to show yet', `<p>The business hasn’t shared anything recently. Please contact them if you were expecting something.</p>${out}`);
       const refs = [...copy.quotes, ...copy.contracts], answered = Object.fromEntries(refs.flatMap((q) => { const at = q.ref && store.saidAt(q.ref); return at ? [[q.ref, at] as const] : []; }));
       const answers = Object.fromEntries(refs.flatMap((q) => { const said = q.ref && store.said(q.ref); return said ? [[q.ref, said] as const] : []; }));
-      const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, answered, messaged: store.messaged(device.id) } : undefined;
+      const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, answered, messaged: store.messaged(device.id), ordered: store.ordered() } : undefined;
       return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out, acts));
     }
     case 'signOut': {
@@ -182,7 +190,9 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
     }
     case 'answer':
     case 'sign':
-    case 'message': {
+    case 'message':
+    case 'checkOrder':
+    case 'sendOrder': {
       const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
       if (!device) return signedOut();
       const text = await read(request, MAX_FORM);
@@ -220,6 +230,19 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
           body = { kind: 'changes', text, contract: about };
         }
         answer = { ref: c.ref, yes: say === 'yes' };
+      } else if (route.name === 'checkOrder' || route.name === 'sendOrder') {
+        // Which items, and how many. Everything else about them comes from this customer's own copy.
+        const { shop } = copy, sending = route.name === 'sendOrder';
+        if (!shop) return changed('list');
+        if (!freshEnough(copy.updated, Date.now())) return oldPrices();
+        const chose = sending ? readChecked(sent, shop) : readList(sent, shop);
+        if ('problem' in chose) return tryAgain(chose.problem);
+        if (!chose.chosen.length) return changed('list');
+        const po = oneLine(sent.get('po'), MAX_PO), note = (sent.get('note') || '').replace(/\r\n/g, '\n').trim();
+        if (note.length > MAX_NOTE) return tryAgain('The note was too long. Keep it to 1,000 characters.');
+        // Only exactly what they checked is ever sent. Checking uses nothing up, so the same token does for sending.
+        if (!sending || chose.gone || chose.moved || chose.edited) return page('Check your order', checkHtml(shop, chose, sent.get('token')!, copy.business.name || 'the business', { po, note }), sending ? 409 : 200);
+        body = orderBody(chose.chosen, po, note);
       } else {
         const message = (sent.get('text') || '').replace(/\r\n/g, '\n').trim();
         if (!message) return tryAgain('Type a message first.');
@@ -228,10 +251,10 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       }
       const id = newPortalId(), locked = await lockReply(customer, device.id, id, copy.reply, { ...body, at: Date.now() });
       // The slow part is done. If this form was used, or the device removed, meanwhile, this is refused.
-      const done = store.send({ id, access: device.id, turn, body: locked, answer });
+      const done = store.send({ id, access: device.id, turn, body: locked, answer, order: route.name === 'sendOrder' });
       if (done === 'stale') return stale();
       if (done === 'full') return tooMany();
-      return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', ...(done === 'sent' ? { [RANG]: '1' } : {}) } });
+      return new Response(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', ...(done === 'sent' ? { [RANG]: route.name === 'sendOrder' ? 'order' : 'ring' } : {}) } });
     }
     case 'newLink': return askForm();
     case 'askLink': {
@@ -259,10 +282,12 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
     }
     case 'sends': return json({ sends: store.sends() });
     case 'doneSend': await store.doneSend(id); return json({ done: true });
+    case 'orders': return json({ orders: store.orders() });
+    case 'doneOrder': await store.doneSend(id, 'orders'); return json({ done: true });
     case 'forgetAnswer': store.forgetAnswer(id); return json({ done: true });
     case 'inbox': return json({ items: inbox.items() });
     case 'doneInbox': inbox.done(route.parts[0]); return json({ done: true });
-    case 'list': return json({ access: store.list(), can: ['sign'] });
+    case 'list': return json({ access: store.list(), can: ['sign', 'order'] });
     case 'removeCustomer': await store.removeAll(); return json({ removed: true });
     case 'removeAccess': await store.remove(id); return json({ removed: true });
     case 'addLink':

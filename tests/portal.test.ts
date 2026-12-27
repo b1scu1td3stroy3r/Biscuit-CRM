@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleCustomerRequest, handlePortalRequest, PORTAL_COOKIE, ROUTES, type RouteName } from '../packages/storage/src/portal';
-import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, newReplyKeys, openCopy, openReply, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
+import { formToken, itemRef, linkAddress, lockCopy, newAccessLink, newPortalId, newPortalSecret, newReplyKeys, openCopy, openReply, relockForDevice, secretCheck } from '../packages/storage/src/portalKeys';
 import { INBOX, MAX_ACCESS, SENDS_A_DAY } from '../packages/storage/src/portalStore';
 import { portalObjects, sqlite } from './portalObjects';
 
@@ -21,15 +21,18 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   };
   const biscuit = (method: string, path: string, body?: unknown) => call(`/api/customers/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string; deal: string }
+  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string; deal: string; item: { id: string; ref: string } }
   const quote = (ref: string, over = {}) => ({ number: `Q-Marker-${ref.slice(0, 4)}`, version: 1, accepted: false, validUntil: '2027-12-31', lines: [{ what: 'Tap', qty: 1, each: 10, off: 0, net: 10 }], net: 10, vat: 2, total: 12, deposit: 0, notes: '', terms: '', ref, ...over });
   const contract = (ref: string, over = {}) => ({ id: 'c1', title: 'Marker agreement', version: 2, ours: 'Acme Plumbing', party: 'Marker Ltd', text: '# Work\nMarker words', facts: [['Worth', '£1']], print: 'a'.repeat(64), who: 'Pat', by: '2027-12-31', asked: '', code: true, oursSigned: null, signed: null, ref, ...over });
-  const copyFor = (name: string, reply = '', quotes: object[] = [], contracts: object[] = []) => ({ reply, quotes, contracts, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
+  /** £10 each, or £9 for 10 or more, and VAT. */
+  const shelf = (id: string, over = {}) => ({ id, name: `Marker shelf ${id.slice(0, 4)}`, prices: [[1, 10], [10, 9]] as [number, number][], vat: 'standard', stock: 'in', ...over });
+  const shopOf = async (customer: string, items: ReturnType<typeof shelf>[]) => ({ to: '1 Marker Street', delivery: 'Marker vans on Fridays', items: await Promise.all(items.map(async (i) => ({ ...i, ref: await itemRef(customer, i) }))) });
+  const copyFor = (name: string, reply = '', quotes: object[] = [], contracts: object[] = [], more: object = {}) => ({ ...more, reply, quotes, contracts, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: Date.now() });
   async function invite(name: string, customer = newPortalId()): Promise<Person> {
-    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId(), deal = newPortalSecret();
+    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId(), deal = newPortalSecret(), shop = await shopOf(customer, [shelf(newPortalId()), shelf(newPortalId(), { vat: 'zero', prices: [[1, 6.5]] })]);
     expect((await biscuit('PUT', `${customer}/access/${made.id}`, made.forPortal)).status).toBe(200);
-    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)], [contract(deal)])))).status).toBe(200);
-    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref, deal };
+    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)], [contract(deal)], { shop })))).status).toBe(200);
+    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref, deal, item: shop.items[0] };
   }
   const cookieFrom = (r: Response) => /^__Host-portal=([^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
   async function signIn(p: Person) { p.cookie = cookieFrom(await call(p.link, { method: 'POST' })); expect(p.cookie).not.toBe(''); return p; }
@@ -88,6 +91,29 @@ describe.skipIf(!sqlite)('the customer portal', () => {
         { code: '' }, { code: '1234567' }, { code: GOOD.slice(1) }, { code: `${GOOD}0` }, { code: 'abcdefg' }, { say: 'no' }, { say: 'no', text: ' \n' }, { say: 'no', text: 'x'.repeat(2001) }]
         .map((bad) => () => post(pat, '/sign', { contract: pat.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD, ...bad })),
     ],
+    checkOrder: async () => {
+      const n = `n.${pat.item.id}`;
+      return [
+        ...(await sending('/order/check', { [n]: '2' })),
+        ...['0', '', '-1', '1.5', '1e3', '10000', '1e9', 'two', '+2', '0x2', '٢', '2 2', '1,000'].map((v) => () => post(pat, '/order/check', { [n]: v })),
+        ...[sam.item.id, sam.item.ref, pat.item.ref, newPortalId(), '', '__proto__'].map((id) => () => post(pat, '/order/check', { [`n.${id}`]: '1' })),
+        () => post(pat, '/order/check', {}), () => post(pat, '/order/check', { [n]: '1', note: 'x'.repeat(1001) }),
+        async () => call('/order/check', { method: 'POST', cookie: pat.cookie, body: `token=${await formToken(secretOf(pat), 'send|0')}&${n}=1&${n}=2` }),
+        async () => post(pat, '/order/check', Object.fromEntries(Array.from({ length: 51 }, () => [`n.${newPortalId()}`, '1']))),
+      ];
+    },
+    sendOrder: async () => {
+      const i = (n: string, id = pat.item.id, ref = pat.item.ref) => `${id}.${ref}.${n}`;
+      return [
+        ...(await sending('/order', { i: i('2') })),
+        ...['0', '', '-1', '1.5', '1e3', '10000', '1e9', 'two', '02', ' 2'].map((v) => () => post(pat, '/order', { i: i(v) })),
+        ...[i('1', sam.item.id, sam.item.ref), i('1', sam.item.id), i('1', newPortalId()), i('1', ''), '', 'x', `${i('1')}.1`, `${pat.item.id}.1`].map((v) => () => post(pat, '/order', { i: v })),
+        () => post(pat, '/order', {}), () => post(pat, '/order', { [`n.${pat.item.id}`]: '1' }), () => post(pat, '/order', { i: i('1'), note: 'x'.repeat(1001) }),
+        async () => call('/order', { method: 'POST', cookie: pat.cookie, body: `token=${await formToken(secretOf(pat), 'send|0')}&i=${i('1')}&i=${i('2')}` }),
+      ];
+    },
+    orders: async () => api('GET', () => `${pat.customer}/orders`),
+    doneOrder: async () => api('DELETE', () => `${pat.customer}/orders/${newPortalId()}`),
     message: async () => [...(await sending('/message', { text: 'Hello' })), ...['', '  \n ', 'x'.repeat(2001)].map((text) => () => post(pat, '/message', { text }))],
     newLink: async () => ['PUT', 'DELETE', 'PATCH'].map((method) => () => call('/new-link', { method, cookie: pat.cookie, token: TOKEN })),
     askLink: async () => [
@@ -305,7 +331,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   it('tells Biscuit which links and devices there are, with nothing that opens one', async () => {
     time += 5 * DAY;
     const r = await biscuit('GET', pat.customer), said = await r.text();
-    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign'] });
+    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign', 'order'] });
     for (const s of [secretOf(pat), pat.linkSecret]) expect(said).not.toContain(s);
   });
 

@@ -2,15 +2,19 @@
 
 ## Unreleased
 
-**A till, for selling over the counter** (27 December 2026)
-- Scan or pick, take cash or use your own card machine, print or email a receipt, and give refunds. Switch it on in Management → Business set-up. ([guide](docs/till.md))
-- Count up at the end of the day, and Biscuit puts that day's sales and VAT in your books. The VAT return says if a till hasn't been closed.
-- Stock items can have a shop price and a VAT rate. Price rules work at the till.
-- Card machine payouts can be matched to a day's takings in Bank, with the fee worked out.
-- Things followed by batch or serial number can be sold at the till, and go back to the right one if they're returned.
-- A refund can't put more on a card than was paid by card. A sale rung up as cash when it was card can be put right until the till is closed.
-- Moving stock is much quicker once there's a long history.
+**More at the till** (27 December 2026)
+- Things followed by batch or serial number can be sold, and go back to the right one if they're returned.
+- Fixed: a cash sale could be refunded to a card, which is a known way to steal from a till. No more can go back to a card than was paid by card.
+- A sale rung up as cash when it was card can be put right until the till is closed.
+- Something bought with cash from the drawer goes under its kind of cost, and its VAT can be claimed back.
+- Fixed: scanning straight after pressing an item could add that item again instead of the one scanned.
+- On a phone, a button takes you to the basket.
 - Fixed: a price rule for everyone, such as trade price, was ignored for less than one of something, such as half a kilo or half an hour. This affected quotes too.
+
+**Ordering in the customer portal, part 2 of 3** (27 December 2026)
+- The portal can show a customer a list with their own prices, work out what their order comes to, and take it. Biscuit can't offer or collect orders yet, so nothing changes for your customers.
+- A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
+- Orders wait where older versions of Biscuit can't find or delete them.
 
 **Fixes from a second round of two-person testing** (27 December 2026)
 - Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
