@@ -1921,7 +1921,7 @@ function Dashboard() {
 
       {/* Screen: Quotes */}
       {viewMode === 'quotes' && (isMD || allowedTabs.includes('quotes')) && (
-        <QuotesDesk me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} onBookJob={isMD || allowedTabs.includes('jobs') ? (id) => { setQuoteToBook(id); goTo('jobs'); } : undefined} />
+        <QuotesDesk money={isMD || allowedTabs.includes('finance')} me={currentProfile} contacts={contacts} onAddCustomer={(added) => handleOpenAddModal('Lead', added)} simple={simple} startFor={quoteFor} onStarted={() => setQuoteFor(null)} onBookJob={isMD || allowedTabs.includes('jobs') ? (id) => { setQuoteToBook(id); goTo('jobs'); } : undefined} />
       )}
 
       {/* Screen: Jobs */}
