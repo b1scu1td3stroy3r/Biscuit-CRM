@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**News and links on your website** (27 December 2026)
+- Write news with a date and a page of its own. Dated news waits for its day. ([guide](docs/website.md#news))
+- Turn a social post into news, or news into a social post.
+- Put your forms, booking pages, help articles and jobs in the website's menu, or behind a button. Results counts who came from the website.
+- List the jobs you have on the web on any page. Closed ones come off the next time you download.
+- Fixed: the website preview could stay on the old version after a save.
+
 **Your own website** (27 December 2026)
 - Marketing → Website: make a website with a home page, a menu, pictures, prices, opening hours and more. Choose a style and a colour, and see it on a computer and a phone. ([guide](docs/website.md))
 - Download it as plain files and put it on your own hosting. Biscuit doesn't host it.
