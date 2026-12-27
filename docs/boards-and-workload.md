@@ -27,7 +27,7 @@ Press **New board** and describe what you need, or choose from the list. Each ap
 
 The description is matched against words for each app, on your computer. There's no AI, and nothing is sent anywhere. If nothing's close, it says so.
 
-Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. **Approved** in Vehicle maintenance is a stage anyone on the board can choose, not a manager's approval.
+Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. **Approved** in Vehicle maintenance can only be chosen by a manager. If you made that app before this was added, tick **Managers only** on it yourself.
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
 
@@ -57,14 +57,19 @@ Each one says why. **Spent** adds up columns called cost, spent or spend on boar
 
 Open a board and press **Automations**. You need to have made the board, or manage people.
 
-- **What starts it:** an item is added, a choice changes (a repair becomes **Approved**), or a date comes up (3 days before an MOT).
+- **What starts it:** an item is added, a choice changes (a repair becomes **Approved**), a date comes up (3 days before an MOT), or it's time to do it again (every Monday, or the 1st of the month).
 - **What it does:** tells someone, adds a task, changes a choice, sets a date, or adds an item to a board. An item it adds is linked to the same thing where the boards share a link, so a failed check on a van can add a repair for that van. Use **Insert** to put a column's contents in the words.
+- **Work that repeats:** choose a weekday or a day of the month, and Biscuit adds a new item to the board, with a deadline if you want one. Write `{{date}}` or `{{month}}` in the name to tell them apart. The first one comes on the next day it's due, not when you switch it on. If Biscuit was closed, it adds the latest one it missed, not all of them.
 - **Telling someone** leaves a comment that's waiting on their **Boards** screen. It doesn't send email or a phone notification.
 - **Where it runs:** on the computer that switched it on, about once a minute while Biscuit is open there and you're signed in. It catches up when it's next opened. Automations aren't shared through team sync. If two people set up the same one, it happens twice.
 - **What counts:** changes after it was switched on. If a choice changes and changes back between checks, it isn't noticed. Items added by an automation don't set off "an item is added".
 - **A flood:** if more than 25 things set it off at once, nothing happens until you decide.
 - **Loops:** an automation acts on one item at most 3 times a day, and switches off after 100 times in a day.
 - **If something's wrong:** it switches off and says why, for example when a column it uses is deleted. Restoring a backup switches them all off.
+
+### Approvals
+
+When you design a board, tick **Managers only** on a choice such as **Approved**. Only the MD and people who manage others can then choose it, by hand, and a comment records who did. Only a manager can add or remove the tick, so nobody can unlock their own approval. Automations can't choose it either. Anyone on the board can still move an item off it. Like the groups below, this is a rule in Biscuit, not a security boundary.
 
 ### Comments
 
