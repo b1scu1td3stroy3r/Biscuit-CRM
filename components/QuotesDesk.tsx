@@ -20,6 +20,7 @@ import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pou
 import { rank } from '../packages/storage/src/progression';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
+import { LostReason, WonAndLostPanel } from './Competitors';
 import { CustomerSaid } from './CustomerPortal';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
@@ -227,12 +228,13 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             </div>
             {view.approval && <p className="text-[11px] text-slate-400">{view.approval.reasons.join('; ')}{view.approval.decidedBy ? ` · ${view.approval.approved ? 'Approved' : 'Sent back'} by ${view.approval.decidedBy}${view.approval.note ? `: “${view.approval.note}”` : ''}` : ''}</p>}
             {view.convertedTo && <p className="text-[11px] text-emerald-300">{view.convertedTo.kind === 'invoice' ? 'Draft invoice made: check and issue it in Invoices.' : view.convertedTo.kind === 'job' ? `Booked as ${view.convertedTo.ref}, in Jobs.` : `Sales order ${view.convertedTo.ref} sent to Operations.`}</p>}
+            <LostReason quote={view} onSaved={(text) => { setMsg({ ok: true, text }); load(); }} />
             <CustomerSaid quote={view} by={me.name} onDone={(text) => { setMsg({ ok: true, text }); load(); }} />
             <div className="flex flex-wrap gap-2">
               {acts.includes('edit') && <button onClick={() => setEditing(view)} className={`${btn} border border-slate-700 text-slate-200`}>Edit</button>}
               {acts.includes('send') && <button onClick={() => { printQuote(view); run(() => markSent(view.id), 'Marked as sent. Print to PDF from the window that opened, and email it to the customer.'); }} className={`${btn} bg-sky-500 text-slate-950`}><Send className="w-3.5 h-3.5" /> Send (print / PDF)</button>}
               {acts.includes('accept') && <button onClick={() => run(() => markAccepted(view.id), 'Accepted. Turn it into an invoice, an order or a job.')} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Customer accepted</button>}
-              {acts.includes('decline') && <button onClick={() => run(() => markDeclined(view.id), 'Marked as declined.')} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Customer declined</button>}
+              {acts.includes('decline') && <button onClick={() => run(() => markDeclined(view.id), 'Marked as declined. Say why below, if you know.')} className={`${btn} border border-slate-700 text-rose-300`}><XCircle className="w-3.5 h-3.5" /> Customer declined</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToInvoice(view.id), 'Draft invoice made. Check and issue it in Invoices.')} className={`${btn} bg-emerald-500 text-slate-950`}>Make invoice</button>}
               {acts.includes('convert') && <button onClick={() => run(() => convertToOrder(view.id, me.name), (r) => `Order ${r.orderNumber} sent to Operations.${r.shortfalls.length ? ` On back order: ${r.shortfalls.map((s: any) => `${s.short} × ${s.name}`).join(', ')}.` : ''}`)} className={`${btn} border border-emerald-500/40 text-emerald-300`}>Make sales order</button>}
               {acts.includes('convert') && onBookJob && <button onClick={() => onBookJob(view.id)} className={`${btn} border border-emerald-500/40 text-emerald-300`}>Book as a job</button>}
@@ -245,6 +247,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
       })()}
 
       {!editing && !view && <SalesForecast money={money} />}
+      {!editing && !view && !simple && <WonAndLostPanel />}
       <div className="flex items-center gap-2 text-xs">
         {(['open', 'all'] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
       </div>

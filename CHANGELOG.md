@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Competitors and referrals** (27 December 2026)
+- Say who else a customer is talking to on their panel, under **Up against**. If a director has written notes on that competitor in Management → Business set-up, they show there. ([guide](docs/competitors-and-referrals.md))
+- When a quote is turned down, record why and who they chose. It can be filled in later.
+- Won and lost (Quotes): how many quotes you win, why the rest are lost, and how you do against each competitor.
+- Referrals (Marketing → Referrals): who sent you each customer, what those customers have been invoiced, and who's owed a reward. Set the reward in Business set-up. Biscuit keeps a note once it's given; it doesn't move money.
+
 **CIS tax in the cash forecast** (27 December 2026)
 - Cash coming up, and "Will I run out of money?", now count the CIS tax you've held back from subcontractors, on the date HMRC wants it. That includes tax on bills waiting to be paid, which the forecast only counted in part.
 - "What do I owe HMRC?" says if CIS tax looks late, as it did for PAYE.

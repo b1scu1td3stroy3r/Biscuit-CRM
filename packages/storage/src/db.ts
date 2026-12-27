@@ -493,6 +493,13 @@ export interface Contact {
   /** Where the lead came from: a campaign code or a source such as Website. */
   leadSource?: string;
   leadCampaignId?: string;
+  /** Competitors you're up against for this customer now (competitors.ts). */
+  rivals?: string[];
+  /** Who sent them (referrals.ts): a customer, and their name, or only a name. */
+  referredById?: number;
+  referredBy?: string;
+  /** What whoever sent them was given for it. */
+  referralReward?: { amount: number; at: string; by: string; note?: string };
   [key: string]: any;
 }
 

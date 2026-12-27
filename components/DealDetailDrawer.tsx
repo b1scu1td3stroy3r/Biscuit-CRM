@@ -13,6 +13,8 @@ import { CustomerSteps } from './SalesSteps';
 import { stepsLeft } from '../packages/storage/src/salesStepStore';
 import { stepLabel } from '../packages/storage/src/salesSteps';
 import { LeadReasons } from './LeadScore';
+import { CustomerRivals } from './Competitors';
+import { ReferredBy } from './Referrals';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
 import { dialUrl } from '../packages/storage/src/telephony';
@@ -149,7 +151,7 @@ export default function DealDetailDrawer({
     setIsSaving(true);
     try {
       const now = new Date().toISOString();
-      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, ...details } = formData; // changed by their own buttons since the panel opened
+      const { saidYesAt: _, stepsDone: _s, stepsFrom: _f, rivals: _r, referredById: _i, referredBy: _b, referralReward: _w, ...details } = formData; // changed by their own buttons since the panel opened
       const to = formData.stage;
       if (to && to !== contact.stage) {
         const left = await stepsLeft(contact.id, to);
@@ -293,6 +295,8 @@ export default function DealDetailDrawer({
 
                       <CustomerSteps contact={contact} by={currentUser} onMove={(to) => onMoveTo(contact, to)} onChanged={onContactUpdated} />
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
+                      <CustomerRivals contact={contact} onChanged={onContactUpdated} />
+                      <ReferredBy contact={contact} onChanged={onContactUpdated} />
                       <CustomerDocuments contactId={contact.id} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />

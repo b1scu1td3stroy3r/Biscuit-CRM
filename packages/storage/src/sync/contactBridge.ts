@@ -18,6 +18,8 @@ export const CONTACT_SPEC: TableSpec = {
   table: 'contacts',
   key: 'auto',
   localOnly: ['ownerId', 'secondaryAssigneeIds'],
+  // Whoever sent them is another customer, whose number differs on every computer.
+  refs: { referredById: { entityType: CONTACT_ENTITY } },
 };
 
 export interface LocalContacts {

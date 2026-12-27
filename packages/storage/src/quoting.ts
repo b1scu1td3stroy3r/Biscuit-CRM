@@ -44,6 +44,10 @@ export interface Quote {
   approval?: { rank: number; reasons: string[]; requestedAt: string; decidedBy?: string; decidedAt?: string; note?: string; approved?: boolean };
   sentAt?: string;
   decidedOn?: string;
+  /** Who you were up against when it was answered, why they said no, and who they chose (competitors.ts). */
+  rivals?: string[];
+  lostWhy?: import('./competitors').LostWhy;
+  lostTo?: string;
   convertedTo?: { kind: 'invoice' | 'order' | 'job'; ref: string };
   createdAt: string;
   updatedAt: string;
