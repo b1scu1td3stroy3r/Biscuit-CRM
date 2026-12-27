@@ -42,10 +42,10 @@ export async function transcribe(sound: Sound, o: { onLines: (lines: Line[]) => 
   if (sound.both) sides.push({ who: 'unknown', stream: sound.both });
   for (const s of sides) if (s.meter) undo.push(watch(ctx, s.stream, s.meter, t0));
 
-  let on = true, taken = 0, ears: { rec: Recogniser; ended: Promise<void>; track: MediaStreamTrack }[] = [];
+  let on = true, taken = 0, ears: { rec: Recogniser; ended: Promise<void>; track: MediaStreamTrack; keep: () => void }[] = [];
   const spansNow = (): Span[] => sides.flatMap((s) => (s.meter?.spans ?? []).map((x) => ({ who: s.who, ...x })));
   const loudest = (from: number, to: number): Who => { const [a, b] = ['us', 'them'].map((w) => sides.find((s) => s.who === w)?.meter?.between(from, to) ?? 0); return a === b ? 'unknown' : a > b ? 'us' : 'them'; };
-  const letGo = () => { for (const f of undo.splice(0)) f(); for (const e of ears) { e.rec.onresult = e.rec.onerror = e.rec.onend = null; try { e.rec.abort(); } catch { /* already stopped */ } e.track.stop(); } ears = []; clearTimeout(limit); };
+  const letGo = () => { for (const f of undo.splice(0)) f(); for (const e of ears) { e.keep(); e.rec.onresult = e.rec.onerror = e.rec.onend = null; try { e.rec.abort(); } catch { /* already stopped */ } e.track.stop(); } ears = []; clearTimeout(limit); };
   const fail = (why: string) => { if (!on) return; on = false; letGo(); o.onStop(why); };
   const limit = setTimeout(() => fail('Stopped writing it down after three hours.'), LONGEST);
 
@@ -54,21 +54,28 @@ export async function transcribe(sound: Sound, o: { onLines: (lines: Line[]) => 
     rec.processLocally = true;
     if (rec.processLocally !== true) { track.stop(); throw new Error('The browser wouldn’t keep speech on this computer, so nothing is being written down.'); }
     rec.lang = support.lang!; rec.continuous = true; rec.interimResults = true;
-    let began: number | undefined, startedAt = 0, quick = 0, done!: () => void;
+    let began: number | undefined, unfinished: { text: string; end: number } | undefined, startedAt = 0, quick = 0, done!: () => void;
     const ended = new Promise<void>((r) => { done = r; });
     const go = () => { startedAt = Date.now(); rec.start(track); };
+    const add = (text: string, from: number, to: number) => {
+      const at = Math.max(0, from - 0.5), end = Math.max(at + 0.5, to);
+      lines.push({ who: who === 'louder' ? loudest(at, end) : who, text: text.slice(0, 2000), at, end });
+      lines.sort((a, b) => a.at! - b.at!);
+      began = unfinished = undefined;
+      o.onLines([...lines]);
+    };
+    // Chrome can stop without ever calling the last sentence finished. Often it's the one that matters: "I'll send you a quote".
+    const keep = () => { if (unfinished) add(unfinished.text, began ?? unfinished.end, unfinished.end); };
     rec.onresult = (e) => {
+      const open: string[] = [];
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const text = String(e.results[i][0]?.transcript || '').trim();
         if (!text) continue;
         began ??= clock();
-        if (!e.results[i].isFinal) continue;
-        const at = Math.max(0, began - 0.5), end = Math.max(at + 0.5, clock());
-        lines.push({ who: who === 'louder' ? loudest(at, end) : who, text: text.slice(0, 2000), at, end });
-        lines.sort((a, b) => a.at! - b.at!);
-        began = undefined;
-        o.onLines([...lines]);
+        if (e.results[i].isFinal) add(text, began, clock());
+        else open.push(text);
       }
+      if (open.length) unfinished = { text: open.join(' '), end: clock() };
     };
     rec.onerror = (e) => {
       const why = e?.error;
@@ -79,20 +86,21 @@ export async function transcribe(sound: Sound, o: { onLines: (lines: Line[]) => 
       if (sides.length === 2 && who !== 'louder' && ++taken >= 2) queueMicrotask(oneEar);
     };
     rec.onend = () => {
+      keep();
       began = undefined;
       if (!on || track.readyState !== 'live') { done(); if (on && who !== 'us') fail('The shared sound stopped, so nothing more is being written down.'); return; }
       quick = Date.now() - startedAt < 1000 ? quick + 1 : 0;
       if (quick > 5) return fail('The browser stopped listening, so nothing more is being written down.');
       try { go(); } catch { fail('The browser stopped listening, so nothing more is being written down.'); }
     };
-    ears.push({ rec, ended, track });
+    ears.push({ rec, ended, track, keep });
     go();
   };
   let mixed = false;
   const oneEar = () => {
     if (!on || mixed) return;
     mixed = true;
-    for (const e of ears) { e.rec.onresult = e.rec.onerror = e.rec.onend = null; try { e.rec.abort(); } catch { /* already stopped */ } e.track.stop(); }
+    for (const e of ears) { e.keep(); e.rec.onresult = e.rec.onerror = e.rec.onend = null; try { e.rec.abort(); } catch { /* already stopped */ } e.track.stop(); }
     ears = [];
     const out = ctx.createMediaStreamDestination(), sources = sides.map((s) => ctx.createMediaStreamSource(s.stream));
     for (const s of sources) s.connect(out);

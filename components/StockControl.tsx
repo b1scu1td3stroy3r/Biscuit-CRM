@@ -237,9 +237,9 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
         {num('unitCost', 'Cost price (£)', '0.01')}
-        {num('unitPrice', 'Selling price (£)', '0.01')}
+        {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
         {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
-        <label className="space-y-1 text-[11px] text-slate-400">VAT at the till<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not chosen</option>{TILL_VAT.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

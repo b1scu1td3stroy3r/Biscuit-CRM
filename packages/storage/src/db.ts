@@ -136,6 +136,8 @@ export interface InventoryItem {
   reorderQty?: number;
   status: 'Healthy' | 'Low Stock' | 'Critical';
   unitPrice?: number;
+  /** The VAT charged when it's sold. Standard if nobody has said. */
+  vatCode?: import('./vat').VatCode;
   /** What it costs to buy (for purchase orders and stock value). */
   unitCost?: number;
   preferredVendor?: string;
@@ -145,9 +147,8 @@ export interface InventoryItem {
   barcode?: string;
   /** Follow it by batch, or by each one's serial number (warehouse.ts). */
   tracks?: import('./warehouse').Tracks;
-  /** What it costs in the shop, VAT included, and its VAT rate (till.ts). */
+  /** What it costs in the shop, VAT included (till.ts). */
   tillPrice?: number;
-  vatCode?: import('./vat').VatCode;
   updatedAt: string;
   /** Team sync's ID for this item, the same on every device. */
   syncId?: string;

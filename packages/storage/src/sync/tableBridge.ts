@@ -45,8 +45,9 @@ export interface TableSpec {
   refs?: Record<string, RefField>;
   /**
    * A field that identifies the same real thing on two devices (a staff
-   * member's email). If a teammate's record matches one already here, it's
-   * treated as the same record instead of a second copy.
+   * member's email, or the ID of a stock movement that must only happen once).
+   * If a teammate's record matches one already here, it's treated as the same
+   * record instead of a second copy.
    */
   matchBy?: string;
   /**
@@ -374,6 +375,9 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
         delete incoming.id;
       }
       await local.add(incoming);
+      // Two people's copies of one thing can arrive together, so the second has to find the first.
+      const m = spec.key === 'text' ? matchOf(incoming) : null;
+      if (m && !byMatch.has(m)) byMatch.set(m, incoming);
       meta.known[r.id] = true;
       applied.added++;
       continue;

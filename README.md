@@ -137,6 +137,7 @@ What has actually been proven, and how. Updated for every release.
 **Built, not yet proven on real accounts or data:**
 
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
+- New sales order from a customer's panel, and VAT rates on stock items: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Competitors and referrals: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a competitor listed with its notes, a quote lost to them and counted, and a referral's reward due, given and noted. Not yet by two people through team sync, or in a real business.
 - Targets: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026), with the figures checked by hand. Not yet by two people through team sync, or in a real business.
 - Prices and bundles: automated tests, including an order's refund adding up to what was paid, plus one person's run in Chrome on a production build with the sample business (27 December 2026): a trade price, a price for ten, a bundle, a quote through to an order. Not yet by two people through team sync, or in a real business.

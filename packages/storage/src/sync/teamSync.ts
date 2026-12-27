@@ -34,6 +34,7 @@ import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger,
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
+import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
 import { CHAT_TYPES } from './privateChannels';
@@ -106,7 +107,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'make', table: 'makes', key: 'text' },
   { entityType: 'station', table: 'stations', key: 'text' },
   { entityType: 'stockPlace', table: 'stockPlaces', key: 'text' },
-  { entityType: 'stockMovement', table: 'stockMovements', key: 'text' },
+  // Some movements have a fixed ID because they must only happen once (moveStock): recorded on two computers, they're still one.
+  { entityType: 'stockMovement', table: 'stockMovements', key: 'text', matchBy: 'id' },
   // People and management (#71): shared once records could point at staff by a shared ID.
   { entityType: 'callLog', table: 'callLogs', key: 'auto', refs: { contactId: { entityType: 'contact' } } },
   // What was said on a call stays on the computer it was made on until someone shares it. The score can be shared without the words.
@@ -503,7 +505,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
         const writes = report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
         const who = loadIdentity();
-        const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId);
+        const before = sharedVatNumber(engine, s.spaceId), setupBefore = sharedSetup(engine, s.spaceId), toolsBefore = sharedDepartmentTools(engine, s.spaceId);
         ({ seen: vatNumber, differs: vatDiffers } = await followVatNumber(engine, s.spaceId, vatNumber, writes && ['MD', 'Finance'].includes(who?.role || ''), who?.name || 'Someone'));
         const detailsBefore = JSON.stringify(sharedDetails(engine, s.spaceId));
         const followed = await followDetails(engine, s.spaceId, details, { name: who?.name || 'Someone', email: who?.email, mayChange: writes && ['MD', 'Finance'].includes(who?.role || ''), isMD: who?.role === 'MD' }, detailsChoice);
@@ -511,7 +513,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         details = followed.seen;
         detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
         newSetup = await followSetup(engine, s.spaceId, writes);
-        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
+        newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
           const sent = await engine.push();
           for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
           Object.assign(report.errors, sent.errors);

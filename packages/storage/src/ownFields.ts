@@ -194,3 +194,15 @@ export function ownColumns(headings: string[], fields: OwnField[]): { f: OwnFiel
   const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   return fields.flatMap((f) => { const at = flat(f.label) ? headings.findIndex((h) => flat(h) === flat(f.label)) : -1; return at < 0 ? [] : [{ f, at }]; });
 }
+
+/** A record with its own fields shown by name, for a person choosing between two versions of it. */
+export function spellOwn(data: Record<string, unknown>, fields: OwnField[]): Record<string, unknown> {
+  const { customFields: own, ...rest } = data ?? {};
+  if (!own || typeof own !== 'object') return data;
+  const out: Record<string, unknown> = { ...rest };
+  for (const [id, v] of Object.entries(own)) {
+    const f = fields.find((x) => x.id === id), name = f?.label ?? id;
+    out[name in rest ? `${name} (your field)` : name] = f ? showOwn(f, own as Record<string, unknown>) : v;
+  }
+  return out;
+}

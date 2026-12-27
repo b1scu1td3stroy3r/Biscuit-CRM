@@ -143,7 +143,7 @@ describe('loyalty', () => {
     await expect(giveLoyaltyReward(5, 'Rita', DAY)).rejects.toThrow('no loyalty scheme');
     await saveStructure({ ...(await loadStructure()), loyalty: l });
     const r = await giveLoyaltyReward(5, 'Rita', DAY);
-    expect(r).toMatchObject({ id: 'reward-A5-2026-01-01-1', codeFor: 5, limit: 1, contactIds: [], reward: true });
+    expect(r).toMatchObject({ id: 'reward-A5-5-2026-01-01-1', codeFor: 5, limit: 1, contactIds: [], reward: true });
     expect(r.code).toMatch(/^THANKS-[A-Z0-9]{6}$/);
     await expect(giveLoyaltyReward(5, 'Rita', DAY)).rejects.toThrow('haven’t earned');
     const b = await loadPriceBook();

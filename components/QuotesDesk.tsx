@@ -10,7 +10,7 @@ import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage
 import { allowedActions, isExpired, Quote, QuoteLine, quoteTotals, approvalFor } from '../packages/storage/src/quoting';
 import { convertToInvoice, convertToOrder, markAccepted, markDeclined, markSent, newQuote, revise, saveDraft, submitQuote } from '../packages/storage/src/quoteStore';
 import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { CompanyDetails, startingVat, vatProblem } from '../packages/storage/src/invoicing';
+import { CompanyDetails, startingVat, stockVat, vatProblem } from '../packages/storage/src/invoicing';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
@@ -120,7 +120,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     const f = bundleFigures(b, book.items);
     setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] }));
   };
-  const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: startingVat(company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
+  const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: stockVat(item, company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
   const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today, codeId) : undefined) : null), [editing, structure, book, codeId]);
@@ -231,7 +231,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             </div>
             <dl className="text-xs text-slate-300 grid grid-cols-2 gap-x-4 gap-y-0.5 justify-self-end">
               <dt>List price</dt><dd className="text-right">{gbp(totals.list)}</dd>
-              <dt>Discount ({totals.discountPct}%)</dt><dd className="text-right">−{gbp(totals.discount)}</dd>
+              <dt>Discount ({totals.discountPct}%)</dt><dd className="text-right">{totals.discount ? '−' : ''}{gbp(totals.discount)}</dd>
               <dt>Net</dt><dd className="text-right">{gbp(totals.net)}</dd>
               <dt>VAT</dt><dd className="text-right">{gbp(totals.vat)}</dd>
               <dt className="font-bold text-slate-100">Total</dt><dd className="text-right font-bold text-slate-100">{gbp(totals.total)}</dd>
