@@ -110,3 +110,25 @@ Below the workload table, say what each person can do and, if it runs out, when.
 Biscuit doesn't check certificates or stop you giving a job to someone without the skill. Skills only affect this answer.
 
 Each computer sets its own hours in a working day (7.5 to begin with), and only counts the leave and work it has.
+
+## Estimates and departments
+
+**Management → Estimates & departments**, for team leaders and above, covers you and the people you manage.
+
+### Are your estimates right?
+
+Biscuit compares the time work took with the time it was meant to take, for anything finished in the last 90 days.
+
+- **Jobs** count by themselves, from how long they were booked for and how long they took.
+- **Board items** need an hours column and time recorded against them. Open an item and use **Time spent**. The first hours column is the estimate.
+- **Tasks** need hours, and time recorded against them. In **Time** (Employee Hub or Finance), choose the task when you save your time.
+
+After 5 finished pieces of one kind of work, it says whether that kind takes longer than you think. Big pieces count for more than small ones. Anything unfinished that's already over its estimate is listed separately.
+
+Recorded time is shared with the team through team sync, so it can't be added to a **Just me** board. Board items and tasks count from the last day time was recorded on them, because Biscuit doesn't keep the day they were finished. Deleting an item keeps the time in people's own records.
+
+### Departments side by side
+
+For each department: how full its people are over three weeks from Monday, late work, hours recorded, how good its estimates are, tickets sorted out in time, and quotes accepted. It uses the same rules as Workload and ticket targets.
+
+It counts only what's recorded in Biscuit, and only people you manage, so a department can look quiet because it doesn't record its time. Work with nobody down for it goes to whoever recorded the most time on it. Tickets and tasks are matched to people by name. There are no money figures here; those are on Dashboards.

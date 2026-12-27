@@ -6,7 +6,7 @@ They find warning signs. None of them can tell you something is safe, and Biscui
 
 ## Payments on hold
 
-**Finance → Payables → Pay by bank file.** Most scams aimed at a business end in a payment, so this checks the payment, however the request arrived.
+**Finance → Money out → Bills to pay → Pay by bank file.** Most scams aimed at a business end in a payment, so this checks the payment, however the request arrived.
 
 - A supplier's bank details are on hold until someone confirms them: by ringing a number already held, face to face, or because that exact account has been paid before.
 - Change one digit and the payment is on hold again. "Paid before" isn't offered for a change.
@@ -25,7 +25,7 @@ If you pay from your bank's website instead, Biscuit shows where the supplier's 
 **Management → Business set-up → Paying suppliers.** A director or the MD turns it on, and it needs team sync. Only that person can turn it off again. If they leave, someone else sets it, and each computer is asked whether to follow them. Then:
 
 1. Someone types a supplier's new details and presses **Ask a colleague to check**.
-2. The details appear for the rest of the team in Finance → Payables. Somebody else checks them with the supplier and confirms.
+2. The details appear for the rest of the team in Finance → Money out → Bills to pay. Somebody else checks them with the supplier and confirms.
 3. Anyone in Finance can then pay. Change a digit and it starts again.
 
 Suppliers you'd already confirmed need confirming once more, by a second person.

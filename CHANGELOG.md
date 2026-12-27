@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Small fixes from testing on the live site** (27 December 2026)
+- Boards: Escape closes an item while you're in one of its boxes. If you'd changed that box, the first press still undoes the change.
+- Paying a bill: the suggested bank reference is the invoice number, without a cut-off `[PO: Di` on the end.
+- Bank details on hold: the message and guide name the screen as it is now, Finance → Money out → Bills to pay.
+
 **Security** (audit of 27 December 2026)
 - Webhook relay: Cloudflare's request logs are now turned off in the set-up file. They could keep visitors' IP addresses, and customers' emails from unsubscribe links, for up to 7 days. **If you have a relay, add the setting and deploy it again** ([how](workers/webhook-relay/README.md#deploy)). The privacy notice now says Cloudflare can restore deleted relay data for 30 days.
 - Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.
@@ -93,6 +98,7 @@
 - Meeting booking: tick **Let people book a meeting** on a website form for a page where they choose a free time. It can use your Google or Outlook calendar, leaves out bank holidays, takes each time once, and lets them cancel. Each booking becomes an enquiry. If you have a webhook relay, deploy it again first.
 - Live chat for your website: tick **Live chat too** on a website form and add one line to your site. Visitors can chat while someone in Biscuit has said they're here, and get the form the rest of the time. Each chat becomes an enquiry with everything that was said. If you have a webhook relay, deploy it again first.
 - Skills and qualifications (Management → Workload): what each person can do and when it runs out, with training passed in Biscuit counted by itself. **Can we take this on?** now checks that the people who are free can do the work.
+- Estimates and departments (Management): how long finished work took against its estimate, what's already gone over, and departments side by side. Time can be recorded on a task or a board item.
 - What needs your attention (Dashboards): late payers, quotes going cold, late tickets and projects, jobs left open, low stock and overloaded people, each with why and what to do. Fixed rules, not AI, and nothing leaves the computer.
 - Boards: work that repeats every week or month, and choices such as Approved that only a manager can make, with a record of who did.
 - All projects (Boards): every project from every board on one page, the ones needing attention first and why, with progress and linked costs against budget.

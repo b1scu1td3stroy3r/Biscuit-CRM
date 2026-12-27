@@ -10,7 +10,7 @@ A bill's photo isn't kept. An expense's is, as its receipt.
 
 ## Time
 
-Employee Hub → Time, Finance → Time, or Money → Time in the simple view. Use the timer or type the time. In Invoices, **Bill time…** makes a draft invoice from all of a customer's unbilled time. Time counts as billed while that invoice exists, so deleting the draft or voiding the invoice makes it billable again. Entries, with their rates, are shared through team sync.
+Employee Hub → Time, Finance → Time, or Money → Time in the simple view. Use the timer or type the time. Choose the task or board item it was for, and Biscuit compares it with the [estimate](boards-and-workload.md#estimates-and-departments). In Invoices, **Bill time…** makes a draft invoice from all of a customer's unbilled time. Time counts as billed while that invoice exists, so deleting the draft or voiding the invoice makes it billable again. Entries, with their rates, are shared through team sync.
 
 ## Budgets
 

@@ -12,6 +12,8 @@ import { downloadCsv } from '../packages/storage/src/csv';
 import { scopeOf } from '../packages/storage/src/progression';
 import { APPS, BoardApp, pointingAt, suggestApps } from '../packages/storage/src/boardApps';
 import { isProjectBoard } from '../packages/storage/src/portfolio';
+import { plannedOn } from '../packages/storage/src/estimates';
+import { onOf, parseTime, saveTime, showTime, TimeEntry } from '../packages/storage/src/timeTracking';
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import BoardRules from './BoardRules';
 import Portfolio from './Portfolio';
@@ -304,7 +306,7 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   const was = v === undefined ? '' : String(v);
   const [text, setText] = useState(was);
   const done = async () => { if (text !== was && !(await save(text.trim() === '' ? undefined : text))) setText(was); };
-  const key = (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter' && f.type !== 'notes') (e.target as HTMLElement).blur(); if (e.key === 'Escape') { setText(was); e.stopPropagation(); } };
+  const key = (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter' && f.type !== 'notes') (e.target as HTMLElement).blur(); if (e.key === 'Escape' && text !== was) { setText(was); e.stopPropagation(); } };
   const all = { 'aria-label': name, value: text, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), onBlur: done, onKeyDown: key };
   if (f.type === 'notes') return <textarea rows={4} maxLength={5000} className={box} {...all} />;
   const num = ['number', 'money', 'hours', 'percent'].includes(f.type);
@@ -338,11 +340,32 @@ function ItemPanel({ onGo, comments, board, item, d, error, set, act, me, onClos
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
+        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours') && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
       </div>
     </div>
+  );
+}
+
+/** Time recorded on an item, against its estimate. */
+function TimeSpent({ me, board, item, act }: { me: EmployeeProfile; board: WorkBoard; item: WorkItem; act: Act }) {
+  const [entries, setEntries] = useState<TimeEntry[]>([]);
+  const [form, setForm] = useState({ time: '', note: '' });
+  useEffect(() => { const s = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: (all) => setEntries(all.filter((e) => { const on = onOf(e); return on?.kind === 'item' && on.id === item.id; }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))), error: () => {} }); return () => s.unsubscribe(); }, [item.id]);
+  const minutes = entries.reduce((t, e) => t + e.minutes, 0), planned = plannedOn(board, item), spent = Math.round((minutes / 60) * 10) / 10, over = planned !== undefined && spent > planned;
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await act(async () => { const m = parseTime(form.time); if (!m) throw new Error('Type the time as 1:30, 1.5 or 90m.'); await saveTime({ employeeId: me.id, employeeName: me.name, date: today(), minutes: m, note: form.note.trim() || item.name, billable: false, on: { kind: 'item', id: item.id } }); })) setForm({ time: '', note: '' });
+  };
+  return (
+    <section aria-label="Time spent" className="space-y-2 border-t border-slate-800 pt-3">
+      <h3 className="text-sm font-bold">Time spent <span className={`font-normal ${over ? 'text-amber-200' : 'text-slate-400'}`}>({spent} h{planned !== undefined ? ` of ${planned} h estimated${over ? ', over' : ''}` : ', no estimate'})</span></h3>
+      {entries.length > 0 && <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-300">{entries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{e.date.split('-').reverse().join('/')}, {e.employeeName}{e.note !== item.name ? `: ${e.note}` : ''}</span><b className="tabular-nums">{showTime(e.minutes)}</b></li>)}</ul>}
+      <form onSubmit={add} className="flex gap-2"><input aria-label="Time spent today" className={`${input} !w-24 !py-1.5`} placeholder="1:30" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /><input aria-label="What you did" className={`${input} !py-1.5`} maxLength={200} placeholder="What you did (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /><button disabled={!form.time.trim()} className={quiet}>Add</button></form>
+      <p className="text-xs text-slate-500">Adds to your own time for today, not billed. For another day, or to bill it, use Time in the Employee Hub or Finance.</p>
+    </section>
   );
 }
 
