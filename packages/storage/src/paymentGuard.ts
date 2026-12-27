@@ -55,8 +55,8 @@ export function tidyBank(d?: Partial<BankDetails>): BankDetails | null {
 export const sameBank = (a?: BankDetails | null, b?: BankDetails | null) => !!a && !!b && a.sortCode === b.sortCode && a.accountNumber === b.accountNumber;
 
 export interface Held {
-  /** missing: not filled in yet. new: never confirmed. changed: different from the ones confirmed. ok: confirmed. */
-  state: 'missing' | 'new' | 'changed' | 'ok';
+  /** missing: not filled in yet. new: never confirmed. changed: different from the ones confirmed. waiting: somebody else has to confirm. ok: confirmed. */
+  state: 'missing' | 'new' | 'changed' | 'waiting' | 'ok';
   last?: BankCheck;
 }
 
@@ -70,7 +70,7 @@ export function bankState(name: string, banks: Banks, checks: Checks): Held {
   if (!last) return { state: 'new' };
   return { state: sameBank(now, tidyBank(last)) ? 'ok' : 'changed', last };
 }
-export const isHeld = (h: Held) => h.state === 'new' || h.state === 'changed';
+export const isHeld = (h: Held) => h.state === 'new' || h.state === 'changed' || h.state === 'waiting';
 
 /** Things worth a second look, whatever has been confirmed. */
 export function bankWarnings(name: string, banks: Banks): string[] {

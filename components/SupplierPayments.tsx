@@ -11,6 +11,10 @@ import { localDocs } from '../packages/storage/src/localDocs';
 import { checkBatch, PayerAccount } from '../packages/storage/src/bacs';
 import { billReference } from '../packages/storage/src/supplierBills';
 import { BANK_KEY, bankState, bankWarnings, BankDetails, confirmBank, Held, HOW_LABEL, HowChecked, isHeld, loadBanks, loadChecks, numbersHeld, storedBanksAndChecks, supplierKey, tidyBank } from '../packages/storage/src/paymentGuard';
+import { loadBook, storedBook, teamBankState, TeamHeld } from '../packages/storage/src/bankVotes';
+import { loadStructure } from '../packages/storage/src/approvals';
+import { BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
+import { shareBankVote } from '../packages/storage/src/sync/teamSync';
 import { cancelPaymentFile, makePaymentFile, PayableBill, waitingToPay } from '../packages/storage/src/supplierPayments';
 
 const field = 'rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:border-emerald-400 focus:outline-hidden';
@@ -18,11 +22,25 @@ const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDig
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const spaced = (b: BankDetails) => `${b.sortCode.replace(/(\d\d)(?=\d)/g, '$1-')}, ${b.accountNumber}`;
 
+/** Whether this business wants two people, kept up to date with team sync. Null until it's known. */
+function useTwoPeople(): boolean | null {
+  const [two, setTwo] = useState<boolean | null>(null);
+  useEffect(() => {
+    const read = () => { loadStructure().then((s) => setTwo(!!s.twoForPayments)).catch(() => {}); };
+    read();
+    const on = ['biscuit-contacts-changed', BANK_VOTES_EVENT];
+    on.forEach((e) => window.addEventListener(e, read));
+    return () => on.forEach((e) => window.removeEventListener(e, read));
+  }, []);
+  return two;
+}
+
 /** One line on where a supplier's details stand, with the warnings that apply. */
-export function BankStatus({ name, held, warnings }: { name: string; held: Held; warnings: string[] }) {
+export function BankStatus({ name, held, warnings }: { name: string; held: TeamHeld; warnings: string[] }) {
   return (
     <div className="space-y-1 text-[11px]">
-      {held.state === 'ok' && held.last && <p className="flex items-start gap-1.5 text-emerald-300"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" /> Confirmed {day(held.last.at)} by {held.last.by}: {HOW_LABEL[held.last.how] || 'checked'}{held.last.number ? ` (${held.last.number})` : ''}.</p>}
+      {held.state === 'ok' && held.last && <p className="flex items-start gap-1.5 text-emerald-300"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" /> Confirmed {day(held.last.at)} by {held.last.by}: {HOW_LABEL[held.last.how] || 'checked'}{held.last.number ? ` (${held.last.number})` : ''}.{held.enteredBy ? ` Entered by ${held.enteredBy}.` : ''}</p>}
+      {held.state === 'waiting' && <p className="flex items-start gap-1.5 text-amber-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: {held.mine ? `you entered these, so somebody else needs to confirm them with ${name}. They’ll see it in Finance → Payables.` : `${held.enteredBy} entered these. Check them with ${name}, then confirm.`}{held.last && ` They were ${spaced(held.last)}, confirmed on ${day(held.last.at)}.`}</p>}
       {held.state === 'new' && <p className="flex items-start gap-1.5 text-amber-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: nobody has confirmed these bank details with {name}.</p>}
       {held.state === 'changed' && held.last && <p className="flex items-start gap-1.5 font-semibold text-rose-300"><ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" /> On hold: these are different from the details confirmed on {day(held.last.at)} ({spaced(held.last)}).</p>}
       {held.state === 'missing' && <p className="text-slate-400">Add a 6-digit sort code and 8-digit account number.</p>}
@@ -34,7 +52,8 @@ export function BankStatus({ name, held, warnings }: { name: string; held: Held;
 /** The reminder shown before a bill is paid by hand from the bank's own website. */
 export function PayByHandNote({ name }: { name: string }) {
   const banks = loadBanks();
-  const held = bankState(name, banks, loadChecks());
+  const two = useTwoPeople();
+  const held: TeamHeld = two ? teamBankState(name, banks, loadBook()) : bankState(name, banks, loadChecks());
   return (
     <div className="space-y-2 rounded-xl border border-slate-700 bg-slate-950 p-3">
       <BankStatus name={name} held={held.state === 'missing' ? { state: 'new' } : held} warnings={bankWarnings(name, banks)} />
@@ -43,14 +62,14 @@ export function PayByHandNote({ name }: { name: string }) {
   );
 }
 
-function ConfirmBank({ name, seen, first, by, numbers, onDone }: { name: string; seen: BankDetails; first: boolean; by: string; numbers: string[]; onDone: (error?: string) => void }) {
+function ConfirmBank({ name, seen, first, two, by, numbers, onDone }: { name: string; seen: BankDetails; first: boolean; two: boolean; by: string; numbers: string[]; onDone: (error?: string) => void }) {
   const [how, setHow] = useState<HowChecked | ''>('');
   const [number, setNumber] = useState(numbers[0] || '');
   const [busy, setBusy] = useState(false);
   const save = async () => {
     if (!how) return;
     setBusy(true);
-    try { await confirmBank(name, seen, how, by, number); onDone(); } catch (err) { onDone(err instanceof Error ? err.message : 'That wasn’t saved.'); } finally { setBusy(false); }
+    try { await (two ? shareBankVote({ supplier: name, seen, act: 'confirmed', name: by, how, number }) : confirmBank(name, seen, how, by, number)); onDone(); } catch (err) { onDone(err instanceof Error ? err.message : 'That wasn’t saved.'); } finally { setBusy(false); }
   };
   const option = (value: HowChecked, label: string) => (
     <label className="flex items-start gap-2 text-xs text-slate-200"><input type="radio" name={`how-${supplierKey(name)}`} checked={how === value} onChange={() => setHow(value)} className="mt-0.5" /> {label}</label>
@@ -80,6 +99,9 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
   });
   const [banks, setBanks] = useState(loadBanks);
   const [checks, setChecks] = useState(loadChecks);
+  const two = useTwoPeople();
+  const [book, setBook] = useState(loadBook);
+  const [sending, setSending] = useState('');
   const [refs, setRefs] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState('');
@@ -90,12 +112,25 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
   const unpaid = bills.filter(waitingToPay);
   const list = unpaid.filter((b) => !b.bacsBatchRef);
   const files = [...new Set(unpaid.map((b) => b.bacsBatchRef).filter(Boolean))] as string[];
-  const stateOf = (b: PayableBill) => bankState(b.counterparty, banks, checks);
+  // Nothing can be ticked until it's known which rule applies.
+  const stateOf = (b: PayableBill): TeamHeld => (two === null ? { state: 'missing' } : two ? teamBankState(b.counterparty, banks, book) : bankState(b.counterparty, banks, checks));
   const ready = list.filter((b) => stateOf(b).state === 'ok');
   const chosen = ready.filter((b) => picked.has(b.id));
   const problems = chosen.length ? checkBatch(payer, chosen.map((b) => ({ id: b.id, payeeName: b.counterparty, ...tidyBank(banks[supplierKey(b.counterparty)])!, amount: b.grossAmount, reference: refs[b.id] ?? billReference(b) }))) : [];
 
-  const refresh = async () => { const now = await storedBanksAndChecks(); setBanks(now.banks); setChecks(now.checks); };
+  const refresh = async () => { const now = await storedBanksAndChecks(); setBanks(now.banks); setChecks(now.checks); setBook(await storedBook()); };
+  useEffect(() => {
+    const f = () => { refresh().catch(() => {}); };
+    window.addEventListener(BANK_VOTES_EVENT, f);
+    return () => window.removeEventListener(BANK_VOTES_EVENT, f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const sendForCheck = async (b: PayableBill, seen: BankDetails) => {
+    setSending(b.id); setNotice(null);
+    try { await shareBankVote({ supplier: b.counterparty, seen, act: 'entered', name: currentUser }); setNotice({ ok: true, text: `Sent. ${b.counterparty} can be paid once a colleague has confirmed the details.` }); }
+    catch (err) { setNotice({ ok: false, text: err instanceof Error ? err.message : 'That wasn’t sent.' }); }
+    finally { setSending(''); await refresh().catch(() => {}); }
+  };
   const saveBank = (name: string, part: Partial<BankDetails>) => {
     const key = supplierKey(name);
     const next = { ...banks, [key]: { sortCode: '', accountNumber: '', ...(Object.hasOwn(banks, key) ? banks[key] : {}), ...part } };
@@ -150,8 +185,9 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
                 <span className="font-mono text-sm font-bold text-white">{money(b.grossAmount)}</span>
               </div>
               <BankStatus name={b.counterparty} held={held} warnings={bankWarnings(b.counterparty, banks)} />
-              {isHeld(held) && seen && (confirming === b.id
-                ? <ConfirmBank name={b.counterparty} seen={seen} first={held.state === 'new'} by={currentUser} numbers={numbersHeld(b.counterparty, contacts)} onDone={(error) => { setNotice(error ? { ok: false, text: error } : null); setConfirming(''); refresh().catch(() => {}); }} />
+              {two && seen && (held.state === 'new' || held.state === 'changed') && <button type="button" disabled={!!sending} onClick={() => sendForCheck(b, seen)} className="rounded-lg border border-amber-500/50 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/10 disabled:opacity-50">{sending === b.id ? 'Sending…' : 'Ask a colleague to check'}</button>}
+              {(two ? held.state === 'waiting' && !held.mine : isHeld(held)) && seen && (confirming === b.id
+                ? <ConfirmBank name={b.counterparty} seen={seen} first={two ? !held.last : held.state === 'new'} two={!!two} by={currentUser} numbers={numbersHeld(b.counterparty, contacts)} onDone={(error) => { setNotice(error ? { ok: false, text: error } : null); setConfirming(''); refresh().catch(() => {}); }} />
                 : <button type="button" onClick={() => setConfirming(b.id)} className="rounded-lg border border-amber-500/50 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/10">I’ve checked with them</button>)}
             </li>
           );

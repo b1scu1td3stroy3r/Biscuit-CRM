@@ -21,6 +21,8 @@ export interface BusinessStructure {
   orders: { types: OrderType[]; partShipments: boolean; customerPoOver?: number };
   rules: ApprovalRule[];
   leave: LeaveApproval;
+  /** One person enters a supplier's bank details, and a different one confirms them (bankVotes.ts). */
+  twoForPayments?: boolean;
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -92,6 +94,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     orders: { ...p.orders, ...(raw?.orders || {}), types: raw?.orders?.types?.length ? raw.orders.types.filter((t) => t in ORDER_TYPE_LABEL) : p.orders.types },
     rules: Array.isArray(raw?.rules) ? raw!.rules.filter((r) => r && r.kind in RULE_LABEL && r.threshold >= 0 && [1, 2, 3].includes(r.rank)) : p.rules,
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
+    ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
   };
 }
 

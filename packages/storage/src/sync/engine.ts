@@ -125,6 +125,18 @@ export class SyncEngine {
     return this.state.deviceId;
   }
 
+  /**
+   * The account behind the version of a record that's showing, or this device's
+   * own if `version` is null, exactly as the storage recorded it. Unlike
+   * updatedBy, it's the same on every device, and never a name someone typed.
+   * Empty until this device has written something to the space.
+   */
+  authorOf(r: { spaceId: string; version: string | null }): string {
+    const device = r.version === null ? this.state.deviceId : r.version.slice(23);
+    const known = this.state.deviceAuthors[r.spaceId] ?? {};
+    return Object.hasOwn(known, device) ? known[device] : '';
+  }
+
   // Hybrid logical clock: never goes backwards, and moves past any version seen.
   private tick(seen?: string): string {
     const c = this.state.clock;
@@ -287,6 +299,7 @@ export class SyncEngine {
         if (res.ok) {
           // Acknowledged only after the provider confirmed the write.
           this.state.nextSeq[spaceId] = batch.seq + 1;
+          (this.state.deviceAuthors[spaceId] ??= {})[this.state.deviceId] = res.value.author;
           (this.state.cursors[spaceId] ??= {})[this.state.deviceId] = batch.seq;
           this.state.outbox[spaceId] = this.state.outbox[spaceId].slice(changes.length);
           delete this.state.spaceErrors[spaceId];
@@ -356,6 +369,7 @@ export class SyncEngine {
       // Our own batches written before a crash: make sure we never reuse their numbers.
       for (const own of listed.value.filter((b) => b.deviceId === this.state.deviceId)) {
         if (own.seq >= (this.state.nextSeq[space.id] ?? 1)) this.state.nextSeq[space.id] = own.seq + 1;
+        if (own.seq === cursor[this.state.deviceId]) knownAuthors[this.state.deviceId] ??= own.author;
       }
 
       const authors = (this.state.deviceAuthors[space.id] ??= {});

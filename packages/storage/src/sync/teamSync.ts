@@ -31,6 +31,7 @@ import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
+import { Cast, castBankVote, followBankVotes } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import type { SyncReport } from './engine';
@@ -102,7 +103,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line',
+  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check',
 };
 
 export interface TeamSyncResult {
@@ -451,6 +452,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           Object.assign(report.errors, sent.errors);
         }
       }
+      await followBankVotes(engine, s.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of SYNCED_TABLES) {
         const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -577,6 +579,20 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
     setLedgerSharing(engine, s.spaceId, { on, scheme, by, at: new Date().toISOString() });
     await save(s, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
   }).then(() => runTeamSyncNow().then(() => undefined));
+}
+
+/** Sends a supplier's bank details for a colleague to check, or confirms a colleague's, and shares it at once. */
+export async function shareBankVote(c: Cast): Promise<void> {
+  await serial(async () => {
+    const s = loadTeamSyncSettings();
+    if (!s?.enabled) throw new Error('Two people are needed for this, so switch team sync on first (More → Share with your team).');
+    const saved = await loadSaved(s);
+    const engine = new SyncEngine(storeFor(s), saved.engine);
+    await castBankVote(engine, s.spaceId, c);
+    await save(s, { ...saved, engine: engine.exportState() });
+  });
+  const done = await runTeamSyncNow();
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

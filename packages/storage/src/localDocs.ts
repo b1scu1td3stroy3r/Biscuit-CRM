@@ -32,6 +32,7 @@ export const LOCAL_DOC_KEYS = [
   'biscuit_crm_procurement_vendors',
   'biscuit_crm_supplier_bank_checks',
   'biscuit_crm_supplier_bank_details',
+  'biscuit_crm_supplier_bank_votes',
   'biscuit_dept_ownership',
 ] as const;
 export type LocalDocKey = (typeof LOCAL_DOC_KEYS)[number];

@@ -18,7 +18,21 @@ Details saved before this was added need confirming once.
 
 If you pay from your bank's website instead, Biscuit shows where the supplier's details stand before you mark the bill as paid. It can't stop a payment made outside it.
 
-**Limits:** one person can both change and confirm. If you can, have someone else confirm. Confirmations stay on the computer they were made on and in its backups; they aren't shared by team sync.
+**Limits:** unless you turn on two people (below), one person can both change and confirm, and confirmations stay on the computer they were made on and in its backups.
+
+### Two people
+
+**Management → Business set-up → Paying suppliers.** A director or the MD turns it on, and it needs team sync. Then:
+
+1. Someone types a supplier's new details and presses **Ask a colleague to check**.
+2. The details appear for the rest of the team in Finance → Payables. Somebody else checks them with the supplier and confirms.
+3. Anyone in Finance can then pay. Change a digit and it starts again.
+
+Suppliers you'd already confirmed need confirming once more, by a second person.
+
+- **Who counts as a different person:** on Google Drive or SharePoint, a different account, as Google or Microsoft records it. Typing someone else's name makes no difference. On a shared folder or your own server, Biscuit can only tell **computers** apart, so one person with two computers could do both parts.
+- **Who can see them:** everyone in the team space can read these bank details.
+- **What it can't stop:** someone who changes Biscuit on their own computer, turns the rule off, or pays from the bank's website. Ask your bank for two-person approval as well: that's the check that holds the money.
 
 ## Scam check: emails and messages
 
