@@ -9,20 +9,22 @@ import { db } from '../packages/storage/src/db';
 import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
 import { AiState, aiState, getAi, understandWithAi } from '../packages/storage/src/askAi';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
-import { waitingPayouts } from '../packages/storage/src/cardPayouts';
-import { bankBalance, cashFlow, CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
+import { CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
+import { forecast } from '../packages/storage/src/cashForecast';
+import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement' };
-const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT' };
+const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement', payroll: 'Open Wages and PAYE' };
+const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT', hmrc: 'what you owe HMRC' };
 
 async function records(): Promise<Records> {
   const today = new Date().toISOString().slice(0, 10);
-  const [invoices, ledger, bills, budgets, saved] = await Promise.all([db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray(), db.settings.get(BUDGET_KEY), db.settings.get(PLAN_KEY)]);
+  const [invoices, ledger, bills, budgets, saved, pay] = await Promise.all([db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray(), db.settings.get(BUDGET_KEY), db.settings.get(PLAN_KEY), db.settings.get(PAYROLL_KEY)]);
   const plan = { items: [], ...((saved?.value as CashPlan) ?? {}) } as CashPlan;
+  const quarterly = readPayroll(pay?.value).quarterly;
   return {
-    today, invoices, ledger, bills: bills as AskBill[], startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth,
-    flow: ledger.length || invoices.length ? cashFlow({ today, start: plan.balance?.amount ?? bankBalance(ledger, today), invoices, bills: bills as WaitingBill[], plan: plan.items, withStripe: waitingPayouts(ledger).reduce((a, w) => a + w.amount, 0) }) : null,
+    quarterly, today, invoices, ledger, bills: bills as AskBill[], startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth,
+    flow: ledger.length || invoices.length ? forecast({ today, invoices, ledger, bills: bills as WaitingBill[], plan, quarterly }) : null,
   };
 }
 
@@ -71,7 +73,7 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
         {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}
         {said && !a && (
           <div className="space-y-2 text-sm">
-            <p>I can’t answer that one. I can tell you about sales, costs, profit, VAT, who owes you, what you owe, your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
+            <p>I can’t answer that one. I can tell you about sales, costs, profit, VAT, who owes you, what you owe, what HMRC is owed, your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
             {ai === 'needs_download' && <p className="text-xs text-slate-400"><button onClick={download} disabled={!!busy} className="text-amber-300 underline">Let your browser’s AI help with the wording</button>. It’s free and runs on this computer, but the browser has to download several gigabytes first. It only sees your question, never your figures.</p>}
           </div>
         )}

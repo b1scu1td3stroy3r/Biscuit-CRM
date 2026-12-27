@@ -29,7 +29,7 @@ export async function getAi(onProgress: (part: number) => void): Promise<void> {
 const PERIODS = ['none', 'today', 'this week', 'last week', 'this month', 'last month', 'this quarter', 'last quarter', 'this year', 'last year', 'this tax year', 'last tax year'];
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['topic', 'period', 'kind'], properties: { topic: { type: 'string', enum: [...TOPICS.filter((t) => t !== 'customer' && t !== 'supplier'), 'none'] }, period: { type: 'string', enum: PERIODS }, kind: { type: 'string', enum: ['none', ...KIND_CODES] } } };
 const ABOUT = `You sort questions a small business owner asks about their money. Reply with JSON only. Never answer the question.
-topic: owed (money customers owe the business), late (customers' overdue invoices), bills (money the business owes), sales (income), costs (spending), profit (profit or loss), customers (who the best customers are), biggest_costs (what costs the most), bank (money in the bank now), cash (whether money will run out later), vat (VAT due), none (anything else, including advice).
+topic: owed (money customers owe the business), late (customers' overdue invoices), bills (money the business owes), sales (income), costs (spending), profit (profit or loss), customers (who the best customers are), biggest_costs (what costs the most), bank (money in the bank now), cash (whether money will run out later), vat (VAT due), hmrc (everything owed to HMRC now: PAYE, CIS and VAT), none (anything else, including advice).
 period: the time asked about, or none.
 kind: only for costs, one of ${KIND_WORDS}, or none.`;
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Ask about your money could be wrong once there was a payday** (27 December 2026)
+- "Will I run out of money?" left out wages, PAYE and pensions waiting in Payroll, so it could say you were fine when Cash coming up said you weren't. Both now use the same forecast.
+- "Do I owe HMRC anything?" said there were no bills to pay, whatever you owed. It now adds up PAYE, CIS and VAT so far, and says what it leaves out.
+- "What do I owe?" includes unpaid wages, PAYE and pensions.
+- "How much did I invoice in November?" is understood.
+- Escape closes the shift form in the rota.
+
 **Small fixes from testing on the live site** (27 December 2026)
 - Boards: Escape closes an item while you're in one of its boxes. If you'd changed that box, the first press still undoes the change.
 - Paying a bill: the suggested bank reference is the invoice number, without a cut-off `[PO: Di` on the end.
