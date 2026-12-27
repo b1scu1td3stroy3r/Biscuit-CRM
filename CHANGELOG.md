@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Small fixes from testing on the live site** (27 December 2026)
+- Boards: Escape closes an item while you're in one of its boxes. If you'd changed that box, the first press still undoes the change.
+- Paying a bill: the suggested bank reference is the invoice number, without a cut-off `[PO: Di` on the end.
+- Bank details on hold: the message and guide name the screen as it is now, Finance → Money out → Bills to pay.
+
 **Security** (audit of 27 December 2026)
 - Webhook relay: Cloudflare's request logs are now turned off in the set-up file. They could keep visitors' IP addresses, and customers' emails from unsubscribe links, for up to 7 days. **If you have a relay, add the setting and deploy it again** ([how](workers/webhook-relay/README.md#deploy)). The privacy notice now says Cloudflare can restore deleted relay data for 30 days.
 - Own servers and folders: a signed change now names the space it was written for, so one can't be copied into another space and pass as genuine. Don't rename a shared space's folder; create a new space instead.

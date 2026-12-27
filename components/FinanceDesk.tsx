@@ -1701,7 +1701,7 @@ export default function FinanceDesk({
                               setPayMethod('Bank Transfer');
                               setPaidGBP('');
                               setBankDetails({
-                                remittanceRef: `BACS-${tx.reference.substring(0, 12)}`
+                                remittanceRef: `BACS-${tx.reference.split(' [PO:')[0].substring(0, 12)}`
                               });
                             }}
                             className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm transition"
