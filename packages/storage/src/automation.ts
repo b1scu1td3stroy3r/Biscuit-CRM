@@ -38,14 +38,19 @@ export type Condition =
   | { kind: 'in_group' | 'not_in_group'; groupId: string }
   | { kind: 'value_at_least'; amount: number }
   | { kind: 'quote_unanswered' }
-  | { kind: 'invoice_unpaid' };
+  | { kind: 'invoice_unpaid' }
+  /** What a customer has done. About the quote or invoice that set it off, or else anything since they started. */
+  | { kind: 'quote_accepted' | 'quote_declined' | 'invoice_paid' | 'bought' | 'in_touch' };
 
 export type Step =
   | { id: string; kind: 'wait'; amount: number; unit: 'hours' | 'days' }
   | { id: string; kind: 'only_if'; condition: Condition }
   | { id: string; kind: 'email'; subject: string; body: string; /** About something they bought or asked for, so not marketing. */ service: boolean }
   | { id: string; kind: 'task'; title: string; dueInDays: number }
-  | { id: string; kind: 'move'; stage: Contact['stage'] };
+  | { id: string; kind: 'move'; stage: Contact['stage'] }
+  /** Two ways to go. With `within`, it waits that long for it to happen, and takes the yes side as soon as it does. Both sides carry on to the steps after it. `readonly` because Dexie's types can't follow a list inside itself. */
+  | { id: string; kind: 'split'; condition: Condition; within?: { amount: number; unit: 'hours' | 'days' }; yes: readonly Step[]; no: readonly Step[] }
+  | { id: string; kind: 'finish' };
 
 export interface Match { key: string; contactId: number; /** The quote, invoice or ticket that set it off. */ ref?: string }
 
@@ -90,12 +95,14 @@ export interface AutomationRun {
   contactId: number;
   contactName: string;
   ref?: string;
-  /** A copy, so editing the automation doesn't change what someone part-way through gets. */
+  /** A copy, so editing the automation doesn't change what someone part-way through gets. At a split, the side they took is put in after it, so this is always one list. */
   steps: Step[];
   at: number;
   status: RunStatus;
   dueAt: string;
   claimedAt?: string;
+  /** Waiting at a split until then for something to happen. */
+  deadline?: string;
   /** Someone has read this step's email and pressed Send. */
   approved?: boolean;
   /** The address they were shown when they pressed it. */
@@ -119,6 +126,8 @@ export function newStep(kind: Step['kind']): Step {
     case 'email': return { id, kind, subject: '', body: 'Hi {{firstName|there}},\n\n\n\nBest wishes,\n{{senderName}}', service: false };
     case 'task': return { id, kind, title: 'Call {{name}}', dueInDays: 1 };
     case 'move': return { id, kind, stage: 'Callback' };
+    case 'split': return { id, kind, condition: { kind: 'quote_accepted' }, within: { amount: 5, unit: 'days' }, yes: [], no: [] };
+    case 'finish': return { id, kind };
   }
 }
 
@@ -176,6 +185,42 @@ STARTERS.push({
   ) }),
 });
 
+STARTERS.push({
+  title: 'Thank or remind after a quote', about: 'If they accept within five days, thank them and remind you to book it in. If not, email them, then remind you to call.',
+  make: () => newAutomation(undefined, { name: 'Thank or remind after a quote', trigger: { kind: 'quote_sent' }, steps: steps({
+    kind: 'split', condition: { kind: 'quote_accepted' }, within: { amount: 5, unit: 'days' },
+    yes: steps(
+      { kind: 'email', subject: 'Thank you for going ahead', body: letter('Thanks for accepting our quote. I’ll be in touch soon to agree what happens next.'), service: true },
+      { kind: 'task', title: 'Agree dates with {{name}}', dueInDays: 1 },
+    ),
+    no: steps(
+      // So nobody who has turned it down is chased.
+      { kind: 'only_if', condition: { kind: 'quote_unanswered' } },
+      { kind: 'email', subject: 'Any questions about your quote?', body: letter('I wanted to check you’d had our quote. Is there anything you’d like changed or explained?'), service: true },
+      { kind: 'wait', amount: 3, unit: 'days' },
+      { kind: 'only_if', condition: { kind: 'quote_unanswered' } },
+      { kind: 'task', title: 'Call {{name}} about their quote', dueInDays: 1 },
+    ),
+  }) }),
+});
+
+export const MAX_STEPS = 60, MAX_DEPTH = 3;
+/** Every step, inside splits too, with where it is: "3", or "3, yes, 1". */
+export function allSteps(list: readonly Step[], before = '', depth = 1): { step: Step; at: string; depth: number }[] {
+  return list.flatMap((step, i) => {
+    const at = `${before}${i + 1}`;
+    return [{ step, at, depth }, ...(step.kind === 'split' ? [...allSteps(step.yes, `${at}, yes, `, depth + 1), ...allSteps(step.no, `${at}, no, `, depth + 1)] : [])];
+  });
+}
+type Checks = Extract<Step, { kind: 'only_if' | 'split' }>;
+const isCheck = (s: Step): s is Checks => s.kind === 'only_if' || s.kind === 'split';
+/** Groups its checks ask about. */
+export const groupsUsed = (list: readonly Step[]): string[] => allSteps(list).flatMap(({ step: s }) => (isCheck(s) && 'groupId' in s.condition ? [s.condition.groupId] : []));
+
+/** Things that can happen while it waits. The rest are already so, or can only stop being so. */
+const CAN_HAPPEN = new Set<Condition['kind']>(['quote_accepted', 'quote_declined', 'invoice_paid', 'bought', 'in_touch', 'stage_is', 'in_group', 'value_at_least']);
+export const canWaitFor = (c: Condition) => CAN_HAPPEN.has(c.kind);
+
 /** What stops an automation being switched on. `groups` are the ones that work; leave it out if they haven't been read. */
 export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, 'id'>[]): string[] {
   const out: string[] = [];
@@ -183,9 +228,12 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
   if (a.trigger.kind === 'joins_group' && gone(a.trigger.groupId)) out.push('Choose the group that starts it.');
   if (!a.name.trim()) out.push('Give it a name.');
   if (a.trigger.kind === 'stage' && !a.trigger.stage) out.push('Choose the pipeline stage that starts it.');
-  if (!a.steps.some(s => s.kind === 'email' || s.kind === 'task' || s.kind === 'move')) out.push('Add an email, a task or a move, so it does something.');
-  a.steps.forEach((s, i) => {
-    const at = `Step ${i + 1}: `;
+  const every = allSteps(a.steps);
+  if (every.length > MAX_STEPS) out.push(`Keep it to ${MAX_STEPS} steps.`);
+  if (every.some(x => x.depth > MAX_DEPTH + 1)) out.push(`Keep splits inside splits to ${MAX_DEPTH} deep.`);
+  if (!every.some(({ step: s }) => s.kind === 'email' || s.kind === 'task' || s.kind === 'move')) out.push('Add an email, a task or a move, so it does something.');
+  every.forEach(({ step: s, at: place }) => {
+    const at = `Step ${place}: `;
     if (s.kind === 'wait' && !(s.amount > 0 && s.amount <= 365)) out.push(`${at}wait between 1 and 365.`);
     if (s.kind === 'task' && !s.title.trim()) out.push(`${at}say what the task is.`);
     if (s.kind === 'task' && !(s.dueInDays >= 0 && s.dueInDays <= 365)) out.push(`${at}the task is due within 0 to 365 days.`);
@@ -195,13 +243,23 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
     }
     const bad = s.kind === 'email' ? [...unknownMergeFields(s.subject), ...unknownMergeFields(s.body)] : s.kind === 'task' ? unknownMergeFields(s.title) : [];
     if (bad.length) out.push(`${at}Biscuit doesn’t know ${bad.map(b => `{{${b}}}`).join(', ')}.`);
-    if (s.kind === 'only_if') {
+    if (s.kind === 'split') {
+      if (!s.yes.length && !s.no.length) out.push(`${at}add a step to the yes or the no side.`);
+      if (s.within && !(s.within.amount > 0 && s.within.amount <= 365)) out.push(`${at}wait between 1 and 365.`);
+      // Stopping early would end it for them before the yes side could run.
+      const buys = s.condition.kind === 'bought' || s.condition.kind === 'quote_accepted';
+      if (a.stopWhen?.includes('bought') && buys && s.yes.length) out.push(`${at}untick “stop early if they buy”, or its yes side would never run.`);
+      if (a.stopWhen?.includes('in_touch') && s.condition.kind === 'in_touch' && s.yes.length) out.push(`${at}untick “stop early if they get in touch”, or its yes side would never run.`);
+    }
+    if (isCheck(s)) {
       if (s.condition.kind === 'quote_unanswered' && a.trigger.kind !== 'quote_sent') out.push(`${at}“no answer to the quote” needs the automation to start when a quote is sent.`);
       if (s.condition.kind === 'invoice_unpaid' && a.trigger.kind !== 'invoice_overdue') out.push(`${at}“invoice still unpaid” needs the automation to start when an invoice goes overdue.`);
       if ((s.condition.kind === 'in_group' || s.condition.kind === 'not_in_group') && gone(s.condition.groupId)) out.push(`${at}choose a group.`);
       if (s.condition.kind === 'source_is' && !s.condition.source.trim()) out.push(`${at}choose a lead source.`);
     }
   });
+  const dead = (list: readonly Step[]): boolean => list.some((s, i) => (s.kind === 'finish' && i < list.length - 1) || (s.kind === 'split' && (dead(s.yes) || dead(s.no))));
+  if (dead(a.steps)) out.push('Steps after “Finish” never run, so move or remove them.');
   return out;
 }
 
@@ -230,8 +288,12 @@ export function matches(a: Pick<Automation, 'trigger'>, w: World, at: string): M
   return out;
 }
 
+type Asked = Pick<AutomationRun, 'contactId' | 'startedAt' | 'ref'>;
+const decided = (status: 'accepted' | 'declined') => (q: Quote) => q.status === status || (status === 'accepted' && q.status === 'converted');
+
 /** Whether to carry on. A quote or invoice that has gone counts as no. */
-export function holds(c: Condition, contact: Contact, ref: string | undefined, w: Pick<World, 'quotes' | 'invoices' | 'inGroup'>): boolean {
+export function holds(c: Condition, contact: Contact, run: Asked, w: World, trigger: Automation['trigger']): boolean {
+  const { ref } = run, day = run.startedAt.slice(0, 10);
   switch (c.kind) {
     case 'stage_is': return contact.stage === c.stage;
     case 'stage_is_not': return contact.stage !== c.stage;
@@ -241,7 +303,36 @@ export function holds(c: Condition, contact: Contact, ref: string | undefined, w
     case 'value_at_least': return (Number(contact.dealValue) || 0) >= c.amount;
     case 'quote_unanswered': return w.quotes.some(q => q.id === ref && q.status === 'sent');
     case 'invoice_unpaid': return w.invoices.some(i => i.id === ref && isOpen(i));
+    case 'quote_accepted': case 'quote_declined': {
+      const is = decided(c.kind === 'quote_accepted' ? 'accepted' : 'declined');
+      if (trigger.kind === 'quote_sent' && ref) return w.quotes.some(q => q.id === ref && is(q));
+      return w.quotes.some(q => q.contactId === run.contactId && is(q) && q.id !== ref && String(q.decidedOn || '') >= day && q.updatedAt > run.startedAt);
+    }
+    case 'invoice_paid': {
+      if (trigger.kind === 'invoice_overdue' && ref) return w.invoices.some(i => i.id === ref && i.status === 'paid');
+      return w.invoices.some(i => i.status === 'paid' && !i.importedFrom && i.id !== ref && belongsTo(i, contact as any) && i.payments.some(p => p.date >= day) && i.updatedAt > run.startedAt);
+    }
+    case 'bought': case 'in_touch': return !!stopReason({ stopWhen: [c.kind], trigger }, run, contact, w);
   }
+}
+
+/**
+ * Why a split can't be answered, or null. "No" there means doing something, such
+ * as sending a reminder, so not knowing must never be taken for no.
+ */
+export function cantTell(c: Condition, run: Asked, w: World, trigger: Automation['trigger']): string | null {
+  if ((c.kind === 'in_group' || c.kind === 'not_in_group') && !w.inGroup?.(c.groupId)) return 'the group it asks about has gone';
+  if (trigger.kind === 'quote_sent' && run.ref && (c.kind === 'quote_accepted' || c.kind === 'quote_declined' || c.kind === 'quote_unanswered')) {
+    const q = w.quotes.find(x => x.id === run.ref);
+    if (!q) return 'the quote has gone';
+    // The new version set this off again, so carrying on would send everything twice.
+    if (q.status === 'superseded') return 'the quote was replaced by a newer version';
+  }
+  if (trigger.kind === 'invoice_overdue' && run.ref && (c.kind === 'invoice_paid' || c.kind === 'invoice_unpaid')) {
+    const i = w.invoices.find(x => x.id === run.ref);
+    if (!i || i.status === 'void') return 'the invoice has gone';
+  }
+  return null;
 }
 
 /** Why this person can't get this email, or null. Marketing follows the same rules as campaigns. */
@@ -250,7 +341,8 @@ export function emailBlock(a: Pick<Automation, 'includeBusinessUnknown'>, step: 
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || '').trim()) ? null : 'No valid email';
 }
 
-export const waitMs = (s: Extract<Step, { kind: 'wait' }>) => s.amount * (s.unit === 'days' ? 86_400_000 : 3_600_000);
+const span = (w: { amount: number; unit: 'hours' | 'days' }) => `${w.amount} ${w.amount === 1 ? w.unit.slice(0, -1) : w.unit}`;
+export const waitMs = (s: { amount: number; unit: 'hours' | 'days' }) => s.amount * (s.unit === 'days' ? 86_400_000 : 3_600_000);
 
 export function describeCondition(c: Condition, group: (id: string) => string = () => 'a group'): string {
   switch (c.kind) {
@@ -262,16 +354,23 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
     case 'value_at_least': return `their deal is worth £${c.amount.toLocaleString('en-GB')} or more`;
     case 'quote_unanswered': return 'they haven’t answered the quote';
     case 'invoice_unpaid': return 'the invoice is still unpaid';
+    case 'quote_accepted': return 'they accept a quote';
+    case 'quote_declined': return 'they turn a quote down';
+    case 'invoice_paid': return 'they pay an invoice';
+    case 'bought': return 'they buy';
+    case 'in_touch': return 'they get in touch';
   }
 }
 
 export function describeStep(s: Step, group?: (id: string) => string): string {
   switch (s.kind) {
-    case 'wait': return `Wait ${s.amount} ${s.amount === 1 ? s.unit.slice(0, -1) : s.unit}`;
+    case 'wait': return `Wait ${span(s)}`;
     case 'only_if': return `Carry on only if ${describeCondition(s.condition, group)}`;
     case 'email': return `Email: ${s.subject || 'no subject yet'}`;
     case 'task': return `Add a task: ${s.title || 'no title yet'}`;
     case 'move': return `Move to ${s.stage}`;
+    case 'split': return `${s.within ? `Wait up to ${span(s.within)}, then split` : 'Split'}: if ${describeCondition(s.condition, group)}`;
+    case 'finish': return 'Finish';
   }
 }
 
@@ -280,7 +379,7 @@ export function describeStep(s: Step, group?: (id: string) => string): string {
 const ABOUT_A_SALE = new Set<TriggerKind>(['quote_accepted', 'invoice_paid', 'invoice_overdue']);
 
 /** Why someone's follow-up should end now, or null. Goes by what's happened since they started. */
-export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Pick<AutomationRun, 'contactId' | 'startedAt' | 'ref'>, contact: Contact, w: World): string | null {
+export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Asked, contact: Contact, w: World): string | null {
   const from = run.startedAt, day = from.slice(0, 10), id = run.contactId;
   // The sale that set it off isn't a new one.
   const old = (x: string) => ABOUT_A_SALE.has(a.trigger.kind) && x === run.ref;
@@ -299,14 +398,15 @@ export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Pic
 
 const GOING = new Set<RunStatus>(['waiting', 'working', 'review']);
 /** Steps that ask about the quote or invoice that set it off, so it can't be started any other way. */
-export const canStartByHand = (a: Pick<Automation, 'steps'>) => !a.steps.some(s => s.kind === 'only_if' && (s.condition.kind === 'quote_unanswered' || s.condition.kind === 'invoice_unpaid'));
+export const canStartByHand = (a: Pick<Automation, 'steps'>) => !allSteps(a.steps).some(({ step: s }) => isCheck(s) && (s.condition.kind === 'quote_unanswered' || s.condition.kind === 'invoice_unpaid'));
 
 /** Who'd start if you chose these people, and why the rest wouldn't. */
 export function whoStarts(a: Automation, chosen: Contact[], runs: AutomationRun[], suppressed: Set<string>, o: { busyToo: boolean }, now = Date.now()): { start: Contact[]; left: { contact: Contact; why: string }[]; noEmail: Contact[] } {
   const rest = new Date(now - STAGE_REST_DAYS * 86_400_000).toISOString();
   const byPerson = new Map<number, AutomationRun[]>();
   for (const r of runs) { const l = byPerson.get(r.contactId); if (l) l.push(r); else byPerson.set(r.contactId, [r]); }
-  const emails = a.steps.filter((s): s is Extract<Step, { kind: 'email' }> => s.kind === 'email'), onlyEmails = emails.length > 0 && !a.steps.some(s => s.kind === 'task' || s.kind === 'move');
+  const list = allSteps(a.steps).map(x => x.step);
+  const emails = list.filter((s): s is Extract<Step, { kind: 'email' }> => s.kind === 'email'), onlyEmails = emails.length > 0 && !list.some(s => s.kind === 'task' || s.kind === 'move');
   const start: Contact[] = [], left: { contact: Contact; why: string }[] = [], seen = new Set<number>();
   for (const c of chosen) {
     if (c.id === undefined || c.isDeleted || seen.has(c.id)) continue;
