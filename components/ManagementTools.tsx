@@ -8,7 +8,7 @@
 // announcements, KPIs, and (directors) how the business is set up.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, LifeBuoy, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
@@ -25,6 +25,8 @@ import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
 import { LeadSharingForm } from './LeadSharing';
 import { OwnFieldsForm } from './OwnFields';
+import { WhoCanSee } from './LockedDetails';
+import { loadLocks, ownDetail, type Locks } from '../packages/storage/src/locks';
 import { Agree } from './TeamForms';
 import { fieldsOn } from '../packages/storage/src/ownFields';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
@@ -38,7 +40,7 @@ import EstimatesPanel from './EstimatesPanel';
 import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
 
-type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support';
+type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -95,6 +97,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
     { id: 'appraisals', label: 'Appraisals', icon: <NotebookPen className="w-3.5 h-3.5" /> },
     { id: 'approvals', label: `Approvals${inbox ? ` (${inbox})` : ''}`, icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
     { id: 'announce', label: 'Announcements', icon: <Megaphone className="w-3.5 h-3.5" /> },
+    { id: 'see', label: 'Who can see what', icon: <Lock className="w-3.5 h-3.5" /> },
     ...(kpis ? [{ id: 'kpis' as Tab, label: 'KPIs & targets', icon: <Award className="w-3.5 h-3.5" /> }] : []),
     ...(isDirector ? [{ id: 'setup' as Tab, label: 'Business set-up', icon: <Building2 className="w-3.5 h-3.5" /> }] : []),
     ...(support ? [{ id: 'support' as Tab, label: 'Help and support', icon: <LifeBuoy className="w-3.5 h-3.5" /> }] : []),
@@ -115,6 +118,8 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
         </div>
       </div>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs rounded-lg px-3 py-2 border ${msg.ok ? 'text-emerald-200 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-200 bg-rose-500/10 border-rose-500/20'}`}>{msg.text}</p>}
+
+      {tab === 'see' && <WhoCanSee />}
 
       {tab === 'team' && (
         <div className="space-y-3">
@@ -316,7 +321,8 @@ function AnnounceTab({ me, mine, run }: { me: EmployeeProfile; mine: NewsItem[];
 
 function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
   const [s, setS] = useState<BusinessStructure | null>(null);
-  useEffect(() => { loadStructure().then(setS); }, []);
+  const [locks, setLocks] = useState<Locks | null>(null);
+  useEffect(() => { loadStructure().then(setS); loadLocks().then(setLocks); }, []);
   const errors = useMemo(() => (s ? validateStructure(s) : []), [s]);
   if (!s) return null;
   const setRule = (i: number, patch: Partial<ApprovalRule>) => setS({ ...s, rules: s.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
@@ -380,7 +386,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       <OwnFieldsForm value={s.ownFields} onChange={(ownFields) => setS({ ...s, ownFields })} />
 
-      <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer')} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
+      <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer').filter((f) => !locks?.has(ownDetail(f.id)))} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
 
       <PipelinesForm value={s.pipelines} onChange={(pipelines) => setS({ ...s, pipelines })} />
 

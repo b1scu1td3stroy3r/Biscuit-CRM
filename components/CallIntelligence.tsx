@@ -20,6 +20,7 @@ import { saveGoal } from '../packages/storage/src/management';
 import { rank, scopeOf } from '../packages/storage/src/progression';
 import { SpeechNote, useSpeech } from './SpeechSetup';
 import TeamCalls from './TeamCalls';
+import CallUpdates from './CallUpdates';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -217,7 +218,7 @@ function Review({ me, r, all, contact, onBack, onMoved, onOpenContact }: { me: E
   const [said, setSaid] = useState('');
   const [busy, setBusy] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
-  const [due, setDue] = useState(() => nextWorkingDay());
+  const [due, setDue] = useState(() => nextWorkingDay()), [nextDay, setNextDay] = useState(due);
   const [coachNote, setCoachNote] = useState(r.coachNote ?? '');
   const [theirNote, setTheirNote] = useState(r.theirNote ?? '');
   const [picking, setPicking] = useState<{ from?: number; to?: number } | null>(null);
@@ -225,7 +226,7 @@ function Review({ me, r, all, contact, onBack, onMoved, onOpenContact }: { me: E
   const [aiBusy, setAiBusy] = useState('');
   const stop = useRef<AbortController | null>(null);
   const lines = useRef<HTMLOListElement>(null);
-  useEffect(() => { ourBankHolidays().then((h) => setDue(nextWorkingDay(h))).catch(() => {}); }, []);
+  useEffect(() => { ourBankHolidays().then((h) => { setDue(nextWorkingDay(h)); setNextDay(nextWorkingDay(h)); }).catch(() => {}); }, []);
   useEffect(() => { aiState().then(setAi).catch(() => {}); return () => stop.current?.abort(); }, []);
   const run = async (job: () => Promise<unknown>, ok = '') => { setBusy(true); setError(''); setSaid(''); try { await job(); setSaid(ok); } catch (e) { setError(why(e)); } finally { setBusy(false); } };
   const jump = (i: number) => { setLit(i); lines.current?.children[i]?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
@@ -260,6 +261,7 @@ function Review({ me, r, all, contact, onBack, onMoved, onOpenContact }: { me: E
       {said && <p role="status" className="text-xs text-emerald-300">{said}</p>}
       {unsure && <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs text-amber-200">Biscuit can’t tell who said what here. In the transcript, press “Someone” beside a line to say who it was. The marks get better as you do.</p>}
 
+      <CallUpdates key={r.id} me={me} r={r} nextDay={nextDay} onJump={jump} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <div className={`${card} space-y-3`}>

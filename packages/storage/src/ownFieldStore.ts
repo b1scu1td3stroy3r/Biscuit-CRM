@@ -4,9 +4,12 @@
 
 import { db } from './db';
 import { loadStructure } from './approvals';
+import { loadLocks, ownDetail } from './locks';
 import { cantRead, fieldsOn, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
 
-export const ownFields = async (on?: OwnOn): Promise<OwnField[]> => { const all = (await loadStructure()).ownFields ?? []; return on ? fieldsOn(all, on) : all; };
+/** Without any that are locked, so a screen, rule or import can't use one by accident. For those, see lockStore.ts. */
+export const ownFields = async (on?: OwnOn): Promise<OwnField[]> => { const [setup, locks] = await Promise.all([loadStructure(), loadLocks()]), all = (setup.ownFields ?? []).filter((f) => !locks.has(ownDetail(f.id))); return on ? fieldsOn(all, on) : all; };
+export const everyOwnField = async (): Promise<OwnField[]> => (await loadStructure()).ownFields ?? [];
 export const OWN_TABLE: Record<OwnOn, string> = { customer: 'contacts', job: 'jobs', stock: 'inventory', supplier: 'procurementVendors' };
 
 /** Changes only the fields given, on the record as it is now. Undefined empties one. */
