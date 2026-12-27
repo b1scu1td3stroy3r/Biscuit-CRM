@@ -24,6 +24,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import Automations from './Automations';
 import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
+import Webhooks from './Webhooks';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
@@ -100,6 +101,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} />}
       {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
+      {tab === 'automations' && <Webhooks />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
       {tab === 'results' && <MarketingResults campaigns={campaigns} contacts={live} invoices={invoices} />}
 
