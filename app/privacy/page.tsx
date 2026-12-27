@@ -50,7 +50,7 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, help articles, live chat, quicker messages between colleagues and posts from your own programs), it runs on
+        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, quicker messages between colleagues and posts from your own programs), it runs on
         your own Cloudflare account. What it receives is encrypted while waiting, and deleted
         once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends. If you use your calendar
         for bookings, the times you’re busy are sent to it, but never what you’re doing.
@@ -60,6 +60,8 @@ export default function Privacy() {
         this was added, its guide says how to turn them off.
         If you publish help articles, it counts how often each is opened and whether people say it helped. So that each address gets one answer a day, it
         keeps a scrambled version of the address for a day.
+        If you sell subscriptions to people, each person’s page is kept there for good, not encrypted: what you offered, the price, your contact details, and when
+        they subscribed and ended it. It doesn’t hold their name or email address, unless you type one into the description.
       </p>
 
       <h2>Optional customer portal</h2>
