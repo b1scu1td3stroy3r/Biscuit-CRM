@@ -37,11 +37,11 @@ export default function Dashboards({ me, money, first: opening, onGo }: { onGo?:
     Promise.all([loadLeaveSettings(), ourBankHolidays(), db.settings.get(HOURS_KEY)])
       .then(([s, bankHolidays, h]) => setPattern({ workDays: s.workDays, bankHolidays, hoursPerDay: Number(h?.value) > 0 ? Number(h!.value) : 7.5 })).catch(() => setFailed(true));
     const s = liveQuery(async (): Promise<Data> => {
-      const [quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, people, leave, tasks, boards, saved, setup, documents] = await Promise.all([
+      const [quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, people, leave, tasks, boards, saved, setup, documents, posts] = await Promise.all([
         db.quotes.toArray(), db.invoices.toArray(), db.contacts.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.recurringInvoices.toArray(), db.journalEntries.toArray(), db.inventory.toArray(),
-        db.customerTickets.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), loadWorkBoards(me), db.settings.get(DASH_KEY), loadStructure(), db.documents.toArray()]);
+        db.customerTickets.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), loadWorkBoards(me), db.settings.get(DASH_KEY), loadStructure(), db.documents.toArray(), onGo?.('social') ? db.socialPosts.toArray() : []]);
       const mine = people.find((p) => p.id === me.id), team = [...(mine ? [mine] : []), ...scopeOf(me, people)].filter((p) => p.status !== 'Dormant'), ids = new Set(team.map((p) => p.id));
-      return { quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, boards, team, leave, targets: setup.tickets, documents: documents.flatMap((x) => cleanDoc(x) ?? []), saved: cleanDashboards(saved?.value), work: collectWork({ people, jobs, tasks, boards, find: (r) => findRef(people, r) }).filter((w) => w.personId != null && ids.has(w.personId)) };
+      return { quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, boards, team, leave, targets: setup.tickets, documents: documents.flatMap((x) => cleanDoc(x) ?? []), posts, saved: cleanDashboards(saved?.value), work: collectWork({ people, jobs, tasks, boards, find: (r) => findRef(people, r) }).filter((w) => w.personId != null && ids.has(w.personId)) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);

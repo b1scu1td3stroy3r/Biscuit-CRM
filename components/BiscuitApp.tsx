@@ -897,7 +897,7 @@ function Dashboard() {
     const has = (t: ViewTabType) => isMD || !!allowedTabs?.includes(t);
     const to: ViewTabType | null = a === 'invoices' ? (simple ? 'invoices' : has('finance') ? 'finance' : null) : a === 'bank' ? (simple ? 'money' : has('finance') ? 'finance' : null)
       : a === 'quotes' ? (has('quotes') ? 'quotes' : null) : a === 'jobs' ? (has('jobs') ? 'jobs' : null) : a === 'stock' ? (has('procurement') ? 'procurement' : null)
-      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'documents' ? 'documents' : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
+      : a === 'tickets' ? (has('customer-services') ? 'customer-services' : null) : a === 'documents' ? 'documents' : a === 'social' ? (has('mailchimp') ? 'mailchimp' : null) : a === 'team' ? (canAccessManagerHub(currentProfile) ? 'management' : null) : 'boards';
     return to ? () => goTo(to) : undefined;
   };
   const handleSetupStep = (what: 'customer' | 'invoice' | 'quotes' | 'import' | 'roster') => {
