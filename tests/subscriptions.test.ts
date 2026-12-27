@@ -64,7 +64,7 @@ describe('what they’re told', () => {
     const h = renderJoin({ ...S, what: '<b>x</b>' });
     expect(h.indexOf('Before you subscribe')).toBeLessThan(h.indexOf('Everything else')); expect(h.indexOf('Everything else')).toBeLessThan(h.indexOf('<button'));
     expect(h).toContain('>Subscribe and pay £60.00 every month</button>');
-    expect(h).not.toMatch(/checked|<script|<b>x/);
+    expect(h).not.toMatch(/checked|<script|<b>x/i);
   });
   it('gives them the whole contract to keep', () => {
     const t = welcomeEmail(S, 'Jo', 'https://r/m/1', '2027-03-01', false).text;
