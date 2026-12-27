@@ -303,7 +303,7 @@ export interface RelaySettings {
  * and acknowledge it (which deletes it from the relay) only after `onEvent`
  * has finished without throwing.
  */
-export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: RelayEvent) => Promise<void> | void, fetchImpl: typeof fetch = fetch, queue: 'events' | 'submissions' = 'events'): Promise<number> {
+export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: RelayEvent) => Promise<void | 'leave'> | void | 'leave', fetchImpl: typeof fetch = fetch, queue: 'events' | 'submissions' = 'events'): Promise<number> {
   const base = settings.url.replace(/\/+$/, '');
   if (!/^https:\/\//.test(base)) throw new Error('The relay URL must start with https://');
   const headers = { Authorization: `Bearer ${settings.pullToken}` };
@@ -317,7 +317,8 @@ export async function pullRelayEvents(settings: RelaySettings, onEvent: (e: Rela
     if (!page.events.length) break;
     for (const sealed of page.events) {
       const event = await openEvent(settings.storageKey, sealed);
-      await onEvent(event);
+      // Meant for another computer: it's offered again once its lease runs out (formRelay.ts).
+      if ((await onEvent(event)) === 'leave') continue;
       const ack = await fetchImpl(`${base}/${queue}/${encodeURIComponent(sealed.id)}`, { method: 'DELETE', headers });
       if (!ack.ok) throw new Error(`The relay did not accept the acknowledgement (${ack.status}).`);
       handled++;

@@ -12,6 +12,7 @@ import {
 } from '../packages/storage/src/peopleOps';
 import { cancelChecklist, deleteCompliance, finishChecklist, saveCompliance, setItemNote, startChecklist, tickItem } from '../packages/storage/src/peopleOpsStore';
 import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/leaveSettings';
+import Recruitment from './Recruitment';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -21,12 +22,12 @@ const stateStyle: Record<string, string> = {
   ok: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', no_expiry: 'bg-slate-800 text-slate-300 border-slate-700',
 };
 
-export default function PeopleOps({ me }: { me: { name: string } }) {
+export default function PeopleOps({ me, canHire, canContract }: { me: { name: string }; canHire: boolean; canContract: boolean }) {
   const [staff, setStaff] = useState<EmployeeProfile[]>([]);
   const [lists, setLists] = useState<PeopleChecklist[]>([]);
   const [records, setRecords] = useState<ComplianceRecord[]>([]);
   const [leave, setLeave] = useState<LeaveRequest[]>([]);
-  const [view, setView] = useState<'checklists' | 'compliance'>('checklists');
+  const [view, setView] = useState<'checklists' | 'compliance' | 'vacancies'>('checklists');
   const [error, setError] = useState('');
   const [start, setStart] = useState<{ kind: 'onboarding' | 'offboarding'; employeeId: string; date: string }>({ kind: 'onboarding', employeeId: '', date: addDays(today(), 7) });
   const [form, setForm] = useState<{ id?: string; employeeId: string; kind: ComplianceKind; title: string; completedOn: string; expiresOn: string; note: string }>({ employeeId: '', kind: 'training', title: '', completedOn: today(), expiresOn: '', note: '' });
@@ -84,9 +85,14 @@ export default function PeopleOps({ me }: { me: { name: string } }) {
         <button onClick={() => setView('compliance')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'compliance' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <ShieldCheck className="w-4 h-4" /> Compliance & training ({current.length})
         </button>
+        <button onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+          <UserPlus className="w-4 h-4" /> Vacancies
+        </button>
       </div>
 
-      {due.length > 0 && (
+      {view === 'vacancies' && <Recruitment by={me.name} canHire={canHire} canContract={canContract} />}
+
+      {view !== 'vacancies' && due.length > 0 && (
         <section aria-label="Needs attention" className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
           <h3 className="text-xs font-bold text-amber-200 flex items-center gap-1.5 mb-2"><AlertTriangle className="w-4 h-4" /> Needs attention ({due.length})</h3>
           <ul className="space-y-1 text-[11px]">
