@@ -30,6 +30,7 @@ import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
 import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
+import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startAutomations } from '../packages/storage/src/automationRunner';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
@@ -651,6 +652,9 @@ function Dashboard() {
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
 
+  // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
+  useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);
+
   const handleChooseRole = (role: DepartmentRole) => {
     if (!identity) return;
     setIdentity({ ...identity, role, roleSource: 'chosen' });
@@ -1186,7 +1190,7 @@ function Dashboard() {
   const moreScreens: { title: string; items: MoreItem[] }[] = [
     { title: 'Selling', items: [
       more('Calls', 'telephony', 'Dial, and log what was said'),
-      more('Marketing emails', 'mailchimp', 'Campaigns from your own mailbox'),
+      more('Marketing and website forms', 'mailchimp', 'Emails, automations and enquiries from your website'),
       more('Email templates', 'templates'),
       more('Customer problems', 'customer-services', 'Tickets and complaints'),
       more('Projects', 'gantt', 'Milestones and dates'),
@@ -1798,7 +1802,7 @@ function Dashboard() {
 
       {/* Screen: Marketing (campaigns from your own mailbox) */}
       {viewMode === 'mailchimp' && (isMD || allowedTabs.includes('mailchimp')) && (
-        <MarketingDesk contacts={contacts} onDataChanged={loadData} />
+        <MarketingDesk contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
       )}
 
       {/* Screen: Org Roster Desk */}

@@ -20,6 +20,7 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **New**
+- Website forms (Marketing → Website forms): build an enquiry form, put it live as its own page or inside your website, and each enquiry becomes a lead. Someone filling it in can't change a customer you already have. It needs the webhook relay; if you have one, deploy it again.
 - Lead scores: each open lead is hot, warm or cold. Hot means they've had the price, said they'll order and have no objections, recorded on their panel or after a call, or they've accepted a quote. Warm and cold come from points, with the reasons listed (calls, quotes, past purchases, where they came from, how long since you last spoke). The warmest are at the top of their pipeline column and of “Not bought yet”, and an automation can start when a lead becomes hot.
 - Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.

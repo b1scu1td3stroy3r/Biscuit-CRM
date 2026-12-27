@@ -6,7 +6,7 @@
 // KV's free plan allows far fewer listings a day than that. This also sees
 // every change at once, where KV can take a minute to catch up.
 
-import type { RelayKV } from './edgeWorkerRelay';
+import type { FormStorage } from './formRelay';
 
 /** The parts of a Durable Object's storage used here. */
 export interface ObjectStorage {
@@ -18,7 +18,7 @@ export interface ObjectStorage {
 const SWEEP_MS = 24 * 60 * 60 * 1000;
 const NEVER = Number.MAX_SAFE_INTEGER;
 
-export class RelayStore implements RelayKV {
+export class RelayStore implements FormStorage {
   constructor(private storage: ObjectStorage, private now: () => number = Date.now) {
     storage.sql.exec('CREATE TABLE IF NOT EXISTS items (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER NOT NULL)');
     storage.sql.exec('CREATE INDEX IF NOT EXISTS items_expires ON items (expires)');
@@ -33,6 +33,15 @@ export class RelayStore implements RelayKV {
     const expires = options?.expirationTtl ? this.now() + options.expirationTtl * 1000 : NEVER;
     this.storage.sql.exec('INSERT INTO items (key, value, expires) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires = excluded.expires', key, value, expires);
     if (expires !== NEVER && (await this.storage.getAlarm()) === null) await this.storage.setAlarm(this.now() + SWEEP_MS);
+  }
+
+  /** Reads and writes without a pause, so two requests can't both be the first. The time runs from the first. */
+  async bump(key: string, ttlSeconds: number): Promise<number> {
+    const [row] = this.storage.sql.exec('SELECT value FROM items WHERE key = ? AND expires > ?', key, this.now()).toArray();
+    const n = (Number(row?.value) || 0) + 1;
+    if (row) this.storage.sql.exec('UPDATE items SET value = ? WHERE key = ?', String(n), key);
+    else await this.put(key, String(n), { expirationTtl: ttlSeconds });
+    return n;
   }
 
   async delete(key: string): Promise<void> {

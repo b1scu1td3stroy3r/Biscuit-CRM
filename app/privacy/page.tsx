@@ -44,7 +44,7 @@ export default function Privacy() {
 
       <h2>Optional webhook relay</h2>
       <p>
-        If your business sets up the optional relay (for incoming call pop-ups, payment events and unsubscribe links), it runs on
+        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links and website enquiry forms), it runs on
         your own Cloudflare account. Events are signed, encrypted while waiting, and deleted once your Biscuit collects them.
       </p>
 

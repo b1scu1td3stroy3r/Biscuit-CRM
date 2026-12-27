@@ -37,6 +37,14 @@ describe.skipIf(!sqlite)('the relay’s storage', () => {
     expect([rows(), alarm, await store.get('keep')]).toEqual([1, null, '1']);
   });
 
+  it('counts without losing any, from the first one', async () => {
+    expect(await Promise.all([1, 2, 3].map(() => store.bump('n', 60)))).toEqual([1, 2, 3]);
+    time += 59_000;
+    expect(await store.bump('n', 60)).toBe(4);
+    time += 2_000;
+    expect(await store.bump('n', 60)).toBe(1);
+  });
+
   it('runs the whole relay: in, refused twice, collected, gone', async () => {
     const env = { RELAY_KV: store, SIGNING_SECRET: 's', PULL_TOKEN: 'p', STORAGE_KEY: newStorageKey() };
     const now = time / 1000, header = await signPayload('s', '{"n":1}', now);

@@ -1,7 +1,8 @@
 // Biscuit webhook relay: Cloudflare Worker entry point.
-// All the logic, and its tests, live in packages/storage/src/edgeWorkerRelay.ts
-// and relayStore.ts.
+// All the logic, and its tests, live in packages/storage/src: edgeWorkerRelay.ts,
+// formRelay.ts and relayStore.ts.
 import { handleRelayRequest, type RelayEnv } from '../../../packages/storage/src/edgeWorkerRelay';
+import { handleFormRequest } from '../../../packages/storage/src/formRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
 type Secrets = Omit<RelayEnv, 'RELAY_KV'>;
@@ -15,9 +16,10 @@ export class Relay {
   constructor(state: { storage: ObjectStorage }, private env: Env) {
     this.store = new RelayStore(state.storage);
   }
-  fetch(request: Request): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
     const { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN } = this.env;
-    return handleRelayRequest(request, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, RELAY_KV: this.store });
+    const env = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, RELAY_KV: this.store };
+    return (await handleFormRequest(request, env)) || handleRelayRequest(request, env);
   }
   alarm(): Promise<void> {
     return this.store.sweep();

@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Send, ShieldCheck, Trash2, Users, X, Zap } from 'lucide-react';
+import { AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -22,6 +22,8 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
 import Automations from './Automations';
+import WebForms from './WebForms';
+import type { Enquiry } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -37,11 +39,12 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   return rows;
 }
 
-export default function MarketingDesk({ contacts, onDataChanged }: { contacts: Contact[]; onDataChanged: () => void }) {
+export default function MarketingDesk({ contacts, onDataChanged, onOpenContact }: { contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
+  const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'automations' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'forms' | 'automations' | 'audience' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -65,7 +68,7 @@ export default function MarketingDesk({ contacts, onDataChanged }: { contacts: C
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['automations', 'Automations', Zap], ['audience', 'Audience & consent', Users], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', Globe], ['automations', 'Automations', Zap], ['audience', 'Audience & consent', Users], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -87,6 +90,7 @@ export default function MarketingDesk({ contacts, onDataChanged }: { contacts: C
           onOpen={setEditing}
         />
       )}
+      {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
       {tab === 'results' && <Results campaigns={campaigns} contacts={live} invoices={invoices} />}

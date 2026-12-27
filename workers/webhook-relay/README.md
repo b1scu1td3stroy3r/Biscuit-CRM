@@ -19,6 +19,10 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   senders that can't sign requests (most can't). Only works if
   `INBOUND_TOKEN` is set (32+ characters); treat the whole URL as a secret and
   change the token if it leaks. Use `/in/phone/<token>` for incoming calls.
+- **`/f/<form>`**: your website forms, open to anyone. Biscuit publishes them with
+  `PUT /forms/<form>` and collects what's sent with `GET /submissions`, both with
+  `PULL_TOKEN`. Visitors' addresses are counted to limit spam, as a keyed hash that
+  expires after 10 minutes. The pages have no scripts.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -55,8 +59,8 @@ events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
 Events wait in a SQLite-backed Durable Object, encrypted. The code and its tests
-are in `packages/storage/src/edgeWorkerRelay.ts`, `relayStore.ts` and
-`tests/edgeWorkerRelay.test.ts`, `tests/relayStore.test.ts`.
+are in `packages/storage/src/edgeWorkerRelay.ts`, `formRelay.ts`, `relayStore.ts` and
+`tests/edgeWorkerRelay.test.ts`, `tests/webForms.test.ts`, `tests/relayStore.test.ts`.
 
 
 ## Unsubscribe links (marketing)
