@@ -4,6 +4,7 @@
 // sales order it takes. Pure rules; saved under one settings key.
 
 import { rank, Tier } from './progression';
+import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
 
 export type OrgShape = 'sole_trader' | 'flat' | 'hierarchical' | 'matrix' | 'multi_site';
@@ -26,6 +27,8 @@ export interface BusinessStructure {
   twoForPayments?: boolean;
   /** How quickly customers' tickets should be answered and sorted out (ticketTargets.ts). None until someone sets them. */
   tickets?: TicketTargets;
+  /** What has to happen before a customer moves on (salesSteps.ts). None until someone adds them. */
+  salesSteps?: SalesStep[];
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -91,6 +94,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const shape = (raw?.shape && raw.shape in SHAPE_LABEL ? raw.shape : 'hierarchical') as OrgShape;
   const p = preset(shape);
   const tickets = cleanTargets(raw?.tickets);
+  const salesSteps = cleanSteps(raw?.salesSteps);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -100,6 +104,7 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     leave: { managers: typeof raw?.leave?.managers === 'boolean' ? raw.leave.managers : p.leave.managers, hr: typeof raw?.leave?.hr === 'boolean' ? raw.leave.hr : p.leave.hr },
     ...(raw?.twoForPayments === true ? { twoForPayments: true } : {}),
     ...(tickets ? { tickets } : {}),
+    ...(salesSteps.length ? { salesSteps } : {}),
   };
 }
 
@@ -112,6 +117,8 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (s.shape === 'multi_site' && !s.sites.length) errs.push('Add at least one site.');
   const late = s.tickets && targetsProblem(s.tickets);
   if (late) errs.push(late);
+  const steps = s.salesSteps && stepsProblem(s.salesSteps);
+  if (steps) errs.push(steps);
   for (const r of s.rules) {
     if ((r.kind === 'quote_discount' || r.kind === 'quote_margin') && r.threshold > 100) errs.push(`${RULE_LABEL[r.kind](r.threshold)} can't be over 100%.`);
   }

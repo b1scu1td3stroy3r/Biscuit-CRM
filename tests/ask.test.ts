@@ -53,7 +53,7 @@ describe('what’s owed and whether it can be paid, once there’s a payday', ()
   const ledger = [e('2026-12-01', '1200 Bank Current Account', '1100 Trade Debtors', 1640), e('2026-12-01', '1100 D', '2200 VAT on Sales (Output)', 750.8), e('2026-12-02', '2201 VAT on Purchases (Input)', '2100 C', 100), e('2026-12-03', '2100 C', '2210 CIS Tax Owed to HMRC', 160), ...payday];
   const w: Records = { today: T, startMonth: 4, invoices: [], bills: [], ledger, flow: forecast({ today: T, invoices: [], ledger, bills: [], plan: { items: [] }, quarterly: false }) };
   const say = (q: string, x = w) => answer(understand(q, x)!, x);
-  it('says money runs out when wages can’t be met, as the cash screen does', () => { expect(say('will I run out of money').text).toBe('You could run short in the week of 27 December 2026. The lowest point is -£3,510.00, in the week of 27 December 2026.'); });
+  it('says money runs out when wages can’t be met, as the cash screen does, CIS tax included', () => { expect(say('will I run out of money').text).toBe('You could run short in the week of 27 December 2026. The lowest point is -£3,670.00, in the week of 27 December 2026.'); });
   it('counts wages, PAYE and pensions in what’s owed', () => {
     const a = say('what do I owe');
     expect(a).toMatchObject({ text: 'You owe £5,150.00. The most is to your staff, for take-home pay: £4,000.00.', open: 'payroll' });
@@ -64,7 +64,7 @@ describe('what’s owed and whether it can be paid, once there’s a payday', ()
     expect(a.text).toBe('You owe HMRC £1,610.80, from what’s recorded.');
     expect(a.rows).toEqual([['PAYE and National Insurance', 800], ['CIS tax held back', 160], ['VAT so far', 650.8]]);
     expect(a.note).toContain('it was due by 22 December 2026');
-    expect(say('do I owe HMRC anything', { ...w, quarterly: true }).note).not.toContain('late');
+    expect(say('do I owe HMRC anything', { ...w, quarterly: true, ledger: ledger.filter((x) => !x.creditAccount.startsWith('2210')) }).note).not.toContain('late');
   });
   it('drops it once it’s paid, and shows a VAT refund the right way round', () => {
     const paid = { ...w, ledger: [...payday, e('2026-12-22', '2221 PAYE and National Insurance Owed to HMRC', '1200 Bank Current Account', 800), e('2026-12-02', '2201 VAT on Purchases (Input)', '2100 C', 100)] };

@@ -4,6 +4,8 @@
 // or an invoice isn't still listed as a lead.
 
 import { db, Contact } from './db';
+import { loadIdentity } from './identity';
+import { moveCustomer } from './salesStepStore';
 
 type Stage = Contact['stage'];
 const EARLY: Stage[] = ['Prospect', 'Lead', 'Callback', 'Winback', 'Procurement'];
@@ -20,9 +22,8 @@ export async function advanceCustomer(contactId: number | undefined, event: 'bou
   const c = await db.contacts.get(contactId);
   const stage = c && stageAfter(c.stage, event);
   if (!stage) return null;
-  const now = new Date().toISOString();
-  await db.contacts.update(contactId, { stage, synced: false, updatedAt: now });
-  await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, stage, updatedAt: now }, timestamp: Date.now() });
+  // It has already happened, so no step stands in the way; any that were missed are logged.
+  await moveCustomer(contactId, stage, loadIdentity()?.name || 'Biscuit', event === 'bought' ? 'They bought' : 'Their order was dispatched');
   globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
   return stage;
 }

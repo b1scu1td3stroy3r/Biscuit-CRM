@@ -4,6 +4,7 @@
 // pipeline. Rules here; the call screens only collect the choice.
 
 import { db, BoardTask, CallLog, Contact } from './db';
+import { moveCustomer } from './salesStepStore';
 import { newRecordId } from './contract/ids';
 
 export type NextStep = 'none' | 'said_yes' | 'callback' | 'quote' | 'email' | 'not_interested';
@@ -94,20 +95,23 @@ export async function recordYes(contactId: number, yes: boolean, now = new Date(
   await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, ...change }, timestamp: Date.parse(now) });
 }
 
+/** `left`: sales steps still to do, so they weren't moved. */
+export interface FollowUpDone { taskId?: string; stage?: Contact['stage']; left?: string[] }
+
 /** Saves the plan: adds the task and moves the contact. Returns what changed. */
-export async function applyFollowUp(contactId: number, plan: FollowUpPlan): Promise<{ taskId?: string; stage?: Contact['stage'] }> {
-  const out: { taskId?: string; stage?: Contact['stage'] } = {};
+export async function applyFollowUp(contactId: number, plan: FollowUpPlan): Promise<FollowUpDone> {
+  const out: FollowUpDone = {};
   if (plan.task) {
     const id = newRecordId();
     await db.tasks.put({ ...plan.task, id });
     out.taskId = id;
   }
-  if (plan.stage) {
-    const now = new Date().toISOString();
-    await db.contacts.update(contactId, { stage: plan.stage, synced: false, updatedAt: now });
-    await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: contactId, stage: plan.stage, updatedAt: now }, timestamp: Date.now() });
-    out.stage = plan.stage;
-  }
+  // First, because it can be a sales step.
   if (plan.saidYes !== undefined) await recordYes(contactId, plan.saidYes);
+  if (plan.stage) {
+    const { moved, left } = await moveCustomer(contactId, plan.stage, plan.task?.assignee || 'Someone');
+    if (moved) out.stage = plan.stage;
+    else out.left = left;
+  }
   return out;
 }

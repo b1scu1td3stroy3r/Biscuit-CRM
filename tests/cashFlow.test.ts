@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { forecast } from '../packages/storage/src/cashForecast';
+import { CIS_ACCOUNTS, cisOwed } from '../packages/storage/src/cis';
 import { bankBalance, cashFlow, occurrence, PlannedMoney, usualDelay } from '../packages/storage/src/cashFlow';
 import { ledgerCsv, PROFIT_BEFORE, trialBalance, trialBalanceCsv } from '../packages/storage/src/accountantPack';
 import { issue, newDraft, recordPayment } from '../packages/storage/src/invoicing';
@@ -9,6 +11,35 @@ const invoice = (id: number, net: number, issued: string, terms = 30) => issue(n
 const paid = (inv: any, date: string) => { const r: any = recordPayment(inv, { date, amount: inv.lines[0].unitPrice * 1.2, method: 'Bank transfer' } as any); return r.invoice ?? r; };
 const plan = (p: Partial<PlannedMoney>): PlannedMoney => ({ id: 'p', label: 'Rent', direction: 'out', amount: 100, from: '2027-01-01', every: 'month', ...p });
 const entry = (entryDate: string, debitAccount: string, creditAccount: string, amount: number, p: object = {}) => ({ entryDate, debitAccount, creditAccount, amount, reference: 'R', memo: 'm', reconciled: false, createdAt: entryDate, ...p }) as any;
+
+describe('CIS tax held back from subcontractors', () => {
+  const held = (date: string, amount: number, p: object = {}) => entry(date, ACCOUNTS.creditors, CIS_ACCOUNTS.owed, amount, p);
+  const pay = (date: string, amount: number, p: object = {}) => entry(date, CIS_ACCOUNTS.owed, ACCOUNTS.bank, amount, p);
+  it('is due on the 22nd after the tax month, which ends on the 5th', () => {
+    expect(cisOwed([held('2026-12-05', 100), held('2026-12-06', 160), held('2026-12-27', 240)])).toEqual([{ due: '2026-12-22', amount: 100 }, { due: '2027-01-22', amount: 400 }]);
+  });
+  it('goes once it’s paid: its own month first, otherwise the oldest', () => {
+    const two = [held('2026-11-20', 100), held('2026-12-20', 160)];
+    expect(cisOwed([...two, pay('2026-12-27', 160, { source: 'cispaid:2027-01' })])).toEqual([{ due: '2026-12-22', amount: 100 }]);
+    expect(cisOwed([...two, pay('2026-12-27', 130)])).toEqual([{ due: '2027-01-22', amount: 130 }]);
+    expect(cisOwed([...two, pay('2026-12-27', 300)])).toEqual([]);
+    expect(cisOwed([])).toEqual([]);
+  });
+  it('ignores a payment that was cancelled', () => {
+    expect(cisOwed([held('2026-11-20', 100, { posting: 'a' }), pay('2026-12-22', 100, { posting: 'b' }), held('2026-12-23', 100, { posting: 'c', undoes: 'b' })])).toEqual([{ due: '2026-12-22', amount: 100 }]);
+  });
+  const look = (ledger: any[], bills: any[] = []) => forecast({ today: TODAY, invoices: [], ledger, bills, plan: { items: [] }, quarterly: false }).weeks.flatMap((w) => w.items).map((i) => [i.date, i.label, i.amount, !!i.late]);
+  it('is in the forecast on its due date, and now if it’s late', () => {
+    expect(look([held('2026-11-20', 100), held('2026-12-20', 160)])).toEqual([[TODAY, 'CIS tax held back, to HMRC', 100, true], ['2027-01-22', 'CIS tax held back, to HMRC', 160, false]]);
+  });
+  it('counts a bill that’s waiting once in full: what the subcontractor gets, then the tax', () => {
+    const bill = { type: 'outgoing', status: 'Pending', category: 'Supplier Payable', counterparty: 'Ace Bricks', reference: 'AB-1', grossAmount: 1040, invoiceDate: '2026-12-10', cis: { deducted: 160 } };
+    expect(look([], [bill])).toEqual([['2027-01-09', 'Ace Bricks · AB-1', 1040, false], ['2027-02-22', 'CIS tax to hold back · Ace Bricks', 160, false]]);
+    // Once it's paid the tax is in the ledger instead, so it isn't there twice.
+    expect(look([held('2026-12-27', 160)], [{ ...bill, status: 'Settled' }])).toEqual([['2027-01-22', 'CIS tax held back, to HMRC', 160, false]]);
+    expect(look([], [{ ...bill, cis: { deducted: 0 } }])).toHaveLength(1);
+  });
+});
 
 describe('cash flow', () => {
   it('puts invoices, bills and regular payments in the right weeks, and carries the balance', () => {

@@ -8,6 +8,7 @@
 // through a send, nobody can tell whether it went, so that run stops and asks
 // a person to look in their Sent folder instead of trying again.
 
+import { moveCustomer } from './salesStepStore';
 import { db, BoardTask, Contact } from './db';
 import { newRecordId } from './contract/ids';
 import { workspaceIsCurrent } from './workspace';
@@ -241,8 +242,8 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
     }
     case 'move': {
       if (contact.stage === step.stage) return on(`Already in ${step.stage}`);
-      await db.contacts.update(run.contactId, { stage: step.stage, synced: false, updatedAt: at });
-      await db.outbox.add({ type: 'UPDATE', table: 'contacts', payload: { id: run.contactId, stage: step.stage, updatedAt: at }, timestamp: now.getTime() });
+      const { moved, left } = await moveCustomer(run.contactId, step.stage, 'An automation');
+      if (!moved) return on(`Not moved to ${step.stage}: ${left.join(', ')} still to do`);
       globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       return on(`Moved to ${step.stage}`);
     }

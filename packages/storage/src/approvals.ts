@@ -8,8 +8,8 @@ import { newRecordId } from './contract/ids';
 import { ApprovalNeed, approversFor, normaliseStructure, BusinessStructure } from './businessStructure';
 import { rank } from './progression';
 
-export type ApprovalKind = 'quote' | 'purchase_order' | 'expense';
-export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim' };
+export type ApprovalKind = 'quote' | 'purchase_order' | 'expense' | 'sales_steps';
+export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim', sales_steps: 'Skip sales steps' };
 
 export interface ApprovalRequest {
   id: string;
@@ -17,6 +17,9 @@ export interface ApprovalRequest {
   /** The ID of the quote, purchase order or expense claim. */
   ref: string;
   title: string;
+  /** For 'sales_steps': the customer, and the steps to skip. */
+  contactId?: number;
+  steps?: string[];
   amount: number;
   reasons: string[];
   needRank: number;
@@ -51,7 +54,7 @@ export function canDecideApproval(me: Pick<EmployeeProfile, 'id' | 'tier'>, r: A
 }
 
 /** Opens a request if one is needed. Returns null when the requester can approve it themselves. */
-export async function requestApproval(kind: ApprovalKind, ref: string, title: string, amount: number, need: ApprovalNeed, requester: EmployeeProfile): Promise<ApprovalRequest | null> {
+export async function requestApproval(kind: ApprovalKind, ref: string, title: string, amount: number, need: ApprovalNeed, requester: EmployeeProfile, extra: Pick<ApprovalRequest, 'contactId' | 'steps'> = {}): Promise<ApprovalRequest | null> {
   const people = await db.employees.toArray();
   const { selfApproves, approvers } = approversFor(need.rank, requester, people);
   if (selfApproves) return null;
@@ -59,7 +62,7 @@ export async function requestApproval(kind: ApprovalKind, ref: string, title: st
   const open = (await db.approvals.where('ref').equals(ref).toArray()).filter((r) => r.status === 'pending');
   for (const o of open) await db.approvals.update(o.id, { status: 'withdrawn' });
   const req: ApprovalRequest = {
-    id: newRecordId(), kind, ref, title, amount, reasons: need.reasons, needRank: need.rank,
+    id: newRecordId(), kind, ref, title, ...extra, amount, reasons: need.reasons, needRank: need.rank,
     requestedBy: requester.name, requestedById: requester.id, approverIds: approvers.map((a) => a.id!).filter((x) => x != null),
     status: 'pending', createdAt: new Date().toISOString(),
   };
