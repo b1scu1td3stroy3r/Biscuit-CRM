@@ -7,6 +7,15 @@
 - A form never has a price in it. If a price, item or VAT rate changes after they check, nothing is sent and they're shown the new one.
 - Orders wait where older versions of Biscuit can't find or delete them.
 
+**Fixes from a second round of two-person testing** (27 December 2026)
+- Fixed: when two people recorded the same thing being made while one was offline, the parts came off stock twice. It now happens once. A delivery check passed or failed on two computers had the same fault. If you've already had this happen, count the stock.
+- Fixed: extra tools given to a department in Department Tools only showed on the computer that gave them. They now reach the whole team. Only the MD and IT can change them.
+- Fixed: when a call was being written down, the last thing said could be lost. Chrome can stop without marking the last sentence as finished, and Biscuit only kept finished ones.
+- Best calls: names in a pasted transcript are taken out even when no customer was chosen for the call.
+- Corrected: the guide said that stopping sharing a call takes the words out of the shared space. It takes them off your colleagues' Biscuit, but the files already in the space keep them. Biscuit now says so before you share, and afterwards.
+- Making: parts that are on the shelf no longer show as short after some went wrong. It says they aren't kept yet, with a button to keep them.
+- When two people change the same thing being made, or your own fields on one record, the choice is shown in plain words.
+- The Backups window's close button has a name for screen readers.
 **Orders, VAT and portal fixes** (27 December 2026)
 - New: **New sales order** on a customer's panel, for an order without a quote. The form existed but no button ever opened it. It uses the customer's own prices, and anything over your approval limits has to be a quote instead.
 - New: stock items can say what VAT they're sold with (Procurement → Live Stock Levels → Edit). Quotes and orders start with it.

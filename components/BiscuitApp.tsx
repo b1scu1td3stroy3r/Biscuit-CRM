@@ -331,7 +331,13 @@ function Dashboard() {
   // Department tool-access customisation (IT/MD)
   const [deptExtraTabs, setDeptExtraTabs] = useState<DepartmentExtraTabs>({});
   const [showDeptTools, setShowDeptTools] = useState(false);
-  useEffect(() => { loadDepartmentExtraTabs().then(setDeptExtraTabs); }, []);
+  useEffect(() => {
+    const load = () => { loadDepartmentExtraTabs().then(setDeptExtraTabs); };
+    load();
+    // Team sync may have just brought in the MD's.
+    window.addEventListener('biscuit-contacts-changed', load);
+    return () => window.removeEventListener('biscuit-contacts-changed', load);
+  }, []);
 
   // Sales Order Generator State
   const [salesOrderContact, setSalesOrderContact] = useState<any | null>(null);
