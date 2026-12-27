@@ -28,6 +28,15 @@
 - Call recordings now have you on the left and the other person on the right.
 - A call's length no longer includes the time spent saving its recording.
 
+**Making things** (27 December 2026)
+- New Making screen: recipes, what's being made, what's short, and a timetable. ([guide](docs/making.md))
+- Starting something keeps its parts. Recording some made takes the parts off stock, puts the finished ones on, and gives them to customers waiting.
+- See what each one really cost: parts, time and the ones that went wrong.
+- What's short counts parts inside parts, and drafts a purchase order for each supplier.
+- Batches can be followed from a part into what it was made into, and on to who had it.
+- Stock can be counted in parts of a unit, such as 2.5 kg. Before, a count was rounded to a whole number.
+- Removed: an old bill of materials screen that nothing opened.
+
 **Sales territories** (27 December 2026)
 - Give postcodes or places to people in Management → Business set-up. New leads from your website forms and imports go to whoever covers them. Off until you add some. ([guide](docs/territories.md))
 - With several people on one territory, a lead goes to whoever has the fewest open. Anyone on leave today is passed over.
