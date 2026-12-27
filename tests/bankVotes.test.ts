@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { saveStructure } from '../packages/storage/src/approvals';
-import { loadBook, storedBook, teamBankState } from '../packages/storage/src/bankVotes';
+import { loadBook, needsTwo, storedBook, teamBankState } from '../packages/storage/src/bankVotes';
 import { preset, normaliseStructure } from '../packages/storage/src/businessStructure';
 import { db } from '../packages/storage/src/db';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { BANK_KEY, BankDetails, storedBanksAndChecks } from '../packages/storage/src/paymentGuard';
 import { makePaymentFile } from '../packages/storage/src/supplierPayments';
-import { BANK_VOTE, Cast, castBankVote, followBankVotes, votesIn } from '../packages/storage/src/sync/bankVoteSync';
+import { acceptBankRule, BANK_VOTE, Cast, castBankVote, followBankVotes, setBankRule, votesIn } from '../packages/storage/src/sync/bankVoteSync';
 import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
 
@@ -27,6 +27,8 @@ class Device {
   sync = () => this.on(async () => { await this.engine.sync(SP); await followBankVotes(this.engine, SP); });
   cast = async (act: Cast['act'], seen: BankDetails, more: Partial<Cast> = {}) => { await this.on(() => castBankVote(this.engine, SP, { supplier: KENT, seen, act, name: this.user, how: act === 'confirmed' ? 'rang' : undefined, number: '01632 960001', ...more })); await this.sync(); };
   state = () => this.on(async () => teamBankState(KENT, (await storedBanksAndChecks()).banks, await storedBook()));
+  rule = async (on: boolean, owners: Record<string, string> = {}) => { setBankRule(this.engine, SP, { on, owners, name: this.user }); await this.sync(); };
+  two = () => this.on(async () => needsTwo({}, await storedBook()));
   pay = () => this.on(() => makePaymentFile({ ids: ['b1'], format: 'csv', payer: { accountName: 'Oak', sortCode: '401234', accountNumber: '12345678' } }));
 }
 const settle = async (...d: Device[]) => { for (let i = 0; i < 2; i++) for (const x of d) await x.sync(); };
@@ -126,5 +128,58 @@ describe('two people for supplier bank details', () => {
     await saveStructure(preset('flat'));
     const ann = new Device('ann'); await ann.type(REAL);
     await expect(ann.pay()).rejects.toThrow('their bank details haven’t been confirmed, so this payment is on hold');
+  });
+});
+
+describe('whose rule it is', () => {
+  beforeEach(() => { cloud.createSpace(SP, 'Finance', { ann: 'write', bob: 'write', cat: 'write' }); return saveStructure(preset('flat')); });
+
+  it('only the person who set it can turn it off, and a stranger’s setting is only a request', async () => {
+    const ann = new Device('ann'), bob = new Device('bob'), cat = new Device('cat');
+    await ann.rule(true); await settle(bob, cat, ann);
+    await bob.type(REAL); await bob.rule(false); await settle(ann, cat, bob);
+    for (const d of [ann, bob, cat]) expect(await d.two()).toBe(true);
+    await expect(bob.pay()).rejects.toThrow(/second person/);
+    expect((await cat.on(storedBook)).claim).toMatchObject({ on: false, author: 'bob' });
+    // Cat accepts, on her own computer only. Ann can still change hers.
+    await cat.on(acceptBankRule); await cat.sync();
+    expect([await cat.two(), await ann.two()]).toEqual([false, true]);
+    await ann.rule(false); await settle(bob, ann);
+    expect([await ann.two(), await bob.two()]).toEqual([false, false]);
+  });
+
+  it('nobody can take it over by editing it, or by setting it at the same moment', async () => {
+    const ann = new Device('ann'), bob = new Device('bob');
+    await ann.rule(true); await settle(bob);
+    setBankRule(ann.engine, SP, { on: true, owners: {}, name: 'ann' }); setBankRule(bob.engine, SP, { on: false, owners: {}, name: 'ann' });
+    await settle(ann, bob);
+    for (const d of [ann, bob]) expect((await d.on(storedBook)).rule).toMatchObject({ on: true, author: 'ann' });
+  });
+
+  it('on a shared folder, one person with two computers is one person, and an unknown computer is nobody', async () => {
+    const [k1, k2, k3] = ['a', 'b', 'c'].map((x) => `key:${x.repeat(20)}`);
+    cloud.createSpace(SP, 'Finance', { [k1]: 'write', [k2]: 'write', [k3]: 'write' });
+    const one = new Device(k1), two = new Device(k2), bob = new Device(k3);
+    await one.rule(true); await settle(two, bob);
+    await one.type(REAL); await one.cast('entered', REAL); await settle(two, bob);
+    expect(await bob.state()).toMatchObject({ state: 'waiting', unowned: true });
+    await one.rule(true, { [k1]: 'Ann', [k2]: ' ann ' }); await settle(two, bob, one);
+    for (const d of [two, bob]) await d.cast('confirmed', REAL).catch(() => {});
+    await settle(one, two, bob);
+    for (const d of [one, two, bob]) await expect(d.pay()).rejects.toThrow(/second person/);
+    await expect(two.cast('confirmed', REAL)).rejects.toThrow(/somebody else/);
+    await one.rule(true, { [k1]: 'Ann', [k2]: 'Ann', [k3]: 'Bob' }); await settle(two, bob, one);
+    await bob.cast('confirmed', REAL).catch(() => {}); await settle(one, bob);
+    expect((await one.state()).state).toBe('ok');
+    expect((await one.pay()).count).toBe(1);
+  });
+
+  it('nobody can put a computer down to somebody else but the person whose rule it is', async () => {
+    const [k1, k2] = ['a', 'b'].map((x) => `key:${x.repeat(20)}`);
+    cloud.createSpace(SP, 'Finance', { [k1]: 'write', [k2]: 'write' });
+    const ann = new Device(k1), bob = new Device(k2);
+    await ann.rule(true, { [k1]: 'Ann' }); await settle(bob);
+    await bob.rule(true, { [k1]: 'Ann', [k2]: 'Bob' }); await settle(ann, bob);
+    expect((await ann.on(storedBook)).rule!.owners).toEqual({ [k1]: 'Ann' });
   });
 });

@@ -31,7 +31,7 @@ import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
-import { Cast, castBankVote, followBankVotes } from './bankVoteSync';
+import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import type { SyncReport } from './engine';
@@ -110,7 +110,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', stockMovement: 'Stock movement',
   employee: 'Staff member', callLog: 'Call log', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingAssignment: 'Training assignment',
-  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check',
+  oneToOne: '1:1', goal: 'Goal', board: 'Whiteboard', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {
@@ -586,6 +586,29 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
     setLedgerSharing(engine, s.spaceId, { on, scheme, by, at: new Date().toISOString() });
     await save(s, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
   }).then(() => runTeamSyncNow().then(() => undefined));
+}
+
+/** Sets the two-person rule for everyone. Whoever does it first is the one who can change it. */
+export async function shareBankRule(r: { on: boolean; owners: Record<string, string>; name: string }): Promise<void> {
+  await serial(async () => {
+    const s = loadTeamSyncSettings();
+    if (!s?.enabled) throw new Error('Switch team sync on first (More → Share with your team).');
+    const saved = await loadSaved(s);
+    const engine = new SyncEngine(storeFor(s), saved.engine);
+    setBankRule(engine, s.spaceId, r);
+    await save(s, { ...saved, engine: engine.exportState() });
+  });
+  const done = await runTeamSyncNow();
+  if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
+}
+
+/** The computers writing to this team's folder or server. Empty on Google and SharePoint, which know who people are. */
+export async function teamComputers(): Promise<{ key: string; actor: string }[]> {
+  const s = loadTeamSyncSettings();
+  if (!s?.enabled || (s.provider !== 'folder' && s.provider !== 'webdav')) return [];
+  const r = await (storeFor(s) as any).devices(s.spaceId);
+  if (!r.ok) throw new Error(syncErrorText(r.error, s));
+  return r.value.map((d: any) => ({ key: `key:${d.fp}`.toLowerCase(), actor: String(d.actor || 'Unnamed computer') }));
 }
 
 /** Sends a supplier's bank details for a colleague to check, or confirms a colleague's, and shares it at once. */

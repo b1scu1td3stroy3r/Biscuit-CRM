@@ -13,10 +13,13 @@ import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../package
 import { AnnouncementAudience, audiencesFor, awardLimit, normaliseTier, rank, scopeOf } from '../packages/storage/src/progression';
 import { managerAward, postAnnouncement, xpHistory } from '../packages/storage/src/progressionStore';
 import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, TeamRow } from '../packages/storage/src/management';
+import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVotes';
+import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
+import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
 import { ClaimDetails } from './ExpensesDesk';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
-import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
+import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
 
@@ -346,8 +349,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Paying suppliers</h3>
-        <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" className="mt-0.5" checked={!!s.twoForPayments} disabled={!s.twoForPayments && !loadTeamSyncSettings()?.enabled} onChange={(e) => setS({ ...s, twoForPayments: e.target.checked || undefined })} /> <span>Two people for bank details: whoever enters a supplier’s details can’t be the one who confirms them</span></label>
-        <p className="text-[11px] text-slate-500">{loadTeamSyncSettings()?.enabled || s.twoForPayments ? 'Suppliers you’ve already confirmed need confirming once more, by a second person. Everyone in your team space can see these bank details.' : 'Needs team sync, so there’s somebody else to ask.'}</p>
+        <TwoPeople run={run} setup={s} onSetup={setS} />
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
@@ -370,6 +372,57 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       {errors.length > 0 && <ul role="alert" className="text-xs text-rose-300 list-disc ml-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       <button disabled={errors.length > 0} onClick={() => run(() => saveStructure({ ...s, sites: s.sites.map((x) => x.trim()).filter(Boolean) }), 'Saved. New quotes and purchase orders follow these rules, and so does leave. With team sync on, the whole team gets them.')} className={`${btn} bg-amber-500 text-slate-950`}>Save set-up</button>
+    </div>
+  );
+}
+
+/** Two people for supplier bank details. Whoever sets it is the only one who can change it. */
+function TwoPeople({ run, setup, onSetup }: { run: (f: () => Promise<void>, ok: string) => void; setup: BusinessStructure; onSetup: (s: BusinessStructure) => void }) {
+  const [book, setBook] = useState(loadBook);
+  const [computers, setComputers] = useState<{ key: string; actor: string }[]>([]);
+  const [owners, setOwners] = useState<Record<string, string> | null>(null);
+  const [staff, setStaff] = useState<string[]>([]);
+  const [problem, setProblem] = useState('');
+  const sync = !!loadTeamSyncSettings()?.enabled;
+  const on = needsTwo(setup, book), rule = book.rule;
+  const mine = !rule || rule.author === book.me;
+  useEffect(() => {
+    const read = () => { storedBook().then(setBook).catch(() => {}); };
+    read();
+    db.employees.toArray().then((e) => setStaff([...new Set(e.map((x) => x.name))].sort())).catch(() => {});
+    teamComputers().then(setComputers).catch((e) => setProblem(e.message));
+    window.addEventListener(BANK_VOTES_EVENT, read);
+    return () => window.removeEventListener(BANK_VOTES_EVENT, read);
+  }, []);
+  const who = owners ?? rule?.owners ?? {};
+  const me = loadIdentity()?.name || 'Someone';
+  const save = (next: boolean) => run(async () => {
+    const s = { ...(await loadStructure()), twoForPayments: next || undefined };
+    await saveStructure(s);
+    onSetup({ ...setup, twoForPayments: next || undefined });
+    await shareBankRule({ on: next, owners: who, name: me });
+    setOwners(null);
+  }, next ? 'On. Suppliers’ bank details now need two people.' : 'Off. One person can confirm bank details again.');
+  const unnamed = computers.filter((c) => !Object.hasOwn(who, c.key) || !who[c.key]).length;
+  return (
+    <div className="space-y-2 text-xs text-slate-300">
+      <p>Two people for bank details: <strong className={on ? 'text-emerald-300' : 'text-slate-400'}>{on ? 'on' : 'off'}</strong>. Whoever enters a supplier’s details can’t be the one who confirms them.</p>
+      {!sync && !on && <p className="text-[11px] text-slate-500">Needs team sync, so there’s somebody else to ask.</p>}
+      {rule && <p className="text-[11px] text-slate-400">Set by {rule.name}{mine ? ' (you)' : `. Only ${rule.name} can change it`}.</p>}
+      {book.claim && !mine && <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 space-y-1.5"><p>{book.claim.name} has set this too, and wants it <strong>{book.claim.on ? 'on' : 'off'}</strong>. Nothing changes here unless you accept. Do that only if {rule!.name} has left or asked you to, and check with {book.claim.name} in person.</p><button className={`${btn} border border-amber-500/50 text-amber-200`} onClick={() => run(acceptBankRule, `This computer now follows ${book.claim!.name}.`)}>Accept {book.claim.name}’s setting</button></div>}
+      {computers.length > 0 && mine && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-slate-400">Your folder or server can tell computers apart, not people. Say whose each one is, so nobody can do both parts from two of them. Check with each person: a computer can call itself anything.</p>
+          {computers.map((c) => <label key={c.key} className="flex flex-wrap items-center gap-2"><span className="min-w-40">“{c.actor}” <span className="font-mono text-[10px] text-slate-500">{c.key.slice(4, 12)}</span></span><select aria-label={`Whose computer is ${c.actor}`} value={who[c.key] || ''} onChange={(e) => setOwners({ ...who, [c.key]: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200"><option value="">Not sure: don’t count it</option>{[...new Set([...staff, ...(who[c.key] ? [who[c.key]] : [])])].map((n) => <option key={n}>{n}</option>)}</select></label>)}
+          {on && unnamed > 0 && <p className="text-[11px] text-amber-300">{unnamed === 1 ? 'One computer isn’t' : `${unnamed} computers aren’t`} put down to anyone, so nothing done on {unnamed === 1 ? 'it' : 'them'} counts.</p>}
+        </div>
+      )}
+      {problem && <p role="alert" className="text-[11px] text-rose-300">{problem}</p>}
+      <div className="flex flex-wrap gap-2">
+        {on && computers.length > 0 && mine && <button disabled={!owners} onClick={() => save(true)} className={`${btn} bg-amber-500 text-slate-950`}>Save whose computers these are</button>}
+        <button disabled={!sync || !mine} onClick={() => save(!on)} className={`${btn} border border-slate-700 text-slate-200`}>{on ? 'Turn it off' : 'Turn it on'}</button>
+      </div>
+      {!on && sync && <p className="text-[11px] text-slate-500">Suppliers you’ve already confirmed will need confirming once more, by a second person. Everyone in your team space can see these bank details.</p>}
     </div>
   );
 }

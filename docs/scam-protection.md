@@ -22,7 +22,7 @@ If you pay from your bank's website instead, Biscuit shows where the supplier's 
 
 ### Two people
 
-**Management → Business set-up → Paying suppliers.** A director or the MD turns it on, and it needs team sync. Then:
+**Management → Business set-up → Paying suppliers.** A director or the MD turns it on, and it needs team sync. Only that person can turn it off again. If they leave, someone else sets it, and each computer is asked whether to follow them. Then:
 
 1. Someone types a supplier's new details and presses **Ask a colleague to check**.
 2. The details appear for the rest of the team in Finance → Payables. Somebody else checks them with the supplier and confirms.
@@ -30,9 +30,9 @@ If you pay from your bank's website instead, Biscuit shows where the supplier's 
 
 Suppliers you'd already confirmed need confirming once more, by a second person.
 
-- **Who counts as a different person:** on Google Drive or SharePoint, a different account, as Google or Microsoft records it. Typing someone else's name makes no difference. On a shared folder or your own server, Biscuit can only tell **computers** apart, so one person with two computers could do both parts.
+- **Who counts as a different person:** on Google Drive or SharePoint, a different account, as Google or Microsoft records it. Typing someone else's name makes no difference. On a shared folder or your own server, storage can only tell **computers** apart, so the person who turned it on also says whose each one is. A computer that hasn't been put down to anyone counts for nothing.
 - **Who can see them:** everyone in the team space can read these bank details.
-- **What it can't stop:** someone who changes Biscuit on their own computer, turns the rule off, or pays from the bank's website. Ask your bank for two-person approval as well: that's the check that holds the money.
+- **What it can't stop:** whoever turned it on putting a second computer of their own down to somebody else, someone who changes Biscuit on their own computer, or a payment made from the bank's website. Ask your bank for two-person approval as well: that's the check that holds the money.
 
 ## Scam check: emails and messages
 

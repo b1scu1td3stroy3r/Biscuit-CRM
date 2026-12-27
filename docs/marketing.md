@@ -22,6 +22,19 @@ Tools → **Marketing & Campaigns**. This replaces the Mailchimp connector. Camp
 
 There's no picture puzzle for bots, no file uploads, and no way to change the page's layout. Someone determined could still use up a form's 200 a day.
 
+## Meeting booking
+
+Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.
+
+- **What they see:** the days and times still free, in UK time. They choose one and leave their name and email. Then they get a page with the details, a file for their own calendar, and a button to cancel.
+- **What you get:** an enquiry with the time on it, and someone new becomes a lead. If they cancel, it comes back as new so you notice. To cancel it yourself, use **change or cancel** on the enquiry.
+- **Your calendar:** if you're signed in with Google or Microsoft, Biscuit can leave out times you're busy and add bookings for you. Only the times go to your relay, never what you're doing. It keeps up while Biscuit is open on the computer you set it up on: every 10 minutes for busy times, every minute for new bookings. Something you've just added to your calendar can still be booked over until then. After 7 days without an update the page stops offering times.
+- **Invitations:** you can have your calendar invite them too. It goes to whatever email they typed, so it's off unless you choose it. Without it, Biscuit doesn't email them.
+- **Days you're closed:** bank holidays for your part of the UK are left out, and you can add other days. Publish again each year to pick up new bank holidays.
+- **Limits:** each time goes once. 3 bookings a day from one email address, plus the forms' own limits.
+
+One page is one person's time. For two people, make two forms.
+
 ## Live chat
 
 Tick **Live chat too** on a website form, publish it, then **Copy the chat button code** and paste that line into your website, just before `</body>`. It works on most sites. One with a strict Content-Security-Policy needs your relay's address allowed for scripts and frames.
