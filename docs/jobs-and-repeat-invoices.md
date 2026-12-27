@@ -63,4 +63,6 @@ For subscriptions, retainers, rent and service plans. Invoices → **Repeat invo
 - A period is billed once, even if two people press the button on different computers.
 - Changes to the price apply from the next invoice. Time spent paused isn't billed.
 
+Selling to people rather than businesses? From January 2027 there are rules: see [subscriptions sold to people](subscriptions-for-people.md).
+
 Jobs, photos, equipment and repeat invoices are in backups and are shared through team sync.

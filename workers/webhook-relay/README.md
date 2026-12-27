@@ -32,6 +32,9 @@ screen, about 6,000 requests for each computer over an 8-hour day.
 - **`/b/<form>`**: meeting booking, for forms that have it on. No scripts. Biscuit sends the calendar's busy
   times with `PUT /forms/<form>/busy` and `PULL_TOKEN`. A booking's time is kept until a day after it, so it
   can't go twice; who booked goes to `/submissions` like a form.
+- **`/m/<subscription>/<link>`**: a person's own page to subscribe, then see or end it. No scripts. Biscuit offers one with
+  `PUT /subscriptions/<id>` and asks what's happened with `GET /subscriptions`, both with `PULL_TOKEN`. When someone subscribed and
+  ended it is kept for good, so a cancellation can't run out. The customer's name isn't kept here.
 - **`/s/<survey>/<link>`**: customer surveys. No scripts. Biscuit publishes them with `PUT /surveys/<survey>`
   and `PULL_TOKEN`, and signs each customer's link with `STORAGE_KEY`. Opening a link does nothing, as email
   scanners do that; the first answers sent are kept, and join `/submissions`.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Subscriptions sold to people** (27 December 2026)
+- UK rules for these start on 1 January 2027. For services at one price, Biscuit writes a page where someone subscribes and can later end it, and the emails they have to be sent. ([guide](docs/subscriptions-for-people.md)) **If you have a relay, deploy it again first** ([how](workers/webhook-relay/README.md#deploy)).
+- Billing starts the day they subscribe. Once they have, the terms can't be changed.
+- Lists what's to be sent and by when, or sends it for you while Biscuit is open. Works out the refund if someone changes their mind in time.
+- Before charging a subscriber's saved card, Biscuit checks whether they've ended it.
+
 **Charge a saved card for repeat invoices** (27 December 2026)
 - For business customers: they pay one invoice by a link that says what they're agreeing to, and Biscuit can charge that card for the next ones. By a button, or by itself if you tick it. ([guide](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices))
 - Each invoice is charged once, never for more than they agreed to, and a card that's turned down waits for you. Your Stripe key needs two more permissions.
