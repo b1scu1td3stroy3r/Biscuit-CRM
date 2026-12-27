@@ -1,3 +1,5 @@
+import { saveShown } from '../packages/storage/src/saveShown';
+import { db } from '../packages/storage/src/db';
 import { describe, expect, it } from 'vitest';
 import { suggestApps } from '../packages/storage/src/boardApps';
 import { lockProblem } from '../packages/storage/src/contracts';
@@ -54,4 +56,12 @@ it('finds a shelf by its name, if only one has it', () => {
   expect(find('A-02')).toMatchObject({ item: { sku: 'A-02' } }); // an item comes first, as before
   expect(find('Top').place).toBeUndefined();
   expect(find('a-01', [at('1', 'Unit 1', 'A-01', { retired: true })]).place).toBeUndefined();
+});
+it('saving a person from a screen that was open before the first sync keeps their sync ID', async () => {
+  const id = await db.employees.add({ name: 'Priya', role: 'Sales' } as any), shown = (await db.employees.get(id))!;
+  await db.employees.update(id, { syncId: 'S1', syncHash: 'H' } as any);
+  await saveShown(db.employees, { ...shown, role: 'Manager' });
+  expect(await db.employees.get(id)).toMatchObject({ role: 'Manager', syncId: 'S1', syncHash: 'H' });
+  await saveShown(db.employees, { ...shown, syncVersion: 'older', syncId: 'S1' } as any); // what the screen had is kept, so a clash still shows
+  expect(await db.employees.get(id)).toMatchObject({ syncVersion: 'older' });
 });

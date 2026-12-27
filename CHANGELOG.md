@@ -13,8 +13,14 @@
 - Till: if two computers refund the same receipt while one is offline, Biscuit now says so. The guide says to keep the tab open if the internet goes.
 - Repeat invoices only say + VAT if the business has a VAT number.
 - Courses: a picture that's chosen but not put in yet is no longer lost when you press Save or Publish. Biscuit asks you to finish it first.
-- Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error.
+- Fixed in team sync: saving something from a screen that was open before it was first shared could reach colleagues as a new record. A course edited that way lost everyone's place on it, and their Training page stopped with an error. The same could list a member of staff or an IT ticket twice.
 - Contracts: hidden characters are named as that, rather than printed where nobody can see them.
+
+**A faster first team sync, that carries on if it's interrupted** (27 December 2026)
+- Joining a team with a lot of history is about six times quicker, because Biscuit now fetches six change files at a time instead of one. They're still applied in the same order.
+- If you close Biscuit or lose your connection part way, it carries on from about where it got to. It used to start again.
+- Team sync shows how many files it has fetched.
+- When Google or Microsoft asks Biscuit to slow down, it now waits as long as they said, and uses what had already arrived. It used to keep asking for other people's files.
 
 **Courses for staff** (27 December 2026)
 - Training can be a course: several lessons done in order, with pictures, links to videos, and questions along the way. It keeps people's place. ([guide](docs/courses.md))

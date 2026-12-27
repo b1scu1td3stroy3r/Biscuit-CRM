@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { startChecklist } from '../packages/storage/src/peopleOpsStore';
 import { db, EmployeeProfile, DepartmentRole, OrgStructureType, ClearanceLevel, Contact } from '../packages/storage/src/db';
+import { saveShown } from '../packages/storage/src/saveShown';
 import { CLEARANCE_LABELS } from '../packages/storage/src/orgEngine';
 import { canHaveReports, ladderFor, normaliseTier, Tier, TIERS } from '../packages/storage/src/progression';
 import { changeTier } from '../packages/storage/src/progressionStore';
@@ -105,7 +106,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
   const handleUpdateEmployee = async (emp: EmployeeProfile) => {
     if (!emp.id) return;
     if (!canManage) return; // fail closed — only authorised managers may write
-    await db.employees.put(emp);
+    await saveShown(db.employees, emp);
     setSelectedEmployee(emp);
     await loadOrgData();
     onDataChanged();
