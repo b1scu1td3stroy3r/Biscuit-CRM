@@ -18,7 +18,7 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     const r = await runLiveCheck(new WebDavStore(cfg, realFetch, { signer: await memorySigner() }), { batches: 10 });
     for (const s of r.steps) console.log(`[${label}] ${s.ok ? 'PASS' : 'FAIL'} ${s.name}: ${s.detail} (${s.ms} ms)`);
     expect(r.ok).toBe(true);
-  }, 60000);
+  }, 180000);
 
   it('backup, verify, restore, and bin older copies', async () => {
     const t = webDavBackupTarget(cfg, realFetch);
@@ -36,7 +36,7 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     // Bigger than the 1 MB some proxies allow by default.
     await dav.putNew(`${await serverBackupFolder(cfg.username)}/Bin/size-check-${base}.json`, 'x'.repeat(3_000_000));
     await dav.remove(`${await serverBackupFolder(cfg.username)}/Bin/size-check-${base}.json`);
-  }, 60000);
+  }, 180000);
 
   it('two people sync through it, and a hand-planted forgery is ignored', async () => {
     const tKey = await memorySigner(), sKey = await memorySigner();
@@ -61,5 +61,5 @@ describe.skipIf(!url)(`real WebDAV: ${label}`, () => {
     console.log(`[${label}] after Alex's next change, Sam sees: ${sam.list('contact').map(r => r.data.name).sort()}`);
     expect(sam.list('contact').map(r => r.data.name).sort()).toEqual(['Acme', 'Brightside', 'Clarke']);
     await new WebDavStore(cfg, realFetch, { signer: tKey }).removeSpace(space);
-  }, 60000);
+  }, 180000);
 });
