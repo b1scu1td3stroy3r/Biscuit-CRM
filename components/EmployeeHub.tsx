@@ -1,5 +1,6 @@
 'use client';
 
+import { webLink } from '../lib/webLink';
 import { canDecide } from '../packages/storage/src/leave';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { DEFAULT_STRUCTURE } from '../packages/storage/src/businessStructure';
@@ -655,9 +656,9 @@ export default function EmployeeHub({
                         Credentials & Badges
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {emp.linkedInUrl && (
+                        {webLink(emp.linkedInUrl) && (
                           <a
-                            href={emp.linkedInUrl}
+                            href={webLink(emp.linkedInUrl)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-sky-950/60 border border-sky-800/60 text-sky-300 hover:bg-sky-900/60 transition"
@@ -667,7 +668,7 @@ export default function EmployeeHub({
                         )}
                         {emp.duolingoProfile && (
                           <a
-                            href={`https://www.duolingo.com/profile/${emp.duolingoProfile.replace('@', '')}`}
+                            href={`https://www.duolingo.com/profile/${encodeURIComponent(String(emp.duolingoProfile).replace('@', ''))}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/60 transition"
@@ -675,9 +676,9 @@ export default function EmployeeHub({
                             Duolingo ({emp.duolingoProfile}) <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         )}
-                        {emp.openLearnProfile && (
+                        {webLink(emp.openLearnProfile) && (
                           <a
-                            href={emp.openLearnProfile}
+                            href={webLink(emp.openLearnProfile)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-blue-950/60 border border-blue-800/60 text-blue-300 hover:bg-blue-900/60 transition"
@@ -685,9 +686,9 @@ export default function EmployeeHub({
                             OpenLearn <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         )}
-                        {emp.credlyProfile && (
+                        {webLink(emp.credlyProfile) && (
                           <a
-                            href={emp.credlyProfile}
+                            href={webLink(emp.credlyProfile)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-sm bg-amber-950/60 border border-amber-800/60 text-amber-300 hover:bg-amber-900/60 transition"

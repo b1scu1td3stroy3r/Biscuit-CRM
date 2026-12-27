@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { companySearchProblem } from '../../../lib/companySearch';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -7,6 +8,9 @@ export async function GET(request: Request) {
   if (!q) {
     return NextResponse.json({ items: [] });
   }
+
+  const refused = companySearchProblem(request);
+  if (refused) return NextResponse.json({ error: refused.error }, { status: refused.status });
 
   try {
     // Trim and drop stray quotes: keys pasted into a dashboard often pick up a space or line break.
@@ -39,11 +43,10 @@ export async function GET(request: Request) {
       } catch {
         message = '';
       }
-      // Describe the key's shape, never the key, so a wrong value can be spotted.
+      // The key's shape (never the key) helps whoever runs the server, so it goes in the log, not to visitors.
       const looksLikeKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(apiKey);
-      const shape = looksLikeKey ? 'The saved key has the usual Companies House format.' : `The saved key is ${apiKey.length} characters and does not look like a Companies House key (8-4-4-4-12 letters and digits).`;
-      const hint = res.status === 401 || res.status === 400 ? ` Check that COMPANIES_HOUSE_API_KEY is a live REST key. ${shape}` : '';
-      return NextResponse.json({ error: `Companies House returned an error (${res.status})${message ? `: ${String(message).slice(0, 200)}` : ''}.${hint}` }, { status: 502 });
+      if (res.status === 401 || res.status === 400) console.error(`[companies-house] ${res.status}: check COMPANIES_HOUSE_API_KEY is a live REST key. The saved one ${looksLikeKey ? 'has the usual format' : `is ${apiKey.length} characters and not in the 8-4-4-4-12 format`}.`);
+      return NextResponse.json({ error: `Companies House returned an error (${res.status})${message ? `: ${String(message).slice(0, 200)}` : ''}.` }, { status: 502 });
     }
     const data = await res.json();
     return NextResponse.json(data);

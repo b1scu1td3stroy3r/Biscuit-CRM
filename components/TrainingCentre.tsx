@@ -5,6 +5,7 @@
 // Team leaders and above: assign modules to their team and see progress.
 // Managers, directors and HR: write modules (text or a link, XP, renewal, audience, quiz).
 
+import { webLink } from '../lib/webLink';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, GraduationCap, Plus, Trash2, Users } from 'lucide-react';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
@@ -144,7 +145,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
             <button onClick={() => setOpenId(null)} className="text-xs text-slate-400 hover:text-slate-200">Back</button>
           </div>
           {openModule.body && <div className="text-xs text-slate-300 leading-relaxed space-y-2">{openModule.body.split(/\n{2,}/).map((para, i) => <p key={i} className="whitespace-pre-line">{para}</p>)}</div>}
-          {openModule.link && <a href={openModule.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-sky-300 hover:underline">Open the course <ExternalLink className="w-3 h-3" /></a>}
+          {webLink(openModule.link) && <a href={webLink(openModule.link)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-sky-300 hover:underline">Open the course <ExternalLink className="w-3 h-3" /></a>}
           {!!openModule.quiz?.length && (
             <fieldset className="space-y-3 pt-2 border-t border-slate-800">
               <legend className="text-xs font-semibold text-slate-200">Quiz: {openModule.passMark ?? 80}% to pass</legend>

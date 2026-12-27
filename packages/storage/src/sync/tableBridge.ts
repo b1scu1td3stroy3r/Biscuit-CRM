@@ -180,6 +180,21 @@ export function fingerprint(data: Row): string {
 const keyOf = (row: Row) => row.id;
 
 /**
+ * Fields every screen treats as text. A colleague's file can hold anything, and
+ * an object in one of these would crash each screen that shows it, on every
+ * device, after every reload. The tidied value is shared back like any edit.
+ */
+const TEXT_FIELDS = ['name', 'company', 'email', 'phone', 'title', 'subject', 'stage', 'status', 'customerName', 'customerEmail', 'employeeName', 'companyName', 'contactName', 'accountNumber', 'department'];
+export function tidyText(row: Row): Row {
+  for (const f of TEXT_FIELDS) {
+    const v = row[f];
+    if (v == null || typeof v === 'string') continue;
+    row[f] = typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
+  }
+  return row;
+}
+
+/**
  * Takes back private records that an earlier version shared. They're removed
  * from the space, so colleagues' copies go and nobody new receives them. This
  * device keeps its own as unshared records. A copy received from a colleague is
@@ -305,6 +320,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
     const data = syncableData(spec, r.data);
     const hash = fingerprint(data);
     const { row: localData, pending } = incomingData(spec, data, ix);
+    tidyText(localData);
     // The same person added on two devices: keep one row here, and let the other record feed into it.
     const twin = !mine && spec.matchBy ? byMatch.get(matchOf(data) || '') : undefined;
     if (twin && twin.syncId !== r.id && keyOf(twin) != null) {

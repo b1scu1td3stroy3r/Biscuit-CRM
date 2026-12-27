@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import { LOCKED_KEY, MAX_ATTEMPTS, isIdle, loadLock, verifyPin } from '../lib/appLock';
+import { LOCKED_KEY, isIdle, loadLock, notePasscode, passcodeWait, verifyPin } from '../lib/appLock';
 
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
@@ -16,7 +16,6 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
   const onSignOut = useCallback(async () => { try { localStorage.removeItem(LOCKED_KEY); sessionStorage.removeItem(LOCKED_KEY); } catch {} await signOut(); }, [signOut]);
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState('');
-  const [attempts, setAttempts] = useState(0);
   const [error, setError] = useState('');
   const last = useRef(Date.now());
 
@@ -43,19 +42,22 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
   const unlock = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const wait = passcodeWait();
+    if (wait) return setError(`Too many wrong passcodes. Try again in ${Math.ceil(wait / 60_000)} min, or sign out.`);
     if (await verifyPin(pin, loadLock())) {
       try { localStorage.removeItem(LOCKED_KEY); sessionStorage.removeItem(LOCKED_KEY); } catch {}
-      setLocked(false); setPin(''); setAttempts(0); last.current = Date.now();
+      notePasscode(true); setLocked(false); setPin(''); last.current = Date.now();
       return;
     }
-    const n = attempts + 1;
-    setAttempts(n); setPin('');
-    if (n >= MAX_ATTEMPTS) {
+    // Counted in storage, not on the page, so reloading doesn't hand out five more tries.
+    const left = notePasscode(false);
+    setPin('');
+    if (!left) {
       try { localStorage.removeItem(LOCKED_KEY); } catch {}
       await onSignOut();
       return;
     }
-    setError(`That passcode isn’t right. ${MAX_ATTEMPTS - n} ${MAX_ATTEMPTS - n === 1 ? 'try' : 'tries'} left before you’re signed out.`);
+    setError(`That passcode isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left before you’re signed out.`);
   };
 
   return (

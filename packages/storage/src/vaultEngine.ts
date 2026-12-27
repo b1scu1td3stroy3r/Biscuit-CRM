@@ -13,8 +13,8 @@ export interface VaultDiscoveryResult {
  * Scan Google Drive for Biscuit CRM database or customer export files
  */
 export async function discoverGoogleVault(accessToken: string): Promise<VaultDiscoveryResult> {
-  // 1. Locate or create workspace folder
-  const folderQuery = encodeURIComponent("name = 'Biscuit CRM Vault' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  // 1. Locate or create workspace folder. Only one this person owns: anyone can share a folder with the same name.
+  const folderQuery = encodeURIComponent("name = 'Biscuit CRM Vault' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and 'me' in owners");
   let folderRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${folderQuery}&fields=files(id, name)`, {
     headers: { Authorization: `Bearer ${accessToken}` }
   });

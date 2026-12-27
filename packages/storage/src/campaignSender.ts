@@ -93,7 +93,7 @@ export async function sendCampaign(
       await db.campaigns.put({ ...campaign, updatedAt: new Date().toISOString() });
       continue;
     }
-    const unsub = relay ? await unsubscribeUrl(relay.url, campaign, r.email) : undefined;
+    const unsub = relay ? await unsubscribeUrl(relay.url, campaign, r.email, relay.storageKey) : undefined;
     const mailto = `mailto:${status.from}?subject=Unsubscribe`;
     const email = renderCampaignEmail(campaign, contact as any, { ...ctx, unsubscribeUrl: unsub, unsubscribeMailto: mailto });
     const headers: Record<string, string> = { 'List-Unsubscribe': unsub ? `<${unsub}>, <${mailto}>` : `<${mailto}>`, 'X-Biscuit-Campaign': campaign.code || campaign.id };

@@ -22,6 +22,8 @@
 export const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 export const MAX_BODY_BYTES = 64 * 1024;
 export const EVENT_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Unsubscribe links without a current signature accepted in a week. */
+export const MAX_WAITING_UNSUBSCRIBES = 100;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -169,6 +171,12 @@ function newEventId(nowMs: number): string {
   return `${nowMs.toString(36).padStart(9, '0')}${seq.toString(36).padStart(4, '0')}-${crypto.randomUUID()}`;
 }
 
+/**
+ * Lets the relay recognise links this business sent before it writes anything.
+ * Made with the storage key, which Biscuit and the relay both already have.
+ */
+export const unsubscribeSeal = (storageKey: string, campaign: string, email: string, tag: string) => hmacHex(storageKey, `unsubscribe|${campaign}|${email}|${tag}`);
+
 /** The worker's request handler. */
 export async function handleRelayRequest(request: Request, env: RelayEnv, nowSeconds = Math.floor(Date.now() / 1000)): Promise<Response> {
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
@@ -224,6 +232,16 @@ export async function handleRelayRequest(request: Request, env: RelayEnv, nowSec
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
     const seenKey = `unsub:${c}:${t}`;
     if (!(await env.RELAY_KV.get(seenKey))) {
+      // Anyone can post here, and each new link costs storage writes, which run out on the free
+      // plan and would stop calls and payments arriving. So: links signed by this business are
+      // always taken; others (sent before links were signed, or before the storage key was
+      // changed) only up to a limit.
+      const s = url.searchParams.get('s');
+      if (!s || !timingSafeEqualStr(s, await unsubscribeSeal(env.STORAGE_KEY, c, e, t))) {
+        const n = Number(await env.RELAY_KV.get('unsub-unsigned')) || 0;
+        if (n >= MAX_WAITING_UNSUBSCRIBES) return page('This link could not be used. Reply to the email asking to unsubscribe instead.', 503);
+        await env.RELAY_KV.put('unsub-unsigned', String(n + 1), { expirationTtl: EVENT_TTL_SECONDS });
+      }
       await env.RELAY_KV.put(seenKey, '1', { expirationTtl: EVENT_TTL_SECONDS });
       const body = new URLSearchParams({ c, e, t }).toString();
       const event: RelayEvent = { id: newEventId(Math.max(Date.now(), nowSeconds * 1000)), source: 'unsubscribe', receivedAt: new Date(nowSeconds * 1000).toISOString(), body, contentType: 'application/x-www-form-urlencoded' };

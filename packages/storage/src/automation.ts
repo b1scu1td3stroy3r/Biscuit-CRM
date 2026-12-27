@@ -81,6 +81,8 @@ export interface AutomationRun {
   claimedAt?: string;
   /** Someone has read this step's email and pressed Send. */
   approved?: boolean;
+  /** The address they were shown when they pressed it. */
+  approvedTo?: string;
   log: { at: string; text: string }[];
   startedAt: string;
   updatedAt: string;

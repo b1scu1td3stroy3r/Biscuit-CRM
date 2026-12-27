@@ -167,7 +167,7 @@ export async function draftEmail(a: Automation, step: Extract<Step, { kind: 'ema
     return { subject: fillMerge(step.subject, v).replace(/[\r\n]+/g, ' ').trim(), text: fillMerge(step.body, v).trim(), headers: {} };
   }
   const relay = loadRelaySettings();
-  const url = relay ? await unsubscribeUrl(relay.url, a, contact.email) : undefined;
+  const url = relay ? await unsubscribeUrl(relay.url, a, contact.email, relay.storageKey) : undefined;
   const mailto = `mailto:${from}?subject=Unsubscribe`;
   const headers: Record<string, string> = { 'List-Unsubscribe': url ? `<${url}>, <${mailto}>` : `<${mailto}>` };
   if (url) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
@@ -180,7 +180,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
   if (!contact || contact.isDeleted) return ended(run, 'stopped', 'The customer was deleted', at);
   const step = run.steps[run.at];
   const on = (text: string, wait = 0): AutomationRun => {
-    const next: AutomationRun = { ...note(run, text, at), at: run.at + 1, status: 'waiting', claimedAt: undefined, approved: undefined, dueAt: new Date(now.getTime() + wait).toISOString() };
+    const next: AutomationRun = { ...note(run, text, at), at: run.at + 1, status: 'waiting', claimedAt: undefined, approved: undefined, approvedTo: undefined, dueAt: new Date(now.getTime() + wait).toISOString() };
     return next.at >= run.steps.length ? { ...next, status: 'done' } : next;
   };
   const later = (text: string): AutomationRun => ({ ...(run.log.at(-1)?.text === text ? run : note(run, text, at)), status: 'waiting', claimedAt: undefined, dueAt: new Date(now.getTime() + HOUR).toISOString() });
@@ -213,7 +213,9 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
       const suppressed = new Set((await db.marketingSuppressions.toArray()).map(s => s.id));
       const block = emailBlock(a, step, contact, suppressed);
       if (block) return on(`Email not sent: ${block.toLowerCase()}`);
-      if (a.review && !run.approved) return { ...note(run, 'Email ready for you to check', at), status: 'review', claimedAt: undefined };
+      // Approved for one address: if it has changed since (a colleague's edit, say), a person looks again.
+      const moved = !!run.approvedTo && run.approvedTo !== contact.email.trim();
+      if (a.review && (!run.approved || moved)) return { ...note(run, moved ? 'Their email address changed, so check this again' : 'Email ready for you to check', at), status: 'review', claimedAt: undefined, approved: undefined, approvedTo: undefined };
       const status = await mailStatus();
       if (!status.canSend) return later('Waiting: allow Biscuit to send email first');
       if (sentToday(at.slice(0, 10)) >= dailyLimit(status.provider, status.from)) return later('Waiting: today’s sending limit for your mailbox is used up');
@@ -274,7 +276,7 @@ async function change(id: string, from: RunStatusFrom, to: (r: AutomationRun, at
 type RunStatusFrom = AutomationRun['status'][];
 
 /** Someone has read the email and wants it to go. It goes on the next pass, after the usual checks. */
-export const approveEmail = (id: string, now = new Date()) => change(id, ['review'], (r, at) => ({ ...r, status: 'waiting', approved: true, dueAt: at, updatedAt: at }), now);
+export const approveEmail = (id: string, now = new Date(), to?: string) => change(id, ['review'], (r, at) => ({ ...r, status: 'waiting', approved: true, approvedTo: to?.trim(), dueAt: at, updatedAt: at }), now);
 /** Leaves this email out and carries on with the rest. */
 export const skipEmail = (id: string, now = new Date()) => change(id, ['review'], (r, at) => ({ ...note(r, 'You skipped this email', at), at: r.at + 1, status: r.at + 1 >= r.steps.length ? 'done' : 'waiting', dueAt: at }), now);
 export const stopRun = (id: string, now = new Date()) => change(id, ['waiting', 'review'], (r, at) => ended(r, 'stopped', 'You stopped it', at), now);

@@ -13,6 +13,7 @@
 //   contact is later deleted
 
 import { isPersonalEmail } from './identity';
+import { unsubscribeSeal } from './edgeWorkerRelay';
 import { Invoice, belongsTo, invoiceTotals } from './invoicing';
 
 export type Consent = 'opted_in' | 'soft_opt_in' | 'opted_out' | 'unknown';
@@ -225,8 +226,9 @@ export async function unsubscribeTag(campaign: Pick<Campaign, 'id' | 'unsubKey'>
 }
 
 /** A link to the business's relay, which records the click for Biscuit to collect. */
-export async function unsubscribeUrl(relayUrl: string, campaign: Pick<Campaign, 'id' | 'unsubKey'>, email: string): Promise<string> {
-  const q = new URLSearchParams({ c: campaign.id, e: norm(email), t: await unsubscribeTag(campaign, email) });
+export async function unsubscribeUrl(relayUrl: string, campaign: Pick<Campaign, 'id' | 'unsubKey'>, email: string, storageKey?: string): Promise<string> {
+  const t = await unsubscribeTag(campaign, email);
+  const q = new URLSearchParams({ c: campaign.id, e: norm(email), t, ...(storageKey ? { s: await unsubscribeSeal(storageKey, campaign.id, norm(email), t) } : {}) });
   return `${relayUrl.replace(/\/+$/, '')}/u?${q}`;
 }
 

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { db } from '../packages/storage/src/db';
+import { signatureDigest } from '../packages/storage/src/signatureDigest';
 import { FileCheck, PenTool, ShieldCheck, X, RefreshCcw, Lock } from 'lucide-react';
 
 interface CryptoSignatureModalProps {
@@ -67,14 +68,7 @@ export default function CryptoSignatureModal({ isOpen, onClose, documentTitle = 
     try {
       const sigData = canvas.toDataURL('image/png');
       const timestamp = new Date().toISOString();
-      const payloadString = `${documentTitle}|${signerName}|${signerEmail}|${timestamp}|${sigData.slice(0, 80)}`;
-
-      // Web Crypto API Native SHA-256 Hashing
-      const enc = new TextEncoder();
-      const data = enc.encode(payloadString);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      const hashHex = await signatureDigest({ documentTitle, signerName: signerName.trim(), signerEmail: signerEmail.trim(), timestamp, signature: sigData });
 
       const record = {
         id: `SIG-${Date.now().toString(36).toUpperCase()}`,
@@ -110,7 +104,7 @@ export default function CryptoSignatureModal({ isOpen, onClose, documentTitle = 
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Cryptographic E-Signature Terminal</h2>
-              <p className="text-[11px] text-slate-400 font-mono">Zoho Sign Parity • eIDAS & ESIGN Compliant</p>
+              <p className="text-[11px] text-slate-400 font-mono">Drawn signature with a tamper check</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200">
@@ -123,7 +117,7 @@ export default function CryptoSignatureModal({ isOpen, onClose, documentTitle = 
             <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
                 <ShieldCheck className="w-4 h-4" />
-                <span>Legally Sealed & Cryptographically Stamped</span>
+                <span>Signed, with a tamper check</span>
               </div>
               <p className="text-[11px] text-slate-300">
                 Signer: <strong className="text-white">{signerName}</strong> ({signerEmail})

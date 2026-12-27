@@ -26,6 +26,12 @@ export function dayAfter(date: string): string {
 // person is away, never the type of leave or their note.
 const LEAVE_TEXT = 'Booked in Biscuit.';
 
+/** An event ID as one part of an address. Left as it is, "../" in one could turn a calendar call into a Drive one. */
+function eventPath(id: string): string {
+  if (/^\.{0,2}$/.test(id)) throw new Error('That isn’t a calendar event.');
+  return encodeURIComponent(id);
+}
+
 export async function syncTaskToGoogleCalendar(accessToken: string, task: CalendarSyncPayload): Promise<string> {
   const event = {
     summary: `[Biscuit Milestone] ${task.title} - ${task.companyName}`,
@@ -39,7 +45,7 @@ export async function syncTaskToGoogleCalendar(accessToken: string, task: Calend
   };
 
   const url = task.calendarEventId
-    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${task.calendarEventId}`
+    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventPath(task.calendarEventId)}`
     : 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
   const method = task.calendarEventId ? 'PUT' : 'POST';
@@ -95,7 +101,7 @@ export async function syncLeaveToGoogleCalendar(accessToken: string, leave: Leav
 
 export async function deleteCalendarEvent(accessToken: string, eventId: string): Promise<boolean> {
   try {
-    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`, {
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventPath(eventId)}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -150,7 +156,7 @@ export async function syncLeaveToMicrosoftCalendar(accessToken: string, leave: L
 
 export async function deleteMicrosoftCalendarEvent(accessToken: string, eventId: string): Promise<boolean> {
   try {
-    const res = await fetch(`https://graph.microsoft.com/v1.0/me/events/${eventId}`, {
+    const res = await fetch(`https://graph.microsoft.com/v1.0/me/events/${eventPath(eventId)}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${accessToken}`,

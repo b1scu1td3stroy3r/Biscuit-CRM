@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+**Security** (audit of 27 December 2026)
+- Google backups only ever go to a folder you own. Biscuit found its folder by name, so once team sync was allowed, someone could share a folder with the same name and a new browser could have sent its backups there. A remembered folder is checked too.
+- The cross-site check and security headers can't be skipped by adding a prefetch header to a request.
+- A device's signing key is left out of backups and kept through a restore. Restoring used to replace it with a dead copy, which stopped team sync through folders and servers.
+- A malformed record from a colleague can't crash everyone's screens, and record IDs that name built-in object parts are refused.
+- Wrong passcodes on the screen lock are counted across reloads.
+- Printed quotes escape every value. Profile and training links must be https.
+- Unsubscribe links are signed, so forged ones can't use up the webhook relay's storage. Links already sent still work, up to 100 a week.
+- Companies House lookups are for Biscuit's own pages, with a limit per address, and errors no longer describe the server's key.
+- A tighter Content-Security-Policy: named Google services only, and no pictures from other sites.
+- The experimental LAN relay needs a token, checks where browsers come from and listens on one computer by default; its built-in TURN password is gone.
+- An automation's email goes only to the address you were shown when you approved it. If it has changed since, you check it again.
+- Calendar event IDs can't lead a request anywhere but the calendar.
+- Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
+
 **New**
 - Automations (Marketing → Automations): when a customer is added, moves stage, gets a quote and so on, work through steps you choose: wait, check, email, add a task, move stage. Three ready-made ones to start from. You check each email before it goes until you say otherwise, and marketing emails follow the same consent rules as campaigns.
 - Employee Hub → My goals: staff see the goals and 1:1 actions their manager set, update their own progress and tick off actions that are theirs.
