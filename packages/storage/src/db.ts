@@ -682,6 +682,7 @@ export class BiscuitDB extends Dexie {
   helpArticles!: Table<import('./helpArticles').HelpArticle, string>;
   helpSite!: Table<import('./helpArticles').HelpSite, string>;
   workItems!: Table<import('./workBoards').WorkItem, string>;
+  workComments!: Table<import('./workComments').WorkComment, string>;
   recurringInvoices!: Table<import('./recurring').RecurringInvoice, string>;
   timeEntries!: Table<import('./timeTracking').TimeEntry, string>;
   expenseClaims!: Table<import('./expenses').ExpenseClaim, string>;
@@ -859,6 +860,10 @@ export class BiscuitDB extends Dexie {
     this.version(32).stores({
       helpArticles: 'id',
       helpSite: 'id'
+    });
+    // What people say about an item on a board.
+    this.version(33).stores({
+      workComments: 'id, itemId, boardId'
     });
   }
 }
