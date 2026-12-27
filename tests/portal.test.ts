@@ -4,6 +4,7 @@ import { formToken, linkAddress, lockCopy, newAccessLink, newPortalId, newPortal
 import { INBOX, MAX_ACCESS, SENDS_A_DAY } from '../packages/storage/src/portalStore';
 import { portalObjects, sqlite } from './portalObjects';
 
+const GOOD = '1234566'; // its digits add up
 const HOST = 'https://portal.test', TOKEN = 'publishing-token-for-tests-0123456789', DAY = 86_400_000;
 
 describe.skipIf(!sqlite)('the customer portal', () => {
@@ -20,14 +21,15 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   };
   const biscuit = (method: string, path: string, body?: unknown) => call(`/api/customers/${path}`, { method, token: TOKEN, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string }
+  interface Person { customer: string; name: string; id: string; publicKey: string; link: string; linkSecret: string; cookie: string; replyKey: string; ref: string; deal: string }
   const quote = (ref: string, over = {}) => ({ number: `Q-Marker-${ref.slice(0, 4)}`, version: 1, accepted: false, validUntil: '2027-12-31', lines: [{ what: 'Tap', qty: 1, each: 10, off: 0, net: 10 }], net: 10, vat: 2, total: 12, deposit: 0, notes: '', terms: '', ref, ...over });
-  const copyFor = (name: string, reply = '', quotes: object[] = []) => ({ reply, quotes, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
+  const contract = (ref: string, over = {}) => ({ id: 'c1', title: 'Marker agreement', version: 2, ours: 'Acme Plumbing', party: 'Marker Ltd', text: '# Work\nMarker words', facts: [['Worth', '£1']], print: 'a'.repeat(64), who: 'Pat', by: '2027-12-31', asked: '', code: true, oursSigned: null, signed: null, ref, ...over });
+  const copyFor = (name: string, reply = '', quotes: object[] = [], contracts: object[] = []) => ({ reply, quotes, contracts, business: { name: 'Acme Plumbing', phone: '01925 000000', email: 'office@acme.test' }, customer: name, updated: time });
   async function invite(name: string, customer = newPortalId()): Promise<Person> {
-    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId();
+    const made = await newAccessLink(customer), reply = await newReplyKeys(), ref = newPortalId(), deal = newPortalSecret();
     expect((await biscuit('PUT', `${customer}/access/${made.id}`, made.forPortal)).status).toBe(200);
-    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)])))).status).toBe(200);
-    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref };
+    expect((await biscuit('PUT', `${customer}/access/${made.id}/copy`, await lockCopy(customer, made.id, made.publicKey, copyFor(name, reply.publicKey, [quote(ref)], [contract(deal)])))).status).toBe(200);
+    return { customer, name, id: made.id, publicKey: made.publicKey, link: linkAddress('', customer, made.secret), linkSecret: made.secret, cookie: '', replyKey: reply.privateKey, ref, deal };
   }
   const cookieFrom = (r: Response) => /^__Host-portal=([^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
   async function signIn(p: Person) { p.cookie = cookieFrom(await call(p.link, { method: 'POST' })); expect(p.cookie).not.toBe(''); return p; }
@@ -78,7 +80,13 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   const ATTACKS: Record<RouteName, () => Promise<Attack[]>> = {
     answer: async () => [
       ...(await sending('/answer', { quote: pat.ref, say: 'yes', name: 'Pat' })),
-      ...[{ quote: sam.ref }, { quote: newPortalId() }, { quote: '' }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: ' \u200b ' }].map((bad) => () => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Pat', ...bad })),
+      ...[{ quote: sam.ref }, { quote: newPortalId() }, { quote: '' }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: ' \u200b ' }, { quote: pat.deal }].map((bad) => () => post(pat, '/answer', { quote: pat.ref, say: 'yes', name: 'Pat', ...bad })),
+    ],
+    sign: async () => [
+      ...(await sending('/sign', { contract: pat.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD })),
+      ...[{ contract: sam.deal }, { contract: newPortalSecret() }, { contract: '' }, { contract: pat.ref }, { say: 'maybe' }, { say: '' }, { name: '' }, { name: 'P' }, { name: 'Paweł' }, { name: ' \u200b\u202e ' }, { agree: '' }, { agree: 'yes' },
+        { code: '' }, { code: '1234567' }, { code: GOOD.slice(1) }, { code: `${GOOD}0` }, { code: 'abcdefg' }, { say: 'no' }, { say: 'no', text: ' \n' }, { say: 'no', text: 'x'.repeat(2001) }]
+        .map((bad) => () => post(pat, '/sign', { contract: pat.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD, ...bad })),
     ],
     message: async () => [...(await sending('/message', { text: 'Hello' })), ...['', '  \n ', 'x'.repeat(2001)].map((text) => () => post(pat, '/message', { text }))],
     newLink: async () => ['PUT', 'DELETE', 'PATCH'].map((method) => () => call('/new-link', { method, cookie: pat.cookie, token: TOKEN })),
@@ -150,6 +158,31 @@ describe.skipIf(!sqlite)('the customer portal', () => {
     // It rang once, for the right customer, and says nothing about it but its ID.
     const items = (await (await call('/api/inbox', { token: TOKEN })).json()).items;
     expect(items.map((i: any) => [i.kind, i.body])).toEqual([['ring', pat.customer]]);
+  });
+
+  it('passes on a signature once, locked, and says when', async () => {
+    expect((await (await call('/', { cookie: pat.cookie })).text()).includes('action="/sign"')).toBe(true);
+    const good = { contract: pat.deal, say: 'yes', name: '  Pat\u202e\n O’Neil ', agree: 'on', code: '123 45-66' };
+    expect((await Promise.all([1, 2, 3].map(() => post(pat, '/sign', good)))).map((r) => r.status).sort()).toEqual([303, 409, 409]);
+    const [send, ...rest] = await waiting(pat); expect(rest).toEqual([]); expect(JSON.stringify(send)).not.toMatch(/Neil|Marker|1234566/);
+    expect(await openReply(pat.customer, pat.id, send.id, pat.replyKey, send.body)).toEqual({ kind: 'signed', name: 'Pat O’Neil', code: '1234566', contract: { ref: pat.deal, id: 'c1', title: 'Marker agreement', version: 2 }, at: expect.any(Number) });
+    const html = await (await call('/', { cookie: pat.cookie })).text();
+    expect([html.includes('You signed this on 15 January 2027'), html.includes('AAAA-AAAA-AAAA-AAAA'), html.includes('action="/sign"')]).toEqual([true, true, false]);
+    expect((await post(pat, '/sign', { ...good, say: 'no', text: 'Wait' }, 1)).status).toBe(303); expect((await waiting(pat)).length).toBe(1); // one answer each
+    await biscuit('DELETE', `${pat.customer}/answers/${pat.deal}`); expect(await (await call('/', { cookie: pat.cookie })).text()).toContain('action="/sign"');
+  });
+  it('gives the same answer whatever the code, so it can’t be guessed', async () => {
+    const answers: [number, string | null, string][] = [];
+    for (const code of [GOOD, '7654320', '0000000']) { const p = await signIn(await invite('Pat')); const r = await post(p, '/sign', { contract: p.deal, say: 'yes', name: 'Pat', agree: 'on', code }); answers.push([r.status, r.headers.get('location'), (await (await call('/', { cookie: p.cookie })).text()).match(/class="said">[^.]*/)![0]]); }
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1); expect(answers[0][0]).toBe(303);
+  });
+  it('takes no signature on one that has run out, is signed already, or came in any way wrong', async () => {
+    for (const [over, shown] of [[{ by: '2020-01-01' }, true], [{ signed: { name: 'Pat', at: 1 } }, true], [{ ref: '' }, true], [{ text: 'x'.repeat(60_001) }, false], [{ text: 'a\u202eb' }, false], [{ text: 'a\u200bb' }, false], [{ title: '' }, false], [{ facts: [['a']] }, false], [{ facts: 'x' }, false], [{ version: '2' }, false], [{ print: 'x' }, false], [{ code: 'no' }, false], [{ by: 'soon' }, false], [{ oursSigned: { name: 'x' } }, false]] as [object, boolean][]) {
+      const p = await signIn(await invite('Pat')), copy = copyFor('Pat', (await newReplyKeys()).publicKey, [], [contract(p.deal, over)]);
+      await biscuit('PUT', `${p.customer}/access/${p.id}/copy`, await lockCopy(p.customer, p.id, p.publicKey, copy)); const html = await (await call('/', { cookie: p.cookie })).text();
+      expect([html.includes('Marker agreement') || html.includes('Marker words'), html.includes('action="/sign"')], JSON.stringify(over).slice(0, 60)).toEqual([shown, false]);
+      expect([(await post(p, '/sign', { contract: p.deal, say: 'yes', name: 'Pat', agree: 'on', code: GOOD })).status, await waiting(p)]).toEqual([409, []]);
+    }
   });
 
   it('takes no answer to a quote that has run out, been accepted, or can’t all be shown', async () => {
@@ -272,7 +305,7 @@ describe.skipIf(!sqlite)('the customer portal', () => {
   it('tells Biscuit which links and devices there are, with nothing that opens one', async () => {
     time += 5 * DAY;
     const r = await biscuit('GET', pat.customer), said = await r.text();
-    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }] });
+    expect(JSON.parse(said)).toEqual({ access: [{ id: pat.id, made: time - 5 * DAY, entered: time - 5 * DAY, seen: time - 5 * DAY, copied: time - 5 * DAY }], can: ['sign'] });
     for (const s of [secretOf(pat), pat.linkSecret]) expect(said).not.toContain(s);
   });
 

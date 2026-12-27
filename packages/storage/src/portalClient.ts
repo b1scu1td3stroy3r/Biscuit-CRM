@@ -8,13 +8,15 @@
 // Copies are only ever locked for the public keys in db.portalAccess. The
 // portal is never asked for one: see lockCopy.
 
+import { cleanContract } from './contracts';
 import { Contact, db } from './db';
 import { sha256Hex } from './driveBackup';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
 import { buildCopy } from './portalCopy';
-import { linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
-import { canAnswer, londonDay, type PortalCopy } from './portalPage';
+import { toPortal } from './portalContracts';
+import { contractRef, linkAddress, lockCopy, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
+import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { isSample, workspaceIsCurrent } from './workspace';
@@ -82,7 +84,7 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
   savePortal(s);
 }
 
-const settings = () => { const s = loadPortal(); if (!s) throw new Error('Connect your portal first.'); return s; };
+export const settings = () => { const s = loadPortal(); if (!s) throw new Error('Connect your portal first.'); return s; };
 /** An old copy of the books mustn't replace a colleague's newer one. */
 const caughtUp = () => { const s = loadTeamSyncSettings(), t = teamSyncStatus(); return !s?.enabled || (!!t.lastRunAt && !t.error); };
 const BEHIND = 'Team sync hasn’t caught up yet, so what’s here may be out of date. Try again once it has.';
@@ -91,9 +93,10 @@ const stamp = () => new Date().toISOString();
 
 /** Exactly what this customer would see now. */
 export async function copyFor(contactId: number, now = Date.now()): Promise<PortalCopy> {
-  const [contact, s, invoices, quotes, jobs] = await Promise.all([db.contacts.get(contactId), loadInvoiceSettings(), db.invoices.toArray(), db.quotes.where('contactId').equals(contactId).toArray(), db.jobs.where('contactId').equals(contactId).toArray()]);
+  const [contact, s, invoices, quotes, jobs, mine] = await Promise.all([db.contacts.get(contactId), loadInvoiceSettings(), db.invoices.toArray(), db.quotes.where('contactId').equals(contactId).toArray(), db.jobs.where('contactId').equals(contactId).toArray(), db.contracts.where('contactId').equals(contactId).toArray()]);
   if (!contact || contact.isDeleted) throw new Error('That customer isn’t here any more.');
-  return buildCopy({ contact, company: s.company, invoices, quotes, jobs }, now);
+  const contracts = (await Promise.all(mine.flatMap((c) => cleanContract(c) ?? []).map((c) => toPortal(c, now)))).flatMap((c) => c ?? []);
+  return buildCopy({ contact, company: s.company, invoices, quotes, jobs, contracts }, now);
 }
 const printOf = ({ updated: _, ...rest }: PortalCopy) => sha256Hex(JSON.stringify(rest));
 
@@ -101,7 +104,8 @@ const printOf = ({ updated: _, ...rest }: PortalCopy) => sha256Hex(JSON.stringif
 export async function withActs(copy: PortalCopy, portalId: string, replyTo?: string): Promise<PortalCopy> {
   if (!replyTo) return copy;
   const today = londonDay(copy.updated);
-  return { ...copy, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))) };
+  return { ...copy, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))),
+    contracts: await Promise.all(copy.contracts.map(async (c) => (canSign({ ...c, ref: 'x' }, today) ? { ...c, ref: await contractRef(portalId, c) } : c))) };
 }
 
 async function publish(s: PortalSettings, a: PortalAccess, copy: PortalCopy, print: string, fetchImpl: typeof fetch): Promise<void> {

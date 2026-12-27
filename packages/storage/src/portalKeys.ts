@@ -120,6 +120,16 @@ export const lockAsk = async (token: string, id: string, value: unknown) => lock
 export const openAsk = async (token: string, id: string, locked: Locked): Promise<unknown> => JSON.parse(new TextDecoder().decode(await unlock(await derive(enc.encode(token), 'key|inbox'), `${id}|ask`, locked)));
 
 /**
+ * Names exactly what a customer was asked to sign. Not shortened, unlike a
+ * quote's. Whether your side has signed yet isn't part of it, because that can
+ * change without changing what they're agreeing to.
+ */
+export async function contractRef(customer: string, contract: { ref: string; oursSigned: unknown; signed: unknown }): Promise<string> {
+  const { ref: _, oursSigned: __, signed: ___, ...shown } = contract;
+  return toB64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`biscuit-portal|1|contract|${customer}|${JSON.stringify(shown)}`))));
+}
+
+/**
  * Names exactly what a customer was shown. The portal can't make one, only pass
  * it back; Biscuit works it out again, so a yes to anything different won't match.
  */

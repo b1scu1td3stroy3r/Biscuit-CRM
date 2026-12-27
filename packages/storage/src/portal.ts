@@ -11,7 +11,8 @@
 
 import { CORS, hmacHex, json, timingSafeEqualStr } from './edgeWorkerRelay';
 import { formToken, lockAsk, lockReply, newPortalId, newPortalSecret, openCopy, PORTAL_ID, PORTAL_SECRET, relockForDevice, secretCheck, type Locked } from './portalKeys';
-import { canAnswer, cleanCopy, copyHtml, londonDay, pageHtml, type PortalCopy } from './portalPage';
+import { digitsAdd } from './signingCode';
+import { canAnswer, canSign, cleanCopy, copyHtml, londonDay, pageHtml, plainName, type PortalCopy } from './portalPage';
 import { DEVICE_LIFE, INBOX, PortalStore, type InboxStore } from './portalStore';
 
 export const PORTAL_COOKIE = '__Host-portal';
@@ -24,6 +25,7 @@ export const ROUTES = {
   home: { method: 'GET', path: /^\/$/, who: 'device' },
   signOut: { method: 'POST', path: /^\/sign-out$/, who: 'device' },
   answer: { method: 'POST', path: /^\/answer$/, who: 'device' },
+  sign: { method: 'POST', path: /^\/sign$/, who: 'device' },
   message: { method: 'POST', path: /^\/message$/, who: 'device' },
   newLink: { method: 'GET', path: /^\/new-link$/, who: 'anyone' },
   askLink: { method: 'POST', path: /^\/new-link$/, who: 'anyone' },
@@ -69,7 +71,7 @@ const signedOut = () => page('You’re not signed in here', '<p>Use the link you
 const deadLink = () => page('This link doesn’t work', '<p>Links work once, for 7 days. If you’ve used yours on this device, <a href="/">open your page</a>.</p><p>If you haven’t used it, someone else may have. Tell the business, and <a href="/new-link">ask for a new one</a>.</p>', 404);
 const refused = () => page('That didn’t work', '<p>Please <a href="/">go back to your page</a> and try again.</p>', 403);
 const stale = () => page('That page was out of date', '<p>It may have been sent already. <a href="/">Go back to your page</a> to check.</p>', 409);
-const changed = () => page('That quote has changed or run out', '<p>Nothing was sent. <a href="/">Go back to your page</a> to see the latest, or contact the business.</p>', 409);
+const changed = (what = 'quote') => page(`That ${what} has changed or run out`, '<p>Nothing was sent. <a href="/">Go back to your page</a> to see the latest, or contact the business.</p>', 409);
 const tooMany = () => page('You’ve sent a lot today', '<p>That wasn’t sent. Please ring the business, or try again tomorrow.</p>', 429);
 const tryAgain = (why: string) => page('That wasn’t sent', `<p>${why}</p><p><a href="/">Go back to your page</a></p>`, 400);
 const askForm = (problem = '') => page('Ask for a new link', `${problem ? `<p>${problem}</p>` : ''}<p>Type the email address the business has for you. If it’s on their records, they can send a new link to it.</p><form method="post"><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><button>Ask</button></form>`, problem ? 400 : 200);
@@ -100,7 +102,7 @@ function whose(request: Request, route: NonNullable<ReturnType<typeof findRoute>
   if (who === 'device') return cookiePass(request)?.customer ?? null;
   if (who === 'link') return pass(route.parts[0])?.customer ?? null;
   if (who === 'anyone' || who === 'inbox') return route.parts.every((p) => PORTAL_ID.test(p)) ? INBOX : null;
-  return route.parts.every((p) => PORTAL_ID.test(p)) ? route.parts[0] : null;
+  return route.parts.every((p, n) => PORTAL_ID.test(p) || (route.name === 'forgetAnswer' && n === 1 && PORTAL_SECRET.test(p))) ? route.parts[0] : null; // a contract's name is as long as a secret
 }
 
 /** Set by a customer's object when they've sent something. It's taken off before the answer leaves. */
@@ -165,8 +167,9 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       if (device.copy) try { copy = cleanCopy(await openCopy(customer, device.id, device.key, secret, device.copy)); } catch { /* shown as nothing yet */ }
       const out = `<form method="post" action="/sign-out"><input type="hidden" name="token" value="${await formToken(secret, 'sign-out')}"><button>Sign out on this device</button></form>`;
       if (!copy) return page('Nothing to show yet', `<p>The business hasn’t shared anything recently. Please contact them if you were expecting something.</p>${out}`);
-      const answers = Object.fromEntries(copy.quotes.flatMap((q) => { const said = q.ref && store.said(q.ref); return said ? [[q.ref, said] as const] : []; }));
-      const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, messaged: store.messaged(device.id) } : undefined;
+      const refs = [...copy.quotes, ...copy.contracts], answered = Object.fromEntries(refs.flatMap((q) => { const at = q.ref && store.saidAt(q.ref); return at ? [[q.ref, at] as const] : []; }));
+      const answers = Object.fromEntries(refs.flatMap((q) => { const said = q.ref && store.said(q.ref); return said ? [[q.ref, said] as const] : []; }));
+      const acts = copy.reply ? { token: await formToken(secret, `send|${store.turn(device.id)}`), answers, answered, messaged: store.messaged(device.id) } : undefined;
       return page(copy.business.name || 'Your page', copyHtml(copy, Date.now(), out, acts));
     }
     case 'signOut': {
@@ -178,6 +181,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
       return page('You’re signed out', '<p>To come back, ask the business for a new link.</p>', 200, { 'Set-Cookie': `${PORTAL_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0` });
     }
     case 'answer':
+    case 'sign':
     case 'message': {
       const { secret } = cookiePass(request)!, device = store.device(await secretCheck(secret, 'device'));
       if (!device) return signedOut();
@@ -197,6 +201,25 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
         if (say === 'yes' && name.length < 2) return tryAgain('Type your name to say yes.');
         answer = { ref: q.ref, yes: say === 'yes' };
         body = { kind: say, name, quote: { ref: q.ref, number: q.number, version: q.version, total: q.total } };
+      } else if (route.name === 'sign') {
+        const c = copy.contracts.find((x) => x.ref && x.ref === sent.get('contract')), say = sent.get('say'), name = oneLine(sent.get('name'), 80), code = (sent.get('code') || '').replace(/[\s-]/g, '');
+        if (!c || !canSign(c, londonDay(Date.now()))) return changed('contract');
+        if (say !== 'yes' && say !== 'no') return refused();
+        const about = { ref: c.ref, id: c.id, title: c.title, version: c.version };
+        if (say === 'yes') {
+          if (sent.get('agree') !== 'on') return tryAgain('Tick the box to say you’ve read it and agree.');
+          if (name.length < 2) return tryAgain('Type your full name to sign.');
+          if (!plainName(name)) return tryAgain('The signed copy can’t show some of the letters in that name. Use the closest letters from A to Z.');
+          // Only whether it could be a code. Whether it's the right one is never known here, so there's nothing to guess against.
+          if (c.code && !(/^\d{7}$/.test(code) && digitsAdd(code))) return tryAgain('Check the digits in the code. It has 7.');
+          body = { kind: 'signed', name, ...(c.code ? { code } : {}), contract: about };
+        } else {
+          const text = (sent.get('text') || '').replace(/\r\n/g, '\n').trim();
+          if (!text) return tryAgain('Say what you’d like changed first.');
+          if (text.length > 2000) return tryAgain('It was too long. Keep it to 2,000 characters.');
+          body = { kind: 'changes', text, contract: about };
+        }
+        answer = { ref: c.ref, yes: say === 'yes' };
       } else {
         const message = (sent.get('text') || '').replace(/\r\n/g, '\n').trim();
         if (!message) return tryAgain('Type a message first.');
@@ -239,7 +262,7 @@ export async function handleCustomerRequest(request: Request, { store, inbox, to
     case 'forgetAnswer': store.forgetAnswer(id); return json({ done: true });
     case 'inbox': return json({ items: inbox.items() });
     case 'doneInbox': inbox.done(route.parts[0]); return json({ done: true });
-    case 'list': return json({ access: store.list() });
+    case 'list': return json({ access: store.list(), can: ['sign'] });
     case 'removeCustomer': await store.removeAll(); return json({ removed: true });
     case 'removeAccess': await store.remove(id); return json({ removed: true });
     case 'addLink':

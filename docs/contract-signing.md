@@ -1,12 +1,14 @@
 # Signing a contract from the customer's own device: security design
 
-**Status, 27 December 2026: a design, not built.** It adds to the [customer portal](customer-portal.md), which is experimental. It would be too, until both have been attacked by someone outside the project.
+**Status, 27 December 2026: built, and experimental.** It adds to the [customer portal](customer-portal.md). The whole journey has passed in Chrome with the portal on Cloudflare's runtime, run locally. It hasn't run on a deployed portal, and nobody outside the project has attacked it yet. Until both have happened, don't rely on it for anything that matters.
 
-Today a contract is signed on your own screen, or on paper. This lets a customer read a locked contract in their portal and sign it there, for free, with nothing hosted by Biscuit.
+A contract can also be signed on your own screen, or on paper. This lets a customer read a locked contract in their portal and sign it there, for free, with nothing hosted by Biscuit.
 
-## Decisions to agree
+## Decisions
 
-| # | Question | Suggested |
+Agreed on 27 December 2026.
+
+| # | Question | Decided |
 | :--- | :--- | :--- |
 | 1 | How do they sign? | **Type their name, tick "I've read this and I agree", and press Sign.** Drawing needs a script, and the portal has none |
 | 2 | Is being signed in to the portal enough? | **Not by itself. A code is given another way,** by phone or in person. Whoever is asking can turn it off for one contract, and the record says so |
@@ -61,7 +63,7 @@ With the signature, and sealed with it: the name typed, the time by the portal's
 
 The contract's history records it being asked for, answered, set aside, withdrawn and confirmed.
 
-The contract leaves the portal when it's withdrawn or unlocked, when its date passes, or 30 days after it's confirmed. Like everything else there, it's locked for each device and can't be read from the portal's storage.
+The contract leaves the portal when it's withdrawn or unlocked, or 30 days after it's confirmed. One that runs out can't be signed after its date, and leaves 30 days later. Like everything else there, it's locked for each device and can't be read from the portal's storage.
 
 ## Attacks, and what's left
 
@@ -78,7 +80,9 @@ The contract leaves the portal when it's withdrawn or unlocked, when its date pa
 | "You made it up" | The PDF was emailed at the time, so both mail providers have a date for it | All of Biscuit's own evidence is held by you, so by itself it proves little |
 | Someone at the customer without the authority to sign | Biscuit shows if the name isn't the one expected | You have to know who can sign for a company |
 
-## Proving it before release
+## Proving it
+
+Everything here but the last line is an automated test, or has been done in Chrome.
 
 - Every field that's sealed is on the page, checked by a test that adds a marker to each one.
 - A contract one letter over the limit, or changed by cleaning in any way, is never shown.
@@ -86,14 +90,10 @@ The contract leaves the portal when it's withdrawn or unlocked, when its date pa
 - A marker in a staff contract, one kept on a single computer, a draft, and one nobody has picked: none of them reaches the portal.
 - The portal's answer is the same for a right and a wrong code.
 - Every signature made before this still matches its seal.
-- The whole journey in Chrome, then on a real Cloudflare account, then someone trying to forge one.
+- **Still to do:** the whole journey on a real Cloudflare account, and someone trying to forge a signature.
 
-## Order of work
+## Before you use it
 
-1. The new kind of signature, its seal, and the PDF.
-2. The portal: showing a contract, and signing or asking for changes.
-3. Biscuit: asking, the code, checking and confirming.
-
-Self-hosted copies of Biscuit need updating before a team uses this. An older copy would show the contract without the customer's signature.
+If your portal was deployed before this, deploy it again: Biscuit says so if it's too old. Self-hosted copies of Biscuit need updating before a team uses this. An older copy would show the contract without the customer's signature.
 
 Not planned: deeds, witnesses, more than one signer for the customer, drawing, checking identity documents, or suppliers and staff signing.
