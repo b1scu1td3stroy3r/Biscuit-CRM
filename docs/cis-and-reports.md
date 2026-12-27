@@ -25,7 +25,7 @@ Record their payment on the invoice and enter the CIS tax they kept. The invoice
 
 ## Domestic reverse charge
 
-Tick **Reverse charge** when a supplier's bill says you account for the VAT. The VAT shows as due in box 1 and reclaimed in box 4. Biscuit doesn't yet add the reverse charge wording to invoices you send.
+When a UK supplier's bill says you account for the VAT, choose that under **Who accounts for the VAT**. The VAT shows as due in box 1 and reclaimed in box 4, and the cost in box 7. Services from abroad are different: see [foreign-bills.md](foreign-bills.md). Biscuit doesn't yet add the reverse charge wording to invoices you send.
 
 ## Kinds of cost
 

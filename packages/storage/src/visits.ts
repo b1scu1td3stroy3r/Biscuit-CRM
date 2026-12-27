@@ -37,11 +37,11 @@ export function fromOf(request: Request, url: URL): string {
 }
 
 /** A person's browser opening the page. Programs, link previews and pages fetched ahead of time don't say this. */
-const opened = (request: Request) => request.method === 'GET' && ['document', 'iframe'].includes(request.headers.get('sec-fetch-dest') || '') && !/prefetch|prerender/i.test(`${request.headers.get('sec-purpose')} ${request.headers.get('purpose')}`);
+export const isOpening = (request: Request) => request.method === 'GET' && ['document', 'iframe'].includes(request.headers.get('sec-fetch-dest') || '') && !/prefetch|prerender/i.test(`${request.headers.get('sec-purpose')} ${request.headers.get('purpose')}`);
 
 /** Adds one. Never stops the page being shown. */
 export async function countOpening(kv: RelayKV, request: Request, form: string, from: string, now: number): Promise<void> {
-  if (!opened(request)) return;
+  if (!isOpening(request)) return;
   try {
     const key = `seen:${ukDate(now)}:${form}`, had: Record<string, number> = JSON.parse((await kv.get(key)) || '{}');
     if (Object.values(had).reduce((a, n) => a + n, 0) >= MOST_A_DAY) return;
