@@ -10,6 +10,7 @@ dist/
 
 # The webhook relay: your own settings and secrets
 workers/webhook-relay/wrangler.toml
+workers/customer-portal/wrangler.toml
 .dev.vars*
 .wrangler/
 
