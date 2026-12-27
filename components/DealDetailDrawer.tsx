@@ -10,6 +10,7 @@ import {
 import { Contact, CallLog, db } from '../packages/storage/src/db';
 import { LeadReasons } from './LeadScore';
 import { CustomerSurveys } from './Surveys';
+import { CompanyCard } from './CompanyDetails';
 import { CustomerPortalCard } from './CustomerPortal';
 import { dialUrl } from '../packages/storage/src/telephony';
 
@@ -358,16 +359,7 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
-                      {contact.crn && (
-                        <div>
-                          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-                            Companies House CRN
-                          </span>
-                          <span className="text-xs font-mono text-slate-300 bg-slate-950 px-2 py-1 rounded-sm border border-slate-800">
-                            #{contact.crn}
-                          </span>
-                        </div>
-                      )}
+                      <CompanyCard key={`${contact.id}-company`} contact={contact} by={currentUser || 'Someone'} onSaved={onContactUpdated} />
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

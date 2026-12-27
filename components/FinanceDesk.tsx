@@ -1,5 +1,7 @@
 'use client';
 
+import CompanyDetails from './CompanyDetails';
+import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
@@ -411,9 +413,6 @@ export default function FinanceDesk({
   const [creditNoteContact, setCreditNoteContact] = useState<Contact | null>(null);
 
   // Companies House Check State
-  const [chQuery, setChQuery] = useState('');
-  const [chResults, setChResults] = useState<any[]>([]);
-  const [chLoading, setChLoading] = useState(false);
   const [chSelectedContact, setChSelectedContact] = useState<Contact | null>(null);
 
 
@@ -585,58 +584,6 @@ export default function FinanceDesk({
     });
 
     onContactUpdated();
-  };
-
-  // Run Companies House Insolvency / Status Check
-  const handleSearchCompaniesHouse = async (query: string) => {
-    if (!query.trim()) return;
-    setChLoading(true);
-    setChResults([]);
-
-    try {
-      const res = await fetch(`/api/companies-house?q=${encodeURIComponent(query.trim())}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setChResults(data.items || []);
-    } catch (err: any) {
-      alert(err?.message || 'Failed to query Companies House API.');
-    } finally {
-      setChLoading(false);
-    }
-  };
-
-  const handleVerifyWithCompaniesHouse = async (contact: Contact, company: any) => {
-    if (!contact.id) return;
-    const isInsolvent =
-      company.company_status?.toLowerCase().includes('dissolved') ||
-      company.company_status?.toLowerCase().includes('liquidation') ||
-      company.company_status?.toLowerCase().includes('insolvent');
-
-    await db.contacts.update(contact.id, {
-      crn: company.company_number,
-      companyHouseStatus: company.company_status,
-      companyVerifiedAt: new Date().toISOString(),
-      creditHold: isInsolvent ? true : contact.creditHold,
-      upfrontOnly: isInsolvent ? true : contact.upfrontOnly,
-      updatedAt: new Date().toISOString()
-    });
-
-    await db.newsFeed.add({
-      title: `Companies House Check: ${company.title}`,
-      content: `Verification confirmed CRN ${company.company_number} (${company.company_status}). ${
-        isInsolvent ? '⚠️ WARNING: Company flagged for insolvency/liquidation. Account placed on credit hold.' : 'Corporate profile clean.'
-      }`,
-      category: 'Credit Control',
-      department: 'Finance',
-      actor: currentUser,
-      badgeColor: isInsolvent ? 'border-rose-500/40 text-rose-400 bg-rose-500/10' : 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10',
-      createdAt: new Date().toISOString()
-    });
-
-    setChSelectedContact(null);
-    setChResults([]);
-    onContactUpdated();
-    alert(`✅ Companies House verification recorded for ${contact.company || contact.name}.`);
   };
 
   const refunds = transactions.filter((t) => t.category === REFUND_CATEGORY) as unknown as Refund[];
@@ -1448,24 +1395,14 @@ export default function FinanceDesk({
                       </td>
                       <td data-label="Companies House" className="py-3 px-3 align-middle">
                         {contact.companyHouseStatus ? (
-                          <div className="space-y-0.5">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                              contact.companyHouseStatus.toLowerCase().includes('active')
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                                : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                            }`}>
-                              {contact.companyHouseStatus.toUpperCase()}
-                            </span>
-                            <div className="text-[9px] text-slate-500">
-                              Checked {contact.companyVerifiedAt ? contact.companyVerifiedAt.substring(0, 10) : 'Recently'}
-                            </div>
-                          </div>
+                          <button onClick={() => setChSelectedContact(contact)} className="block space-y-0.5 text-left">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${inTrouble(contact.companyHouseStatus) || contact.companyFacts?.strikeOff ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}`}>{contact.companyFacts?.strikeOff && !inTrouble(contact.companyHouseStatus) ? 'About to be struck off' : sayStatus(contact.companyHouseStatus).split(':')[0]}</span>
+                            <span className="block text-[11px] text-slate-400">Checked {contact.companyVerifiedAt ? contact.companyVerifiedAt.substring(0, 10) : 'before'}</span>
+                          </button>
                         ) : (
                           <button
                             onClick={() => {
                               setChSelectedContact(contact);
-                              setChQuery(contact.company || contact.name);
-                              handleSearchCompaniesHouse(contact.company || contact.name);
                             }}
                             className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20 font-bold text-[11px] whitespace-nowrap inline-flex items-center gap-1 transition"
                           >
@@ -2668,10 +2605,10 @@ export default function FinanceDesk({
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <Building2 className="w-5 h-5 text-indigo-400" />
-                  Companies House Insolvency & Registry Verification
+                  Companies House
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Auditing corporate credentials for {chSelectedContact.company || chSelectedContact.name}
+                  {chSelectedContact.company || chSelectedContact.name}
                 </p>
               </div>
               <button
@@ -2682,47 +2619,7 @@ export default function FinanceDesk({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                placeholder="Search registered company name..."
-                value={chQuery}
-                onChange={(e) => setChQuery(e.target.value)}
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
-              />
-              <button
-                onClick={() => handleSearchCompaniesHouse(chQuery)}
-                disabled={chLoading}
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
-              >
-                {chLoading ? 'Searching...' : 'Search CH'}
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {chResults.map((company, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-white text-xs">{company.title}</div>
-                    <div className="text-[11px] text-slate-400 font-mono">
-                      CRN: {company.company_number} &bull; Status: {company.company_status}
-                    </div>
-                    <div className="text-[10px] text-slate-500">{company.address_snippet}</div>
-                  </div>
-                  <button
-                    onClick={() => handleVerifyWithCompaniesHouse(chSelectedContact, company)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]"
-                  >
-                    Verify & Stamp
-                  </button>
-                </div>
-              ))}
-              {chResults.length === 0 && !chLoading && (
-                <div className="py-6 text-center text-xs text-slate-500">
-                  Search a registered company name to verify existence and check for liquidation or insolvency markers.
-                </div>
-              )}
-            </div>
+            <CompanyDetails contact={contacts.find((c) => c.id === chSelectedContact.id) || chSelectedContact} by={currentUser} onSaved={onContactUpdated} />
           </div>
         </div>
       )}

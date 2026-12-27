@@ -115,6 +115,9 @@ import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
 import TeamSyncConflictBanner, { TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
+import { CompanyFactsList } from '../components/CompanyDetails';
+import { saveCompany } from '../packages/storage/src/companyCheck';
+import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lookUpCompany, sayStatus } from '../packages/storage/src/companyFacts';
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
@@ -464,7 +467,7 @@ function Dashboard() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<CompanyFound[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
@@ -975,6 +978,7 @@ function Dashboard() {
     });
     db.campaigns.toArray().then(list => setCampaignCodes(list.filter(c => c.code).map(c => ({ id: c.id, code: c.code })))).catch(() => {});
     setSearchResults([]);
+    setPickedCompany(null); setCompanyNote('');
     setSearchQuery('');
     setIsModalOpen(true);
   };
@@ -984,31 +988,24 @@ function Dashboard() {
     localStorage.setItem('biscuit_crm_sender_name', name);
   };
 
-  const searchCompaniesHouse = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [companyNote, setCompanyNote] = useState('');
+  const [pickedCompany, setPickedCompany] = useState<CompanyFacts | null>(null);
+  const searchCompaniesHouse = async () => {
     if (!searchQuery.trim()) return;
-    setIsSearching(true);
+    setIsSearching(true); setCompanyNote(''); setPickedCompany(null); setSearchResults([]);
     try {
-      const res = await fetch(`/api/companies-house?q=${encodeURIComponent(searchQuery)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setSearchResults(data.items || []);
-    } catch (err: any) {
-      alert(err?.message || 'Companies House lookup failed.');
-    } finally {
-      setIsSearching(false);
-    }
+      const found = await findCompanies(searchQuery);
+      setSearchResults(found);
+      if (!found.length) setCompanyNote('No company with that name. Sole traders and most partnerships aren’t on the register, so just fill it in below.');
+    } catch (err: any) { setCompanyNote(err.message); } finally { setIsSearching(false); }
   };
-
-    const selectCompany = (item: any) => {
-    setNewContact(prev => ({
-      ...prev,
-      company: item.title,
-      crn: item.company_number,
-      billingAddress: item.address_snippet || '',
-    
-    }));
-    setSearchResults([]);
+  const selectCompany = async (item: CompanyFound) => {
+    setIsSearching(true); setCompanyNote('');
+    try {
+      const f = await lookUpCompany(item.number);
+      setNewContact(prev => ({ ...prev, company: f.name, crn: f.number, billingAddress: f.address || item.address }));
+      setPickedCompany(f); setSearchResults([]);
+    } catch (err: any) { setCompanyNote(err.message); } finally { setIsSearching(false); }
   };
 
   const advanceStage = async (contact: Contact) => {
@@ -1153,6 +1150,8 @@ function Dashboard() {
       synced: false,
       updatedAt: new Date().toISOString(),
     });
+    // The number may have been changed since it was looked up.
+    if (pickedCompany && pickedCompany.number === companyNumber(newContact.crn)) await saveCompany(newId as number, pickedCompany, senderName || 'Someone').catch(console.warn);
 
     await db.outbox.add({
       type: 'INSERT',
@@ -2384,21 +2383,16 @@ function Dashboard() {
 
               {searchResults.length > 0 && (
                 <div className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-2 space-y-1">
-                  {searchResults.map((item, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => selectCompany(item)}
-                      className="p-2 rounded-sm hover:bg-slate-800 cursor-pointer text-xs flex justify-between items-center transition"
-                    >
-                      <div>
-                        <div className="font-semibold text-slate-200">{item.title}</div>
-                        <div className="text-slate-400 text-[10px]">{item.address_snippet}</div>
-                      </div>
-                      <span className="font-mono text-sky-400 shrink-0 ml-2">#{item.company_number}</span>
-                    </div>
+                  {searchResults.map((item) => (
+                    <button type="button" key={item.number} disabled={isSearching} onClick={() => selectCompany(item)} className="block w-full p-2 rounded-sm text-left hover:bg-slate-800 text-xs">
+                      <b className="font-semibold text-slate-200">{item.name}</b> <span className={inTrouble(item.status) ? 'text-rose-300' : 'text-slate-400'}>{sayStatus(item.status)}</span>
+                      <span className="block text-slate-400 text-[11px]">{item.address}</span>
+                    </button>
                   ))}
                 </div>
               )}
+              {companyNote && <p role="status" className="mt-2 text-xs text-slate-300">{companyNote}</p>}
+              {pickedCompany && <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950 p-3"><CompanyFactsList facts={pickedCompany} /></div>}
             </div>
 
             <form onSubmit={handleCreateContact} onChange={() => setCustomerIssue(null)} className="space-y-3.5">

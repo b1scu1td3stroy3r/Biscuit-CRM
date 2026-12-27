@@ -24,6 +24,8 @@
 - Removed unused Microsoft export and calendar code that skipped the spreadsheet formula and privacy rules.
 
 **Fixed**
+- **Finance's Companies House check called companies in administration, receivership or a voluntary arrangement “clean”.** It only looked for dissolved, liquidation and insolvent. Any status other than trading normally now counts and puts them on credit hold. Ones checked before show the right status in Finance → Money in → Credit control, but aren't put on hold until you press **Check again**.
+- A customer's history said they'd been vetted and cleared at Companies House, whether or not anyone had looked. It now only shows checks that were made.
 - Layout: the main menu in the full view fits on one line instead of squashing labels onto three, and the top bar no longer runs into itself. Finance's 17 tabs are now five groups (Dashboard, Money in, Money out, Bank and planning, Books and tax). Received Invoices & Payables is now Bills to pay.
 - People in Procurement had no Procurement button in the full view's menu, so they couldn't get back to it after opening something else.
 - Card payments: if the tab closed just after a card was charged, the invoice stayed unpaid and could be charged again. Biscuit now finds these at Stripe, asks before recording them, and won't charge a card again for an invoice with one waiting.
@@ -45,6 +47,7 @@
 - **Record Outgoing** in Finance said it was recorded in the ledger, but wasn't, and always assumed 20% VAT. It now goes in the ledger, and asks what it was for and what VAT it had. Ones recorded before this aren't in the ledger. If their bank lines weren't imported and posted either, add them.
 
 **New**
+- Company details: look a customer up at Companies House from their panel, Finance or when adding them. See whether it's trading, about to be struck off, late with its accounts, newly set up or renamed, with its trade and registered address. Empty details are filled in; nothing you've typed is replaced.
 - Customer inbox (Customer service → Inbox): enquiries, chats, bookings, tickets, portal answers and unhappy surveys in one list, longest wait first. Give each to someone, reply from your own mailbox, and see what's happened with that customer before. Biscuit can't read your mailbox, so you add what they write back. See [customer-inbox.md](docs/customer-inbox.md).
 - Bank statements from a folder: choose a folder once in Bank Reconciliation, save your bank's CSV or OFX files there, and Biscuit brings them in and matches them. It asks about each new layout first, and about files that look like payments you already have. Chrome and Edge only. ([how](docs/bank-matching.md#from-a-folder))
 - Warehouse: shelves across buildings and vans, scanning by camera or USB scanner, printed labels, batches, serial numbers and expiry dates, and tracing a batch to everyone who had it. Picking says when it's the wrong item. Deliveries and dispatches now go through completely or not at all. Biscuit's pages may now ask to use the camera, only when you press Camera. See [warehouse.md](docs/warehouse.md).

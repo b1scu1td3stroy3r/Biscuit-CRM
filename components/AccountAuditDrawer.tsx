@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, Clock, Phone, Mail, FileText, CheckCircle2, AlertTriangle, ArrowRight, Package, ShieldCheck } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
+import { savedCompany } from '../packages/storage/src/companyCheck';
+import { sayStatus } from '../packages/storage/src/companyFacts';
 
 interface AccountAuditDrawerProps {
   contact: Contact | null;
@@ -68,15 +70,10 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
       });
     }
 
-    // Default seed milestone for audit history
-    entries.push({
-      id: 'acc-created',
-      type: 'compliance',
-      title: 'Entity Onboarded & Vetted',
-      timestamp: contact.createdAt || '2026-11-01T09:00:00Z',
-      user: 'System Compliance Guard',
-      details: `Company number ${contact.companyNumber || 'N/A'} registered with Companies House check cleared.`
-    });
+    if (contact.createdAt) entries.push({ id: 'acc-created', type: 'note', title: 'Added to Biscuit', timestamp: contact.createdAt, user: '', details: '' });
+    // Only what somebody really checked.
+    const company = savedCompany(contact);
+    if (company) entries.push({ id: 'company-check', type: 'compliance', title: 'Checked at Companies House', timestamp: company.checkedAt, user: company.by || '', details: `${company.name} (${company.number}): ${sayStatus(company.status)}` });
 
     entries.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     setTimeline(entries);
@@ -201,7 +198,7 @@ export default function AccountAuditDrawer({ contact, isOpen, onClose, currentUs
                 </p>
 
                 <div className="mt-1 text-[10px] text-slate-500">
-                  By <span className="text-slate-400">{item.user}</span>
+                  {item.user && <>By <span className="text-slate-400">{item.user}</span></>}
                 </div>
               </div>
             ))}
