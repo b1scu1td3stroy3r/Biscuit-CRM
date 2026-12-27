@@ -39,15 +39,16 @@ export function fromOf(request: Request, url: URL): string {
 /** A person's browser opening the page. Programs, link previews and pages fetched ahead of time don't say this. */
 export const isOpening = (request: Request) => request.method === 'GET' && ['document', 'iframe'].includes(request.headers.get('sec-fetch-dest') || '') && !/prefetch|prerender/i.test(`${request.headers.get('sec-purpose')} ${request.headers.get('purpose')}`);
 
-/** Adds one. Never stops the page being shown. */
-export async function countOpening(kv: RelayKV, request: Request, form: string, from: string, now: number): Promise<void> {
-  if (!isOpening(request)) return;
+/** Adds one, and says if it did. Never stops the page being shown. */
+export async function countOpening(kv: RelayKV, request: Request, form: string, from: string, now: number): Promise<boolean> {
+  if (!isOpening(request)) return false;
   try {
     const key = `seen:${ukDate(now)}:${form}`, had: Record<string, number> = JSON.parse((await kv.get(key)) || '{}');
-    if (Object.values(had).reduce((a, n) => a + n, 0) >= MOST_A_DAY) return;
+    if (Object.values(had).reduce((a, n) => a + n, 0) >= MOST_A_DAY) return false;
     const place = Object.hasOwn(had, from) || Object.keys(had).length < MOST_PLACES ? from : 'other';
     await kv.put(key, JSON.stringify({ ...had, [place]: (had[place] || 0) + 1 }), { expirationTtl: VISIT_DAYS * 86_400 });
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 export async function allVisits(kv: RelayKV): Promise<Visits[]> {
