@@ -16,10 +16,8 @@ import { attentionList, Goal, OneToOne, saveGoal, saveOneToOne, teamOverview, Te
 import { loadBook, needsTwo, storedBook } from '../packages/storage/src/bankVotes';
 import { acceptBankRule, BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { loadTeamSyncSettings, shareBankRule, teamComputers } from '../packages/storage/src/sync/teamSync';
-import { ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
 import { ClaimDetails } from './ExpensesDesk';
 import { APPROVAL_LABEL, ApprovalRequest, decideApproval, loadStructure, pendingFor, saveStructure } from '../packages/storage/src/approvals';
-import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 import { ApprovalRule, BusinessStructure, ORDER_TYPE_LABEL, OrderType, OrgShape, preset, RANK_LABEL, RULE_LABEL, RuleKind, SHAPE_LABEL, validateStructure } from '../packages/storage/src/businessStructure';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { canDecide } from '../packages/storage/src/leave';
