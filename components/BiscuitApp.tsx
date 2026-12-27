@@ -38,6 +38,7 @@ import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
 import { startCollecting } from '../packages/storage/src/webFormStore';
 import { startAutomations } from '../packages/storage/src/automationRunner';
+import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
   ShieldCheck, Zap, Database, Building2, Headphones, Calendar as CalendarIcon, 
@@ -660,6 +661,9 @@ function Dashboard() {
 
   // Automations switched on here (Marketing → Automations). Nothing runs until someone does.
   useEffect(() => (identity ? startAutomations() : undefined), [!!identity]);
+
+  // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
+  useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
   useEffect(() => (identity ? startCollecting() : undefined), [!!identity]);

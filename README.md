@@ -109,6 +109,7 @@ What has actually been proven, and how. Updated for every release.
 
 - Quotes booked as jobs, repeat visits, equipment and delivery checks: automated tests, plus one run of each in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Jobs and repeat invoices: automated tests, plus one person's job from booking to draft invoice, and two repeat drafts, in Chrome on a production build with the sample business (27 December 2026). Not yet on a real phone, by two people through team sync, or on a real job.
+- Webhooks to other apps: automated tests, plus an invoice paid in Chrome on a production build, sent through the relay on Cloudflare's own runtime, run locally, to a stand-in for the other app (27 December 2026). Not yet through a deployed relay, or to the real Zapier or Make.
 - Asking about your money: automated tests with about 60 ways of asking, plus a run in Chrome on a production build with the sample business (27 December 2026). The browser's AI was a stand-in, so it hasn't been tried with the real one.
 - Bills in other currencies: automated tests, plus a euro bill logged and paid in Chrome on a production build with the sample business and a stand-in for the rate service (27 December 2026). Not yet on a real bill or a real bank statement.
 - Books for an accountant, and Stripe payouts: automated tests, plus the whole round trip between two separate browsers, and a payout with its fee, in Chrome on a production build with the sample business (27 December 2026). No accountant has used it yet, and no real Stripe payout has been matched.
@@ -209,8 +210,8 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Companies House | Company search | `COMPANIES_HOUSE_API_KEY` |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
-| Your website | Enquiry forms, pages and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Zapier, Make or your own code | A signed message when something happens, such as an invoice being paid. See [webhooks.md](docs/webhooks.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 
 All setup values are listed in [`.env.example`](.env.example).

@@ -7,6 +7,7 @@ import { ChatDesk, type ChatSocket } from '../../../packages/storage/src/chatRel
 import { handleRelayRequest, type RelayEnv } from '../../../packages/storage/src/edgeWorkerRelay';
 import { handleFormRequest } from '../../../packages/storage/src/formRelay';
 import { handleHelpRequest } from '../../../packages/storage/src/helpRelay';
+import { handleOutRequest } from '../../../packages/storage/src/outRelay';
 import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
@@ -71,7 +72,8 @@ export class Relay {
 }
 
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
-    return env.RELAY.get(env.RELAY.idFromName('relay')).fetch(request);
+  async fetch(request: Request, env: Env): Promise<Response> {
+    // Webhooks out need nothing stored, and mustn't hold up the queue while another app answers.
+    return (await handleOutRequest(request, env)) || env.RELAY.get(env.RELAY.idFromName('relay')).fetch(request);
   },
 };

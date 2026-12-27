@@ -667,6 +667,8 @@ export class BiscuitDB extends Dexie {
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
   automations!: Table<import('./automation').Automation, string>;
   automationRuns!: Table<import('./automation').AutomationRun, string>;
+  webhooks!: Table<import('./webhooks').Webhook, string>;
+  webhookSends!: Table<import('./webhooks').WebhookSend, string>;
   webForms!: Table<import('./webForms').WebForm, string>;
   enquiries!: Table<import('./webFormStore').Enquiry, string>;
   fixedAssets!: Table<import('./fixedAssets').FixedAsset, string>;
@@ -864,6 +866,11 @@ export class BiscuitDB extends Dexie {
     // What people say about an item on a board.
     this.version(33).stores({
       workComments: 'id, itemId, boardId'
+    });
+    // Messages to other apps, and the queue of them (webhooks.ts). Not shared: each runs on one computer.
+    this.version(34).stores({
+      webhooks: 'id',
+      webhookSends: 'id, hookId, status'
     });
   }
 }
