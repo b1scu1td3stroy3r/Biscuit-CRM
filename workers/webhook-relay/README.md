@@ -46,13 +46,21 @@ repository. In `workers/webhook-relay`:
 
 1. `cp wrangler.toml.example wrangler.toml`
 2. `npx wrangler login`
-3. `npx wrangler deploy`. It prints your relay's address, ending in `.workers.dev`.
-4. Make the secrets. Each command asks for the value; paste it there, never in a file you share.
-   - `openssl rand -hex 24`, then `npx wrangler secret put SIGNING_SECRET` (for Stripe, use its `whsec_...` instead)
-   - `openssl rand -hex 24`, then `npx wrangler secret put PULL_TOKEN`
-   - `openssl rand -base64 32`, then `npx wrangler secret put STORAGE_KEY`
-   - `openssl rand -hex 24`, then `npx wrangler secret put INBOUND_TOKEN` (only for phone systems)
-5. In Biscuit, Telephony → Incoming call pop-ups: enter the address, `PULL_TOKEN` and `STORAGE_KEY`, then **Connect relay**.
+3. **Check your public name first.** Your relay's address ends in a name for your
+   whole Cloudflare account, and it's in the link of every form you share.
+   Cloudflare can make it from your email address. In the dashboard, open
+   Compute → Workers & Pages and look at **Subdomain** under Account details. Change it
+   there if you don't want it seen. It's easiest now, because changing it later
+   breaks links you've shared.
+4. `npx wrangler deploy`. It prints your relay's address, ending in `.workers.dev`.
+5. `bash set-keys.sh`, or `bash set-keys.sh --phone` if a phone system will use it too
+   (Git Bash on Windows). It makes the keys, gives them to Cloudflare and saves the
+   ones you need in `biscuit-relay-keys.txt` in your home folder.
+   For Stripe, then run `npx wrangler secret put SIGNING_SECRET` and paste its `whsec_...`.
+6. In Biscuit, Marketing → Website forms (or Telephony → Incoming call pop-ups):
+   enter the address, `PULL_TOKEN` and `STORAGE_KEY`, then **Connect**. One is enough
+   for both.
+7. Delete `biscuit-relay-keys.txt`.
 
 **Deployed one before 27 December 2026?** Browsers couldn't read it, and it kept
 events in Workers KV. Copy `wrangler.toml.example` again and deploy; your

@@ -75,6 +75,7 @@ What has actually been proven, and how. Updated for every release.
 - The three guides at four screen sizes, and the supply date on an invoice (26 December 2026, Chrome, production build).
 - An accountant's review (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
 - Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
+- Website forms on a relay deployed to a real, free Cloudflare account (27 December 2026, live site, made-up data): a form published from Biscuit, an incomplete email refused with everything else kept, and a corrected enquiry that arrived by itself as a lead, with HTML typed into the name shown as plain text. A form inside another website, spam and taking a form down were checked on Cloudflare's own runtime, run locally. Real visitors are still to come.
 - An outside check (26 December 2026): an independent builder who runs a family firm worked through 20 checks on onboarding, leave, Google sync, refunds and stock. He reported 17 as fine. The other three were features Biscuit doesn't have, listed under "Not yet". These are his own results, not repeated by us.
 - Importing staff (with positions and managers), customers, suppliers and quotes from CSV: a 25-person, 40-customer, 15-supplier, 26-quote test pack imported in Chrome with every link intact.
 
@@ -87,7 +88,6 @@ What has actually been proven, and how. Updated for every release.
 - Card payments: Stripe's card form loads, but no payment has gone through a Stripe test account yet.
 - Bank statement layouts for specific banks: written from the banks' published formats, and tested on made-up files only.
 - Own storage on physical NAS hardware (Synology, QNAP) and on Nextcloud, for storage and for signing in, and servers at their own web address. The same server software has passed, and an opt-in test lets you check your own box: see [own-storage.md](docs/own-storage.md#what-it-has-been-tested-against).
-- Website forms: built, published and filled in on Cloudflare's own runtime, run locally, with Biscuit in Chrome on a production build (27 December 2026): a phone-sized page, a form inside another website, both enquiries becoming leads, and spam removed. Not yet on a relay deployed to Cloudflare, or by real visitors.
 - Incoming-call pop-ups: simulated calls went through the relay on Cloudflare's own runtime, run locally, into a production build in Chrome (27 December 2026). Not yet through a relay deployed to Cloudflare, or from a real phone system.
 - Call recording on a real call.
 

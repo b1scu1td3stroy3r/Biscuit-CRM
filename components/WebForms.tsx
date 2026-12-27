@@ -64,7 +64,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
           {[...forms].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(f => (
             <article key={f.id} className={`${card} space-y-3`}>
               <div className="flex items-start justify-between gap-2">
-                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? 'Live' : 'Not live'} · {enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length} enquiries{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
+                <div><h3 className="text-sm font-bold text-white">{f.name}</h3><p className="text-[11px] text-slate-400">{f.url ? 'Live' : 'Not live'} · {(n => `${n} ${n === 1 ? 'enquiry' : 'enquiries'}`)(enquiries.filter(e => e.formId === f.id && e.status !== 'spam').length)}{f.url && f.updatedAt > (f.publishedAt || '') ? ' · changes not published yet' : ''}</p></div>
                 <button onClick={() => setEditing(f)} className={`${btn} bg-slate-800 text-slate-200`}>Edit</button>
               </div>
               {f.url ? (
