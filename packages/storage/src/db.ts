@@ -699,6 +699,10 @@ export class BiscuitDB extends Dexie {
   workComments!: Table<import('./workComments').WorkComment, string>;
   vacancies!: Table<import('./recruitment').Vacancy, string>;
   applicants!: Table<import('./recruitment').Applicant, string>;
+  chatChannels!: Table<import('./messages').ChatChannel, string>;
+  chatMessages!: Table<import('./messages').StoredMessage, string>;
+  chatReactions!: Table<import('./messages').StoredReaction, string>;
+  chatRooms!: Table<import('./sync/privateChannels').PrivateRoom, string>;
   contracts!: Table<import('./contracts').Contract, string>;
   contractLog!: Table<import('./contracts').ContractLog, string>;
   contractClauses!: Table<import('./contracts').Clause, string>;
@@ -925,6 +929,13 @@ export class BiscuitDB extends Dexie {
     this.version(42).stores({
       vacancies: 'id',
       applicants: 'id, vacancyId'
+    });
+    // Messages between colleagues (messages.ts). chatRooms holds the keys to private channels, so it's never shared or backed up.
+    this.version(43).stores({
+      chatChannels: 'id',
+      chatMessages: 'id, channelId, [channelId+at]',
+      chatReactions: 'id, messageId',
+      chatRooms: 'id'
     });
   }
 }

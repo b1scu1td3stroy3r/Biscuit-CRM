@@ -11,6 +11,7 @@ import { Contact, CallLog, db } from '../packages/storage/src/db';
 import { LeadReasons } from './LeadScore';
 import { CustomerSurveys } from './Surveys';
 import { CustomerPortalCard } from './CustomerPortal';
+import RecordTalk from './RecordTalk';
 import { dialUrl } from '../packages/storage/src/telephony';
 
 interface DealDetailDrawerProps {
@@ -277,6 +278,7 @@ export default function DealDetailDrawer({
                       <LeadReasons contact={contact} onChanged={onContactUpdated} />
                       <CustomerSurveys contactId={contact.id} />
                       <CustomerPortalCard contact={contact} by={currentUser} />
+                      {contact.id != null && <RecordTalk key={contact.id} kind="customer" id={contact.id} />}
 
                       <div>
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">

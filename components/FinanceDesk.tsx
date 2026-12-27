@@ -53,6 +53,7 @@ import { useRecords } from '../packages/storage/src/useRecords';
 import SupplierPayments, { PayByHandNote } from './SupplierPayments';
 import HmrcVatPanel from './HmrcVatPanel';
 import InvoicesDesk from './InvoicesDesk';
+import { useWanted } from './openRecord';
 import BankMatchDesk from './BankMatchDesk';
 import ExpensesDesk from './ExpensesDesk';
 import FixedAssets from './FixedAssets';
@@ -295,6 +296,7 @@ export default function FinanceDesk({
     return startOn || 'dashboard';
   });
   useEffect(() => { if (newInvoice) setActiveTab('invoices'); }, [newInvoice]);
+  useWanted('invoice', () => setActiveTab('invoices'));
   const [isGiftAidEnabled, setIsGiftAidEnabled] = useState(false);
   const [giftAidClaims, setGiftAidClaims] = useState<GiftAidClaim[]>([]);
   const [isNewGiftAidModalOpen, setIsNewGiftAidModalOpen] = useState(false);

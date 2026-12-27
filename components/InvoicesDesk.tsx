@@ -6,9 +6,11 @@
 // and the business's own cloud.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, Plus, Settings, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, X } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
+import RecordTalk from './RecordTalk';
+import { useOpenRecord } from './openRecord';
 import { invoiceOrder, linkOrderToInvoice, mayAlreadyBill, orderNet, ordersToInvoice, OrderToInvoice } from '../packages/storage/src/quoteStore';
 import {
   CURRENCIES, Invoice, InvoiceLine, ReminderStage, STAGE_LABELS, agedDebtors, belongsTo, canTakeOrder, daysOverdue, displayStatus,
@@ -85,6 +87,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [paying, setPaying] = useState<Invoice | null>(null);
+  const [talking, setTalking] = useState<string | null>(null);
+  useOpenRecord('invoice', (id) => { setFilter('all'); setTalking(id); });
   const [checking, setChecking] = useState<{ order: OrderToInvoice; found: Invoice[] } | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -497,6 +501,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                       <div className="flex flex-wrap gap-1 md:justify-end">
                       {inv.status === 'draft' && canEdit && <button onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
                       {inv.status === 'draft' && canEdit && <button onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
+                      <button onClick={() => setTalking(inv.id)} title="Messages about this invoice" aria-label={`Messages about ${inv.number || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><MessagesSquare className="w-3.5 h-3.5" /></button>
                       {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
                       {canEdit && (inv.status === 'draft' || isOpen(inv)) && (
                         <button disabled={busy === inv.id} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
@@ -555,6 +560,17 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
           }}
         />
       )}
+      {talking && (() => {
+        const inv = invoices?.find((i) => i.id === talking);
+        return inv && (
+          <Modal title={`${inv.number || 'Draft invoice'}, ${inv.customerName || 'no customer'}`} onClose={() => setTalking(null)}>
+            <div className="space-y-3">
+              <p className="text-xs text-slate-300">{STATUS_LABEL[displayStatus(inv, today())]}. {inv.status === 'draft' || inv.status === 'void' ? `${formatMoney(invoiceTotals(inv).gross, inv.currency)} in total` : `${formatMoney(invoiceTotals(inv).balance, inv.currency)} still owed of ${formatMoney(invoiceTotals(inv).gross, inv.currency)}`}{inv.dueDate ? `, due ${ukDate(inv.dueDate)}` : ''}.</p>
+              <RecordTalk key={inv.id} kind="invoice" id={inv.id} />
+            </div>
+          </Modal>
+        );
+      })()}
       {checking && (
         <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
           <div className="space-y-3">

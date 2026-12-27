@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Building2, Calendar, BookOpen, LayoutGrid, Plus, ArrowRight } from 'lucide-react';
+import { MessagesSquare, Search, Building2, Calendar, BookOpen, LayoutGrid, Plus, ArrowRight } from 'lucide-react';
 import { Contact } from '../packages/storage/src/db';
+import { Message, search } from '../packages/storage/src/messages';
+import { useChat } from './useChat';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -12,6 +14,7 @@ interface CommandPaletteProps {
   onOpenNewContact: () => void;
   onOpenNewMilestone: () => void;
   onOpenNewTemplate: () => void;
+  onOpenMessage: (m: Message) => void;
 }
 
 export default function CommandPalette({
@@ -22,9 +25,12 @@ export default function CommandPalette({
   onOpenNewContact,
   onOpenNewMilestone,
   onOpenNewTemplate,
+  onOpenMessage,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const chat = useChat();
+  const said = useMemo(() => (isOpen && chat && query.trim().length > 1 ? search(chat.messages, { words: query }).slice(0, 5) : []), [isOpen, chat, query]);
 
   // Reset query and selection whenever opened
   useEffect(() => {
@@ -64,6 +70,17 @@ export default function CommandPalette({
         icon: Building2,
         category: 'Contacts & Accounts',
         action: () => onSelectView('table'),
+      });
+    });
+
+    said.forEach((m) => {
+      list.push({
+        id: `message-${m.room}-${m.id}`,
+        label: m.text.replace(/\s+/g, ' ').slice(0, 80),
+        sublabel: `${m.by.name}, ${chat?.rooms.find((r) => r.id === m.room)?.name ?? ''}`,
+        icon: MessagesSquare,
+        category: 'Messages',
+        action: () => onOpenMessage(m),
       });
     });
 
@@ -122,7 +139,7 @@ export default function CommandPalette({
     }
 
     return list;
-  }, [filteredContacts, query, onOpenNewContact, onOpenNewMilestone, onOpenNewTemplate, onSelectView]);
+  }, [filteredContacts, said, chat, query, onOpenMessage, onOpenNewContact, onOpenNewMilestone, onOpenNewTemplate, onSelectView]);
 
   // Keyboard navigation: Arrows, Enter, Escape
   useEffect(() => {
@@ -166,7 +183,7 @@ export default function CommandPalette({
           <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
           <input
             type="text"
-            placeholder="Search Contact Name, Revolut, CRN, or jump to actions..."
+            placeholder="Search customers, messages or actions"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -181,7 +198,7 @@ export default function CommandPalette({
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {allActions.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">
-              No matching contacts or actions found.
+              No matching customers, messages or actions.
             </div>
           ) : (
             allActions.map((item, index) => {
