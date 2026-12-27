@@ -1,6 +1,6 @@
 # A website for your business: design
 
-**Status, 27 December 2026: a proposal. Nothing here is built.**
+**Status, 27 December 2026: agreed, all eight decisions as suggested. Nothing here is built yet.**
 
 Make a proper website in Biscuit: a home page, ordinary pages with a menu and pictures, news, and events people can book. It becomes plain files that you own and put on your own hosting. Nothing is hosted by Biscuit, and it's free apart from your own web address.
 
