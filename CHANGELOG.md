@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Questions and answers** (28 December 2026)
+- A new page answers what people ask before trying Biscuit: cost, where records live, VAT, teams, moving in and out, and what isn't ready yet. It's linked from every public page and from Help and support.
+
 **Tidied up** (28 December 2026)
 - Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
 
