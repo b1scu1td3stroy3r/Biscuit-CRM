@@ -33,11 +33,16 @@ If you're a contractor and pay HMRC's PAYE and CIS together, it's one bank line 
 | When | Debit | Credit |
 |---|---|---|
 | Payday | 7050 Wages and Salaries | 2220 Wages Owed to Staff, for take-home pay |
-| Payday | 7050 | 2221 PAYE and National Insurance Owed to HMRC, for tax, both kinds of National Insurance and student loans |
-| Payday | 7050 | 2230 Pension Contributions Owed, for both shares |
+| Payday | 7050 | 2221 PAYE and National Insurance Owed to HMRC, for tax, employees' National Insurance and student loans |
+| Payday | 7050 | 2230 Pension Contributions Owed, for employees' share |
 | Payday | 7050 | 2240 Other Pay Deductions Owed |
-| Payday | 2221 | 7050, for Employment Allowance and statutory pay kept back |
+| Payday | 7051 Employer's National Insurance | 2221 |
+| Payday | 7052 Employer's Pension Contributions | 2230 |
+| Payday | 2221 | 7051, for Employment Allowance |
+| Payday | 2221 | 7050, for statutory pay kept back |
 | Paid | 2220, 2221, 2230 or 2240 | 1200 Bank |
+
+Paydays recorded before 29 December 2026 have all of it in 7050. They're left as they were, so a year can have some of each.
 
 None of it is in the VAT return. A sole trader's [Income Tax](income-tax.md) totals count each part when it's paid, or on payday if they count money when it's invoiced.
 
@@ -51,4 +56,4 @@ Wages recorded one person at a time in older versions stay on the computer they 
 
 ## What's checked, and what isn't
 
-An accountant hasn't checked the entries yet, and no real payroll has been through it. The code is in `packages/storage/src/payroll.ts`.
+An accountant has looked at the entries for one made-up payday. No real payroll has been through it. The code is in `packages/storage/src/payroll.ts`.

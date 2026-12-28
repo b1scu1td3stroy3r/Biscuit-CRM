@@ -9,6 +9,7 @@ import { liveQuery } from 'dexie';
 import { booksWaiting, leaveOut, putInBooks, Waiting } from '../packages/storage/src/booksWaiting';
 import { booksInPounds, home } from '../packages/storage/src/homeCurrency';
 import { formatMoney, ukDate } from '../packages/storage/src/invoicing';
+import { taxLabel } from '../packages/storage/src/vat';
 import { onTeamSyncStatus } from '../packages/storage/src/sync/teamSync';
 
 const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
@@ -25,12 +26,25 @@ function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
   const list = found?.waiting ?? [], left = found?.left ?? [];
   if (!list.length && !left.length && !said) return null;
 
-  const chosen = list.filter((w) => !skip.has(w.key));
+  // Everything starts ticked, except what may be in already. `skip` is what somebody's changed.
+  const ticked = (w: Waiting) => skip.has(w.key) === !!w.like;
+  const chosen = list.filter(ticked);
   const act = async (what: () => Promise<string>) => {
     setBusy(true); setSaid(null);
     try { setSaid({ ok: true, text: await what() }); setSkip(new Set()); } catch (e) { setSaid({ ok: false, text: e instanceof Error ? e.message : String(e) }); }
     setBusy(false);
   };
+  const vatDate = !booksInPounds() ? null : found?.basis === 'cash'
+    ? <>Your VAT is on cash accounting, so <b>the day you were paid</b> decides which VAT return each one is in.</>
+    : <>Your VAT goes by invoices, so <b>the invoice’s date</b> decides which VAT return a sale is in, not the day it was paid.</>;
+  const whatGoesIn = (w: Waiting) => (
+    <details className="ml-7 text-xs text-slate-300">
+      <summary aria-label={`What goes in the books for ${w.what}`} className="cursor-pointer text-amber-300 underline">What goes in</summary>
+      {w.lines.length ? <div className="mt-1 overflow-x-auto"><table className="w-full text-left tabular-nums"><thead className="text-slate-400"><tr><th className="py-1 pr-3">Debit</th><th className="py-1 pr-3">Credit</th><th className="py-1 pr-3">Tax rate</th><th className="py-1 text-right">Amount</th></tr></thead><tbody>{w.lines.map((l, i) => <tr key={i} className="border-t border-amber-500/20"><td className="py-1 pr-3">{l.debit}</td><td className="py-1 pr-3">{l.credit}</td><td className="py-1 pr-3">{l.vat ? taxLabel(l.vat) : '–'}</td><td className="py-1 text-right">{formatMoney(l.amount, home())}</td></tr>)}</tbody></table></div>
+        : <p className="mt-1">A bill to pay. It goes in the ledger once it’s paid.</p>}
+      {booksInPounds() && w.lines.length > 0 && <p className="mt-1">{w.vat ? `${formatMoney(Math.abs(w.vat), home())} ${w.vat > 0 ? 'more' : 'less'} VAT to pay, in the return that covers ${ukDate(w.date)}.` : 'No change to your VAT.'}</p>}
+    </details>
+  );
   const row = (w: Waiting) => <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3"><span className="basis-full break-words sm:min-w-0 sm:flex-1 sm:basis-0">{w.what}</span><span className="text-slate-300">{ukDate(w.date)}</span><span className="text-right font-semibold tabular-nums sm:w-24">{formatMoney(w.amount, home())}</span></span>;
   return (
     <section aria-label="Not in the books yet" className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
@@ -39,11 +53,13 @@ function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
         <button aria-expanded={open} onClick={() => setOpen(!open)} className="font-semibold text-amber-300 underline">{open ? 'Close' : 'See what'}</button>
       </div>}
       {open && list.length > 0 && <>
-        <ul className="max-h-80 space-y-1 overflow-y-auto">
+        <ul className="max-h-[32rem] space-y-1 overflow-y-auto">
           {list.map((w) => <li key={w.key}><label className="flex items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-amber-500/10">
-            {canAdd && <input type="checkbox" className="mt-0.5" checked={!skip.has(w.key)} onChange={() => setSkip((s) => { const n = new Set(s); if (!n.delete(w.key)) n.add(w.key); return n; })} />}{row(w)}</label></li>)}
+            {canAdd && <input type="checkbox" className="mt-0.5" checked={ticked(w)} onChange={() => setSkip((s) => { const n = new Set(s); if (!n.delete(w.key)) n.add(w.key); return n; })} />}{row(w)}</label>
+            {w.like && <p className="ml-7 px-2 text-xs text-rose-300"><b>Is this already in?</b> The same amount went into the bank on {ukDate(w.like.split('|').pop()!)}: {w.like.slice(0, w.like.lastIndexOf('|')) || 'no reference'}. {canAdd ? 'If that’s different money, tick it.' : 'It may be this payment.'}</p>}
+            {whatGoesIn(w)}</li>)}
         </ul>
-        <p className="text-xs">Each counts from the date shown. <b>Check the dates against any {booksInPounds() ? 'VAT return' : 'tax return'} you’ve already sent,</b> because Biscuit doesn’t know which those are. If one falls inside a return you’ve sent, ask your accountant first.</p>
+        <p className="text-xs">Each counts from the date shown. <b>Check the dates against any {booksInPounds() ? 'VAT return' : 'tax return'} you’ve already sent,</b> because Biscuit doesn’t know which those are. {vatDate} If one falls inside a return you’ve sent, untick it and leave it here for your accountant. {booksInPounds() && 'They’ll correct it on your next return, or tell HMRC if it’s a large amount.'}</p>
         {canAdd ? <div className="flex flex-wrap gap-2">
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { const n = await putInBooks(chosen.map((w) => w.key)); return n ? `${things(n)} put in the books.` : 'Those were already in the books.'; })} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Put {things(chosen.length)} in the books</button>
           <button disabled={busy || !chosen.length} onClick={() => act(async () => { await leaveOut(chosen.map((w) => w.key)); return `${things(chosen.length)} left out. You can bring ${chosen.length === 1 ? 'it' : 'them'} back below.`; })} className="rounded-lg border border-amber-400/50 px-3 py-2 text-xs font-bold disabled:opacity-50">Leave {chosen.length === 1 ? 'it' : 'them'} out</button>

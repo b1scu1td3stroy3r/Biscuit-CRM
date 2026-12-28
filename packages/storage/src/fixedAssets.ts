@@ -31,6 +31,8 @@ export interface FixedAsset extends FixedAssetRecord {
   onBalanceSheet?: boolean;
   soldOn?: string;
   soldFor?: number;
+  /** A vehicle that's a car. Vans, lorries and motorbikes aren't, and tax treats them differently. */
+  car?: boolean;
 }
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);

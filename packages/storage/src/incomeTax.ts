@@ -9,6 +9,7 @@
 // Every total here is the sum of a list of records, and that list goes in the
 // file too, so a figure can always be traced back to what made it.
 
+import type { FixedAsset } from './fixedAssets';
 import { db, JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { Invoice, invoiceTotals } from './invoicing';
@@ -45,7 +46,8 @@ const USUAL: Record<string, Heading> = {
   7100: 'premises', 7200: 'premises', 7850: 'premises',
   7300: 'travel', 7400: 'travel', 7401: 'travel', 7402: 'travel', 7406: 'travel', 7403: 'entertainment',
   7502: 'office', 7504: 'office', 7506: 'office', 7600: 'professional', 7650: 'advertising',
-  7800: 'repairs', 7900: 'charges', 7901: 'charges', 7510: 'other', 7690: 'other', 8000: 'other',
+  7051: 'staff', 7052: 'staff',
+  7800: 'repairs', 7900: 'charges', 7901: 'charges', 7510: 'other', 7690: 'other', 8000: 'other', '0010': 'other',
 };
 /** Worked out in the tax return, not in quarterly updates. */
 const YEAR_END: Record<string, string> = { 7000: 'Depreciation', 7010: 'Profit or loss on selling equipment', 8100: 'Bad debts' };
@@ -79,9 +81,10 @@ export async function saveIncomeTax(change: (s: IncomeTaxSettings) => IncomeTaxS
   });
 }
 
+const EQUIPMENT = '0010', EQUIPMENT_NAME = '0010 Equipment bought to keep', SOLD_NAME = '4900 Equipment sold';
 const sideOf = (code: string) => (code.startsWith('4') ? 'income' : 'cost');
 /** Income can't become a cost, or the other way round: that would turn the sign over. */
-export const canMove = (code: string, to: unknown) => /^[4-8]\d{2,4}$/.test(code) && !YEAR_END[code] && (to === 'none' || HEADINGS.some((h) => h.id === to && h.side === sideOf(code)));
+export const canMove = (code: string, to: unknown) => (code === EQUIPMENT || /^[4-8]\d{2,4}$/.test(code)) && !YEAR_END[code] && (to === 'none' || HEADINGS.some((h) => h.id === to && h.side === sideOf(code)));
 export const headingFor = (code: string, moved: IncomeTaxSettings['moved']): Heading | 'none' => moved[code] ?? USUAL[code] ?? (code.startsWith('4') ? 'turnover' : code.startsWith('5') ? 'goods' : 'other');
 
 // ---- quarters ----
@@ -111,13 +114,31 @@ export interface Records {
   records: TaxRecord[];
   /** Money that settled something the ledger has no sale or cost for, so its heading isn't known. */
   unplaced: { date: string; reference: string; memo: string; pence: number }[];
-  /** Equipment bought to keep. */
-  equipment: { date: string; pence: number }[];
+  /** Equipment bought to keep that isn't counted, and why. */
+  equipment: { date: string; pence: number; why?: NotCounted }[];
+  /** Equipment that was counted as a cost has been sold, so what it fetched is income. */
+  sold?: { date: string; pence: number }[];
 }
+export type NotCounted = 'car' | 'vehicle' | 'premises' | 'unknown';
+/** What the asset register says something is. The register stays on the computer it was typed into. */
+export type AssetKind = Pick<FixedAsset, 'id' | 'category' | 'car'>;
+
+/**
+ * On the cash basis, something bought to keep is a cost when it's paid for, like
+ * any other. Cars aren't, and nor are buildings and leases.
+ * https://www.gov.uk/simpler-income-tax-cash-basis/income-and-expenses-under-cash-basis
+ */
+function notCounted(id: string | undefined, assets: AssetKind[]): NotCounted | undefined {
+  const a = assets.find((x) => x.id === id);
+  if (!a) return 'unknown';
+  if (a.category === 'Leasehold') return 'premises';
+  return a.category !== 'Vehicles' || a.car === false ? undefined : a.car ? 'car' : 'vehicle';
+}
+const assetIn = (e: JournalEntry, prefix: string) => (e.source?.startsWith(prefix) ? e.source.slice(prefix.length) : undefined);
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const isProfit = (code: string) => /^[4-8]/.test(code);
-const DEBTORS = accountCode(ACCOUNTS.debtors), CREDITORS = accountCode(ACCOUNTS.creditors), FX = '7900', BAD_DEBTS = '8100', EQUIPMENT = '0010';
+const DEBTORS = accountCode(ACCOUNTS.debtors), CREDITORS = accountCode(ACCOUNTS.creditors), FX = '7900', BAD_DEBTS = '8100';
 const PAY_OWED = new Set(OWED_KINDS.map((k) => accountCode(OWED[k].account)));
 const isControl = (code: string) => code === DEBTORS || code === CREDITORS;
 /** Money, or the owner's own pocket. Prepayments, accruals and depreciation aren't. */
@@ -162,9 +183,18 @@ interface Doc {
  * been received as far as HMRC is concerned, and tax held back from a
  * subcontractor has been paid.
  */
-export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = []): Records {
-  const records: TaxRecord[] = [], unplaced: Records['unplaced'] = [], equipment: Records['equipment'] = [];
+export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = [], assets: AssetKind[] = []): Records {
+  const records: TaxRecord[] = [], unplaced: Records['unplaced'] = [], equipment: Records['equipment'] = [], sold: Records['sold'] = [];
   const live = liveEntries(entries);
+  // The cost that each piece of equipment was moved out of. It counts as equipment, on the day that was paid.
+  const bought = new Set<JournalEntry>(), moved = new Set<JournalEntry>();
+  for (const e of live) {
+    const id = assetIn(e, 'asset:'), from = accountCode(e.creditAccount);
+    if (accountCode(e.debitAccount) !== EQUIPMENT || !id || notCounted(id, assets) || !isProfit(from)) continue;
+    const day = Date.parse(e.entryDate), away = (x: JournalEntry) => Math.abs(Date.parse(x.entryDate) - day);
+    const cost = live.filter((x) => !bought.has(x) && accountCode(x.debitAccount) === from && pence(x.amount) === pence(e.amount) && away(x) <= 60 * 86_400_000).sort((a, b) => away(a) - away(b))[0];
+    if (cost) { bought.add(cost); moved.add(e); }
+  }
   const together = (e: JournalEntry) => e.posting || `${e.reference}|${e.createdAt}`;
   // A supplier can use the same number as another, so bills go by number and name.
   // An expense claim's own lines don't say whose it is, but the repayment with them does.
@@ -184,13 +214,20 @@ export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = []): 
     if (!date || !amount) continue;
     const dr = accountCode(e.debitAccount), cr = accountCode(e.creditAccount);
     const opening = e.source === 'opening' || e.reference === 'OPENING';
-    if (dr === EQUIPMENT && !opening) equipment.push({ date, pence: amount });
+    if (moved.has(e)) continue;
+    const why = dr === EQUIPMENT && !opening ? notCounted(assetIn(e, 'asset:'), assets) : undefined, counts = dr === EQUIPMENT && !opening && !why;
+    if (why) equipment.push({ date, pence: amount, why });
+    const asEquipment = { code: EQUIPMENT, account: EQUIPMENT_NAME, pence: amount };
+    // Sold: it was all counted as a cost, so all of what it fetched is income.
+    const gone = assetIn(e, 'sold:');
+    if (gone && dr === accountCode(ACCOUNTS.sales) && !notCounted(gone, assets)) { records.push(recordOf(e, date, { code: '4900', account: SOLD_NAME, pence: amount })); sold.push({ date, pence: amount }); }
     // Wages, PAYE and pensions recorded in Payroll count when each is paid.
     if (!opening && ((PAY_OWED.has(dr) && isMoney(cr)) || (PAY_OWED.has(cr) && isMoney(dr)))) {
       records.push(recordOf(e, date, { code: accountCode(WAGES_ACCOUNT), account: WAGES_ACCOUNT, pence: PAY_OWED.has(dr) ? amount : -amount }));
       continue;
     }
     if (opening || (!isControl(dr) && !isControl(cr))) {
+      if (bought.has(e) || counts) { if (isMoney(cr) || isProfit(cr)) records.push(recordOf(e, date, asEquipment)); if (bought.has(e)) continue; }
       // Moving a cost from one account to another counts on both, and one kept as equipment comes out.
       for (const s of profitSides(e)) if (!YEAR_END[s.code] && (isMoney(s.other) || isProfit(s.other) || s.other === EQUIPMENT)) records.push(recordOf(e, date, s));
       continue;
@@ -204,13 +241,18 @@ export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = []): 
     if (other === FX) {
       for (const s of profitSides(e)) records.push(recordOf(e, date, s));
       doc.paid.push({ date, memo: e.memo || '', pence: -charging * amount });
+    } else if (bought.has(e) || (counts && other === EQUIPMENT)) {
+      const at = doc.charged.get(EQUIPMENT) ?? { account: EQUIPMENT_NAME, pence: 0, memo: e.memo || '' };
+      at.pence += charging * amount;
+      doc.charged.set(EQUIPMENT, at);
+      doc.gross += charging * amount;
     } else if (isProfit(other)) {
       const at = doc.charged.get(other) ?? { account: other === dr ? e.debitAccount : e.creditAccount, pence: 0, memo: e.memo || '' };
       at.pence += charging * amount;
       doc.charged.set(other, at);
       doc.gross += charging * amount;
     } else if (other === '2200' || other === '2201') doc.gross += charging * amount;
-    else if (other === EQUIPMENT) { doc.gross += charging * amount; doc.charged.set(EQUIPMENT, { account: '', pence: 0, memo: '' }); }
+    else if (other === EQUIPMENT) { doc.gross += charging * amount; if (!doc.charged.has(EQUIPMENT)) doc.charged.set(EQUIPMENT, { account: EQUIPMENT_NAME, pence: 0, memo: '' }); }
     else doc.paid.push({ date, memo: e.memo || '', pence: -charging * amount });
   }
 
@@ -239,7 +281,7 @@ export function paidRecords(entries: JournalEntry[], invoices: Invoice[] = []): 
       if (over) unplaced.push({ date: p.date, reference: doc.reference, memo: p.memo, pence: over });
     }
   }
-  return { records, unplaced, equipment };
+  return { records, unplaced, equipment, sold };
 }
 
 /** An invoice brought in from other software has no sale in the ledger, but it says what it was for. */
@@ -270,6 +312,14 @@ export interface Update {
 const gbp = (p: number) => (p / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const total = (rows: { pence: number }[]) => rows.reduce((t, r) => t + r.pence, 0);
 
+const LEFT_OUT: Record<NotCounted | 'invoiced', string> = {
+  car: 'for a car isn’t in these figures. Cars have rules of their own, so ask an accountant.',
+  vehicle: 'for a vehicle isn’t in these figures, because Biscuit doesn’t know whether it’s a car. Say which under Assets: a van counts as a cost, and a car doesn’t.',
+  premises: 'spent on a lease or premises isn’t in these figures. Ask an accountant where it goes.',
+  unknown: 'of equipment isn’t in these figures, because the list of assets on this computer doesn’t say what it is. Open this on the computer where the asset was added.',
+  invoiced: 'of equipment bought to keep isn’t in these figures. When you count money as it’s invoiced, you claim capital allowances on it in your tax return.',
+};
+
 export function quarterlyUpdate(r: Records, quarter: Quarter, s: IncomeTaxSettings): Update {
   const inside = <T extends { date: string }>(rows: T[]) => rows.filter((x) => x.date >= quarter.from && x.date <= quarter.to);
   const mine = inside(r.records), accounts = new Map<string, { code: string; account: string; heading: Heading | 'none'; pence: number }>();
@@ -285,7 +335,10 @@ export function quarterlyUpdate(r: Records, quarter: Quarter, s: IncomeTaxSettin
   const odd = inside(r.unplaced), unsure = accounts.get('5000'), opening = mine.filter((x) => x.opening), kept = inside(r.equipment), none = [...accounts.values()].filter((a) => a.heading === 'none');
   if (odd.length) checks.push(`${odd.length === 1 ? 'One payment isn’t' : `${odd.length} payments aren’t`} counted, because Biscuit can’t tell what ${odd.length === 1 ? 'it was' : 'they were'} for: ${odd.slice(0, 5).map((x) => `${x.reference || x.memo || 'no reference'} (${gbp(x.pence)})`).join(', ')}${odd.length > 5 ? ' and more' : ''}.`);
   if (opening.length) checks.push('Figures you brought in from other software are included, on the day you brought them in. Check they only cover this tax year.');
-  if (kept.length) checks.push(`${gbp(total(kept))} of equipment bought to keep isn’t in these figures. ${s.basis === 'cash' ? 'When you count money as it’s paid, most equipment is a cost straight away, but cars aren’t. ' : ''}Ask an accountant where it goes.`);
+  const equip = accounts.get(EQUIPMENT), gone = inside(r.sold ?? []);
+  if (equip?.pence && equip.heading !== 'none') checks.push(`${gbp(equip.pence)} of equipment is counted as a cost, under “${headingLabel(equip.heading as Heading)}”, because you count money when it’s paid. If you use any of it privately, only the business share counts, and Biscuit doesn’t take that off.`);
+  if (gone.length) checks.push(`${gbp(total(gone))} from selling equipment is counted as income. If you ever claimed capital allowances on it, ask an accountant first.`);
+  for (const why of ['car', 'vehicle', 'premises', 'unknown', undefined] as const) { const k = kept.filter((x) => x.why === why); if (k.length) checks.push(`${gbp(total(k))} ${LEFT_OUT[why ?? 'invoiced']}`); }
   if (unsure?.pence && unsure.heading !== 'none' && !s.simple) checks.push(`${gbp(unsure.pence)} is under “${headingLabel(unsure.heading as Heading)}”. Costs left as “Not sure” go there too, so look down the records for anything that isn’t goods or materials.`);
   for (const h of HEADINGS) if (figures[h.id] < 0) checks.push(`“${h.label}” is below zero. That can happen after a refund, or when equipment was moved out of a bill that isn’t paid yet.`);
   if (none.length) checks.push(`You’ve left out ${none.map((a) => `${a.account.replace(/^\s*\d+\s*/, '')} (${gbp(a.pence)})`).join(', ')}.`);
