@@ -50,6 +50,7 @@ import { LOCK_TYPES } from './lockedDetails';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
+import type { Listings } from './whatsNew';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
@@ -270,20 +271,32 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   if (other) throw new Error(`${other} already uses ${s!.provider === 'folder' || s!.provider === 'webdav' ? `a space called “${s!.spaceName}”` : 'that space'}. Each company needs its own, or their records would be mixed together. Create a new one for this company.`);
   if (s) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s));
   else globalThis.localStorage?.removeItem(SETTINGS_KEY);
+  listings.clear();
   restartTeamSync();
 }
 
 export type StoreWithSpaces = ChangeLogStore & SpaceFiles & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
+/** Which change files are in each shared folder, for as long as this tab is open. By account, because two people can see different things. */
+const listings = new Map<string, Listings>();
+function keptFor(where: string): Listings | undefined {
+  const me = loadIdentity();
+  if (!me) return undefined;
+  const who = `${where}|${me.provider}|${me.accountId || me.email || me.name}`;
+  let l = listings.get(who);
+  if (!l) listings.set(who, (l = new Map()));
+  return l;
+}
+
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
   if (s.provider === 'google') {
     if (!googleTeamSyncOn()) throw new Error(GOOGLE_TEAM_SYNC_OFF);
-    return new GoogleDriveStore(getGoogleAccessToken);
+    return new GoogleDriveStore(getGoogleAccessToken, undefined, keptFor('google'));
   }
   if (s.provider === 'folder') return folderSyncStore(s.actor);
   if (s.provider === 'webdav') return webDavSyncStore(s.actor);
   if (!s.siteId) throw new Error('Choose a SharePoint site first.');
-  return new SharePointStore(s.siteId, getMicrosoftAccessToken);
+  return new SharePointStore(s.siteId, getMicrosoftAccessToken, undefined, undefined, keptFor(`microsoft|${s.siteId}`));
 }
 
 /** Turns a SharePoint site address (https://contoso.sharepoint.com/sites/Sales) into its Graph site ID. */

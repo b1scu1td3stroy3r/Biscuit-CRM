@@ -88,7 +88,7 @@ So folders are what make size possible, as well as what keep things private. **A
 | :--- | :--- |
 | Fetching several files at once, and carrying on after an interruption | Built (#226) |
 | **Summaries**, so someone new reads about a tenth of the files | Built (#236), not tried on real accounts |
-| Asking only for what's new, instead of listing the whole folder every minute | Next. Google has a changes feed and Microsoft a delta query |
+| Asking only for what's new, instead of listing the whole folder every minute | Built ([how](sync-and-access.md#asking-only-for-whats-new)), not tried on real accounts. About a sixth of the requests in a folder of 27,000 files |
 | Clearing out old files once summaries cover them | Later. It needs every device to have read them first, and it would also remove words people thought were gone |
 | Loading only what's needed, instead of every record in the browser | Later, when a real business has more than about 50,000 records |
 

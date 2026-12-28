@@ -593,12 +593,19 @@ export class SyncEngine {
     const me = this.state.deviceId, seen = this.seen.get(spaceId), author = this.authorOf({ spaceId, version: null });
     // An empty folder is more likely to be a drive that isn't connected than every file deleted.
     if (!seen?.files.length || !author || this.state.outbox[spaceId]?.length) return 0;
-    const good = new Map<number, BatchRef>(), taken = new Set<number>();
-    for (const f of seen.files) if (f.deviceId === me) { if (f.author === author) good.set(f.seq, f); else taken.add(f.seq); }
-    const was = this.state.gone?.[spaceId] ?? {}, gone: Record<string, number> = {}, now = this.now();
-    for (let n = 1; n <= seen.written; n++) if (!good.has(n)) gone[n] = was[n] === 0 && !taken.has(n) ? now : was[n] ?? now;
-    (this.state.gone ??= {})[spaceId] = gone;
-    const due = Object.keys(gone).map(Number).filter((n) => gone[n] > 0 && now - gone[n] >= MEND_AFTER_MS).sort((a, b) => a - b).slice(0, MOST_MENDED);
+    const was = this.state.gone?.[spaceId] ?? {}, now = this.now();
+    const check = (files: BatchRef[]) => {
+      const good = new Map<number, BatchRef>(), taken = new Set<number>(), gone: Record<string, number> = {};
+      for (const f of files) if (f.deviceId === me) { if (f.author === author) good.set(f.seq, f); else taken.add(f.seq); }
+      for (let n = 1; n <= seen.written; n++) if (!good.has(n)) gone[n] = was[n] === 0 && !taken.has(n) ? now : was[n] ?? now;
+      (this.state.gone ??= {})[spaceId] = gone;
+      return { good, taken, gone, due: Object.keys(gone).map(Number).filter((n) => gone[n] > 0 && now - gone[n] >= MEND_AFTER_MS).sort((a, b) => a - b).slice(0, MOST_MENDED) };
+    };
+    if (!check(seen.files).due.length) return 0;
+    // The list may have been put together from what's new, so look properly before writing anything again.
+    const whole = await this.store.listBatches(spaceId, { whole: true });
+    if (!whole.ok || !whole.value.length) return 0;
+    const { good, taken, gone, due } = check(whole.value);
     let mended = 0;
     for (let i = 0; i < due.length;) {
       const run = [due[i++]], again = this.state.again?.[spaceId] ?? {}, stood = again[run[0]];
