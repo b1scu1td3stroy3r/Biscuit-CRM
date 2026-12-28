@@ -280,13 +280,13 @@ export default function FinanceDesk({
   const handleSaveOperatingBank = async () => {
     if (db?.settings) {
       await db.settings.put({
-        id: 'operatingBank',
+        key: 'operatingBank',
         bankName: operatingBank.bankName,
         sortCode: operatingBank.sortCode,
         accountNumber: operatingBank.accountNumber,
         updatedAt: new Date().toISOString()
       } as any);
-      alert('Operating bank credentials saved successfully.');
+      alert('Bank details saved.');
     }
   };
 
@@ -1053,11 +1053,11 @@ export default function FinanceDesk({
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-emerald-400" />
-              Corporate Operating Bank Account (BACS / Direct Routing)
+              Your bank account
             </h4>
             {canEditTax && (
               <button type="button" onClick={handleSaveOperatingBank} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-sm text-xs font-medium transition">
-                Save Credentials
+                Save bank details
               </button>
             )}
             {!canEditTax && (
@@ -1366,7 +1366,7 @@ export default function FinanceDesk({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="relative w-full md:w-80">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
+              <input aria-label="Search customers"
                 type="text"
                 placeholder="Search company, account ref, or contact..."
                 value={searchTerm}
@@ -1436,7 +1436,7 @@ export default function FinanceDesk({
                       <td data-label="Limit and balance" className="py-3 px-3 align-middle">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] text-slate-400">Limit:</span>
-                          <input
+                          <input aria-label={`Credit limit for ${contact.company || contact.name}`}
                             type="number"
                             defaultValue={contact.creditLimit || ''}
                             placeholder="None"

@@ -411,7 +411,7 @@ export default function TeamSyncPanel() {
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'webdav'} onChange={() => { setProvider('webdav'); setSpaces(null); }} /> Own server (WebDAV)</label>
           </div>
           {provider === 'microsoft' && (
-            <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+            <input aria-label="SharePoint site address" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           )}
           {provider === 'folder' && (
             <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
@@ -456,7 +456,7 @@ export default function TeamSyncPanel() {
               )}
             </div>
           )}
-          <input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+          <input aria-label="Your name, shown to teammates on your changes" value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           <div className="flex flex-wrap gap-2">
             <button onClick={findSpaces} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
               {busy ? 'Working…' : 'Find shared spaces'}

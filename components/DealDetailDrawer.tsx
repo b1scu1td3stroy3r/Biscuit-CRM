@@ -365,7 +365,7 @@ export default function DealDetailDrawer({
                                   <option>Busy / No Answer</option>
                                   <option>Wrong Number</option>
                                 </select>
-                                <input
+                                <input aria-label="How long the call was, in seconds"
                                   type="number"
                                   min="0"
                                   value={callDuration}
@@ -374,7 +374,7 @@ export default function DealDetailDrawer({
                                   className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-600"
                                 />
                               </div>
-                              <input
+                              <input aria-label="Notes on the call"
                                 type="text"
                                 value={callNotes}
                                 onChange={(e) => setCallNotes(e.target.value)}

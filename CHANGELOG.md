@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Accessibility, checked every time** (28 December 2026)
+- Every change to Biscuit is now checked in a real browser, on the main screens and 26 pop-ups, before it can go live. It found 19 things, now fixed.
+- **Esc closes pop-ups** that used to need a mouse or a lot of Tab. If you've typed something, the first Esc moves to Close, so you don't lose it by accident.
+- Small buttons are at least 24 pixels each way, so they're easier to press. The search button shows Ctrl K on Windows and Linux.
+- A page says what works, what doesn't yet and how to tell us: [biscuitcrm.app/accessibility](https://biscuitcrm.app/accessibility).
+- **Bank details in Finance now save.** Pressing Save Credentials did nothing and kept nothing. If you filled them in there, please do it again: new invoices use them if you haven't set any under Invoice settings.
+
 **Team sync asks only for what's new** (28 December 2026)
 - On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
 - It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
