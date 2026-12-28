@@ -27,7 +27,7 @@ Press **New board** and describe what you need, or choose from the list. Each ap
 
 The description is matched against words for each app, on your computer. There's no AI, and nothing is sent anywhere. If nothing's close, it says so.
 
-Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. **Approved** in Vehicle maintenance can only be chosen by a manager. If you made that app before this was added, tick **Managers only** on it yourself.
+Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. Making an app of your own is [planned](app-builder.md), not built. **Approved** in Vehicle maintenance can only be chosen by a manager. If you made that app before this was added, tick **Managers only** on it yourself.
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
 

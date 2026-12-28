@@ -40,6 +40,18 @@ Built from a list of allowed fields, never by removing fields from a record.
 | For a supplier: their purchase orders once sent, with number, date, what was ordered and its description, how many, the price and where it's got to | Drafts, other suppliers' orders and prices, anything about customers |
 | The business's name, phone and email | Notes about the customer, lead scores, survey replies, other customers |
 
+## Outside the UK
+
+The portal has no company of its own, so each copy says where the business is: its country, its time zone and the currency it keeps its books in. The page then writes money, dates and times the way that country does, uses its word for tax, and names the clock ("Eastern time"), because the customer may be on another one. Where the sign is only `$`, it says whose dollars they are. A quote or contract runs out at the end of the day where the business is.
+
+A UK business in pounds sends none of this, and its pages are as they were.
+
+- **Deploy the portal again first.** One from before 28 December 2026 would show dollars as pounds, so Biscuit sends nothing to it from a business outside the UK, and says why.
+- What's kept there stays in the EU, wherever the business is.
+- Contract signing and ordering were built with [the law here](contract-signing.md#what-the-law-needs) in mind. No other country's has been looked at.
+
+## Limits on what's shown
+
 Invoices are limited to unpaid ones and the last 24 months. Quotes go back 24 months and visits 12. If it's all too big, settled ones are left out first, never what's still owed, and the page says so. Wording that staff type for customers, such as a job's title, is shown as typed, so Biscuit has a preview drawn by the same code as the page. The emailed PDF stays the official invoice; the page says so, and says when it was last updated.
 
 ## Who gets in

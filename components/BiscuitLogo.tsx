@@ -1,4 +1,4 @@
-/** The biscuit tin logo, in its colours for dark screens. Decorative: the name always sits beside it. */
+/** The Biscuit CRM logo, in its colours for dark screens. Decorative: the name always sits beside it. */
 export default function BiscuitLogo({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <svg width="32" height="32" viewBox="102 92 820 840" className={`shrink-0 ${className}`} aria-hidden="true" focusable="false">
