@@ -11,6 +11,11 @@ export const SECURITY_REPORT_URL = `${REPO}/security/advisories/new`;
 export const DONATE_URL = 'https://www.patreon.com/b1scu1td3stroy3r';
 /** The front page links to it, and search engines are told it's the same Biscuit. */
 export const SOURCEFORGE_URL = 'https://sourceforge.net/projects/biscuit-crm/';
+/** Who runs biscuitcrm.app. Data protection law wants a name, not just a project. */
+export const MAINTAINER = 'Terry White';
+/** Addresses on Biscuit's own domain. Never a personal one: this file is public. */
+export const PRIVACY_EMAIL = 'privacy@biscuitcrm.app';
+export const SUPPORT_EMAIL = 'support@biscuitcrm.app';
 export const GUIDES_URL = `${REPO}#readme`;
 
 /** Browser and system in a few words, e.g. "Chrome 131 on Windows". No version detail beyond the major number. */

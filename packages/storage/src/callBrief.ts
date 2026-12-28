@@ -120,5 +120,7 @@ export function callBrief(c: Contact, r: BriefRecords, sees: Sees, today: string
   }
   if (!c.email) ask.push('What’s the best email address for them? There isn’t one here.');
 
-  return { who, careful, promised, open: open.slice(0, MOST + 2), ask: [...new Set(ask)].slice(0, QUESTIONS), past: pastWith(id, r).slice(0, 5).map((p) => ({ ...p, text: short(p.text, 220) })) };
+  // A transcript added by hand has no entry in the call log.
+  const past = [...pastWith(id, r), ...reviews.filter((x) => x.callLogId == null).map((x) => ({ at: x.at, what: `Call with ${x.employeeName}`, text: x.summary }))].sort((a, b) => b.at.localeCompare(a.at));
+  return { who, careful, promised, open: open.slice(0, MOST + 2), ask: [...new Set(ask)].slice(0, QUESTIONS), past: past.slice(0, 5).map((p) => ({ ...p, text: short(p.text, 220) })) };
 }

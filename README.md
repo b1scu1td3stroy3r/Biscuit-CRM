@@ -109,6 +109,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Calls:** click-to-dial, call logs, incoming-call pop-ups from any phone system through the webhook relay, and in-browser call recording saved to your own cloud.
   - **Ring back, campaigns and figures:** missed callers with a time to ring them by, lists to ring one after another with a script and UK sales-call checks, and what calls lead to. See [telephony.md](docs/telephony.md).
   - **Before you ring:** what to be careful about, what was promised, what's open and what to ask, on their record and beside the call.
+  - **After the call:** suggested changes to the customer's record from what was said, saved one at a time when you agree.
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).

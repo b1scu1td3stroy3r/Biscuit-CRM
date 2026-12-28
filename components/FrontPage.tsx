@@ -122,6 +122,7 @@ export default function FrontPage() {
             {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href={SOURCEFORGE_URL} target="_blank" rel="noopener noreferrer">Biscuit on SourceForge</a></li>
+            <li><a href="/about">About Biscuit</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>
             <li><a href={DONATE_URL} target="_blank" rel="noopener noreferrer">Chip in</a></li>

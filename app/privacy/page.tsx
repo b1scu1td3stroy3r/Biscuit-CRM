@@ -1,4 +1,5 @@
 import LegalPage from '../../components/legal/LegalPage';
+import { MAINTAINER, PRIVACY_EMAIL, REPO } from '../../lib/supportLinks';
 
 export const metadata = {
   title: 'Privacy notice · Biscuit CRM',
@@ -6,29 +7,34 @@ export const metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
-
 export default function Privacy() {
   return (
     <LegalPage title="Privacy notice" updated="27 December 2026">
       <p>
-        Biscuit CRM is free, open-source business software. It is built so that your business&apos;s records are not held by
-        Biscuit: they stay in your browser and in the Google Workspace or Microsoft 365 storage your business already uses.
-        This notice explains what that means in practice, what does pass through Biscuit&apos;s servers, and why.
+        Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
+        Biscuit. This notice says what stays with you, what passes through Biscuit&apos;s servers, and why.
       </p>
+      <h2>The short version</h2>
+      <ul>
+        <li>Your records stay in your browser and in storage your business chooses. Biscuit has no database of them.</li>
+        <li>A few things have to pass through Biscuit&apos;s server, such as signing in, VAT returns and card payments. It doesn&apos;t store them, though the hosting provider keeps basic request logs for a short time.</li>
+        <li>There are no analytics, adverts or trackers, and nothing is sold or used to train AI.</li>
+      </ul>
 
       <h2>Who is responsible for what</h2>
       <ul>
-        <li><strong>Your business</strong> decides what records to keep in Biscuit (customers, staff, invoices and so on) and is the controller of that data under UK GDPR.</li>
-        <li><strong>The Biscuit CRM project</strong> runs the hosted copy at biscuitcrm.app and is responsible for the small amount of data its servers handle, set out below. Contact: <a href={`${REPO}/security/advisories/new`}>report privately on GitHub</a> or open an issue at <a href={`${REPO}/issues`}>{REPO.replace('https://', '')}/issues</a>.</li>
+        <li><strong>Your business</strong> decides what records to keep in Biscuit (customers, staff, invoices and so on) and is the controller of that data under UK GDPR. If you&apos;re a customer or employee of a business that uses Biscuit, ask that business about your data: Biscuit doesn&apos;t have it.</li>
+        <li><strong>{MAINTAINER}</strong>, who makes Biscuit and runs the hosted copy at biscuitcrm.app, is the controller of the sign-in, security and contact details described below. He does this as an individual: there is no company behind Biscuit. In this notice, &quot;I&quot; means him.</li>
+        <li><strong>For your customers&apos; or suppliers&apos; details that pass through the server because you asked</strong>, such as a customer&apos;s name on a card payment, I act for your business as its processor, under the <a href="/terms#processing">data processing terms</a>.</li>
         <li>If you run your own copy of Biscuit, you are responsible for that copy instead.</li>
       </ul>
+      <p>Questions about privacy: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. Please don&apos;t post personal details in GitHub issues, which are public.</p>
 
       <h2>What stays with you</h2>
       <ul>
         <li>Business records are stored in your browser (IndexedDB) on your device.</li>
         <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
-        <li>If you use Biscuit without a Google or Microsoft account, nothing about you reaches Biscuit&apos;s servers except the hosting logs below.</li>
+        <li>If you use Biscuit without a Google or Microsoft account, there are no sign-in tokens. Biscuit&apos;s server only sees the hosting logs below, and any lookup, card payment or VAT request you choose to make.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
         <li>If you choose to have a call written down, your browser turns the speech into words on your own computer. The words are kept in your browser, for 90 days unless your business changes that, and in your backups. They reach your team&apos;s shared storage only if you share that call. If your browser has its own AI, you can ask it to read a call; it runs on your computer.</li>
         <li>Questions you ask about your money are answered in your browser. If your browser has its own AI, it may be given the question, but none of your records. It runs on your computer.</li>
@@ -40,53 +46,88 @@ export default function Privacy() {
 
       <h2>What passes through Biscuit&apos;s servers</h2>
       <ul>
-        <li><strong>Sign-in tokens.</strong> When you sign in with Google, Microsoft or HMRC, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. Short-lived access tokens are given to your browser so it can reach your storage directly.</li>
-        <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size and time zone). Nothing is stored after the request.</li>
-        <li><strong>Lookups.</strong> Companies House searches, exchange rates and UK bank holidays are fetched through the server. Only the search, company number or date is sent.</li>
-        <li><strong>Card payments</strong>, if your business takes them, are handled by your own Stripe account. Card details go to Stripe directly, never to Biscuit. The limited Stripe key you connect is encrypted and kept only in a secure cookie on your device; the server uses it to create each payment (the amount, and your customer&apos;s name and account number) and keeps no copy. Stripe&apos;s script loads only when you open a payment form.</li>
-        <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time and page, for security and troubleshooting, and keeps them for a short period under its own policy.</li>
+        <li><strong>Sign-in tokens.</strong> When you sign in with Google, Microsoft or HMRC, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. For Google and Microsoft, short-lived access tokens are given to your browser so it can reach your storage directly.</li>
+        <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size, time zone, your name in Biscuit and an ID for your browser). Biscuit keeps no copy. If you add your business&apos;s own HMRC application, its secret is encrypted and kept only in a secure cookie on your device.</li>
+        <li><strong>Lookups.</strong> Companies House searches, exchange rates and UK bank holidays are fetched through the server from Companies House, Frankfurter (an exchange rate service) and GOV.UK. They get the search or company number, or the currency and date, and not who asked.</li>
+        <li><strong>Card payments</strong>, if your business takes them, are handled by your own Stripe account. Card details go to Stripe directly, never to Biscuit. The limited Stripe key you connect is encrypted and kept only in a secure cookie on your device; the server uses it to create and check payments (the amount, the invoice, and your customer&apos;s name and account number, or their email address for a receipt) and keeps no copy. Stripe&apos;s script loads only when you open a payment form.</li>
+        <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time, browser and the address requested, for security and troubleshooting, and keeps them for a short period under its own policy. The address can include what you looked up at Companies House, or your VAT number when Biscuit asks HMRC about your VAT.</li>
+        <li><strong>Limits.</strong> To stop anyone flooding a lookup, the server counts requests from each IP address. The count is held in memory and never saved.</li>
       </ul>
       <p>There is no Biscuit database of customers, no analytics or advertising trackers, and no list of who uses Biscuit.</p>
 
-      <h2>Optional webhook relay</h2>
+      <h2 id="google">Your Google or Microsoft account</h2>
+      <p>Biscuit asks for each permission only when it&apos;s needed, and your browser uses it directly.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr><th scope="col">When</th><th scope="col">What Biscuit can use</th><th scope="col">What for</th></tr></thead>
+          <tbody>
+            <tr><td>Signing in</td><td>Your name, email address and account ID. With Microsoft, your job title too</td><td>Knowing who you are, and choosing your department</td></tr>
+            <tr><td>Signing in</td><td>Files Biscuit made or you chose (Google), or Biscuit&apos;s own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
+            <tr><td>Signing in</td><td>Your calendar&apos;s events</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
+            <tr><td>Turning on email</td><td>Sending email as you. Biscuit can&apos;t read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
+            <tr><td>Turning on team sync</td><td>With Google, all the files in your Drive, because Google has no narrower permission that can see files a colleague&apos;s Biscuit wrote. With Microsoft, only the SharePoint site your admin allows</td><td>Reading and writing the shared team folder</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p>
-        If your business sets up the optional relay (for incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, quicker messages between colleagues and posts from your own programs), it runs on
-        your own Cloudflare account. What it receives is encrypted while waiting, and deleted
-        once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends. If you use your calendar
-        for bookings, the times you’re busy are sent to it, but never what you’re doing.
-        It also counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for
-        that and keeps nothing about who they were. Cloudflare handles each request, so it sees visitors’ IP addresses. The relay’s set-up turns off
-        Cloudflare’s request logs, which would otherwise keep those and page addresses for up to 7 days. If your relay was set up before
-        this was added, its guide says how to turn them off.
-        If you publish help articles, it counts how often each is opened and whether people say it helped. So that each address gets one answer a day, it
-        keeps a scrambled version of the address for a day.
-        If you sell subscriptions to people, each person’s page is kept there for good, not encrypted: what you offered, the price, your contact details, and when
-        they subscribed and ended it. It doesn’t hold their name or email address, unless you type one into the description.
+        Biscuit&apos;s use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including
+        its Limited Use requirements. It&apos;s used only for the features above. It isn&apos;t sold, used for advertising, credit checks or training AI, or read by anyone at
+        Biscuit. It goes to someone else only when you ask, such as when you share a team folder or send an email.
       </p>
 
-      <h2>Optional customer portal</h2>
+      <h2>Cookies and browser storage</h2>
+      <p>Biscuit uses only what it needs to work, so there&apos;s no cookie banner. All its cookies are locked so that scripts on the page can&apos;t read them.</p>
+      <ul>
+        <li><strong>While you sign in:</strong> one cookie that checks the reply is genuine, for 10 minutes.</li>
+        <li><strong>Google or Microsoft sign-in,</strong> and which extra permissions you turned on: up to 180 days from when they were last renewed.</li>
+        <li><strong>HMRC sign-in,</strong> and your own HMRC application if you add one: up to 18 months, as long as HMRC&apos;s own permission lasts.</li>
+        <li><strong>Your Stripe key,</strong> if you connect one: 180 days. Stripe may set its own cookies to prevent fraud when you open a payment form.</li>
+        <li><strong>Browser storage:</strong> your records and settings, until you remove them.</li>
+      </ul>
+
+      <h2>If you get in touch</h2>
       <p>
-        If your business sets up the optional customer portal (experimental), it runs on your own Cloudflare account, in the EU. For each customer
-        you choose, Biscuit puts a copy of their quotes, invoices and visits there, and any contract you ask them to sign. If you let them order, it also has what they can buy at their prices, their delivery address, and their orders from the last 12 months. It comes with your business&apos;s name, phone and email. If you share a Messages channel with them, everything written in it and its files go there too, with the name of whoever wrote it. Suppliers can have a page with their purchase orders. It never sends bank
-        details, costs or notes about them. Each copy is encrypted so that it opens only with a cookie on the customer&apos;s own device. That cookie
-        is needed to sign them in, and there are no others. What a customer sends back (an answer to a quote, a signature on a contract, an order, their name, a message or a file) is encrypted
-        so that only your Biscuit can read it, and deleted once collected or after 30 days. If someone asks for a new link, the email address they
-        type is kept the same way, with a scrambled version of their network address for about a day to stop floods. A copy is deleted when you remove their access, or 30 days after Biscuit last refreshed it.
-        Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. As with the relay, Cloudflare sees visitors&apos; IP addresses,
-        and the set-up turns off its request logs. You decide who gets a page, so tell your customers about it in your own privacy notice.
+        Email to a biscuitcrm.app address is forwarded by ImprovMX to my Gmail inbox. I use it to answer you, and delete it when it&apos;s
+        no longer needed for that or for a record of a complaint. Anything you post on GitHub is public, and GitHub and Patreon handle your details under their own privacy notices.
       </p>
+
+      <h2>Optional webhook relay</h2>
+      <p>
+        If your business sets up the optional relay, it runs on your own Cloudflare account, not Biscuit&apos;s. It handles incoming call pop-ups, payment events, unsubscribe links, website enquiry forms, job applications, meeting bookings, customer surveys, subscription pages, help articles, live chat, quicker messages between colleagues and posts from your own programs.
+      </p>
+      <ul>
+        <li><strong>How long things stay:</strong> what it receives is encrypted while waiting, and deleted once your Biscuit collects it, or after 7 days. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted. A live chat is kept there, encrypted, until it ends.</li>
+        <li><strong>Bookings:</strong> if you use your calendar for them, the times you&apos;re busy are sent to it, but never what you&apos;re doing.</li>
+        <li><strong>Counting visits:</strong> it counts how often your form and booking pages are opened each day, and which link or website people came from. It uses no cookies for that and keeps nothing about who they were.</li>
+        <li><strong>Help articles:</strong> it counts how often each is opened and whether people say it helped. So that each address gets one answer a day, it keeps a scrambled version of the address for a day.</li>
+        <li><strong>Subscriptions for people:</strong> each person&apos;s page is kept there for good, not encrypted: what you offered, the price, your contact details, and when they subscribed and ended it. It doesn&apos;t hold their name or email address, unless you type one into the description.</li>
+        <li><strong>Cloudflare&apos;s logs:</strong> Cloudflare handles each request, so it sees visitors&apos; IP addresses. The relay&apos;s set-up turns off its request logs, which would otherwise keep those and page addresses for up to 7 days. If your relay was set up before this was added, its guide says how to turn them off.</li>
+      </ul>
+
+      <h2>Optional customer portal</h2>
+      <p>If your business sets up the optional customer portal (experimental), it runs on your own Cloudflare account, in the EU. You decide who gets a page, so tell your customers about it in your own privacy notice.</p>
+      <ul>
+        <li><strong>What goes there:</strong> for each customer you choose, a copy of their quotes, invoices and visits, any contract you ask them to sign, and your business&apos;s name, phone and email. If you let them order, it also has what they can buy at their prices, their delivery address, and their orders from the last 12 months. Suppliers can have a page with their purchase orders.</li>
+        <li><strong>Shared Messages channels:</strong> if you share one with them, everything written in it and its files go there too, with the name of whoever wrote it.</li>
+        <li><strong>What never goes there:</strong> bank details, costs or notes about them.</li>
+        <li><strong>Who can open it:</strong> each copy is encrypted so that it opens only with a cookie on the customer&apos;s own device. That cookie is needed to sign them in, and there are no others.</li>
+        <li><strong>What customers send back:</strong> an answer to a quote, a signature, an order, their name, a message or a file is encrypted so that only your Biscuit can read it, and deleted once collected or after 30 days. If someone asks for a new link, the email address they type is kept the same way, with a scrambled version of their network address for about a day to stop floods.</li>
+        <li><strong>How long copies stay:</strong> until you remove their access, or 30 days after Biscuit last refreshed it. Cloudflare can restore deleted data for up to 30 more days; it stays encrypted.</li>
+        <li><strong>Cloudflare&apos;s logs:</strong> as with the relay, Cloudflare sees visitors&apos; IP addresses, and the set-up turns off its request logs.</li>
+      </ul>
 
       <h2>Lawful basis</h2>
       <ul>
         <li>Signing in and the features you use: necessary to provide the service you asked for (contract).</li>
         <li>HMRC fraud prevention information: a legal obligation under the Making Tax Digital regulations.</li>
-        <li>Hosting logs: legitimate interests in keeping the service secure.</li>
+        <li>Hosting logs and request limits: legitimate interests in keeping the service secure and working.</li>
+        <li>Answering you when you get in touch: legitimate interests in replying and putting things right.</li>
       </ul>
 
       <h2>Where data is processed</h2>
       <p>
-        Biscuit&apos;s server functions run in London (Vercel, region lhr1). Your own records are wherever your Google or
-        Microsoft storage is located. HMRC is in the UK. Google, Microsoft, Stripe and Vercel may process data outside the UK
+        Biscuit&apos;s server functions run in London (Vercel, region lhr1), and Vercel&apos;s worldwide network delivers the pages. Your own records are wherever your Google or
+        Microsoft storage, folder or server is located. HMRC is in the UK. Google, Microsoft, Stripe, Vercel, Cloudflare and ImprovMX may process data outside the UK
         under their own safeguards.
       </p>
 
@@ -94,17 +135,24 @@ export default function Privacy() {
       <ul>
         <li>Your records are yours to export, change or delete at any time: from Biscuit, from your own storage, or by clearing your browser.</li>
         <li>Signing out removes Biscuit&apos;s cookies. Your records stay in the browser, hidden from anyone who signs in with a different account. On a shared computer, use Backups, then &quot;Remove my data from this computer&quot;. You can also remove Biscuit&apos;s access in your Google, Microsoft or HMRC account settings.</li>
-        <li>For anything the project itself holds, contact us as above. You can also complain to the Information Commissioner&apos;s Office (ico.org.uk).</li>
+        <li>For anything I hold, such as emails you&apos;ve sent, you can ask to see it, correct it, delete it, limit its use or have a copy to take elsewhere, and you can object to its use. Email <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. It&apos;s free, and I&apos;ll answer within one month.</li>
+        <li>Nothing here makes automated decisions about you.</li>
       </ul>
+
+      <h2>Complaints</h2>
+      <p>
+        If you&apos;re unhappy with how your data has been handled, email <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> with &quot;Complaint&quot; in the subject. I&apos;ll confirm
+        I&apos;ve got it within 30 days, look into it without undue delay, and tell you the outcome. You can also complain to the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner&apos;s Office</a> at any time.
+      </p>
 
       <h2>Security</h2>
       <p>
-        Security problems can be reported privately as described in our <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.
-        If a breach affects personal data, we will tell the people affected and, where required, the ICO within 72 hours.
+        Security problems can be reported privately as described in the <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.
+        If a breach affects personal data, I will tell the ICO within 72 hours where the law requires it. Because there&apos;s no list of who uses Biscuit, I may not be able to contact you directly, so I&apos;ll also post a notice on this site and in the project&apos;s repository.
       </p>
 
       <h2>Changes</h2>
-      <p>Changes to this notice are made in the open in the project&apos;s repository, and the date above is updated.</p>
+      <p>Changes to this notice are made in the open in the project&apos;s repository, and the date above is updated. <a href={`${REPO}/commits/main/app/privacy/page.tsx`}>See every version</a>.</p>
     </LegalPage>
   );
 }
