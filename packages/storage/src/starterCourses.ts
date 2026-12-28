@@ -99,6 +99,8 @@ const respect: StarterCourse = {
     { name: 'GOV.UK: harassment by customers and others', url: 'https://www.business.gov.uk/campaign/employment-changes/employers/workplace-sexual-harassment-and-third-party-harassment/' },
     { name: 'GOV.UK: time limits for a tribunal', url: 'https://www.gov.uk/employment-tribunals/claim' },
     { name: 'NHS: help after rape and sexual assault', url: 'https://www.nhs.uk/live-well/sexual-health/help-after-rape-and-sexual-assault/' },
+    { name: 'NHS inform: sexual assault self-referral phone service, Scotland', url: 'https://www.nhsinform.scot/turn-to-sarcs/7-days-and-under/about-the-sexual-assault-self-referral-phone-service/' },
+    { name: 'Rape Crisis Scotland: helpline', url: 'https://www.rapecrisisscotland.org.uk/help-helpline' },
   ],
   lessons: [
     { title: 'What we expect', body: text(`
@@ -210,7 +212,7 @@ const respect: StarterCourse = {
       ## Help from outside
       - **Acas**, free advice about anything at work: 0300 123 1100, Monday to Friday.
       - **Equality Advisory and Support Service**, about discrimination: 0808 800 0082.
-      - **After a sexual assault**, the 24-hour support line for England and Wales is 0808 500 2222. The NHS website lists centres that can help. Telling the police is your choice.
+      - **After a sexual assault**, the 24-hour support line for England and Wales is 0808 500 2222. In Scotland, Rape Crisis Scotland is on 08088 01 03 02, 5pm to midnight every day. If it was in the last 7 days and you're 16 or over, NHS Scotland can arrange care at any hour on 0800 148 88 88. The NHS website for where you live lists places that can help. Telling the police is your choice. If you're in danger now, ring 999.
 
       If you're thinking about an employment tribunal, there's a time limit. It's usually 6 months, less a day, and 3 months for anything before October 2026. **You have to tell Acas first, inside that time,** so ring them early.`),
       check: q('The person you’re meant to tell is the person who’s doing it. What do you do?', ['Keep quiet', 'Tell the other person named here, or ring Acas', 'Wait until they leave'], 1, 'That’s why there’s more than one person to tell.') },

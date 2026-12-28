@@ -9,6 +9,11 @@
 - Two of your companies can't use the same team space, relay or customer portal.
 - If someone else signs in on the same computer, the last person's own HMRC application is forgotten too. Before, it stayed until a full sign-out. See [several-companies.md](docs/several-companies.md).
 
+**Tickets, codes and the respect course** (28 December 2026)
+- Type a customer's exact name, business, email or account number in a new ticket and it's linked to them. Biscuit says who it's for before you save, asks if two customers share the name, and warns you if they aren't on your list.
+- Who can see what: colleagues on a shared folder or your own server are told the right place to find their computer's code, which is in Messages.
+- The respect at work course has help lines for Scotland after a sexual assault. If you've already made the course, add them to yours: copies you've made don't change by themselves.
+
 **Fixes from testing on 28 December** (28 December 2026)
 - Finding local businesses: when the map's busy, Biscuit waits and tries again by itself, and small searches ask for less, so they're turned away less often.
 - Finding companies: it knows more trades the way people say them, such as sparky, chippy, locksmith, dog groomer, web design and man and van. A full postcode now looks all around its area.

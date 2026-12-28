@@ -144,6 +144,8 @@ describe('the ready-made courses', () => {
     expect(c.caution).toMatch(/nobody legally qualified has checked it/); expect(c.caution).toMatch(/all reasonable steps/);
     expect(all).toContain('[who to tell about bullying or harassment]'); expect(all).toContain('[someone else to tell]'); expect(all).toContain('30 October 2026');
     expect(all).toMatch(/can't always promise to keep it secret/); expect(all).toMatch(/usually 6 months, less a day, and 3 months for anything before October 2026/); expect(all).toContain('ring 999');
+    // Help after a sexual assault, for each place the course says it covers.
+    for (const n of ['0808 500 2222', '08088 01 03 02', '0800 148 88 88']) expect(all).toContain(n);
   });
   it('asks for the facts to be looked at again after a year', () => {
     expect(dueACheck({ checked: '2026-12-27' }, '2027-12-27')).toBe(false);

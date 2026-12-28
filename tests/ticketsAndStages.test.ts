@@ -1,7 +1,7 @@
 // Customer and IT tickets, HR requests staying private, and buyers leaving the leads column.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../packages/storage/src/db';
-import { moveTicket, openTicket, overdue } from '../packages/storage/src/customerTickets';
+import { moveTicket, customersCalled, openTicket, overdue } from '../packages/storage/src/customerTickets';
 import { advanceCustomer, stageAfter } from '../packages/storage/src/customerStage';
 import { convertToInvoice, convertToOrder } from '../packages/storage/src/quoteStore';
 import { dispatchOrder } from '../packages/storage/src/stockStore';
@@ -136,4 +136,12 @@ it('a clash on Google or Microsoft names the colleague, and keeps the email as p
   expect(nameFor('sam@example.test', [], people)).toBe('sam@example.test'); // two people, so it doesn't guess
   expect(nameFor('someone@example.test', [], people)).toBe('someone@example.test');
   expect(nameFor('Terry', [], people)).toBe('Terry');
+});
+
+it('knows who a typed name means when it’s exactly theirs, and never guesses between two', () => {
+  const c = (id: number, name: string, company = '', o = {}) => ({ id, name, company, email: `${id}@example.test`, accountNumber: `ACC-${id}`, ...o }) as any;
+  const all = [c(1, 'Ann Lee', 'Harbour Café'), c(2, 'Bo', 'O’Neill & Sons'), c(3, 'Sam Smith', 'A Ltd'), c(4, 'Sam Smith', 'B Ltd'), c(5, 'Old', 'Gone Ltd', { isDeleted: true })];
+  const ids = (t: string) => customersCalled(t, all).map((x) => x.id);
+  expect(ids(' harbour  CAFÉ ')).toEqual([1]); expect(ids("o'neill & sons")).toEqual([2]); expect(ids('1@example.test')).toEqual([1]); expect(ids('acc-2')).toEqual([2]);
+  expect(ids('Sam Smith')).toEqual([3, 4]); expect(ids('Harbour')).toEqual([]); expect(ids('Gone Ltd')).toEqual([]); expect(ids('  ')).toEqual([]);
 });
