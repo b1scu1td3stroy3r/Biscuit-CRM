@@ -47,7 +47,7 @@ export const isLink = (p: Pick<WebPage, 'kind'>) => p.kind === 'link';
 export const pathOf = (p: Pick<WebPage, 'slug' | 'kind'>) => (isHome(p) ? '' : `${isNews(p) ? 'news/' : ''}${p.slug}/`);
 
 /** What else of theirs is on the web, and what day it is. Only pages already open to anyone. */
-export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[]; events: { id: string; title: string; url: string; when: string; where: string; start: number; /** Its last day. */ last: string }[] }
+export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[]; events: { id: string; title: string; url: string; when: string; where: string; price?: string; start: number; /** Its last day. */ last: string }[] }
 export const NOTHING: World = { today: '9999-12-31', forms: [], help: '', jobs: [], events: [] };
 /** Counted as coming from the website (visits.ts). */
 const fromHere = (url: string) => { const u = webLink(url) && new URL(url); if (!u) return undefined; if (/\/[fb]\/[^/]+$/.test(u.pathname)) u.searchParams.set('from', 'website'); return u.href; };

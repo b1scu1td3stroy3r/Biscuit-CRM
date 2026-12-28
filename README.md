@@ -76,7 +76,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
 - **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
-- **Events:** free places people book on a page of yours, with a waiting list and a list for the door. See [events.md](docs/events.md).
+- **Events:** places people book on a page of yours, free or paid for by card, with a waiting list and a list for the door. See [events.md](docs/events.md).
 - **Social media posts:** write, check and plan them for eight networks, then post them yourself. See [social-posts.md](docs/social-posts.md).
 - **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
@@ -162,6 +162,7 @@ What has actually been proven, and how. Updated for every release.
 **Built, not yet proven on real accounts or data:**
 
 - Events people can book: automated tests on the relay's real storage code, including 50 people booking the last 5 places at once, plus one person's run in Chrome with the relay in Cloudflare's local test server (28 December 2026). Not yet on a real Cloudflare account, with real email, or by two people through team sync.
+- Paid tickets for events: the same, with a stand-in for Stripe that signs its messages the way Stripe does (28 December 2026). Not yet with a real Stripe account, in test mode or live.
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
 - Joining a busy team from summaries: automated tests, including 30 random histories compared with reading every file, plus a run in Chrome on a production build with a simulated Google Drive (28 December 2026): 660 customers from 60 files and 6 summaries. Not yet on a real Google or Microsoft account.
 - A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
@@ -333,7 +334,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
+[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 

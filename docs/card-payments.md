@@ -22,6 +22,10 @@ The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If 
 
 Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
 
+## Tickets for events
+
+People can pay for places at your [events](events.md#taking-payment) through the same account. It needs the same two permissions as payment links, and a webhook to your relay.
+
 ## Charging a saved card for repeat invoices
 
 For a business customer on a [repeat invoice](jobs-and-repeat-invoices.md), you can keep their card and charge it each time instead of waiting to be paid.

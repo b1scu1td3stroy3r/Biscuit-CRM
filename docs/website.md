@@ -2,7 +2,7 @@
 
 Marketing → **Website**. Make a website in Biscuit, then download it and put it on your own hosting. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
 
-The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. So are [events](events.md) with free places. The one-button update and paid tickets aren't yet.
+The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. So are [events](events.md), free or paid for. The one-button update isn't yet.
 
 ## Make it
 

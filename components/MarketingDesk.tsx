@@ -52,7 +52,7 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   return rows;
 }
 
-export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me }: { me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
+export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
   const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const calls = (useLive<SurveyResponse>(() => db.surveyResponses.toArray()) || []).filter(needsCall).length;
   const due = (useLive<SocialPost>(() => db.socialPosts.toArray()) || []).filter((p) => isDue(p, nowHere())).length;
@@ -106,7 +106,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
         />
       )}
       {tab === 'website' && <Website me={me} />}
-      {tab === 'events' && <Happenings canSend={mail.canSend} />}
+      {tab === 'events' && <Happenings canSend={mail.canSend} money={money} />}
       {tab === 'social' && <SocialPosts by={by} />}
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}

@@ -48,6 +48,8 @@ export const SOURCE = {
   billPayment: (transactionId: string) => `billpay:${transactionId}`,
   bankLine: (key: string) => `bank:${key}`,
   till: (shiftId: string, key: string) => `till:${shiftId}:${key}`,
+  ticket: (session: string) => `ticket:${session}`,
+  ticketRefund: (session: string) => `ticketback:${session}`,
   opening: 'opening',
 };
 
