@@ -50,6 +50,7 @@ html {
 .text-white:is(.bg-rose-500, .hover\:bg-rose-500:hover) { background-color: var(--color-rose-700); }
 .text-white:is(.bg-purple-500, .hover\:bg-purple-500:hover) { background-color: var(--color-purple-700); }
 .text-white:is(.bg-indigo-500, .hover\:bg-indigo-500:hover) { background-color: var(--color-indigo-700); }
+.text-white.bg-rose-600\/80 { background-color: var(--color-rose-600); }
 .text-white.bg-amber-500 { color: var(--as-slate-950); }
 .text-slate-600, .text-slate-700 { color: var(--color-slate-500); }
 .placeholder-slate-600::placeholder { color: var(--color-slate-500); }
@@ -102,6 +103,14 @@ html[data-theme='light'] .bg-white { box-shadow: 0 0 0 1px var(--as-slate-300); 
 /* Red and amber writing are close in the light, so red goes deeper. */
 html[data-theme='light'][data-colours] body { --color-rose-400: var(--as-rose-900); --color-rose-300: var(--as-rose-900); }
 
+/* Cream: light, on paper that isn't white, which some people find easier on the eyes. */
+html[data-paper='cream'] { background: #f4ecd8; }
+html[data-paper='cream'] body {
+  --color-slate-950: #f4ecd8; --color-slate-900: #fcf7ea; --color-slate-800: #e7dcc2; --color-slate-700: #d3c5a4;
+  --color-slate-600: #8c7d5c; --color-slate-500: #5e5540; --color-slate-400: #4f4836; --color-slate-300: #403a2c; --color-slate-200: #332e23; --color-slate-100: #29251c;
+  --color-white: #29251c;
+}
+
 /* High contrast. */
 html[data-contrast='high'] body {
   --color-slate-950: #000; --color-slate-900: #0a0d14; --color-slate-800: #1c2533; --color-slate-700: #2f3b4d;
@@ -143,7 +152,7 @@ html body :is(.as-dark,
   .bg-emerald-700,
   .bg-emerald-800,
   .bg-rose-500,
-  .bg-rose-600,
+  .bg-rose-600\/80, .bg-rose-600,
   .bg-rose-700,
   .bg-rose-800,
   .bg-sky-500,
@@ -266,7 +275,8 @@ html[data-text] [class*='text-[13px]'] { font-size: 0.8125rem; }
 }
 
 /* The amounts in the web accessibility guidelines (WCAG 1.4.12). */
-html[data-spacing] body * { letter-spacing: 0.05em; word-spacing: 0.12em; line-height: 1.6; }
+html[data-spacing] body * { letter-spacing: 0.12em; word-spacing: 0.16em; line-height: 1.6; }
+html[data-spacing] body p + p { margin-top: 1em; }
 
 /* Where the keyboard is. Only shows for the keyboard, not a mouse. */
 html body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-amber-400); outline-offset: 2px; }
@@ -275,6 +285,9 @@ html body :is(.bg-amber-400, .bg-amber-500, .bg-white):focus-visible { outline-c
 
 /* Icons on the open tab. Their own colours are hard to see on it. */
 [aria-current='page'].bg-amber-500 svg { color: inherit; }
+
+/* What's being read aloud. */
+[data-reading] { outline: 3px solid var(--color-amber-400); outline-offset: 4px; border-radius: 2px; }
 
 /* Less movement. */
 html[data-still] :is(*, ::before, ::after) {

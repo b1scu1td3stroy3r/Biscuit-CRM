@@ -8,6 +8,15 @@
 - On Google, a file whose contents were changed after Biscuit listed it is refused, so it can't pass as a colleague's.
 - The live check says whether it works on your account. See [how it works](docs/sync-and-access.md#asking-only-for-whats-new).
 
+**Easier to read, hear and use** (28 December 2026)
+- **Read aloud:** switch it on under Display and a button reads the screen, or whatever you've picked out. Lessons and handbook pages have a Listen button. It only uses your computer's own voice, never one that sends the words to a company.
+- **Dictate:** speak instead of type, in browsers that keep your voice on the computer.
+- **Cream:** a light look on softer paper than white. More space now uses the full amounts in the accessibility guidelines; it was too little before.
+- **A warning before Biscuit locks or signs you out,** with a minute to stop it.
+- **PDFs for screen readers:** invoices, credit notes, purchase orders, contracts and appraisals now say what's a heading, and which column each figure is under. Ones you've already saved don't change.
+- **Plainer names:** Stock levels, not "Live Central Stock & Warehouse HUD". About 40 labels changed. Nothing has moved.
+- **Your customers' pages:** forms, surveys, help articles and chat follow the text size set in their browser, and tables in the portal read properly. **Deploy your relay and your portal again to get these.** See [accessibility.md](docs/accessibility.md).
+
 **Keep a company's books in another currency** (28 December 2026)
 - When you [add a company](docs/several-companies.md), choose what it keeps its books in: euros, US dollars or 16 others. Invoices, bills, the ledger, reports and head office files all use it. Yours stays in pounds unless you change it.
 - It can't be changed once there's an amount in the company.

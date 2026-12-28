@@ -425,7 +425,7 @@ export default function EmployeeHub({
         <div className="w-full md:w-80 p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-amber-500 animate-pulse" /> Rep Experience (XP)
+              <Flame className="w-4 h-4 text-amber-500 animate-pulse" /> Your XP
             </span>
             <span className="font-mono text-amber-400 font-bold">{profile.xp} / {prog.nextXP} XP</span>
           </div>

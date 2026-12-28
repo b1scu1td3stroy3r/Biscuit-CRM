@@ -7,6 +7,7 @@
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate } from './invoicing';
+import { Part, PdfTags } from './pdfTags';
 import { rateFor } from './vat';
 import { booksInPounds, home, isHome } from './homeCurrency';
 
@@ -45,6 +46,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   doc.setTitle(`Invoice ${inv.number || 'draft'}`);
   doc.setAuthor(company.name);
   doc.setCreator('Biscuit CRM');
+  const tags = new PdfTags(doc);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16);
@@ -54,10 +56,10 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   const W = 595.28, H = 841.89, M = 48;
   let page: PDFPage = doc.addPage([W, H]);
   let y = H - M;
-  const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean } = {}) => {
+  const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean; /** What it's part of. A paragraph of its own if left out. */ in?: Part } = {}) => {
     const size = o.size ?? 10, f = o.f ?? font, t = safe(s);
     const xx = o.right ? x - f.widthOfTextAtSize(t, size) : x;
-    page.drawText(t, { x: xx, y: yy, size, font: f, color: o.color ?? ink });
+    if (t.trim()) tags.mark(page, o.in ?? tags.add('P'), () => page.drawText(t, { x: xx, y: yy, size, font: f, color: o.color ?? ink }));
   };
   const newPageIfNeeded = (need: number) => {
     if (y - need < M + 40) {
@@ -67,10 +69,11 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   };
 
   // Header
+  text(inv.status === 'draft' ? 'DRAFT INVOICE' : 'INVOICE', W - M, y, { size: 18, f: bold, right: true, in: tags.add('H1') });
   text(company.name || 'Your business', M, y, { size: 18, f: bold });
-  text(inv.status === 'draft' ? 'DRAFT INVOICE' : 'INVOICE', W - M, y, { size: 18, f: bold, right: true });
   y -= 18;
-  for (const l of wrap(company.address || '', font, 9, 240)) { text(l, M, y, { size: 9, color: grey }); y -= 12; }
+  const from = tags.add('P');
+  for (const l of wrap(company.address || '', font, 9, 240)) { text(l, M, y, { size: 9, color: grey, in: from }); y -= 12; }
   const contactBits = [company.email, company.phone].filter(Boolean).join('  ·  ');
   if (contactBits) { text(contactBits, M, y, { size: 9, color: grey }); y -= 12; }
   if (company.vatNumber) { text(`VAT number: ${company.vatNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
@@ -78,7 +81,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
 
   // Invoice facts (right column)
   let ry = H - M - 26;
-  const fact = (k: string, v: string) => { text(k, W - M - 150, ry, { size: 9, color: grey }); text(v, W - M, ry, { size: 9, f: bold, right: true }); ry -= 13; };
+  const fact = (k: string, v: string) => { const p = tags.add('P'); text(k, W - M - 150, ry, { size: 9, color: grey, in: p }); text(v, W - M, ry, { size: 9, f: bold, right: true, in: p }); ry -= 13; };
   fact('Invoice number', inv.number || '(not issued)');
   fact('Invoice date', ukDate(inv.issueDate) || '-');
   if (inv.supplyDate || inv.status === 'draft') fact('Supply date', ukDate(inv.supplyDate) || 'Same as invoice date');
@@ -86,34 +89,38 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   fact('Currency', inv.currency);
 
   y = Math.min(y, ry) - 18;
-  text('Bill to', M, y, { size: 9, color: grey }); y -= 13;
+  text('Bill to', M, y, { size: 9, color: grey, in: tags.add('H2') }); y -= 13;
   text(inv.customerName, M, y, { size: 11, f: bold }); y -= 13;
-  for (const l of wrap(inv.billingAddress || '', font, 9, 260)) { text(l, M, y, { size: 9 }); y -= 12; }
+  const to = tags.add('P');
+  for (const l of wrap(inv.billingAddress || '', font, 9, 260)) { text(l, M, y, { size: 9, in: to }); y -= 12; }
   text(inv.customerEmail, M, y, { size: 9, color: grey }); y -= 26;
 
   // Lines
   const cols = { desc: M, qty: W - M - 230, price: W - M - 160, vat: W - M - 90, total: W - M };
   // A business that isn't VAT registered shouldn't show VAT at all, not even 0%.
   const showVat = !!company.vatNumber?.trim() || inv.lines.some((l) => rateFor(l.vatCode) > 0);
+  const table = tags.add('Table');
   const head = () => {
-    page.drawRectangle({ x: M - 6, y: y - 5, width: W - 2 * M + 12, height: 18, color: rgb(0.96, 0.97, 0.98) });
-    text('Description', cols.desc, y, { size: 9, f: bold });
-    text('Qty', cols.qty, y, { size: 9, f: bold, right: true });
-    text('Unit price', cols.price, y, { size: 9, f: bold, right: true });
-    if (showVat) text('VAT', cols.vat, y, { size: 9, f: bold, right: true });
-    text('Amount', cols.total, y, { size: 9, f: bold, right: true });
+    const r = tags.add('TR', table), th = () => tags.add('TH', r);
+    tags.decor(page, () => page.drawRectangle({ x: M - 6, y: y - 5, width: W - 2 * M + 12, height: 18, color: rgb(0.96, 0.97, 0.98) }));
+    text('Description', cols.desc, y, { size: 9, f: bold, in: th() });
+    text('Qty', cols.qty, y, { size: 9, f: bold, right: true, in: th() });
+    text('Unit price', cols.price, y, { size: 9, f: bold, right: true, in: th() });
+    if (showVat) text('VAT', cols.vat, y, { size: 9, f: bold, right: true, in: th() });
+    text('Amount', cols.total, y, { size: 9, f: bold, right: true, in: th() });
     y -= 20;
   };
   head();
   for (const l of inv.lines) {
     const desc = wrap(l.description, font, 9, cols.qty - cols.desc - 50);
     newPageIfNeeded(desc.length * 12 + 8);
-    text(String(l.quantity), cols.qty, y, { size: 9, right: true });
-    text(moneyText(Number(l.unitPrice) || 0, inv.currency, formatUnitPrice), cols.price, y, { size: 9, right: true });
-    if (showVat) text(`${rateFor(l.vatCode)}%`, cols.vat, y, { size: 9, right: true });
-    text(moneyText(lineNet(l), inv.currency), cols.total, y, { size: 9, right: true });
-    for (const d of desc) { text(d, cols.desc, y, { size: 9 }); y -= 12; }
-    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: line });
+    const r = tags.add('TR', table), what = tags.add('TD', r), td = () => tags.add('TD', r);
+    text(String(l.quantity), cols.qty, y, { size: 9, right: true, in: td() });
+    text(moneyText(Number(l.unitPrice) || 0, inv.currency, formatUnitPrice), cols.price, y, { size: 9, right: true, in: td() });
+    if (showVat) text(`${rateFor(l.vatCode)}%`, cols.vat, y, { size: 9, right: true, in: td() });
+    text(moneyText(lineNet(l), inv.currency), cols.total, y, { size: 9, right: true, in: td() });
+    for (const d of desc) { text(d, cols.desc, y, { size: 9, in: what }); y -= 12; }
+    tags.decor(page, () => page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: line }));
     y -= 6;
   }
 
@@ -121,7 +128,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   const t = invoiceTotals(inv);
   newPageIfNeeded(140);
   y -= 6;
-  const total = (k: string, v: string, b = false) => { text(k, W - M - 150, y, { size: 10, f: b ? bold : font }); text(v, W - M, y, { size: 10, f: b ? bold : font, right: true }); y -= 15; };
+  const total = (k: string, v: string, b = false) => { const p = tags.add('P'); text(k, W - M - 150, y, { size: 10, f: b ? bold : font, in: p }); text(v, W - M, y, { size: 10, f: b ? bold : font, right: true, in: p }); y -= 15; };
   total('Subtotal', moneyText(t.net, inv.currency));
   for (const g of t.byVat) if (g.rate > 0) total(`VAT at ${g.rate}%`, moneyText(g.vat, inv.currency));
   total('Total', moneyText(t.gross, inv.currency), true);
@@ -137,16 +144,17 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   // Payment details
   y -= 10;
   newPageIfNeeded(80);
-  text('How to pay', M, y, { size: 10, f: bold }); y -= 14;
+  text('How to pay', M, y, { size: 10, f: bold, in: tags.add('H2') }); y -= 14;
   const pay: string[] = [];
   if (company.bankName) pay.push(`Bank: ${company.bankName}`);
   if (company.sortCode && company.accountNumber) pay.push(`Sort code ${company.sortCode}   Account ${company.accountNumber}`);
   if (company.iban) pay.push(`IBAN ${company.iban}${company.bic ? `   BIC ${company.bic}` : ''}`);
   pay.push(`Please quote ${inv.number || 'the invoice number'} as the reference.`);
   for (const p of pay) { text(p, M, y, { size: 9 }); y -= 12; }
-  if (inv.notes) { y -= 6; for (const l of wrap(inv.notes, font, 9, W - 2 * M)) { newPageIfNeeded(12); text(l, M, y, { size: 9, color: grey }); y -= 12; } }
-  if (company.footer) for (const l of wrap(company.footer, font, 8, W - 2 * M)) { text(l, M, M - 6 + 0, { size: 8, color: grey }); }
+  if (inv.notes) { y -= 6; const notes = tags.add('P'); for (const l of wrap(inv.notes, font, 9, W - 2 * M)) { newPageIfNeeded(12); text(l, M, y, { size: 9, color: grey, in: notes }); y -= 12; } }
+  if (company.footer) { const foot = tags.add('P'); for (const l of wrap(company.footer, font, 8, W - 2 * M)) text(l, M, M - 6 + 0, { size: 8, color: grey, in: foot }); }
 
+  tags.finish();
   return doc.save();
 }
 

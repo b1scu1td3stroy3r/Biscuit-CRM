@@ -1005,9 +1005,9 @@ export default function FinanceDesk({
             <div>
               <h4 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-sky-400" />
-                Accounts Receivable (AR) Aging Summary
+                What customers owe you
               </h4>
-              <p className="text-xs text-slate-400">Money customers owe you, by how late it is</p>
+              <p className="text-xs text-slate-400">By how late it is</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">Total Receivables:</span>
@@ -1228,7 +1228,7 @@ export default function FinanceDesk({
             {homeSign()}{metrics.outgoings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <p className="text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Disbursements + suppliers</span>
+            <span>Costs and suppliers</span>
             {metrics.shippingCosts > 0 && (
               <span className="text-amber-400 text-[10px] font-mono">
                 Inc. {homeSign()}{metrics.shippingCosts.toFixed(2)} courier
@@ -1302,7 +1302,7 @@ export default function FinanceDesk({
                   onClick={() => setIsOutgoingModalOpen(true)}
                   className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition"
                 >
-                  <Plus className="w-4 h-4" /> Record Outgoing / Supplier Payable
+                  <Plus className="w-4 h-4" /> Record money out
                 </button>
               </div>
             </div>
@@ -1563,7 +1563,7 @@ export default function FinanceDesk({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                  <ArrowUpRight className="w-4 h-4 text-rose-400" /> Received Supplier Invoices & Payables Desk
+                  <ArrowUpRight className="w-4 h-4 text-rose-400" /> Bills to pay
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Manage received vendor invoices, execute BACS or Corporate Card disbursements, and reconcile PO commitments.
@@ -1611,7 +1611,7 @@ export default function FinanceDesk({
             {/* Invoices Awaiting Payment Table */}
             <div className="space-y-3">
               <h5 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" /> Invoices Awaiting Payment Clearance ({pendingPayables.length})
+                <Clock className="w-3.5 h-3.5" /> Not paid yet ({pendingPayables.length})
               </h5>
 
               <div className="overflow-x-auto rounded-xl border border-slate-800">
@@ -1676,7 +1676,7 @@ export default function FinanceDesk({
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">
               <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Settled Supplier Payments ({settledPayables.length})
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Paid ({settledPayables.length})
               </h5>
 
               <div className="overflow-x-auto rounded-xl border border-slate-800">
@@ -2349,7 +2349,7 @@ export default function FinanceDesk({
             <form onSubmit={handleSettleSupplierInvoice} className="space-y-4">
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 text-xs">
                 <div className="flex justify-between text-slate-400">
-                  <span>Net Payable Amount:</span>
+                  <span>To pay, before VAT:</span>
                   <span className="font-mono text-white">{homeSign()}{payingTransaction.netAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-slate-400">
@@ -2358,7 +2358,7 @@ export default function FinanceDesk({
                 </div>
                 {!!payingTransaction.cis?.deducted && <div className="flex justify-between text-slate-400"><span>CIS tax held back:</span><span className="font-mono text-amber-300">−{homeSign()}{payingTransaction.cis.deducted.toFixed(2)}</span></div>}
                 <div className="flex justify-between font-bold pt-1 border-t border-slate-800 text-white">
-                  <span>Total Gross Disbursement:</span>
+                  <span>To pay in total:</span>
                   <span className="font-mono text-emerald-400 text-sm">{homeSign()}{payingTransaction.grossAmount.toFixed(2)}</span>
                 </div>
               </div>
@@ -2370,8 +2370,8 @@ export default function FinanceDesk({
                 <div className="space-y-3">
                   {payingTransaction.category !== EXPENSE_CATEGORY && <PayByHandNote name={payingTransaction.counterparty} />}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
-                    <input aria-label="Remittance Reference"
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">Payment reference</label>
+                    <input aria-label="Payment reference"
                       type="text"
                       placeholder="e.g. BACS-PO-2026-003"
                       value={bankDetails.remittanceRef}
@@ -2649,7 +2649,7 @@ export default function FinanceDesk({
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <ArrowUpRight className="w-5 h-5 text-rose-400" /> Record Outgoing / Supplier Payable
+                  <ArrowUpRight className="w-5 h-5 text-rose-400" /> Record money out
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Deducts from gross revenue and enters in audit ledger.

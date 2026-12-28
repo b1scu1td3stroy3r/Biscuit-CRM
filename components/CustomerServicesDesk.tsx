@@ -208,7 +208,7 @@ export default function CustomerServicesDesk({
               <Target className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400">Ticket Turnaround SLA</div>
+              <div className="text-[10px] uppercase font-bold text-slate-400">Time to answer tickets</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
                 {targets ? 'By priority' : 'No targets set'}
                 <span className="text-[10px] px-1.5 py-0.2 rounded-sm font-semibold bg-indigo-500/20 text-indigo-300">
