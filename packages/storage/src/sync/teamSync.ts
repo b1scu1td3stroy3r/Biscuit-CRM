@@ -515,6 +515,9 @@ function whyStopped(s: TeamSyncSettings, problems: { text: string; sure: boolean
   return own || failures > 1 || problems.some((p) => p.sure) ? problems.map((p) => p.text).join(' ') : null;
 }
 
+/** What Chrome, Firefox and Safari each throw when a request never got an answer. */
+const offline = (e: unknown) => e instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(e.message);
+
 let queue: Promise<unknown> = Promise.resolve();
 /** One run at a time, so two runs never interleave writes to the same state. */
 function serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -589,6 +592,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       // In the same file as the records they go with, so nobody has one without the other.
       await sendLocked(engine, s.spaceId).catch((e) => console.warn('Locked details couldn’t be sent this time:', e));
+      // Each record now says its change is noted, so keep the notes before anything can go
+      // wrong. Without them (no internet, or the tab closed), the next sync would see nothing
+      // to send, and put the old version back.
+      if (engine.waiting) await save(s, { ...saved, engine: engine.exportState() });
       // Asking again straight after being told to wait would only make it longer.
       const report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
@@ -710,7 +717,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       return { report, recorded, applied, conflicts };
     } catch (err) {
       await downloads?.stopped();
-      const text = err instanceof Error ? err.message : 'Sync failed.';
+      const text = offline(err) ? 'There’s no internet connection just now. What you change is kept here, and goes to your team when it’s back.' : err instanceof Error ? err.message : 'Sync failed.';
       emit({ running: false, progress: null, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
       return null;
     } finally {

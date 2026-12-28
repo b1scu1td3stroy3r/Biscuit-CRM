@@ -209,10 +209,10 @@ describe.skipIf(!sqlite)('selling places', () => {
     expect((await call(`/happenings/${h.id}`, { method: 'POST', headers: { authorization: 'Bearer pull' }, body: '{"paid":{"id":"x"}}' })).status).toBe(400); expect((await call(`/happenings/${h.id}`, { method: 'POST', body: '{"paid":{}}' })).status).toBe(401);
   });
   it('writes to them about the money, with the terms', async () => {
-    const h = await make(), a = mineOf(await book(h.id, 2)); await syncGuests(h.id, via); const send = async (k: 'booked' | 'place' | 'cancelled', b: string) => { mail.sent.length = 0; const e = (await db.happenings.get(h.id))!; await writeToGuests(h.id, (await db.guests.toArray()).map((g) => g.id), mailFor(e, k).subject, mailFor(e, k).text, b, undefined, via); return mail.sent[0].text as string; };
-    const offer = await send('place', '1'); expect(offer).toContain('pay £21 by 10:30 today'); expect(offer).toContain(a); await pay(h.id, gidOf(a), 2100); await syncGuests(h.id, via);
-    const done = await send('booked', '2'); for (const x of ['You’ve paid £21.', 'Sold by Oak & Co, 1 High Street, Leeds.', 'If we cancel it']) expect(done).toContain(x); expect(done).not.toMatch(/\{|undefined/);
-    await cancelHappening(h.id, via, stripe); expect(await send('cancelled', '3')).toContain('refund the £21 you paid'); expect(paidWords((await db.happenings.get(h.id))!, undefined, 0)).toMatch(/don’t need/);
+    const h = await make(), a = mineOf(await book(h.id, 2)); await syncGuests(h.id, via); const send = async (k: 'booked' | 'place' | 'cancelled') => { mail.sent.length = 0; const e = (await db.happenings.get(h.id))!; await writeToGuests(h.id, (await db.guests.toArray()).map((g) => g.id), mailFor(e, k).subject, mailFor(e, k).text, undefined, via); return mail.sent[0].text as string; };
+    const offer = await send('place'); expect(offer).toContain('pay £21 by 10:30 today'); expect(offer).toContain(a); await pay(h.id, gidOf(a), 2100); await syncGuests(h.id, via);
+    const done = await send('booked'); for (const x of ['You’ve paid £21.', 'Sold by Oak & Co, 1 High Street, Leeds.', 'If we cancel it']) expect(done).toContain(x); expect(done).not.toMatch(/\{|undefined/);
+    await cancelHappening(h.id, via, stripe); expect(await send('cancelled')).toContain('refund the £21 you paid'); expect(paidWords((await db.happenings.get(h.id))!, undefined, 0)).toMatch(/don’t need/);
   });
 });
 
