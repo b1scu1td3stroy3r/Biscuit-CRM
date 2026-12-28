@@ -52,6 +52,23 @@ export default function TeamForms({ me, onBoards }: { me: EmployeeProfile | null
   );
 }
 
+/** The forms for an app's boards, to fill in on its front page. Nothing if there aren't any. */
+export function AppForms({ me, boards }: { me: EmployeeProfile; boards: string[] }) {
+  const [d, setD] = useState<FormsData | null>(null), [open, setOpen] = useState<string | null>(null), [said, setSaid] = useState('');
+  useEffect(() => { const s = liveQuery(() => loadForms(me)).subscribe({ next: setD, error: () => setD(null) }); return () => s.unsubscribe(); }, [me]);
+  const mine = d?.forms.filter((f) => boards.includes(f.form.boardId) && !f.problem) ?? [], here = mine.find((f) => f.form.id === open);
+  if (!d || !mine.length) return null;
+  return (
+    <div className={`${card} space-y-3`}>
+      {here ? <Fill key={here.form.id} me={me} h={here} people={d.people} onClose={(t) => { setOpen(null); setSaid(t ?? ''); }} /> : <>
+        <h3 className="text-sm font-bold">Fill in a form</h3>
+        {said && <p role="status" className="text-sm text-emerald-300">{said}</p>}
+        <div className="flex flex-wrap gap-2">{mine.map(({ form }) => <button key={form.id} onClick={() => { setSaid(''); setOpen(form.id); }} className={quiet}><ClipboardList className="h-3.5 w-3.5" /> {form.name}</button>)}</div>
+      </>}
+    </div>
+  );
+}
+
 function Sent({ s, me }: { s: FormsData['sent'][number]; me: EmployeeProfile }) {
   const [error, setError] = useState('');
   return <li className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span className="min-w-0"><span className="block break-words font-semibold">{s.item.name}</span><span className="text-xs text-slate-400">{s.form}, {uk(s.item.createdAt)}</span>{error && <span role="alert" className="block text-xs text-rose-300">{error}</span>}</span><span className="flex items-center gap-3 text-xs"><span className={TONE[s.standing.state]}>{s.standing.text || 'Sent'}</span>{s.standing.state === 'waiting' && <button className="underline" onClick={() => { if (confirm('Take this back? What you sent stays on the board.')) takeBack(me, s.item.id).catch((e) => setError(why(e))); }}>Take back</button>}</span></li>;

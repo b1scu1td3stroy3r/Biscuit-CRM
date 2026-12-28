@@ -1,10 +1,12 @@
 # Building your own apps
 
-**Status, 28 December 2026: a proposal. Nothing here is built.** What exists today is in [boards and workload](boards-and-workload.md). The choices to make are [at the end](#to-decide).
+**Status, 28 December 2026: step 1 is built.** You can make, change and remove apps of your own: [how to use them](boards-and-workload.md#apps-several-boards-that-work-together). Steps 2 to 5 aren't built. The choices [at the end](#to-decide) were agreed as suggested.
 
 An app is a set of lists that work together, made without writing code: equipment and its servicing, or suppliers and their yearly assessments.
 
-## Where things stand
+## Where things stood
+
+This is what there was before step 1.
 
 Boards already do much of this, so the suggestion is to build on them and not start a second system beside them.
 
@@ -21,9 +23,9 @@ Boards already do much of this, so the suggestion is to build on them and not st
 
 ## What it would be
 
-**Boards → New app.** Name it, choose an icon and who it's for, then add boards: new ones, or ones you already have. A ready-made app opens in the same place, so you can change it before you make it.
+**Apps and boards → New app.** Name it, choose a picture and who it's for, then add boards: new ones, or ones you already have. With a ready-made app you can change its name and its boards' names, and leave boards out, before you make it. Their columns can be changed afterwards.
 
-The app then has one page of its own, with its boards as tabs, its forms, and a front page of up to six figures or charts. It opens from the menu for anyone who can open at least one of its boards. A board can be in one app at a time. Removing an app leaves its boards and their items alone.
+The app then has one page of its own, with its boards as tabs, its forms, and a front page of up to six figures or charts. It's in the menu for the people it's for, if they can open at least one of its boards. A board can be in one app for the team at a time. It can be in an app of your own as well. Removing an app leaves its boards and their items alone.
 
 ### Columns that work something out
 
@@ -75,7 +77,7 @@ Adding up linked items one record at a time took about 150 ms for 2,000 records 
 
 Each is its own pull request, and useful without the next.
 
-1. **Apps of your own:** name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
+1. **Apps of your own** (built): name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
 2. **Columns that work something out, and rules.**
 3. **Links to jobs, suppliers and stock,** and a customer's boards shown on their record.
 4. **Photos, and saving an app as a file.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.

@@ -15,8 +15,11 @@ import { APPS, BoardApp, pointingAt, suggestApps } from '../packages/storage/src
 import { isProjectBoard } from '../packages/storage/src/portfolio';
 import { plannedOn } from '../packages/storage/src/estimates';
 import { onOf, parseTime, saveTime, showTime, TimeEntry } from '../packages/storage/src/timeTracking';
+import { hiddenApps, loadApps, taken } from '../packages/storage/src/ownAppStore';
+import { AppIcon, WorkApp } from '../packages/storage/src/ownApps';
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import BoardRules from './BoardRules';
+import { AppEditor, AppPage, AppPic, appScopes, IconPicker, WhoFor } from './OwnApps';
 import { BoardForms, ItemStanding } from './TeamForms';
 import Portfolio from './Portfolio';
 import { dateFields, endField, groupFields, roadmap, startField } from '../packages/storage/src/roadmap';
@@ -36,28 +39,30 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Loaded = { board: WorkBoard; items: WorkItem[] };
-interface Data { boards: Loaded[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[]; /** Can make the choices that need a manager. */ approver: boolean }
+interface Data { boards: Loaded[]; apps: WorkApp[]; /** Boards in an app for the team, whether or not this person can see that app. */ taken: string[]; /** Apps left out of this person's menu. */ hidden: string[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[]; /** Can make the choices that need a manager. */ approver: boolean }
 type Act = (f: () => Promise<unknown>) => Promise<boolean>;
 
-export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | null; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
+export default function WorkBoards({ me, appId, onApp, dashboards }: { me: EmployeeProfile | null; /** The app that's open, if one is. */ appId: string | null; onApp: (id: string | null) => void; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
   const [d, setD] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   /** An item to go straight to, from a mention. */
   const [goto, setGoto] = useState<string | null>(null);
-  const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | null>(null);
+  const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | 'app' | null>(null);
+  const [editing, setEditing] = useState<{ app?: WorkApp; start?: { name: string; boards: string[]; scope: string } } | null>(null);
+  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); }, [appId]);
   const [app, setApp] = useState<BoardApp | null>(null);
   const [portfolio, setPortfolio] = useState(false);
   /** An app that's just been made. */
-  const [made, setMade] = useState<{ name: string; count: number; dashboardId?: string } | null>(null);
+  const [made, setMade] = useState<{ id: string; count: number; dashboardId?: string } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!me) return;
     const s = liveQuery(async () => {
-      const [boards, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
+      const [boards, apps, held, hidden, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), loadApps(me), taken(), hiddenApps(), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
       const mine = new Set(boards.flatMap((b) => b.items.map((i) => i.id)));
       const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
-      return { approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
+      return { approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, apps, taken: held, hidden, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
@@ -68,23 +73,31 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
   if (!d) return <p className="text-sm text-slate-400">Loading boards…</p>;
 
   const here = d.boards.find((b) => b.board.id === open);
-  if (design && design !== 'pick') {
+  const inside = d.apps.find((a) => a.id === appId);
+  if (design && design !== 'pick' && design !== 'app') {
     return <Designer me={me} people={d.people} boards={d.boards} start={design} onClose={(id) => { setDesign(null); if (id) setOpen(id); }} />;
   }
-  if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); } }} />;
-  if (here) return <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} fromPortfolio={portfolio} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
+  if (app) return <AppSetup me={me} people={d.people} app={app} dashboards={dashboards} onClose={(r) => { setApp(null); if (r) { setDesign(null); setMade(r); onApp(r.id); } }} />;
+  if (editing) return <AppEditor me={me} {...editing} apps={d.apps} taken={d.taken} boards={d.boards} people={d.people} scopes={scopesFor(me, d.people)} onClose={(id) => { setEditing(null); if (id) { setDesign(null); setMade(null); onApp(id); } }} />;
+  const tab = !!here && !!inside?.boards.includes(here.board.id);
+  const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
+  if (inside && (!here || tab)) return <AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
+    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>;
+  if (view) return view;
 
   if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;
 
+  const placed = new Set(d.apps.flatMap((a) => a.boards)), loose = d.boards.filter((b) => !placed.has(b.board.id));
+  // Boards made together before apps had a page of their own. An app this person can't see isn't mentioned.
+  const groupOf = (b: Loaded) => (d.taken.includes(b.board.id) ? '' : b.board.app ?? '');
   const waiting = waitingFor(d.people.find((p) => p.id === me.id) ?? me, d.comments, d.seen);
   return (
     <section aria-label="Boards" className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="text-lg font-bold">Boards</h2><p className="text-xs text-slate-400">Keep track of anything, with the columns your work needs.</p></div>
-        <div className="flex flex-wrap gap-2">{design !== 'pick' && d.boards.some((b) => b.items.length && isProjectBoard(b.board)) && <button onClick={() => { setMade(null); setPortfolio(true); }} className={quiet}>All projects</button>}
-        {design !== 'pick' && <button onClick={() => { setMade(null); setDesign('pick'); }} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New board</button>}</div>
+        <div><h2 className="text-lg font-bold">Apps and boards</h2><p className="text-xs text-slate-400">Keep track of anything, with the columns your work needs. An app is a few boards that work together.</p></div>
+        <div className="flex flex-wrap gap-2">{!design && d.boards.some((b) => b.items.length && isProjectBoard(b.board)) && <button onClick={() => { setMade(null); setPortfolio(true); }} className={quiet}>All projects</button>}
+        {!design && d.boards.length > 0 && <><button onClick={() => setDesign('pick')} className={quiet}><Plus className="h-4 w-4" /> New board</button><button onClick={() => setDesign('app')} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New app</button></>}</div>
       </div>
-      {made && <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><span><b>{made.name}</b> is ready: {made.count} boards{made.dashboardId ? ' and a dashboard' : ''}. They’re yours to change.</span>{made.dashboardId && dashboards && <button onClick={() => dashboards.onOpen(made.dashboardId!)} className={quiet}>Open the dashboard</button>}</div>}
       {waiting.length > 0 && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><AtSign className="h-4 w-4 text-amber-300" /> People have mentioned you</h3>
@@ -95,25 +108,35 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
           {waiting.length > 8 && <p className="text-xs text-slate-400">And {waiting.length - 8} more.</p>}
         </div>
       )}
-      {(design === 'pick' || !d.boards.length) && (
+      {(design || !d.boards.length) && (
         <div className={card}>
-          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">What do you need to keep track of?</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
-          <AppPicker onPick={setApp} />
-          <h4 className="mb-2 mt-5 text-sm font-bold">Or just one board</h4>
+          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{design === 'pick' ? 'What’s the board for?' : 'What do you need to keep track of?'}</h3>{d.boards.length > 0 && <button onClick={() => setDesign(null)} className={quiet}>Cancel</button>}</div>
+          {design !== 'pick' && <AppPicker onPick={setApp} onEmpty={() => setEditing({})} />}
+          {!design && <h4 className="mb-2 mt-5 text-sm font-bold">Or just one board</h4>}
+          {design !== 'app' &&
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {TEMPLATES.map((t) => (
               <li key={t.id}><button onClick={() => setDesign({ name: t.id === 'blank' ? '' : t.name, about: t.id === 'blank' ? '' : t.about, fields: fromTemplate(t, newRecordId) })} className="h-full w-full rounded-xl border border-slate-700 p-3 text-left hover:border-amber-400">
                 <span className="block text-sm font-semibold">{t.name}</span><span className="block text-xs text-slate-400">{t.about}</span>
               </button></li>
             ))}
-          </ul>
+          </ul>}
         </div>
       )}
-      {[...new Set(d.boards.map((b) => b.board.app ?? ''))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b)).map((app) => (
+      {d.apps.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-bold">Apps</h3>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.apps.map((a) => {
+            const late = d.boards.filter((b) => a.boards.includes(b.board.id)).reduce((n, b) => n + summarise(b.board, b.items, today()).late, 0);
+            return <li key={a.id}><button onClick={() => onApp(a.id)} className={`${card} flex h-full w-full items-start gap-3 text-left hover:border-slate-600`}><span className="mt-0.5 text-amber-300"><AppPic icon={a.icon} className="h-5 w-5" /></span><span className="min-w-0 space-y-1"><span className="block break-words text-sm font-bold">{a.name}</span>{a.about && <span className="block text-xs text-slate-400">{a.about}</span>}<span className="block text-xs text-slate-300">{a.boards.length} {a.boards.length === 1 ? 'board' : 'boards'}{late > 0 && <b className="text-rose-300">, {late} late</b>}</span><span className="block text-xs text-slate-500">{scopeLabel(a.scope, d.people)}{d.hidden.includes(a.id) ? '. Not in your menu' : ''}</span></span></button></li>;
+          })}</ul>
+        </div>
+      )}
+      {[...new Set(loose.map(groupOf))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b)).map((app) => (
         <div key={app} className="space-y-2">
-          {app ? <h3 className="flex items-center gap-2 text-sm font-bold"><Boxes className="h-4 w-4 text-amber-300" /> {app}</h3> : d.boards.some((b) => b.board.app) && <h3 className="text-sm font-bold">Other boards</h3>}
+          {app ? <div className="flex flex-wrap items-center gap-3"><h3 className="flex items-center gap-2 text-sm font-bold"><Boxes className="h-4 w-4 text-amber-300" /> {app}</h3><button onClick={() => { const its = loose.filter((b) => b.board.app === app); setEditing({ start: { name: app, boards: its.map((b) => b.board.id), scope: its[0].board.scope } }); }} className="text-xs text-amber-300 underline">Make this an app</button></div> : (d.apps.length > 0 || loose.some((b) => groupOf(b))) && <h3 className="text-sm font-bold">Other boards</h3>}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {d.boards.filter((b) => (b.board.app ?? '') === app).map(({ board, items }) => {
+            {loose.filter((b) => groupOf(b) === app).map(({ board, items }) => {
               const s = summarise(board, items, today());
               return (
                 <li key={board.id}><button onClick={() => { setDesign(null); setOpen(board.id); }} className={`${card} h-full w-full space-y-2 text-left hover:border-slate-600`}>
@@ -136,7 +159,7 @@ export default function WorkBoards({ me, dashboards }: { me: EmployeeProfile | n
 
 type View = 'table' | 'cards' | 'dates' | 'roadmap';
 
-function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, onGo, fromPortfolio }: { fromPortfolio: boolean; onGo: (boardId: string, itemId: string) => void; me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
+function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, onGo, back }: { /** What Back says, or nothing if it's a tab in an app. */ back: string | null; onGo: (boardId: string, itemId: string) => void; me: EmployeeProfile; d: Data; board: WorkBoard; items: WorkItem[]; first: string | null; error: string; act: Act; onBack: () => void; onDesign: () => void }) {
   const choices = statusFields(board), dates = board.fields.filter((f) => f.type === 'date');
   const [view, setView] = useState<View>(() => (window.innerWidth < 640 && choices.length ? 'cards' : 'table'));
   const [look, setLook] = useState<Look>({});
@@ -168,7 +191,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
     <section aria-label={board.name} className="space-y-4 text-slate-100">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> {fromPortfolio ? 'All projects' : 'All boards'}</button>
+          {back && <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ChevronLeft className="h-3.5 w-3.5" /> {back}</button>}
           <h2 className="text-lg font-bold">{board.name}</h2>
           <p className="text-xs text-slate-400">{board.about ? `${board.about} ` : ''}{scopeLabel(board.scope, d.people)}.</p>
         </div>
@@ -391,7 +414,7 @@ function Linked({ p, many, onGo, onAdd }: { p: ReturnType<typeof pointingAt>[num
   );
 }
 
-function AppPicker({ onPick }: { onPick: (a: BoardApp) => void }) {
+function AppPicker({ onPick, onEmpty }: { onPick: (a: BoardApp) => void; onEmpty: () => void }) {
   const [text, setText] = useState('');
   const found = suggestApps(text);
   const typed = text.trim().length > 2;
@@ -399,9 +422,10 @@ function AppPicker({ onPick }: { onPick: (a: BoardApp) => void }) {
   return (
     <div className="space-y-3">
       <input type="search" aria-label="Describe what you need" className={`${input} max-w-xl`} maxLength={200} placeholder="Such as: maintenance for my delivery vans" value={text} onChange={(e) => setText(e.target.value)} />
-      <p role="status" className="text-xs text-slate-400">{!typed ? 'Each of these is a few boards that work together. Pick the closest, then change whatever you like.' : found.length ? `Closest to that:` : 'Nothing here is close to that. Here’s everything, or start with one board below.'}</p>
+      <p role="status" className="text-xs text-slate-400">{!typed ? 'Each of these is a few boards that work together. Pick the closest, then change whatever you like.' : found.length ? `Closest to that:` : 'Nothing here is close to that. Here’s everything, or start with an empty one.'}</p>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {list.map((a) => <li key={a.id}><button onClick={() => onPick(a)} className="h-full w-full rounded-xl border border-slate-700 p-3 text-left hover:border-amber-400"><span className="block text-sm font-semibold">{a.name}</span><span className="block text-xs text-slate-400">{a.about}</span><span className="mt-1 block text-xs text-slate-500">{a.boards.length} boards</span></button></li>)}
+        <li><button onClick={onEmpty} className="h-full w-full rounded-xl border border-dashed border-slate-600 p-3 text-left hover:border-amber-400"><span className="block text-sm font-semibold">Start with an empty app</span><span className="block text-xs text-slate-400">Name it, then add boards you have or new ones.</span></button></li>
       </ul>
     </div>
   );
@@ -410,31 +434,50 @@ function AppPicker({ onPick }: { onPick: (a: BoardApp) => void }) {
 /** Which groups someone can make a board for. */
 const scopesFor = (me: EmployeeProfile, people: EmployeeProfile[]) => ['company', me.department as string, ...(me.id != null && scopeOf(me, people).length ? [`team:${me.id}`] : []), ...(me.primaryManagerId ? [`team:${me.primaryManagerId}`] : []), ...(me.id != null ? [`personal:${me.id}`] : [])];
 
-function AppSetup({ me, people, app, dashboards, onClose }: { me: EmployeeProfile; people: EmployeeProfile[]; app: BoardApp; dashboards?: { money: boolean }; onClose: (made?: { name: string; count: number; dashboardId?: string }) => void }) {
+function AppSetup({ me, people, app, dashboards, onClose }: { me: EmployeeProfile; people: EmployeeProfile[]; app: BoardApp; dashboards?: { money: boolean }; onClose: (made?: { id: string; count: number; dashboardId?: string }) => void }) {
+  const groups = [...new Set(appScopes(me, scopesFor(me, people)))];
   // Nothing about people is shared with everyone unless somebody chooses that.
-  const [scope, setScope] = useState(app.careful ? '' : 'company');
-  const [dash, setDash] = useState(true);
+  const [scope, setScope] = useState(app.careful ? '' : groups[0]);
+  const [name, setName] = useState(app.name);
+  const [icon, setIcon] = useState<AppIcon>(app.icon);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [without, setWithout] = useState<string[]>([]);
+  const [dash, setDash] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const called = (key: string) => names[key] ?? app.boards.find((b) => b.key === key)!.name;
   const make = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!scope) return setError('Choose who it’s for.');
     setBusy(true); setError('');
-    try { const r = await makeApp(me, app, scope, dash ? dashboards : undefined); onClose({ name: r.boards[0].app!, count: r.boards.length, dashboardId: r.dashboardId }); } catch (err) { setError(why(err)); setBusy(false); }
+    try { const r = await makeApp(me, app, scope, dash ? dashboards : undefined, { name, icon, names, without }); onClose({ id: r.app.id, count: r.boards.length, dashboardId: r.dashboardId }); } catch (err) { setError(why(err)); setBusy(false); }
   };
   return (
     <form onSubmit={make} aria-label={app.name} className="max-w-3xl space-y-4 text-slate-100">
       <div><h2 className="text-lg font-bold">{app.name}</h2><p className="text-xs text-slate-400">{app.about}</p></div>
-      <ul className="space-y-2">{app.boards.map((b) => <li key={b.key} className={card}><h3 className="text-sm font-bold">{b.name}</h3><p className="text-xs text-slate-400">{b.about}</p><p className="mt-1 text-xs text-slate-300">{b.columns.map(([n, , x]) => (typeof x === 'string' && x.startsWith('>') ? `${n} (from ${app.boards.find((o) => o.key === x.slice(1))!.name})` : n)).join(', ')}</p></li>)}</ul>
-      <div className={`${card} space-y-3`}>
-        <label className={label}>Who it’s for<select className={input} value={scope} onChange={(e) => setScope(e.target.value)}>{app.careful && <option value="">Choose…</option>}{[...new Set(scopesFor(me, people))].map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
-        {app.careful && <p className="text-xs text-amber-200">{app.careful} With team sync on, everyone in your shared space receives the records, whatever you choose here, unless it’s Just me.</p>}
-        {dashboards && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} /> Make me a dashboard for it too</label>}
+      <div className={`${card} grid gap-3 sm:grid-cols-2`}>
+        <label className={label}>Name<input className={input} maxLength={56} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <WhoFor me={me} people={people} groups={groups} scope={scope} choose={!!app.careful} onChange={setScope} />
+        {app.careful && <p className="text-xs text-amber-200 sm:col-span-2">{app.careful}</p>}
+        <div className="sm:col-span-2"><IconPicker value={icon} onChange={setIcon} /></div>
       </div>
+      <div className="space-y-2">
+        <div><h3 className="text-sm font-bold">Its boards</h3><p className="text-xs text-slate-400">Rename them, or untick any you don’t need. You can change their columns afterwards.</p></div>
+        <ul className="space-y-2">{app.boards.map((b) => { const off = without.includes(b.key); return (
+          <li key={b.key} className={`${card} space-y-2`}>
+            <div className="flex items-center gap-3"><input type="checkbox" aria-label={`Include ${called(b.key)}`} checked={!off} onChange={(e) => setWithout(e.target.checked ? without.filter((k) => k !== b.key) : [...without, b.key])} className="h-4 w-4 shrink-0" /><input aria-label={`Name of ${b.name}`} disabled={off} className={`${input} disabled:opacity-50`} maxLength={76} value={called(b.key)} onChange={(e) => setNames({ ...names, [b.key]: e.target.value })} /></div>
+            {!off && <><p className="text-xs text-slate-400">{b.about}</p><p className="text-xs text-slate-300">{b.columns.filter(([, , x]) => !(typeof x === 'string' && x.startsWith('>') && without.includes(x.slice(1)))).map(([n, , x]) => (typeof x === 'string' && x.startsWith('>') ? `${n} (from ${called(x.slice(1))})` : n)).join(', ')}</p></>}
+          </li>); })}</ul>
+      </div>
+      {dashboards && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={dash} onChange={(e) => setDash(e.target.checked)} /> Put its charts on a dashboard of yours too</label>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Make it</button><button type="button" onClick={() => onClose()} className={quiet}>Back</button></div>
     </form>
   );
+}
+
+function Ready({ n, onDashboard }: { n: number; onDashboard?: () => void }) {
+  return <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><span>It’s ready, with {n} {n === 1 ? 'board' : 'boards'}. Everything on it is yours to change, and it’s in your menu.</span>{onDashboard && <button onClick={onDashboard} className={quiet}>Open the dashboard</button>}</div>;
 }
 
 /** How many comments an item has. */

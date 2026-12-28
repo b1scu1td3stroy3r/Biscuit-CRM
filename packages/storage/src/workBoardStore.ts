@@ -7,8 +7,10 @@
 import { locale } from './country';
 import { Contact, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
-import { BoardApp, planApp } from './boardApps';
+import { AppChoices, BoardApp, planApp } from './boardApps';
 import { cleanDashboards, DASH_KEY, MAX_DASHBOARDS, starter } from './dashboards';
+import { cleanApp, startFront, WorkApp } from './ownApps';
+import { checkGroup, checkRoom } from './ownAppStore';
 import { rank } from './progression';
 import { BoardScope, canUseBoard } from './whiteboard';
 import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, MAX_ITEMS, Ref, WorkBoard, WorkItem } from './workBoards';
@@ -64,32 +66,45 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     if (!canApprove(me) && locked(fields).sort().join() !== locked(was?.fields ?? []).sort().join()) throw new Error('Only a manager can change which choices need a manager.');
     const b: WorkBoard = { ...(was ?? { id: newRecordId(), createdById: me.id, createdAt: now() }), name: d.name.trim().slice(0, 80), about: d.about?.trim().slice(0, 300) || undefined, scope: d.scope, fields, updatedAt: now(), updatedBy: me.name };
     await db.workBoards.put(b);
-    if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workItems.where('boardId').equals(b.id).modify((i) => { delete i.personal; });
-    if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await db.workComments.where('boardId').equals(b.id).modify((c) => { delete c.personal; });
+    if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await shareItems(b.id);
     return b;
   });
 }
 
-/** Makes every board of an app, and its dashboard if they have dashboards, or nothing at all. */
-export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardScope, dashboard?: { money: boolean }): Promise<{ boards: WorkBoard[]; dashboardId?: string }> {
-  return db.transaction('rw', db.workBoards, db.employees, db.settings, async () => {
-    if (!canOpen(scope, me, await db.employees.toArray())) throw new Error('You can’t make boards for that group.');
-    const plan = planApp(app, { scope, taken: (await db.workBoards.toArray()).flatMap((b) => [String(b.name ?? ''), String(b.app ?? '')]), newId: newRecordId, at: now(), by: me.name, byId: me.id });
+/** What's on a personal board goes to colleagues with it. */
+async function shareItems(boardId: string) {
+  await db.workItems.where('boardId').equals(boardId).modify((i) => { delete i.personal; });
+  await db.workComments.where('boardId').equals(boardId).modify((c) => { delete c.personal; });
+}
+/** Gives a personal board to a group. For use inside a transaction that's checked who's asking. */
+export async function shareBoard(id: string, scope: BoardScope, me: EmployeeProfile) {
+  await db.workBoards.update(id, { scope, updatedAt: now(), updatedBy: me.name });
+  await shareItems(id);
+}
+
+/** Makes every board of an app, the app itself, and its dashboard if they have dashboards, or nothing at all. */
+export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardScope, dashboard?: { money: boolean }, o: AppChoices = {}): Promise<{ app: WorkApp; boards: WorkBoard[]; dashboardId?: string }> {
+  return db.transaction('rw', db.workBoards, db.workApps, db.employees, db.settings, async () => {
+    checkGroup(scope, me, await db.employees.toArray());
+    await checkRoom();
+    const plan = planApp(app, { ...o, scope, taken: (await db.workBoards.toArray()).flatMap((b) => [String(b.name ?? ''), String(b.app ?? '')]), newId: newRecordId, at: now(), by: me.name, byId: me.id });
     for (const b of plan.boards) { const problem = fieldsProblem(b.name, b.fields); if (problem) throw new Error(problem); }
     await db.workBoards.bulkAdd(plan.boards);
-    if (!dashboard) return { boards: plan.boards };
+    const own = cleanApp({ id: newRecordId(), name: plan.boards[0].app, about: app.about, icon: o.icon ?? app.icon, scope, boards: plan.boards.map((b) => b.id), front: startFront(plan.boards, newRecordId, plan.charts), createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name })!;
+    await db.workApps.add(own);
+    if (!dashboard) return { app: own, boards: plan.boards };
     const saved = cleanDashboards((await db.settings.get(DASH_KEY))?.value);
     // The one everybody starts with is only kept once it's changed, so keep it now or it would vanish.
     const all = saved.length ? saved : [starter(dashboard.money, newRecordId)];
-    if (all.length >= MAX_DASHBOARDS) return { boards: plan.boards };
+    if (all.length >= MAX_DASHBOARDS) return { app: own, boards: plan.boards };
     const mine = { id: newRecordId(), name: plan.boards[0].app!.slice(0, 60), tiles: plan.charts.map((chart) => ({ id: newRecordId(), chart })) };
     await db.settings.put({ key: DASH_KEY, value: [...all, mine], updatedAt: now() });
-    return { boards: plan.boards, dashboardId: mine.id };
+    return { app: own, boards: plan.boards, dashboardId: mine.id };
   });
 }
 
 export async function deleteWorkBoard(me: EmployeeProfile, id: string): Promise<void> {
-  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.teamForms, db.approvals], async () => {
+  await db.transaction('rw', [db.workBoards, db.workItems, db.workComments, db.employees, db.teamForms, db.approvals, db.workApps], async () => {
     const b = await open(id, me);
     if (!canDesign(b, me)) throw new Error('Only the person who made this board, or a manager, can delete it.');
     await db.teamForms.where('boardId').equals(id).delete();
@@ -97,6 +112,7 @@ export async function deleteWorkBoard(me: EmployeeProfile, id: string): Promise<
     await db.workItems.where('boardId').equals(id).delete();
     await db.workComments.where('boardId').equals(id).delete();
     await db.workBoards.delete(id);
+    await db.workApps.filter((a) => Array.isArray(a.boards) && a.boards.includes(id)).modify((a) => { a.boards = a.boards.filter((x) => x !== id); a.updatedAt = now(); });
   });
 }
 

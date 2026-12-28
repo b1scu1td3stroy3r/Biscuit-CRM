@@ -35,7 +35,7 @@ const EVERYONE = [
   'project', 'job', 'jobPhoto', 'timeEntry', 'equipment', 'equipmentLog', 'qualityCheck', 'hireItem', 'hire', 'vendor', 'purchaseOrder', 'vendorQuote', 'dispatchOrder',
   'shippingCost', 'stockItem', 'stockPlace', 'stockMovement', 'recipe', 'make', 'station', 'itTicket',
   // Boards and messages
-  'board', 'workBoard', 'workItem', 'workComment', 'teamForm', 'task', 'quickAction', 'quickList', 'quickUse',
+  'board', 'workBoard', 'workApp', 'workItem', 'workComment', 'teamForm', 'task', 'quickAction', 'quickList', 'quickUse',
   'chatChannel', 'chatMessage', 'chatReaction', 'chatDoc', 'chatPart', 'chatSignal', 'chatShared', 'chatKey', 'chatGrant',
 ];
 

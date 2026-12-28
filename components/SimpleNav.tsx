@@ -25,7 +25,7 @@ interface Props {
   badge?: React.ReactNode;
   online: boolean;
   onOpen: (view: string) => void;
-  more: { title: string; items: MoreItem[] }[];
+  more: { title: string; items: MoreItem[]; /** A row across the top, not a column. */ wide?: boolean }[];
   /** Backups button. */
   children?: React.ReactNode;
 }
@@ -71,14 +71,14 @@ export default function SimpleNav({ view, business, badge, online, onOpen, more,
             </div>
             <div className="grid gap-5 md:grid-cols-3">
               {more.map((g) => (
-                <section key={g.title}>
+                <section key={g.title} className={g.wide ? 'md:col-span-3' : undefined}>
                   <h3 className="mb-1 text-sm font-bold text-amber-300">{g.title}</h3>
-                  {g.items.map((i) => (
-                    <button key={i.label} onClick={() => { setOpen(false); i.onPick(); }} aria-current={i.view === view ? 'page' : undefined} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-800 aria-[current=page]:bg-slate-800">
+                  <div className={g.wide ? 'md:grid md:grid-cols-3 md:gap-x-5' : undefined}>{g.items.map((i, n) => (
+                    <button key={n} onClick={() => { setOpen(false); i.onPick(); }} aria-current={i.view === view ? 'page' : undefined} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-800 aria-[current=page]:bg-slate-800">
                       <span className="block text-sm font-semibold text-slate-100">{i.label}</span>
                       {i.text && <span className="block text-xs text-slate-400">{i.text}</span>}
                     </button>
-                  ))}
+                  ))}</div>
                 </section>
               ))}
             </div>

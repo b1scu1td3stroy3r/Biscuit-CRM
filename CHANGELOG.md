@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Make your own apps** (28 December 2026)
+- **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
+- Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.
+- Removing an app leaves its boards and everything on them.
+- **Changed:** making a ready-made app for other people now takes someone who manages people, or the MD. Anyone can still make one for themselves, or make a board for others.
+- An app isn't a lock: with team sync on, everyone in the shared space still receives the records.
+
 **Update your website with one button** (28 December 2026)
 - Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
 - Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
