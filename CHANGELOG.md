@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Paid tickets for events** (28 December 2026)
+- Charge for places at an event, by card, straight into your own Stripe account. **Deploy your relay again and add its Stripe webhook first.** ([guide](docs/events.md#taking-payment))
+- A place is kept for 30 minutes while someone pays. They see the total, who's selling and your refund terms before they do.
+- Biscuit lists who should be refunded, and why. You refund them in Stripe.
+- Put ticket sales and refunds in your books with one button.
+
 **Events people can book** (28 December 2026)
 - Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
 - Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.

@@ -1,6 +1,6 @@
 # A website for your business: design
 
-**Status, 27 December 2026: agreed, all eight decisions as suggested. Parts 1, 2 and 4 are built: see [Your own website](website.md) and [Events](events.md). The rest isn't. An event's page is on the relay, not in the website's files, so the two can't disagree.**
+**Status, 27 December 2026: agreed, all eight decisions as suggested. Parts 1, 2, 4 and 5 are built: see [Your own website](website.md) and [Events](events.md). The rest isn't. An event's page is on the relay, not in the website's files, so the two can't disagree.**
 
 Make a proper website in Biscuit: a home page, ordinary pages with a menu and pictures, news, and events people can book. It becomes plain files that you own and put on your own hosting. Nothing is hosted by Biscuit, and it's free apart from your own web address.
 
