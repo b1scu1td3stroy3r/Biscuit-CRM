@@ -48,7 +48,7 @@ export default function FindCompanies({ me, onAdded, onOpenContact }: { me: { id
   const toggle = (id: string) => setPicked((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
   return (
     <section aria-label="Find companies" className="space-y-4">
-      <p className="max-w-3xl text-xs text-slate-400">Search the UK’s public company register by trade and place, and add the ones worth contacting. It’s free. The register has names, addresses and trades, but <b className="text-slate-300">no phone numbers, emails or websites</b>, and sole traders aren’t on it.</p>
+      <p className="max-w-3xl text-xs text-slate-400">Every limited company in the UK, by trade and place. The register has names, addresses and trades, but <b className="text-slate-300">no phone numbers, emails or websites</b>, and sole traders aren’t on it. For those, use <b className="text-slate-300">Places near you</b>.</p>
       <form onSubmit={(e) => { e.preventDefault(); search(); }} className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 md:grid-cols-[2fr_1fr_1fr_auto]">
         <div className="space-y-1.5">
           <label className="block space-y-1 text-[11px] text-slate-400">What they do<input className={box} value={typed} maxLength={80} placeholder={sic.length ? 'Add another trade' : 'e.g. plumber, café, accountant'} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && options[0] && typed.trim()) { e.preventDefault(); setSic([...sic, options[0][0]].slice(0, MOST_TRADES)); setTyped(''); } }} /></label>

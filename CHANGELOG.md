@@ -7,12 +7,18 @@
 - It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
 - Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
 
+**Find local businesses, with phone numbers** (28 December 2026)
+- Marketing → Find businesses → **Places near you**: shops, offices and workshops where they really are, often with a phone number or website, and sole traders too. Search near a town or postcode. ([guide](docs/finding-businesses.md))
+- It's free, from OpenStreetMap. Volunteers make it, so it's patchy for tradespeople who work from home.
+- A customer with no phone or email has **Fill in from their website**: paste their contact page, and pick from what's in it.
+- Customers can have a website.
+
 **Team sync through Google Drive is off for now** (28 December 2026)
 - Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
 - If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
 
 **Find companies to sell to** (28 December 2026)
-- Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
+- Marketing → Find businesses → Registered companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-businesses.md))
 - It marks companies that are customers already and won't add one twice.
 - It's free. The register has no phone numbers, emails or websites, and no sole traders.
 

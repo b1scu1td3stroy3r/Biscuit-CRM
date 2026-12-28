@@ -82,7 +82,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
 - **Saved cards:** charge a business customer's card for each repeat invoice, through your own Stripe account, once they've agreed. See [card-payments.md](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices).
 - **Team forms:** checks, requests and reports filled in on a phone, each landing on a board, and agreed by several people in turn if you need it. See [team-forms.md](docs/team-forms.md).
-- **Find companies:** search the public register by trade and place, and add the ones worth contacting as prospects. No phone numbers or emails, because the register has none. See [finding-companies.md](docs/finding-companies.md).
+- **Find businesses:** search the map for local firms with their phone numbers, or the public register for limited companies, and add the ones worth contacting as prospects. Free, with no key for the map. See [finding-businesses.md](docs/finding-businesses.md).
 - **Formulas and your own scoring:** fields that work themselves out from others, such as a commission or the days until a renewal, and your own points for scoring leads. See [your-own-fields.md](docs/your-own-fields.md#fields-that-work-themselves-out).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
 - **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. Experimental. See [field-permissions.md](docs/field-permissions.md).
@@ -306,6 +306,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
 | Companies House | Company search and details | `COMPANIES_HOUSE_API_KEY` |
+| OpenStreetMap | Finding local businesses | Nothing. `OVERPASS_URL` changes the map server |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
