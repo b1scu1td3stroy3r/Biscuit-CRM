@@ -53,6 +53,20 @@ export interface BatchRef {
   author: string;
 }
 
+/** One device's changes up to a file number, without what its own later changes replaced (summary.ts). */
+export interface Summary {
+  format: 'biscuit-summary';
+  formatVersion: 1;
+  deviceId: string;
+  /** Stands for this device's files from 1 to this number. */
+  upTo: number;
+  part: number;
+  parts: number;
+  changes: RecordChange[];
+}
+/** `author` is who the storage says wrote it, as for a BatchRef. */
+export type SummaryRef = Pick<Summary, 'deviceId' | 'upTo' | 'part' | 'parts'> & { author: string };
+
 /** What a provider must offer for sync. Both adapters must pass tests/sync. */
 export interface ChangeLogStore {
   /** Spaces this user can open. Spaces they cannot open are simply absent. */
@@ -69,6 +83,12 @@ export interface ChangeLogStore {
   listBatches(spaceId: string): Promise<Result<BatchRef[]>>;
   /** Read the batch a listed reference points at (author included, since some providers allow duplicate names). Untrusted; the engine validates it. */
   readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
+  /** Summaries are optional: without all three, every file is read. */
+  listSummaries?(spaceId: string): Promise<Result<SummaryRef[]>>;
+  /** Untrusted, like readBatch. */
+  readSummary?(spaceId: string, ref: SummaryRef): Promise<Result<unknown>>;
+  /** Never overwrites. Fails with conflict if that part exists already. */
+  writeSummary?(spaceId: string, summary: Summary): Promise<Result<void>>;
 }
 
 /**

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Joining a busy team reads about a tenth of the files** (28 December 2026)
+- Each computer now and then sums up its own changes in one file. Someone new starts from those, then reads only what came after, instead of every change ever made. In a simulated team of 50 with two months of history that was 2,900 files instead of 27,400.
+- It works on Google Drive and SharePoint. Shared folders and WebDAV servers still read every file.
+- Existing teams need nothing doing: each computer catches up the next few times it syncs. Someone on an older version carries on as before.
+
 **Updating a record after a call** (27 December 2026)
 - When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
 - Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.

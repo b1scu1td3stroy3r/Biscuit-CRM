@@ -6,7 +6,7 @@
 // same way Google Drive and SharePoint do.
 
 import { fail, ok, Result } from '../contract/types';
-import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
+import type { BatchRef, ChangeBatch, ChangeLogStore, SpaceInfo, Summary, SummaryRef } from './types';
 
 interface StoredFile {
   author: string;
@@ -15,6 +15,8 @@ interface StoredFile {
 
 export class MemoryCloud {
   readonly spaces = new Map<string, { name: string; members: Map<string, 'read' | 'write'>; files: Map<string, StoredFile> }>();
+  /** Summaries, by space and then device/upTo/part/parts. */
+  readonly summaries = new Map<string, Map<string, StoredFile>>();
   /** Make the next n reads of any file fail (simulates an outage). */
   failReads = 0;
 
@@ -86,5 +88,25 @@ export class MemoryLogStore implements ChangeLogStore {
     const f = this.cloud.rawFile(spaceId, deviceId, seq);
     if (!f) return fail('not_found', 'No such batch.');
     return ok(JSON.parse(f.body));
+  }
+
+  async listSummaries(spaceId: string): Promise<Result<SummaryRef[]>> {
+    if (!this.access(spaceId)) return fail('permission_denied', 'You do not have access to this space.');
+    return ok([...(this.cloud.summaries.get(spaceId) ?? [])].map(([key, f]) => {
+      const [deviceId, upTo, part, parts] = key.split('/');
+      return { deviceId, upTo: Number(upTo), part: Number(part), parts: Number(parts), author: f.author };
+    }));
+  }
+  async readSummary(spaceId: string, s: SummaryRef): Promise<Result<unknown>> {
+    if (!this.access(spaceId)) return fail('permission_denied', 'You do not have access to this space.');
+    const f = this.cloud.summaries.get(spaceId)?.get(`${s.deviceId}/${s.upTo}/${s.part}/${s.parts}`);
+    return f ? ok(JSON.parse(f.body)) : fail('not_found', 'No such summary.');
+  }
+  async writeSummary(spaceId: string, s: Summary): Promise<Result<void>> {
+    if (this.access(spaceId) !== 'write') return fail('permission_denied', 'You can view this space but not change it.');
+    const all = this.cloud.summaries.get(spaceId) ?? new Map<string, StoredFile>(), key = `${s.deviceId}/${s.upTo}/${s.part}/${s.parts}`;
+    if (all.has(key)) return fail('conflict', 'That summary exists already.');
+    this.cloud.summaries.set(spaceId, all.set(key, { author: this.user, body: JSON.stringify(s) }));
+    return ok(undefined);
   }
 }

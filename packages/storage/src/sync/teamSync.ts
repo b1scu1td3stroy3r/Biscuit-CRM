@@ -630,6 +630,12 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
       });
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      if (!errors.length && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+        // Everything is saved and on screen by now, so this can't lose anything.
+        try {
+          if (await engine.summarise(s.spaceId, storeFor(s))) await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+        } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
+      }
       return { report, recorded, applied, conflicts };
     } catch (err) {
       await downloads?.stopped();
