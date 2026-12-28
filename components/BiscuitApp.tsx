@@ -134,7 +134,7 @@ import LiveChat from './LiveChat';
 import InboundCallWatcher from '../components/InboundCallWatcher';
 import ScamCheck from '../components/ScamCheck';
 import { startTeamSync } from '../packages/storage/src/sync/teamSync';
-import TeamSyncConflictBanner, { TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
+import TeamSyncConflictBanner, { SettingsAskedBanner, TeamSyncStoppedBanner } from '../components/TeamSyncConflictBanner';
 import { CompanyFactsList } from '../components/CompanyDetails';
 import { saveCompany } from '../packages/storage/src/companyCheck';
 import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lookUpCompany, sayStatus } from '../packages/storage/src/companyFacts';
@@ -1949,6 +1949,7 @@ function Dashboard() {
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
+      <SettingsAskedBanner onReview={() => setShowSyncModal(true)} />
       <TeamSyncConflictBanner onReview={() => setShowSyncModal(true)} />
 
       {/* Incoming call pop-ups on every screen, once the relay is connected in Telephony */}

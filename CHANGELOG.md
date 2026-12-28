@@ -2,11 +2,13 @@
 
 ## Unreleased
 
-**Agreeing to the terms, and what they say** (28 December 2026)
-- Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
-- The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
-- A business can give an address to be emailed about a data breach or a change of processor.
-- Reminders to check the figures next to **Submit VAT return to HMRC**, and the details next to supplier payment files. Biscuit Intelligence says what to do before using marks on staff.
+**Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
+- **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
+- Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.
+- **Real changes wait too.** If the MD set the bank details and Finance changes them, the MD has to say yes. The address, phone number and other settings still go straight to everyone.
+- If whoever set them has left, each person can accept a change for their own computer.
+- **Check once, by hand:** Biscuit can't tell if they were changed before this version. Look at the account number on a recent invoice, your approval rules and your VAT number.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
 
 **Make your own apps** (28 December 2026)
 - **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
@@ -21,6 +23,12 @@
 - **Payroll:** employer's National Insurance and pension have accounts of their own, and Employment Allowance comes off the National Insurance. Paydays you've already recorded stay as they were.
 - **The accountant's page** offers every account Biscuit uses, marks invoices as overdue, and says whether VAT goes by invoices or payments. Save a new file for your accountant to see that.
 - It's plainer about why VAT is left out of Income Tax figures, where exchange rates come from, and what stays UK-shaped in another currency.
+
+**Agreeing to the terms, and what they say** (28 December 2026)
+- Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
+- The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
+- A business can give an address to be emailed about a data breach or a change of processor.
+- Reminders to check the figures next to **Submit VAT return to HMRC**, and the details next to supplier payment files. Biscuit Intelligence says what to do before using marks on staff.
 
 **Small things from a first real business** (28 December 2026)
 - On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.

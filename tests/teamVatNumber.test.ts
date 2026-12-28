@@ -34,6 +34,7 @@ async function device(user: string, role: string) {
     sync: async () => { enter(); await team.runTeamSyncNow(); const s = team.teamSyncStatus(); if (s.error) throw new Error(s.error); expect(s.conflicts).toEqual([]); return s; },
     /** What the settings form does. */
     type: async (vatNumber: string) => { enter(); const was = await st.loadInvoiceSettings(); await st.saveSettingsForm({ ...was, company: { ...was.company, vatNumber } }, was); },
+    answer: async (yes: boolean) => { enter(); const [a] = team.teamSyncStatus().asks!; await team.answerChange(a.kind, a.version, yes); },
     number: async () => { enter(); return (await st.loadInvoiceSettings()).company.vatNumber || ''; },
     vat: async () => { enter(); return inv.startingVat((await st.loadInvoiceSettings()).company); },
   };
@@ -68,7 +69,7 @@ describe('the team’s VAT number', () => {
     await sales.type('GB999999999'); await settle(sales, md);
     expect([await md.number(), await sales.number()]).toEqual(['GB123456789', 'GB123456789']);
     const fin = await device('fin', 'Finance'); await fin.sync();
-    await fin.type('GB555555555'); await settle(fin, md, sales);
+    await fin.type('GB555555555'); await settle(fin, md, sales); expect(await sales.number()).toBe('GB123456789'); await md.answer(true); await settle(fin, md, sales);
     expect([await md.number(), await sales.number()]).toEqual(['GB555555555', 'GB555555555']);
   });
   it('taking it out on purpose stops VAT for everyone, even where HMRC’s copy is still saved', async () => {
@@ -110,7 +111,7 @@ describe('the team’s VAT number', () => {
     await md.type('GB111111111'); await settle(md, fin, sales);
     await md.type('GB222222222'); await fin.type('GB333333333');
     await md.sync(); await new Promise((r) => setTimeout(r, 5));
-    await settle(fin, md, sales);
+    await settle(fin, md, sales); await md.answer(true); await settle(fin, md, sales);
     const all = [await md.number(), await fin.number(), await sales.number()];
     expect(new Set(all).size).toBe(1);
   });

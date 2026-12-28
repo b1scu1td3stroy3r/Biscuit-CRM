@@ -6,8 +6,9 @@
 
 import { BUSINESS_DETAILS_EVENT, InvoiceSettings, loadInvoiceSettings, patchCompany, plainVatNumber } from '../invoiceSettings';
 import type { SyncEngine } from './engine';
+import { saveOver, View } from './whoChanged';
 
-export const VAT_NUMBER = 'vatNumber';
+export const VAT_NUMBER = 'vatNumber' as const;
 const RECORD_ID = 'business-vat-number';
 
 /** An empty number means the business stopped being registered. */
@@ -34,15 +35,15 @@ async function take(s: InvoiceSettings, number: string) {
  * counts as a change if they took the number out, so a restored backup can't.
  * A device that joins with a different number keeps it, and is told.
  */
-export async function followVatNumber(engine: SyncEngine, spaceId: string, seen: string | undefined, mayChange: boolean, by: string): Promise<{ seen?: string; differs?: string }> {
+export async function followVatNumber(engine: SyncEngine, spaceId: string, seen: string | undefined, mayChange: boolean, by: string, view: View): Promise<{ seen?: string; differs?: string }> {
   const settings = await loadInvoiceSettings();
   const here = settings.company.vatNumber?.trim() || '';
   const same = (a: string, b: string) => plainVatNumber(a) === plainVatNumber(b);
   const share = () => {
-    engine.put(spaceId, VAT_NUMBER, RECORD_ID, { number: here, by, at: new Date().toISOString() });
+    saveOver(engine, spaceId, VAT_NUMBER, view, { number: here, by, at: new Date().toISOString() });
     return { seen: here };
   };
-  const team = sharedVatNumber(engine, spaceId);
+  const team = view.data as SharedVatNumber | null;
   if (!team) return here && mayChange ? share() : {};
   if (same(here, team.number)) return { seen: here };
   if (seen === undefined) {
