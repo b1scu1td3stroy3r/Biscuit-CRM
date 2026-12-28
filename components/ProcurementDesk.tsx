@@ -723,7 +723,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           {/* Vendor Filter Dropdown */}
           <div className="flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5 text-slate-500"/>
-            <select
+            <select aria-label="Vendor"
               value={selectedVendorFilter}
               onChange={(e) => setSelectedVendorFilter(e.target.value)}
               className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500"
@@ -738,7 +738,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           {/* Status Filter Dropdown */}
           {talk && <RecordTalkWindow key={talk.id} kind="purchase" id={talk.id} name={talk.name} onClose={() => setTalk(null)} />}
       {activeTab === 'pos' && (
-            <select
+            <select aria-label="Status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-500"
@@ -1011,7 +1011,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">Directly commitments inventory to warehouse receiving.</p>
               </div>
-              <button onClick={() => setShowPOModal(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setShowPOModal(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5"/>
               </button>
             </div>
@@ -1019,7 +1019,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <form onSubmit={handleCreatePO} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Select Approved Vendor</label>
-                <select
+                <select aria-label="Select Approved Vendor"
                   required
                   value={newPO.vendorName}
                   onChange={(e) => setNewPO({ ...newPO, vendorName: e.target.value })}
@@ -1034,7 +1034,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Item Title / Category</label>
-                <input
+                <input aria-label="Item Title / Category"
                   type="text"
                   required
                   placeholder="e.g. Export Shipping Cartons"
@@ -1047,7 +1047,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Quantity</label>
-                  <input
+                  <input aria-label="Quantity"
                     type="number"
                     min="1"
                     required
@@ -1058,7 +1058,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 {costs.hidden ? <p className="text-xs text-slate-300"><b className="mb-1 block font-semibold">Unit price</b>{costs.say} They’ll add it before it’s sent.</p> : <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price ({homeUnit()})</label>
-                  <input
+                  <input aria-label="Unit Price"
                     type="number"
                     step="0.01"
                     min="0"
@@ -1102,7 +1102,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Detailed Specifications</label>
-                <input
+                <input aria-label="Detailed Specifications"
                   type="text"
                   placeholder="Optional specifications or delivery bay instructions"
                   value={newPO.description}
@@ -1147,7 +1147,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">Record received quotes for pricing audit comparison.</p>
               </div>
-              <button onClick={() => setShowQuoteModal(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setShowQuoteModal(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5"/>
               </button>
             </div>
@@ -1155,7 +1155,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <form onSubmit={handleCreateQuote} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier / Vendor</label>
-                <select
+                <select aria-label="Supplier / Vendor"
                   required
                   value={newQuote.vendorName}
                   onChange={(e) => setNewQuote({ ...newQuote, vendorName: e.target.value })}
@@ -1171,7 +1171,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Quote Reference</label>
-                  <input
+                  <input aria-label="Quote Reference"
                     type="text"
                     placeholder="e.g. Q-9481"
                     value={newQuote.quoteRef}
@@ -1181,7 +1181,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Item Spec</label>
-                  <input
+                  <input aria-label="Item Spec"
                     type="text"
                     required
                     placeholder="e.g. Wooden Pallets"
@@ -1195,7 +1195,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Quantity</label>
-                  <input
+                  <input aria-label="Quantity"
                     type="number"
                     min="1"
                     required
@@ -1206,7 +1206,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price ({homeUnit()})</label>
-                  <input
+                  <input aria-label="Unit Price"
                     type="number"
                     step="0.01"
                     min="0"
@@ -1221,7 +1221,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Lead Time (Days)</label>
-                  <input
+                  <input aria-label="Lead Time (Days)"
                     type="number"
                     min="1"
                     value={newQuote.leadTimeDays}
@@ -1231,7 +1231,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Valid Until Date</label>
-                  <input
+                  <input aria-label="Valid Until Date"
                     type="date"
                     value={newQuote.validUntil}
                     onChange={(e) => setNewQuote({ ...newQuote, validUntil: e.target.value })}
@@ -1276,7 +1276,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">Register vendor details and payment settlement terms.</p>
               </div>
-              <button onClick={() => setShowVendorModal(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setShowVendorModal(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5"/>
               </button>
             </div>
@@ -1284,7 +1284,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <form onSubmit={handleRegisterVendor} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Company Name</label>
-                <input
+                <input aria-label="Company Name"
                   type="text"
                   required
                   placeholder="e.g. Northern Pallets Ltd"
@@ -1297,7 +1297,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Contact Name</label>
-                  <input
+                  <input aria-label="Contact Name"
                     type="text"
                     placeholder="e.g. David Brown"
                     value={newVendor.contact}
@@ -1307,7 +1307,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Email Address</label>
-                  <input
+                  <input aria-label="Email Address"
                     type="email"
                     placeholder="orders@vendor.co.uk"
                     value={newVendor.email}
@@ -1320,7 +1320,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">VAT Reg Number</label>
-                  <input
+                  <input aria-label="VAT Reg Number"
                     type="text"
                     placeholder="GB 998 1029 44"
                     value={newVendor.vatNumber}
@@ -1330,7 +1330,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Payment Terms</label>
-                  <select
+                  <select aria-label="Payment Terms"
                     value={newVendor.paymentTerms}
                     onChange={(e) => setNewVendor({ ...newVendor, paymentTerms: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
@@ -1376,7 +1376,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   {canSend ? <>Send <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> from your own mailbox with the PDF attached. It’s marked as sent for you.</> : <>Open <span className="text-indigo-400 font-mono font-bold">{emailModalPO.po.poNumber}</span> in your email app, attach the PDF and send it, then mark it as sent.</>}
                 </p>
               </div>
-              <button onClick={() => setEmailModalPO(null)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setEmailModalPO(null)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5"/>
               </button>
             </div>
@@ -1390,7 +1390,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Vendor Recipient</label>
-                  <input
+                  <input aria-label="Vendor Recipient"
                     type="text"
                     disabled
                     value={`${emailModalPO.po.vendorName} (${emailModalPO.vendorEmail || 'no email address saved'})`}
@@ -1399,7 +1399,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Total Authorized Value</label>
-                  <input
+                  <input aria-label="Total Authorized Value"
                     type="text"
                     disabled
                     value={`${homeSign()}${emailModalPO.po.amount.toFixed(2)} before VAT, ${homeSign()}${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
@@ -1410,7 +1410,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Subject Line</label>
-                <input
+                <input aria-label="Subject Line"
                   type="text"
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
@@ -1420,7 +1420,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Email Body & Purchase Specifications</label>
-                <textarea
+                <textarea aria-label="Email Body & Purchase Specifications"
                   rows={9}
                   value={emailBody}
                   onChange={(e) => setEmailBody(e.target.value)}

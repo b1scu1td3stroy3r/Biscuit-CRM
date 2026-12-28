@@ -394,7 +394,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               />
             </div>
 
-            <select
+            <select aria-label="Category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-indigo-500"
@@ -408,7 +408,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <option value="Security">Security</option>
             </select>
 
-            <select
+            <select aria-label="Priority"
               value={selectedPriority}
               onChange={(e) => setSelectedPriority(e.target.value)}
               className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-indigo-500"
@@ -686,7 +686,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
                 <label className="text-xs font-bold text-slate-200 block">Primary Enterprise Vertical</label>
-                <select
+                <select aria-label="Primary Enterprise Vertical"
                   value={industryConfig.industry}
                   onChange={(e) => setIndustryConfig({ ...industryConfig, industry: e.target.value as any })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
@@ -743,7 +743,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Enable pet/animal clinical profiles with microchip numbers, breed registries, and vaccination schedule tracking.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="Veterinary Patient Records"
                     type="checkbox"
                     checked={!!industryConfig.enableVeterinaryRecords}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableVeterinaryRecords: e.target.checked })}
@@ -759,7 +759,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Activate policy schedules, premium payment horizons, underwriting notes, and automated annual renewal notices.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="Insurance Underwriting & Policy Schedules"
                     type="checkbox"
                     checked={!!industryConfig.enableInsuranceSchedules}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableInsuranceSchedules: e.target.checked })}
@@ -775,7 +775,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Enable season tickets, member tier perks and recurring patron renewal badges.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="Museums & Sports Memberships"
                     type="checkbox"
                     checked={!!industryConfig.enableSportsMuseumMemberships}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableSportsMuseumMemberships: e.target.checked })}
@@ -791,7 +791,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Batch tracking, temperature-controlled release checks, and certified QP sign-off gates.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="Pharma MHRA & Cold-Chain Audit"
                     type="checkbox"
                     checked={industryConfig.enableMhraCompliance}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableMhraCompliance: e.target.checked })}
@@ -837,7 +837,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Client milestone approval checklists, proofing feedback cycles, and copyright handover deeds.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="Design Agency Multi-Stage Sign-Off"
                     type="checkbox"
                     checked={industryConfig.enableCreativeSignoffs}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableCreativeSignoffs: e.target.checked })}
@@ -853,7 +853,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                       Mandatory credit risk grading, AML verifications, and regulatory capital compliance logging.
                     </p>
                   </div>
-                  <input
+                  <input aria-label="FCA Suitability & Insolvency Checks"
                     type="checkbox"
                     checked={industryConfig.enableFcaCompliance}
                     onChange={(e) => setIndustryConfig({ ...industryConfig, enableFcaCompliance: e.target.checked })}
@@ -876,7 +876,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                   <span className="text-xs font-mono font-bold text-indigo-400">{selectedTicket.ticketNumber}</span>
                   <h3 className="text-lg font-bold text-slate-100 mt-0.5">{selectedTicket.title}</h3>
                 </div>
-                <button onClick={() => setSelectedTicket(null)} className="text-slate-400 hover:text-white p-1">
+                <button aria-label="Close" onClick={() => setSelectedTicket(null)} className="text-slate-400 hover:text-white p-1">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -920,7 +920,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               {selectedTicket.status !== 'Resolved' && selectedTicket.status !== 'Closed' && (
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-400">Technician Resolution Notes:</label>
-                  <textarea
+                  <textarea aria-label="Technician Resolution Notes"
                     rows={3}
                     placeholder="Document root cause, diagnostic tests, hardware swaps, or fix deployed..."
                     value={resolutionNotes}
@@ -1020,7 +1020,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             <form onSubmit={handleCreateTicket} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Issue Summary / Title</label>
-                <input
+                <input aria-label="Issue Summary / Title"
                   type="text"
                   required
                   placeholder="e.g. Dual monitor HDMI docking failure or VPN handshake timeout"
@@ -1033,7 +1033,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Category</label>
-                  <select
+                  <select aria-label="Category"
                     value={newCat}
                     onChange={(e) => setNewCat(e.target.value as ITTicketCategory)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
@@ -1049,7 +1049,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
 
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Priority</label>
-                  <select
+                  <select aria-label="Priority"
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value as ITTicketPriority)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
@@ -1065,7 +1065,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Requester Name</label>
-                  <input
+                  <input aria-label="Requester Name"
                     type="text"
                     placeholder="Staff Name"
                     value={newReqName}
@@ -1075,7 +1075,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Requester Email</label>
-                  <input
+                  <input aria-label="Requester Email"
                     type="email"
                     placeholder="user@corp.internal"
                     value={newReqEmail}
@@ -1085,7 +1085,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Department</label>
-                  <select
+                  <select aria-label="Department"
                     value={newReqDept}
                     onChange={(e) => setNewReqDept(e.target.value as DepartmentRole)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
@@ -1103,7 +1103,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Diagnostic Details & Steps to Reproduce</label>
-                <textarea
+                <textarea aria-label="Diagnostic Details & Steps to Reproduce"
                   rows={3}
                   required
                   placeholder="Detail error codes, machine asset tags, network SSID, or software version..."

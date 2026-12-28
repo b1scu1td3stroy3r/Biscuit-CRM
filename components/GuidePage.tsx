@@ -1,6 +1,7 @@
 import React from 'react';
 import { headers } from 'next/headers';
 import BiscuitLogo from './BiscuitLogo';
+import DisplayButton from './DisplaySettings';
 import { Guide, guideData, GUIDES } from '../lib/guides';
 import { SITE_URL } from '../lib/site';
 import { REPO } from '../lib/supportLinks';
@@ -13,8 +14,9 @@ export default async function GuidePage({ guide, heading, intro, sources, childr
   return (
     <div className="bg-slate-950 text-slate-100">
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify(guideData(guide, SITE_URL)).replace(/</g, '\\u003c') }} />
-      <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-6">
+      <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-3 sm:gap-6">
         <a href="/" className="slab flex items-center gap-2.5 text-xl font-bold"><BiscuitLogo className="w-8 h-8" /> Biscuit CRM</a>
+        <DisplayButton className="ml-auto" />
         <a href="/#start" className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold">Try it free</a>
       </header>
       <main className="max-w-3xl mx-auto px-5 sm:px-8 pt-8 sm:pt-14 pb-16">

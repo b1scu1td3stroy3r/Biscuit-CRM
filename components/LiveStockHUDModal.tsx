@@ -159,7 +159,7 @@ export default function LiveStockHUDModal({ currentUserRole,
                 <input type="file" accept=".csv" onChange={handleCSVUpload} className="hidden" />
               </label>
             )}
-            <button
+            <button aria-label="Close"
               onClick={onClose}
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
             >

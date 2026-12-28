@@ -86,6 +86,7 @@ import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from '../components/BiscuitLogo';
+import DisplayButton, { ScreenName } from './DisplaySettings';
 import SplashPage from '../components/SplashPage';
 import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
@@ -1263,8 +1264,12 @@ function Dashboard() {
     );
   }
 
+  const screenName = moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label
+    || ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks' } as Record<string, string>)[viewMode] || 'Screen';
+
   return (
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
+      <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
       <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
       {simple ? (
@@ -1275,7 +1280,7 @@ function Dashboard() {
             {messagesButton}
           </SimpleNav>
           {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
-          <div ref={screenRef} className="scroll-mt-20" />
+          <div ref={screenRef} id="content" tabIndex={-1} className="scroll-mt-20" />
         </>
       ) : (<>
       {/* Top Header */}
@@ -1315,7 +1320,7 @@ function Dashboard() {
               <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider whitespace-nowrap flex items-center gap-1.5">
                 <Crown className="w-3.5 h-3.5 text-amber-400" /> MD Console:
               </span>
-              <select
+              <select aria-label="Department to view as"
                 value={department}
                 onChange={(e) => handleSelectDepartment(e.target.value as DepartmentRole)}
                 className="bg-slate-950 text-amber-300 font-semibold text-xs border border-amber-500/30 rounded-lg px-2.5 py-1 focus:outline-hidden focus:ring-1 focus:ring-amber-400 cursor-pointer"
@@ -1370,11 +1375,13 @@ function Dashboard() {
 
           <button
             onClick={() => setIsCommandOpen(true)}
+            aria-label="Search and commands"
             className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-400 transition"
           >
             <Search className="w-3.5 h-3.5" />
             <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
           </button>
+          <DisplayButton />
           {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
           <AutoSnapshotEngine />
@@ -1701,10 +1708,10 @@ function Dashboard() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
+      <div ref={screenRef} role="navigation" aria-label="Screens" className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
         {allowedTabs.includes('kanban') && (
           <button
-            onClick={() => setViewMode('kanban')}
+            onClick={() => setViewMode('kanban')} aria-current={viewMode === 'kanban' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <LayoutGrid className="w-3.5 h-3.5" /> Pipeline
@@ -1713,7 +1720,7 @@ function Dashboard() {
 
         {(!isMD && allowedTabs.includes('telephony')) && (
           <button
-            onClick={() => setViewMode('telephony')}
+            onClick={() => setViewMode('telephony')} aria-current={viewMode === 'telephony' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'telephony' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Phone className="w-3.5 h-3.5 text-sky-400" /> Phone
@@ -1722,7 +1729,7 @@ function Dashboard() {
 
         {(!isMD && allowedTabs.includes('mailchimp')) && (
           <button
-            onClick={() => setViewMode('mailchimp')}
+            onClick={() => setViewMode('mailchimp')} aria-current={viewMode === 'mailchimp' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'mailchimp' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Marketing
@@ -1731,7 +1738,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('quotes')) && (
           <button
-            onClick={() => setViewMode('quotes')}
+            onClick={() => setViewMode('quotes')} aria-current={viewMode === 'quotes' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'quotes' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <FileText className="w-3.5 h-3.5 text-amber-400" /> Quotes
@@ -1740,7 +1747,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('jobs')) && (
           <button
-            onClick={() => setViewMode('jobs')}
+            onClick={() => setViewMode('jobs')} aria-current={viewMode === 'jobs' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'jobs' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-sky-400" /> Jobs
@@ -1749,7 +1756,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('finance')) && (
           <button
-            onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }}
+            onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }} aria-current={viewMode === 'finance' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <PoundSterling className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
@@ -1758,7 +1765,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('finance') || allowedTabs.includes('procurement')) && (
           <button
-            onClick={() => setViewMode('procurement')}
+            onClick={() => setViewMode('procurement')} aria-current={viewMode === 'procurement' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className={`w-3.5 h-3.5 ${viewMode === 'procurement' ? '' : 'text-indigo-400'}`} /> Procurement
@@ -1767,7 +1774,7 @@ function Dashboard() {
 
         {(isMD || department === 'Customer Services' || allowedTabs.includes('customer-services')) && (
           <button
-            onClick={() => setViewMode('customer-services' as any)}
+            onClick={() => setViewMode('customer-services' as any)} aria-current={viewMode === 'customer-services' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('customer-services' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
@@ -1780,7 +1787,7 @@ function Dashboard() {
 
         {hasTill && (
           <button
-            onClick={() => setViewMode('till')}
+            onClick={() => setViewMode('till')} aria-current={viewMode === 'till' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
@@ -1789,7 +1796,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('making')) && (
           <button
-            onClick={() => setViewMode('making')}
+            onClick={() => setViewMode('making')} aria-current={viewMode === 'making' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
@@ -1798,7 +1805,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
-            onClick={() => setViewMode('warehouse')}
+            onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Warehouse
@@ -1807,7 +1814,7 @@ function Dashboard() {
 
         {(isMD || department === 'Operations' || allowedTabs.includes('operations')) && (
           <button
-            onClick={() => setViewMode('operations' as any)}
+            onClick={() => setViewMode('operations' as any)} aria-current={viewMode === 'operations' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('operations' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
@@ -1827,7 +1834,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('hub')) && (
           <button
-            onClick={() => setViewMode('hub')}
+            onClick={() => setViewMode('hub')} aria-current={viewMode === 'hub' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'hub' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Users className="w-3.5 h-3.5" /> Employee Hub
@@ -1837,7 +1844,7 @@ function Dashboard() {
         {/* IT Operations & Incident Desk */}
         {(isMD || isIT || currentProfile?.department === 'IT' || allowedTabs?.includes('it_helpdesk')) && (
           <button
-            onClick={() => setViewMode('it_helpdesk' as any)}
+            onClick={() => setViewMode('it_helpdesk' as any)} aria-current={viewMode === 'it_helpdesk' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'it_helpdesk' ? 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/30' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -1849,7 +1856,7 @@ function Dashboard() {
         {/* Supervisor Management Hub — Team Leader (clearance 2) and above only */}
         {canAccessManagerHub(currentProfile) && (
           <button
-            onClick={() => setViewMode('management' as any)}
+            onClick={() => setViewMode('management' as any)} aria-current={viewMode === 'management' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'management' ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -1860,7 +1867,7 @@ function Dashboard() {
 
         {(isMD || isIT) && (
           <button
-            onClick={() => setViewMode('roster')}
+            onClick={() => setViewMode('roster')} aria-current={viewMode === 'roster' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'roster' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Crown className="w-3.5 h-3.5 text-sky-400" /> Org Roster
@@ -1878,13 +1885,14 @@ function Dashboard() {
 
         {(isMD || isIT) && (
           <button
-            onClick={() => setViewMode('import')}
+            onClick={() => setViewMode('import')} aria-current={viewMode === 'import' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'import' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Upload className="w-3.5 h-3.5 text-amber-400" /> Import data
           </button>
         )}
       </div>
+      <div id="content" tabIndex={-1} />
       </>)}
 
       {/* Item 45: Cross-Department Live Stock HUD Modal */}
@@ -2166,9 +2174,9 @@ function Dashboard() {
                             <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]">{c.company || 'Private Account'}</div>
                           </div>
                           {c.synced ? (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Synced" />
+                            <span role="img" aria-label="Synced" className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Synced" />
                           ) : (
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" title="Outbox Queued" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" role="img" aria-label="Waiting to sync" title="Outbox Queued" />
                           )}
                         </div>
 

@@ -426,7 +426,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
               </select>
             )}
             {wonDeals.length > 0 && (
-              <select
+              <select aria-label="Customer to invoice"
                 value=""
                 onChange={e => {
                   const c = contacts.find(x => String(x.id) === e.target.value);
@@ -823,9 +823,9 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
       <div className="space-y-1.5">
         {s.reminders.map((r, i) => (
           <div key={r.stage} className="flex items-center gap-3 text-xs text-slate-300">
-            <input type="checkbox" checked={r.enabled} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)) })} />
+            <input aria-label={`Send: ${STAGE_LABELS[r.stage]}`} type="checkbox" checked={r.enabled} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)) })} />
             <span className="w-32">{STAGE_LABELS[r.stage]}</span>
-            <input className={`${input} w-20`} type="number" value={Math.abs(r.offset)} min={0} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, offset: (x.offset < 0 ? -1 : 1) * Math.abs(Number(e.target.value) || 0) } : x)) })} />
+            <input aria-label="Days" className={`${input} w-20`} type="number" value={Math.abs(r.offset)} min={0} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, offset: (x.offset < 0 ? -1 : 1) * Math.abs(Number(e.target.value) || 0) } : x)) })} />
             <span className="text-slate-500">days {r.offset < 0 ? 'before' : 'after'} the due date</span>
           </div>
         ))}

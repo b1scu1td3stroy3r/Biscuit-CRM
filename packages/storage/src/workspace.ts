@@ -53,7 +53,7 @@ const STASH = 'biscuit_ws_stash_';
 const MAIN: Workspace = { id: 'main', db: 'biscuit_crm_db', owners: [] };
 
 /** Belongs to this device or to whoever is signed in now, so it doesn't move with a workspace. */
-const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays', 'biscuit_passcode_tries']);
+const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays', 'biscuit_passcode_tries', 'biscuit_display']);
 const movable = (k: string) => !NOT_STASHED.has(k) && !k.startsWith(STASH);
 
 // ---- a page that's been left behind ----

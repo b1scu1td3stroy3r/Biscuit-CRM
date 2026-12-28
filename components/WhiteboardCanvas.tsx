@@ -306,7 +306,7 @@ export default function WhiteboardCanvas({ me }: { me: EmployeeProfile }) {
               <span className="text-[11px] text-slate-500 ml-auto" role="status">{status}</span>
               {(board.scope === `personal:${me.id}` || rank(me.tier) >= 2) && <button onClick={async () => { if (confirm(`Delete "${board.name}" for everyone? This can't be undone.`)) { await deleteBoard(me, board.id); setBoard(null); await refresh(''); } }} className="text-[11px] text-slate-500 hover:text-rose-300">Delete board</button>}
             </div>
-            <div className="relative rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden" style={{ height: 'min(70vh, 720px)' }}>
+            <div className="as-dark relative rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden" style={{ height: 'min(70vh, 720px)' }}>
               <svg ref={svgRef} className="w-full h-full touch-none select-none" role="img" aria-label={`Whiteboard: ${board.name}`}
                 style={{ cursor: tool === 'hand' || space ? (drag?.kind === 'pan' ? 'grabbing' : 'grab') : tool === 'select' ? 'default' : 'crosshair' }}
                 onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>

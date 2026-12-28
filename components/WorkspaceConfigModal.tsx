@@ -56,7 +56,7 @@ export default function WorkspaceConfigModal({ baseStages, overrides, onClose, o
       >
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-base font-bold text-white">Customise Pipeline Labels</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
         </div>
         <p className="text-xs text-slate-500 mb-4">
           Rename your sales pipeline stages to match your business. Leave a field blank to use the
