@@ -13,8 +13,15 @@
 // An account on the business's own server is matched on the folder address and
 // username that the server itself accepted (proveServerLogin in webdavStore.ts).
 //
+// One person can have several: a company is a workspace, so two companies can't
+// be mixed up by a screen that forgets to ask which one a record belongs to.
+//
 // This separates people using the same browser. It isn't encryption: someone
 // with the same computer login and technical knowledge can read browser storage.
+
+import { COUNTRY_KEY, countryFor, isCountry, Where, ZONE_KEY } from './country';
+import { HOME_KEY } from './homeCurrency';
+import { LOCK_KEY, LOCKED_KEY, loadLock } from '../../../lib/appLock';
 
 export interface Account {
   provider: 'google' | 'microsoft' | 'server' | 'local';
@@ -30,6 +37,12 @@ export interface Workspace {
   owners: Account[];
   /** The made-up business for looking around (sampleBusiness.ts). Deleted when the person leaves it. */
   sample?: true;
+  /**
+   * Set on every company after a person's first. It's part of the name of the
+   * company's backups, wherever they're kept, so one company's are never offered
+   * to another or cleared away by it. The first keeps the names it always had.
+   */
+  company?: string;
 }
 
 interface Registry {
@@ -42,9 +55,31 @@ const STASH = 'biscuit_ws_stash_';
 const MAIN: Workspace = { id: 'main', db: 'biscuit_crm_db', owners: [] };
 
 /** Belongs to this device or to whoever is signed in now, so it doesn't move with a workspace. */
-const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays', 'biscuit_passcode_tries']);
+const NOT_STASHED = new Set([KEY, 'biscuit_identity', 'biscuit_google_connected', 'biscuit_ms_connected', 'biscuit_hmrc_device_id', 'biscuit_bank_holidays', 'biscuit_passcode_tries', 'biscuit_display']);
 const movable = (k: string) => !NOT_STASHED.has(k) && !k.startsWith(STASH);
-const ls = () => globalThis.localStorage as Storage | undefined;
+
+// ---- a page that's been left behind ----
+//
+// Switching puts the next company's settings where this page's were, and the page
+// carries on for a moment before it reloads. In that moment it must not read their
+// invoice numbers or save its own over them. About a hundred places use localStorage,
+// so it's done here, once, for all of them.
+
+type Raw = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const kept = globalThis as unknown as { __biscuitStorage?: Raw };
+if (typeof Storage !== 'undefined' && !kept.__biscuitStorage) {
+  const P = Storage.prototype, raw: Raw = (kept.__biscuitStorage = { getItem: P.getItem, setItem: P.setItem, removeItem: P.removeItem });
+  const behind = (s: Storage, k: string) => s === globalThis.localStorage && movable(k) && !workspaceIsCurrent();
+  P.getItem = function (k) { return behind(this, k) ? workspaceSettings(LOADED.id).getItem(k) : raw.getItem.call(this, k); };
+  P.setItem = function (k, v) { if (!behind(this, k)) raw.setItem.call(this, k, v); };
+  P.removeItem = function (k) { if (!behind(this, k)) raw.removeItem.call(this, k); };
+}
+/** This file's own way in, which the guard above doesn't stop. */
+const ls = (): Storage | undefined => {
+  const s = globalThis.localStorage as Storage | undefined, raw = kept.__biscuitStorage;
+  if (!s || !raw) return s;
+  return { get length() { return s.length; }, key: (i: number) => s.key(i), getItem: (k: string) => raw.getItem.call(s, k), setItem: (k: string, v: string) => raw.setItem.call(s, k, v), removeItem: (k: string) => raw.removeItem.call(s, k) } as Storage;
+};
 const keys = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.key(i)!).filter(Boolean);
 
 function read(): Registry {
@@ -169,20 +204,117 @@ export function switchWorkspace(to: string) {
   const s = ls();
   if (!s || !r.list.some((w) => w.id === to)) throw new Error('No such workspace.');
   if (r.current === to) return;
-  const mine = keys(s).filter(movable);
-  s.setItem(STASH + r.current, JSON.stringify(Object.fromEntries(mine.map((k) => [k, s.getItem(k)]))));
-  for (const k of mine) s.removeItem(k);
+  const these = keys(s).filter(movable);
+  s.setItem(STASH + r.current, JSON.stringify(Object.fromEntries(these.map((k) => [k, s.getItem(k)]))));
+  for (const k of these) s.removeItem(k);
   write({ ...r, current: to });
   restore(to);
   clearTabState();
 }
 
+function newWorkspace(a: Account): Workspace {
+  const id = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { id, db: `biscuit_crm_db_${id}`, owners: [{ provider: a.provider, ...(a.id ? { id: a.id } : {}), label: a.label }] };
+}
+
 /** A new, empty workspace for this account. The caller reloads the page. */
 export function startSeparateWorkspace(a: Account) {
+  const r = read(), w = newWorkspace(a);
+  write({ ...r, list: [...r.list, w] });
+  switchWorkspace(w.id);
+}
+
+// ---- several companies ----
+
+export interface Company {
+  id: string;
+  /** What the business is called in its own settings, or '' if it hasn't been named. */
+  name: string;
+  current: boolean;
+  /** See Workspace.company. */
+  company?: string;
+  /** What it keeps its books in (homeCurrency.ts). */
+  currency: string;
+  /** Where it is (country.ts). */
+  country: Where;
+}
+
+const NAME = 'biscuit_crm_company_name';
+const mine = (w: Workspace, a: Account) => !w.sample && w.owners.some((o) => sameAccount(o, a));
+
+/** The companies in this browser that this account may open, oldest first. Nobody else's, not even a count. */
+export function companiesOf(a: Account): Company[] {
   const r = read();
-  const id = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
-  write({ ...r, list: [...r.list, { id, db: `biscuit_crm_db_${id}`, owners: [{ provider: a.provider, ...(a.id ? { id: a.id } : {}), label: a.label }] }] });
+  const whereIs = (id: string): Where => { const s = workspaceSettings(id), c = s.getItem(COUNTRY_KEY); return isCountry(c) ? c : countryFor(s.getItem(HOME_KEY) || 'GBP'); };
+  return r.list.filter((w) => mine(w, a)).map((w) => ({ id: w.id, name: (workspaceSettings(w.id).getItem(NAME) || '').trim(), current: w.id === r.current, currency: workspaceSettings(w.id).getItem(HOME_KEY) || 'GBP', country: whereIs(w.id), ...(w.company ? { company: w.company } : {}) }));
+}
+
+/** Which company's backups this page makes and reads. Undefined for a person's first. */
+export const loadedCompany = () => LOADED.company;
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Another company for this account, empty, with nothing of the first one's but
+ * its passcode. `from` is the company in a backup it will be restored from.
+ * Doesn't open it.
+ */
+export function addCompany(a: Account, name: string, from?: string, currency = 'GBP', where: Where = countryFor(currency), clock?: string): string {
+  const r = read(), called = name.trim();
+  if (!called) throw new Error('Give the company a name.');
+  const here = companiesOf(a);
+  if (from !== undefined && !/^[0-9a-f]{12}$/.test(from)) throw new Error('That isn’t one of Biscuit’s backups.');
+  if (from && here.some((c) => c.company === from)) throw new Error('That company is in this browser already.');
+  if (here.some((c) => sameName(c.name, called))) throw new Error(`There’s a company called ${called} here already.`);
+  if (here.some((c) => !c.name)) throw new Error('Name the company you have open first, so you can tell them apart.');
+  const w = newWorkspace(a);
+  const lock = workspaceSettings().getItem(LOCK_KEY);
+  ls()?.setItem(STASH + w.id, JSON.stringify({ [NAME]: called, ...(currency !== 'GBP' ? { [HOME_KEY]: currency } : {}), ...(where !== countryFor(currency) ? { [COUNTRY_KEY]: where } : {}), ...(clock ? { [ZONE_KEY]: clock } : {}), ...(lock ? { [LOCK_KEY]: lock } : {}) }));
+  write({ ...r, list: [...r.list, { ...w, company: from || w.id }] });
+  return w.id;
+}
+
+/** Opens another of this account's companies. The caller drops shared connections first, and reloads the page after. */
+export function openCompany(a: Account, id: string) {
+  const w = read().list.find((x) => x.id === id);
+  if (!w || !mine(w, a)) throw new Error('That company isn’t yours to open.');
+  // A different passcode has to be typed. The same one was, to get this far.
+  const theirs = loadLock(workspaceSettings(id)).pinHash;
+  if (theirs && theirs !== loadLock(workspaceSettings()).pinHash) {
+    // Unreadable settings stop here, before anything has moved.
+    if (read().current !== id) ls()?.setItem(STASH + id, JSON.stringify({ ...JSON.parse(ls()?.getItem(STASH + id) || '{}'), [LOCKED_KEY]: '1' }));
+  }
   switchWorkspace(id);
+}
+
+/**
+ * Whether a cloud account connected now may stay connected in another company.
+ * Only if both know the same one: otherwise that company's backups would go to
+ * an account that has nothing to do with it.
+ */
+export function cloudStays(provider: Account['provider'], to: string): boolean {
+  const r = read();
+  const ids = [r.current, to].map((id) => r.list.find((w) => w.id === id)?.owners.filter((o) => o.provider === provider) || []);
+  return ids.every((l) => l.length === 1 && !!l[0].id && l[0].id === ids[0][0].id);
+}
+
+/** The name of another of this person's companies whose setting passes `same`, if there is one. */
+export function usedByAnotherCompany(key: string, same: (value: any) => boolean): string | null {
+  const r = read(), me = r.list.find((w) => w.id === LOADED.id);
+  if (!me) return null;
+  for (const w of r.list) {
+    if (w.id === me.id || w.sample || !w.owners.some((o) => me.owners.some((m) => sameAccount(o, m)))) continue;
+    const settings = workspaceSettings(w.id);
+    try { const v = JSON.parse(settings.getItem(key) || 'null'); if (v && same(v)) return (settings.getItem(NAME) || '').trim() || 'another company'; } catch {}
+  }
+  return null;
+}
+
+/** The databases of this person's other companies, to look in for a folder they share. */
+export function otherCompanyDatabases(): { db: string; name: string }[] {
+  const r = read(), me = r.list.find((w) => w.id === LOADED.id);
+  return r.list.filter((w) => me && w.id !== me.id && !w.sample && w.owners.some((o) => me.owners.some((m) => sameAccount(o, m))))
+    .map((w) => ({ db: w.db, name: (workspaceSettings(w.id).getItem(NAME) || '').trim() || 'another company' }));
 }
 
 /** Opens the sample business, making its workspace the first time. The caller reloads the page. */

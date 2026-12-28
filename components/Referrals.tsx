@@ -6,18 +6,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Gift } from 'lucide-react';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import type { CreditNote } from '../packages/storage/src/creditNotes';
 import type { Invoice } from '../packages/storage/src/invoicing';
 import { given, Referred, ReferralReward, referrals, saysReward, tidy } from '../packages/storage/src/referrals';
 import { giveReward, setReferrer, undoReward } from '../packages/storage/src/referralStore';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const nameOf = (c: Contact) => c.company || c.name;
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** On a customer's panel. */
@@ -83,7 +85,7 @@ export function ReferralsPanel({ contacts, by, onOpenContact, onChanged }: { con
     <section aria-label="Referrals" className="space-y-4">
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-300">
         <h2 className="flex items-center gap-2 text-sm font-bold text-white"><Gift className="h-4 w-4 text-rose-400" /> Referrals</h2>
-        <p className="mt-1">{count ? <>{count} {count === 1 ? 'customer was' : 'customers were'} sent to you, worth <strong className="text-white">{gbp(total)}</strong> invoiced before VAT.{due > 0 && <> <strong className="text-amber-300">{gbp(due)}</strong> in rewards is due.</>}</> : 'Nobody’s down as having sent you a customer yet. Open a customer and choose Add who sent them.'}</p>
+        <p className="mt-1">{count ? <>{count} {count === 1 ? 'customer was' : 'customers were'} sent to you, worth <strong className="text-white">{gbp(total)}</strong> invoiced before {taxWord()}.{due > 0 && <> <strong className="text-amber-300">{gbp(due)}</strong> in rewards is due.</>}</> : 'Nobody’s down as having sent you a customer yet. Open a customer and choose Add who sent them.'}</p>
         <p className="mt-1 text-slate-400">{data.reward ? <>Reward: {saysReward(data.reward)}, once the new customer has paid an invoice in full.</> : 'No reward is set.'} A director can change it in Management → Business set-up.</p>
       </div>
       {said && <p role="alert" className="text-xs text-rose-300">{said}</p>}
@@ -101,7 +103,7 @@ export function ReferralsPanel({ contacts, by, onOpenContact, onChanged }: { con
                 {p.state === 'given' && <button onClick={() => { if (confirm(`Take the note of this reward off ${nameOf(p.contact)}? It doesn’t get any money back.`)) run(() => undoReward(id, by)); }} className={`${btn} text-slate-400`}>Undo</button>}
                 {giving?.id === id && (
                   <form className="flex w-full flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => giveReward(id, giving.amount.trim() ? Number(giving.amount) : NaN, by, giving.note)); }}>
-                    <label className="text-[11px] text-slate-400">Worth (£), or 0 for none<input type="number" min={0} step="0.01" value={giving.amount} onChange={(e) => setGiving({ ...giving, amount: e.target.value })} className={`${field} mt-1 block w-28`} /></label>
+                    <label className="text-[11px] text-slate-400">Worth ({homeUnit()}), or 0 for none<input type="number" min={0} step="0.01" value={giving.amount} onChange={(e) => setGiving({ ...giving, amount: e.target.value })} className={`${field} mt-1 block w-28`} /></label>
                     <label className="flex-1 text-[11px] text-slate-400">How (optional)<input maxLength={120} placeholder="Gift card, bank transfer, money off" value={giving.note} onChange={(e) => setGiving({ ...giving, note: e.target.value })} className={`${field} mt-1 block w-full`} /></label>
                     <button className={`${btn} bg-emerald-500 text-slate-950`}>Save</button><button type="button" onClick={() => setGiving(null)} className={`${btn} text-slate-400`}>Cancel</button>
                   </form>
@@ -124,7 +126,7 @@ export function ReferralForm({ value, onChange }: { value?: ReferralReward; onCh
       <p className="text-[11px] text-slate-400">Due once the new customer has paid an invoice in full. Biscuit tells you who’s owed one in Marketing → Referrals.</p>
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
         <select aria-label="Kind of reward" className={field} value={value?.kind ?? 'none'} onChange={(e) => onChange(e.target.value === 'none' ? undefined : { kind: e.target.value as ReferralReward['kind'], value: value?.value || (e.target.value === 'amount' ? 25 : 5) })}>
-          <option value="none">No reward</option><option value="amount">A set amount (£)</option><option value="percent">A share of their first paid invoice (%)</option>
+          <option value="none">No reward</option><option value="amount">A set amount ({homeUnit()})</option><option value="percent">A share of their first paid invoice (%)</option>
         </select>
         {value && <input aria-label={value.kind === 'amount' ? 'Reward in pounds' : 'Reward as a percentage'} type="number" min={0} step="0.01" className={`${field} w-28`} value={value.value} onChange={(e) => onChange({ ...value, value: Number(e.target.value) })} />}
       </div>

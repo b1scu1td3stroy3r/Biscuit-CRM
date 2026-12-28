@@ -4,9 +4,11 @@
 // claim, send it, and see when it's approved and repaid. Whoever approves it
 // can do that here too, with the receipts in front of them.
 
+import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
@@ -14,9 +16,10 @@ import { addReceipt, deleteClaim, newClaim, newLine, paymentIdFor, Receipt, save
 import ReadReceipt from './ReadReceipt';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-const today = () => new Date().toISOString().slice(0, 10);
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -82,7 +85,7 @@ export function ClaimDetails({ id }: { id: string }) {
               <span className="block text-slate-100">{l.description}</span>
               <span className="block text-slate-400">
                 {ukDate(l.date)} · {l.kind === 'mileage' ? `${l.miles} miles, ${VEHICLES.find((v) => v.id === l.vehicle)?.label.toLowerCase()}` : EXPENSE_TYPES.find((t) => t.id === l.type)?.label}
-                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} VAT` : ''}
+                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} ${taxWord()}` : ''}
               </span>
               {repeats.has(l.id) && <span className="block text-amber-300">Looks like one already on {repeats.get(l.id)!.number}. Check it isn’t claimed twice.</span>}
             </span>
@@ -128,8 +131,8 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
         ) : (
           <>
             <label className={label}>Kind<select className={input} value={line.type} onChange={(e) => set({ type: e.target.value as ExpenseLine['type'] })}>{EXPENSE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-            <label className={label}>Total paid (£)<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.gross || ''} onChange={(e) => set({ gross: Number(e.target.value) || 0 })} /></label>
-            <label className={label}>VAT on the receipt (£)<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
+            <label className={label}>Total paid ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.gross || ''} onChange={(e) => set({ gross: Number(e.target.value) || 0 })} /></label>
+            <label className={label}>VAT on the receipt ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
             <div className={`${label} lg:col-span-2`}>
               <span>Receipt</span>
               {line.receiptId
@@ -160,7 +163,7 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
 export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onRepay?: () => void }) {
   const [claims, setClaims] = useState<ExpenseClaim[]>([]);
   const [paid, setPaid] = useState<Map<string, string>>(new Map());
-  const [waiting, setWaiting] = useState<ApprovalRequest[]>([]);
+  const [waiting, setWaiting] = useState<ApprovalRequest[]>([]), inMoney = useInMoney();
   const [draft, showDraft] = useState<ExpenseClaim | null>(null);
   // The newest version, for changes that finish later, such as a photo being made smaller while someone types.
   const latest = useRef<ExpenseClaim | null>(null);
@@ -210,7 +213,7 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
   });
 
   const status = (c: ExpenseClaim): [string, string] =>
-    c.status === 'draft' ? ['Not sent yet', 'text-slate-300'] : c.status === 'submitted' ? ['Waiting for approval', 'text-amber-300'] : c.status === 'declined' ? ['Sent back', 'text-rose-300'] : isPaid(c) ? ['Repaid', 'text-emerald-300'] : ['Approved, to be repaid', 'text-sky-300'];
+    c.status === 'draft' ? ['Not sent yet', 'text-slate-300'] : c.status === 'submitted' ? ['Waiting for approval', 'text-amber-300'] : c.status === 'declined' ? ['Sent back', 'text-rose-300'] : inMoney ? ['Approved', 'text-sky-300'] : isPaid(c) ? ['Repaid', 'text-emerald-300'] : ['Approved, to be repaid', 'text-sky-300'];
 
   return (
     <section aria-label="Expenses" className="space-y-5 text-slate-100">
@@ -250,7 +253,7 @@ export default function ExpensesDesk({ me, onRepay }: { me: EmployeeProfile; onR
         </div>
       )}
 
-      {onRepay && owed.length > 0 && (
+      {onRepay && !inMoney && owed.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-100">
           <span>{owed.length} approved {owed.length === 1 ? 'claim' : 'claims'} to repay, {gbp(owed.reduce((t, c) => t + claimTotal(c), 0))} in all. Pay from your bank, then record it, or let the bank statement match it.</span>
           <button onClick={onRepay} className="font-bold underline">Open bills to pay</button>

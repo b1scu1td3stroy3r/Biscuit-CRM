@@ -11,6 +11,7 @@
 // else's card is kept: subscriptions sold to people have had rules of their own
 // since 1 January 2027.
 
+import { dayHere } from './country';
 import { unrecordedCards } from './cardCheck';
 import { db } from './db';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
@@ -20,6 +21,7 @@ import { Ask, askLinks, paymentId, withPayLink } from './payLinks';
 import { addDays } from './invoicing';
 import { dueDates, howOften, makeDueInvoices, RecurringInvoice, setRecurringStatus } from './recurring';
 import { isSample, workspaceIsCurrent } from './workspace';
+import { cardIn, home, homeMoney, homeUnit, isHome, leastCard, takesCards } from './homeCurrency';
 
 export interface NewCard { customer: string; method: string; brand: string; last4: string; /** The last month it works, such as 2028-04. */ exp: string }
 export interface SavedCard extends NewCard {
@@ -31,11 +33,13 @@ export interface SavedCard extends NewCard {
 }
 
 const ask: Ask = async (body) => {
-  const res = await fetch('/api/stripe/saved-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch('/api/stripe/saved-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...cardIn() }) });
   return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 };
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => homeMoney(n);
+/** "$60.00 CAD": whoever's agreeing to it might take a dollar for their own. */
+const inFull = (n: number) => `${homeMoney(n)}${home() === 'GBP' || homeUnit().includes(home()) ? '' : ` ${home()}`}`;
 /** The repeat invoice this came from. */
 export const repeatIdOf = (invoiceId: string) => /^rec-(.+)-\d{4}-\d{2}-\d{2}$/.exec(invoiceId)?.[1];
 export const cardName = (c: Pick<SavedCard, 'brand' | 'last4'>) => `${c.brand ? c.brand[0].toUpperCase() + c.brand.slice(1) : 'Card'} ending ${c.last4}`;
@@ -47,7 +51,7 @@ export const mayKeep = (r: Pick<RecurringInvoice, 'buyer' | 'consumer'>) => r.bu
 export function termsFor(r: Pick<RecurringInvoice, 'lines' | 'every' | 'unit'>, amount: number, company: { name: string; email?: string }): string {
   if (!company.name.trim() || !company.email?.trim()) throw new Error('Add your business name and email in invoice settings first, so they know who’s keeping their card and how to cancel.');
   const what = r.lines.map((l) => l.description.trim()).join(', ').slice(0, 300);
-  return `By paying, you agree that ${company.name.trim()} can keep this card and charge it ${gbp(amount)} ${howOften(r)} for ${what}, until you or they cancel. You’ll be emailed a receipt each time. To cancel, email ${company.email.trim()}.`;
+  return `By paying, you agree that ${company.name.trim()} can keep this card and charge it ${inFull(amount)} ${howOften(r)} for ${what}, until you or they cancel. You’ll be emailed a receipt each time. To cancel, email ${company.email.trim()}.`;
 }
 
 /** A link to pay this invoice that also keeps their card for the next ones. */
@@ -76,10 +80,10 @@ export function cantCharge(r: RecurringInvoice | undefined, inv: Invoice, today:
   if (!r || !c || repeatIdOf(inv.id) !== r.id) return 'There’s no card for this.';
   if (r.status !== 'active') return 'This repeat isn’t running.';
   if (!mayKeep(r)) return 'Cards can only be charged for businesses, and for people who’ve subscribed on their own page.';
-  if (inv.currency !== 'GBP') return 'Only invoices in pounds can be charged.';
+  if (!takesCards() || !isHome(inv.currency)) return `Only invoices in ${takesCards() ? (home() === 'GBP' ? 'pounds' : home()) : 'a currency Stripe takes'} can be charged.`;
   if (inv.status !== 'draft' && !isOpen(inv)) return 'There’s nothing to pay on it.';
   const owed = invoiceTotals(inv).balance;
-  if (owed < 0.3) return 'There’s nothing to pay on it.';
+  if (owed < leastCard()) return 'There’s nothing to pay on it.';
   if (owed > c.agreed.amount) return `It’s ${gbp(owed)}, and they agreed to ${gbp(c.agreed.amount)}. Send them a card link so they can agree to the new amount.`;
   if (today.slice(0, 7) > c.exp) return 'Their card has expired. Send them a card link so they can use another.';
   return null;
@@ -194,7 +198,7 @@ export function startCharging(onCharged: () => void, everyMs = 3_600_000): () =>
   const run = async () => {
     if (isSample() || !(await db.recurringInvoices.filter((r) => !!r.card?.auto && r.status === 'active').count())) return;
     const status = await fetch('/api/stripe/connection').then((x) => x.json());
-    if (status?.connected && await chargeDue(new Date().toISOString().slice(0, 10))) onCharged();
+    if (status?.connected && await chargeDue(dayHere())) onCharged();
   };
   const go = () => { run().catch(() => {}); };
   const first = setTimeout(go, 45_000), timer = setInterval(go, everyMs);

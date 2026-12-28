@@ -2,6 +2,7 @@
 import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
+import { dayHere, taxWord } from '../packages/storage/src/country';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
@@ -33,6 +34,10 @@ import SimpleTasks from '../components/SimpleTasks';
 import InvoicesDesk from '../components/InvoicesDesk';
 import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../packages/storage/src/simpleView';
 import SampleBanner from '../components/SampleBanner';
+import Companies, { CompanyBadge } from '../components/Companies';
+import { myCompanies } from '../packages/storage/src/companySwitch';
+import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
+import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
@@ -57,6 +62,8 @@ import { startAutomations } from '../packages/storage/src/automationRunner';
 import { startPassingOn } from '../packages/storage/src/leadSharingStore';
 import type { Area } from '../packages/storage/src/briefing';
 import { startBoardRules } from '../packages/storage/src/boardRules';
+import { startMailbox } from '../packages/storage/src/mailbox';
+import { startApi } from '../packages/storage/src/apiDesk';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, 
@@ -81,6 +88,8 @@ import { findCloudBackup, googleDriveTarget, maybeAutoBackup } from '../packages
 import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '../packages/storage/src/microsoftSync';
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from '../components/BiscuitLogo';
+import DisplayButton, { ScreenName } from './DisplaySettings';
+import { say } from '../lib/say';
 import SplashPage from '../components/SplashPage';
 import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
@@ -104,8 +113,6 @@ import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
 import FinanceDesk from '../components/FinanceDesk';
 import ProjectBoard from '../components/ProjectBoard';
-import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
-import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
@@ -135,6 +142,7 @@ import DisconnectedBanner from './DisconnectedBanner';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
 import { randomRef } from '../packages/storage/src/refs';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 declare global {
   interface Window {
@@ -144,6 +152,8 @@ declare global {
 }
 
 type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
+
+const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
@@ -346,7 +356,7 @@ function Dashboard() {
     await moveCustomer(customer.id!, 'Sales', senderName, `Order ${orderNumber}`).then(() => setContacts(prev => prev.map(c => c.id === customer.id ? { ...c, stage: 'Sales' } : c))).catch((err) => console.warn('The customer couldn’t be moved on', err));
     await db.newsFeed.add({
       title: `Sales order ${orderNumber} for ${customer.company || customer.name}`,
-      content: `£${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
+      content: `${homeSign()}${net.toFixed(2)} before ${taxWord()}, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
       category: 'Sales Order', department: 'Sales', actor: senderName || 'Someone', badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10', createdAt: new Date().toISOString()
     }).catch((err) => console.warn(err));
     alert(shortfalls.length
@@ -396,6 +406,18 @@ function Dashboard() {
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
+  const [showCompanies, setShowCompanies] = useState(false);
+  // Joined a team that keeps its books in another currency: labels already on the page need it too.
+  useEffect(() => { const again = () => window.setTimeout(() => window.location.reload(), 1500); window.addEventListener(HOME_EVENT, again); return () => window.removeEventListener(HOME_EVENT, again); }, []);
+  // After restoring a backup, the name is in the records but not yet in this browser's settings.
+  const [, nameKnown] = useState(0);
+  useEffect(() => {
+    savedDetails().then(({ values }) => {
+      if (!values.name || isSample() || localStorage.getItem('biscuit_crm_company_name') === values.name) return;
+      localStorage.setItem('biscuit_crm_company_name', values.name);
+      nameKnown((n) => n + 1);
+    }).catch(() => {});
+  }, []);
   const [selectedDealForDrawer, setSelectedDealForDrawer] = useState<Contact | null>(null);
 
   const [senderName, setSenderName] = useState<string>('Managing Director');
@@ -424,7 +446,7 @@ function Dashboard() {
   const [newTask, setNewTask] = useState({
     title: '',
     companyName: '',
-    startDate: new Date().toISOString().slice(0, 10),
+    startDate: dayHere(),
     endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     progress: 25,
   });
@@ -622,6 +644,8 @@ function Dashboard() {
 
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
+  useEffect(() => (identity ? startApi() : undefined), [!!identity]);
+  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit') : undefined), [!!identity]);
   useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.
@@ -1028,7 +1052,7 @@ function Dashboard() {
 
       const previousStage = PIPELINE_STAGES[currentIndex - 1].key;
       const now = new Date().toISOString();
-      const dateStr = now.slice(0, 10);
+      const dateStr = dayHere(now);
 
       const regressionEntry = `\n[DEAL REGRESSION ${dateStr}]: Reverted from ${regressingContact.stage} back to ${previousStage} by ${senderName}.\nReason: ${regressionReasonCategory}\nExplanation: ${regressionNotes}`;
       const updatedInternalNotes = `${regressingContact.internalNotes || ''}${regressionEntry}`;
@@ -1126,6 +1150,7 @@ function Dashboard() {
     setIsModalOpen(false);
     await loadData();
     triggerDebouncedSync();
+    say(`${newContact.company || newContact.name} saved`);
     afterAddRef.current?.(newId as number);
     afterAddRef.current = null;
   };
@@ -1199,7 +1224,7 @@ function Dashboard() {
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
       more('Making', 'making', 'Recipes, what’s being made and what to order'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
-      more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
+      more('Full accounts', 'finance', `Ledger, bills, bank and ${taxWord()}`),
     ] },
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),
@@ -1212,6 +1237,7 @@ function Dashboard() {
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
       more('Rota, leave, handbook and training', 'hub'),
+      ...(isSample() ? [] : [{ label: 'Your companies', text: 'Run more than one, kept completely apart', onPick: () => setShowCompanies(true) }]),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1246,18 +1272,23 @@ function Dashboard() {
     );
   }
 
+  const screenName = ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks', management: 'Management', hub: 'Employee Hub', roster: 'Your team', finance: 'Finance', procurement: 'Suppliers and purchase orders', 'customer-services': 'Customer service' } as Record<string, string>)[viewMode]
+    || moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label || 'Screen';
+
   return (
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
+      <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
+      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
       {simple ? (
         <>
-          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
+          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
             <AutoSnapshotEngine />
             {messagesButton}
           </SimpleNav>
           {!isSample() && <GettingStarted identity={identity} onOpen={handleSetupStep} />}
-          <div ref={screenRef} className="scroll-mt-20" />
+          <div ref={screenRef} id="content" tabIndex={-1} className="scroll-mt-20" />
         </>
       ) : (<>
       {/* Top Header */}
@@ -1276,6 +1307,7 @@ function Dashboard() {
                 <Lock className="w-2.5 h-2.5 text-slate-500" /> Screen Locked
               </span>
             )}
+            {!isSample() && <CompanyBadge always onOpen={() => setShowCompanies(true)} />}
           </div>
           {currentProfile?.email && <div className="flex items-center gap-1.5 text-xs text-slate-400">
             <span>{currentProfile.email}</span>
@@ -1294,9 +1326,9 @@ function Dashboard() {
         {isMD ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-amber-500/40 shadow-inner">
               <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider whitespace-nowrap flex items-center gap-1.5">
-                <Crown className="w-3.5 h-3.5 text-amber-400" /> MD Console:
+                <Crown className="w-3.5 h-3.5 text-amber-400" /> View as:
               </span>
-              <select
+              <select aria-label="Department to view as"
                 value={department}
                 onChange={(e) => handleSelectDepartment(e.target.value as DepartmentRole)}
                 className="bg-slate-950 text-amber-300 font-semibold text-xs border border-amber-500/30 rounded-lg px-2.5 py-1 focus:outline-hidden focus:ring-1 focus:ring-amber-400 cursor-pointer"
@@ -1306,7 +1338,7 @@ function Dashboard() {
                 <option value="Operations">🔧 Operations & Dispatch</option>
                 <option value="Procurement">🏢 Procurement & Stock Intake</option>
                 <option value="Customer Services">🎧 Customer Services & Support</option>
-                <option value="Finance">£ Finance & Billing</option>
+                <option value="Finance">{homeUnit()} Finance & Billing</option>
                 <option value="HR">🤍 HR & People</option>
                 <option value="Marketing">📢 Marketing & Outreach</option>
                 <option value="IT">💻 IT & Systems</option>
@@ -1342,20 +1374,22 @@ function Dashboard() {
                   ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
                   : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
-              title="Toggle Drive Workspace Diagnostic Details"
+              title="Show or hide where your Drive files are kept"
             >
               {showDriveDetails ? <EyeOff className="w-3.5 h-3.5 text-sky-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{showDriveDetails ? 'Hide Drive Workspace' : 'View Drive Workspace'}</span>
+              <span>{showDriveDetails ? 'Hide Drive details' : 'Drive details'}</span>
             </button>
           )}
 
           <button
             onClick={() => setIsCommandOpen(true)}
+            aria-label={`Search, ${SEARCH_KEY}`}
             className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-400 transition"
           >
             <Search className="w-3.5 h-3.5" />
-            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
+            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">{SEARCH_KEY}</kbd>
           </button>
+          <DisplayButton />
           {messagesButton}
           {/* Backups and restore (Google Drive / OneDrive) */}
           <AutoSnapshotEngine />
@@ -1406,7 +1440,7 @@ function Dashboard() {
         <div className="w-full md:w-80 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> Rep Experience Ladder
+              <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> Your level
             </span>
             <span className="font-mono text-amber-400 font-bold text-[11px]">
               {userXP} / {prog.nextXP} XP
@@ -1518,7 +1552,7 @@ function Dashboard() {
                 className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-2 z-50 backdrop-blur-md"
                 onMouseLeave={() => setToolsMenuOpen(false)}
               >
-                <button
+                <button aria-current={viewMode === 'table' ? 'page' : undefined}
                   onClick={() => { setViewMode('table'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'table' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1527,7 +1561,7 @@ function Dashboard() {
                   <List className="w-3.5 h-3.5 text-slate-400" /> Table Master View ({contacts.length})
                 </button>
 
-                <button
+                <button aria-current={viewMode === 'tasks' ? 'page' : undefined}
                   onClick={() => { setViewMode('tasks'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'tasks' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1537,7 +1571,7 @@ function Dashboard() {
                 </button>
 
                 {seesDashboards && (
-                  <button
+                  <button aria-current={viewMode === 'dashboards' ? 'page' : undefined}
                     onClick={() => { setViewMode('dashboards'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'dashboards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1547,7 +1581,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'boards' ? 'page' : undefined}
                   onClick={() => { setViewMode('boards'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'boards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1557,7 +1591,7 @@ function Dashboard() {
                 </button>
 
                 {seesContracts && (
-                  <button
+                  <button aria-current={viewMode === 'contracts' ? 'page' : undefined}
                     onClick={() => { setViewMode('contracts'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'contracts' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1567,7 +1601,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'documents' ? 'page' : undefined}
                   onClick={() => { setViewMode('documents'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'documents' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1575,7 +1609,7 @@ function Dashboard() {
                 >
                   <FileText className="w-3.5 h-3.5 text-slate-400" /> Documents
                 </button>
-                <button
+                <button aria-current={viewMode === 'forms' ? 'page' : undefined}
                   onClick={() => { setViewMode('forms'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'forms' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1585,7 +1619,7 @@ function Dashboard() {
                 </button>
 
                 {(isMD || allowedTabs.includes('gantt')) && (
-                  <button
+                  <button aria-current={viewMode === 'gantt' ? 'page' : undefined}
                     onClick={() => { setViewMode('gantt'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'gantt' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1595,7 +1629,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'templates' ? 'page' : undefined}
                   onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1605,7 +1639,7 @@ function Dashboard() {
                 </button>
 
                 {(isMD || allowedTabs.includes('telephony')) && (
-                  <button
+                  <button aria-current={viewMode === 'telephony' ? 'page' : undefined}
                     onClick={() => { setViewMode('telephony'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'telephony' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1616,7 +1650,7 @@ function Dashboard() {
                 )}
 
                 {(isMD || allowedTabs.includes('telephony')) && (
-                  <button
+                  <button aria-current={viewMode === 'intelligence' ? 'page' : undefined}
                     onClick={() => { setCallToOpen(null); setViewMode('intelligence'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1627,7 +1661,7 @@ function Dashboard() {
                 )}
 
                 {(isMD || allowedTabs.includes('mailchimp')) && (
-                  <button
+                  <button aria-current={viewMode === 'mailchimp' ? 'page' : undefined}
                     onClick={() => { setViewMode('mailchimp'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'mailchimp' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1636,7 +1670,7 @@ function Dashboard() {
                     <Send className="w-3.5 h-3.5 text-slate-400" /> Marketing & Campaigns
                   </button>
                 )}
-                <button
+                <button aria-current={viewMode === 'scam-check' ? 'page' : undefined}
                   onClick={() => { setViewMode('scam-check'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'scam-check' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1682,10 +1716,10 @@ function Dashboard() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div ref={screenRef} className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
+      <div ref={screenRef} role="navigation" aria-label="Screens" className="scroll-mt-20 flex bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-0.5 mb-6 shadow-xs overflow-x-auto [scrollbar-width:none] md:flex-wrap">
         {allowedTabs.includes('kanban') && (
           <button
-            onClick={() => setViewMode('kanban')}
+            onClick={() => setViewMode('kanban')} aria-current={viewMode === 'kanban' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'kanban' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <LayoutGrid className="w-3.5 h-3.5" /> Pipeline
@@ -1694,7 +1728,7 @@ function Dashboard() {
 
         {(!isMD && allowedTabs.includes('telephony')) && (
           <button
-            onClick={() => setViewMode('telephony')}
+            onClick={() => setViewMode('telephony')} aria-current={viewMode === 'telephony' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'telephony' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Phone className="w-3.5 h-3.5 text-sky-400" /> Phone
@@ -1703,7 +1737,7 @@ function Dashboard() {
 
         {(!isMD && allowedTabs.includes('mailchimp')) && (
           <button
-            onClick={() => setViewMode('mailchimp')}
+            onClick={() => setViewMode('mailchimp')} aria-current={viewMode === 'mailchimp' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'mailchimp' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Megaphone className="w-3.5 h-3.5 text-purple-400" /> Marketing
@@ -1712,7 +1746,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('quotes')) && (
           <button
-            onClick={() => setViewMode('quotes')}
+            onClick={() => setViewMode('quotes')} aria-current={viewMode === 'quotes' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'quotes' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <FileText className="w-3.5 h-3.5 text-amber-400" /> Quotes
@@ -1721,7 +1755,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('jobs')) && (
           <button
-            onClick={() => setViewMode('jobs')}
+            onClick={() => setViewMode('jobs')} aria-current={viewMode === 'jobs' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'jobs' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-sky-400" /> Jobs
@@ -1730,7 +1764,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('finance')) && (
           <button
-            onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }}
+            onClick={() => { setFinanceTab(undefined); setViewMode('finance'); }} aria-current={viewMode === 'finance' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'finance' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <PoundSterling className={`w-3.5 h-3.5 ${viewMode === 'finance' ? '' : 'text-emerald-400'}`} /> Finance
@@ -1739,7 +1773,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('finance') || allowedTabs.includes('procurement')) && (
           <button
-            onClick={() => setViewMode('procurement')}
+            onClick={() => setViewMode('procurement')} aria-current={viewMode === 'procurement' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'procurement' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className={`w-3.5 h-3.5 ${viewMode === 'procurement' ? '' : 'text-indigo-400'}`} /> Procurement
@@ -1748,7 +1782,7 @@ function Dashboard() {
 
         {(isMD || department === 'Customer Services' || allowedTabs.includes('customer-services')) && (
           <button
-            onClick={() => setViewMode('customer-services' as any)}
+            onClick={() => setViewMode('customer-services' as any)} aria-current={viewMode === 'customer-services' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('customer-services' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
@@ -1761,7 +1795,7 @@ function Dashboard() {
 
         {hasTill && (
           <button
-            onClick={() => setViewMode('till')}
+            onClick={() => setViewMode('till')} aria-current={viewMode === 'till' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
@@ -1770,7 +1804,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('making')) && (
           <button
-            onClick={() => setViewMode('making')}
+            onClick={() => setViewMode('making')} aria-current={viewMode === 'making' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
@@ -1779,7 +1813,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
-            onClick={() => setViewMode('warehouse')}
+            onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
             className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Warehouse
@@ -1788,7 +1822,7 @@ function Dashboard() {
 
         {(isMD || department === 'Operations' || allowedTabs.includes('operations')) && (
           <button
-            onClick={() => setViewMode('operations' as any)}
+            onClick={() => setViewMode('operations' as any)} aria-current={viewMode === 'operations' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === ('operations' as any)
                 ? 'bg-amber-500 text-slate-950 font-bold'
@@ -1799,7 +1833,7 @@ function Dashboard() {
           </button>
         )}
 
-        <button
+        <button aria-current={viewMode === 'messages' ? 'page' : undefined}
           onClick={() => openMessage()}
           className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'messages' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
         >
@@ -1808,7 +1842,7 @@ function Dashboard() {
 
         {(isMD || allowedTabs.includes('hub')) && (
           <button
-            onClick={() => setViewMode('hub')}
+            onClick={() => setViewMode('hub')} aria-current={viewMode === 'hub' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'hub' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Users className="w-3.5 h-3.5" /> Employee Hub
@@ -1818,7 +1852,7 @@ function Dashboard() {
         {/* IT Operations & Incident Desk */}
         {(isMD || isIT || currentProfile?.department === 'IT' || allowedTabs?.includes('it_helpdesk')) && (
           <button
-            onClick={() => setViewMode('it_helpdesk' as any)}
+            onClick={() => setViewMode('it_helpdesk' as any)} aria-current={viewMode === 'it_helpdesk' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'it_helpdesk' ? 'bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/30' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -1830,7 +1864,7 @@ function Dashboard() {
         {/* Supervisor Management Hub — Team Leader (clearance 2) and above only */}
         {canAccessManagerHub(currentProfile) && (
           <button
-            onClick={() => setViewMode('management' as any)}
+            onClick={() => setViewMode('management' as any)} aria-current={viewMode === 'management' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${
               viewMode === 'management' ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -1841,7 +1875,7 @@ function Dashboard() {
 
         {(isMD || isIT) && (
           <button
-            onClick={() => setViewMode('roster')}
+            onClick={() => setViewMode('roster')} aria-current={viewMode === 'roster' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'roster' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Crown className="w-3.5 h-3.5 text-sky-400" /> Org Roster
@@ -1859,13 +1893,14 @@ function Dashboard() {
 
         {(isMD || isIT) && (
           <button
-            onClick={() => setViewMode('import')}
+            onClick={() => setViewMode('import')} aria-current={viewMode === 'import' ? 'page' : undefined}
             className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'import' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Upload className="w-3.5 h-3.5 text-amber-400" /> Import data
           </button>
         )}
       </div>
+      <div id="content" tabIndex={-1} />
       </>)}
 
       {/* Item 45: Cross-Department Live Stock HUD Modal */}
@@ -1927,7 +1962,7 @@ function Dashboard() {
 
       {/* Screen: Marketing (campaigns from your own mailbox) */}
       {viewMode === 'mailchimp' && (isMD || allowedTabs.includes('mailchimp')) && (
-        <MarketingDesk me={{ id: currentProfile?.id, name: currentProfile?.name || senderName || 'Marketing', department: isMD ? 'MD' : currentProfile?.department ?? department ?? 'Marketing' }} by={currentProfile?.name || senderName || 'Marketing'} contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
+        <MarketingDesk money={seesMoney} me={{ id: currentProfile?.id, name: currentProfile?.name || senderName || 'Marketing', department: isMD ? 'MD' : currentProfile?.department ?? department ?? 'Marketing' }} by={currentProfile?.name || senderName || 'Marketing'} contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
       )}
 
       {/* Screen: Org Roster Desk */}
@@ -2147,9 +2182,9 @@ function Dashboard() {
                             <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]">{c.company || 'Private Account'}</div>
                           </div>
                           {c.synced ? (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Synced" />
+                            <span role="img" aria-label="Synced" className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Synced" />
                           ) : (
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" title="Outbox Queued" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" role="img" aria-label="Waiting to sync" title="Outbox Queued" />
                           )}
                         </div>
 
@@ -2492,7 +2527,7 @@ function Dashboard() {
                       <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
                     </select>
                   </label>
-                  <label className="block text-xs font-semibold text-slate-400">Likely value (£)
+                  <label className="block text-xs font-semibold text-slate-400">Likely value ({homeUnit()})
                     <input
                       type="number"
                       min={0}

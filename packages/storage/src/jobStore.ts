@@ -4,6 +4,7 @@
 // leaves when a job is finished, in the same transaction, and comes back if
 // it's reopened. A job counts as billed while its invoice exists.
 
+import { dayHere } from './country';
 import { stillToFill } from './ownFields';
 import { ownFields } from './ownFieldStore';
 import { Contact, db } from './db';
@@ -58,11 +59,11 @@ export async function bookQuote(quoteId: string, b: Booking): Promise<Job> {
   const costs = new Map((await db.inventory.toArray()).map((i) => [normaliseSku(i.sku), i.unitCost]));
   const job = await db.transaction('rw', db.jobs, db.quotes, db.invoices, db.contacts, async () => {
     const q = await db.quotes.get(quoteId);
-    if (!q || !allowedActions(q, now().slice(0, 10)).includes('convert')) throw new Error('Only an accepted quote that hasn’t been used can become a job.');
+    if (!q || !allowedActions(q, dayHere()).includes('convert')) throw new Error('Only an accepted quote that hasn’t been used can become a job.');
     if (q.contactId != null && b.contactId !== q.contactId) throw new Error('That quote is for a different customer.');
     const c = b.contactId != null ? await db.contacts.get(b.contactId) : undefined;
     if (q.orderType === 'on_account' && c) {
-      const check = canTakeOrder(c as any, await db.invoices.toArray(), settings.credit, now().slice(0, 10), quoteTotals(q).total);
+      const check = canTakeOrder(c as any, await db.invoices.toArray(), settings.credit, dayHere(), quoteTotals(q).total);
       if (!check.ok) throw new Error(`${q.customerName} is on credit hold, so this can’t go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
     }
     // The quote's own ID, so two people booking it apart make one job.

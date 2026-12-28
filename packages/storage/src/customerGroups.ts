@@ -8,7 +8,9 @@
 // that isn't finished or one this version doesn't know, means nobody's in it.
 // It must never mean everybody.
 
+import { dayHere, locale } from './country';
 import type { Contact } from './db';
+import { dayOf, withWorked, workedFields } from './workedOut';
 import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
 import { newRecordId } from './contract/ids';
 import { belongsTo, CREDIT_METHOD, daysOverdue, Invoice, invoiceTotals, isOpen } from './invoicing';
@@ -17,6 +19,7 @@ import type { LeadRecords } from './leadScore';
 import { moneyPaid } from './marketing';
 import { isExpired, Quote } from './quoting';
 import type { SurveyInvite, SurveyResponse } from './surveyStore';
+import { home } from './homeCurrency';
 
 /** `days` null is ever. `is` false turns a rule round. */
 export type Rule =
@@ -100,8 +103,8 @@ export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>, fields?:
   return out;
 }
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
-const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString('en-GB')} days`}`);
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString(locale())} days`}`);
 export function sayRule(r: Rule, fields?: OwnField[]): string {
   switch (r.kind) {
     case 'bought': return r.is ? (r.days === null ? 'have bought before' : `bought${within(r.days)}`) : r.days === null ? 'have never bought' : `haven’t bought${within(r.days)}`;
@@ -113,7 +116,7 @@ export function sayRule(r: Rule, fields?: OwnField[]): string {
     case 'stage': return `${r.is ? 'are' : 'aren’t'} in ${r.stage}`;
     case 'source': return `${r.is ? 'came' : 'didn’t come'} from ${r.source}`;
     case 'score': return `are a ${r.band} lead`;
-    case 'added': return r.is ? `were added${within(r.days)}` : `were added more than ${r.days === 1 ? 'a day' : `${r.days.toLocaleString('en-GB')} days`} ago`;
+    case 'added': return r.is ? `were added${within(r.days)}` : `were added more than ${r.days === 1 ? 'a day' : `${r.days.toLocaleString(locale())} days`} ago`;
     case 'place': return `${r.is ? 'have' : 'don’t have'} “${r.text.trim()}” in their address`;
     case 'survey': return r.said === 'happy' ? 'gave you 4 or 5 in their last survey' : 'gave you 1 or 2 in their last survey';
     case 'own': return sayTest(r, fields);
@@ -132,7 +135,7 @@ const undone = (i: Invoice) => { const t = invoiceTotals(i), back = i.payments.r
 
 /** Works out who's in a group. Make one, then ask it about as many groups as you like. */
 export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now()) {
-  const people = contacts.filter((c) => !c.isDeleted && c.id !== undefined), today = new Date(now).toISOString().slice(0, 10);
+  const people = contacts.filter((c) => !c.isDeleted && c.id !== undefined), today = dayHere(now);
   const since = (days: number | null) => (days === null ? '' : new Date(now - days * DAY).toISOString().slice(0, 10));
   const bySync = new Map<string, Invoice[]>(), byId = new Map<number, Invoice[]>();
   const push = <K,>(m: Map<K, Invoice[]>, k: K, i: Invoice) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
@@ -155,6 +158,9 @@ export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now
     if (x && i.contactId !== undefined && (!last.get(i.contactId) || x.receivedAt > last.get(i.contactId)!.receivedAt)) last.set(i.contactId, x);
   }
 
+  // `fields` can include ones that work themselves out; `scoring` has their formulas.
+  const sums = new Set(workedFields(r.scoring?.worked, 'customer').map((f) => f.id)), answers = new Map<number, Record<string, unknown>>();
+  const valuesOf = (c: Contact) => { let v = answers.get(c.id!); if (!v) answers.set(c.id!, (v = withWorked('customer', c, r.scoring!, dayOf(now)))); return v; };
   const holds = (c: Contact, x: Rule): boolean => {
     const purchases = (days: number | null) => invoicesOf(c).filter((i) => billed(i) >= since(days) && !undone(i));
     switch (x.kind) {
@@ -174,7 +180,7 @@ export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now
       case 'added': return (!!c.createdAt && now - Date.parse(c.createdAt) <= x.days * DAY) === x.is;
       case 'place': return [c.billingAddress, c.shippingAddress].some((a) => flat(a).includes(flat(x.text))) === x.is;
       case 'survey': { const s = last.get(c.id!)?.score; return s !== undefined && (x.said === 'happy' ? s >= 4 : s <= 2); }
-      case 'own': { const f = r.fields?.find((y) => y.id === x.field); return !!f && testHolds(x, f, c.customFields, now); }
+      case 'own': { const f = r.fields?.find((y) => y.id === x.field); return !!f && testHolds(x, f, sums.has(f.id) ? valuesOf(c) : c.customFields, now); }
       default: return false;
     }
   };

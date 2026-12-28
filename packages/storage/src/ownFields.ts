@@ -5,7 +5,9 @@
 // is on each record, in `customFields`, under the field's ID. Rules only; saving
 // is in ownFieldStore.ts.
 
+import { locale, monthFirst } from './country';
 import { safeLink } from './workBoards';
+import { homeSign, homeUnit } from './homeCurrency';
 
 export type OwnOn = 'customer' | 'job' | 'stock' | 'supplier';
 export type OwnType = 'text' | 'notes' | 'number' | 'money' | 'date' | 'tick' | 'choice' | 'link';
@@ -25,7 +27,7 @@ export type OwnValue = string | number | boolean;
 export type OwnValues = Record<string, unknown> | undefined;
 
 export const OWN_ON: Record<OwnOn, string> = { customer: 'Customers', job: 'Jobs', stock: 'Stock', supplier: 'Suppliers' };
-export const OWN_TYPE: Record<OwnType, string> = { text: 'Short text', notes: 'Long text', number: 'Number', money: 'Money (£)', date: 'Date', tick: 'Yes or no', choice: 'One of a list', link: 'Web link' };
+export const OWN_TYPE: Record<OwnType, string> = { text: 'Short text', notes: 'Long text', number: 'Number', money: `Money (${homeUnit()})`, date: 'Date', tick: 'Yes or no', choice: 'One of a list', link: 'Web link' };
 export const MAX_OWN = 30;
 /** Short enough to be a website form's question code too. */
 export const OWN_ID = /^o[a-z0-9]{10,20}$/;
@@ -85,9 +87,9 @@ export function showOwn(f: OwnField, values: OwnValues): string {
   const v = ownValue(f, values);
   if (v === undefined) return '';
   switch (f.type) {
-    case 'money': return `£${(v as number).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    case 'number': return (v as number).toLocaleString('en-GB', { maximumFractionDigits: 6 });
-    case 'date': return new Date(v as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    case 'money': return `${(v as number) < 0 ? '-' : ''}${homeSign()}${Math.abs(v as number).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    case 'number': return (v as number).toLocaleString(locale(), { maximumFractionDigits: 6 });
+    case 'date': return new Date(v as string).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     case 'tick': return 'Yes';
     case 'choice': return f.options!.find((o) => o.id === v)!.label;
     default: return String(v);
@@ -104,7 +106,7 @@ export function readOwn(f: OwnField, text: string): OwnValue | undefined | null 
       return /^-?\d+(\.\d+)?$/.test(n) && Math.abs(Number(n)) < 1e12 ? (f.type === 'money' ? Math.round(Number(n) * 100) / 100 : Number(n)) : null;
     }
     case 'date': {
-      const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t), d = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : t;
+      const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t), [month, day] = m ? (monthFirst() ? [m[1], m[2]] : [m[2], m[1]]) : ['', ''], d = m ? `${m[3]}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : t;
       return realDay(d) ? d : null;
     }
     case 'tick': return /^(yes|y|true|1|x|✓)$/i.test(t) ? true : /^(no|n|false|0)$/i.test(t) ? undefined : null;
@@ -164,13 +166,13 @@ export function testHolds(t: OwnTest, f: OwnField, values: OwnValues, now: numbe
   return yes === t.is;
 }
 export function sayTest(t: OwnTest, fields?: OwnField[]): string {
-  const f = fields?.find((x) => x.id === t.field), name = f?.label.trim() || 'one of your fields', days = Number(t.value) === 1 ? 'day' : `${Number(t.value).toLocaleString('en-GB')} days`;
+  const f = fields?.find((x) => x.id === t.field), name = f?.label.trim() || 'one of your fields', days = Number(t.value) === 1 ? 'day' : `${Number(t.value).toLocaleString(locale())} days`;
   switch (t.op) {
     case 'filled': return f?.type === 'tick' ? `${t.is ? 'have' : 'don’t have'} ${name} ticked` : `have ${name} ${t.is ? 'filled in' : 'empty'}`;
     case 'has': return `${t.is ? 'have' : 'don’t have'} “${String(t.value ?? '').trim()}” in ${name}`;
     case 'choice': return `${t.is ? 'have' : 'don’t have'} ${name} as ${f?.options?.find((o) => o.id === t.value)?.label ?? 'something'}`;
-    case 'least': return `have ${name} at ${Number(t.value).toLocaleString('en-GB')} or more`;
-    case 'most': return `have ${name} at ${Number(t.value).toLocaleString('en-GB')} or less`;
+    case 'least': return `have ${name} at ${Number(t.value).toLocaleString(locale())} or more`;
+    case 'most': return `have ${name} at ${Number(t.value).toLocaleString(locale())} or less`;
     case 'next': return `${t.is ? 'have' : 'don’t have'} ${name} in the next ${days}`;
     case 'last': return `${t.is ? 'have' : 'don’t have'} ${name} in the last ${days}`;
     default: return 'match a rule this version doesn’t know';

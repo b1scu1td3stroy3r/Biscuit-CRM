@@ -21,6 +21,7 @@ function cloud() {
     upload: async (name, body, sha256) => { files.push({ id: `f${files.length}`, name, body, sha256, createdTime: new Date(Date.UTC(2026, 11, 27, 10, files.length)).toISOString() }); return { id: `f${files.length - 1}` }; },
     download: async (id) => files.find((f) => f.id === id)!.body,
     list: async () => files.map(({ body: _, ...f }) => f).sort((a, b) => b.createdTime.localeCompare(a.createdTime)),
+    companyFiles: async () => [],
     bin: async (id) => void files.splice(files.findIndex((f) => f.id === id), 1),
   };
   return { files, target };

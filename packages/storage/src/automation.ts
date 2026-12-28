@@ -8,6 +8,7 @@
 // switched it on, while Biscuit is open there. That also means two people's
 // computers can't both email the same customer.
 
+import { dayHere, locale } from './country';
 import type { CallLog, Contact, CustomerTicket } from './db';
 import { newRecordId } from './contract/ids';
 import type { CustomerGroup } from './customerGroups';
@@ -18,6 +19,7 @@ import type { Missed } from './missedCalls';
 import type { Quote } from './quoting';
 import { fieldsOn, fillWith, OwnField, showOwn } from './ownFields';
 import type { Enquiry } from './webFormStore';
+import { homeSign } from './homeCurrency';
 
 export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved' | 'call_missed' | 'call_spoke' | 'joins_group' | 'by_hand';
 
@@ -119,7 +121,7 @@ export interface AutomationRun {
   updatedAt: string;
 }
 
-export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Callers nobody has got back to (missedCalls.ts). */ missed?: Missed[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
+export interface World { contacts: Contact[]; /** The business's own way of scoring leads. */ scoring?: import('./leadScoring').ScoreBook; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Callers nobody has got back to (missedCalls.ts). */ missed?: Missed[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
 
 /** More new matches than this in one go is an import or a first sync, not a day's work. */
 export const SURGE = 25;
@@ -290,7 +292,7 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
 
 /** Everything that matches the trigger right now. The runner acts on what's new. */
 export function matches(a: Pick<Automation, 'trigger'>, w: World, at: string): Match[] {
-  const today = at.slice(0, 10);
+  const today = dayHere(at);
   const live = w.contacts.filter(c => c.id !== undefined && !c.isDeleted);
   const byId = new Map(live.map(c => [c.id!, c]));
   const known = (id?: number) => (id !== undefined && byId.has(id) ? id : undefined);
@@ -380,7 +382,7 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
     case 'source_is': return `their lead source is ${c.source || '…'}`;
     case 'in_group': return `they’re in ${group(c.groupId)}`;
     case 'not_in_group': return `they’re not in ${group(c.groupId)}`;
-    case 'value_at_least': return `their deal is worth £${c.amount.toLocaleString('en-GB')} or more`;
+    case 'value_at_least': return `their deal is worth ${homeSign()}${c.amount.toLocaleString(locale())} or more`;
     case 'quote_unanswered': return 'they haven’t answered the quote';
     case 'invoice_unpaid': return 'the invoice is still unpaid';
     case 'not_rung_back': return 'nobody has rung them back';
@@ -419,8 +421,8 @@ export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Ask
     if (w.invoices.some(i => i.status !== 'draft' && i.status !== 'void' && !i.importedFrom && !old(i.id) && belongsTo(i, contact as any) && String(i.issueDate || '') >= day && i.updatedAt > from)) return 'They bought something';
   }
   if (a.stopWhen?.includes('in_touch')) {
-    const e = w.enquiries?.find(x => x.contactId === id && x.status !== 'spam' && x.receivedAt > from);
-    if (e) return e.booking ? 'They booked a meeting' : 'They got in touch through your website';
+    const e = w.enquiries?.find(x => x.contactId === id && x.status !== 'spam' && (x.via ? Array.isArray(x.said) && x.said.some((s) => s?.from === 'them' && s.at > from) : x.receivedAt > from));
+    if (e) return e.via ? `They messaged you on ${e.formName}` : e.booking ? 'They booked a meeting' : 'They got in touch through your website';
     if (w.tickets.some(t => t.contactId === id && t.openedAt > from)) return 'They have a new ticket';
     if (w.calls.some(c => c.contactId === id && c.timestamp > from && c.outcome === 'Spoke with DM')) return 'Somebody spoke to them';
   }

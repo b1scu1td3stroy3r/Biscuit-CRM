@@ -3,25 +3,28 @@
 // Credit notes in Finance → Credit Control: raise one (with goods coming back,
 // if any), see what has to be paid back to customers, and print a copy.
 
+import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, FileText, Mail, Printer, Undo2, X } from 'lucide-react';
+import { dayHere, TaxWord, taxWord } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { belongsTo, creditVatCode, formatMoney, formatUnitPrice, Invoice, ukDate } from '../packages/storage/src/invoicing';
-import { creditEffect, CreditNote, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
+import { creditEffect, CreditNote, KnownRefund, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { VAT_CODES, VatBasis, VatCode, codesFor } from '../packages/storage/src/vat';
 import { creditNoteFileName, creditNotePdf } from '../packages/storage/src/documentPdf';
 import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
 import { printHtml } from '../lib/printWindow';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const REASONS = ['Returned goods', 'Goodwill / Damaged packaging', 'Pricing / Tariff dispute', 'Service disruption SLA credit', 'Cancelled'];
-const gbp = (n: number) => formatMoney(n, 'GBP');
+const gbp = (n: number) => formatMoney(n, home());
 
-export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIssued }: { contact: Contact; invoices: Invoice[]; refunds: Refund[]; by: string; onClose: () => void; onIssued: (note: CreditNote, changed: Invoice[]) => Promise<void> | void }) {
+export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIssued }: { contact: Contact; invoices: Invoice[]; refunds: KnownRefund[]; by: string; onClose: () => void; onIssued: (note: CreditNote, changed: Invoice[]) => Promise<void> | void }) {
   const [orders, setOrders] = useState<any[]>([]);
   useEffect(() => { db.table('dispatchOrders').toArray().then(setOrders); }, []);
   const lines = useMemo(() => returnable(contact.id, orders), [contact.id, orders]);
@@ -45,7 +48,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!parts.length) return setErr(Number(amount) > 0 ? 'Choose the VAT rate that was on the sale.' : 'Enter an amount, or say what came back.');
+    if (!parts.length) return setErr(Number(amount) > 0 ? `Choose the ${taxWord()} rate that was on the sale.` : 'Enter an amount, or say what came back.');
     setBusy(true);
     setErr('');
     try {
@@ -79,7 +82,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
               <ul className="space-y-1.5 max-h-56 overflow-y-auto">
                 {lines.map((l) => (
                   <li key={key(l)} className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
-                    <span className="flex-1 min-w-[160px]"><b className="text-slate-100">{l.name}</b><span className="block text-slate-500">{l.orderNumber} · {l.max} sent · {formatUnitPrice(l.unitPrice, 'GBP')} each</span></span>
+                    <span className="flex-1 min-w-[160px]"><b className="text-slate-100">{l.name}</b><span className="block text-slate-500">{l.orderNumber} · {l.max} sent · {formatUnitPrice(l.unitPrice, home())} each</span></span>
                     <input type="number" min={0} max={l.max} step={1} value={back[key(l)] ?? ''} placeholder="0" aria-label={`${l.name} returned`} onChange={(e) => setBack({ ...back, [key(l)]: Math.min(l.max, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-white" />
                     {l.sku && back[key(l)] > 0 && <label className="flex items-center gap-1"><input type="checkbox" checked={!damaged[key(l)]} onChange={(e) => setDamaged({ ...damaged, [key(l)]: !e.target.checked })} /> Put back in stock</label>}
                   </li>
@@ -91,13 +94,13 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 
         {!returned.length && (
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-semibold text-slate-300 space-y-1">Amount before VAT (£)
+            <label className="block text-xs font-semibold text-slate-300 space-y-1">Amount before {taxWord()} ({homeUnit()})
               <input type="number" step="0.01" min="0.01" placeholder="e.g. 150.00" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} font-mono font-bold`} />
             </label>
-            <label className="block text-xs font-semibold text-slate-300 space-y-1">VAT rate on the sale
+            <label className="block text-xs font-semibold text-slate-300 space-y-1">{TaxWord()} rate on the sale
               <select value={code} onChange={(e) => setCode(e.target.value as VatCode)} className={input}>
                 <option value="">Choose…</option>
-                {VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                {codesFor(code).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
               </select>
             </label>
           </div>
@@ -111,7 +114,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 
         {gross > 0 && (
           <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-1" role="status">
-            <p>Credit with VAT: <b className="text-white font-mono">{gbp(gross)}</b></p>
+            <p>Credit with {taxWord()}: <b className="text-white font-mono">{gbp(gross)}</b></p>
             {effect.applied > 0 && <p>{gbp(effect.applied)} comes off what they owe.</p>}
             {effect.refund > 0 && !problem && <p className="text-amber-300">{gbp(effect.refund)} has to be paid back to them. It will wait under Refunds to pay.</p>}
             {problem && <p className="text-rose-300">{problem}</p>}
@@ -128,7 +131,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 }
 
 export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditNote[]; contacts: Contact[]; vatBasis: VatBasis }) {
-  const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [refunds, setRefunds] = useState<Refund[]>([]), inMoney = useInMoney();
   const [msg, setMsg] = useState('');
   const [sending, setSending] = useState('');
   const [noteMsg, setNoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -142,7 +145,7 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
     if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit records it but doesn’t send money.`)) return;
     try {
       const at = new Date().toISOString();
-      await settleSupplierBill(r.id, at.slice(0, 10), vatBasis, { timestamp: at });
+      await settleSupplierBill(r.id, dayHere(at), vatBasis, { timestamp: at });
       setMsg(`Refund to ${r.counterparty} recorded.`);
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   };
@@ -172,9 +175,9 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
-        <h4 className="text-sm font-bold text-white flex items-center gap-2"><Undo2 className="w-4 h-4 text-amber-400" /> Refunds to pay ({refunds.length})</h4>
+        <h4 className="text-sm font-bold text-white flex items-center gap-2"><Undo2 className="w-4 h-4 text-amber-400" /> Refunds to pay{!inMoney && ` (${refunds.length})`}</h4>
         {msg && <p role="status" className="text-[11px] text-emerald-300">{msg}</p>}
-        {refunds.length === 0 ? <p className="text-xs text-slate-400">Nobody is waiting for money back.</p> : (
+        {inMoney ? <InMoneyNote who={inMoney}>They pay refunds, and can see which are still waiting. Each credit note says how much is due back.</InMoneyNote> : refunds.length === 0 ? <p className="text-xs text-slate-400">Nobody is waiting for money back.</p> : (
           <ul className="space-y-1.5">{refunds.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 text-xs text-slate-300">
               <span><b className="text-white">{r.counterparty}</b> · {gbp(r.grossAmount)}<span className="block text-[11px] text-slate-500 font-mono">{r.reference}</span></span>
@@ -182,14 +185,14 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
             </li>
           ))}</ul>
         )}
-        <p className="text-[11px] text-slate-500">Importing the bank statement also matches them.</p>
+        {!inMoney && <p className="text-[11px] text-slate-500">Importing the bank statement also matches them.</p>}
       </section>
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
         <h4 className="text-sm font-bold text-white flex items-center gap-2"><FileText className="w-4 h-4 text-amber-400" /> Credit notes ({notes.length})</h4>
         {noteMsg && <p role={noteMsg.ok ? 'status' : 'alert'} className={`text-[11px] ${noteMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{noteMsg.text}</p>}
         <ul className="space-y-1.5 max-h-64 overflow-y-auto">{notes.map((n) => (
           <li key={n.id} className="flex items-center justify-between gap-3 text-xs text-slate-300">
-            <span><b className="text-white">{n.customerName}</b> · {n.grossAmount != null ? gbp(n.grossAmount) : `${gbp(n.amount)} before VAT`}<span className="block text-[11px] text-slate-500"><span className="font-mono">{n.creditNoteNumber}</span> · {ukDate(n.issuedAt.slice(0, 10))} · {n.reason}{n.emailedAt ? ` · emailed ${ukDate(n.emailedAt.slice(0, 10))}` : ''}</span></span>
+            <span><b className="text-white">{n.customerName}</b> · {n.grossAmount != null ? gbp(n.grossAmount) : `${gbp(n.amount)} before ${taxWord()}`}<span className="block text-[11px] text-slate-500"><span className="font-mono">{n.creditNoteNumber}</span> · {ukDate(n.issuedAt.slice(0, 10))} · {n.reason}{n.emailedAt ? ` · emailed ${ukDate(n.emailedAt.slice(0, 10))}` : ''}</span></span>
             {n.parts && (
               <span className="flex flex-wrap justify-end gap-1.5">
                 <button onClick={() => email(n)} disabled={!!sending} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Mail className="w-3.5 h-3.5" /> {sending === n.id ? 'Sending…' : 'Email'}</button>

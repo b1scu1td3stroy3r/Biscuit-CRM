@@ -260,6 +260,7 @@ describe('the app, when a first sync is interrupted', () => {
       await team.runTeamSyncNow();
       expect(team.teamSyncStatus()).toMatchObject({ error: expect.stringMatching(/Google Drive has asked Biscuit to slow down/), stopped: null });
       expect(await db.contacts.count()).toBe(150);
+      expect(store.reads.length).toBeLessThanOrEqual(150 + READ_AT_ONCE); // not asked again once told to wait
       again();
       now += 119_000;
       expect(await team.runTeamSyncNow()).toBeNull();

@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Copy, Download, Upload } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { accountantSettings, addSuggested, answerItem, buildBooks, clearFinished, Item, MAX_FILE, seal, startSharing, takeReply } from '../packages/storage/src/accountantFile';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
@@ -25,7 +26,7 @@ export default function ShareBooks() {
   const save = () => run(async () => {
     const was = await accountantSettings() ?? await startSharing();
     const startMonth = ((await db.settings.get(BUDGET_KEY))?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayHere();
     downloadText(await seal('books', await buildBooks(startMonth), was.code), `books-${today}.biscuit`);
     return `Saved as books-${today}.biscuit. Email that to your accountant, and give them the code another way, such as by phone.`;
   });

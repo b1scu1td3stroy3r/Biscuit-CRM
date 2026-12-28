@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { BoardTask, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { recordWork } from '../packages/storage/src/progressionStore';
@@ -12,7 +13,7 @@ import { groupTasks } from '../packages/storage/src/simpleView';
 import { ukDate } from '../packages/storage/src/invoicing';
 
 export default function SimpleTasks({ me }: { me: EmployeeProfile | null }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const [tasks, setTasks] = useState<BoardTask[] | null>(null);
   const [title, setTitle] = useState('');
   const [due, setDue] = useState(today);

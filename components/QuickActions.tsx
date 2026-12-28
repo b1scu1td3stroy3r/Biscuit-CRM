@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronLeft, Download, Plus, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { actionProblem, blank, factLabel, FACTS, MAX_BOXES, MAX_COLUMNS, MAX_QUESTIONS, MAX_ROWS, MAX_THEN, nameKey, prepare, QuickAction, QuickList, Question, QUESTION_TYPES, QuestionType, startAnswers, STOCK_LIST, unknownNames, Values } from '../packages/storage/src/quickActions';
@@ -13,6 +14,7 @@ import { deleteAction, deleteList, lastMonths, loadActions, loadLists, myFacts, 
 import { draftTemplate, reword, WAYS } from '../packages/storage/src/quickAi';
 import BrowserAi from './BrowserAi';
 import { Ask } from './QuickType';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -101,7 +103,7 @@ function Elsewhere() {
 
 // ---------------------------------------------------------------- writing one
 
-const EXAMPLE: Values = { first_name: 'Sam', full_name: 'Sam Jones', company: 'Jones Joinery', customer: 'Jones Joinery', email: 'sam@example.com', phone: '01632 960123', address: '1 High Street, Exampleton', account_number: 'ACC-10001', stage: 'Sales', deal_value: { money: 2450, currency: 'GBP' }, account_manager: 'Alex Reed', quote_number: 'Q-1042', quote_total: { money: 2450, currency: 'GBP' }, quote_valid_until: { day: '2099-01-31' }, quote_sent: { day: '2026-12-01' }, invoice_number: 'INV-0042', invoice_total: { money: 600, currency: 'GBP' }, invoice_owed: { money: 480, currency: 'GBP' }, invoice_due: { day: '2026-12-01' }, days_overdue: 12 };
+const EXAMPLE: Values = { first_name: 'Sam', full_name: 'Sam Jones', company: 'Jones Joinery', customer: 'Jones Joinery', email: 'sam@example.com', phone: '01632 960123', address: '1 High Street, Exampleton', account_number: 'ACC-10001', stage: 'Sales', deal_value: { money: 2450, currency: home() }, account_manager: 'Alex Reed', quote_number: 'Q-1042', quote_total: { money: 2450, currency: home() }, quote_valid_until: { day: '2099-01-31' }, quote_sent: { day: '2026-12-01' }, invoice_number: 'INV-0042', invoice_total: { money: 600, currency: home() }, invoice_owed: { money: 480, currency: home() }, invoice_due: { day: '2026-12-01' }, days_overdue: 12 };
 
 function ActionForm({ was, d, by, me, onClose }: { was: QuickAction; d: Data; by: { manages: boolean; name: string }; me: EmployeeProfile | null; onClose: () => void }) {
   const [a, setA] = useState(was), [error, setError] = useState(''), [busy, setBusy] = useState(false), [try_, setTry] = useState<Record<string, string>>({}), [mine, setMine] = useState<Values>({}), [about, setAbout] = useState('');
@@ -212,12 +214,12 @@ function ListForm({ was, onClose }: { was: QuickList; onClose: () => void }) {
     if (!got.length) return;
     const blankSoFar = l.rows.every((r) => r.cells.every((c) => !c.trim())), head = blankSoFar ? got.shift()! : l.columns;
     if (head.length > MAX_COLUMNS) return setError(`That has ${head.length} columns, and a list can have up to ${MAX_COLUMNS}.`);
-    if (got.length + (blankSoFar ? 0 : l.rows.length) > MAX_ROWS) return setError(`A list can have up to ${MAX_ROWS.toLocaleString('en-GB')} rows.`);
+    if (got.length + (blankSoFar ? 0 : l.rows.length) > MAX_ROWS) return setError(`A list can have up to ${MAX_ROWS.toLocaleString(locale())} rows.`);
     setL({ ...l, columns: head, rows: [...(blankSoFar ? [] : l.rows), ...got.map((cells) => ({ id: newRecordId(), cells: head.map((_, i) => cells[i] ?? '') }))] }); setPaste(''); setError('');
   };
   return (
     <form onSubmit={save} data-no-quick className="max-w-4xl space-y-4" aria-label="List">
-      <div><button type="button" onClick={onClose} className={back}><ChevronLeft className="h-4 w-4" /> Quick actions</button><h2 className="mt-2 text-xl font-bold">{was.name || 'New list'}</h2><p className="text-xs text-slate-400">The first column is what people choose from. Write amounts with a £ so sums come out as money.</p></div>
+      <div><button type="button" onClick={onClose} className={back}><ChevronLeft className="h-4 w-4" /> Quick actions</button><h2 className="mt-2 text-xl font-bold">{was.name || 'New list'}</h2><p className="text-xs text-slate-400">The first column is what people choose from. Write amounts with a {homeUnit()} so sums come out as money.</p></div>
       <label className={`${label} max-w-sm`}>Name<input className={input} maxLength={120} placeholder="Delivery areas" value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} /></label>
       <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr>{l.columns.map((c, i) => <th key={i} className="min-w-36 p-1"><div className="flex items-center"><input aria-label={`Column ${i + 1} name`} className={`${input} font-bold`} maxLength={60} value={c} onChange={(e) => setL({ ...l, columns: l.columns.map((x, j) => (j === i ? e.target.value : x)) })} />{l.columns.length > 1 && <button type="button" aria-label={`Remove column ${c || i + 1}`} onClick={() => setL({ ...l, columns: l.columns.filter((_, j) => j !== i), rows: l.rows.map((r) => ({ ...r, cells: r.cells.filter((_, j) => j !== i) })) })} className={bin}><Trash2 className="h-3.5 w-3.5" /></button>}</div></th>)}<th><button type="button" disabled={l.columns.length >= MAX_COLUMNS} onClick={() => setL({ ...l, columns: [...l.columns, ''], rows: l.rows.map((r) => ({ ...r, cells: [...r.cells, ''] })) })} className={`${small} whitespace-nowrap`}>Add a column</button></th></tr></thead>
         <tbody>{l.rows.map((r, n) => <tr key={r.id}>{l.columns.map((c, i) => <td key={i} className="p-1"><input aria-label={`${c || `Column ${i + 1}`}, row ${n + 1}`} className={input} maxLength={2000} value={r.cells[i] ?? ''} onChange={(e) => setL({ ...l, rows: l.rows.map((x) => (x.id === r.id ? { ...x, cells: l.columns.map((_, j) => (j === i ? e.target.value : x.cells[j] ?? '')) } : x)) })} /></td>)}<td><button type="button" aria-label={`Remove row ${n + 1}`} onClick={() => setL({ ...l, rows: l.rows.filter((x) => x.id !== r.id) })} className={bin}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table></div>

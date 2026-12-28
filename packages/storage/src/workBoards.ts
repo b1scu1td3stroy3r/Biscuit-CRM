@@ -7,12 +7,14 @@
 // Boards and items can arrive from a colleague's computer, so cleanBoard and
 // cleanItem check the shape of everything before a screen uses it.
 
+import { locale } from './country';
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
+import { home, homeUnit } from './homeCurrency';
 
 export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item';
 export const FIELD_LABEL: Record<FieldType, string> = {
-  status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: 'Money (£)', hours: 'Hours of work', percent: 'Percentage done',
+  status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: `Money (${homeUnit()})`, hours: 'Hours of work', percent: 'Percentage done',
   date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board',
 };
 export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
@@ -162,7 +164,7 @@ export const isDone = (b: Pick<WorkBoard, 'fields'>, i: Pick<WorkItem, 'values'>
 export const dueOn = (b: Pick<WorkBoard, 'fields'>, i: Pick<WorkItem, 'values'>): string | undefined => { const f = deadlineField(b); return f ? (i.values[f.id] as string | undefined) : undefined; };
 export const isLate = (b: Pick<WorkBoard, 'fields'>, i: Pick<WorkItem, 'values'>, today: string) => { const d = dueOn(b, i); return !!d && d < today && !isDone(b, i); };
 
-const nf = (n: number) => n.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+const nf = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 2 });
 const uk = (d: string) => d.split('-').reverse().join('/');
 /** A value as people read it, on cards and in searches. */
 export function showValue(f: Field, v: Value | undefined): string {
@@ -170,7 +172,7 @@ export function showValue(f: Field, v: Value | undefined): string {
   if (isRef(v)) return v.name;
   switch (f.type) {
     case 'status': return f.options?.find((o) => o.id === v)?.label ?? '';
-    case 'money': return Number(v).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+    case 'money': return Number(v).toLocaleString(locale(), { style: 'currency', currency: home() });
     case 'hours': return `${nf(Number(v))} h`;
     case 'percent': return `${v}%`;
     case 'number': return nf(Number(v));

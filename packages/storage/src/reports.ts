@@ -3,6 +3,7 @@
 // Profit and loss, and the balance sheet, account by account, with whichever
 // periods someone wants side by side.
 
+import { locale } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { addDays } from './invoicing';
@@ -14,7 +15,7 @@ export type Layout = 'months' | 'quarters' | 'years' | 'compare';
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
-const short = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+const short = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { ...o, timeZone: 'UTC' });
 const plusYear = (d: string, n: number) => { const [y, m, day] = d.split('-').map(Number); const last = new Date(Date.UTC(y + n, m, 0)).getUTCDate(); return iso(y + n, m - 1, Math.min(day, last)); };
 
 /** The periods to show, for a business year that starts on `start`. Nothing in the future gets a column. */

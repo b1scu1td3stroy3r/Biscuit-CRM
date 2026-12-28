@@ -4,6 +4,7 @@
 // live call console (timer, outcome, notes, recording), and the connection to
 // the business's own phone system for incoming-call screen pops.
 
+import { locale } from '../packages/storage/src/country';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { FollowUpDone, NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
@@ -295,7 +296,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       setNotice({ kind: 'error', text: problem });
       return;
     }
-    saveRelaySettings(s);
+    try { saveRelaySettings(s); } catch (e: any) { return setNotice({ kind: 'error', text: e.message }); }
     setNotice({ kind: 'ok', text: 'Connected to your relay. Incoming calls will pop up on any screen while Biscuit is open.' });
   };
 
@@ -316,7 +317,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
       {notice && (
-        <p className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
+        <p role="status" className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
       )}
 
       {/* Live call console */}
@@ -509,9 +510,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
           </p>
           <p className="text-[11px] font-mono text-indigo-300 break-all bg-slate-950 border border-slate-800 rounded-lg p-2">{relayBase}/in/phone/&lt;your INBOUND_TOKEN&gt;</p>
           <div className="grid grid-cols-1 gap-2">
-            <input value={relay.url} onChange={(e) => setRelay({ ...relay, url: e.target.value })} placeholder="Relay URL, e.g. https://biscuit-webhook-relay.you.workers.dev" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
-            <input value={relay.pullToken} onChange={(e) => setRelay({ ...relay, pullToken: e.target.value })} type="password" autoComplete="off" placeholder="PULL_TOKEN" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
-            <input value={relay.storageKey} onChange={(e) => setRelay({ ...relay, storageKey: e.target.value })} type="password" autoComplete="off" placeholder="STORAGE_KEY" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="Relay address" value={relay.url} onChange={(e) => setRelay({ ...relay, url: e.target.value })} placeholder="Relay URL, e.g. https://biscuit-webhook-relay.you.workers.dev" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="PULL_TOKEN" value={relay.pullToken} onChange={(e) => setRelay({ ...relay, pullToken: e.target.value })} type="password" autoComplete="off" placeholder="PULL_TOKEN" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="STORAGE_KEY" value={relay.storageKey} onChange={(e) => setRelay({ ...relay, storageKey: e.target.value })} type="password" autoComplete="off" placeholder="STORAGE_KEY" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={saveRelay} disabled={relayBusy || !relay.url || !relay.pullToken || !relay.storageKey} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold">
@@ -530,7 +531,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             {status.configured
               ? status.error
                 ? <span className="text-amber-400">Relay problem: {status.error}</span>
-                : `Connected. Last checked ${status.lastPollAt ? new Date(status.lastPollAt).toLocaleTimeString('en-GB') : 'just now'}${status.lastEventAt ? `; last call event ${new Date(status.lastEventAt).toLocaleString('en-GB')}` : ''}.`
+                : `Connected. Last checked ${status.lastPollAt ? new Date(status.lastPollAt).toLocaleTimeString(locale()) : 'just now'}${status.lastEventAt ? `; last call event ${new Date(status.lastEventAt).toLocaleString(locale())}` : ''}.`
               : 'Not connected yet.'}
           </p>
         </div>
@@ -540,7 +541,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-800 flex flex-wrap gap-3 justify-between items-center">
           <h4 className="font-semibold text-slate-200 text-sm">Contacts</h4>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company or number" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 w-64" />
+          <input aria-label="Search contacts to ring" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company or number" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 w-64" />
         </div>
         <table className="w-full text-left text-sm text-slate-300">
           <thead className="bg-slate-900/80 text-xs uppercase text-slate-400 border-b border-slate-800">
@@ -559,15 +560,15 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
                 const valid = !!(c.phone && toE164(c.phone));
                 return (
                   <tr key={c.id} className="hover:bg-slate-800/30">
-                    <td className="px-5 py-3">
+                    <th scope="row" className="px-5 py-3">
                       <button onClick={() => onOpenContact(c)} className="font-semibold text-slate-100 hover:underline text-left">{c.name}</button>
                       <div className="text-[11px] text-slate-400">{c.company || 'Private'} · <span className="font-mono text-emerald-400">{c.accountNumber}</span></div>
-                    </td>
+                    </th>
                     <td className="px-5 py-3 font-mono text-xs">
                       {c.phone ? <span className={valid ? 'text-sky-400' : 'text-amber-400'}>{valid ? toE164(c.phone) : `${c.phone} (check number)`}</span> : <span className="text-slate-500">No number</span>}
-                      {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString('en-GB')}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}
+                      {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString(locale())}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}
                     </td>
-                    <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString('en-GB')}` : 'Never'}</td>
+                    <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString(locale())}` : 'Never'}</td>
                     <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
                       <button onClick={() => startCall(c, 'Inbound')} disabled={!!active} className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-40 text-xs" title="Log an incoming call from this contact">
                         Log incoming

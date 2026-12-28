@@ -4,13 +4,14 @@
 // Used on the Customer Services desk and as that department's board.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { locale } from '../packages/storage/src/country';
 import { SuggestedArticles } from './HelpArticles';
 import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
 import { Contact, CustomerTicket, CustomerTicketStatus, db } from '../packages/storage/src/db';
-import { giveTicket, moveTicket, openTicket, overdue, recordReply, setWaiting, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
+import { giveTicket, moveTicket, customersCalled, openTicket, overdue, recordReply, setWaiting, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
 import { isWaiting, nextClock, standing } from '../packages/storage/src/ticketTargets';
 import { TicketClocks, TicketDue, TicketResults, useTicketTargets } from './TicketTargets';
 import type { WorkSource } from '../packages/storage/src/progression';
@@ -63,11 +64,15 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
   const shown = tickets.find((t) => t.id === openId) || null;
   const byLabel = useMemo(() => new Map(contacts.map((c) => [customerLabel(c), c])), [contacts]);
 
+  const called = useMemo(() => customersCalled(form.customer, contacts), [form.customer, contacts]);
+  const who = byLabel.get(form.customer) ?? (called.length === 1 ? called[0] : undefined), several = !who && called.length > 1;
+
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const c = byLabel.get(form.customer);
+    const c = who;
     try {
+      if (several) throw new Error('More than one customer is called that. Choose the right one from the list.');
       await openTicket({
         customerName: c?.name || form.customer, company: c?.company, accountNumber: c?.accountNumber, contactId: c?.id,
         type: form.type, priority: form.priority, description: form.description,
@@ -105,6 +110,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
           <label className="text-[11px] text-slate-400 space-y-1">Customer
             <input required list="ticket-customers" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="Choose a customer, or type a name" className={field} />
             <datalist id="ticket-customers">{contacts.map((c) => <option key={c.id} value={customerLabel(c)} />)}</datalist>
+            {form.customer.trim().length > 1 && <span role="status" className={`block ${who ? 'text-emerald-300' : 'text-amber-300'}`}>{who ? `For ${customerLabel(who)}` : several ? `${called.length} customers are called that. Choose one from the list.` : 'Not on your customer list, so the ticket won’t be on anyone’s record, and there’ll be no address to reply to.'}</span>}
           </label>
           <label className="text-[11px] text-slate-400 space-y-1">Type
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as CustomerTicket['type'] })} className={field}>{TICKET_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
@@ -169,7 +175,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
             {shown.status !== 'Resolved' && <label className="flex items-center gap-2 text-xs text-slate-400">With <select value={shown.assignedTo || ''} onChange={(e) => { if (e.target.value) act(() => giveTicket(shown.id, e.target.value, me)); }} className={`${field} !w-auto`}>{!shown.assignedTo && <option value="">Nobody yet</option>}{[...new Set([...(shown.assignedTo ? [shown.assignedTo] : []), ...people])].map((p) => <option key={p}>{p}</option>)}</select></label>}
             {shown.status !== 'Resolved' && <SuggestedArticles text={shown.description} />}
             <ol className="space-y-1 border-l border-slate-800 pl-3 text-[11px] text-slate-400">
-              {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
+              {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString(locale())}, {h.by}: {h.text}</li>)}
             </ol>
             <RecordTalk key={shown.id} kind="ticket" id={shown.id} />
             <label className="block text-[11px] text-slate-400 space-y-1">Note{shown.status !== 'Resolved' ? ' (needed to resolve it)' : ''}

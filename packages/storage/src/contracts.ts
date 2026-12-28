@@ -9,12 +9,14 @@
 // afterwards shows. When it ends, and the last day to give notice, are worked
 // out from its terms, so nobody has to keep them up to date.
 
+import { locale } from './country';
 import { blocks, HIDDEN } from './contractWords';
 import { addDays, ukDate } from './invoicing';
 import { safe } from './invoicePdf';
 import { occurrence } from './recurring';
 import { signatureDigest } from './signatureDigest';
 import { receiptKind } from './expenses';
+import { home } from './homeCurrency';
 
 export type Side = 'customer' | 'supplier' | 'staff' | 'other';
 export const SIDES: Record<Side, string> = { customer: 'Customer', supplier: 'Supplier', staff: 'Someone on your team', other: 'Someone else' };
@@ -157,7 +159,7 @@ export function monthly(cs: Contract[], today: string): { in: number; out: numbe
 
 // ---------------------------------------------------------------- the words
 
-export const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+export const money = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 export const GAPS: Record<string, string> = { us: 'Your business', them: 'Who it’s with', start: 'Start date', end: 'End date', value: 'What it’s worth', notice: 'Days’ notice' };
 
 /** Fills in the gaps. Any it can't fill are left, and stop it being locked. */

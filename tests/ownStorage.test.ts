@@ -439,3 +439,43 @@ describe('files sent with messages', () => {
     expect([(await s.dropFile('Sales', id)).ok, (await s.dropFile('Sales', id)).ok, (await s.getFile('Sales', id)).ok]).toEqual([true, true, false]);
   });
 });
+
+describe('change files damaged or deleted by hand', () => {
+  it.each(['changed', 'deleted', 'the key file too'])('are put back, so a new computer isn’t stuck (%s)', async (how) => {
+    const { fetchImpl, files, cfg } = davServer(), signer = await memorySigner(), other = await memorySigner();
+    let t = 1e12; const now = () => (t += 1000), store = (s: typeof signer) => new WebDavStore(cfg, fetchImpl, { signer: s });
+    const a = new SyncEngine(store(signer), newSyncState('dev-a'), now); await store(signer).createSpace('Team');
+    for (const n of [1, 2, 3]) { a.put('Team', 'job', `j${n}`, { n }); await a.sync('Team'); }
+    // Somebody else in the team, so the folder isn't empty without the first one's files.
+    const third = await memorySigner(), c = new SyncEngine(store(third), newSyncState('dev-c'), now); c.put('Team', 'note', 'n1', {}); await c.sync('Team');
+    const two = [...files.keys()].find((k) => k.endsWith('/dev-a.2.json'))!, key = [...files.keys()].find((k) => k.endsWith('/keys/dev-a.json'))!; expect(two).toBeTruthy();
+    if (how === 'deleted') files.delete(two); else files.set(two, files.get(two)!.replace(/[a-z]/g, 'x')); if (how === 'the key file too') files.delete(key);
+    const stuck = new SyncEngine(store(other), newSyncState('dev-b'), now); await stuck.sync('Team'); expect(stuck.list('job').length).toBeLessThan(3);
+    const again = new SyncEngine(store(signer), a.exportState(), now); // Biscuit opened again
+    let n = 0; for (let i = 0; i < 4; i++) { await again.sync('Team'); n += await again.mend('Team'); t += 200_000; }
+    expect(n).toBeGreaterThan(0); await stuck.sync('Team'); expect(stuck.list('job').map((r) => (r.data as any).n).sort()).toEqual([1, 2, 3]);
+    await again.sync('Team'); expect(await again.mend('Team')).toBe(0);
+  });
+});
+
+describe('taking the books out of a signed folder', () => {
+  it('works for files from before they named their space, which count for less once a later one does', async () => {
+    const root = newFolder(), signer = await memorySigner(), store = new FolderStore(root, { signer }), me = 'dev-old', id = (await store.createSpace('Team')).value!.id;
+    const wrote: ChangeBatch[] = [], write = store.appendBatch.bind(store); store.appendBatch = (space, b) => { wrote.push(structuredClone(b)); return write(space, b); };
+    const e = new SyncEngine(store, newSyncState(me));
+    for (let i = 1; i <= 6; i++) { e.put(id, i % 2 ? 'transaction' : 'contact', `r${i}`, { note: i % 2 ? 'SECRET' : 'fine' }); await e.push(); }
+    // As an old version wrote them: signed, without saying which space.
+    const team = await (await (await root.getDirectoryHandle('Biscuit')).getDirectoryHandle('Team')).getDirectoryHandle(id);
+    for (const b of wrote) { const w = await (await team.getFileHandle(`${me}.${b.seq}.json`)).createWritable(); await w.write(await signPayload(JSON.stringify(b), signer)); await w.close(); }
+    const again = new FolderStore(root, { signer }), mine = new SyncEngine(again, e.exportState());
+    await mine.sync(id); mine.holds = (_, k) => k !== 'transaction';
+    for (const r of mine.list('transaction')) mine.takeOut(r.id);
+    await mine.sync(id);
+    expect(await mine.cleanFiles(id)).toEqual({ done: true, cleaned: 7 }); // all of them: only the three would leave the newer ones looking forged
+    const left: string[] = [];
+    for (const { value } of await Promise.all((await again.listBatches(id)).value!.map((r) => again.readBatch(id, r)))) left.push(JSON.stringify(value));
+    expect([left.length, left.join('')]).toEqual([7, expect.not.stringMatching(/SECRET/)]);
+    const you = new SyncEngine(new FolderStore(root, { signer: await memorySigner() }), newSyncState('dev-new')), r = await you.sync(id);
+    expect([r.errors, r.rejectedBatches, you.list().map((x) => x.id).sort()]).toEqual([{}, [], ['r2', 'r4', 'r6']]);
+  });
+});

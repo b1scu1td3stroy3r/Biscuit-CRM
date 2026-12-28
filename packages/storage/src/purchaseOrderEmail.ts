@@ -4,7 +4,9 @@
 // buyer comes from the business's own invoice settings; what isn't filled in is
 // left out, never made up.
 
+import { locale, taxWord } from './country';
 import type { CompanyDetails } from './invoicing';
+import { homeSign, ukTax } from './homeCurrency';
 
 export interface PurchaseOrderDocument {
   poNumber: string;
@@ -26,16 +28,16 @@ export interface PurchaseOrderDocument {
   sentBy?: string;
 }
 
-const money = (n: number) => `£${n.toFixed(2)}`;
+const money = (n: number) => `${homeSign()}${n.toFixed(2)}`;
 /** A price each can be a fraction of a penny. */
-const each = (n: number) => `£${n.toLocaleString('en-GB', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+const each = (n: number) => `${homeSign()}${n.toLocaleString(locale(), { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 
 export const purchaseOrderLines = (po: Pick<PurchaseOrderDocument, 'lines' | 'item' | 'quantity' | 'unitPrice'>) =>
   po.lines?.length ? po.lines : [{ sku: undefined, name: po.item, quantity: po.quantity, unitCost: po.unitPrice }];
 
 /** VAT to expect from the supplier at the standard rate, or null if they have no VAT number saved. */
 export function purchaseOrderVat(po: Pick<PurchaseOrderDocument, 'net' | 'vendorVatNumber'>): { vat: number | null; gross: number } {
-  const vat = po.vendorVatNumber?.trim() ? Math.round(po.net * 20) / 100 : null;
+  const vat = ukTax() && po.vendorVatNumber?.trim() ? Math.round(po.net * 20) / 100 : null;
   return { vat, gross: Math.round((po.net + (vat ?? 0)) * 100) / 100 };
 }
 
@@ -56,7 +58,7 @@ export function purchaseOrderEmail(po: PurchaseOrderDocument, company: CompanyDe
     '',
     ...purchaseOrderLines(po).flatMap((l) => [`Item:            ${l.name}`, `Quantity:        ${l.quantity}`, `Unit price:      ${each(l.unitCost)}`]),
     ...(vat === null
-      ? [`Total:           ${money(po.net)} before VAT. If you're registered for VAT, add it on your invoice.`]
+      ? [`Total:           ${money(po.net)} before ${taxWord()}. ${ukTax() ? "If you're registered for VAT, add it on your invoice." : `Add any ${taxWord()} on your invoice.`}`]
       : [`Net:             ${money(po.net)}`, `VAT at 20%:      ${money(vat)}`, `Total:           ${money(gross)}`]),
     ...(po.leadTimeDays ? [`Lead time:       ${po.leadTimeDays} working days`] : []),
     `Payment terms:   ${po.paymentTerms || 'as agreed'}`,

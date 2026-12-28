@@ -4,6 +4,7 @@
 // and follows them through team sync. Private messages are stored here sealed
 // too, so a backup doesn't hold them readable.
 
+import { locale } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { BOT, FileRef, isBot, cleanChannel, cleanReaction, cleanSaid, cleanStored, ChatChannel, DECISION, GENERAL, isOutsider, LinkKind, MAX_MESSAGE, Message, Reaction, RecordLink, Room, Said, Seen, StoredMessage, StoredReaction, taskTitle, Tell } from './messages';
@@ -132,7 +133,7 @@ export async function roomFor(id: string): Promise<{ channelId: string; secret?:
   if (c.closed) throw new Error('That channel is closed.');
   return { channelId: c.id, ...(c.outside ? { outside: true } : {}) };
 }
-const problem = (text: string) => (!text ? 'Write something first.' : text.length > MAX_MESSAGE ? `Messages can be up to ${MAX_MESSAGE.toLocaleString('en-GB')} characters.` : null);
+const problem = (text: string) => (!text ? 'Write something first.' : text.length > MAX_MESSAGE ? `Messages can be up to ${MAX_MESSAGE.toLocaleString(locale())} characters.` : null);
 
 /** Everyone who can be pointed out in a room: the team, or whoever's in a private channel. */
 export function peopleIn(room: Pick<Room, 'members'>, people: EmployeeProfile[]): EmployeeProfile[] {

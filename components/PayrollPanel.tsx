@@ -3,15 +3,17 @@
 // Paydays: the totals from whatever software ran the payroll, what's still
 // owed to staff, HMRC and the pension provider, and when (payroll.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { alsoPosted, listPayments, listRuns, OWED, OWED_KINDS, Owed, owedIn, OwedTo, PAYROLL_KEY, PayRun, readPayroll, recordPaid, recordRun, runTotals, stillOwed, takeBack } from '../packages/storage/src/payroll';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const label = 'block space-y-1 text-xs text-slate-300';
@@ -34,7 +36,7 @@ const soon = (o: Owed) => !!o.due && Date.parse(o.due) - Date.parse(today()) <= 
 const when = (o: Owed) => (!o.due ? 'when you’ve been told to pay it' : o.due < today() ? `was due by ${ukDate(o.due)}` : `due by ${ukDate(o.due)}`);
 
 /** Says when wages, PAYE or a pension payment is late or due within a week. Nothing otherwise. */
-export function PayrollDue({ onOpen }: { onOpen?: () => void }) {
+function Due({ onOpen }: { onOpen?: () => void }) {
   const list = useLedger().owed.filter(soon);
   if (!list.length) return null;
   return (
@@ -47,7 +49,7 @@ export function PayrollDue({ onOpen }: { onOpen?: () => void }) {
 }
 
 /** What's owed to HMRC for PAYE, from the paydays recorded. */
-export function PayeOwed({ onOpen }: { onOpen: () => void }) {
+function Paye({ onOpen }: { onOpen: () => void }) {
   const list = useLedger().owed.filter((o) => o.to === 'hmrc');
   return (
     <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -58,7 +60,7 @@ export function PayeOwed({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export default function PayrollPanel() {
+function PayrollPanel() {
   const { data, owed, failed } = useLedger();
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
   const [paying, setPaying] = useState<{ to: OwedTo; amount: string; date: string } | null>(null);
@@ -114,7 +116,7 @@ export default function PayrollPanel() {
         <div className="relative overflow-x-auto rounded-xl border border-slate-800">
           <table aria-label="Paydays" className="w-full text-left text-xs tabular-nums">
             <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-3">Payday</th><th className="p-3 text-right">Take-home</th><th className="p-3 text-right">HMRC</th><th className="p-3 text-right">Pension</th>{runs.some((r) => r.other) && <th className="p-3 text-right">Other</th>}<th className="p-3 text-right">Whole cost</th><th className="p-3"><span className="sr-only">Take back</span></th></tr></thead>
-            <tbody>{runs.map((r) => <tr key={r.source} className="border-t border-slate-800"><td className="whitespace-nowrap p-3">{ukDate(r.date)}</td><td className="p-3 text-right">{gbp(r.staff)}</td><td className="p-3 text-right">{gbp(r.hmrc)}</td><td className="p-3 text-right">{gbp(r.pension)}</td>{runs.some((x) => x.other) && <td className="p-3 text-right">{gbp(r.other)}</td>}<td className="p-3 text-right font-bold">{gbp(r.cost)}</td><td className="p-3 text-right"><button className="text-slate-300 underline" onClick={() => window.confirm(`Take back the payday of ${ukDate(r.date)}? Entries that cancel it go in the ledger, and you can add it again with the right figures.`) && run(() => takeBack(r.source), 'Taken back.')}>Take back</button></td></tr>)}</tbody>
+            <tbody>{runs.map((r) => <tr key={r.source} className="border-t border-slate-800"><th scope="row" className="whitespace-nowrap p-3">{ukDate(r.date)}</th><td className="p-3 text-right">{gbp(r.staff)}</td><td className="p-3 text-right">{gbp(r.hmrc)}</td><td className="p-3 text-right">{gbp(r.pension)}</td>{runs.some((x) => x.other) && <td className="p-3 text-right">{gbp(r.other)}</td>}<td className="p-3 text-right font-bold">{gbp(r.cost)}</td><td className="p-3 text-right"><button className="text-slate-300 underline" onClick={() => window.confirm(`Take back the payday of ${ukDate(r.date)}? Entries that cancel it go in the ledger, and you can add it again with the right figures.`) && run(() => takeBack(r.source), 'Taken back.')}>Take back</button></td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -127,3 +129,7 @@ export default function PayrollPanel() {
     </section>
   );
 }
+
+export const PayrollDue = needsBooks(Due, null);
+export const PayeOwed = needsBooks(Paye, null);
+export default needsBooks(PayrollPanel, 'What each payday cost, and what’s still owed, is in the books.');

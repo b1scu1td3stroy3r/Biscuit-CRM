@@ -5,7 +5,9 @@
 // own WebDAV server (self-hosted copies). This module remembers the chosen
 // folder and hands out ready-to-use stores and backup targets.
 
+import Dexie from 'dexie';
 import { db } from './db';
+import { otherCompanyDatabases } from './workspace';
 import { forgetLastVerified, type BackupTarget } from './driveBackup';
 import type { Result } from './contract/types';
 import type { BatchRef, ChangeBatch, SpaceInfo } from './sync/types';
@@ -66,6 +68,24 @@ async function exposes(backup: DirHandle | null, team: DirHandle | null): Promis
   } catch { return false; }
 }
 
+/**
+ * The same check against this person's other companies: one company's backups
+ * mustn't land where another's staff can open them. Their folders are kept in
+ * their own databases, so each is opened just to read that, and closed.
+ */
+async function sharedWithAnotherCompany(use: FolderUse, dir: DirHandle): Promise<string | null> {
+  for (const { db: name, name: company } of otherCompanyDatabases()) {
+    if (!(await Dexie.exists(name).catch(() => false))) continue;
+    const other = new Dexie(name);
+    try {
+      await other.open();
+      const theirs = ((await other.table('settings').get(KEYS[use === 'backup' ? 'team' : 'backup']))?.value as DirHandle) || null;
+      if (await (use === 'backup' ? exposes(dir, theirs) : exposes(theirs, dir))) return company;
+    } catch { /* never opened yet, or busy updating: it has no folder to clash with */ } finally { other.close(); }
+  }
+  return null;
+}
+
 /** Asks the person to choose a folder for this use and remembers it. Must be called from a click. */
 export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
   const before = await savedFolder(use);
@@ -76,6 +96,12 @@ export async function chooseFolder(use: FolderUse): Promise<DirHandle> {
     throw new Error(use === 'backup'
       ? `"${dir.name}" is your team sync folder, or shares its files, so colleagues could open your backups there. Backups include records that stay on this device (business set-up, leave, HR), so choose a different folder for backups.`
       : `"${dir.name}" is where your backups are kept. Colleagues would be able to open your backups there, so choose a different folder for team sync.`);
+  }
+  const company = await sharedWithAnotherCompany(use, dir);
+  if (company) {
+    throw new Error(use === 'backup'
+      ? `"${dir.name}" is ${company}’s team sync folder, or shares its files, so its staff could open this company’s backups there. Choose a different folder.`
+      : `"${dir.name}" is where ${company}’s backups are kept. This company’s staff would be able to open them, so choose a different folder for team sync.`);
   }
   await db.settings.put({ key: KEYS[use], value: dir, updatedAt: new Date().toISOString() } as any);
   if (use === 'backup' && before && !(await same(before, dir))) forgetLastVerified('folder');
@@ -119,6 +145,8 @@ export function folderSyncStore(actor?: string) {
     appendBatch: (id: string, b: ChangeBatch) => wrap<BatchRef>(s => s.appendBatch(id, b)),
     listBatches: (id: string) => wrap<BatchRef[]>(s => s.listBatches(id)),
     readBatch: (id: string, r: BatchRef) => wrap<unknown>(s => s.readBatch(id, r)),
+    rewritesAll: true,
+    dropBatch: (id: string, r: BatchRef) => wrap<void>(s => s.dropBatch(id, r)),
     putFile: (id: string, file: string, body: string) => wrap<void>(s => s.putFile(id, file, body)),
     getFile: (id: string, file: string) => wrap<string>(s => s.getFile(id, file)),
     dropFile: (id: string, file: string) => wrap<void>(s => s.dropFile(id, file)),

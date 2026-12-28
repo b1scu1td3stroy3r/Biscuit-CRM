@@ -25,7 +25,7 @@ export default function SyncDiagnosticsModal({ isOpen, onClose }: SyncDiagnostic
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">Sync settings</h2>
-              <p className="text-[11px] text-slate-400">Share records with your team through your own Google Drive or SharePoint</p>
+              <p className="text-[11px] text-slate-400">Share records with your team through storage your business controls</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-200" aria-label="Close">

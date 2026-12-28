@@ -6,9 +6,11 @@
 // a screen's copy may be out of date, and writing it back would undo whatever
 // happened in between (such as a payment recorded while an email was sending).
 
+import { dayHere } from './country';
 import { randomRef } from './refs';
 import { recordWork } from './progressionStore';
 import { supplierBillPostings } from './supplierBills';
+import { addEntries } from './addToBooks';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -19,8 +21,9 @@ import {
 } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
+import { isHome } from './homeCurrency';
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
+const isoToday = () => dayHere();
 const nowIso = () => new Date().toISOString();
 
 /** The VAT scheme in use: the saved choice, or worked out from the ledger if none has been made. */
@@ -38,8 +41,9 @@ export async function currentVatBasis(): Promise<VatBasis> {
  * more than the reference, because a supplier can use the same invoice number
  * and cash-basis payments carry it too.
  */
-async function issueEntries({ id, number }: Pick<Invoice, 'id' | 'number'>): Promise<JournalEntry[]> {
-  const all = await db.journalEntries.where('reference').equals(number).toArray();
+const issueEntries = async (inv: Pick<Invoice, 'id' | 'number'>): Promise<JournalEntry[]> => issueEntriesIn(await db.journalEntries.where('reference').equals(inv.number).toArray(), inv);
+/** The same, out of all the entries with the invoice's number. */
+export function issueEntriesIn(all: JournalEntry[], { id }: Pick<Invoice, 'id'>): JournalEntry[] {
   // Entries that say which invoice they're for are only ever that invoice's.
   return liveEntries(all).filter((e) => (!e.source || e.source === SOURCE.issue(id)) && e.debitAccount === ACCOUNTS.debtors && /^(4|2200)/.test(accountCode(e.creditAccount)) && /^Invoice /.test(e.memo || ''));
 }
@@ -125,7 +129,7 @@ export async function issueInvoice(draft: Invoice, opts: { prefix?: string; toda
     const done = issue(latest, [...(await db.invoices.toArray()), ...(await numbersUsed(series))], opts.today ?? isoToday(), series, { emailOptional: opts.emailOptional });
     await db.invoices.put(done);
     rememberNumber(series, done.number);
-    if (basis === 'invoice') await db.journalEntries.bulkAdd(posting(postingsForIssue(done), SOURCE.issue(done.id)) as JournalEntry[]);
+    if (basis === 'invoice') await addEntries(posting(postingsForIssue(done), SOURCE.issue(done.id)));
     return done;
   });
 }
@@ -156,11 +160,15 @@ async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'> & 
     const posted = (await issueEntries(latest)).length > 0;
     const paid = after.payments[after.payments.length - 1];
     const entries = posting(postingsForPayment(after, paid, posted ? 'invoice' : basis), SOURCE.payment(id, paid.id));
-    await db.journalEntries.bulkAdd(entries.map((e) => ({ ...e, reconciled: !!opts.reconciled })) as JournalEntry[]);
+    await addEntries(entries.map((e) => ({ ...e, reconciled: !!opts.reconciled })));
     await db.invoices.put(after);
     return after;
   });
 }
+
+/** Turns round what was posted when an invoice was issued. */
+export const voidPostings = (inv: Pick<Invoice, 'number'>, issued: JournalEntry[], day: string, createdAt = nowIso()): Omit<JournalEntry, 'id'>[] =>
+  issued.map((e) => ({ ...contentOf(e), debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${inv.number}`, entryDate: day, createdAt }));
 
 /** Voids an unpaid invoice. Reverses exactly what was posted for it, which is nothing for imported or cash-basis invoices. */
 export async function voidInvoice(id: string, today = isoToday()): Promise<Invoice> {
@@ -171,11 +179,9 @@ export async function voidInvoice(id: string, today = isoToday()): Promise<Invoi
     if (latest.status === 'draft') throw new Error('A draft can be deleted instead.');
     if (invoiceTotals(latest).paid > 0) throw new Error('This invoice has payments or credits: raise a credit note instead.');
     const createdAt = nowIso();
-    const reversal = posting((await issueEntries(latest)).map((e) => ({
-      ...contentOf(e), debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${latest.number}`, entryDate: today, createdAt,
-    })), SOURCE.void(id));
-    if (reversal.length) await db.journalEntries.bulkAdd(reversal as JournalEntry[]);
-    const done: Invoice = { ...latest, status: 'void', updatedAt: createdAt };
+    const reversal = posting(voidPostings(latest, await issueEntries(latest), today, createdAt), SOURCE.void(id));
+    await addEntries(reversal);
+    const done: Invoice = { ...latest, status: 'void', voidedAt: today, updatedAt: createdAt };
     await db.invoices.put(done);
     return done;
   });
@@ -191,7 +197,7 @@ export async function creditInvoices(contact: Contact, grossGBP: number, referen
     let left = Math.round(grossGBP * 100);
     const changed: Invoice[] = [];
     const open = (await db.invoices.toArray())
-      .filter((i) => belongsTo(i, contact as any) && isOpen(i) && i.currency === 'GBP')
+      .filter((i) => belongsTo(i, contact as any) && isOpen(i) && isHome(i.currency))
       .sort((a, b) => (a.issueDate || '').localeCompare(b.issueDate || ''));
     for (const inv of open) {
       if (left <= 0) break;
@@ -271,7 +277,7 @@ export async function invoiceForContact(contact: Contact, opts: { prefix?: strin
   const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void').sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || (a.number || '').localeCompare(b.number || ''));
   const existing = mine.find((i) => isOpen(i)) ?? mine.find((i) => i.status === 'draft') ?? mine[0];
   if (!existing && isAlreadyInvoiced(fresh, [])) return null;
-  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company)), { prefix: opts.prefix, emailOptional: true });
+  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company, fresh as any)), { prefix: opts.prefix, emailOptional: true });
   await mirrorToContact(inv, [fresh]);
   return inv;
 }

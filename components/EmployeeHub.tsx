@@ -1,5 +1,6 @@
 'use client';
 
+import { dayHere } from '../packages/storage/src/country';
 import { webLink } from '../lib/webLink';
 import { canDecide } from '../packages/storage/src/leave';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -89,7 +90,7 @@ export default function EmployeeHub({
   const [certForm, setCertForm] = useState({
     certificationName: 'MHRA Good Distribution Practice (GDP)',
     issuingBody: 'MHRA Standards Directorate',
-    completedDate: new Date().toISOString().slice(0, 10),
+    completedDate: dayHere(),
     expiryDate: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
     certificateRef: 'MHRA-GDP-UK-9041',
     notes: 'Statutory compliance refresher completed.'
@@ -286,7 +287,7 @@ export default function EmployeeHub({
 
     const targetContact = contacts.find(c => c.accountNumber === selectedContactForHandover);
     if (targetContact && targetContact.id) {
-      const updatedNotes = `${targetContact.internalNotes || ''}\n[HANDOVER ${new Date().toISOString().slice(0, 10)}]: Reassigned from ${currentRepName} to ${handoverCoverRep}. Instructions: ${handoverNotes}`;
+      const updatedNotes = `${targetContact.internalNotes || ''}\n[HANDOVER ${dayHere()}]: Reassigned from ${currentRepName} to ${handoverCoverRep}. Instructions: ${handoverNotes}`;
       
       await db.contacts.update(targetContact.id, {
         accountManager: `${handoverCoverRep} (Covering for ${currentRepName})`,
@@ -362,7 +363,7 @@ export default function EmployeeHub({
 
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <input
+              <input aria-label="Your name"
                 type="text"
                 value={currentRepName}
                 onChange={(e) => {
@@ -425,7 +426,7 @@ export default function EmployeeHub({
         <div className="w-full md:w-80 p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-amber-500 animate-pulse" /> Rep Experience (XP)
+              <Flame className="w-4 h-4 text-amber-500 animate-pulse" /> Your XP
             </span>
             <span className="font-mono text-amber-400 font-bold">{profile.xp} / {prog.nextXP} XP</span>
           </div>
@@ -444,7 +445,7 @@ export default function EmployeeHub({
 
       {/* Hub Tabs */}
       <div className="flex overflow-x-auto [scrollbar-width:none] md:flex-wrap bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
-        <button
+        <button aria-pressed={activeTab === 'profile'}
           onClick={() => setActiveTab('profile')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'profile' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -452,7 +453,7 @@ export default function EmployeeHub({
         >
           <Trophy className="w-4 h-4" /> Performance & Badges
         </button>
-        <button
+        <button aria-pressed={activeTab === 'whiteboard'}
           onClick={() => setActiveTab('whiteboard')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -460,7 +461,7 @@ export default function EmployeeHub({
         >
           <StickyNote className="w-4 h-4" /> Whiteboard
         </button>
-        <button
+        <button aria-pressed={activeTab === 'handover'}
           onClick={() => setActiveTab('handover')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'handover' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -468,7 +469,7 @@ export default function EmployeeHub({
         >
           <ArrowRightLeft className="w-4 h-4" /> Deal Handover Desk
         </button>
-        <button
+        <button aria-pressed={activeTab === 'goals'}
           onClick={() => setActiveTab('goals')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'goals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -476,7 +477,7 @@ export default function EmployeeHub({
         >
           <Target className="w-4 h-4" /> My goals
         </button>
-        <button
+        <button aria-pressed={activeTab === 'training'}
           onClick={() => setActiveTab('training')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'training' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -484,7 +485,7 @@ export default function EmployeeHub({
         >
           <GraduationCap className="w-4 h-4" /> Training
         </button>
-        <button
+        <button aria-pressed={activeTab === 'handbook'}
           onClick={() => setActiveTab('handbook')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'handbook' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -492,7 +493,7 @@ export default function EmployeeHub({
         >
           <BookOpen className="w-4 h-4" /> Handbook {profile.id != null && <HandbookCount me={profile} />}
         </button>
-        <button
+        <button aria-pressed={activeTab === 'directory'}
           onClick={() => setActiveTab('directory')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -500,7 +501,7 @@ export default function EmployeeHub({
         >
           <BookOpen className="w-4 h-4" /> Company Directory ({allEmployees.length})
         </button>
-        <button
+        <button aria-pressed={activeTab === 'orgchart'}
           onClick={() => setActiveTab('orgchart')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'orgchart' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -508,7 +509,7 @@ export default function EmployeeHub({
         >
           <Users className="w-4 h-4" /> Org chart
         </button>
-        <button
+        <button aria-pressed={activeTab === 'leave'}
           onClick={() => setActiveTab('leave')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -516,7 +517,7 @@ export default function EmployeeHub({
         >
           <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
-        <button
+        <button aria-pressed={activeTab === 'rota'}
           onClick={() => setActiveTab('rota')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'rota' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -524,7 +525,7 @@ export default function EmployeeHub({
         >
           <CalendarClock className="w-4 h-4" /> Rota
         </button>
-        <button
+        <button aria-pressed={activeTab === 'expenses'}
           onClick={() => setActiveTab('expenses')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -532,7 +533,7 @@ export default function EmployeeHub({
         >
           <Receipt className="w-4 h-4" /> Expenses
         </button>
-        <button
+        <button aria-pressed={activeTab === 'time'}
           onClick={() => setActiveTab('time')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'time' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -541,7 +542,7 @@ export default function EmployeeHub({
           <Timer className="w-4 h-4" /> Time
         </button>
         {canManagePeople && (
-          <button
+          <button aria-pressed={activeTab === 'people'}
             onClick={() => setActiveTab('people')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'people' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -551,7 +552,7 @@ export default function EmployeeHub({
           </button>
         )}
         {isMhraEnabled && (
-          <button
+          <button aria-pressed={activeTab === 'compliance'}
             onClick={() => setActiveTab('compliance')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'compliance' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -561,7 +562,7 @@ export default function EmployeeHub({
           </button>
         )}
 
-        <button
+        <button aria-pressed={activeTab === 'support'}
           onClick={() => setActiveTab('support' as any)}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'support' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -571,7 +572,7 @@ export default function EmployeeHub({
         </button>
 
         {(isLeader || pendingDepartmentLeaves.length > 0) && (
-          <button
+          <button aria-pressed={activeTab === 'approvals'}
             onClick={() => setActiveTab('approvals')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'approvals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -596,7 +597,7 @@ export default function EmployeeHub({
             </div>
             <div className="relative w-full md:w-72">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
+              <input aria-label="Search the directory"
                 type="text"
                 placeholder="Search by name, role, dept, ext..."
                 value={directorySearch}
@@ -758,14 +759,14 @@ export default function EmployeeHub({
             </div>
 
             <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-              <button
+              <button aria-pressed={supportType === 'IT'}
                 type="button"
                 onClick={() => setSupportType('IT')}
                 className={`px-3 py-1.5 rounded-lg transition ${supportType === 'IT' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
               >
                 IT Support
               </button>
-              <button
+              <button aria-pressed={supportType === 'HR'}
                 type="button"
                 onClick={() => setSupportType('HR')}
                 className={`px-3 py-1.5 rounded-lg transition ${supportType === 'HR' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
@@ -781,6 +782,7 @@ export default function EmployeeHub({
                 {supportType === 'IT' ? 'IT Incident / Asset Problem' : 'HR Subject / Request Category'}
               </label>
               <input
+                aria-label={supportType === 'IT' ? 'IT problem' : 'HR subject'}
                 type="text"
                 required
                 placeholder={supportType === 'IT' ? 'e.g. Cannot access VPN client or keyboard replacement' : 'e.g. Payroll tax code adjustment inquiry'}
@@ -793,7 +795,7 @@ export default function EmployeeHub({
             {supportType === 'IT' && (
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Impact & Priority</label>
-                <select
+                <select aria-label="Impact & Priority"
                   value={supportPriority}
                   onChange={(e) => setSupportPriority(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
@@ -808,7 +810,7 @@ export default function EmployeeHub({
 
             <div>
               <label className="text-xs font-semibold text-slate-400 block mb-1">Detailed Description</label>
-              <textarea
+              <textarea aria-label="Detailed Description"
                 rows={4}
                 required
                 placeholder="Provide complete context, affected files, device IDs, or dates..."
@@ -848,7 +850,7 @@ export default function EmployeeHub({
             <form onSubmit={handleExecuteHandover} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Select Customer Account</label>
-                <select
+                <select aria-label="Select Customer Account"
                   value={selectedContactForHandover}
                   onChange={(e) => setSelectedContactForHandover(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
@@ -866,7 +868,7 @@ export default function EmployeeHub({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Covering Rep Name</label>
-                  <input
+                  <input aria-label="Covering Rep Name"
                     type="text"
                     value={handoverCoverRep}
                     onChange={(e) => setHandoverCoverRep(e.target.value)}
@@ -877,7 +879,7 @@ export default function EmployeeHub({
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Covering Rep Email</label>
-                  <input
+                  <input aria-label="Covering Rep Email"
                     type="email"
                     value={handoverCoverEmail}
                     onChange={(e) => setHandoverCoverEmail(e.target.value)}
@@ -890,7 +892,7 @@ export default function EmployeeHub({
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Handover Brief & Special Instructions</label>
-                <textarea
+                <textarea aria-label="Handover Brief & Special Instructions"
                   rows={4}
                   value={handoverNotes}
                   onChange={(e) => setHandoverNotes(e.target.value)}
@@ -937,7 +939,7 @@ export default function EmployeeHub({
                 Accounts currently under management:
               </p>
               
-              <div className="mt-4 space-y-2 max-h-72 overflow-y-auto">
+              <div role="group" aria-label="Accounts you look after" tabIndex={0} className="mt-4 space-y-2 max-h-72 overflow-y-auto">
                 {contacts.map((c) => (
                   <div key={c.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between">
                     <div>
@@ -1130,7 +1132,7 @@ export default function EmployeeHub({
                           const newExpiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
                           await db.complianceCertificates.update(cert.id!, {
                             status: 'Active',
-                            completedDate: new Date().toISOString().slice(0, 10),
+                            completedDate: dayHere(),
                             expiryDate: newExpiry
                           });
                           const updated = await db.complianceCertificates.toArray();
@@ -1161,7 +1163,7 @@ export default function EmployeeHub({
                   <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" /> Log Regulatory Certificate Renewal
                   </h4>
-                  <button
+                  <button aria-label="Close"
                     onClick={() => setIsRenewModalOpen(false)}
                     className="p-1 text-slate-400 hover:text-slate-200"
                   >
@@ -1172,7 +1174,7 @@ export default function EmployeeHub({
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Standard / Certification Name</label>
-                    <input
+                    <input aria-label="Standard / Certification Name"
                       type="text"
                       value={certForm.certificationName}
                       onChange={(e) => setCertForm({ ...certForm, certificationName: e.target.value })}
@@ -1181,7 +1183,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Issuing Authority / Body</label>
-                    <input
+                    <input aria-label="Issuing Authority / Body"
                       type="text"
                       value={certForm.issuingBody}
                       onChange={(e) => setCertForm({ ...certForm, issuingBody: e.target.value })}
@@ -1191,7 +1193,7 @@ export default function EmployeeHub({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Completed Date</label>
-                      <input
+                      <input aria-label="Completed Date"
                         type="date"
                         value={certForm.completedDate}
                         onChange={(e) => setCertForm({ ...certForm, completedDate: e.target.value })}
@@ -1200,7 +1202,7 @@ export default function EmployeeHub({
                     </div>
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Expiry Date</label>
-                      <input
+                      <input aria-label="Expiry Date"
                         type="date"
                         value={certForm.expiryDate}
                         onChange={(e) => setCertForm({ ...certForm, expiryDate: e.target.value })}
@@ -1210,7 +1212,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Certificate Number / Reference</label>
-                    <input
+                    <input aria-label="Certificate Number / Reference"
                       type="text"
                       value={certForm.certificateRef}
                       onChange={(e) => setCertForm({ ...certForm, certificateRef: e.target.value })}
@@ -1219,7 +1221,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Auditor / Refresher Notes</label>
-                    <textarea
+                    <textarea aria-label="Auditor / Refresher Notes"
                       rows={2}
                       value={certForm.notes}
                       onChange={(e) => setCertForm({ ...certForm, notes: e.target.value })}

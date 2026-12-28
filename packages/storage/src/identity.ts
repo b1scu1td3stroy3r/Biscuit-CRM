@@ -14,6 +14,7 @@
 // Access to shared data is enforced by Google Drive and SharePoint sharing.
 
 import type { DepartmentRole } from './db';
+import type { Account } from './workspace';
 
 export interface Identity {
   /**
@@ -133,6 +134,13 @@ export const serverAccountLabel = (s: { url: string; username: string }) => `${s
 export function serverIdentity(s: { url: string; username: string }, name: string, role: DepartmentRole, soleTrader: boolean): Identity {
   return { ...localIdentity(name.trim() || s.username, role, soleTrader), provider: 'server', accountId: serverAccountId(s) };
 }
+
+/** The account someone is signed in with, as workspace.ts checks it. */
+export const accountOf = (i: Identity): Account => ({
+  provider: i.provider,
+  id: i.provider === 'local' ? undefined : i.accountId,
+  label: i.provider === 'local' ? i.name : i.provider === 'server' ? serverAccountLabel(serverFromAccountId(i.accountId!)!) : i.email,
+});
 
 export function googleIdentity(email: string, name: string, accountId?: string): Identity {
   const decided = decideRole({ email });

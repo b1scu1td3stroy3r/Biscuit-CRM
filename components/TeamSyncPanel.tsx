@@ -3,7 +3,11 @@
 // Team sync settings and status, plus the conflict screen. Sync is off until
 // someone switches it on, picks a provider and a shared space.
 
+import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
+import BooksFolder from './BooksFolder';
+import { useInMoney } from './InMoney';
+import { IN_MONEY_EVENT } from '../packages/storage/src/inMoney';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -31,6 +35,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
 import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/invoiceMerge';
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
+import { googleTeamSyncOn } from '../packages/storage/src/googleTeamSync';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { type OwnField, spellOwn } from '../packages/storage/src/ownFields';
@@ -50,7 +55,7 @@ import { nameFor, useDevices, usePeople } from './deviceNames';
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
   const ms = Number(version.split('-')[0]);
-  const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString('en-GB') : 'unknown time';
+  const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString(locale()) : 'unknown time';
   // Biscuit leaves out who changed it when it was this device.
   return `${updatedBy || 'You'} · ${when}`;
 }
@@ -60,13 +65,13 @@ const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assigne
 /** A field's value as a person would say it. */
 export function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
-    return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
+    return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString(locale())} (${p.method || 'payment'})`).join(', ') : 'none';
   }
   if (key === 'finishes' && Array.isArray(value)) return value.map((f: any) => `${f.good} by ${f.by || 'someone'}${f.scrap ? `, ${f.scrap} went wrong` : ''}${f.undone ? ' (undone)' : ''}`).join('; ') || 'none yet';
   if (key === 'companyFacts' && value && typeof value === 'object') { const f = value as Partial<CompanyFacts>; return `${f.name || 'A company'}${f.number ? ` (${f.number})` : ''}: ${sayStatus(f.status)}`; }
   if (key === 'companyHouseStatus') return sayStatus(value);
   if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
-  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('en-GB');
+  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString(locale());
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
@@ -184,7 +189,8 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
   const [error, setError] = useState('');
   const who = loadIdentity();
   const mayChange = who?.role === 'MD' || who?.role === 'Finance';
-  const on = !!status.ledger?.on;
+  const on = !!status.ledger?.on, inMoney = useInMoney();
+  if (inMoney || status.move) return null; // BooksFolder says where they are
   const change = async () => {
     if (!window.confirm(on
       ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
@@ -220,6 +226,8 @@ export default function TeamSyncPanel() {
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => onTeamSyncStatus(setStatus), []);
+  // Moving the books, or a sync, can change where they're kept.
+  useEffect(() => { const look = () => setSettings(loadTeamSyncSettings()); window.addEventListener(IN_MONEY_EVENT, look); return () => window.removeEventListener(IN_MONEY_EVENT, look); }, []);
 
   // Team sync needs one extra permission, asked for only here (docs/sync-and-access.md).
   const [access, setAccess] = useState<boolean | null>(null);
@@ -314,14 +322,16 @@ export default function TeamSyncPanel() {
 
   const choose = (space: SpaceInfo) => {
     const next: TeamSyncSettings = { enabled: false, provider, siteId: provider === 'microsoft' ? siteId : undefined, spaceId: space.id, spaceName: space.name, actor: actor.trim() || undefined };
-    saveTeamSyncSettings(next);
+    try { saveTeamSyncSettings(next); } catch (e: any) { return setMessage({ kind: 'error', text: e.message }); }
     setSettings(next);
     setMessage({ kind: 'ok', text: `Switch sync on to start. Everything in this browser that team sync covers will then be shared with whoever can open “${space.name}”.` });
   };
 
   const toggle = (enabled: boolean) => {
-    if (!settings) return;
-    const next = { ...settings, enabled };
+    // As they are now, not as they were when this opened: a sync may have changed where the books are.
+    const now = loadTeamSyncSettings();
+    if (!now) return;
+    const next = { ...now, enabled };
     // Saving restarts the timer, which syncs straight away; a second run here would only find nothing left to do.
     saveTeamSyncSettings(next);
     setSettings(next);
@@ -341,7 +351,7 @@ export default function TeamSyncPanel() {
             <Users className="w-4 h-4 text-emerald-400" /> Team sync
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
-          <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through {googleTeamSyncOn() ? 'a folder in your own Google Drive, SharePoint' : 'your own SharePoint'}, a shared folder or your own server. Who can see and edit is whoever that folder is shared with.</p>
           <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
@@ -352,13 +362,13 @@ export default function TeamSyncPanel() {
         )}
       </div>
 
-      {message && <p className={`text-xs ${message.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{message.text}</p>}
+      {message && <p role="status" className={`text-xs ${message.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{message.text}</p>}
 
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
-            {settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
-            <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
+            {settings.provider === 'google' && !googleTeamSyncOn() ? 'Paused. Was set to sync through' : settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
+            <button onClick={() => { if (settings.enabled && !window.confirm(`Stop sharing through “${settings.spaceName}” on this computer?\n\nNothing more is sent or received until you choose a space again. What you have here stays, and so does everything in the space.`)) return; saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {settings.enabled && status.vat && (status.vat.differs ? (
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
@@ -377,6 +387,7 @@ export default function TeamSyncPanel() {
             <p>Business name, address and bank details: the same for the whole team, last changed by {status.details.by}.</p>
           ))}
           {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
+          {settings.enabled && status.lastResult && <BooksFolder settings={settings} status={status} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.provider === 'folder' && access === false && (
             <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">
@@ -389,11 +400,11 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString('en-GB')} of ${status.progress.total.toLocaleString('en-GB')} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
+                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString(locale())} of ${status.progress.total.toLocaleString(locale())} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
-                    ? syncSummary(status)
+                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>
@@ -404,13 +415,13 @@ export default function TeamSyncPanel() {
       {!settings && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>
+            {googleTeamSyncOn() && <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>}
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'microsoft'} onChange={() => { setProvider('microsoft'); setSpaces(null); }} /> SharePoint</label>
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'folder'} onChange={() => { setProvider('folder'); setSpaces(null); }} /> Folder or network drive</label>
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'webdav'} onChange={() => { setProvider('webdav'); setSpaces(null); }} /> Own server (WebDAV)</label>
           </div>
           {provider === 'microsoft' && (
-            <input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+            <input aria-label="SharePoint site address" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="SharePoint site, e.g. https://yourcompany.sharepoint.com/sites/Sales" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           )}
           {provider === 'folder' && (
             <div className="p-3 rounded-lg border border-slate-700 bg-slate-950 text-[11px] text-slate-300 space-y-1.5">
@@ -455,7 +466,7 @@ export default function TeamSyncPanel() {
               )}
             </div>
           )}
-          <input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+          <input aria-label="Your name, shown to teammates on your changes" value={actor} onChange={(e) => setActor(e.target.value)} placeholder="Your name, shown to teammates on your changes" className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
           <div className="flex flex-wrap gap-2">
             <button onClick={findSpaces} disabled={busy || access !== true || (provider === 'microsoft' && !siteUrl)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold">
               {busy ? 'Working…' : 'Find shared spaces'}
@@ -493,7 +504,7 @@ export default function TeamSyncPanel() {
               ))}
               <p className="text-[11px] text-slate-500">Just been given access? It can take a few minutes to show here. Then press Find shared spaces again.</p>
               <div className="flex items-center gap-2">
-                <input value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+                <input aria-label="Name of the new space" value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={createSpace} disabled={busy || !newSpace.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-50 text-xs font-bold">
                   <FolderPlus className="w-3.5 h-3.5" /> Create space
                 </button>

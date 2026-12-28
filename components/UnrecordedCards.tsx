@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { formatMoney, ukDate } from '../packages/storage/src/invoicing';
 import { forgetCard, recordCard, Unrecorded } from '../packages/storage/src/cardCheck';
+import { home } from '../packages/storage/src/homeCurrency';
 
 export default function UnrecordedCards({ found, canEdit, onDone }: { found: Unrecorded[]; canEdit: boolean; onDone: (id: string) => void }) {
   const [busy, setBusy] = useState('');
@@ -20,7 +21,7 @@ export default function UnrecordedCards({ found, canEdit, onDone }: { found: Unr
       <p className="font-bold">{found.length === 1 ? 'A card payment went through but isn’t recorded here' : `${found.length} card payments went through but aren’t recorded here`}</p>
       {found.map((u) => (
         <div key={u.id} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{formatMoney(u.amount, 'GBP')} from {u.customer}, for {u.number}, on {ukDate(u.date)}</span>
+          <span>{formatMoney(u.amount, home())} from {u.customer}, for {u.number}, on {ukDate(u.date)}</span>
           {canEdit && (
             <span className="flex gap-2">
               <button type="button" disabled={!!busy} onClick={() => run(u, () => recordCard(u))} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50">Record it</button>
@@ -30,7 +31,7 @@ export default function UnrecordedCards({ found, canEdit, onDone }: { found: Unr
         </div>
       ))}
       <p className="text-xs text-amber-200/80">Don’t charge the card again. Press Not needed if you’ve refunded it in Stripe, or already recorded it by hand.</p>
-      {error && <p className="text-xs text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
     </div>
   );
 }

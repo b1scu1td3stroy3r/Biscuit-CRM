@@ -17,6 +17,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { rank } from '../packages/storage/src/progression';
 import { showDue } from '../packages/storage/src/ticketTargets';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const box = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
@@ -49,7 +50,7 @@ function Rule({ r, i, last, staff, skills, onChange, onMove, onDelete }: { r: Le
       </div>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
         <label className="text-[11px] text-slate-400">They mention any of these, with commas between<input className={field} placeholder="boiler, heating, radiator" value={typed} onChange={(e) => { setTyped(e.target.value); onChange({ words: splitWords(e.target.value) }); }} /></label>
-        <label className="text-[11px] text-slate-400">Worth at least (£)<input type="number" min={0} className={field} placeholder="Any" value={r.over ?? ''} onChange={(e) => onChange({ over: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
+        <label className="text-[11px] text-slate-400">Worth at least ({homeUnit()})<input type="number" min={0} className={field} placeholder="Any" value={r.over ?? ''} onChange={(e) => onChange({ over: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })} /></label>
       </div>
       <People legend="Who gets them" staff={staff} value={r.people} onChange={(people) => onChange({ people })} />
       {(skills.length > 0 || r.skill) && <label className="block text-[11px] text-slate-400">And anyone who has this skill
@@ -82,8 +83,8 @@ export function LeadSharingForm({ value, onChange }: { value?: LeadSharing; onCh
         <People legend="Who gets everyone else" staff={staff} value={s.others} onChange={(others) => set({ others })} />
         <fieldset className="space-y-1 text-xs text-slate-300">
           <legend className="mb-1 text-[11px] text-slate-400">When several people could have one</legend>
-          <label className="flex items-center gap-1.5"><input type="radio" name="lead-turns" checked={!s.turns} onChange={() => set({ turns: undefined })} /> Whoever has the fewest open leads</label>
-          <label className="flex items-center gap-1.5"><input type="radio" name="lead-turns" checked={!!s.turns} onChange={() => set({ turns: true })} /> Each in turn</label>
+          <label className="flex min-h-6 items-center gap-1.5"><input type="radio" name="lead-turns" className="!h-6 !w-6" checked={!s.turns} onChange={() => set({ turns: undefined })} /> Whoever has the fewest open leads</label>
+          <label className="flex min-h-6 items-center gap-1.5"><input type="radio" name="lead-turns" className="!h-6 !w-6" checked={!!s.turns} onChange={() => set({ turns: true })} /> Each in turn</label>
         </fieldset>
       </div>
 

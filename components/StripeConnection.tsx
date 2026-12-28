@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CreditCard, ExternalLink, Unplug } from 'lucide-react';
+import { home, takesCards } from '../packages/storage/src/homeCurrency';
 
 export type StripeStatus = { connected: false } | { connected: true; mode: 'live' | 'test'; publishableKey: string; keyEnding: string; moto: boolean };
 
@@ -15,7 +16,7 @@ const CHANGED = 'biscuit-stripe-changed';
 export function useStripeAccount(): [StripeStatus | null, () => void] {
   const [status, setStatus] = useState<StripeStatus | null>(null);
   const refresh = useCallback(() => {
-    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected ? s : { connected: false }), () => setStatus({ connected: false }));
+    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected && takesCards() ? s : { connected: false }), () => setStatus({ connected: false }));
   }, []);
   useEffect(() => {
     refresh();
@@ -50,13 +51,14 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
     }
   };
 
+  if (!takesCards()) return <p className="text-xs text-slate-300">Biscuit can’t take card payments in {home()} yet. You can still record a card payment you took another way.</p>;
   if (!status) return <p className="text-xs text-slate-400">Checking Stripe…</p>;
 
   if (status.connected) {
     return (
       <div className="space-y-3 text-xs text-slate-300">
         <p>
-          <b className="text-white">Your Stripe account is connected</b> in this browser, with the {status.mode} key ending <span className="font-mono">{status.keyEnding}</span>. Payments go straight to your Stripe account.
+          <b className="text-white">Your Stripe account is connected</b> in this browser, with the {status.mode} key ending <span className="font-mono">{status.keyEnding}</span>. Payments go straight to your Stripe account{home() !== 'GBP' && `, in ${home()}`}.
         </p>
         {status.mode === 'test' && <p className="text-amber-300">Test mode: no real money moves.</p>}
         {canManage && (
@@ -89,7 +91,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
         <li>
           Open your <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer" className="text-purple-300 underline inline-flex items-center gap-0.5">Stripe API keys <ExternalLink className="w-3 h-3" /></a> and choose <b>Create secret key</b>.
         </li>
-        <li>Allow <b>Payment Intents: Write</b>. To send customers a link to pay an invoice, also allow <b>Payment Links: Write</b> and <b>Checkout Sessions: Read</b>. To charge saved cards for repeat invoices, also allow <b>Payment Methods: Write</b> and <b>Customers: Read</b>. Nothing else.</li>
+        <li>Allow <b>Payment Intents: Write</b>. To send customers a link to pay an invoice, or sell places at events, also allow <b>Payment Links: Write</b> and <b>Checkout Sessions: Read</b>. To charge saved cards for repeat invoices, also allow <b>Payment Methods: Write</b> and <b>Customers: Read</b>. Nothing else.</li>
         <li>Save it in your password manager: Stripe shows a live key once, and signing out of Biscuit disconnects it.</li>
       </ol>
       <label className="block space-y-1">

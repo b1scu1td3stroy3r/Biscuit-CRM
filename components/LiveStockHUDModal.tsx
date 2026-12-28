@@ -141,13 +141,10 @@ export default function LiveStockHUDModal({ currentUserRole,
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Live Central Stock & Warehouse HUD</h3>
-                <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Local-First IndexedDB
-                </span>
+                <h3 className="text-base font-bold text-white">Stock levels</h3>
               </div>
               <p className="text-xs text-slate-400">
-                Departmental inventory visibility for Sales, Support, Management & Procurement.
+                What’s in stock, what’s set aside, and what you can sell.
               </p>
             </div>
           </div>
@@ -159,7 +156,7 @@ export default function LiveStockHUDModal({ currentUserRole,
                 <input type="file" accept=".csv" onChange={handleCSVUpload} className="hidden" />
               </label>
             )}
-            <button
+            <button aria-label="Close"
               onClick={onClose}
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
             >
@@ -172,7 +169,7 @@ export default function LiveStockHUDModal({ currentUserRole,
         <div className="p-4 border-b border-slate-800/60 bg-slate-900/30 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input
+            <input aria-label="Search stock"
               type="text"
               placeholder="Search SKU, item name, or bin location..."
               value={query}
@@ -182,7 +179,7 @@ export default function LiveStockHUDModal({ currentUserRole,
           </div>
           <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
             {categories.map((cat) => (
-              <button
+              <button aria-pressed={categoryFilter === cat}
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition capitalize whitespace-nowrap ${
@@ -215,7 +212,7 @@ export default function LiveStockHUDModal({ currentUserRole,
                 <tr>
                   <th className="py-3 px-4">SKU / Item</th>
                   <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Bin Location</th>
+                  <th className="py-3 px-4">Shelf</th>
                   <th className="py-3 px-4 text-right">On Hand</th>
                   <th className="py-3 px-4 text-right">Reserved</th>
                   <th className="py-3 px-4 text-right">Available to Sell</th>
@@ -258,12 +255,12 @@ export default function LiveStockHUDModal({ currentUserRole,
 
         {/* Footer */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-900/50 flex items-center justify-between text-xs text-slate-500">
-          <span>Viewing as {currentDepartment} • Total Catalog: {filtered.length} items</span>
+          <span>{filtered.length} items</span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition"
           >
-            Close HUD
+            Close
           </button>
         </div>
       </div>

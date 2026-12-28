@@ -131,8 +131,21 @@ describe('the ready-made courses', () => {
     for (const s of c.sources) expect(s.url).toMatch(/^https:\/\//);
   });
   it('the ones about the law say where it comes from', () => {
-    for (const id of ['gdpr', 'scams']) expect(STARTER_COURSES.find((c) => c.id === id)!.sources.length).toBeGreaterThan(1);
+    for (const id of ['gdpr', 'scams', 'safety', 'respect']) expect(STARTER_COURSES.find((c) => c.id === id)!.sources.length).toBeGreaterThan(1);
     expect(STARTER_COURSES.find((c) => c.id === 'gdpr')!.caution).toMatch(/legally qualified/);
+    expect(STARTER_COURSES.find((c) => c.id === 'safety')!.caution).toMatch(/no health and safety professional has checked it/);
+  });
+  it('nobody passes the safety one without the answers that save lives', () => {
+    const c = STARTER_COURSES.find((x) => x.id === 'safety')!, all = [...c.quiz, ...c.lessons.map((l) => l.check!)], right = (q: RegExp) => { const x = all.find((y) => q.test(y.q))!; return x.options[x.answer]; };
+    expect(right(/damaged cable/)).toBe('Switch off the power'); expect(right(/grey board/)).toMatch(/^Stop/); expect(right(/burn your hand/)).toMatch(/20 minutes/); expect(right(/bleach/)).toMatch(/harmful gas/); expect(right(/alarm goes off/)).toBe('Leave it'); expect(right(/serious danger/)).toMatch(/^Refuse/);
+  });
+  it('the respect one names two people to tell, and never promises secrecy', () => {
+    const c = STARTER_COURSES.find((x) => x.id === 'respect')!, all = c.lessons.map((l) => l.body).join('\n');
+    expect(c.caution).toMatch(/nobody legally qualified has checked it/); expect(c.caution).toMatch(/all reasonable steps/);
+    expect(all).toContain('[who to tell about bullying or harassment]'); expect(all).toContain('[someone else to tell]'); expect(all).toContain('30 October 2026');
+    expect(all).toMatch(/can't always promise to keep it secret/); expect(all).toMatch(/usually 6 months, less a day, and 3 months for anything before October 2026/); expect(all).toContain('ring 999');
+    // Help after a sexual assault, for each place the course says it covers.
+    for (const n of ['0808 500 2222', '08088 01 03 02', '0800 148 88 88']) expect(all).toContain(n);
   });
   it('asks for the facts to be looked at again after a year', () => {
     expect(dueACheck({ checked: '2026-12-27' }, '2027-12-27')).toBe(false);

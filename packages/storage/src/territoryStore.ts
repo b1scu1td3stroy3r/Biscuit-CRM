@@ -1,6 +1,7 @@
 // packages/storage/src/territoryStore.ts
 // Handing customers to whoever covers their area (territories.ts).
 
+import { dayHere } from './country';
 import { db, Contact } from './db';
 import { loadStructure } from './approvals';
 import { Given, leadPicker, Territory } from './territories';
@@ -12,7 +13,7 @@ export async function loadPicker(territories?: Territory[], contacts?: Contact[]
   const setup = await loadStructure(), list = territories ?? setup.territories ?? [];
   if (!list.length) return null;
   const [roster, leave, all] = await Promise.all([db.employees.toArray(), db.leaveRequests.toArray(), contacts ?? db.contacts.toArray()]);
-  return leadPicker({ territories: list, roster, leave, contacts: all, today: new Date().toISOString().slice(0, 10), turns: setup.leadSharing?.turns });
+  return leadPicker({ territories: list, roster, leave, contacts: all, today: dayHere(), turns: setup.leadSharing?.turns });
 }
 
 /** A person chose this, so Biscuit's own sharing out (leadSharing.ts) leaves it alone. */

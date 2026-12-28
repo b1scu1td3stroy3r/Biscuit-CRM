@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { CalendarClock, ChevronLeft, Download, Lock, Mail, PenLine, Plus, Upload, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { blocks, broken, changes, Clause, cleanContract, cleanLog, Contract, ContractLog, describe, earliestEnd, fill, GAPS, inOrder, keyDates, monthly, money, Per, PER, Side, SIDES, State, Terms } from '../packages/storage/src/contracts';
 import { attachSigned, copyContract, deleteContract, giveNotice, lockContract, saveClause, saveContract, signContract, unlockContract, withdrawNotice } from '../packages/storage/src/contractStore';
@@ -17,6 +18,7 @@ import { readReceipt } from './ExpensesDesk';
 import { SignPad } from './JobsDesk';
 import { Asked, AskToSign, ContractAnswers } from './PortalSigning';
 import { canOffer } from '../packages/storage/src/portalSigning';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -127,11 +129,11 @@ function View({ c, log, us, by, onBack, onEdit }: { c: Contract; log: ContractLo
         {panel === 'notice' && <Notice c={c} busy={busy} onSave={(p) => run(() => giveNotice(c.id, p, by))} />}
       </div>
       {(c.final || c.text.trim()) && <div className={card}><Words text={c.final ?? fill(c.text, c, us)} />
-        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="max-w-xs text-xs text-slate-400">{c[w]!.portal ? <p className="rounded-lg border border-slate-700 p-2">Typed their name and agreed in the customer portal, signed in with a link sent to {c[w]!.portal!.sentTo}. {c[w]!.portal!.code === 'matched' ? 'They gave the right code.' : 'No code was asked for.'} Checked by {c[w]!.portal!.confirmedBy}.</p> : <img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" />}<figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
+        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="max-w-xs text-xs text-slate-400">{c[w]!.portal ? <p className="rounded-lg border border-slate-700 p-2">Typed their name and agreed in the customer portal, signed in with a link sent to {c[w]!.portal!.sentTo}. {c[w]!.portal!.code === 'matched' ? 'They gave the right code.' : 'No code was asked for.'} Checked by {c[w]!.portal!.confirmedBy}.</p> : <img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" />}<figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
       </div>}
       {copy && <p className="text-sm"><a href={copy.data} download={copy.name || 'Signed copy'} className="inline-flex items-center gap-1.5 font-semibold text-amber-300 underline"><Download className="h-4 w-4" /> The signed copy{copy.name ? ` (${copy.name})` : ''}</a></p>}
       {versions.length > 1 && <Compare versions={versions} />}
-      <details className={card}><summary className="cursor-pointer text-sm font-bold">History</summary><ul className="mt-2 divide-y divide-slate-800 text-xs">{history.map((l) => <li key={l.id} className="py-2">{l.what}<span className="block text-slate-400">{l.by}, {new Date(l.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></details>
+      <details className={card}><summary className="cursor-pointer text-sm font-bold">History</summary><ul className="mt-2 divide-y divide-slate-800 text-xs">{history.map((l) => <li key={l.id} className="py-2">{l.what}<span className="block text-slate-400">{l.by}, {new Date(l.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></details>
     </section>
   );
 }
@@ -233,7 +235,7 @@ function Editor({ was, d, by, onClose }: { was: Contract | null; d: Data; by: st
           : <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2"><input type="checkbox" checked={f.onlyHere} onChange={(e) => set({ onlyHere: e.target.checked })} /> Keep it on this computer. Otherwise team sync shares it with everyone in your space.</label>}
       </fieldset>
       <fieldset className={`${card} grid gap-3 sm:grid-cols-3`}><legend className="sr-only">Terms</legend>
-        <label className={label}>Worth (£, optional)<input type="number" min="0" step="0.01" className={input} value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>
+        <label className={label}>Worth ({homeUnit()}, optional)<input type="number" min="0" step="0.01" className={input} value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>
         <label className={label}>How often<select className={input} value={f.per} onChange={(e) => set({ per: e.target.value as Per })}>{Object.entries(PER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className={label}>Days’ notice (optional)<input type="number" min="0" className={input} value={f.notice} onChange={(e) => set({ notice: e.target.value })} /></label>
         <label className={label}>Starts<input type="date" className={input} value={f.start} onChange={(e) => set({ start: e.target.value })} /></label>

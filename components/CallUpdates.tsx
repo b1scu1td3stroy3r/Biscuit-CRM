@@ -10,6 +10,7 @@ import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import type { CallReview } from '../packages/storage/src/callReviewStore';
 import { callUpdates, Update } from '../packages/storage/src/callUpdates';
 import { saveUpdate, skipUpdate } from '../packages/storage/src/callUpdateStore';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const box = 'rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-slate-100';
@@ -39,7 +40,7 @@ export default function CallUpdates({ me, r, nextDay, onJump }: { me: EmployeePr
             {u.kind === 'note' && <p className="mt-0.5 break-words text-xs text-slate-300">{u.value}</p>}
             {u.line !== undefined && u.kind !== 'task' && r.lines[u.line] && <button onClick={() => onJump(u.line!)} className="mt-0.5 line-clamp-2 break-words text-left text-xs text-slate-400 underline decoration-slate-700 underline-offset-2 hover:text-slate-200">“{r.lines[u.line].text}”</button>}</div>
           {u.kind === 'task' && <label className="flex items-center gap-1.5 text-xs text-slate-400">Due <input type="date" aria-label={`Due: ${u.what}`} value={now(u)} onChange={(e) => setTyped({ ...typed, [u.key]: e.target.value })} className={box} /></label>}
-          {u.kind === 'value' && <label className="flex items-center gap-1.5 text-xs text-slate-400">£ <input type="number" min={0} step="0.01" aria-label="Deal value" value={now(u)} onChange={(e) => setTyped({ ...typed, [u.key]: e.target.value })} className={`${box} w-28`} /></label>}
+          {u.kind === 'value' && <label className="flex items-center gap-1.5 text-xs text-slate-400">{homeUnit()} <input type="number" min={0} step="0.01" aria-label="Deal value" value={now(u)} onChange={(e) => setTyped({ ...typed, [u.key]: e.target.value })} className={`${box} w-28`} /></label>}
           <span className="flex gap-2">
             <button disabled={busy} aria-label={`Save: ${u.what}`} onClick={() => run(() => saveUpdate(me, r.id, u, now(u)), 'Saved.')} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}><Check className="h-3.5 w-3.5" /> Save</button>
             <button disabled={busy} aria-label={`Leave out: ${u.what}`} onClick={() => run(() => skipUpdate(me, r.id, u.key), 'Left out.')} className={`${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`}><X className="h-3.5 w-3.5" /> No</button>

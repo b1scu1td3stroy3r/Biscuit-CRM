@@ -3,25 +3,32 @@
 // Ask about the money in plain words (ask.ts). Works in any browser. If the
 // browser has its own AI, it helps with wording Biscuit doesn't recognise.
 
+import { useInMoney } from './InMoney';
+import { inMoney } from '../packages/storage/src/inMoney';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
-import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
+import { answer, Answer, AskBill, EXAMPLES, EXAMPLES_WITHOUT_BOOKS, Question, Records, understand } from '../packages/storage/src/ask';
+import { isAboutSelling } from '../packages/storage/src/askSales';
 import { AiState, aiState, getAi, understandWithAi } from '../packages/storage/src/askAi';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
 import { CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
 import { forecast } from '../packages/storage/src/cashForecast';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
+import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement', payroll: 'Open Wages and PAYE' };
 const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT', hmrc: 'what you owe HMRC' };
 
 async function records(): Promise<Records> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const [invoices, ledger, bills, budgets, saved, pay] = await Promise.all([db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray(), db.settings.get(BUDGET_KEY), db.settings.get(PLAN_KEY), db.settings.get(PAYROLL_KEY)]);
   const plan = { items: [], ...((saved?.value as CashPlan) ?? {}) } as CashPlan;
-  const quarterly = readPayroll(pay?.value).quarterly;
+  const quarterly = readPayroll(pay?.value).quarterly, away = inMoney();
+  // Anything left here from before is only part of the books, so it isn't used.
+  if (away) return { today, invoices, ledger: [], bills: [], flow: null, startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth, booksWith: away.ask };
   return {
     quarterly, today, invoices, ledger, bills: bills as AskBill[], startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth,
     flow: ledger.length || invoices.length ? forecast({ today, invoices, ledger, bills: bills as WaitingBill[], plan, quarterly }) : null,
@@ -30,7 +37,8 @@ async function records(): Promise<Records> {
 
 export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<Answer['open']>) => void }) {
   const [text, setText] = useState('');
-  const [said, setSaid] = useState<{ asked: string; answer?: Answer; meant?: string } | null>(null);
+  const examples = useInMoney() ? EXAMPLES_WITHOUT_BOOKS : EXAMPLES;
+  const [said, setSaid] = useState<{ asked: string; answer?: Answer; meant?: string; selling?: boolean } | null>(null);
   const [busy, setBusy] = useState('');
   const [ai, setAi] = useState<AiState>('none');
   const [problem, setProblem] = useState('');
@@ -43,6 +51,8 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
     turn.current?.abort();
     const mine = turn.current = new AbortController();
     setText(asked); setSaid(null); setProblem('');
+    // "Why are we losing quotes?" isn't about profit, whatever the word "losing" suggests.
+    if (isAboutSelling(asked)) return setSaid({ asked, selling: true });
     try {
       const r = await records();
       let q = understand(asked, r), meant: string | undefined;
@@ -64,16 +74,17 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
   return (
     <section aria-label="Ask about your money" className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-slate-100">
       <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="flex gap-2">
-        <label className="min-w-0 flex-1"><span className="mb-1 block text-sm font-bold">Ask about your money</span><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLES[1]} enterKeyHint="go" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" /></label>
+        <label className="min-w-0 flex-1"><span className="mb-1 block text-sm font-bold">Ask about your money</span><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={examples[1]} enterKeyHint="go" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" /></label>
         <button disabled={!text.trim() || !!busy} className="self-end rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-50">Ask</button>
       </form>
-      {!said && !busy && <ul aria-label="Try one of these" className="flex flex-wrap gap-2">{EXAMPLES.map((x) => <li key={x}><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
+      {!said && !busy && <ul aria-label="Try one of these" className="flex flex-wrap gap-2">{examples.map((x) => <li key={x}><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
       <div aria-live="polite" className="space-y-3">
         {busy && <p className="text-sm text-slate-400">{busy}</p>}
         {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}
-        {said && !a && (
+        {said?.selling && <p className="text-sm">That’s about your sales, not your money. Ask it under <b>Quotes</b>, in <b>Ask about your sales</b>.</p>}
+        {said && !a && !said.selling && (
           <div className="space-y-2 text-sm">
-            <p>I can’t answer that one. I can tell you about sales, costs, profit, VAT, who owes you, what you owe, what HMRC is owed, your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
+            <p>I can’t answer that one. I can tell you about sales, costs, profit, who owes you, what you owe, {ukTax() && 'VAT, what HMRC is owed, '}your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
             {ai === 'needs_download' && <p className="text-xs text-slate-400"><button onClick={download} disabled={!!busy} className="text-amber-300 underline">Let your browser’s AI help with the wording</button>. It’s free and runs on this computer, but the browser has to download several gigabytes first. It only sees your question, never your figures.</p>}
           </div>
         )}

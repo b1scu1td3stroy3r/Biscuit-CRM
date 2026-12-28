@@ -85,11 +85,11 @@ export async function handleFormRequest(request: Request, env: FormEnv, now = Ma
       if (problems.length) return json({ error: problems.join(' ') }, 400);
       if (!(await kv.get(`form:${id}`)) && (await kv.list({ prefix: 'form:', limit: MAX_FORMS })).keys.length >= MAX_FORMS) return json({ error: `A relay can hold ${MAX_FORMS} forms. Take one down first.` }, 409);
       await kv.put(`form:${id}`, JSON.stringify(form));
-      return json({ published: true, chat: !!form.chat, booking: !!form.booking, test: !!form.test });
+      return json({ published: true, chat: !!form.chat, booking: !!form.booking, zone: form.booking?.zone, test: !!form.test });
     }
   }
 
-  if (area === 'visits' && !id && request.method === 'GET') return json({ visits: await allVisits(kv), tests: await allOpenings(kv) });
+  if (area === 'visits' && !id && request.method === 'GET') return json({ visits: await allVisits(kv), tests: await allOpenings(kv), zones: true, currencies: true });
 
   if (area === 'submissions') {
     if (!id && request.method === 'GET') {

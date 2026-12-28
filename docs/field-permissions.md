@@ -9,7 +9,7 @@ You choose a detail, such as what an item costs you, and the people who can see 
 You need team sync, and yourself on the team list.
 
 1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it.
-2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. Google and Microsoft say whose account it is, so there's no code.
+2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. They'll find theirs in Messages, under **New channel or message**. Google and Microsoft say whose account it is, so there's no code.
 3. Under **What's locked**, choose **Lock for…** beside a detail. Biscuit says who'll see it and who won't.
 4. You'll find it on the record, with who else can see it. Everyone else sees "Hidden from you", and who to ask.
 
@@ -131,7 +131,7 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 | Changing your role in Biscuit | Roles have no say. A key goes to a computer, by account | None known |
 | Someone who can write to the space says a detail now belongs to **their** group, so colleagues lock it for them | Each computer follows the first owner it saw for a detail, and takes changes only from them, as for bank approval | Someone could lock a detail nobody has locked yet, and it would go from everyone else's computers. They could already have deleted it, and old versions stay in the shared folder. A new computer trusts the first it sees, so the screen shows the owner's account |
 | Someone says a detail isn't locked any more | The same. And Biscuit never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
-| Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them | A new computer may have to wait until one of those is next on |
+| Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them. If the files themselves are damaged or deleted, the computer that wrote them [says it again](sync-and-access.md) after about two minutes | A new computer may have to wait until one of those is next on |
 | Someone in the group passes it on | None | Anyone who can see it can copy it |
 | Working it out from something else | Margins, stock value and order totals are hidden with costs | Bills and the accounts aren't, and one could have been missed. A total for a single item can still give it away |
 | Whoever runs the Google or Microsoft account | They can read the files, but not what's locked | They could reset a colleague's password and sign in as them. A new computer would then be let in by account |
@@ -156,7 +156,7 @@ Anyone in the group can make a new one and move the details to it, because they 
 
 Every quote, invoice, job and call carries the customer's name, and more than 20 kinds of record point to a customer. Locking the customer would mean locking all of them.
 
-The better answer is the one team sync was designed around: **a separate shared folder for each part of the business**, with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
+The better answer is the one team sync was designed around: **a separate shared folder for each part of the business** ([the plan](folders-plan.md)), with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
 
 ## Proving it
 

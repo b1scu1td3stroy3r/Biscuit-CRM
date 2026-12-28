@@ -1,9 +1,12 @@
 import './globals.css';
 import React from 'react';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import localFont from 'next/font/local';
+import { PageHelp } from '../components/DisplaySettings';
 import SafetyNet from '../components/SafetyNet';
+import { DISPLAY_SCRIPT } from '../lib/display';
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from '../lib/site';
 
 /** Headlines on the front page. Hepta Slab, SIL Open Font Licence (fonts/hepta-slab-LICENSE.txt). */
@@ -20,9 +23,12 @@ export const metadata: Metadata = {
 // Rendered per request so each page gets a fresh Content-Security-Policy nonce (proxy.ts).
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection();
+  const nonce = (await headers()).get('x-nonce') || undefined;
   return (
     <html lang="en-GB" className={slab.variable} suppressHydrationWarning>
       <body className="bg-slate-950 text-slate-100 min-h-screen antialiased">
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: DISPLAY_SCRIPT }} />
+        <PageHelp />
         <SafetyNet>{children}</SafetyNet>
       </body>
     </html>

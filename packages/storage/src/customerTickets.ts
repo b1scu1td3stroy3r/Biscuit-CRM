@@ -4,7 +4,7 @@
 // the database and shared through team sync. (They used to live only on the
 // screen, so a reload lost them.)
 
-import { db, CustomerTicket, CustomerTicketStatus } from './db';
+import { Contact, db, CustomerTicket, CustomerTicketStatus } from './db';
 import { newRecordId } from './contract/ids';
 import { randomRef } from './refs';
 import { isWaiting } from './ticketTargets';
@@ -13,6 +13,15 @@ export const TICKET_TYPES: CustomerTicket['type'][] = ['General', 'Complaint', '
 export const TICKET_STATUSES: CustomerTicketStatus[] = ['New', 'Ongoing', 'Disputed', 'Resolved'];
 
 const table = () => db.customerTickets;
+
+/**
+ * Who a typed name means, if it's exactly somebody's: their name, business, email or
+ * account number. Several, if more than one customer has it, so nobody's guessed at.
+ */
+export function customersCalled(typed: string, contacts: Contact[]): Contact[] {
+  const flat = (s: unknown) => String(s ?? '').normalize('NFKC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase(), t = flat(typed);
+  return t ? contacts.filter((c) => !c.isDeleted && [c.company, c.name, c.email, c.accountNumber].some((v) => flat(v) === t)) : [];
+}
 
 export async function openTicket(t: Pick<CustomerTicket, 'customerName' | 'type' | 'priority' | 'description'> & Partial<Pick<CustomerTicket, 'contactId' | 'company' | 'accountNumber'>>, by: string, id = newRecordId()): Promise<CustomerTicket> {
   const description = t.description.trim(), customerName = t.customerName.trim();

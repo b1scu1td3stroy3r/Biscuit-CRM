@@ -4,6 +4,7 @@
 // packages/storage/src/handbook.ts.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { Listen } from './ReadingTools';
 import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { BookOpen, CheckCircle2, ChevronLeft, Plus, Trash2 } from 'lucide-react';
@@ -77,6 +78,7 @@ export default function Handbook({ me }: { me: EmployeeProfile }) {
 }
 
 function Read({ me, p, d, writes, onBack, onEdit }: { me: EmployeeProfile; p: Page; d: Data; writes: boolean; onBack: () => void; onEdit: () => void }) {
+  const page = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
   const run = async (f: () => Promise<unknown>) => { setError(''); try { await f(); } catch (e) { setError(why(e)); } };
   const mine = d.reads.find((r) => r.pageId === p.id && r.version === p.version && r.employeeId === me.id), all = whoRead(p, d.reads, d.people);
@@ -85,7 +87,8 @@ function Read({ me, p, d, writes, onBack, onEdit }: { me: EmployeeProfile; p: Pa
       <button onClick={onBack} className={quiet}><ChevronLeft className="h-4 w-4" /> All pages</button>
       <article className={`${card} space-y-3`}>
         <h2 className="break-words text-lg font-bold">{p.title}</h2>
-        <Body text={p.body} />
+        <Listen target={page} name="this page" />
+        <div ref={page}><Body text={p.body} /></div>
         <p className="border-t border-slate-800 pt-3 text-xs text-slate-400">{p.publishedAt ? `Updated ${ukDate(p.updatedAt.slice(0, 10))}` : 'Draft: only on this computer'}{p.version > 1 ? `, version ${p.version}` : ''}.</p>
         {p.mustRead && p.publishedAt && (mine ? <p role="status" className="flex items-center gap-1.5 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" /> You said you’d read this on {ukDate(mine.at.slice(0, 10))}.</p> : <button onClick={() => run(() => markRead(me, p))} className={main}>I’ve read this</button>)}
       </article>

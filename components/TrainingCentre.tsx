@@ -5,6 +5,7 @@
 // Team leaders and above: assign modules to their team and see progress.
 // Managers, directors and HR: write modules (text or a link, XP, renewal, audience, quiz).
 
+import { dayHere } from '../packages/storage/src/country';
 import { webLink } from '../lib/webLink';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, GraduationCap, Plus, Trash2, Users } from 'lucide-react';
@@ -44,7 +45,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
   const [starting, setStarting] = useState(false);
   const [assigning, setAssigning] = useState<{ moduleId: string; people: number[]; dueOn: string } | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const writer = canWriteModules(me);
   const assigner = canAssign(me);
   const team = useMemo(() => (me.department === 'HR' && !scopeOf(me, roster).length ? roster.filter((p) => p.id !== me.id) : scopeOf(me, roster)), [me, roster]);
@@ -273,7 +274,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
             <p className="text-[10px] text-slate-500">Leave all unticked to assign it by hand from My team.</p>
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="text-[11px] text-slate-400">Quiz (optional) · pass mark <input type="number" min={1} max={100} value={draft.passMark ?? 80} onChange={(e) => setDraft({ ...draft, passMark: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 text-slate-200" />%</legend>
+            <legend className="text-[11px] text-slate-400">Quiz (optional) · pass mark <input aria-label="Pass mark, as a percentage" type="number" min={1} max={100} value={draft.passMark ?? 80} onChange={(e) => setDraft({ ...draft, passMark: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 text-slate-200" />%</legend>
             {(draft.quiz || []).map((q, qi) => <QuestionEditor key={qi} q={q} name={`Question ${qi + 1}`} onChange={(x) => setQuiz(draft.quiz!.map((y, i) => (i === qi ? x : y)))} onRemove={() => setQuiz(draft.quiz!.filter((_, i) => i !== qi))} />)}
             <button onClick={() => setQuiz([...(draft.quiz || []), newQuestion()])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add question</button>
           </fieldset>

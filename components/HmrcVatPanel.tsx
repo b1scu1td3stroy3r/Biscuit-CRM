@@ -33,8 +33,8 @@ interface Props {
   canSubmit: boolean;
 }
 
-const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const whole = (n: number) => `£${n.toLocaleString('en-GB')}`;
+const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const whole = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0 });
 const ukDate = (iso: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 function loadReceipts(): SavedReceipt[] {
@@ -198,7 +198,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
 
       <HmrcAppConnection onChanged={() => { setObligations(null); setSelected(null); refreshStatus(); }} />
 
-      {notice && <p className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
+      {notice && <p role="status" className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
 
       {status?.sandbox && status.configured && (
         <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">

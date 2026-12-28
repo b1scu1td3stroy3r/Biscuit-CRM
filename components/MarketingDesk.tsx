@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -21,10 +21,12 @@ import { dailyLimit, sendCampaign, sentToday, SendProgress } from '../packages/s
 import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
+import FindBusinesses from './FindBusinesses';
 import Automations from './Automations';
 import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
 import Webhooks from './Webhooks';
+import ApiKeys from './ApiKeys';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
@@ -37,10 +39,11 @@ import { ReferralsPanel } from './Referrals';
 import { LoyaltyTab } from './LoyaltyPanel';
 import { needsCall, SurveyResponse } from '../packages/storage/src/surveyStore';
 import type { Enquiry } from '../packages/storage/src/webFormStore';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
-export const LEAD_SOURCES = ['Website', 'Referral', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Other'];
+export const LEAD_SOURCES = ['Website', 'Referral', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Companies House', 'Local search', 'Other'];
 
 function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   const [rows, setRows] = useState<T[] | undefined>(undefined);
@@ -52,14 +55,14 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   return rows;
 }
 
-export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me }: { me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
+export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, by, me, money = false }: { /** Whether they see the money side of Biscuit. */ money?: boolean; me: Pick<EmployeeProfile, 'id' | 'name' | 'department'>; /** Whoever's using it, for the record of who asked. */ by: string; contacts: Contact[]; onDataChanged: () => void; onOpenContact?: (c: Contact) => void }) {
   const waiting = (useLive<Enquiry>(() => db.enquiries.where('status').equals('new').toArray()) || []).length;
   const calls = (useLive<SurveyResponse>(() => db.surveyResponses.toArray()) || []).filter(needsCall).length;
   const due = (useLive<SocialPost>(() => db.socialPosts.toArray()) || []).filter((p) => isDue(p, nowHere())).length;
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -83,8 +86,8 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
-            <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
+          {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+            <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
       </div>
@@ -105,14 +108,16 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           onOpen={setEditing}
         />
       )}
+      {tab === 'find' && <FindBusinesses me={me} onAdded={onDataChanged} onOpenContact={onOpenContact} />}
       {tab === 'website' && <Website me={me} />}
-      {tab === 'events' && <Happenings canSend={mail.canSend} />}
+      {tab === 'events' && <Happenings canSend={mail.canSend} money={money} />}
       {tab === 'social' && <SocialPosts by={by} />}
       {tab === 'forms' && <WebForms campaigns={campaigns} business={business.name} contacts={live} onOpenContact={onOpenContact} />}
       {tab === 'surveys' && <Surveys business={business.name} contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
       {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
+      {tab === 'automations' && <ApiKeys />}
       {tab === 'referrals' && <ReferralsPanel contacts={live} by={by} onOpenContact={onOpenContact} onChanged={onDataChanged} />}
       {tab === 'loyalty' && <LoyaltyTab contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}
@@ -152,12 +157,12 @@ function CampaignList({ campaigns, contacts, invoices, onNew, onOpen }: { campai
                 const r = campaignResult(c, contacts as any, invoices);
                 return (
                   <tr key={c.id} className="hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3"><div className="font-bold text-white">{c.name || 'Untitled'}</div><div className="text-[10px] text-slate-500 font-mono">{c.code}</div></td>
+                    <th scope="row" className="py-2.5 px-3"><div className="font-bold text-white">{c.name || 'Untitled'}</div><div className="text-[10px] text-slate-500 font-mono">{c.code}</div></th>
                     <td className="py-2.5 px-3 capitalize">{c.status}{r.queued > 0 && c.status !== 'draft' ? ` · ${r.queued} to go` : ''}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.sent}{r.failed ? <span className="text-rose-400"> ({r.failed} failed)</span> : null}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.leads}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.customers}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatMoney(r.paidGBP, 'GBP')}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatMoney(r.paidGBP, home())}</td>
                     <td className="py-2.5 px-3 text-right"><button onClick={() => onOpen(c)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>{c.status === 'draft' ? 'Edit' : 'Open'}</button></td>
                   </tr>
                 );
@@ -269,7 +274,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
           <h2 className="text-sm font-bold text-white">{c.name || 'New campaign'} <span className="ml-2 text-[10px] font-normal text-slate-400 capitalize">{c.status}</span></h2>
           <button onClick={() => { if (!sending) onClose(); }} aria-label="Close" className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
         </div>
-        {msg && <div className={`mb-3 p-2.5 rounded-lg text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border border-rose-500/30'}`}>{msg.text}</div>}
+        {msg && <div role="status" className={`mb-3 p-2.5 rounded-lg text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border border-rose-500/30'}`}>{msg.text}</div>}
 
         <div className="grid lg:grid-cols-2 gap-5">
           <div className="space-y-3">
@@ -310,13 +315,13 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
               </label>
               <div className="text-xs"><b className="text-white">{seg.included.length}</b> can receive it{reasons.length > 0 && <span className="text-slate-500"> · left out: {reasons.map(([r, n]) => `${n} ${r.toLowerCase()}`).join(', ')}</span>}</div>
             </div>
-            <label className="block space-y-1 text-[11px] text-slate-400">Cost of this campaign, if any (£)<input className={input} type="number" min={0} step="0.01" value={c.cost ?? ''} onChange={e => set({ cost: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label>
+            <label className="block space-y-1 text-[11px] text-slate-400">Cost of this campaign, if any ({homeUnit()})<input className={input} type="number" min={0} step="0.01" value={c.cost ?? ''} onChange={e => set({ cost: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label>
           </div>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-white">Preview</span>
-              <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-300 max-w-[60%]" value={previewId ?? ''} onChange={e => setPreviewId(e.target.value ? Number(e.target.value) : undefined)}>
+              <select aria-label="Preview for" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-300 max-w-[60%]" value={previewId ?? ''} onChange={e => setPreviewId(e.target.value ? Number(e.target.value) : undefined)}>
                 <option value="">{seg.included[0] ? `${seg.included[0].name}` : 'Example person'}</option>
                 {seg.included.slice(1, 50).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
@@ -386,7 +391,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
           <div key={k} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800"><div className="text-[10px] text-slate-400">{CONSENT_LABELS[k]}</div><div className="text-lg font-black text-white font-mono">{counts[k] || 0}</div></div>
         ))}
       </div>
-      <input className={`${input} max-w-sm`} placeholder="Search contacts" value={q} onChange={e => setQ(e.target.value)} />
+      <input aria-label="Search contacts" className={`${input} max-w-sm`} placeholder="Search contacts" value={q} onChange={e => setQ(e.target.value)} />
       {contacts.length === 0 ? (
         <div className="p-10 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-400">No contacts yet. Add or import some first.</div>
       ) : (
@@ -398,15 +403,15 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
                 const isOut = suppressed.has(String(c.email).toLowerCase());
                 return (
                   <tr key={c.id}>
-                    <td className="py-2 px-3"><div className="font-bold text-white">{c.company || c.name}</div><div className="text-[10px] text-slate-500">{c.name} · {c.email || 'no email'}</div></td>
+                    <th scope="row" className="py-2 px-3"><div className="font-bold text-white">{c.company || c.name}</div><div className="text-[10px] text-slate-500">{c.name} · {c.email || 'no email'}</div></th>
                     <td className="py-2 px-3">
-                      <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={isOut ? 'opted_out' : c.marketingConsent || 'unknown'} onChange={e => setConsent(c, e.target.value as Consent)}>
+                      <select aria-label={`Consent for ${c.name}`} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={isOut ? 'opted_out' : c.marketingConsent || 'unknown'} onChange={e => setConsent(c, e.target.value as Consent)}>
                         {(Object.keys(CONSENT_LABELS) as Consent[]).map(k => <option key={k} value={k}>{CONSENT_LABELS[k]}</option>)}
                       </select>
                     </td>
                     <td className="py-2 px-3 text-[10px] text-slate-500">{c.consentSource ? `${c.consentSource}${c.consentAt ? `, ${c.consentAt.slice(0, 10)}` : ''}` : '—'}</td>
                     <td className="py-2 px-3">
-                      <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={c.leadSource || ''} onChange={e => setSource(c, e.target.value)}>
+                      <select aria-label={`Where ${c.name} came from`} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={c.leadSource || ''} onChange={e => setSource(c, e.target.value)}>
                         <option value="">Not set</option>
                         {[...new Set([...(c.leadSource && !sourceOptions.includes(c.leadSource) ? [c.leadSource] : []), ...sourceOptions])].map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
@@ -423,7 +428,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
         <div className="text-xs font-bold text-white flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-400" /> Unsubscribe list ({suppressions.length})</div>
         <p className="text-[11px] text-slate-400">Nobody on this list gets marketing email, even if they're added again as a contact. Record "unsubscribe" replies here.</p>
         <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addEmail)) return; await suppress(addEmail, 'manual'); setAddEmail(''); onChanged(); }}>
-          <input className={`${input} max-w-xs`} type="email" placeholder="name@example.com" value={addEmail} onChange={e => setAddEmail(e.target.value)} />
+          <input aria-label="Email address to add" className={`${input} max-w-xs`} type="email" placeholder="name@example.com" value={addEmail} onChange={e => setAddEmail(e.target.value)} />
           <button className={`${btn} bg-slate-800 text-slate-200`}>Add</button>
         </form>
         <div className="max-h-48 overflow-y-auto divide-y divide-slate-800 text-[11px]">

@@ -56,7 +56,7 @@ export default function WorkspaceConfigModal({ baseStages, overrides, onClose, o
       >
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-base font-bold text-white">Customise Pipeline Labels</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
         </div>
         <p className="text-xs text-slate-500 mb-4">
           Rename your sales pipeline stages to match your business. Leave a field blank to use the
@@ -76,14 +76,14 @@ export default function WorkspaceConfigModal({ baseStages, overrides, onClose, o
                   </button>
                 )}
               </div>
-              <input
+              <input aria-label={`Name for the ${s.label} step`}
                 type="text"
                 value={draft[s.key]?.label ?? ''}
                 placeholder={s.label}
                 onChange={(e) => set(s.key, 'label', e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-hidden focus:border-amber-400"
               />
-              <input
+              <input aria-label={`Description of the ${s.label} step`}
                 type="text"
                 value={draft[s.key]?.desc ?? ''}
                 placeholder={s.desc}

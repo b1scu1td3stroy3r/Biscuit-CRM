@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, ClipboardList, Download, MessageSquare, Plus, Settings2, Trash2, X, Zap } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -23,6 +24,7 @@ import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
 import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { addItem, canApprove, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -315,12 +317,12 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   if (f.type === 'notes') return <textarea rows={4} maxLength={5000} className={box} {...all} />;
   const num = ['number', 'money', 'hours', 'percent'].includes(f.type);
   const link = f.type === 'link' && was ? safeLink(was) : null;
-  const unit = f.type === 'money' ? '£' : f.type === 'hours' ? 'h' : f.type === 'percent' ? '%' : '';
+  const unit = f.type === 'money' ? homeUnit() : f.type === 'hours' ? 'h' : f.type === 'percent' ? '%' : '';
   return (
     <span className="flex items-center gap-1">
-      {unit === '£' && <span className="text-xs text-slate-500">£</span>}
+      {f.type === 'money' && <span className="text-xs text-slate-500">{unit}</span>}
       <input type={f.type === 'date' ? 'date' : 'text'} inputMode={num ? 'decimal' : f.type === 'link' ? 'url' : undefined} maxLength={f.type === 'text' ? 200 : 500} className={`${box} ${compact ? (num ? '!w-24 tabular-nums' : 'min-w-36') : ''}`} {...all} />
-      {unit && unit !== '£' && <span className="text-xs text-slate-500">{unit}</span>}
+      {unit && f.type !== 'money' && <span className="text-xs text-slate-500">{unit}</span>}
       {link && <a href={link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs text-amber-300 underline">Open</a>}
     </span>
   );
@@ -455,7 +457,7 @@ function Comments({ me, d, board, item, comments, act }: { me: EmployeeProfile; 
       <h3 className="text-sm font-bold">Comments</h3>
       {comments.length > 0 && <ul className="space-y-2">{comments.map((c) => (
         <li key={c.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 text-sm">
-          <p className="flex items-center justify-between gap-2 text-xs text-slate-400"><span><b className="text-slate-200">{isMe(c.by, self) ? 'You' : who(c.by, d)}</b>, {new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+          <p className="flex items-center justify-between gap-2 text-xs text-slate-400"><span><b className="text-slate-200">{isMe(c.by, self) ? 'You' : who(c.by, d)}</b>, {new Date(c.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
             {canRemove(c, self) && <button aria-label="Delete comment" onClick={() => { if (confirm('Delete this comment? This can’t be undone.')) act(() => removeComment(self, c.id)); }} className="p-0.5 hover:text-rose-300"><Trash2 className="h-3 w-3" /></button>}</p>
           <p className="whitespace-pre-wrap break-words">{c.text}</p>
         </li>))}</ul>}
@@ -471,7 +473,7 @@ function Comments({ me, d, board, item, comments, act }: { me: EmployeeProfile; 
 }
 
 const BAR: Record<Tone, string> = { grey: 'bg-slate-500', blue: 'bg-sky-500', amber: 'bg-amber-500', green: 'bg-emerald-500', red: 'bg-rose-500', purple: 'bg-violet-500' };
-const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function RoadmapView({ board, items, onOpen }: { board: WorkBoard; items: WorkItem[]; onOpen: (id: string) => void }) {
   const dates = dateFields(board), groups = groupFields(board);

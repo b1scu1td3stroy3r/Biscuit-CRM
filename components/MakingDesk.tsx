@@ -3,6 +3,7 @@
 // Making things: recipes, what's being made, what to order or make next, and
 // when it could be ready.
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -19,6 +20,7 @@ import {
 } from '../packages/storage/src/making';
 import { cancelMake, draftOrders, holdParts, planMake, recordMade, retireRecipe, retireStation, saveRecipe, saveStation, stopMake, tickStep, undoMade } from '../packages/storage/src/makingStore';
 import { printHtml } from '../lib/printWindow';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -29,7 +31,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const long = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} hr${Math.floor(m / 60) === 1 ? '' : 's'}${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ''}`);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const amount = (qty: number, unit?: string) => `${qty}${unit ? ` ${unit}` : ''}`;
@@ -303,8 +305,8 @@ function RecipeForm({ start, d, seesCosts, hidden, onClose }: { hidden: boolean;
       </fieldset>
       <fieldset className={`${card} space-y-3`}><legend className="sr-only">Costs</legend><h2 className="font-bold">Who makes it{seesCosts ? ', and what else it costs' : ''}</h2>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!out} onChange={(e) => setOut(e.target.checked ? { vendor: '', costEach: hidden ? '0' : '', days: '' } : null)} /> Another business makes it for us</label>
-        {out && <div className="grid gap-3 sm:grid-cols-3"><label className={label}>Who<input className={input} value={out.vendor} onChange={(e) => setOut({ ...out, vendor: e.target.value })} /></label>{!hidden && <label className={label}>What they charge for each (£)<input className={input} type="number" min="0" step="any" value={out.costEach} onChange={(e) => setOut({ ...out, costEach: e.target.value })} /></label>}<label className={label}>Days it takes<input className={input} type="number" min="0" value={out.days} onChange={(e) => setOut({ ...out, days: e.target.value })} /></label></div>}
-        {seesCosts && <div className="grid gap-3 sm:grid-cols-2">{!out && <label className={label}>What an hour’s work costs you (£)<input className={input} type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} /></label>}<label className={label}>Anything else, each time (£): power, packaging<input className={input} type="number" min="0" step="any" value={other} onChange={(e) => setOther(e.target.value)} /></label></div>}
+        {out && <div className="grid gap-3 sm:grid-cols-3"><label className={label}>Who<input className={input} value={out.vendor} onChange={(e) => setOut({ ...out, vendor: e.target.value })} /></label>{!hidden && <label className={label}>What they charge for each ({homeUnit()})<input className={input} type="number" min="0" step="any" value={out.costEach} onChange={(e) => setOut({ ...out, costEach: e.target.value })} /></label>}<label className={label}>Days it takes<input className={input} type="number" min="0" value={out.days} onChange={(e) => setOut({ ...out, days: e.target.value })} /></label></div>}
+        {seesCosts && <div className="grid gap-3 sm:grid-cols-2">{!out && <label className={label}>What an hour’s work costs you ({homeUnit()})<input className={input} type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} /></label>}<label className={label}>Anything else, each time ({homeUnit()}): power, packaging<input className={input} type="number" min="0" step="any" value={other} onChange={(e) => setOther(e.target.value)} /></label></div>}
         {seesCosts && cost && sku && <CostLine c={cost} what="at today’s prices" />}
       </fieldset>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

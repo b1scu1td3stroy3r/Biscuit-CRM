@@ -4,6 +4,7 @@
 // record the customer's answer, and turn an accepted quote into an invoice or
 // a sales order. Replaces the old CPQ pop-up, which only showed an alert.
 
+import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2, XCircle } from 'lucide-react';
@@ -14,7 +15,7 @@ import { BUSINESS_DETAILS_EVENT, loadInvoiceSettings } from '../packages/storage
 import { CompanyDetails, startingVat, stockVat, vatProblem } from '../packages/storage/src/invoicing';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BusinessStructure, ORDER_TYPE_LABEL, OrderType, RANK_LABEL } from '../packages/storage/src/businessStructure';
-import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { VAT_CODES, VatCode, codesFor } from '../packages/storage/src/vat';
 import { printHtml } from '../lib/printWindow';
 import { quoteHtml } from '../packages/storage/src/quoteHtml';
 import { checkCode, codeSaves, tidyCode } from '../packages/storage/src/promos';
@@ -22,12 +23,14 @@ import { bundleFigures, bundleLine, discountBeyondRules, linePrice, money as pou
 import { rank } from '../packages/storage/src/progression';
 import PriceRules, { usePriceBook } from './PriceRules';
 import SalesForecast from './SalesForecast';
+import AskSales from './AskSales';
 import { NewLeads } from './LeadSharing';
 import { LostReason, WonAndLostPanel } from './Competitors';
 import { CustomerSaid } from './CustomerPortal';
 import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import { home, homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'text-slate-300 border-slate-600' },
@@ -41,7 +44,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'text-rose-300 border-rose-500/40' },
 };
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
@@ -57,7 +60,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   const [customerId, setCustomerId] = useState<string>('');
   const [pricing, setPricing] = useState(false);
   const book = usePriceBook();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
 
   const [company, setCompany] = useState<CompanyDetails | undefined>();
   useEffect(() => {
@@ -86,7 +89,8 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   };
 
   const addCustomer = onAddCustomer && (() => onAddCustomer(async (id) => { setMsg(null); setCustomerId(String(id)); await start(await db.contacts.get(id)); }));
-  const blankLine = (): QuoteLine => ({ description: '', quantity: 1, unitPrice: 0, discountPct: 0, vatCode: startingVat(company) });
+  const who = (id?: number) => contacts.find((x) => x.id === id);
+  const blankLine = (c = who(editing?.contactId)): QuoteLine => ({ description: '', quantity: 1, unitPrice: 0, discountPct: 0, vatCode: startingVat(company, c) });
   /** Something picked from stock takes the place of a line nobody has filled in. */
   const filled = (l: QuoteLine) => !!l.description.trim() || l.unitPrice > 0;
 
@@ -94,7 +98,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     if (!me) return;
     const c = added || contacts.find((x) => String(x.id) === customerId);
     if (!c) return contacts.length || !addCustomer ? setMsg({ ok: false, text: 'Choose a customer first, or add a new one.' }) : addCustomer();
-    setEditing({ ...(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' })), lines: [blankLine()] });
+    setEditing({ ...(await newQuote(me, { contactId: c.id, name: c.company || c.name, email: c.email || '' })), lines: [blankLine(c)] });
     setViewing(null);
   };
 
@@ -124,9 +128,9 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     const b = book?.bundles.find((x) => x.id === id);
     if (!editing || !book || !b) return;
     const f = bundleFigures(b, book.items);
-    setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, costs.locked ? book.items.map((i) => ({ ...i, unitCost: undefined })) : book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] }));
+    setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, costs.locked ? book.items.map((i) => ({ ...i, unitCost: undefined })) : book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company, who(editing.contactId)), unitCost: f.cost ?? undefined, priced: '' })] }));
   };
-  const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: stockVat(item, company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
+  const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: stockVat(item, company, who(editing.contactId)), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
   const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today, codeId) : undefined, costs.hidden) : null), [editing, structure, book, codeId, costs.hidden]);
@@ -169,25 +173,25 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
         <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
           <div className="flex flex-wrap justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-100">{editing.number || 'New quote'}{editing.version > 1 ? ` · version ${editing.version}` : ''} · {editing.customerName}</h3>
-            <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
+            <div className="flex min-w-0 flex-wrap gap-2 text-[11px] text-slate-400">
               <label>Valid until <input type="date" value={editing.validUntil} onChange={(e) => setEditing({ ...editing, validUntil: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></label>
-              <label>Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="max-w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
+              <label className="min-w-0 max-w-full">Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="max-w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
                 {(structure?.orders.types || ['on_account']).map((t) => <option key={t} value={t}>{ORDER_TYPE_LABEL[t]}</option>)}</select></label>
               <label>Deposit <input type="number" min={0} max={100} value={editing.depositPct} onChange={(e) => setEditing({ ...editing, depositPct: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 py-1 text-slate-200" />%</label>
             </div>
           </div>
           <div className="overflow-x-auto">
             <table className="stack-on-phone w-full text-xs">
-              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price £</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th>{!costs.hidden && <th className="w-24">Cost £</th>}<th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
+              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price {homeSign()}</th><th className="w-20">Disc. %</th><th className="w-28">{TaxWord()}</th>{!costs.hidden && <th className="w-24">Cost {homeSign()}</th>}<th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
               <tbody>
                 {editing.lines.map((l, i) => (
                   <tr key={i} className="border-t border-slate-800">
                     <td className="py-1 pr-1"><input aria-label={`Line ${i + 1} description`} className={input} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />{hint(l)}</td>
                     <td data-label="Quantity" className="px-1"><input aria-label={`Line ${i + 1} quantity`} type="number" min={0} className={input} value={l.quantity} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></td>
-                    <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
+                    <td data-label={`Price ${homeUnit()}`} className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
                     <td data-label="Discount %" className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
-                    <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
-                    {!costs.hidden && <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>}
+                    <td data-label={TaxWord()} className="px-1"><select aria-label={`Line ${i + 1} ${taxWord()}`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{codesFor(l.vatCode).map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
+                    {!costs.hidden && <td data-label={`Cost ${homeUnit()}`} className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>}
                     <td data-label="Net" className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
                     <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing(changed(editing, { ...editing, lines: editing.lines.filter((_, j) => j !== i) }))} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
                   </tr>
@@ -206,7 +210,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             {catalog.length > 0 && (
               <select aria-label="Add from stock" value="" onChange={(e) => { const it = catalog.find((c) => c.sku === e.target.value); if (it) addLine(it); }} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300">
                 <option value="">Add from stock…</option>
-                {catalog.map((c) => <option key={c.sku} value={c.sku}>{c.name}{c.unitPrice ? ` (£${c.unitPrice})` : ''}</option>)}
+                {catalog.map((c) => <option key={c.sku} value={c.sku}>{c.name}{c.unitPrice ? ` (${homeSign()}${c.unitPrice})` : ''}</option>)}
               </select>
             )}
           </div>
@@ -215,7 +219,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               {editing.promo ? <>
                 <span className="rounded-md border border-slate-700 px-2 py-1 font-mono">{editing.promo.code}</span>
                 {code && 'problem' in code ? <span role="alert" className="text-rose-300">{code.problem}</span>
-                  : codeId && book && (codeSaves(editing, book, today, codeId) > 0 ? <span className="text-emerald-300">Takes {pounds(codeSaves(editing, book, today, codeId))} off, before VAT.</span> : <span className="text-amber-200">It doesn’t make anything on this quote cheaper.</span>)}
+                  : codeId && book && (codeSaves(editing, book, today, codeId) > 0 ? <span className="text-emerald-300">Takes {pounds(codeSaves(editing, book, today, codeId))} off, before {taxWord()}.</span> : <span className="text-amber-200">It doesn’t make anything on this quote cheaper.</span>)}
                 <button type="button" onClick={() => setEditing({ ...editing, promo: undefined, lines: book ? editing.lines.map((l) => reprice(l, book, editing.contactId, today)) : editing.lines })} className="text-slate-400 underline">Take off</button>
               </> : <form className="flex gap-2" onSubmit={(e) => {
                 e.preventDefault();
@@ -239,7 +243,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               <dt>List price</dt><dd className="text-right">{gbp(totals.list)}</dd>
               <dt>Discount ({totals.discountPct}%)</dt><dd className="text-right">{totals.discount ? '−' : ''}{gbp(totals.discount)}</dd>
               <dt>Net</dt><dd className="text-right">{gbp(totals.net)}</dd>
-              <dt>VAT</dt><dd className="text-right">{gbp(totals.vat)}</dd>
+              <dt>{TaxWord()}</dt><dd className="text-right">{gbp(totals.vat)}</dd>
               <dt className="font-bold text-slate-100">Total</dt><dd className="text-right font-bold text-slate-100">{gbp(totals.total)}</dd>
               <dt>Margin</dt><dd className="text-right">{costs.hidden ? costs.say : totals.marginPct == null ? 'add costs to see it' : `${totals.marginPct}%`}</dd>
               {totals.deposit > 0 && (<><dt>Deposit</dt><dd className="text-right">{gbp(totals.deposit)}</dd></>)}
@@ -284,11 +288,12 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
         );
       })()}
 
+      {!editing && !view && <AskSales me={me} money={money} contacts={contacts} onOpen={onOpenContact} />}
       {!editing && !view && !simple && onOpenContact && <NewLeads me={me} contacts={contacts} onOpen={onOpenContact} />}
       {!editing && !view && <SalesForecast money={money} />}
       {!editing && !view && !simple && <WonAndLostPanel />}
       <div className="flex items-center gap-2 text-xs">
-        {(['open', 'all'] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
+        {(['open', 'all'] as const).map((f) => <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
       </div>
       <div className="rounded-xl border border-slate-800 overflow-x-auto">
         <table className="stack-on-phone w-full text-xs">
@@ -297,7 +302,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-slate-500">No quotes yet. Choose a customer and start one.</td></tr>}
             {shown.map((q) => { const st = STATUS[statusOf(q)]; return (
               <tr key={q.id} className="border-t border-slate-800 hover:bg-slate-900/60 cursor-pointer" onClick={() => { setViewing(q.id); setEditing(null); setMsg(null); }}>
-                <td className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></td>
+                <th scope="row" className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></th>
                 <td className="px-3 py-2 text-slate-300">{q.customerName}</td>
                 <td data-label="Total" className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
                 <td data-label="Valid until" className="px-3 py-2 text-slate-400">{q.validUntil}</td>

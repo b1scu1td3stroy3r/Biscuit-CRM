@@ -9,7 +9,10 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import {
   cantRead, fieldsOn, MAX_OWN, newOwnId, OWN_ON, OWN_OPS, OWN_TYPE, OwnField, OwnOn, OwnTest, OwnType, OwnValue, OwnValues, ownValue, readOwn, showOwn, startTest,
 } from '../packages/storage/src/ownFields';
+import { answersOn, answersFor } from '../packages/storage/src/workedOutStore';
+import type { Worked } from '../packages/storage/src/workedOutStore';
 import { everyOwnField, ownFields, saveOwn } from '../packages/storage/src/ownFieldStore';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -25,8 +28,19 @@ export function useOwnFields(on: OwnOn): OwnField[] | null {
 /** Whether there are any at all, counting locked ones. */
 export function useHasOwn(on: OwnOn): boolean {
   const [has, setHas] = useState(false);
-  useEffect(() => { const s = liveQuery(everyOwnField).subscribe({ next: (all) => setHas(fieldsOn(all, on).length > 0), error: () => {} }); return () => s.unsubscribe(); }, [on]);
+  useEffect(() => { const s = liveQuery(async () => fieldsOn(await everyOwnField(), on).length > 0 || (await answersFor(on)) > 0).subscribe({ next: setHas, error: () => {} }); return () => s.unsubscribe(); }, [on]);
   return has;
+}
+
+/** What works itself out on a saved record, kept up to date. */
+export function useWorked(on: OwnOn, id: number | string): Worked[] {
+  const [list, setList] = useState<Worked[]>([]);
+  useEffect(() => { const s = liveQuery(() => answersOn(on, id)).subscribe({ next: setList, error: () => setList([]) }); return () => s.unsubscribe(); }, [on, id]);
+  return list;
+}
+export function WorkedList({ list }: { list: Worked[] }) {
+  if (!list.length) return null;
+  return <dl aria-label="Worked out for you" className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">{list.map((w) => <div key={w.id} className="min-w-0"><dt className="text-[11px] text-slate-500">{w.label} <span title="Worked out from other fields, so it can’t be typed over">(worked out)</span></dt><dd className={`break-words ${w.says ? 'text-slate-200' : 'text-slate-500'}`}>{w.says || w.why}</dd></div>)}</dl>;
 }
 
 export type Drafts = Record<string, string>;
@@ -44,7 +58,7 @@ export function OwnInputs({ fields, drafts, onChange }: { fields: OwnField[]; dr
     <div className="grid gap-2 sm:grid-cols-2">
       {fields.map((f) => { const v = drafts[f.id] ?? '', name = `${f.label}${f.must ? ' (needed to finish)' : ''}`; return f.type === 'tick'
         ? <label key={f.id} className="flex items-center gap-2 self-end py-1.5 text-xs text-slate-300"><input type="checkbox" checked={v === 'yes'} onChange={(e) => put(f.id, e.target.checked ? 'yes' : '')} /> {name}</label>
-        : <label key={f.id} className={`block min-w-0 space-y-1 text-[11px] text-slate-400 ${f.type === 'notes' ? 'sm:col-span-2' : ''}`}>{name}{f.type === 'money' ? ' (£)' : ''}
+        : <label key={f.id} className={`block min-w-0 space-y-1 text-[11px] text-slate-400 ${f.type === 'notes' ? 'sm:col-span-2' : ''}`}>{name}{f.type === 'money' ? ` (${homeUnit()})` : ''}
           {f.type === 'notes' ? <textarea rows={3} maxLength={2000} className={input} value={v} onChange={(e) => put(f.id, e.target.value)} />
             : f.type === 'choice' ? <select className={input} value={v} onChange={(e) => put(f.id, e.target.value)}><option value="">Not chosen</option>{f.options?.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
             : <input className={input} type={f.type === 'date' ? 'date' : f.type === 'number' || f.type === 'money' ? 'number' : f.type === 'link' ? 'url' : 'text'} step="any" maxLength={f.type === 'link' ? 1000 : 200} placeholder={f.type === 'link' ? 'https://' : undefined} value={v} onChange={(e) => put(f.id, e.target.value)} />}
@@ -55,10 +69,10 @@ export function OwnInputs({ fields, drafts, onChange }: { fields: OwnField[]; dr
 
 /** Shows a record's own fields, and lets you change them. Nothing at all if there are none. */
 export function OwnFieldsCard({ on, id, values, readOnly, onSaved }: { on: OwnOn; id: number | string; values: OwnValues; readOnly?: boolean; onSaved?: () => void }) {
-  const fields = useOwnFields(on);
+  const fields = useOwnFields(on), worked = useWorked(on, id);
   const [drafts, setDrafts] = useState<Drafts | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { setDrafts(null); setError(''); }, [id]);
-  if (!fields?.length) return null;
+  if (!fields || (!fields.length && !worked.length)) return null;
   const save = async () => {
     setBusy(true); setError('');
     try {
@@ -71,12 +85,13 @@ export function OwnFieldsCard({ on, id, values, readOnly, onSaved }: { on: OwnOn
   };
   return (
     <section aria-label="Your own fields" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-slate-100">Your own fields</h3>{!drafts && !readOnly && <button onClick={() => setDrafts(draftsOf(fields, values))} className={`${btn} border border-slate-700 text-slate-300`}>Change</button>}</div>
+      <div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-slate-100">Your own fields</h3>{!drafts && !readOnly && fields.length > 0 && <button onClick={() => setDrafts(draftsOf(fields, values))} className={`${btn} border border-slate-700 text-slate-300`}>Change</button>}</div>
       {drafts ? <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-2">
         <OwnInputs fields={fields} drafts={drafts} onChange={setDrafts} />
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
         <div className="flex gap-2"><button disabled={busy} className={`${btn} bg-emerald-500 text-slate-950`}>Save fields</button><button type="button" onClick={() => { setDrafts(null); setError(''); }} className={`${btn} border border-slate-700 text-slate-300`}>Cancel</button></div>
       </form> : <dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">{fields.map((f) => { const v = showOwn(f, values), link = f.type === 'link' && v; return <div key={f.id} className={`min-w-0 ${f.type === 'notes' ? 'sm:col-span-2' : ''}`}><dt className="text-[11px] text-slate-500">{f.label}{f.must && !v ? ' (needed to finish)' : ''}</dt><dd className="whitespace-pre-line break-words text-slate-200">{link ? <a href={link} target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline">{link}</a> : v || (f.type === 'tick' ? 'No' : '—')}</dd></div>; })}</dl>}
+      {!drafts && <WorkedList list={worked} />}
     </section>
   );
 }
@@ -98,7 +113,7 @@ export function OwnFieldsForm({ value, onChange }: { value?: OwnField[]; onChang
       </div>
       {(Object.keys(OWN_ON) as OwnOn[]).map((on) => { const here = fieldsOn(fields, on), gone = fields.filter((f) => f.on === on && f.off); return (
         <div key={on} className="space-y-2 border-t border-slate-800 pt-2">
-          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add a field to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_OWN} onClick={() => onChange([...fields, { id: newOwnId(), on, label: '', type: 'text' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add field</button></div>
+          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add field to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_OWN} onClick={() => onChange([...fields, { id: newOwnId(), on, label: '', type: 'text' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add field</button></div>
           {here.map((f, i) => { const at = `${OWN_ON[on]} field ${i + 1}`; return (
             <div key={f.id} className="space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">

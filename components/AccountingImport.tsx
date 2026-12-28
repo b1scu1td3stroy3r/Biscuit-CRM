@@ -5,6 +5,7 @@
 // connected to either service, so the subscription can be cancelled after.
 
 import React, { useState } from 'react';
+import { monthFirst } from '../packages/storage/src/country';
 import { useOwnFields } from './OwnFields';
 import { CheckCircle2, FileUp, Info, X } from 'lucide-react';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../packages/storage/src/accountingImport';
 import { hasOpeningBalances, saveContacts, saveInvoices, saveItems, saveOpeningBalances } from '../packages/storage/src/accountingImportStore';
 import { formatMoney, invoiceTotals } from '../packages/storage/src/invoicing';
+import { home } from '../packages/storage/src/homeCurrency';
 
 const KIND_LABEL: Record<ImportKind, string> = { contacts: 'Customers', invoices: 'Sales invoices', items: 'Products and stock', balances: 'Opening balances', unknown: 'Not recognised' };
 const SOURCE_LABEL: Record<ImportSource, string> = { xero: 'Xero', quickbooks: 'QuickBooks', spreadsheet: 'a spreadsheet' };
@@ -36,7 +38,7 @@ function preview(l: Loaded, preferUS: boolean) {
     const { invoices, problems } = mapInvoices(l.table, l.source, { preferUS });
     const open = invoices.filter(i => i.status !== 'paid');
     const owed = open.reduce((a, i) => a + invoiceTotals(i).balance, 0);
-    return { count: invoices.length, problems, sample: [`${open.length} still unpaid, ${formatMoney(owed, 'GBP')} owed`, ...invoices.slice(0, 2).map(i => `${i.number} · ${i.customerName} · ${formatMoney(invoiceTotals(i).gross, i.currency)} · ${i.status === 'paid' ? 'paid' : 'unpaid'}`)] };
+    return { count: invoices.length, problems, sample: [`${open.length} still unpaid, ${formatMoney(owed, home())} owed`, ...invoices.slice(0, 2).map(i => `${i.number} · ${i.customerName} · ${formatMoney(invoiceTotals(i).gross, i.currency)} · ${i.status === 'paid' ? 'paid' : 'unpaid'}`)] };
   }
   if (l.kind === 'items') {
     const list = mapItems(l.table, l.source);
@@ -44,7 +46,7 @@ function preview(l: Loaded, preferUS: boolean) {
   }
   if (l.kind === 'balances') {
     const { balances, problems } = mapBalances(l.table, l.source);
-    return { count: balances.length, problems, sample: balances.slice(0, 4).map(b => `${b.account}${biscuitAccount(b.account) !== b.account ? ` → ${biscuitAccount(b.account)}` : ''}: ${b.amount > 0 ? 'Dr' : 'Cr'} ${formatMoney(Math.abs(b.amount), 'GBP')}`) };
+    return { count: balances.length, problems, sample: balances.slice(0, 4).map(b => `${b.account}${biscuitAccount(b.account) !== b.account ? ` → ${biscuitAccount(b.account)}` : ''}: ${b.amount > 0 ? 'Dr' : 'Cr'} ${formatMoney(Math.abs(b.amount), home())}`) };
   }
   return { count: 0, problems: ['Biscuit didn’t recognise this file. Check it’s one of the exports listed above, saved as CSV.'], sample: [] };
 }
@@ -52,7 +54,7 @@ function preview(l: Loaded, preferUS: boolean) {
 export default function AccountingImport({ onImported }: { onImported: () => void }) {
   const own = useOwnFields('customer') ?? [];
   const [files, setFiles] = useState<Loaded[]>([]);
-  const [preferUS, setPreferUS] = useState(false);
+  const [preferUS, setPreferUS] = useState(monthFirst);
   const [openingDate, setOpeningDate] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; });
   const [busy, setBusy] = useState(false);
   const [showHow, setShowHow] = useState(false);

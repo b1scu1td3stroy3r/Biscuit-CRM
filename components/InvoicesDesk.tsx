@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, X } from 'lucide-react';
+import { dayHere, here, country, TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
@@ -18,12 +19,12 @@ import {
   invoiceGaps, lateInvoiceNote, reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
-import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
+import { InvoiceSettings, fetchHomeRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
 import { downloadPdf } from '../packages/storage/src/sendDocument';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
-import { VAT_CODES } from '../packages/storage/src/vat';
+import { VAT_CODES, chargesTax, codesFor, taxLines } from '../packages/storage/src/vat';
 import UnrecordedCards from './UnrecordedCards';
 import { Unrecorded, unrecordedCards } from '../packages/storage/src/cardCheck';
 import { useStripeAccount } from './StripeConnection';
@@ -34,8 +35,9 @@ import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
+import { NO_TAX, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-purple-400';
 
@@ -108,7 +110,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const only = contacts.find((c) => customer != null && c.id === customer) || (contacts.length === 1 ? contacts[0] : null); // or the one customer they have
     return newDraft({
       customerName: only ? only.company || only.name : '', customerEmail: only?.email || '', billingAddress: only?.billingAddress, contactId: only?.id, contactSyncId: (only as any)?.syncId,
-      termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company),
+      termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company, only ?? undefined),
     });
   };
   useEffect(() => {
@@ -200,7 +202,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       const r = links.value;
       for (const i of r.changed) await mirror(i);
       setCardProblems(r.look);
-      if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, 'GBP')}`).join('; ')}.`);
+      if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, home())}`).join('; ')}.`);
       else if (typedIn.status === 'rejected') throw typedIn.reason;
       else if (!quiet && !r.look.length && !typed.length) say('ok', 'No new card payments.');
     } catch (e: any) { if (!quiet) say('error', e.message); }
@@ -219,7 +221,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const billTime = async (contactId: number) => {
     const c = contacts.find((x) => x.id === contactId);
     if (!c || !settings) return;
-    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
+    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
   };
 
   const billJob = async (id: string) => {
@@ -227,7 +229,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const c = j && contacts.find((x) => x.id === j.contactId);
     if (!j || !settings) return;
     if (!c) return say('error', `${j.customerName} isn’t in your customers any more, so add them again first.`);
-    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
+    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
   };
 
   const handleSend = async (inv: Invoice) => {
@@ -331,7 +333,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   return (
     <div className="space-y-4">
       {notice && (
-        <div className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${notice.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
+        <div role="status" className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${notice.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
           <span>{notice.text}</span>
           <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
         </div>
@@ -352,7 +354,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         {[['Owed to you', aged.total], ['Not yet due', aged.current], ['1–30 days late', aged.d1_30], ['31–60 days', aged.d31_60], ['61–90 days', aged.d61_90], ['Over 90 days', aged.d90plus]].map(([k, v], i) => (
           <div key={k as string} className={`p-3 rounded-xl border ${i === 0 ? 'bg-purple-500/10 border-purple-500/30' : i >= 3 && (v as number) > 0 ? 'bg-rose-500/5 border-rose-500/20' : 'bg-slate-900/60 border-slate-800'}`}>
             <div className="text-[10px] text-slate-400">{k}</div>
-            <div className="text-base font-black font-mono text-white">{formatMoney(v as number, 'GBP')}</div>
+            <div className="text-base font-black font-mono text-white">{formatMoney(v as number, home())}</div>
           </div>
         ))}
       </div>
@@ -376,7 +378,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
             {dueReminders.slice(0, 8).map(({ inv, stage }) => (
               <div key={inv.id} className="flex items-center justify-between text-[11px] text-slate-300">
                 <span><b className="font-mono">{inv.number}</b> · {inv.customerName} · {formatMoney(invoiceTotals(inv).balance, inv.currency)} · {STAGE_LABELS[stage]}</span>
-                {canEdit && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
+                {canEdit && <button aria-label={`Send ${inv.number} a reminder`} disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
               </div>
             ))}
           </div>
@@ -385,9 +387,9 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {(['open', 'overdue', 'draft', 'paid', 'all'] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)} className={`${btn} ${filter === f ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'}`}>
+            <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)} className={`${btn} ${filter === f ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'}`}>
               {f === 'open' ? 'Open' : f === 'overdue' ? 'Overdue' : f === 'draft' ? 'Drafts' : f === 'paid' ? 'Paid' : 'All'}
             </button>
           ))}
@@ -408,33 +410,33 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200"
               >
                 <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
-                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), 'GBP')} + VAT</option>)}
+                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), home())} + {taxWord()}</option>)}
               </select>
             )}
             {stripe?.connected && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
             {unbilledTime.length > 0 && (
               <select value="" aria-label="Bill time" onChange={(e) => e.target.value && billTime(Number(e.target.value))} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200">
                 <option value="">Bill time…</option>
-                {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, 'GBP')}</option>)}
+                {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, home())}</option>)}
               </select>
             )}
             {unbilledJobs.length > 0 && (
               <select value="" aria-label="Bill a job" onChange={(e) => e.target.value && billJob(e.target.value)} className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200">
                 <option value="">Bill a job…</option>
-                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), 'GBP')} + VAT</option>)}
+                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), home())} + {taxWord()}</option>)}
               </select>
             )}
             {wonDeals.length > 0 && (
-              <select
+              <select aria-label="Customer to invoice"
                 value=""
                 onChange={e => {
                   const c = contacts.find(x => String(x.id) === e.target.value);
-                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company)));
+                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company, c)));
                 }}
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200"
               >
                 <option value="">Invoice a deal…</option>
-                {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || 'GBP')}</option>)}
+                {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || home())}</option>)}
               </select>
             )}
             <button onClick={() => setEditing(blank(settings))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
@@ -477,7 +479,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 const hold = c ? canTakeOrder(c as any, all, settings.credit, t) : { ok: true, reasons: [] };
                 return (
                   <tr key={inv.id} className="hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3 font-mono font-bold text-purple-300">{inv.number || '—'}</td>
+                    <th scope="row" className="py-2.5 px-3 font-mono font-bold text-purple-300">{inv.number || <><span aria-hidden="true">—</span><span className="sr-only">Draft</span></>}</th>
                     <td className="py-2.5 px-3">
                       <div className="font-bold text-white flex items-center gap-1.5">
                         {inv.customerName || <span className="text-slate-500">No customer</span>}
@@ -493,23 +495,23 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                     </td>
                     <td data-label="Total" className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(tot.gross, inv.currency)}
-                      {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, 'GBP')}</div>}
+                      {!isHome(inv.currency) && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, home())}</div>}
                     </td>
                     <td data-label="Balance" className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
                     <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
                     <td className="py-2.5 px-3">
                       <div className="flex flex-wrap gap-1 md:justify-end">
-                      {inv.status === 'draft' && canEdit && <button onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
-                      {inv.status === 'draft' && canEdit && <button onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
-                      <button onClick={() => setTalking(inv.id)} title="Messages about this invoice" aria-label={`Messages about ${inv.number || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><MessagesSquare className="w-3.5 h-3.5" /></button>
-                      {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
+                      {inv.status === 'draft' && canEdit && <button aria-label={`Edit ${inv.number || inv.customerName || 'this draft'}`} onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
+                      {inv.status === 'draft' && canEdit && <button aria-label={`Issue ${inv.number || inv.customerName || 'this draft'}`} onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
+                      <button onClick={() => setTalking(inv.id)} title="Messages about this invoice" aria-label={`Messages about ${inv.number || inv.customerName || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><MessagesSquare className="w-3.5 h-3.5" /></button>
+                      {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" aria-label={`Download PDF of ${inv.number || inv.customerName || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
                       {canEdit && (inv.status === 'draft' || isOpen(inv)) && (
-                        <button disabled={busy === inv.id} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
+                        <button disabled={busy === inv.id} aria-label={`${inv.sentAt ? 'Resend' : 'Send'} ${inv.number || inv.customerName || 'this draft'}`} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
                       )}
-                      {canEdit && isOpen(inv) && <button onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
-                      {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
-                      {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
-                      {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
+                      {canEdit && isOpen(inv) && <button aria-label={`Payment for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
+                      {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} aria-label={`Card link for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
+                      {canEdit && next && <button aria-label={`${STAGE_LABELS[next]} for ${inv.number || inv.customerName || 'this draft'}`} disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
+                      {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} aria-label={inv.status === 'draft' ? `Delete draft ${inv.customerName || ''}`.trim() : `Void ${inv.number}`} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                       </div>
                     </td>
                   </tr>
@@ -575,14 +577,14 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
           <div className="space-y-3">
           <p className="text-xs text-slate-300">
-            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), 'GBP')} + VAT). Check before billing it, so they aren’t charged twice.
+            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), home())} + {taxWord()}). Check before billing it, so they aren’t charged twice.
           </p>
           <ul className="space-y-1.5">
             {checking.found.slice(0, 8).map(i => {
               const tot = invoiceTotals(i);
               return (
                 <li key={i.id} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300">
-                  <span><b className="font-mono">{i.number || 'Draft'}</b> · {ukDate(i.issueDate || i.createdAt.slice(0, 10))} · {formatMoney(tot.net, i.currency)} + VAT · {STATUS_LABEL[displayStatus(i, t)]}{tot.netGBP === orderNet(checking.order) ? ' · same amount' : ''}</span>
+                  <span><b className="font-mono">{i.number || 'Draft'}</b> · {ukDate(i.issueDate || i.createdAt.slice(0, 10))} · {formatMoney(tot.net, i.currency)} + {taxWord()} · {STATUS_LABEL[displayStatus(i, t)]}{tot.netGBP === orderNet(checking.order) ? ' · same amount' : ''}</span>
                   <button
                     onClick={async () => {
                       try {
@@ -640,15 +642,17 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
   const pickCustomer = (id: string) => {
     const c = contacts.find(x => String(x.id) === id);
     if (!c) return;
-    set({ contactId: c.id, contactSyncId: (c as any).syncId, customerName: c.company || c.name, customerEmail: c.email, billingAddress: c.billingAddress || '', termsDays: termsFor(c, defaultTerms), currency: (c as any).currency || inv.currency, source: (c as any).leadSource || (c as any).source || inv.source });
+    // Lines still on the last customer's starting rate move to this one's.
+    const was = startingVat(company, contacts.find((x) => x.id === inv.contactId)), next = startingVat(company, c);
+    set({ ...(was !== next ? { lines: inv.lines.map((l) => (l.vatCode === was ? { ...l, vatCode: next } : l)) } : {}), contactId: c.id, contactSyncId: (c as any).syncId, customerName: c.company || c.name, customerEmail: c.email, billingAddress: c.billingAddress || '', termsDays: termsFor(c, defaultTerms), currency: (c as any).currency || inv.currency, source: (c as any).leadSource || (c as any).source || inv.source });
   };
 
   const getRate = async () => {
     setRateMsg('Getting today’s rate…');
     try {
-      const r = await fetchGbpRate(inv.currency);
+      const r = await fetchHomeRate(inv.currency);
       set({ fxRate: r });
-      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} GBP. You can change it.`);
+      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} ${home()}. You can change it.`);
     } catch (e: any) {
       setRateMsg(e.message);
     }
@@ -681,12 +685,12 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-[11px] text-slate-400">Currency
-            <select className={input} value={inv.currency} onChange={e => { set({ currency: e.target.value, fxRate: e.target.value === 'GBP' ? 1 : 0 }); setRateMsg(null); }}>
+            <select className={input} value={inv.currency} onChange={e => { set({ currency: e.target.value, fxRate: isHome(e.target.value) ? 1 : 0 }); setRateMsg(null); }}>
               {CURRENCIES.map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
-          {inv.currency !== 'GBP' && (
-            <label className="space-y-1 text-[11px] text-slate-400">GBP per {inv.currency}
+          {!isHome(inv.currency) && (
+            <label className="space-y-1 text-[11px] text-slate-400">{home()} per {inv.currency}
               <div className="flex gap-1">
                 <input className={input} type="number" step="0.0001" min={0} value={inv.fxRate || ''} onChange={e => set({ fxRate: Number(e.target.value) || 0 })} />
                 <button type="button" onClick={getRate} className={`${btn} bg-slate-800 text-slate-200 whitespace-nowrap`}>Today</button>
@@ -695,25 +699,25 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
           )}
         </div>
       </div>
-      {rateMsg && <p className="text-[11px] text-slate-400 mt-1">{rateMsg}</p>}
+      {rateMsg && <p role="status" className="text-[11px] text-slate-400 mt-1">{rateMsg}</p>}
 
       <div className="mt-4 space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
-          <span>Description</span><span>Qty</span><span>Unit price</span><span>VAT</span><span className="text-right">Amount</span><span />
+          <span>Description</span><span>Qty</span><span>Unit price</span><span>{TaxWord()}</span><span className="text-right">Amount</span><span />
         </div>
         {inv.lines.map((l, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_24px] sm:grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center rounded-lg border border-slate-800 p-2 sm:border-0 sm:p-0">
             <input className={`${input} col-span-3 sm:col-span-1`} aria-label="Description" value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What you supplied" />
             <input className={input} aria-label="Quantity" type="number" min={0} step="any" value={l.quantity} onChange={e => setLine(i, { quantity: Number(e.target.value) })} />
             <input className={`${input} col-span-2 sm:col-span-1`} aria-label="Unit price" type="number" min={0} step="any" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
-            <select className={input} aria-label="VAT" value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
-              {VAT_CODES.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
+            <select className={input} aria-label={TaxWord()} value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
+              {codesFor(l.vatCode).map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
             </select>
             <span className="text-right font-mono text-xs">{formatMoney(lineNet(l), inv.currency)}</span>
             <button type="button" disabled={inv.lines.length === 1} onClick={() => set({ lines: inv.lines.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-400 disabled:opacity-30" aria-label="Remove line"><X className="w-4 h-4" /></button>
           </div>
         ))}
-        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: startingVat(company) }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
+        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: startingVat(company, contacts.find((c) => c.id === inv.contactId)) }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
       </div>
 
       <div className="mt-4 grid md:grid-cols-2 gap-3 items-start">
@@ -722,15 +726,16 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         </label>
         <div className="text-xs space-y-1 font-mono">
           <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{formatMoney(tot.net, inv.currency)}</span></div>
-          {tot.byVat.filter(g => g.rate > 0).map(g => <div key={g.code} className="flex justify-between"><span className="text-slate-400">VAT at {g.rate}%</span><span>{formatMoney(g.vat, inv.currency)}</span></div>)}
+          {taxLines(tot.byVat).map(([what, n]) => <div key={what} className="flex justify-between"><span className="text-slate-400">{what}</span><span>{formatMoney(n, inv.currency)}</span></div>)}
           <div className="flex justify-between font-bold text-white text-sm"><span>Total</span><span>{formatMoney(tot.gross, inv.currency)}</span></div>
-          {inv.currency !== 'GBP' && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In sterling</span><span>{formatMoney(tot.grossGBP, 'GBP')} (VAT {formatMoney(tot.vatGBP, 'GBP')})</span></div>}
+          {!isHome(inv.currency) && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In {booksInPounds() ? 'sterling' : home()}</span><span>{formatMoney(tot.grossGBP, home())}{ukTax() && ` (VAT ${formatMoney(tot.vatGBP, home())})`}</span></div>}
         </div>
       </div>
 
+      {!ukTax() && <p role="note" className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{chargesTax() ? YOUR_RATES : NO_TAX}</p>}
       {vatProblem(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatProblem(inv.lines, company)}</p>}
       {lateInvoiceNote(inv, company, today()) && <p className="mt-3 text-xs text-amber-300">{lateInvoiceNote(inv, company, today())}</p>}
-      {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">UK invoices must also show {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
+      {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">{ukTax() ? 'UK invoices must also show' : 'Invoices usually show'} {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
       {problems.length > 0 && <p className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Before issuing: {problems.join(' ')}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
@@ -746,7 +751,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
   const bal = invoiceTotals(invoice).balance;
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState(bal);
-  const [gbp, setGbp] = useState<number | ''>(invoice.currency === 'GBP' ? '' : Math.round(bal * invoice.fxRate * 100) / 100);
+  const [gbp, setGbp] = useState<number | ''>(isHome(invoice.currency) ? '' : Math.round(bal * invoice.fxRate * 100) / 100);
   const [method, setMethod] = useState('Bank transfer');
   const [reference, setReference] = useState('');
   const [cis, setCis] = useState('');
@@ -756,13 +761,13 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
         <p className="text-xs text-slate-400">Still owed: <b className="text-white font-mono">{formatMoney(bal, invoice.currency)}</b></p>
         <label className="block space-y-1 text-[11px] text-slate-400">Date received<input className={input} type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} /></label>
         <label className="block space-y-1 text-[11px] text-slate-400">Amount ({invoice.currency})<input className={input} type="number" step="0.01" min={0} max={bal} value={amount} onChange={e => setAmount(Number(e.target.value))} /></label>
-        {invoice.currency !== 'GBP' && (
-          <label className="block space-y-1 text-[11px] text-slate-400">What landed in your bank (GBP)
+        {!isHome(invoice.currency) && (
+          <label className="block space-y-1 text-[11px] text-slate-400">What landed in your bank ({home()})
             <input className={input} type="number" step="0.01" min={0} value={gbp} onChange={e => setGbp(e.target.value === '' ? '' : Number(e.target.value))} />
             <span className="block text-[10px] text-slate-500">Any difference from the invoice rate ({invoice.fxRate}) is recorded as an exchange gain or loss.</span>
           </label>
         )}
-        {invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back (£), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
+        {ukTax() && invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back ({homeUnit()}), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
         <label className="block space-y-1 text-[11px] text-slate-400">How
           <select className={input} value={method} onChange={e => setMethod(e.target.value)}>
             {['Bank transfer', 'Card', 'Direct Debit', 'Cash', 'Cheque', 'Other'].map(m => <option key={m}>{m}</option>)}
@@ -773,7 +778,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
           <button
-            onClick={() => onSave({ date, amount, amountGBP: invoice.currency === 'GBP' ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined, cis: Number(cis) > 0 ? Math.round(Number(cis) * 100) / 100 : undefined })}
+            onClick={() => onSave({ date, amount, amountGBP: isHome(invoice.currency) ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined, cis: Number(cis) > 0 ? Math.round(Number(cis) * 100) / 100 : undefined })}
             className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
           >
             Record payment
@@ -801,13 +806,13 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
         {field('Business name', 'name')}
         {field('Email', 'email', 'email')}
         {field('Phone', 'phone')}
-        <label className="space-y-1 text-[11px] text-slate-400 md:col-span-3">Address<textarea className={input} rows={2} value={co.address || ''} onChange={e => setCo({ address: e.target.value })} /></label>
-        {field('VAT number', 'vatNumber')}
-        {field('Company number', 'companyNumber')}
+        <label className="space-y-1 text-[11px] text-slate-400 md:col-span-3">Address<textarea className={input} rows={2} placeholder={here().addressExample} value={co.address || ''} onChange={e => setCo({ address: e.target.value })} /></label>
+        {(ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber)) && field(here().taxNumber!, 'vatNumber')}
+        {field(here().companyNumber, 'companyNumber')}
         {field('Bank name', 'bankName')}
-        {field('Sort code', 'sortCode')}
-        {field('Account number', 'accountNumber')}
-        {field('IBAN (for foreign customers)', 'iban')}
+        {here().bankCode && field(here().bankCode!, 'sortCode')}
+        {!here().ibanOnly && field('Account number', 'accountNumber')}
+        {field(here().ibanOnly ? 'IBAN' : 'IBAN (for foreign customers)', 'iban')}
         {field('BIC', 'bic')}
         <label className="space-y-1 text-[11px] text-slate-400 md:col-span-2">Footer (optional)<input className={input} value={co.footer || ''} onChange={e => setCo({ footer: e.target.value })} /></label>
       </div>
@@ -822,9 +827,9 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
       <div className="space-y-1.5">
         {s.reminders.map((r, i) => (
           <div key={r.stage} className="flex items-center gap-3 text-xs text-slate-300">
-            <input type="checkbox" checked={r.enabled} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)) })} />
+            <input aria-label={`Send: ${STAGE_LABELS[r.stage]}`} type="checkbox" checked={r.enabled} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)) })} />
             <span className="w-32">{STAGE_LABELS[r.stage]}</span>
-            <input className={`${input} w-20`} type="number" value={Math.abs(r.offset)} min={0} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, offset: (x.offset < 0 ? -1 : 1) * Math.abs(Number(e.target.value) || 0) } : x)) })} />
+            <input aria-label="Days" className={`${input} w-20`} type="number" value={Math.abs(r.offset)} min={0} onChange={e => setS({ ...s, reminders: s.reminders.map((x, j) => (j === i ? { ...x, offset: (x.offset < 0 ? -1 : 1) * Math.abs(Number(e.target.value) || 0) } : x)) })} />
             <span className="text-slate-500">days {r.offset < 0 ? 'before' : 'after'} the due date</span>
           </div>
         ))}

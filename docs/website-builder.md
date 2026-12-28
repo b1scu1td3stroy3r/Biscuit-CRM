@@ -1,6 +1,6 @@
 # A website for your business: design
 
-**Status, 27 December 2026: agreed, all eight decisions as suggested. Parts 1, 2 and 4 are built: see [Your own website](website.md) and [Events](events.md). The rest isn't. An event's page is on the relay, not in the website's files, so the two can't disagree.**
+**Status, 28 December 2026: agreed, all eight decisions as suggested, and all five parts are built: see [Your own website](website.md) and [Events](events.md). An event's page is on the relay, not in the website's files, so the two can't disagree.**
 
 Make a proper website in Biscuit: a home page, ordinary pages with a menu and pictures, news, and events people can book. It becomes plain files that you own and put on your own hosting. Nothing is hosted by Biscuit, and it's free apart from your own web address.
 
@@ -68,7 +68,7 @@ A small site in Cloudflare's own local test server, on 27 December 2026. It wasn
 | Security settings from a plain file | Sent with every page, including "not found" |
 | The publishing address | The only one that ran the code |
 
-**Not known yet:** whether a one-site key is allowed to send files. Cloudflare's guide says it can deploy, and doesn't mention files. This has to be tried on a real account before the button is built. If it isn't allowed, the ZIP stays, and we look again.
+**On a real account,** on 28 December 2026: a one-site key sent files and put them live in about 9 seconds, and only the changed file the second time. It was refused every other Worker, making a new one, and the storage. A web page can't call Cloudflare directly, so the update goes through the website's own Worker, as planned.
 
 An address on `pages.dev` can't move to the button's kind of site. With your own web address, nobody would notice the change.
 
@@ -118,7 +118,7 @@ A website is public, and may be copied for ever. So:
 | Attack | Defence | What's left |
 | :--- | :--- | :--- |
 | Code hidden in a page, by a colleague or pasted in | All words are made safe, there's no box for code, and the site tells browsers to run none | Each page says so itself, so it works on any host. A few of the other safety settings depend on the host |
-| The publishing password is stolen | It can only replace this website, and the address limits guesses | They could put up a fake page asking for card details. Biscuit will show if the site isn't what it last published |
+| The publishing password is stolen | It can only replace this website's files, never its code or safety settings, and it's too long to guess. Pages can't run code or send forms, whoever puts them up | They could put up a false page that links somewhere bad. Biscuit says if the site isn't what it last published, but someone careful could hide that |
 | Someone in the team publishes something they shouldn't | Only people the MD chose, and it's recorded | Biscuit's roles tidy screens. Anyone with the publishing password on their computer could use it |
 | Flooding the publishing address | It refuses early, before doing any work | It shares the daily allowance, so a big flood could still stop your forms that day. Turning the address off fixes it |
 | Your web address runs out | Biscuit reminds you, if you give it the date | Somebody else can buy it. That's the worst one here |
@@ -129,7 +129,7 @@ A website is public, and may be copied for ever. So:
 | :--- | :--- | :--- |
 | 1 | Pages, menu, styles, pictures, the check, preview, and the ZIP | Nothing |
 | 2 | News, and links to your forms, booking, help and vacancies | Your relay, for those |
-| 3 | The **Update my website** button | A 15-minute try on a real account first |
+| 3 | The **Update my website** button | Your own free Cloudflare account |
 | 4 | Events with free places | Your relay |
 | 5 | Paid tickets | Stripe, and part 4 |
 

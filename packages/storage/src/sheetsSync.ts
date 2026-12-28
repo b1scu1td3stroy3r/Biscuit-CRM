@@ -2,6 +2,7 @@ import { workspaceIsCurrent } from './workspace';
 import { db } from './db';
 import { readableSheetAllowed } from './backupLock';
 import { randomRef } from './refs';
+import { homeUnit } from './homeCurrency';
 
 const STORAGE_KEY_SHEET_ID = 'biscuit_crm_pipeline_sheet_id';
 
@@ -18,7 +19,7 @@ export const SHEET_COLUMNS = [
   'Shipping Address',
   'Internal Notes',
   'Updated Timestamp',
-  'Deal Value (£)'
+  `Deal Value (${homeUnit()})`
 ];
 
 export async function pullContactsFromGoogleSheet(accessToken: string, folderId: string) {

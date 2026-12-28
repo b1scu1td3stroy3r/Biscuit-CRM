@@ -7,6 +7,7 @@
 // the price comes from the customer's own locked copy. Biscuit works it out
 // again before anyone agrees to it.
 
+import { locale } from './country';
 import { HIDDEN } from './contractWords';
 import { clock, date, eachPrice, esc, hidden, money, row } from './portalHtml';
 import { orderTotals, rateFor, VAT_CODES, type VatCode } from './vat';
@@ -82,7 +83,7 @@ export interface Chosen { item: PortalItem; qty: number }
 export const chosenTotals = (chosen: Chosen[]) => { const t = orderTotals(chosen.map((c) => ({ quantity: c.qty, unitPrice: eachFor(c.item, c.qty), vatCode: c.item.vat }))); return { ...t, vat: Math.round((t.total - t.net) * 100) / 100 }; };
 
 export interface Read { chosen: Chosen[]; /** Something they chose can't be ordered now. */ gone: boolean; /** Something isn't what they were shown when they checked. */ moved: boolean; /** They changed how many after checking. */ edited?: boolean }
-const HOW_MANY = `How many has to be a whole number from 1 to ${MAX_EACH.toLocaleString('en-GB')}.`;
+const HOW_MANY = `How many has to be a whole number from 1 to ${MAX_EACH.toLocaleString(locale())}.`;
 const boxes = (form: URLSearchParams) => [...form].filter(([name, v]) => name.startsWith('n.') && !/^0*$/.test(v.trim())).map(([name, v]) => ({ id: name.slice(2), n: v.trim() }));
 /** One box for each item, named `n.<item>`. Empty ones aren't wanted. */
 export function readList(form: URLSearchParams, shop: PortalShop): Read | { problem: string } {
@@ -124,12 +125,12 @@ export function orderReference(id: string): string {
 // ---- pages ----
 
 const STOCK: Record<StockWord, string> = { in: 'In stock', few: 'Only a few left', none: 'Not in stock, ask us' };
-const priceWords = (i: PortalItem) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${from.toLocaleString('en-GB')} or more`)).join('<br>');
+const priceWords = (i: PortalItem) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${from.toLocaleString(locale())} or more`)).join('<br>');
 const vatWords = (i: PortalItem) => { const r = rateFor(i.vat); return r ? `plus ${r}% VAT` : i.vat === 'outside_scope' ? '' : 'no VAT to add'; };
 
 function listTable(shop: PortalShop, boxed: boolean, had = new Map<string, number>()): string {
   const line = (i: PortalItem) => `<tr><td>${esc(i.name)}<br>${STOCK[i.stock]}</td><td>${priceWords(i)}${vatWords(i) ? `<br>${vatWords(i)}` : ''}</td>${!boxed ? '' : `<td class="n">${canBuy(i) ? `<input class="many" name="n.${i.id}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="How many: ${esc(i.name)}"${had.has(i.id) ? ` value="${had.get(i.id)}"` : ''}>` : ''}</td>`}</tr>`;
-  return `<div class="wide"><table><tr><th>Item</th><th>Price</th>${boxed ? '<th class="n">How many</th>' : ''}</tr>${shop.items.map(line).join('')}</table></div>`;
+  return `<div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col">Price</th>${boxed ? '<th scope="col" class="n">How many</th>' : ''}</tr>${shop.items.map(line).join('')}</table></div>`;
 }
 
 export interface OrderActs { token: string; /** Orders sent from here in the last 30 days. */ ordered: { id: string; at: number }[] }
@@ -154,7 +155,7 @@ export function checkHtml(shop: PortalShop, read: Read, token: string, business:
   const { chosen } = read, t = chosenTotals(chosen), who = esc(business);
   const notes = [read.gone ? 'Something you chose can’t be ordered here now, so it’s been left out.' : '', read.moved ? 'A price or item has changed since you checked. Nothing was sent. This is how it is now.' : '', read.edited ? 'You changed how many. Nothing was sent. This is what it comes to now.' : ''].filter(Boolean);
   const line = ({ item, qty }: Chosen) => { const each = eachFor(item, qty); return `<tr><td>${esc(item.name)}<br>${STOCK[item.stock]}${vatWords(item) ? `, ${vatWords(item)}` : ''}</td><td class="n">${qty}</td><td class="n">${eachPrice(each)}</td><td class="n">${money(orderTotals([{ quantity: qty, unitPrice: each, vatCode: item.vat }]).net)}</td></tr>`; };
-  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p><div class="wide"><table><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
+  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p><div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col" class="n">Qty</th><th scope="col" class="n">Each</th><th scope="col" class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
     + `<table>${row('Net', money(t.net))}${row('VAT', money(t.vat))}${row('<b>Total</b>', `<b>${money(t.total)}</b>`)}</table>`
     // The first button is the one that Enter presses, so it's the one that only checks.
     + `<form method="post" action="/order">${hidden('token', token)}${chosen.map((c) => hidden('i', `${c.item.id}.${c.item.ref}.${c.qty}`)).join('')}<details><summary>Change how many, or add something</summary><div>${listTable(shop, true, new Map(chosen.map((c) => [c.item.id, c.qty])))}<button class="no" formaction="/order/check">Check it again</button></div></details>`

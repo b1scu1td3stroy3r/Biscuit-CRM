@@ -3,9 +3,11 @@
 // Making Tax Digital for Income Tax: the year so far under HMRC's headings,
 // and a file for the software that sends it (incomeTax.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check, Download } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { changedSince, HEADINGS, Heading, IncomeTaxSettings, INCOME_TAX_KEY, invoicedRecords, paidRecords, quarterlyUpdate, quartersOf, readSettings, saveIncomeTax, taxYearOf, updateSheets } from '../packages/storage/src/incomeTax';
@@ -23,7 +25,7 @@ const FIRST_YEAR = 2026; // when the scheme began
 const yearName = (y: number) => `${y} to ${y + 1}`;
 const plain = (account: string) => account.replace(/^\s*\d+\s*/, '');
 
-export default function IncomeTaxPanel() {
+function IncomeTaxPanel() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; invoices: Invoice[]; s: IncomeTaxSettings; business: string; vat: 'invoice' | 'cash' } | null>(null);
   const [picked, setPicked] = useState<{ year?: number; quarter?: number }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -37,7 +39,7 @@ export default function IncomeTaxPanel() {
   const records = useMemo(() => data && (data.s.basis === 'cash' ? paidRecords(data.ledger, data.invoices) : invoicedRecords(data.ledger)), [data]);
   if (!data || !records) return msg ? <p role="alert" className="text-sm text-rose-300">{msg.text}</p> : <p className="text-sm text-slate-400">Adding it up…</p>;
 
-  const { s } = data, today = new Date().toISOString().slice(0, 10), thisYear = taxYearOf(today, s.period);
+  const { s } = data, today = dayHere(), thisYear = taxYearOf(today, s.period);
   const year = picked.year ?? thisYear, quarters = quartersOf(year, s.period);
   const isSent = (n: number) => s.sent.some((x) => x.year === year && x.quarter === n);
   // The next one to send.
@@ -121,3 +123,5 @@ export default function IncomeTaxPanel() {
     </section>
   );
 }
+
+export default needsBooks(IncomeTaxPanel, 'Your totals for HMRC come from the books.');

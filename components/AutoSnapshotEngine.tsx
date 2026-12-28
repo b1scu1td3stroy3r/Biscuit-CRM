@@ -1,5 +1,6 @@
 'use client';
 
+import { locale } from '../packages/storage/src/country';
 import AppLockSettings from './AppLockSettings';
 import BackupEncryption, { UnlockBackup } from './BackupEncryption';
 import { isSealed } from '../packages/storage/src/backupLock';
@@ -37,6 +38,7 @@ import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
 import { loadTeamSyncSettings, runTeamSyncNow } from '../packages/storage/src/sync/teamSync';
 import { saveIdentity } from '../packages/storage/src/identity';
 import { forgetWorkspace } from '../packages/storage/src/workspace';
+import { myCompanies } from '../packages/storage/src/companySwitch';
 import { loadWebDavConfig, savedServer, SERVER_READY_EVENT, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
@@ -173,7 +175,10 @@ export default function AutoSnapshotEngine() {
         const v = await backupTo(target, { snapshot });
         kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.${v.encrypted ? ' It’s encrypted, so make sure you have your backup passphrase or recovery key: this browser’s copy of the key goes too.' : ''}\n\n`;
       }
-      if (!window.confirm(`${kept}Remove your Biscuit data from this browser and sign out?\n\nTo get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
+      const all = myCompanies(), here = all.find((c) => c.current), others = all.filter((c) => !c.current).map((c) => c.name || 'one with no name');
+      // Each is backed up and removed by itself, so say what stays.
+      const stays = others.length ? `Only ${here?.name || 'this company'} is removed. ${others.join(' and ')} ${others.length === 1 ? 'stays' : 'stay'} in this browser: open ${others.length === 1 ? 'it' : 'each'} and do this again to remove ${others.length === 1 ? 'it' : 'them'} too.\n\n` : '';
+      if (!window.confirm(`${kept}${others.length ? `Remove ${here?.name || 'this company'} from this browser and sign out?\n\n${stays}` : 'Remove your Biscuit data from this browser and sign out?\n\n'}To get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
       await db.delete();
       forgetWorkspace();
       saveIdentity(null);
@@ -195,7 +200,7 @@ export default function AutoSnapshotEngine() {
 
   const handleDriveBackup = async (provider: BackupProvider) => {
     const offer = offers.find((o) => o.provider === provider);
-    if (offer && !window.confirm(`${offer.label} has a backup from ${new Date(offer.file.createdTime).toLocaleString('en-GB')} that isn't in this browser.\n\nBack up what's here now instead? It becomes the newest backup. The older one is kept.`)) return;
+    if (offer && !window.confirm(`${offer.label} has a backup from ${new Date(offer.file.createdTime).toLocaleString(locale())} that isn't in this browser.\n\nBack up what's here now instead? It becomes the newest backup. The older one is kept.`)) return;
     setDriveBusy(`backup-${provider}`);
     setDriveMessage(null);
     try {
@@ -253,11 +258,11 @@ export default function AutoSnapshotEngine() {
       const all = await target.list();
       const wanted = chosen ?? all[0];
       if (!wanted) return setDriveMessage(`No Biscuit backups were found in ${target.label}.${provider === 'folder' ? ' Choose the folder you picked when you backed up: it has a folder called Biscuit inside it.' : ''}`);
-      if (isEncryptedFile(wanted) && !secret) return setUnlock({ from: `from ${new Date(wanted.createdTime).toLocaleString('en-GB')} in ${target.label}`, open: (typed) => handleDriveRestore(provider, wanted, typed) });
+      if (isEncryptedFile(wanted) && !secret) return setUnlock({ from: `from ${new Date(wanted.createdTime).toLocaleString(locale())} in ${target.label}`, open: (typed) => handleDriveRestore(provider, wanted, typed) });
       const opened = await fetchBackup(target, wanted, secret);
       setUnlock(null);
       // The date inside an encrypted backup can't be changed, unlike the one the storage shows.
-      const when = new Date((opened.encrypted && opened.snapshot.createdAt) || wanted.createdTime).toLocaleString('en-GB');
+      const when = new Date((opened.encrypted && opened.snapshot.createdAt) || wanted.createdTime).toLocaleString(locale());
       const odd = !opened.encrypted && all.some((f) => isEncryptedFile(f) && f.createdTime < wanted.createdTime)
         ? '\n\nCAREFUL: this one isn’t encrypted, but there are older ones here that are. If you didn’t make it on another computer, someone else may have put it there.' : '';
       await restoreOpened(opened, ` in ${target.label}`, when, odd, () => markRestored(provider, wanted, opened.snapshot));
@@ -276,7 +281,7 @@ export default function AutoSnapshotEngine() {
       if (isSealed(text) && !secret) return setUnlock({ from: `in “${name}”`, open: (typed) => handleFileRestore(name, text, typed) });
       const opened = await openBackup(name, text, secret);
       setUnlock(null);
-      await restoreOpened(opened, ` in “${name}”`, opened.snapshot.createdAt ? new Date(opened.snapshot.createdAt).toLocaleString('en-GB') : 'an unknown date');
+      await restoreOpened(opened, ` in “${name}”`, opened.snapshot.createdAt ? new Date(opened.snapshot.createdAt).toLocaleString(locale()) : 'an unknown date');
     } catch (err: any) {
       if (secret && err?.kind === 'locked') setUnlockError(err.message); else { setUnlock(null); setDriveMessage(err?.message || 'Restore failed.'); }
     } finally {
@@ -349,7 +354,7 @@ export default function AutoSnapshotEngine() {
     link.download = file.name;
     link.click();
     URL.revokeObjectURL(url);
-    const now = new Date().toLocaleString('en-GB');
+    const now = new Date().toLocaleString(locale());
     localStorage.setItem('biscuit_last_snapshot', now);
     setLastSnapshot(now);
   };
@@ -361,7 +366,7 @@ export default function AutoSnapshotEngine() {
         <button
           type="button"
           onClick={() => setShowPrompt(true)}
-          title="Zero-Knowledge Local Storage Status"
+          title="Your backups, and getting your records back"
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
           <HardDrive className={`w-3.5 h-3.5 ${isPersisted && !offers.length ? 'text-emerald-400' : 'text-amber-400'}`} />
@@ -410,7 +415,7 @@ export default function AutoSnapshotEngine() {
 
                 {offers.map((o) => (
                   <div key={o.provider} role="status" className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-200">
-                    {o.label} has a backup from {new Date(o.file.createdTime).toLocaleString('en-GB')} that isn&apos;t in this browser. Restore it to carry on where you left off. Automatic {o.label} backups are paused until you restore it or press Back up now.
+                    {o.label} has a backup from {new Date(o.file.createdTime).toLocaleString(locale())} that isn&apos;t in this browser. Restore it to carry on where you left off. Automatic {o.label} backups are paused until you restore it or press Back up now.
                   </div>
                 ))}
 
@@ -433,7 +438,7 @@ export default function AutoSnapshotEngine() {
                         <div className="flex justify-between font-mono text-slate-300">
                           <span>Last verified {label} backup:</span>
                           <span className={last ? 'text-emerald-400' : 'text-amber-400'}>
-                            {last ? new Date(last.verifiedAt).toLocaleString('en-GB') : 'Never'}
+                            {last ? new Date(last.verifiedAt).toLocaleString(locale()) : 'Never'}
                           </span>
                         </div>
                         {provider === 'webdav' && (
@@ -488,7 +493,7 @@ export default function AutoSnapshotEngine() {
                             {older.files.length === 0 && <li className="py-1.5 text-slate-500">No backups found.</li>}
                             {older.files.map((f) => (
                               <li key={f.id} className="py-1.5 flex justify-between items-center text-slate-300">
-                                <span>{new Date(f.createdTime).toLocaleString('en-GB')} <span className={isEncryptedFile(f) ? 'text-emerald-400' : 'text-amber-300'}>{isEncryptedFile(f) ? 'Encrypted' : 'Readable'}</span></span>
+                                <span>{new Date(f.createdTime).toLocaleString(locale())} <span className={isEncryptedFile(f) ? 'text-emerald-400' : 'text-amber-300'}>{isEncryptedFile(f) ? 'Encrypted' : 'Readable'}</span></span>
                                 <button type="button" disabled={driveBusy !== null} onClick={() => handleDriveRestore(provider, f)} className="text-sky-300 hover:text-white disabled:opacity-50">
                                   Restore this one
                                 </button>

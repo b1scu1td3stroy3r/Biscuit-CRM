@@ -3,9 +3,10 @@
 // Stock, goods in, and the supplier invoice check (three-way match), all on
 // the stock engine: every count change is a recorded movement.
 
+import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { TILL_VAT } from '../packages/storage/src/till';
+import { tillVat } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
@@ -14,16 +15,17 @@ import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, 
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
-import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
+import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields, useWorked, WorkedList } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
-const gbp = (n: number) => `£${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => (Number(n) || 0).toLocaleString(locale(), { style: 'currency', currency: home() });
 const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here' };
 const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
@@ -75,7 +77,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
       ...(costs.hidden ? {} : { unitPrice: Number(i.unitCost) || 0, amount: qty * (Number(i.unitCost) || 0) }),
       lines: [{ sku: i.sku, name: i.name, quantity: qty, unitCost: costs.hidden ? undefined : Number(i.unitCost) || 0, receivedQty: 0 }],
       status: 'Draft',
-      createdAt: new Date().toISOString().slice(0, 10),
+      createdAt: dayHere(),
       recordedAt: new Date().toISOString(),
     };
     await db.table('purchaseOrders').put(po);
@@ -86,10 +88,10 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
 
   return (
     <div className="space-y-4">
-      {msg && <div className={`flex justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}><span>{msg.text}</span><button onClick={() => setMsg(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button></div>}
+      {msg && <div role="status" className={`flex justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}><span>{msg.text}</span><button onClick={() => setMsg(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button></div>}
       <div className="flex flex-wrap gap-1">
         {([['stock', `Stock (${items.length})`], ['goodsin', `Goods in (${openPOs.length})`], ['checks', `To check (${checks.filter(c => c.status === 'waiting').length})`], ['invoices', `Supplier invoice check (${toCheck.length})`]] as const).filter(([id]) => id !== 'invoices' || !costs.hidden).map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>{label}</button>
+          <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>{label}</button>
         ))}
       </div>
 
@@ -107,7 +109,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <input className={`${input} max-w-xs`} placeholder="Search SKU, name or location" value={q} onChange={e => setQ(e.target.value)} />
+            <input aria-label="Search stock" className={`${input} max-w-xs`} placeholder="Search SKU, name or location" value={q} onChange={e => setQ(e.target.value)} />
             <div className="flex items-center gap-3 text-[11px] text-slate-400">
               <span>Stock value at cost: {costs.hidden ? costs.say : <b className="text-white font-mono">{gbp(stockValue)}</b>}</span>
               <button onClick={() => setEditing({ sku: '', name: '', category: 'General', binLocation: '', reorderPoint: undefined })} className={`${btn} bg-indigo-600 text-white`}><Plus className="w-3.5 h-3.5" /> New item</button>
@@ -122,7 +124,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
                 <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
                   {shown.map(i => (
                     <tr key={i.id} className="hover:bg-slate-800/40">
-                      <td className="py-2 px-3"><div className="font-bold text-white">{i.name}</div><div className="text-[10px] font-mono text-slate-500">{i.sku}{i.preferredVendor ? ` · ${i.preferredVendor}` : ''}</div></td>
+                      <th scope="row" className="py-2 px-3"><div className="font-bold text-white">{i.name}</div><div className="text-[10px] font-mono text-slate-500">{i.sku}{i.preferredVendor ? ` · ${i.preferredVendor}` : ''}</div></th>
                       <td className="py-2 px-3 text-slate-400">{i.binLocation || '—'}</td>
                       <td className="py-2 px-3 text-right font-mono">{i.onHand}</td>
                       <td className="py-2 px-3 text-right font-mono text-slate-400">{i.reserved}</td>
@@ -206,7 +208,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
   const [err, setErr] = useState<string | null>(null);
   const isNew = !item.id, costs = useCosts();
   const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
-  const drafts = typed ?? draftsOf(own ?? [], item.customFields);
+  const drafts = typed ?? draftsOf(own ?? [], item.customFields), worked = useWorked('stock', item.id ?? 0);
   const save = async () => {
     const sku = normaliseSku(f.sku || '');
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
@@ -239,10 +241,10 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         <label className="space-y-1 text-[11px] text-slate-400">Location<input className={input} placeholder="e.g. Bay 2, Shelf B" value={f.binLocation || ''} onChange={e => setF({ ...f, binLocation: e.target.value })} /></label>
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
-        {costs.hidden ? <p className="space-y-1 text-[11px] text-slate-400">Cost price<span className="block text-slate-300">{costs.say}</span></p> : num('unitCost', 'Cost price (£)', '0.01')}
-        {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
-        {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
-        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
+        {costs.hidden ? <p className="space-y-1 text-[11px] text-slate-400">Cost price<span className="block text-slate-300">{costs.say}</span></p> : num('unitCost', `Cost price (${homeUnit()})`, '0.01')}
+        {num('unitPrice', `Selling price before ${taxWord()} (${homeUnit()})`, '0.01')}
+        {num('tillPrice', `Shop price at the till, ${taxWord()} included (${homeUnit()})`, '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">{TaxWord()} when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">{ukTax() ? 'Not set: quotes start at Standard 20%' : 'Not set: quotes start at your usual rate'}</option>{tillVat().map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -250,9 +252,10 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
       {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
+      {!isNew && worked.length > 0 && <div className="space-y-1"><WorkedList list={worked} /><p className="text-[10px] text-slate-500">From what’s saved, so save your changes to see these move.</p></div>}
       {!isNew && <LockedDetails on="stock" id={item.id!} />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
-      {err && <p className="text-xs text-rose-300">{err}</p>}
+      {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button onClick={save} className={`${btn} bg-indigo-600 text-white`}>Save</button></div>
     </Modal>
   );
@@ -269,7 +272,7 @@ function CountModal({ item, by, onClose, onSaved }: { item: InventoryItem; by: s
       <label className="block space-y-1 text-[11px] text-slate-400">Counted<input className={input} type="number" min={0} step="any" value={counted} onChange={e => setCounted(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))} /></label>
       <label className="block space-y-1 text-[11px] text-slate-400">Reason<select className={input} value={reason} onChange={e => setReason(e.target.value)}>{['Stock count', 'Damaged', 'Lost or stolen', 'Found', 'Used internally', 'Correction'].map(r => <option key={r}>{r}</option>)}</select></label>
       {diff !== 0 && <p className={`text-xs ${diff < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>Adjustment: {diff > 0 ? '+' : ''}{diff}</p>}
-      {err && <p className="text-xs text-rose-300">{err}</p>}
+      {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2"><button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button><button disabled={counted === '' || diff === 0} onClick={async () => { try { await countStock(item.sku, Number(counted), reason, by); onSaved(`${item.name}: adjusted by ${diff > 0 ? '+' : ''}${diff}.`); } catch (e: any) { setErr(e.message); } }} className={`${btn} bg-indigo-600 text-white`}>Record count</button></div>
     </Modal>
   );
@@ -286,7 +289,7 @@ function HistoryModal({ item, onClose }: { item: InventoryItem; onClose: () => v
             <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">When</th><th>What</th><th className="text-right">On hand</th><th className="text-right">Reserved</th><th>Ref</th><th>By</th></tr></thead>
             <tbody className="divide-y divide-slate-800/60">
               {moves.map(m => (
-                <tr key={m.id}><td className="py-1.5 text-slate-400">{new Date(m.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</td><td>{MOVE_LABEL[m.type] || m.type}{m.note ? <span className="text-slate-500"> · {m.note}</span> : null}</td><td className={`text-right font-mono ${m.onHandDelta < 0 ? 'text-rose-300' : m.onHandDelta > 0 ? 'text-emerald-300' : 'text-slate-600'}`}>{m.onHandDelta ? (m.onHandDelta > 0 ? '+' : '') + m.onHandDelta : '—'}</td><td className="text-right font-mono text-slate-400">{m.reservedDelta ? (m.reservedDelta > 0 ? '+' : '') + m.reservedDelta : '—'}</td><td className="font-mono text-slate-500">{m.ref || ''}</td><td className="text-slate-500">{m.by || ''}</td></tr>
+                <tr key={m.id}><td className="py-1.5 text-slate-400">{new Date(m.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}</td><td>{MOVE_LABEL[m.type] || m.type}{m.note ? <span className="text-slate-500"> · {m.note}</span> : null}</td><td className={`text-right font-mono ${m.onHandDelta < 0 ? 'text-rose-300' : m.onHandDelta > 0 ? 'text-emerald-300' : 'text-slate-600'}`}>{m.onHandDelta ? (m.onHandDelta > 0 ? '+' : '') + m.onHandDelta : '—'}</td><td className="text-right font-mono text-slate-400">{m.reservedDelta ? (m.reservedDelta > 0 ? '+' : '') + m.reservedDelta : '—'}</td><td className="font-mono text-slate-500">{m.ref || ''}</td><td className="text-slate-500">{m.by || ''}</td></tr>
               ))}
             </tbody>
           </table>
@@ -321,7 +324,7 @@ function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: Inv
       <table className="w-full text-left text-xs text-slate-300">
         <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Already in</th><th className="text-right w-28">Arrived now</th><th className="text-right w-24">Check first</th></tr></thead>
         <tbody>{lines.map((l, i) => (
-          <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
+          <tr key={i}><th scope="row" className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></th><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input aria-label={`Quantity of ${l.name}`} className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
         ))}</tbody>
       </table>
       {lines.map((l, i) => qty[i] > 0 && (tracks(i) || places.length > 0) && (
@@ -335,7 +338,7 @@ function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: Inv
         <label className="space-y-1 text-[11px] text-slate-400">Delivery note number<input className={input} value={note} onChange={e => setNote(e.target.value)} /></label>
         {!places.length && <label className="space-y-1 text-[11px] text-slate-400">Put away at (location)<input className={input} placeholder="Leave blank to keep each item's location" value={location} onChange={e => setLocation(e.target.value)} /></label>}
       </div>
-      {err && <p className="text-xs text-rose-300">{err}</p>}
+      {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
         <button onClick={async () => {
@@ -354,7 +357,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
   const lines = poLines(po);
   const prev = po.supplierInvoice;
   const [number, setNumber] = useState(prev?.number || '');
-  const [date, setDate] = useState(prev?.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(prev?.date || dayHere());
   const [inv, setInv] = useState<{ sku?: string; name: string; quantity: number; unitCost: number }[]>(prev?.lines || lines.map(l => ({ sku: l.sku, name: l.name, quantity: l.receivedQty, unitCost: l.unitCost })));
   const [vat, setVat] = useState<number>(prev?.vat ?? Math.round(lines.reduce((a, l) => a + l.receivedQty * l.unitCost, 0) * 0.2 * 100) / 100);
   const [override, setOverride] = useState('');
@@ -374,7 +377,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
       <div className="grid grid-cols-3 gap-2">
         <label className="space-y-1 text-[11px] text-slate-400">Their invoice number<input className={input} value={number} onChange={e => setNumber(e.target.value)} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Invoice date<input className={input} type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-        <label className="space-y-1 text-[11px] text-slate-400">VAT on the invoice (£)<input className={input} type="number" step="0.01" min={0} value={vat} onChange={e => setVat(Number(e.target.value) || 0)} /></label>
+        <label className="space-y-1 text-[11px] text-slate-400">{TaxWord()} on the invoice ({homeUnit()})<input className={input} type="number" step="0.01" min={0} value={vat} onChange={e => setVat(Number(e.target.value) || 0)} /></label>
       </div>
       <table className="w-full text-left text-xs text-slate-300">
         <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Arrived</th><th className="text-right w-24">Invoiced qty</th><th className="text-right">Agreed price</th><th className="text-right w-28">Invoiced price</th><th>Check</th></tr></thead>
@@ -382,25 +385,25 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
           const ml = match.lines.find(x => x.name === l.name || (x.sku && x.sku === l.sku));
           return (
             <tr key={i} className="align-top">
-              <td className="py-1.5">{l.name}</td>
+              <th scope="row" className="py-1.5">{l.name}</th>
               <td className="text-right font-mono">{ml?.ordered ?? '—'}</td>
               <td className="text-right font-mono">{ml?.received ?? '—'}</td>
-              <td><input className={`${input} text-right`} type="number" min={0} value={l.quantity} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, quantity: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
+              <td><input aria-label={`Quantity of ${l.name}`} className={`${input} text-right`} type="number" min={0} value={l.quantity} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, quantity: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
               <td className="text-right font-mono">{ml ? gbp(ml.orderedCost) : '—'}</td>
-              <td><input className={`${input} text-right`} type="number" step="0.01" min={0} value={l.unitCost} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, unitCost: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
+              <td><input aria-label={`Unit cost of ${l.name}`} className={`${input} text-right`} type="number" step="0.01" min={0} value={l.unitCost} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, unitCost: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
               <td className="pl-2">{ml?.problems.length ? <span className="text-[10px] text-rose-300">{ml.problems.join('; ')}</span> : <span className="text-[10px] text-emerald-300">OK</span>}</td>
             </tr>
           );
         })}</tbody>
       </table>
-      <div className="text-xs flex flex-wrap gap-4"><span>Invoice net: <b className="font-mono text-white">{gbp(match.invoiceNet)}</b></span><span>Value received: <b className="font-mono text-white">{gbp(match.receivedValue)}</b></span><span>Total with VAT: <b className="font-mono text-white">{gbp(match.invoiceNet + vat)}</b></span></div>
+      <div className="text-xs flex flex-wrap gap-4"><span>Invoice net: <b className="font-mono text-white">{gbp(match.invoiceNet)}</b></span><span>Value received: <b className="font-mono text-white">{gbp(match.receivedValue)}</b></span><span>Total with {taxWord()}: <b className="font-mono text-white">{gbp(match.invoiceNet + vat)}</b></span></div>
       {match.ok ? <p className="text-xs text-emerald-300 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Matches the order and the delivery.</p> : (
         <div className="space-y-1">
           <p className="text-xs text-rose-300">Doesn’t match: {match.problems.join(' ')}</p>
           <label className="block space-y-1 text-[11px] text-slate-400">To pay it anyway, write why (for example, a price rise you agreed by phone)<input className={input} value={override} onChange={e => setOverride(e.target.value)} /></label>
         </div>
       )}
-      {err && <p className="text-xs text-rose-300">{err}</p>}
+      {err && <p role="alert" className="text-xs text-rose-300">{err}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
         <button onClick={() => saveAndMaybeApprove(false)} className={`${btn} bg-slate-700 text-white`}>Save{match.ok ? '' : ' and hold'}</button>

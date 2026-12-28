@@ -139,7 +139,7 @@ describe('/api/auth/microsoft/refresh', () => {
   it('returns only the access token and its expiry, never the refresh token', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, id_token: 'x' }))));
     const res = await withCookie('old-rt', async () => (await import('../app/api/auth/microsoft/refresh/route')).POST());
-    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, team: false });
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, inbox: false, team: false });
   });
 
   it('signs out only when Microsoft says the refresh token is revoked', async () => {
@@ -168,10 +168,22 @@ describe('/api/auth/microsoft/refresh', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = (await (await import('../app/api/auth/microsoft/refresh/route')).POST()) as any;
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 300, mail: false, team: false });
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 300, mail: false, inbox: false, team: false });
     expect(res.cookies.get('biscuit_rt_ms').value).not.toBe('');
     expect(asked.map((s) => s.includes('Sites.Selected'))).toEqual([true, true, false]);
     expect(quiet.mock.calls[0][0]).toContain('AADSTS65001');
+    quiet.mockRestore();
+  });
+
+  it('keeps sending email when an admin takes away reading it', async () => {
+    vi.doMock('next/headers', () => ({ cookies: async () => ({ get: (n: string) => (n === 'biscuit_rt_ms' ? { value: 'old-rt' } : ['biscuit_mail_ms', 'biscuit_inbox_ms'].includes(n) ? { value: '1' } : undefined) }) }));
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => ((new URLSearchParams(init.body).get('scope') || '').includes('Mail.Read')
+      ? new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
+      : new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, scope: 'User.Read Mail.Send' })))));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = (await (await import('../app/api/auth/microsoft/refresh/route')).POST()) as any;
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 300, mail: true, inbox: false, team: false });
     quiet.mockRestore();
   });
 
@@ -184,7 +196,7 @@ describe('/api/auth/microsoft/refresh', () => {
       : new Response(JSON.stringify({ access_token: 'at', refresh_token: 'new-rt', expires_in: 3600, scope: 'User.Read Sites.Selected' })))));
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = (await (await import('../app/api/auth/microsoft/refresh/route')).POST()) as any;
-    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, team: true });
+    expect(await res.json()).toEqual({ access_token: 'at', expires_in: 3600, mail: false, inbox: false, team: true });
     quiet.mockRestore();
   });
 

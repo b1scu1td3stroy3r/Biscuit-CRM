@@ -44,10 +44,13 @@ export const SOURCE = {
   issue: (invoiceId: string) => `issue:${invoiceId}`,
   void: (invoiceId: string) => `void:${invoiceId}`,
   payment: (invoiceId: string, paymentId: string) => `pay:${invoiceId}:${paymentId}`,
+  credit: (creditNoteId: string) => `credit:${creditNoteId}`,
   bill: (id: string) => `bill:${id}`,
   billPayment: (transactionId: string) => `billpay:${transactionId}`,
   bankLine: (key: string) => `bank:${key}`,
   till: (shiftId: string, key: string) => `till:${shiftId}:${key}`,
+  ticket: (session: string) => `ticket:${session}`,
+  ticketRefund: (session: string) => `ticketback:${session}`,
   opening: 'opening',
 };
 

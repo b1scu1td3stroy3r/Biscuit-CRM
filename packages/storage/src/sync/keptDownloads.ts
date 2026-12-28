@@ -31,7 +31,8 @@ export class KeptDownloads implements ChangeLogStore {
   private any = false;
   private full = false;
 
-  constructor(private readonly store: ChangeLogStore, private readonly table: KeptTable, space: string) {
+  /** `others`: the team's other folder. What's been kept from that is still wanted. */
+  constructor(private readonly store: ChangeLogStore, private readonly table: KeptTable, space: string, private readonly others: string[] = []) {
     this.prefix = `${PREFIX}${space}|`;
   }
 
@@ -42,14 +43,15 @@ export class KeptDownloads implements ChangeLogStore {
       if (!all) return;
       const mine = await this.table.where('key').startsWith(this.prefix).count();
       this.any = mine > 0;
-      if (all > mine) await this.table.where('key').startsWith(PREFIX).filter((r) => !r.key.startsWith(this.prefix)).delete();
+      const wanted = [this.prefix, ...this.others.map((o) => `${PREFIX}${o}|`)];
+      if (all > mine) await this.table.where('key').startsWith(PREFIX).filter((r) => !wanted.some((w) => r.key.startsWith(w))).delete();
     } catch (e) { this.giveUp(e); }
   }
 
   listSpaces(): Promise<Result<SpaceInfo[]>> { return this.store.listSpaces(); }
   getSpace(spaceId: string): Promise<Result<SpaceInfo>> { return this.store.getSpace(spaceId); }
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> { return this.store.appendBatch(spaceId, batch); }
-  listBatches(spaceId: string): Promise<Result<BatchRef[]>> { return this.store.listBatches(spaceId); }
+  listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>> { return this.store.listBatches(spaceId, opts); }
 
   // Summaries are few and large, so they aren't kept. Left out if the storage doesn't do them.
   get listSummaries() { return this.store.listSummaries?.bind(this.store); }

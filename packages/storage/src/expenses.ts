@@ -5,9 +5,11 @@
 // repayment are in expenseStore.ts.
 
 import type { JournalEntry } from './db';
-import { ACCOUNTS, rateFor, splitNet, VatCode } from './vat';
+import { bought, buyCode, ACCOUNTS, rateFor, splitNet, VatCode } from './vat';
+import { ownTax } from './taxRates';
 import { taxYearStart } from './simpleView';
 import { validDate } from './leave';
+import { ukTax } from './homeCurrency';
 
 export const EXPENSE_CATEGORY = 'Expense Claim';
 
@@ -174,9 +176,11 @@ export function postedLines(c: ExpenseClaim): PostedLine[] {
  */
 export function expensePostings(lines: PostedLine[], reference: string, date: string, vatRegistered: boolean, createdAt = new Date().toISOString()): JournalEntry[] {
   return lines.flatMap((l) => {
-    const back = vatRegistered && !l.noVatBack && !l.mileage ? pence(l.vat) : 0;
+    // Outside the UK, only what one of the business's own rates lets it claim.
+    const own = !ukTax() && !l.noVatBack && !l.mileage ? buyCode((pence(l.gross) - pence(l.vat)) / 100, l.vat) : null;
+    const back = own ? pence(bought((pence(l.gross) - pence(l.vat)) / 100, l.vat, own).vat) * (ownTax(own) ? 1 : 0) : ukTax() && vatRegistered && !l.noVatBack && !l.mileage ? pence(l.vat) : 0;
     const net = pence(l.gross) - back;
-    const code: VatCode = !vatRegistered || l.mileage ? 'outside_scope' : l.noVatBack ? 'exempt' : !back ? 'zero' : Math.abs(back / 100 - splitNet(net / 100, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+    const code: VatCode = !ukTax() ? own ?? 'exempt' : !vatRegistered || l.mileage ? 'outside_scope' : l.noVatBack ? 'exempt' : !back ? 'zero' : Math.abs(back / 100 - splitNet(net / 100, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
     const base = { entryDate: date, reference, memo: l.memo, reconciled: false, createdAt, vatCode: code, vatRate: rateFor(code), grossAmount: l.gross };
     const out: JournalEntry[] = [{ ...base, debitAccount: l.account, creditAccount: ACCOUNTS.creditors, amount: net / 100 }];
     if (back) out.push({ ...base, debitAccount: ACCOUNTS.inputVat, creditAccount: ACCOUNTS.creditors, amount: back / 100 });

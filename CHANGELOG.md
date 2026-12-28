@@ -2,6 +2,253 @@
 
 ## Unreleased
 
+**Update your website with one button** (28 December 2026)
+- Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
+- Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
+- If the website isn't what Biscuit last put there, it says so before replacing it.
+- Downloading it to upload yourself works as before.
+- It hasn't been run on a real Cloudflare account yet.
+
+**Keep the books in a folder only some people can open: experimental** (28 December 2026)
+- A director can move the ledger, bank lines, bills, Gift Aid claims and suppliers' bank checks into a second folder, in **Team sync**. Everyone else keeps customers, quotes, jobs and invoices, and sees "In Money. Ask Jo" where the figures were.
+- Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.
+- Everyone needs to have opened this version, the accounts have to be shared, and you need a backup from the last hour. If it's stopped part way, press the button again.
+- Each computer cleans the books out of its own old files. Google and Microsoft keep deleted files for a while, and a computer that's never opened again keeps its old ones there. Biscuit lists whose are left.
+- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint, and it doesn't yet remove the books from someone who's later taken out of the folder. See [the plan](docs/folders-plan.md).
+- Turning team sync off and on could undo a change made to its settings since you opened the window. It can't now.
+
+**Ready for people who can't open the books** (28 December 2026)
+- Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
+- Nothing switches this on yet, so nothing looks or works differently.
+
+**Two people's tax rates, and dates in bank files** (28 December 2026)
+- **If two people each added a tax rate while one was offline, one of the rates was lost.** Team sync asked which list to keep, without saying what it was, and either answer lost somebody's. Now both are kept, and nobody's asked.
+- **A bank statement is read the same way round all through.** In the US and Canada, a file written day first had 03/04 read as 4 March and 25/12 as 25 December. Now one day after the 12th settles it for the whole file, and a file with dates both ways is refused. The same goes for invoices from Xero and QuickBooks, in any country.
+- Your companies says why a company with amounts in it can't change country, and no longer says a new one abroad can't take card payments.
+- On a phone, the days in Leave settings are wide enough to read.
+
+**Team sync can work with two folders** (28 December 2026)
+- Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
+- If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
+
+**Tried with a screen reader** (28 December 2026)
+- Biscuit was used with Orca, a real screen reader, and no mouse: adding a customer, invoices, quotes, tasks, money and the Display settings. These came out of it.
+- About 80 tabs and filters, such as **Overdue** on Invoices, only showed which one was on by its colour. Now it's said too.
+- Buttons in an invoice's row say whose it is: "Resend INV-0004", not "Resend". In other lists the row's name is read out as you reach it.
+- Saving a customer says so. Errors and notices on ten more screens are read out when they appear.
+- The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
+- **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
+- The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+
+**Sell event tickets in your own currency** (28 December 2026)
+- [Paid events](docs/events.md#in-another-currency) now work in the currency your company keeps its books in, not only pounds. Dollars say whose they are, such as "$20 CAD".
+- **Outside the UK, deploy your relay again first.** An older one would show a $20 ticket as £20, so Biscuit won't publish to it.
+- The tax in a ticket is one of your own rates, and goes in the books under its own name.
+- Whether it's a leisure event is only asked where that rule applies. Elsewhere, Biscuit says it doesn't know your refund rules.
+- A sale goes in the books on the business's own day. A ticket bought in Auckland in the morning used to count the day before.
+- It hasn't been tried with a real Stripe account.
+
+**The right tax year, and fewer British words, outside the UK** (28 December 2026)
+- **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
+- **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.
+- Asking what you owe HMRC, or how much VAT, now says Biscuit doesn't know your country's returns.
+- Screens say GST, sales tax or tax where they said VAT. Nothing changes in the UK, except that a column in Finance headed 20% VAT now just says VAT, because not everything is at 20%.
+
+**Card payments in your own currency** (28 December 2026)
+- Card links, cards typed in, and saved cards for repeat invoices now work in the currency your company [keeps its books in](docs/home-currency.md), not only pounds. That's every one you can choose except the Chinese yuan.
+- Only for invoices in that currency. A US company can't take a card for an invoice in euros yet.
+- What someone agrees to when you keep their card says whose dollars they are, such as "$60.00 CAD".
+- If Stripe has already taken money for an invoice in another currency, a saved card isn't charged for it again.
+- Paid tickets, online subscriptions and the customer portal still only work in pounds. An event in another currency now says so before you type a price.
+- Full accounts no longer asks companies outside the UK for a sort code.
+- It hasn't been tried with a real Stripe account outside the UK, so take one small payment first. See [card-payments.md](docs/card-payments.md#other-currencies).
+
+**Your own tax rates, outside the UK** (28 December 2026)
+- **Money → Tax rates:** type in the GST, HST, sales tax or VAT you charge, and Biscuit adds it to sales. A rate can have two taxes in it, such as GST and PST, each shown by name.
+- **It does the sums and nothing else.** It doesn't know what you should charge or on what. No accountant outside the UK has checked it yet.
+- **Customers** can have their own rate, or none.
+- Tax you can claim back on what you buy is kept apart. The rest is part of the cost.
+- See what you've charged and paid, by rate and by tax, for any dates. It isn't a tax return.
+- When a rate changes, stock, customers and repeat invoices move to the new one. Invoices already sent never change.
+- UK companies see nothing different. See [tax-rates.md](docs/tax-rates.md).
+
+**A business keeps its own clock** (28 December 2026)
+- In the US, Canada, Australia and New Zealand, choose your [time zone](docs/countries.md) with your country. You can change it later, and a team shares one.
+- **Rotas, booking pages, events, ticket hours and leave in Outlook** go by it, whatever the computer's clock says. Customers see whose time it is, such as "New Zealand time".
+- **What day it is** goes by it too. Before, an invoice made in Auckland in the morning had the day before's date. In the UK, that was only between midnight and 1am in summer.
+- **If you're outside the UK, deploy your relay again** before you publish a booking page or event. Biscuit checks, and won't publish to one that would show UK times.
+- Warnings about working hours on the rota are UK law, so they only show in the UK.
+- British Columbia and Alberta stopped changing their clocks in 2026. Biscuit says so if your browser doesn't know yet.
+
+**Say which country a company is in** (28 December 2026)
+- Choose the UK, the Republic of Ireland, the US, Canada, Australia or New Zealand when you [add a company](docs/several-companies.md), or in your business details before there's an amount in it. Nothing changes for a company in the UK.
+- **Dates** are written, and read from files, the way that country does. In the US and Canada, 03/04 is 4 March.
+- **Phone numbers** without a country code are read as that country's.
+- **Invoices** say routing number, BSB or whatever the bank code is called there, and print on Letter paper in the US and Canada.
+- **Public holidays** outside the UK are worked out without the internet. Untick any you work, and add your state's, province's or region's.
+- **There's still no tax outside the UK.** UK tax now goes by the country, not by keeping books in pounds. See [countries.md](docs/countries.md).
+- A bank file with dates such as "Dec 28, 2026" can now be read, wherever you are.
+
+**Links to things that aren't on your computer** (28 December 2026)
+- If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
+- When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.
+- Deleting someone no longer makes colleagues settle a clash over an approval list that says the same thing.
+
+**Changes made with no internet are no longer lost** (28 December 2026)
+- **On team sync through SharePoint,** if Biscuit tried to sync while you were offline, a change you'd made could go back to how it was once you were online again, with nothing said. If a colleague had changed the same record, theirs replaced yours without asking. Google Drive had the same fault. **Load Biscuit again on every computer to get the fix.** It can't bring back a change that's already gone, so check anything you changed while offline.
+- Closing Biscuit in the middle of a sync could do the same. A change caught that way is now sent the next time.
+- With no internet, Team sync says so in plain words.
+- **Change** in Team sync asks before it stops sharing.
+- **Events:** nobody is sent the same message twice, even if you open Write to people again. If the day, time or place has changed since, it counts as a new message.
+- **Large text on a phone:** the customer panel, invoices and a new quote fit the screen at 150%.
+
+**Accessibility, checked every time** (28 December 2026)
+- Every change to Biscuit is now checked in a real browser, on the main screens and 26 pop-ups, before it can go live. It found 19 things, now fixed.
+- **Esc closes pop-ups** that used to need a mouse or a lot of Tab. If you've typed something, the first Esc moves to Close, so you don't lose it by accident.
+- Small buttons are at least 24 pixels each way, so they're easier to press. The search button shows Ctrl K on Windows and Linux.
+- A page says what works, what doesn't yet and how to tell us: [biscuitcrm.app/accessibility](https://biscuitcrm.app/accessibility).
+- **Bank details in Finance now save.** Pressing Save Credentials did nothing and kept nothing. If you filled them in there, please do it again: new invoices use them if you haven't set any under Invoice settings.
+
+**Biscuit tells you if something isn't in the books** (28 December 2026)
+- If a sale, payment, void, credit note, refund, expense claim or till never reached your accounts, **Money** and **Finance** now say so, and you can put it in with one press. Nothing's added by itself, and most people will never see it.
+- **A refund can't be given twice** just because the first one isn't on this computer. The check now looks at credit notes too.
+- Voided invoices keep the day they were voided, and credit notes the date you chose. See [invoicing.md](docs/invoicing.md#things-that-arent-in-the-books).
+
+**Getting ready for a separate Money folder** (28 December 2026)
+- Every kind of record that team sync shares now says which folder it will belong in, and the sync engine refuses to send one to the wrong place. Teams still have one folder, and nothing looks different. See [the plan](docs/folders-plan.md).
+
+**Team sync asks only for what's new** (28 December 2026)
+- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It works on a real SharePoint site, but hasn't been tried on a real Google account.
+- It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
+- On Google, a file whose contents were changed after Biscuit listed it is refused, so it can't pass as a colleague's.
+- The live check says whether it works on your account. See [how it works](docs/sync-and-access.md#asking-only-for-whats-new).
+
+**Easier to read, hear and use** (28 December 2026)
+- **Read aloud:** switch it on under Display and a button reads the screen, or whatever you've picked out. Lessons and handbook pages have a Listen button. It only uses your computer's own voice, never one that sends the words to a company.
+- **Dictate:** speak instead of type, in browsers that keep your voice on the computer.
+- **Cream:** a light look on softer paper than white. More space now uses the full amounts in the accessibility guidelines; it was too little before.
+- **A warning before Biscuit locks or signs you out,** with a minute to stop it.
+- **PDFs for screen readers:** invoices, credit notes, purchase orders, contracts and appraisals now say what's a heading, and which column each figure is under. Ones you've already saved don't change.
+- **Plainer names:** Stock levels, not "Live Central Stock & Warehouse HUD". About 40 labels changed. Nothing has moved.
+- **Your customers' pages:** forms, surveys, help articles and chat follow the text size set in their browser, and tables in the portal read properly. **Deploy your relay and your portal again to get these.** See [accessibility.md](docs/accessibility.md).
+
+**Keep a company's books in another currency** (28 December 2026)
+- When you [add a company](docs/several-companies.md), choose what it keeps its books in: euros, US dollars or 16 others. Invoices, bills, the ledger, reports and head office files all use it. Yours stays in pounds unless you change it.
+- It can't be changed once there's an amount in the company.
+- **Biscuit doesn't work out tax outside the UK.** It adds none, says so on every invoice, and hides VAT returns, CIS, payroll and Income Tax.
+- Card payments through Stripe, paid event tickets, online subscriptions and the customer portal only work in pounds for now.
+- A team has to agree: a space in one currency won't share anything with a company in another. See [home-currency.md](docs/home-currency.md).
+
+**Getting ready for companies outside the UK** (28 December 2026)
+- About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
+- Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).
+
+**Long email addresses on customers' phones** (28 December 2026)
+- On a narrow phone, a long email or web address ran out of its box on the pages your relay shows: subscriptions, forms, bookings, surveys, events and help articles. It now wraps. **Deploy your relay again** to get it.
+
+**Light mode, and easier to see and use** (28 December 2026)
+- A new **Display** button at the top of every page: light, dark or match your device, four text sizes, high contrast, more spacing and less movement. It stays dark until you choose.
+- **Colour blindness:** if red and green look alike, good things turn blue. If blue and green look alike, information turns purple.
+- **Screen readers and keyboards:** pop-ups are announced and keep the keyboard inside, you can skip past the menus, the open screen is announced, and about 140 boxes, menus and Close buttons now have names.
+- For everyone: faint grey text is a little lighter, and green, blue and orange buttons with white writing are a little deeper, so they're easier to read.
+- It hasn't been tried by someone who uses a screen reader yet. See [accessibility.md](docs/accessibility.md).
+
+**Team sync puts back damaged files** (28 December 2026)
+- If a change file in the shared folder was deleted or altered, colleagues who hadn't read it got nothing more from the computer that wrote it. That computer now notices, and makes it good within a few minutes. This covers locked details as well as everything else.
+- On Google and Microsoft, a file somebody else had written over was passed over for good. It's now read if the real one comes back.
+- Team sync says when it's happened, so you can find out who's changing them.
+
+**See several companies' figures together** (28 December 2026)
+- Money → For your accountant → **Part of a group**: each company saves a locked file of its account totals, and head office opens them side by side, with a simple total and a spreadsheet.
+- It isn't consolidated accounts: what the companies sold or owe each other is counted in both. The screen says so.
+- Files have account names and totals only, with no customers, suppliers or staff. See [head-office.md](docs/head-office.md).
+
+**Run more than one company** (28 December 2026)
+- More → **Your companies**: add another company and switch between them. Each has its own customers, books, VAT number, invoice numbers, stock, team and backups, and nothing passes between them.
+- They can back up to the same place. One is never offered another's backup, or clears it away.
+- Only the open company syncs, backs up and sends. HMRC and Stripe disconnect when you switch, so one company's tax and payments can't go through the other.
+- Two of your companies can't use the same team space, relay or customer portal.
+- If someone else signs in on the same computer, the last person's own HMRC application is forgotten too. Before, it stayed until a full sign-out. See [several-companies.md](docs/several-companies.md).
+
+**Tickets, codes and the respect course** (28 December 2026)
+- Type a customer's exact name, business, email or account number in a new ticket and it's linked to them. Biscuit says who it's for before you save, asks if two customers share the name, and warns you if they aren't on your list.
+- Who can see what: colleagues on a shared folder or your own server are told the right place to find their computer's code, which is in Messages.
+- The respect at work course has help lines for Scotland after a sexual assault. If you've already made the course, add them to yours: copies you've made don't change by themselves.
+
+**Fixes from testing on 28 December** (28 December 2026)
+- Finding local businesses: when the map's busy, Biscuit asks a second free one. If both are, it waits and tries again for up to two minutes, with a Stop button. Small searches ask for less, so they're turned away less often.
+- Finding companies: it knows more trades the way people say them, such as sparky, chippy, locksmith, dog groomer, web design and man and van. A full postcode now looks all around its area.
+- Ask about your sales: staff who ask about a colleague are told only a manager can see that. It also answers what people buy most, who's stopped buying, who hasn't replied, and your hit rate.
+- An amount below zero shows as -£69.55, not £-69.55: in your own fields, quotes, stock, VAT, purchases, hire, making, management and the printed accounts.
+
+**WhatsApp and Messenger, free** (28 December 2026)
+- Answer an enquiry or ticket, or write to a customer from their record: **WhatsApp** opens with your words ready, and **Messenger** copies them and opens your Page's inbox. You press send, then tell Biscuit you have.
+- Customer service → Inbox → **Add it here**: paste in a chat a customer started, so the team can see it and somebody owns it. A whole WhatsApp chat is split into who said what, and pasting it again adds only what's new.
+- Biscuit can't see either app, so nothing arrives by itself. See [customer-inbox.md](docs/customer-inbox.md#whatsapp-and-messenger).
+
+**Questions and answers** (28 December 2026)
+- A new page answers what people ask before trying Biscuit: cost, where records live, VAT, teams, moving in and out, and what isn't ready yet. It's linked from every public page and from Help and support.
+
+**A smaller Google Calendar permission** (28 December 2026)
+- Biscuit now asks Google only for calendars you own, instead of every calendar you can edit. It has only ever used your main one, so leave, bookings and project dates work the same.
+- You don't need to do anything. You'll see the new wording next time you sign in with Google.
+
+**Customers' emails come in from Outlook** (28 December 2026)
+- Customer service → Inbox → **Set it up**: emails from customers arrive there every couple of minutes. An answer to an enquiry or ticket goes with it, and a customer's record shows your emails both ways.
+- Only emails with customers are opened. They stay on your computer, out of backups, and never go through a Biscuit server.
+- Your reply joins the same conversation in Outlook, and always goes to the customer's own address.
+- Some Microsoft 365 businesses need an admin to allow it. Gmail isn't included yet. See [customer-inbox.md](docs/customer-inbox.md#emails-from-your-outlook).
+
+**An API, for connecting other apps** (28 December 2026)
+- Marketing → Automations → **Let other apps in**: make a key for your own code, Zapier or Make, and choose what it can do. It can look up customers, quotes, invoices and stock, and add customers, notes and tasks. **Deploy your relay again first.** ([guide for developers](docs/api.md))
+- It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
+- Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
+
+**A respect at work course to start from** (28 December 2026)
+- Bullying, discrimination and sexual harassment in six short lessons and a quiz: what they are, what to do if it happens to you or you see it, and what to do if someone says it's you. ([guide](docs/courses.md))
+- It includes the harassment rules that changed on 30 October 2026, and asks for two people staff can tell, in case one is the problem.
+- It lists the official pages it's based on. Nobody legally qualified has checked it.
+
+**Find local businesses, with phone numbers** (28 December 2026)
+- Marketing → Find businesses → **Places near you**: shops, offices and workshops where they really are, often with a phone number or website, and sole traders too. Search near a town or postcode. ([guide](docs/finding-businesses.md))
+- It's free, from OpenStreetMap. Volunteers make it, so it's patchy for tradespeople who work from home.
+- A customer with no phone or email has **Fill in from their website**: paste their contact page, and pick from what's in it.
+- Customers can have a website.
+
+**Team sync through Google Drive is off for now** (28 December 2026)
+- Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
+- If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
+
+**Find companies to sell to** (28 December 2026)
+- Marketing → Find businesses → Registered companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-businesses.md))
+- It marks companies that are customers already and won't add one twice.
+- It's free. The register has no phone numbers, emails or websites, and no sole traders.
+
+**Formulas, and your own lead scoring** (28 December 2026)
+- Management → Business set-up: add fields that work themselves out, such as an area, a commission or the days until a renewal. They show on customers, jobs, stock and suppliers, and customers' ones work in groups, automations and downloads. ([guide](docs/your-own-fields.md#fields-that-work-themselves-out))
+- Score leads your way: change Biscuit's points, and add rules about your own fields. It shows who'd move before you save. Hot still only means someone's said they'll order.
+- A formula can't use a locked field, and gives no answer to anyone who can't see a cost it needs.
+- Get everyone onto this version first: saving the set-up from an older one would remove formulas and scoring.
+
+**A health and safety course to start from** (28 December 2026)
+- Staying safe at work: six short lessons and a quiz, on the dangers that hurt people most and what to do if someone's hurt. Fill in your own first aider, meeting point and main dangers. ([guide](docs/courses.md))
+- It lists the official pages it's based on. No health and safety professional has checked it, and it doesn't replace showing people the job.
+
+**Ask about your sales** (28 December 2026)
+- In Quotes, ask why quotes are lost, who's winning the most, what's holding things up, who might buy again, or what to do first. The answer and its figures are worked out from your records, not written by AI. ([guide](docs/ask.md#ask-about-your-sales))
+- It says when there's too little to go on, and when a difference between two people could be luck.
+- Fixed: asking "why are we losing quotes?" under Money got an answer about profit.
+
+**Paid tickets for events** (28 December 2026)
+- Charge for places at an event, by card, straight into your own Stripe account. **Deploy your relay again and add its Stripe webhook first.** ([guide](docs/events.md#taking-payment))
+- A place is kept for 30 minutes while someone pays. They see the total, who's selling and your refund terms before they do.
+- Biscuit lists who should be refunded, and why. You refund them in Stripe.
+- Put ticket sales and refunds in your books with one button.
+
 **Hide what things cost you** (28 December 2026)
 - Management → Who can see what: choose who can see cost prices and margins. They come off stock, quotes, jobs, recipes, purchase orders and suppliers' quotes for everyone else, who see "Hidden from you". ([guide](docs/field-permissions.md#hiding-what-things-cost))
 - People who can't see them can still write quotes, start orders and book in deliveries. Someone who can sees to the prices.

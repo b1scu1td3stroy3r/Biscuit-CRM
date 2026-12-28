@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, CheckCircle2, Circle, ClipboardList, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
   COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, leaverPrivateDays, progress, reminders,
@@ -15,7 +16,7 @@ import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/lea
 import Recruitment from './Recruitment';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const stateStyle: Record<string, string> = {
   overdue: 'text-rose-300', due_soon: 'text-amber-300', later: 'text-slate-400', done: 'text-emerald-400',
   expired: 'bg-rose-500/15 text-rose-300 border-rose-500/30', expiring: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -57,7 +58,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
     if (!leavers.length) return;
     (async () => {
       const s = await loadLeaveSettings();
-      const { dates } = await loadBankHolidays(s.region);
+      const { dates } = await loadBankHolidays(s);
       const next: Record<string, string> = {};
       for (const l of leavers) {
         const e = staff.find(x => x.id === l.employeeId);
@@ -79,13 +80,13 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setView('checklists')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'checklists' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'checklists'} onClick={() => setView('checklists')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'checklists' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <ClipboardList className="w-4 h-4" /> Starters & leavers ({open.length})
         </button>
-        <button onClick={() => setView('compliance')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'compliance' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'compliance'} onClick={() => setView('compliance')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'compliance' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <ShieldCheck className="w-4 h-4" /> Compliance & training ({current.length})
         </button>
-        <button onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'vacancies'} onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <UserPlus className="w-4 h-4" /> Vacancies
         </button>
       </div>
@@ -256,7 +257,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
                     const left = !activeIds.has(r.employeeId);
                     return (
                       <tr key={r.id} className={left ? 'opacity-50' : ''}>
-                        <td className="p-2.5 text-slate-200">{r.employeeName}{left ? ' (left)' : ''}</td>
+                        <th scope="row" className="p-2.5 text-slate-200">{r.employeeName}{left ? ' (left)' : ''}</th>
                         <td className="p-2.5 text-slate-300">{r.title}<span className="text-slate-500"> · {COMPLIANCE_KINDS.find(k => k.kind === r.kind)?.label}</span></td>
                         <td className="p-2.5 text-slate-400">{r.completedOn ? ukDate(r.completedOn) : '—'}</td>
                         <td className="p-2.5 text-slate-400">{r.expiresOn ? ukDate(r.expiresOn) : 'Never'}</td>

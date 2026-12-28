@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Swords, Trash2, X } from 'lucide-react';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -15,10 +16,11 @@ import { setLostWhy, setRivals } from '../packages/storage/src/competitorStore';
 import { isOpenLead } from '../packages/storage/src/leadScore';
 import { Quote } from '../packages/storage/src/quoting';
 import { ENOUGH_ANSWERS, outOf, wonAndLost } from '../packages/storage/src/winLoss';
+import { home } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Book { list: Competitor[]; contacts: Contact[]; quotes: Quote[] }
@@ -111,7 +113,7 @@ export function WonAndLostPanel() {
   const book = useBook(open);
   const w = useMemo(() => {
     if (!book) return null;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayHere();
     return wonAndLost(book.quotes, book.contacts, book.list, today, year ? new Date(Date.parse(today) - 365 * 86_400_000).toISOString().slice(0, 10) : '');
   }, [book, year]);
   return (
@@ -122,7 +124,7 @@ export function WonAndLostPanel() {
         <div className="space-y-4 px-4 pb-4 text-xs text-slate-300">
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-slate-400">Quotes answered <select value={year ? 'year' : 'all'} onChange={(e) => setYear(e.target.value === 'year')} className={field}><option value="year">in the last year</option><option value="all">at any time</option></select></label>
-            <p><strong className="text-white">Won {outOf(w.won, w.lost).toLowerCase()}</strong>{w.won + w.lost > 0 && <>: {gbp(w.wonValue)} won and {gbp(w.lostValue)} lost, before VAT.</>}</p>
+            <p><strong className="text-white">Won {outOf(w.won, w.lost).toLowerCase()}</strong>{w.won + w.lost > 0 && <>: {gbp(w.wonValue)} won and {gbp(w.lostValue)} lost, before {taxWord()}.</>}</p>
           </div>
           {w.why.length > 0 && (
             <div><h4 className="mb-1 font-semibold text-slate-100">Why quotes were lost</h4>

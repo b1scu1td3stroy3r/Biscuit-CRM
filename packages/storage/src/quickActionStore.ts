@@ -2,6 +2,7 @@
 // Quick actions: saving them, what Biscuit knows to put in them, doing the
 // follow-on work, and counting how often they're used. Rules are in quickActions.ts.
 
+import { locale } from './country';
 import { Contact, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { addCustomerNote } from './customerNotes';
@@ -9,6 +10,7 @@ import { belongsTo, invoiceTotals, isOpen } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { quoteTotals } from './quoting';
 import { actionProblem, cleanList, listProblem, QuickAction, QuickList, STOCK_LIST, STARTERS, Then, Values, withStarters } from './quickActions';
+import { home, homeSign } from './homeCurrency';
 
 const now = () => new Date().toISOString();
 const day = () => new Date().toLocaleDateString('sv-SE');
@@ -17,7 +19,7 @@ export async function loadActions(): Promise<QuickAction[]> { return withStarter
 /** Lists people have made, and one that's always there: what's in stock, with its price. */
 export async function loadLists(): Promise<QuickList[]> {
   const [rows, stock] = await Promise.all([db.quickLists.toArray(), db.inventory.toArray()]);
-  const items: QuickList = { id: STOCK_LIST, name: 'Stock items', columns: ['Name', 'Price', 'SKU', 'Category', 'In stock'], updatedAt: '', rows: stock.map((i) => ({ id: i.sku, cells: [i.name, i.unitPrice ? `£${i.unitPrice}` : '', i.sku, i.category || '', String(i.availableToSell ?? '')] })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])) };
+  const items: QuickList = { id: STOCK_LIST, name: 'Stock items', columns: ['Name', 'Price', 'SKU', 'Category', 'In stock'], updatedAt: '', rows: stock.map((i) => ({ id: i.sku, cells: [i.name, i.unitPrice ? `${homeSign()}${i.unitPrice}` : '', i.sku, i.category || '', String(i.availableToSell ?? '')] })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])) };
   return [...rows.flatMap((r) => cleanList(r) ?? []).sort((a, b) => a.name.localeCompare(b.name)), items];
 }
 
@@ -59,7 +61,7 @@ export async function deleteList(id: string): Promise<string | null> {
 }
 
 const first = (name = '') => name.trim().split(/\s+/)[0] || undefined;
-const pounds = (n: number | undefined, currency = 'GBP') => (n ? { money: n, currency } : undefined);
+const pounds = (n: number | undefined, currency = home()) => (n ? { money: n, currency } : undefined);
 const date = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? { day: d.slice(0, 10) } : undefined);
 
 /** You, your business and today. */
@@ -89,7 +91,7 @@ export async function doThen(steps: Then[], contactId: number, me: Pick<Employee
     if (s.kind === 'note') { await addCustomerNote(contactId, s.text); did.push('note added'); continue; }
     const dueDate = new Date(Date.parse(`${today}T00:00:00Z`) + s.days * 86_400_000).toISOString().slice(0, 10);
     await db.tasks.put({ id: newRecordId(), projectId: (me?.department || 'sales').toLowerCase(), title: s.text, assignee: me?.name || 'Unassigned', status: 'Backlog', startDate: today, dueDate, priority: 'Medium', progress: 0, dependencies: [], durationDays: 1 });
-    did.push(`task added for ${new Date(`${dueDate}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`);
+    did.push(`task added for ${new Date(`${dueDate}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}`);
   }
   return did;
 }

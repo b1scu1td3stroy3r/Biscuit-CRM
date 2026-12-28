@@ -53,6 +53,11 @@ export async function POST() {
       logTokenFailure('microsoft', 'refresh', res.status, data);
       await new Promise(r => setTimeout(r, EXTRA_RETRY_MS));
       ({ res, data } = await ask(extras));
+      // An admin can take away reading email and leave the rest, so don't lose sending and team sync with it.
+      if (!res.ok && data.error === 'invalid_grant' && extras.includes('inbox') && extras.length > 1) {
+        ({ res, data } = await ask(extras.filter((e) => e !== 'inbox')));
+        withoutExtras = res.ok;
+      }
       if (!res.ok && data.error === 'invalid_grant') {
         ({ res, data } = await ask([]));
         withoutExtras = res.ok;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Booking, calendarFile, cleanBooking, freeTimes, moment, newBooking, sayTime, ukDate } from '../packages/storage/src/booking';
+import { Booking, calendarFile, cleanBooking, freeTimes, moment, newBooking, sayTime, dayAt } from '../packages/storage/src/booking';
 import { handleBookingRequest, PER_EMAIL_DAY } from '../packages/storage/src/bookingRelay';
 import { busyIn, chooseCalendar, sendBusy, settleBookings } from '../packages/storage/src/bookings';
 import { db } from '../packages/storage/src/db';
@@ -44,7 +44,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('which times are free', () => {
   const b = { ...newBooking(), noticeHours: 0, aheadDays: 0, minutes: 60 };
   it('keeps to the hours, the notice, the calendar and the gaps', () => {
-    const now = MON - 9 * HOUR, hours = (o: Partial<Booking>, taken: any = [], busy: any = [], at = now) => freeTimes({ ...b, ...o }, at, taken, busy).map(sayTime);
+    const now = MON - 9 * HOUR, hours = (o: Partial<Booking>, taken: any = [], busy: any = [], at = now) => freeTimes({ ...b, ...o }, at, taken, busy).map((x) => sayTime(x));
     expect(hours({})).toEqual(['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']);
     expect(hours({ noticeHours: 14 })).toEqual(['14:00', '15:00', '16:00']);
     expect(hours({}, [], [[MON + 1.5 * HOUR, MON + 3 * HOUR]])).toEqual(['09:00', '12:00', '13:00', '14:00', '15:00', '16:00']);
@@ -58,7 +58,7 @@ describe('which times are free', () => {
       const t = freeTimes({ ...b, aheadDays: 3, week: [[540, 600], null, null, null, [540, 600], null, null] }, moment(from, 0), [], []);
       expect(t.map((x) => [sayTime(x), new Date(x).toISOString().slice(11, 16)])).toEqual(utc.map((u) => ['09:00', u]));
     }
-    expect(ukDate(moment('2027-07-01', 0))).toBe('2027-07-01');
+    expect(dayAt(moment('2027-07-01', 0))).toBe('2027-07-01');
   });
   it('refuses a set-up that can’t work, and tidies nonsense', () => {
     expect(cleanBooking({ ...b, week: [[600, 610]], where: '' }, line).problems).toHaveLength(2);
@@ -161,8 +161,8 @@ describe('the calendar', () => {
     expect(cal.mock.calls[1][1].body).toBe(JSON.stringify({ busy: [[MON, MON + HOUR], [moment('2027-01-05', 0), moment('2027-01-06', 0)]] }));
     const t = await r.times(f.id);
     expect(t[0]).toBe(MON + HOUR);
-    expect(t.some((x) => ukDate(x) === '2027-01-05')).toBe(false);
-    expect(t.some((x) => ukDate(x) === '2027-01-06')).toBe(true);
+    expect(t.some((x) => dayAt(x) === '2027-01-05')).toBe(false);
+    expect(t.some((x) => dayAt(x) === '2027-01-06')).toBe(true);
     r.pass(8 * 24 * HOUR);
     expect((await r.call(`/b/${f.id}`)).status).toBe(503);
   });

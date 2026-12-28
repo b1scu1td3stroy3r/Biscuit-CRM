@@ -16,17 +16,19 @@
 //   - If the person has turned encryption on (backupLock.ts), a readable backup is
 //     never written: with no usable key, backing up fails instead.
 
+import { API_DONE, API_SETTING } from './apiDesk';
 import { WEBHOOK_KEYS } from './webhooks';
-import { isSample, workspaceIsCurrent } from './workspace';
+import { isSample, loadedCompany, workspaceIsCurrent } from './workspace';
+import { backupPrefix, isOurBackup, readBackupName } from './backupNames';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
+import { inMoney, MONEY_TABLES } from './inMoney';
 import { LOCK_BEHIND, LOCK_GROUPS } from './locks';
 import { BackupError, isSealed, LOCK_SETTING, openSealed, savedBackupLock, sealBackup } from './backupLock';
 
 export const BACKUP_FORMAT = 'biscuit-backup';
 export const BACKUP_FORMAT_VERSION = 1;
-export const BACKUP_FILE_PREFIX = 'biscuit_backup_';
 export const DEFAULT_BACKUPS_KEPT = 5;
 export type BackupProvider = 'google' | 'microsoft' | 'folder' | 'webdav';
 export const LAST_VERIFIED_KEY = 'biscuit_last_verified_backup';
@@ -44,7 +46,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // chatRooms holds the keys to private channels, which would open the sealed messages in the same backup.
 // The files sent with messages are in the shared space already, and could be hundreds of megabytes. Call
 // signals mean nothing later, and chatShared holds the team's key to its relay.
-export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms', 'chatFiles', 'chatSignals', 'chatShared']);
+export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms', 'chatFiles', 'chatSignals', 'chatShared', 'customerMail']);
 
 /** settings rows whose key looks like a credential are left out too. */
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
@@ -54,7 +56,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open, and the keys to locked details. Left out of backups, and kept through a restore.
  */
-export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
+export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, API_SETTING, API_DONE, 'biscuit_mailbox', 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
@@ -233,10 +235,12 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
 /**
  * Replace local data with a snapshot. All IndexedDB tables are swapped in one
  * transaction, so a failure part-way leaves the original data untouched.
- * Tables missing from the snapshot are left as they are.
+ * Tables missing from the snapshot are left as they are. So are the books, if
+ * the team keeps them where this computer can't open them: a backup from before
+ * that would bring them back.
  */
 export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
-  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined);
+  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined && !(inMoney() && MONEY_TABLES.includes(t.name)));
   let rows = 0;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends, db.settings])], async () => {
     for (const table of targets) {
@@ -292,8 +296,10 @@ export interface BackupTarget {
   label: string;
   upload(fileName: string, body: string, sha256: string): Promise<{ id: string }>;
   download(id: string): Promise<string>;
-  /** Backups this app wrote, newest first. */
+  /** Backups of the company this page has open, newest first. Never another company's. */
   list(): Promise<DriveBackupFile[]>;
+  /** The names of every later company's backups here, to find a company to open on a new computer. */
+  companyFiles(): Promise<string[]>;
   /** Move to the provider's bin rather than deleting outright. */
   bin(id: string): Promise<void>;
 }
@@ -301,6 +307,7 @@ export interface BackupTarget {
 /** Google Drive: the checksum is stored in the file's appProperties. */
 export function googleDriveTarget(token: string, folderId: string, f: FetchLike = fetch): BackupTarget {
   const auth = { Authorization: `Bearer ${token}` };
+  const company = loadedCompany();
   return {
     provider: 'google',
     label: 'Google Drive',
@@ -310,7 +317,8 @@ export function googleDriveTarget(token: string, folderId: string, f: FetchLike 
         name: fileName,
         parents: [folderId],
         mimeType: 'application/json',
-        appProperties: { biscuitBackup: '1', sha256, formatVersion: String(BACKUP_FORMAT_VERSION) },
+        // Older copies of Biscuit look for biscuitBackup, so another company's mustn't have it.
+        appProperties: { ...(company ? { biscuitCompany: company } : { biscuitBackup: '1' }), sha256, formatVersion: String(BACKUP_FORMAT_VERSION) },
       });
       const multipart =
         `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
@@ -330,10 +338,21 @@ export function googleDriveTarget(token: string, folderId: string, f: FetchLike 
       return res.text();
     },
     async list() {
-      const q = `'${escapeDriveQuery(folderId)}' in parents and trashed = false and appProperties has { key='biscuitBackup' and value='1' }`;
+      const q = `'${escapeDriveQuery(folderId)}' in parents and trashed = false and appProperties has { ${company ? `key='biscuitCompany' and value='${company}'` : `key='biscuitBackup' and value='1'`} }`;
       const url = `${DRIVE}/files?q=${encodeURIComponent(q)}&orderBy=createdTime desc&fields=files(id,name,createdTime,appProperties)&pageSize=100`;
       const data = await driveJson(await f(url, { headers: auth }), 'Listing backups');
       return (data.files || []).map((x: any) => ({ id: x.id, name: x.name, createdTime: x.createdTime, sha256: x.appProperties?.sha256 }));
+    },
+    async companyFiles() {
+      const q = `'${escapeDriveQuery(folderId)}' in parents and trashed = false and name contains 'biscuit_company_'`;
+      const names: string[] = [];
+      let page = '';
+      do {
+        const data = await driveJson(await f(`${DRIVE}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(name)&pageSize=1000${page && `&pageToken=${encodeURIComponent(page)}`}`, { headers: auth }), 'Looking for your companies');
+        for (const x of data.files || []) if (readBackupName(x.name)?.company) names.push(x.name);
+        page = data.nextPageToken || '';
+      } while (page);
+      return names;
     },
     async bin(id) {
       await f(`${DRIVE}/files/${encodeURIComponent(id)}`, {
@@ -349,7 +368,7 @@ export function googleDriveTarget(token: string, folderId: string, f: FetchLike 
 const ENCRYPTED_NAME = /Z-encrypted(_[0-9a-f]{64})?\.json$/;
 export const isEncryptedFile = (f: Pick<DriveBackupFile, 'name'>) => ENCRYPTED_NAME.test(f.name);
 
-const ONEDRIVE_NAME = /^biscuit_backup_.+_([0-9a-f]{64})\.json$/;
+const ONEDRIVE_NAME = /^biscuit_(?:company_[0-9a-f]{12}_[a-z0-9-]*_)?backup_.+_([0-9a-f]{64})\.json$/;
 
 /**
  * Microsoft OneDrive, in Biscuit's app folder (Apps/<app name>), the only place
@@ -358,6 +377,20 @@ const ONEDRIVE_NAME = /^biscuit_backup_.+_([0-9a-f]{64})\.json$/;
  */
 export function oneDriveTarget(token: string, f: FetchLike = fetch): BackupTarget {
   const auth = { Authorization: `Bearer ${token}` };
+  const company = loadedCompany();
+  const all = async () => {
+    const files: DriveBackupFile[] = [];
+    let url: string | undefined = `${GRAPH}/me/drive/special/approot/children?$select=id,name,createdDateTime,file&$top=200`;
+    while (url) {
+      const data: any = await driveJson(await f(url, { headers: auth }), 'Listing OneDrive backups');
+      for (const x of data.value || []) {
+        const m = ONEDRIVE_NAME.exec(x.name || '');
+        if (m && x.file) files.push({ id: x.id, name: x.name, createdTime: x.createdDateTime, sha256: m[1] });
+      }
+      url = data['@odata.nextLink'];
+    }
+    return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
+  };
   return {
     provider: 'microsoft',
     label: 'OneDrive',
@@ -378,19 +411,8 @@ export function oneDriveTarget(token: string, f: FetchLike = fetch): BackupTarge
       if (!res.ok) throw new BackupError('drive_error', `Reading the backup back from OneDrive failed (${res.status}).`);
       return res.text();
     },
-    async list() {
-      const files: DriveBackupFile[] = [];
-      let url: string | undefined = `${GRAPH}/me/drive/special/approot/children?$select=id,name,createdDateTime,file&$top=200`;
-      while (url) {
-        const data: any = await driveJson(await f(url, { headers: auth }), 'Listing OneDrive backups');
-        for (const x of data.value || []) {
-          const m = ONEDRIVE_NAME.exec(x.name || '');
-          if (m && x.file) files.push({ id: x.id, name: x.name, createdTime: x.createdDateTime, sha256: m[1] });
-        }
-        url = data['@odata.nextLink'];
-      }
-      return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
-    },
+    list: async () => (await all()).filter((x) => isOurBackup(x.name, company)),
+    companyFiles: async () => (await all()).map((x) => x.name).filter((n) => !!readBackupName(n)?.company),
     async bin(id) {
       // Deleted OneDrive items go to the recycle bin.
       await f(`${GRAPH}/me/drive/items/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth });
@@ -451,7 +473,7 @@ export function backupsToBin(files: DriveBackupFile[], keep: number): DriveBacku
 /** A backup as it goes to storage or a download: encrypted if that's on. */
 async function writeBackupFile(snapshot: BackupSnapshot, lock: Awaited<ReturnType<typeof savedBackupLock>>): Promise<{ name: string; body: string }> {
   const plain = JSON.stringify(snapshot);
-  return { name: `${BACKUP_FILE_PREFIX}${snapshot.createdAt.replace(/[:.]/g, '-')}${lock ? '-encrypted' : ''}.json`, body: lock ? await sealBackup(plain, lock) : plain };
+  return { name: `${backupPrefix()}${snapshot.createdAt.replace(/[:.]/g, '-')}${lock ? '-encrypted' : ''}.json`, body: lock ? await sealBackup(plain, lock) : plain };
 }
 
 /** What's in this browser, as a file to download. It can be restored from the Backups panel. */

@@ -6,12 +6,13 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { liveQuery } from 'dexie';
 import { MessageCircle, Minus, Send } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { sameCustomers } from '../packages/storage/src/customerChecks';
 import { answerAs, chatState, endChat, goAway, goHere, onChat, say, stepOut, waiting, wasHere, whenSaid } from '../packages/storage/src/liveChat';
 
 const NAME = 'biscuit_chat_name';
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /** Two short notes, made here so there's no sound file to load. */
 function chime() {

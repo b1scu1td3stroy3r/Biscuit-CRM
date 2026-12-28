@@ -1,0 +1,66 @@
+# Which country a company is in
+
+**More → Your companies**, when you add one, or in **Getting started → Your business details** before there's an amount in it. Choosing a country chooses its currency too, and you can change that after.
+
+| | UK | Ireland | US | Canada | Australia | New Zealand |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 03/04/2026 is | 3 April | 3 April | 4 March | 4 March | 3 April | 3 April |
+| Phone code | +44 | +353 | +1 | +1 | +61 | +64 |
+| Bank details on invoices | Sort code, account | IBAN | Routing number, account | Institution and transit, account | BSB, account | Account |
+| Tax year starts | 6 April | 1 January | 1 January | 1 January | 1 July | 1 April |
+| Paper | A4 | A4 | Letter | Letter | A4 | A4 |
+| Tax | VAT | [Your own rates](tax-rates.md) | Your own rates | Your own rates | Your own rates | Your own rates |
+
+**Somewhere else** works as before: British dates, no tax, and public holidays you add yourself.
+
+## Tax outside the UK
+
+Biscuit doesn't know another country's rules, so it adds no tax until you [type in your own rates](tax-rates.md). It makes no returns and does no payroll. See [home-currency.md](home-currency.md).
+
+**The tax year** is the one for someone working for themselves. It's what Profit this tax year counts from. Reports and budgets start in the same month until you choose another under Budgets, which a company with its own year end should do.
+
+## Dates in files
+
+Bank statements, imports and your own date fields are read the way your country writes them. A date you type that can't be right that way, such as 25/12/2026 in the US, is refused, not turned round.
+
+**A bank statement, or invoices from Xero or QuickBooks, is read the same way all through.** One day after the 12th, such as 25/12/2026, shows the whole file is day first, so that's how all of it is read, and Biscuit says so when you import a statement yourself. A file with some dates each way is refused.
+
+**Canada uses both orders.** Biscuit reads month first, as most bank files there do. If yours is day first and has no day after the 12th in it, Biscuit can't tell, so check the first few lines after you import.
+
+## Public holidays
+
+The UK's come from gov.uk. The others are worked out from each country's rules, and are only the ones the whole country shares.
+
+- **Leave → Settings:** untick any you work, and add other days you're closed. In the US a business chooses which it takes.
+- **Not included:** state, province and regional holidays, such as the King's Birthday in Australia, Family Day in Canada and anniversary days in New Zealand.
+- Anzac Day on a weekend moves to Monday in New Zealand. In Australia that depends on the state, so add it if yours does.
+- Matariki is set by law, not by a rule. Biscuit has it up to 2038.
+
+## Time zones
+
+The UK and Ireland each have one. For the others, choose it with the country, or later in **More → Your companies**. Biscuit suggests the one your computer's on.
+
+It decides what day it is, when shifts, booking hours, events and ticket hours start and end, and the hours of leave put in Outlook. Changing it moves nothing on the page: a shift at 9:00 is still at 9:00, on the new clock. **Publish your booking pages and events again** after changing it.
+
+- **Your relay has to be up to date.** One from before 28 December 2026 only knows UK time, so Biscuit won't publish a booking page or event to it from anywhere else. Deploy it again first. UK businesses don't need to.
+- **British Columbia and Alberta** stopped changing their clocks in 2026. A browser that doesn't know is an hour out there in winter, and Biscuit warns you when you choose either.
+- **One clock for each company.** A business with branches in two time zones has to pick one, or keep them as two companies.
+- Times things happened, such as when a message was sent, show on the clock of whoever's looking.
+- Website visits are counted in UK days.
+
+## What's still British
+
+- Finding businesses, Companies House and territories by postcode.
+- Rules on marketing and selling by phone, which are the UK's. The rota gives no advice about working hours outside the UK, because it only knows UK law.
+- Online subscriptions and the customer portal, which only work in pounds.
+- Spelling, and the training courses.
+
+## With a team
+
+Everyone in a shared space has to be in a country with the same tax and the same order of dates. Like the currency, it's settled before a record goes either way, and a colleague joining with an empty Biscuit takes the space's.
+
+Once there are amounts in a company, it can't move into or out of the UK, or between day first and month first. Old dates and tax would change. Add another company instead.
+
+## How it works
+
+`packages/storage/src/country.ts` has one entry for each country, with its time zones in `ZONES`, and `publicHolidays.ts` its holidays. To add a country, add all three. Dates and amounts on screen use `locale()`; a test in `tests/country.test.ts` fails if a new screen writes the British way itself. `dayHere()` says what day it is and `zone()` which clock; `tests/timeZones.test.ts` checks nothing goes round them. The relay is told the clock with each page (`Clock`). `ukTax()` in `homeCurrency.ts` decides whether there's VAT.

@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Plus, SkipForward, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import type { Contact } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -17,7 +18,7 @@ import { loadStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
-const day = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const day = (at?: string) => (at ? new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : '');
 
 function useStageNames() {
   const [names, setNames] = useState<StageOverrides>({});
@@ -106,7 +107,7 @@ export function SalesStepsForm({ value, fields, onChange }: { value?: SalesStep[
           <div key={stage} className="space-y-2 border-t border-slate-800 pt-2">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold text-slate-200">Before {name(stage)}</h4>
-              <button aria-label={`Add a step before ${name(stage)}`} disabled={steps.length >= 40} onClick={() => onChange([...steps, { id: newRecordId(), before: stage, kind: 'tick', label: '', skip: 2 }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add step</button>
+              <button aria-label={`Add step before ${name(stage)}`} disabled={steps.length >= 40} onClick={() => onChange([...steps, { id: newRecordId(), before: stage, kind: 'tick', label: '', skip: 2 }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add step</button>
             </div>
             {here.map((s, i) => (
               <div key={s.id} className="space-y-1">

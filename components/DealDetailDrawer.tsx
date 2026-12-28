@@ -1,5 +1,8 @@
 'use client';
 
+import { ukTax } from '../packages/storage/src/homeCurrency';
+import { chargesTax, codesFor, taxLabel, usualCode } from '../packages/storage/src/vat';
+import { locale } from '../packages/storage/src/country';
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
@@ -23,6 +26,9 @@ import type { Sees } from '../packages/storage/src/callBrief';
 import { ReferredBy } from './Referrals';
 import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
+import ContactPaste from './ContactPaste';
+import { CustomerEmails } from './Mailbox';
+import { MessageThem } from './ChatApps';
 import { CompanyCard } from './CompanyDetails';
 import { CustomerDeals } from './Deals';
 import { CustomerPortalCard } from './CustomerPortal';
@@ -222,8 +228,8 @@ export default function DealDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col justify-between">
+      <div className="absolute inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
+        <div className="w-screen min-w-0 max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col justify-between">
           <div>
             <div className="p-6 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
               <div>
@@ -234,7 +240,7 @@ export default function DealDetailDrawer({
                 <p className="text-xs text-slate-400">{contact.company || 'Private Client'}</p>
               </div>
 
-              <button 
+              <button aria-label="Close" 
                 onClick={onClose}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
               >
@@ -243,7 +249,7 @@ export default function DealDetailDrawer({
             </div>
 
             <div className="flex border-b border-slate-800 bg-slate-900/50 px-6">
-              <button
+              <button aria-pressed={activeTab === 'overview'}
                 onClick={() => setActiveTab('overview')}
                 className={`py-3 text-xs font-semibold border-b-2 mr-6 transition ${
                   activeTab === 'overview'
@@ -253,7 +259,7 @@ export default function DealDetailDrawer({
               >
                 Overview
               </button>
-              <button
+              <button aria-pressed={activeTab === 'notes'}
                 onClick={() => setActiveTab('notes')}
                 className={`py-3 text-xs font-semibold border-b-2 mr-6 transition ${
                   activeTab === 'notes'
@@ -264,7 +270,7 @@ export default function DealDetailDrawer({
                 Notes & Timeline
               </button>
               {enableCreativeSignoffs && (
-                <button
+                <button aria-pressed={activeTab === 'milestones'}
                   onClick={() => setActiveTab('milestones')}
                   className={`py-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition ${
                     activeTab === 'milestones'
@@ -351,7 +357,7 @@ export default function DealDetailDrawer({
                             <div className="mt-2 p-2.5 rounded-lg bg-slate-900 border border-slate-700 space-y-2">
                               <p className="text-[11px] font-semibold text-slate-300">Log this call</p>
                               <div className="grid grid-cols-2 gap-2">
-                                <select
+                                <select aria-label="How the call went"
                                   value={callOutcome}
                                   onChange={(e) => { const o = e.target.value as CallLog['outcome']; setCallOutcome(o); setCallNext(suggestedNextStep(o)); }}
                                   className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
@@ -362,7 +368,7 @@ export default function DealDetailDrawer({
                                   <option>Busy / No Answer</option>
                                   <option>Wrong Number</option>
                                 </select>
-                                <input
+                                <input aria-label="How long the call was, in seconds"
                                   type="number"
                                   min="0"
                                   value={callDuration}
@@ -371,7 +377,7 @@ export default function DealDetailDrawer({
                                   className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200 placeholder-slate-600"
                                 />
                               </div>
-                              <input
+                              <input aria-label="Notes on the call"
                                 type="text"
                                 value={callNotes}
                                 onChange={(e) => setCallNotes(e.target.value)}
@@ -395,6 +401,9 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
+                      <ContactPaste key={`${contact.id}-paste`} contact={contact} onSaved={onContactUpdated} />
+                      <MessageThem key={`${contact.id}-chat`} contact={contact} me={currentUser || 'Someone'} />
+                      <CustomerEmails key={`${contact.id}-mail`} contact={contact} by={currentUser || 'Someone'} />
                       <CompanyCard key={`${contact.id}-company`} contact={contact} by={currentUser || 'Someone'} onSaved={onContactUpdated} />
 
                       <div>
@@ -424,7 +433,7 @@ export default function DealDetailDrawer({
                     <form onSubmit={handleSaveContact} className="space-y-3.5">
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Stage</label>
-                        <select
+                        <select aria-label="Stage"
                           value={formData.stage}
                           onChange={(e) => setFormData({ ...formData, stage: e.target.value as any })}
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
@@ -438,7 +447,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Contact Name</label>
-                        <input
+                        <input aria-label="Contact Name"
                           type="text"
                           value={formData.name || ''}
                           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -448,7 +457,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Company</label>
-                        <input
+                        <input aria-label="Company"
                           type="text"
                           value={formData.company || ''}
                           onChange={(e) => setFormData({ ...formData, company: e.target.value })}
@@ -458,7 +467,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Email</label>
-                        <input
+                        <input aria-label="Email"
                           type="email"
                           value={formData.email || ''}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -468,7 +477,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Phone</label>
-                        <input
+                        <input aria-label="Phone"
                           type="text"
                           value={formData.phone || ''}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -478,7 +487,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Account Manager</label>
-                        <input
+                        <input aria-label="Account Manager"
                           type="text"
                           value={formData.accountManager || ''}
                           onChange={(e) => setFormData({ ...formData, accountManager: e.target.value })}
@@ -488,7 +497,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Billing Address</label>
-                        <textarea
+                        <textarea aria-label="Billing Address"
                           rows={2}
                           value={formData.billingAddress || ''}
                           onChange={(e) => setFormData({ ...formData, billingAddress: e.target.value })}
@@ -496,9 +505,16 @@ export default function DealDetailDrawer({
                         />
                       </div>
 
+                      {!ukTax() && chargesTax() && (
+                        <div>
+                          <label className="text-xs text-slate-400 block mb-1" htmlFor="customer-tax">Tax they’re charged</label>
+                          <select id="customer-tax" value={formData.taxCode || ''} onChange={(e) => setFormData({ ...formData, taxCode: e.target.value || undefined })} className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-100"><option value="">The usual: {taxLabel(usualCode())}</option>{codesFor(formData.taxCode).filter((c) => c.code !== 'outside_scope').map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
+                        </div>
+                      )}
+
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Shipping Address</label>
-                        <textarea
+                        <textarea aria-label="Shipping Address"
                           rows={2}
                           value={formData.shippingAddress || ''}
                           onChange={(e) => setFormData({ ...formData, shippingAddress: e.target.value })}
@@ -594,7 +610,7 @@ export default function DealDetailDrawer({
                               <p className="text-[11px] text-slate-400">{step.desc}</p>
                               {isDone && (
                                 <p className="text-[10px] text-emerald-400/80 font-mono mt-1">
-                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString('en-GB')}` : ''}
+                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString(locale())}` : ''}
                                 </p>
                               )}
                             </div>
@@ -630,11 +646,11 @@ export default function DealDetailDrawer({
             </div>
           </div>
 
-          <div className="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
+          <div className="p-4 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] text-slate-500 font-mono">
               Updated: {contact.updatedAt?.slice(0, 10)}
             </span>
-            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto mr-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
+            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
             <button
               onClick={() => onAdvanceStage(contact)}
               className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"

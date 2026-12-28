@@ -1,5 +1,6 @@
 // Zendesk SLA Parity Engine Enabled
 "use client";
+import { locale } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { Contact, db } from "../packages/storage/src/db";
 import { DEMO_MODE } from "../lib/demoMode";
@@ -39,9 +40,10 @@ import { liveQuery } from 'dexie';
 import { orderNet } from '../packages/storage/src/quoteStore';
 import type { TargetOrder } from '../packages/storage/src/targets';
 import { sortNewestFirst } from '../packages/storage/src/recordTables';
+import { home } from '../packages/storage/src/homeCurrency';
 
 type CsOrder = TargetOrder & { id: string; customer: string; carrier?: string; trackingCode?: string; dispatchedAt?: string; items?: { name: string; quantity: number }[] };
-const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 export default function CustomerServicesDesk({
   currentEmployee,
@@ -207,7 +209,7 @@ export default function CustomerServicesDesk({
               <Target className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400">Ticket Turnaround SLA</div>
+              <div className="text-[10px] uppercase font-bold text-slate-400">Time to answer tickets</div>
               <div className="font-mono font-bold text-white flex items-center gap-1.5">
                 {targets ? 'By priority' : 'No targets set'}
                 <span className="text-[10px] px-1.5 py-0.2 rounded-sm font-semibold bg-indigo-500/20 text-indigo-300">
@@ -219,7 +221,7 @@ export default function CustomerServicesDesk({
         </div>
 
         <div className="flex flex-wrap self-start bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-          <button
+          <button aria-pressed={activeSubTab === "inbox"}
             onClick={() => setActiveSubTab("inbox")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "inbox" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -227,7 +229,7 @@ export default function CustomerServicesDesk({
           >
             <Inbox className="w-3.5 h-3.5" /> Inbox<InboxCount contacts={contacts} />
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "calls"}
             onClick={() => setActiveSubTab("calls")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "calls" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -235,7 +237,7 @@ export default function CustomerServicesDesk({
           >
             <PhoneCall className="w-3.5 h-3.5" /> Call Pop & Telephony
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "tickets"}
             onClick={() => setActiveSubTab("tickets")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "tickets" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -243,7 +245,7 @@ export default function CustomerServicesDesk({
           >
             <AlertCircle className="w-3.5 h-3.5" /> Support Tickets ({tickets.filter(t => t.status !== "Resolved").length})
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "orders"}
             onClick={() => setActiveSubTab("orders")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "orders" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -251,7 +253,7 @@ export default function CustomerServicesDesk({
           >
             <Truck className="w-3.5 h-3.5" /> Order & Dispatch Tracker
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "help"}
             onClick={() => setActiveSubTab("help")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "help" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -259,7 +261,7 @@ export default function CustomerServicesDesk({
           >
             <BookOpen className="w-3.5 h-3.5" /> Help articles
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "portal"}
             onClick={() => setActiveSubTab("portal")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "portal" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -397,6 +399,7 @@ export default function CustomerServicesDesk({
                 <FileText className="w-3.5 h-3.5 text-amber-400" /> Log Call Interaction & Email Memo
               </label>
               <textarea
+                aria-label="Notes on the call"
                 value={callNotes}
                 onChange={(e) => setCallNotes(e.target.value)}
                 rows={3}
@@ -405,7 +408,7 @@ export default function CustomerServicesDesk({
               />
               <div className="flex justify-end gap-2">
                 <div className="flex items-center gap-2">
-                  <select 
+                  <select aria-label="Priority" 
                     value={ticketPriority} 
                     onChange={(e) => setTicketPriority(e.target.value as any)}
                     className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
@@ -414,7 +417,7 @@ export default function CustomerServicesDesk({
                     <option value="High">High Priority</option>
                     <option value="Urgent">Urgent Priority</option>
                   </select>
-                  <select 
+                  <select aria-label="Category" 
                     value={ticketCategory} 
                     onChange={(e) => setTicketCategory(e.target.value)}
                     className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
@@ -486,7 +489,7 @@ export default function CustomerServicesDesk({
                       <td data-label="Where it is" className="px-3 py-2.5">{o.status}{o.status === 'Dispatched' && o.dispatchedAt ? `, ${orderDay(o.dispatchedAt)}` : ''}</td>
                       <td data-label="What’s in it" className="px-3 py-2.5">{(o.items || []).map((i) => `${i.quantity} × ${i.name}`).join(', ') || 'Nothing listed'}</td>
                       <td data-label="Carrier and tracking" className="px-3 py-2.5">{[o.carrier, o.trackingCode].filter(Boolean).join(' · ') || 'Not booked yet'}</td>
-                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }) : 'Not recorded'}</td>
+                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString(locale(), { style: 'currency', currency: home() }) : 'Not recorded'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -509,7 +512,7 @@ export default function CustomerServicesDesk({
                   Real-time stock availability verified directly from Goods In receiving.
                 </p>
               </div>
-              <button onClick={() => setShowStockModal(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setShowStockModal(false)} className="text-slate-400 hover:text-white p-1">
                 ✕
               </button>
             </div>

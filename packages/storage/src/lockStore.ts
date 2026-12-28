@@ -5,6 +5,7 @@
 // locked detail is kept in a table of its own, never on the record, so search,
 // exports, automations and the rest can't come across it.
 
+import { locale } from './country';
 import { db, EmployeeProfile } from './db';
 import { loadStructure } from './approvals';
 import { newRecordId } from './contract/ids';
@@ -131,6 +132,8 @@ export async function usesOf(d: Detail): Promise<string[]> {
   const setup = await loadStructure(), out: string[] = [], named = (rows: any[], what: string) => { for (const r of rows) if (!r.isDeleted && JSON.stringify(r).includes(id)) out.push(`${what} “${r.name || 'Untitled'}”`); };
   if (setup.ownFields?.some((f) => f.id === id && f.must)) out.push('“Needed to finish a job”');
   if (setup.salesSteps?.some((s) => s.field === id)) out.push('a sales step');
+  for (const w of setup.workedOut ?? []) if (w.sum.includes(`{${id}}`)) out.push(`the formula for “${w.label}”`);
+  if (JSON.stringify(setup.leadScoring?.rules ?? []).includes(id)) out.push('scoring leads');
   named(await db.customerGroups.toArray(), 'the customer group');
   named(await db.automations.toArray(), 'the automation');
   named(await db.webForms.toArray(), 'the website form');
@@ -193,7 +196,7 @@ export async function saveLocked(on: OwnOn, id: number | string, detail: Detail,
   let v: LockedValue['v'] = value === undefined || value === false || value === '' ? null : value;
   if (detail === NOTE) {
     if (on !== 'customer' || (v !== null && typeof v !== 'string')) throw new Error('That can’t go in a private note.');
-    if (typeof v === 'string') { v = v.trim() || null; if (v && v.length > MAX_NOTE) throw new Error(`Private notes can be up to ${MAX_NOTE.toLocaleString('en-GB')} characters.`); }
+    if (typeof v === 'string') { v = v.trim() || null; if (v && v.length > MAX_NOTE) throw new Error(`Private notes can be up to ${MAX_NOTE.toLocaleString(locale())} characters.`); }
   } else {
     if (!field) throw new Error('This field has been taken away. Close this and open it again.');
     if (v !== null && ownValue(field, { [field.id]: v }) === undefined) throw new Error(cantRead(field));

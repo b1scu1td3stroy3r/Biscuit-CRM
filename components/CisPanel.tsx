@@ -4,9 +4,11 @@
 // each subcontractor, their statements, the figures for HMRC, and tax held
 // back from this business by its own customers (cis.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, Printer } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { CIS_RATES, CisRate, CisSettings, loadCis, monthDates, monthRows, paidToHmrc, recordHmrcPayment, returnCsv, saveSubcontractor, statementHtml, Subcontractor, sufferedIn, taxMonth } from '../packages/storage/src/cis';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -16,14 +18,14 @@ import { taxYearStart } from '../packages/storage/src/simpleView';
 import { printHtml } from '../lib/printWindow';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const label = 'block space-y-1 text-xs text-slate-300';
 const EMPLOYER_REF = 'biscuit_cis_employer_ref';
 const blank: Subcontractor = { name: '', rate: 30 };
 
-export default function CisPanel() {
+function CisPanel() {
   const [data, setData] = useState<{ bills: any[]; ledger: JournalEntry[]; cis: CisSettings; ref: string } | null>(null);
   const [tm, setTm] = useState(taxMonth(today()));
   const [form, setForm] = useState<Subcontractor | null>(null);
@@ -58,7 +60,7 @@ export default function CisPanel() {
           <div className="relative overflow-x-auto rounded-xl border border-slate-800">
             <table className="w-full text-left text-xs tabular-nums">
               <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-3">Subcontractor</th><th className="p-3 text-right">Paid, without VAT</th><th className="p-3 text-right">Materials</th><th className="p-3 text-right">Rate</th><th className="p-3 text-right">Held back</th><th className="p-3"><span className="sr-only">Statement</span></th></tr></thead>
-              <tbody className="divide-y divide-slate-800">{rows.map((r, i) => <tr key={`${r.name}${r.rate}`}><td className="p-3"><span className="block font-semibold">{r.name}</span>{!r.utr && r.rate !== 30 && <span className="block text-amber-300">Add their tax reference below: the return needs it.</span>}{r.rate === 30 && !r.verification && <span className="block text-amber-300">Add HMRC’s verification number below.</span>}</td><td className="p-3 text-right">{gbp(r.paid)}</td><td className="p-3 text-right">{gbp(r.materials)}</td><td className="p-3 text-right">{r.rate}%</td><td className="p-3 text-right font-bold">{gbp(r.deducted)}</td><td className="p-3 text-right">{r.deducted > 0 && <button onClick={() => print(i)} className="inline-flex items-center gap-1 text-sky-300 underline"><Printer className="h-3 w-3" /> Statement</button>}</td></tr>)}</tbody>
+              <tbody className="divide-y divide-slate-800">{rows.map((r, i) => <tr key={`${r.name}${r.rate}`}><th scope="row" className="p-3"><span className="block font-semibold">{r.name}</span>{!r.utr && r.rate !== 30 && <span className="block text-amber-300">Add their tax reference below: the return needs it.</span>}{r.rate === 30 && !r.verification && <span className="block text-amber-300">Add HMRC’s verification number below.</span>}</th><td className="p-3 text-right">{gbp(r.paid)}</td><td className="p-3 text-right">{gbp(r.materials)}</td><td className="p-3 text-right">{r.rate}%</td><td className="p-3 text-right font-bold">{gbp(r.deducted)}</td><td className="p-3 text-right">{r.deducted > 0 && <button onClick={() => print(i)} className="inline-flex items-center gap-1 text-sky-300 underline"><Printer className="h-3 w-3" /> Statement</button>}</td></tr>)}</tbody>
             </table>
           </div>
           <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
@@ -97,3 +99,5 @@ export default function CisPanel() {
     </section>
   );
 }
+
+export default needsBooks(CisPanel, 'Tax held back from subcontractors is worked out from their bills.');

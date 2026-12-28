@@ -16,6 +16,7 @@ import {
 } from './subscriptions';
 import { askRelay, relayBase } from './webFormStore';
 import { isSample, workspaceIsCurrent } from './workspace';
+import { needsPounds } from './homeCurrency';
 
 export interface ConsumerSub {
   /** Exactly what they were shown. */
@@ -43,6 +44,7 @@ export async function draftSub(r: Pick<RecurringInvoice, 'lines' | 'every' | 'un
 /** Puts their page up. Nothing is billed until they subscribe on it. */
 export async function offerSub(id: string, over: Pick<PublicSub, 'about' | 'complaints' | 'more'>, fetchImpl: typeof fetch = fetch): Promise<void> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
+  needsPounds('Subscribing online');
   const r = await db.recurringInvoices.get(id);
   if (!r || r.rules !== 'page') throw new Error('That repeat invoice isn’t set up for a sign-up page.');
   if (r.consumer?.joined) throw new Error('They’ve already subscribed.');

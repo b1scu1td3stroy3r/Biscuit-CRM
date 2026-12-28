@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './display.css';
 
 /*
   Tailwind 3 gave each text size an absolute line height (text-xs: 1rem), and
@@ -61,6 +62,7 @@
     display: block;
     padding: 0.75rem;
   }
+  .stack-on-phone tbody th,
   .stack-on-phone td {
     display: flex;
     flex-wrap: wrap;
@@ -81,6 +83,17 @@
   .stack-on-phone td:last-child:not([data-label]) {
     justify-content: flex-start;
     padding-top: 0.6rem;
+  }
+}
+
+/*
+  The cell that says whose row it is, so a screen reader can say it with the
+  others. It looks like any other cell.
+*/
+@layer base {
+  tbody th[scope='row'] {
+    font-weight: inherit;
+    text-align: inherit;
   }
 }
 
@@ -117,8 +130,8 @@ html[data-returning] .visitor-only {
   align-items: safe center;
 }
 
-/* Scrollbars that match the dark screens. */
-* { scrollbar-color: #334155 transparent; }
+/* Scrollbars that match the screens. */
+* { scrollbar-color: var(--color-slate-700) transparent; }
 
 /* Keeps a table's hidden labels for screen readers inside it, so they can't widen the page on a phone. */
 .overflow-x-auto:has(table) { position: relative; }

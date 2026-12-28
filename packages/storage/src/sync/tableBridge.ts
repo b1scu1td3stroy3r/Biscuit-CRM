@@ -108,8 +108,8 @@ export function syncableData(spec: TableSpec, row: Row): Row {
 
 /**
  * What this row looks like to teammates: its shared fields, with references
- * turned into sync IDs. A reference whose target hasn't arrived on this device
- * yet is kept in `syncRefs`, so it's passed on unchanged instead of lost.
+ * turned into sync IDs. A reference whose target isn't on this device is kept in
+ * `syncRefs`, so it's passed on unchanged instead of lost (keepLinks).
  */
 export function outgoingData(spec: TableSpec, row: Row, ix?: RefIndex): Row {
   const data = syncableData(spec, row);
@@ -117,24 +117,32 @@ export function outgoingData(spec: TableSpec, row: Row, ix?: RefIndex): Row {
   const pending = (row.syncRefs || {}) as Record<string, unknown>;
   for (const [field, ref] of Object.entries(spec.refs)) {
     const v = data[field];
-    const one = (x: unknown, i?: number): unknown => {
+    const waiting = pending[field], list = ref.many && Array.isArray(waiting) ? (waiting as unknown[]) : null;
+    const one = (x: unknown): unknown => {
       if (x == null || x === '') return x;
       if (ref.prefix) {
         if (typeof x !== 'string' || !x.startsWith(ref.prefix)) return x; // e.g. "company" or "department:Sales"
         const raw = x.slice(ref.prefix.length);
         const id = ix.toSync(ref.entityType, /^\d+$/.test(raw) ? Number(raw) : raw);
-        return id ? { $ref: id, prefix: ref.prefix } : x;
+        // Never this device's own number: on another it would be somebody else's team.
+        return id ? { $ref: id, prefix: ref.prefix } : isShared(waiting) ? waiting : x;
       }
       const id = ix.toSync(ref.entityType, x);
       if (id) return { $ref: id };
-      const held = i == null ? pending[field] : (pending[field] as unknown[] | undefined)?.[i];
-      return isShared(held) ? held : null;
+      return !ref.many && isShared(waiting) ? waiting : null;
     };
     if (v == null) {
       if (pending[field] != null) data[field] = pending[field];
       continue;
     }
-    data[field] = ref.many && Array.isArray(v) ? v.map((x, i) => one(x, i)) : one(v);
+    if (!ref.many || !Array.isArray(v)) { data[field] = one(v); continue; }
+    // Someone who's been deleted leaves the list, not a gap in it: a gap on one device and none on another would be a clash.
+    const mine = v.map(one).filter((x) => x != null);
+    if (!list) { data[field] = mine; continue; }
+    // Some of the list isn't here. If nobody's changed the rest, it's still the list it was; if they have, those they can't see stay on it.
+    const here = (x: unknown) => (isShared(x) ? ix.toLocal(ref.entityType, x.$ref) ?? null : x);
+    const shown = list.map(here).filter((x) => x != null);
+    data[field] = shown.length === v.length && shown.every((x, i) => x === v[i]) ? list : [...mine, ...list.filter((x) => isShared(x) && here(x) == null)];
   }
   return data;
 }
@@ -168,6 +176,63 @@ export function incomingData(spec: TableSpec, data: Row, ix?: RefIndex): { row: 
   return { row, pending: Object.keys(pending).length ? pending : undefined };
 }
 
+/**
+ * Keeps the links on a row whose other end isn't on this device, before it's
+ * compared with what was last shared. Not being here isn't being deleted: only
+ * the engine knows that, because a deletion is something somebody said. So a
+ * link goes if the record it points at was deleted, and never otherwise.
+ *
+ * Returns what to change on the row, or null.
+ */
+function keepLinks(engine: SyncEngine, spec: TableSpec, row: Row, ix: RefIndex | undefined, last: Row | undefined): Row | null {
+  if (!spec.refs || !ix) return null;
+  const was = (row.syncRefs || {}) as Record<string, unknown>, held: Record<string, unknown> = {}, changes: Row = {};
+  const deleted = (x: SharedRef) => !!engine.get(x.$ref)?.deleted;
+  for (const [field, ref] of Object.entries(spec.refs)) {
+    const v = row[field], before = was[field] ?? last?.[field];
+    const away = (x: unknown): x is SharedRef => isShared(x) && ix.toLocal(ref.entityType, x.$ref) == null;
+    if (ref.many) {
+      const list = Array.isArray(before) ? before.filter((x) => !(away(x) && deleted(x))) : [];
+      if (!list.some(away)) continue;
+      if (Array.isArray(v) && was[field] == null) {
+        const mine = v.filter((x) => ix.toSync(ref.entityType, x));
+        if (mine.length === v.length) continue; // everyone chosen is here
+        changes[field] = mine;
+      }
+      held[field] = list;
+    } else if (away(before)) {
+      const number = ref.prefix ? (typeof v === 'string' && v.startsWith(ref.prefix) ? v.slice(ref.prefix.length) : null) : v;
+      const chosen = ref.prefix ? v != null && (number == null || !!ix.toSync(ref.entityType, number)) : v != null && !!ix.toSync(ref.entityType, v);
+      if (chosen) continue; // somebody's picked another one
+      // Cleared here, and nothing was being kept: that's a person's choice.
+      if (v == null && was[field] == null) continue;
+      // A team's board keeps the manager it was for even if they've been deleted, or it would be nobody's to find.
+      if (deleted(before) && !ref.prefix) { if (v != null) changes[field] = null; continue; }
+      held[field] = before;
+      if (v != null && !ref.prefix) changes[field] = null;
+    }
+  }
+  const refs = Object.keys(held).length ? held : undefined;
+  if (stable(refs) !== stable(row.syncRefs)) changes.syncRefs = refs;
+  return Object.keys(changes).length ? changes : null;
+}
+
+/**
+ * Takes records off this device without deleting them for anyone, as when
+ * somebody can no longer open the folder they're in. Links to them are kept.
+ */
+export async function letGo(local: LocalTable, spec: TableSpec, meta: BridgeMeta, which: (row: Row) => boolean = () => true): Promise<number> {
+  let gone = 0;
+  for (const row of await local.all()) {
+    if (!row.syncId || keyOf(row) == null || spec.isPrivate?.(row) || !which(row)) continue;
+    // First, or a sync that ran in between would take it for a deletion.
+    for (const id of [row.syncId, ...(Array.isArray(row.syncAliases) ? row.syncAliases : [])]) delete meta.known[id];
+    await local.remove(keyOf(row));
+    gone++;
+  }
+  return gone;
+}
+
 export function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -193,6 +258,9 @@ export function fingerprint(data: Row): string {
 
 const keyOf = (row: Row) => row.id;
 
+/** This table's records belong in a different shared folder, so none are sent to this one or taken from it. */
+const elsewhere = (engine: SyncEngine, spaceId: string, spec: TableSpec) => !!engine.holds && !engine.holds(spaceId, spec.entityType);
+
 /**
  * Fields every screen treats as text. A colleague's file can hold anything, and
  * an object in one of these would crash each screen that shows it, on every
@@ -215,6 +283,7 @@ export function tidyText(row: Row): Row {
  * dropped unless `keepReceived`. Run before anything else is recorded.
  */
 export async function withdrawPrivate(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, keepReceived: boolean): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   if (!spec.isPrivate) return 0;
   let taken = 0;
   for (const row of await local.all()) {
@@ -234,6 +303,7 @@ export async function withdrawPrivate(engine: SyncEngine, local: LocalTable, spe
 
 /** Steps 1 and 2: record this table's local edits in the engine. Returns how many. */
 export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   let recorded = 0;
   const rows = await local.all();
   const present = new Set<string>();
@@ -253,7 +323,8 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
     let syncId = row.syncId as string | undefined;
     const was = syncId ? undefined : lost.get(String(row.id));
     if (was) {
-      const back = { syncId: was.id, syncHash: fingerprint(syncableData(spec, was.data)), syncVersion: was.version };
+      // The links to what isn't here went with it.
+      const back: Row = { syncId: was.id, syncHash: fingerprint(syncableData(spec, was.data)), syncVersion: was.version, syncRefs: incomingData(spec, was.data, ix).pending };
       await local.update(keyOf(row), back);
       Object.assign(row, back);
       syncId = was.id;
@@ -272,14 +343,24 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
       continue;
     }
     present.add(syncId);
+    const known = engine.get(syncId), kept = keepLinks(engine, spec, row, ix, known && !known.deleted ? known.data : undefined);
+    if (kept) { await local.update(keyOf(row), kept); Object.assign(row, kept); }
     const data = outgoingData(spec, row, ix);
+    // If a list was changed, what's kept is the list as it is now. The old one would come back with whoever's missing from it.
+    for (const [field, ref] of Object.entries(spec.refs ?? {})) if (ref.many && row.syncRefs?.[field] && stable(row.syncRefs[field]) !== stable(data[field])) {
+      row.syncRefs = { ...row.syncRefs, [field]: data[field] };
+      await local.update(keyOf(row), { syncRefs: row.syncRefs });
+    }
     const hash = fingerprint(data);
-    if (hash !== row.syncHash) {
+    // Marked as noted by this computer, but Biscuit closed before the note was kept. Note it again.
+    const held = hash === row.syncHash && row.syncVersion?.endsWith(`-${engine.deviceId}`) ? engine.get(syncId) : null;
+    const forgotten = !!held && !held.deleted && held.version < row.syncVersion! && fingerprint(syncableData(spec, held.data)) !== hash;
+    if (hash !== row.syncHash || forgotten) {
       // An edit made while a sync was running was made without seeing what that sync
       // brought in. Say which version it was based on, so it shows as a conflict
       // instead of silently replacing a colleague's change.
       const now = engine.get(syncId);
-      const missed = now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
+      const missed = !forgotten && now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
       const saved = engine.put(spaceId, spec.entityType, syncId, data, missed ? { basedOn: row.syncVersion } : {});
       await local.update(keyOf(row), { syncHash: hash, syncVersion: saved.version });
       recorded++;
@@ -304,6 +385,7 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
  * the engine knows everything the space already holds (deletions included).
  */
 export async function shareMissing(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   let shared = 0;
   for (const row of await local.all()) {
     if (keyOf(row) == null || !row.syncId || row.isDeleted || spec.isPrivate?.(row) || engine.get(row.syncId)) continue;
@@ -339,6 +421,7 @@ function theirsIsNewer(mine: Row, theirs: Row, theirVersion: string, spec: Table
 
 /** Step 4: apply teammates' changes to this table. */
 export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<Applied> {
+  if (elsewhere(engine, spaceId, spec)) return { added: 0, updated: 0, removed: 0 };
   const rows = await local.all();
   const bySyncId = new Map(rows.filter((r) => r.syncId).map((r) => [r.syncId as string, r]));
   const usedKeys = new Set(rows.map(keyOf));
@@ -419,7 +502,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
 }
 
 export function conflictsFor(engine: SyncEngine, spaceId: string, entityTypes?: string[]): SyncedRecord[] {
-  return engine.conflicts().filter((c) => c.spaceId === spaceId && (!entityTypes || entityTypes.includes(c.entityType)));
+  return engine.conflicts().filter((c) => c.spaceId === spaceId && engine.belongs(spaceId, c.entityType) && (!entityTypes || entityTypes.includes(c.entityType)));
 }
 
 /**

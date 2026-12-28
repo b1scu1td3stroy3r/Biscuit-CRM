@@ -27,15 +27,23 @@ How colleagues share data through their company's own Google or Microsoft storag
 - Wages recorded person by person in Finance, which older versions did, are never shared, because everyone who can open the space could read them. Versions before 26 December 2026 did share them. They're taken back when the device that recorded them next syncs, but the old change files stay in the shared folder, where someone could still open them by hand. To be rid of them, move everyone to a new space and delete the old folder.
 - Messages are shared. Private channels and direct messages are encrypted first ([messages.md](messages.md)).
 - Deletions are tombstones, and merge like edits.
+- **Not being on a computer isn't being deleted.** A link to a customer or colleague is kept, and passed on as it was, unless the record it points at was deleted. `tests/missingLinks.test.ts` checks this over 150 random histories on three computers, with records leaving and coming back.
+- **A team can keep its books in a second folder (experimental).** Each folder has an engine, a position and a computer number of its own, and never sees what's in the other. If one can't be opened, the other carries on. The books are only checked against the invoices once both have arrived. `tests/twoFolders.test.ts` covers what goes wrong, and `tests/twoFoldersLedger.test.ts` runs every test of the shared books again with two. See [the plan](folders-plan.md).
+- **Someone who can't open the books is told who to ask.** `inMoney.ts` says who to ask. Anything new that reads the ledger, bank lines, bills or Gift Aid claims has to use `components/InMoney.tsx`, and anything that writes a sale, payment or refund goes through `addToBooks.ts`. `tests/inMoney.test.ts` fails if a screen reads them without.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
-**Accountability.** Who made a change comes from the provider's own file metadata (Drive's `lastModifyingUser`, Graph's `lastModifiedBy`), not from what the file says about itself. A device is tied to the account that first wrote its files, so a colleague who can write to the folder can't slip edits in under someone else's name. Forged files are rejected and reported, and the real device's later files still apply.
+**Accountability.** Who made a change comes from the provider's own file metadata (Drive's `lastModifyingUser`, Graph's `lastModifiedBy`), not from what the file says about itself. A device is tied to the account that first wrote its files, so a colleague who can write to the folder can't slip edits in under someone else's name. Forged files are rejected and reported, and the real device's later files still apply. If the real one is put back later, it's read then.
 
 **Reliability.**
 
 - Edits are applied locally at once and kept in an outbox until the provider confirms the write.
 - A change written twice (after a crash or retry) is applied once.
 - A device's read position only moves after a file has been applied. If a file isn't visible yet, the engine waits for it rather than skipping it.
+- **Files that are deleted or altered are made good by the computer that wrote them** (`mend` in `sync/engine.ts`). Anyone who hadn't read one would otherwise wait for it for ever, and get nothing that computer wrote afterwards. After each sync, Biscuit checks its own files are all still there as it wrote them. If one hasn't been for two minutes:
+  - It says again, in a new file, whatever in the missing one still counts, then puts an empty file under the old number so nobody waits for it. Details that had been replaced aren't written again.
+  - Only that computer can, because the storage says who wrote a file. If it's never opened again, such as when someone has left, its missing files stay missing.
+  - It does nothing if there's no file in the folder it can read, which is more likely to be a drive that isn't connected. So if only one computer has ever written there and its key file is deleted, that's put right when it next has a change to send.
+  - Team sync says when it's happened. `tests/syncMend.test.ts` checks that everyone ends up identical over 300 random histories, with files deleted and written over, someone who's behind, and someone new.
 - All state is plain JSON, so it can be saved and resumed after a reload.
 - **Files are fetched six at a time and applied one by one**, in the same order as before.
 - **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.
@@ -93,7 +101,38 @@ A local or network folder, and a business's own WebDAV server, work the same way
 | List spaces the user can open | Folders shared with the user that hold a Biscuit marker file | Libraries on the Biscuit site the user can open |
 | Write a new file, never overwrite | Drive allows duplicate names, so the adapter checks first; safe because only one device writes its own numbers. If a colleague plants a duplicate, the engine prefers the file from the device's known author | `PUT` with `@microsoft.graph.conflictBehavior=fail` |
 | Who wrote a file | `lastModifyingUser` | `lastModifiedBy` |
-| Find new files quickly | Changes API | Delta query |
+| Find new files quickly | The folder's files changed since a little before the newest one seen. Not the Changes API: that covers the person's whole Drive, their own files included | Delta query on the site's library, keeping only this folder's files. See [below](#asking-only-for-whats-new) |
+
+## When a sync is cut off
+
+Each record remembers what was last noted for sending, and the changes themselves wait in a list. Both have to survive a sync that fails, so the list is saved before anything goes over the internet (`runTeamSyncNow`). Until 28 December 2026 it was only saved at the end. SharePoint and Google Drive throw when there's no connection, so the list was dropped while the records still said "noted", and the next sync put the old version back.
+
+If Biscuit is closed between the two, the record carries this computer's own version number but the list doesn't have it. `recordLocalChanges` spots that and notes the change again. Tests are in `tests/offlineEdits.test.ts`.
+
+## Asking only for what's new
+
+Every sync used to list the whole folder. Now most ask Google or Microsoft only for what's changed since last time (`sync/whatsNew.ts`). Folders and WebDAV servers still list everything, because neither can answer that.
+
+It's a shortcut, never the last word:
+
+- **It has to earn it.** Microsoft only documents its delta query for a whole library, and its options suggest it can skip folders someone was given on their own, which is how spaces are often shared. So the whole folder is read each time until the shortcut has mentioned a file that's really there.
+- **It's checked.** The whole folder is still read every 10 minutes, and before a computer puts back any of its own files. If the shortcut hasn't mentioned a file two minutes after that, it isn't used for that folder for six hours.
+- **If it can't answer**, the whole folder is read. Only "slow down" is treated as an error.
+- **Nothing is saved.** What's in each folder is remembered while the tab is open, so a reload starts with the whole list.
+- **Google's list doesn't mention deletions**, so a file deleted from Drive can take 10 minutes to be noticed, and a couple more to be put back.
+- **Contents are checked against the list on Google.** Remembering who wrote a file for longer would give someone longer to swap its contents under a colleague's name. Drive gives each file's SHA-256, so a file that doesn't match what was listed is refused and looked at again.
+
+Requests for one person doing nothing for 10 minutes, at one sync a minute and about 1,000 files a page (worked out, not measured):
+
+| Change files in the folder | Before | Now |
+| :--- | :--- | :--- |
+| Up to about 1,000 | 20 | 21 |
+| 5,404 (the simulated team of 10) | 70 | 26 |
+| 27,433 (the simulated team of 50) | 290 | 48 |
+
+So a small team saves data rather than requests. Half of what's left for a big one is checking each time that the person can still open the space, which is kept on purpose: otherwise losing access would look like nothing new.
+
+**On a real Microsoft 365 account** (28 December 2026) the live check said it works, and a space with about 200 files used it. Google, and a folder shared on its own, haven't been tried. The live check in Team sync's settings has a step that says whether the shortcut works on yours.
 
 ## Permissions: what we found (December 2026)
 
@@ -104,6 +143,8 @@ Researched against Google's and Microsoft's current documentation. Items marked 
 `drive.file` access is per person and per file: an app can reach files that this person created through it, opened with it, or picked in the Google Picker. Picking a folder grants the folder itself, not the files already inside it, and a file a colleague's copy of Biscuit created stays invisible until this person picks it. Team sync writes a new file for every batch of changes, so with `drive.file` alone nobody would ever see a colleague's changes.
 
 **Decision:** keep `drive.file` for sign-in, backups and Sheets. Ask for the full `drive` scope **only when someone turns team sync on** (`/api/auth/google/start?team=1`), the same way email sending asks for `gmail.send`. `lib/extraScopes.ts` holds both.
+
+**Off on biscuitcrm.app since 28 December 2026.** The public site no longer asks for `drive`, so that Google can verify Biscuit for its other permissions first. Anyone who was syncing through Google Drive sees a notice on every screen; their records stay on their device, and changes not yet sent aren't lost. SharePoint, shared folders and WebDAV aren't affected. A copy you run yourself, with your own OAuth client, turns it on by building with `NEXT_PUBLIC_GOOGLE_TEAM_SYNC="true"`.
 
 `drive` is a *restricted* scope. What that means in practice:
 

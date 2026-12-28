@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ExternalLink, ImagePlus, Lock, Plus, Printer, Trash2 } from 'lucide-react';
+import { Listen } from './ReadingTools';
 import { webLink } from '../lib/webLink';
 import { printHtml } from '../lib/printWindow';
 import { canOpen, certificateHtml, dueACheck, fillGaps, gaps, Lesson, lessonsDone, nextLesson, TrainingPic } from '../packages/storage/src/courses';
@@ -48,7 +49,7 @@ export function CoursePlayer({ m, a, onBack, onChanged }: { m: TrainingModule; a
   const lessons = m.lessons ?? [], look = !a, all = lessons.length;
   const [at, setAt] = useState<string>(() => (a && nextLesson(m, a)?.id) || (a && all ? 'quiz' : lessons[0]?.id ?? 'quiz'));
   const [answer, setAnswer] = useState<number | undefined>(), [said, setSaid] = useState<{ right: boolean; why?: string } | null>(null), [answers, setAnswers] = useState<number[]>([]), [marked, setMarked] = useState<{ score: number; passMark: number; wrong: number[] } | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const top = useRef<HTMLHeadingElement>(null);
+  const top = useRef<HTMLHeadingElement>(null), lesson = useRef<HTMLDivElement>(null);
   const l = lessons.find((x) => x.id === at), n = lessons.findIndex((x) => x.id === at), done = a ? lessonsDone(m, a) : 0, ready = look || done === all, been = !!l && !!a?.done?.includes(l.id);
   const move = (to: string) => { setAt(to); setAnswer(undefined); setSaid(null); setError(''); setTimeout(() => { top.current?.focus(); top.current?.scrollIntoView({ block: 'nearest' }); }, 0); };
   const next = () => move(lessons[n + 1]?.id ?? 'quiz');
@@ -81,7 +82,8 @@ export function CoursePlayer({ m, a, onBack, onChanged }: { m: TrainingModule; a
           {l ? <>
             <h4 ref={top} tabIndex={-1} className="text-base font-bold text-white focus:outline-hidden">{n + 1}. {l.title}</h4>
             {l.picId && <Picture id={l.picId} />}
-            <Words text={l.body} />
+            <Listen target={lesson} name="this lesson" />
+            <div ref={lesson}><Words text={l.body} /></div>
             {webLink(l.link) && <a href={webLink(l.link)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-sky-300 underline">Open the video or page <ExternalLink className="h-3.5 w-3.5" /></a>}
             {l.check && !been && <div className="border-t border-slate-800 pt-4"><Choices q={l.check} name={l.id} value={answer} disabled={!!said?.right} onChange={(x) => { setAnswer(x); setSaid(null); }} /></div>}
             {said && <p role="status" className={`text-sm ${said.right ? 'text-emerald-300' : 'text-amber-200'}`}>{said.right ? 'That’s right. ' : 'Not quite. '}{said.why}{!said.right && ' Have another go.'}</p>}

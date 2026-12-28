@@ -10,6 +10,7 @@
 import type { Contact, CustomerTicket } from './db';
 import { daysOverdue, Invoice, invoiceTotals } from './invoicing';
 import { Quote, quoteTotals } from './quoting';
+import { home } from './homeCurrency';
 
 export const EVENTS = [
   { id: 'customer.added', label: 'A customer or lead is added' },
@@ -76,7 +77,7 @@ export function happened(events: readonly EventId[], h: Happenings, today: strin
   }
   const byId = new Map(h.contacts.map((c) => [c.id, c]));
   for (const q of h.quotes) {
-    const data = () => { const t = quoteTotals(q); return { quote_id: q.id, number: q.number, version: q.version, customer_id: shared(byId.get(q.contactId)), customer_name: q.customerName, currency: 'GBP', total: t.total, vat: t.vat, valid_until: q.validUntil || null, ...(contactDetails ? { customer_email: q.customerEmail || null } : {}) }; };
+    const data = () => { const t = quoteTotals(q); return { quote_id: q.id, number: q.number, version: q.version, customer_id: shared(byId.get(q.contactId)), customer_name: q.customerName, currency: home(), total: t.total, vat: t.vat, valid_until: q.validUntil || null, ...(contactDetails ? { customer_email: q.customerEmail || null } : {}) }; };
     if (q.status === 'sent') add('quote.sent', q.id, q.number, data());
     if (q.status === 'accepted' || q.status === 'converted') add('quote.accepted', q.id, q.number, data());
   }

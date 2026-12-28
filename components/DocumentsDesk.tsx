@@ -4,6 +4,7 @@
 // for renewal at the top. Rules in packages/storage/src/documents.ts.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { dayHere } from '../packages/storage/src/country';
 import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ChevronLeft, Download, ExternalLink, FileText, Lock, Plus, Trash2, X } from 'lucide-react';
@@ -20,7 +21,7 @@ const main = `${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`;
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+const today = () => dayHere();
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const nameOf = (c: Contact) => c.company || c.name;
 const BIG = 50_000_000;

@@ -7,6 +7,7 @@
 // Nothing a customer sends sets a price. It's worked out again here, and what
 // they were shown is only used if the person confirming chooses it.
 
+import { dayHere, locale } from './country';
 import { loadStructure } from './approvals';
 import { approversFor } from './businessStructure';
 import { advanceCustomer } from './customerStage';
@@ -27,6 +28,7 @@ import { loadTeamSyncSettings } from './sync/teamSync';
 import { orderTotals, VAT_CODES, VatCode } from './vat';
 import { line, long } from './webForms';
 import { isSample } from './workspace';
+import { home } from './homeCurrency';
 
 export type { OrderRequest };
 const stamp = () => new Date().toISOString();
@@ -157,7 +159,7 @@ export async function lookAt(r: OrderRequest): Promise<LookedAt | { problem: str
   if (!contact.ordering) warn.push('Ordering has been switched off for them since.');
   const what = (x: OrderRequest) => x.lines.map((l) => `${l.id} ${l.qty}`).sort().join();
   if (all.some((x) => x.id !== r.id && x.contactId === r.contactId && x.state !== 'declined' && Math.abs(Date.parse(x.at) - Date.parse(r.at)) < DAY && what(x) === what(r))) warn.push('They sent exactly the same order within a day of this one. Check they want both.');
-  const credit = canTakeOrder(contact as any, invoices, s.credit, new Date(now).toISOString().slice(0, 10), today.total);
+  const credit = canTakeOrder(contact as any, invoices, s.credit, dayHere(now), today.total);
   return { contact, lines, today, shown: total('shown'), differs, hold: credit.ok ? null : credit.reasons.join('; '), warn };
 }
 
@@ -197,7 +199,7 @@ export async function declineOrder(id: string, why: string, by: string): Promise
   });
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 4 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 /** To say what happened. It goes to the address on their record, so a customer whose page was used by someone else hears about it. */
 export async function orderEmail(id: string): Promise<{ to: string; subject: string; text: string } | null> {
   const r = await db.portalOrders.get(id), contact = r?.contactId != null ? await db.contacts.get(r.contactId) : undefined, to = String(contact?.email || '').trim();

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { BadgePercent } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import type { CreditNote } from '../packages/storage/src/creditNotes';
@@ -16,10 +17,11 @@ import type { PriceRule } from '../packages/storage/src/pricing';
 import { loadPriceBook } from '../packages/storage/src/pricingStore';
 import { usedBy } from '../packages/storage/src/promos';
 import type { Quote } from '../packages/storage/src/quoting';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: n % 1 ? 2 : 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: n % 1 ? 2 : 0 });
 const today = () => new Date().toLocaleDateString('sv-SE');
 const nameOf = (c: Contact) => c.company || c.name;
 
@@ -102,7 +104,7 @@ export function LoyaltyForm({ value, onChange }: { value?: Loyalty; onChange: (l
     <section aria-label="Loyalty scheme" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <label className="flex items-center gap-2 text-xs font-bold text-slate-100"><input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked ? { spend: 500, off: 10, days: 90, since: today() } : undefined)} /> Loyalty: money off for customers who keep buying</label>
       <p className="text-[11px] text-slate-400">Counted from invoices they’ve paid. Biscuit tells you who’s earned a reward in Marketing → Loyalty, and gives them a code of their own that works once.</p>
-      {value && <div className="flex flex-wrap items-end gap-3">{n('spend', 'Spend, before VAT (£)', 'any')}{n('off', 'Earns (% off)', 'any')}{n('days', 'Lasts (days)')}
+      {value && <div className="flex flex-wrap items-end gap-3">{n('spend', `Spend, before VAT (${homeUnit()})`, 'any')}{n('off', 'Earns (% off)', 'any')}{n('days', 'Lasts (days)')}
         <label className="text-[11px] text-slate-400">Counting from<input type="date" required className={`${field} mt-1 block`} value={value.since} onChange={(e) => e.target.value && onChange({ ...value, since: e.target.value })} /></label></div>}
     </section>
   );

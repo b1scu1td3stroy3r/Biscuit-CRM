@@ -6,6 +6,7 @@
 // Which tiles are on a dashboard is kept in settings on this computer, and in
 // its backups. The figures themselves are never saved.
 
+import { locale, taxWord } from './country';
 import type { Doc } from './documents';
 import type { SocialPost } from './socialPosts';
 import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, LeaveRequest } from './db';
@@ -21,6 +22,7 @@ import { needsReorder, available } from './stock';
 import { nextClock, results, share, showDue, standing, TicketTargets } from './ticketTargets';
 import { Pattern, planWorkload, Work } from './workload';
 import { Field, isDone, isLate, Ref, showValue, summarise, WorkBoard, WorkItem } from './workBoards';
+import { home } from './homeCurrency';
 
 export const DASH_KEY = 'biscuit_dashboards';
 
@@ -38,6 +40,8 @@ export interface Records extends ForecastRecords {
   documents?: Doc[];
   /** Who to ask, if what things cost is hidden from this person. */
   costsWith?: string;
+  /** Who to ask, if the books are in a folder this person can't open. The ledger is empty then. */
+  booksWith?: string;
   /** Only for people who do the marketing. */
   posts?: SocialPost[];
 }
@@ -52,9 +56,9 @@ export type Group = 'Money' | 'Stock' | 'Delivery' | 'Team' | 'Customers';
 export interface TileKind { id: string; name: string; group: Group; /** Only for people who can see the business's money. */ money?: boolean; show: (r: Records, today: string) => Shown }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-export const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+export const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const addMonth = (m: string, n: number) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
-const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const uk = (d: string) => d.split('-').reverse().join('/');
 /** The last twelve months, this one included. */
 const year = (today: string) => Array.from({ length: 12 }, (_, n) => addMonth(today.slice(0, 7), n - 11));
@@ -62,28 +66,30 @@ const issued = (r: Records) => r.invoices.filter((i) => i.status !== 'draft' && 
 const billedOn = (i: Records['invoices'][number]) => String(i.issueDate || i.createdAt).slice(0, 10);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const TOP = 6;
+/** Never £0: nobody could tell it from a business with nothing in the bank. */
+const fromBooks = (show: TileKind['show']): TileKind['show'] => (r, today) => (r.booksWith ? { kind: 'figure', text: 'In Money', note: `This comes from the books. Ask ${r.booksWith}.` } : show(r, today));
 const list = (rows: { label: string; text: string }[], empty: string): Shown => ({ kind: 'list', rows: rows.slice(0, TOP), more: Math.max(0, rows.length - TOP), empty });
 const biggest = (by: Map<string, number>, text: (n: number) => string, note?: string): Shown => ({ kind: 'bars', note, rows: [...by].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, TOP).map(([label, value]) => ({ label, value: r2(value), text: text(value) })) });
 
 export const TILES: TileKind[] = [
   { id: 'invoiced', name: 'Invoiced this month', group: 'Money', money: true, show: (r, today) => {
     const m = today.slice(0, 7), last = addMonth(m, -1), total = (x: string) => issued(r).filter((i) => billedOn(i).slice(0, 7) === x).reduce((a, i) => a + invoiceTotals(i).netGBP, 0);
-    return { kind: 'figure', text: gbp(total(m)), note: `Before VAT. All of last month: ${gbp(total(last))}.` };
+    return { kind: 'figure', text: gbp(total(m)), note: `Before ${taxWord()}. All of last month: ${gbp(total(last))}.` };
   } },
-  { id: 'profit', name: 'Profit this tax year', group: 'Money', money: true, show: (r, today) => { const s = moneySummary(r.invoices, r.ledger, today); return { kind: 'figure', text: gbp(s.profit), note: `Before tax, since ${uk(s.taxYearFrom)}, from the ledger.`, warn: s.profit < 0 }; } },
+  { id: 'profit', name: 'Profit this tax year', group: 'Money', money: true, show: fromBooks((r, today) => { const s = moneySummary(r.invoices, r.ledger, today); return { kind: 'figure', text: gbp(s.profit), note: `Before tax, since ${uk(s.taxYearFrom)}, from the ledger.`, warn: s.profit < 0 }; }) },
   { id: 'owed', name: 'Owed to you', group: 'Money', money: true, show: (r, today) => { const a = agedDebtors(r.invoices, today), late = r2(a.total - a.current); return { kind: 'figure', text: gbp(a.total), note: late ? `${gbp(late)} is overdue.` : 'None of it is overdue.', warn: late > 0 }; } },
-  { id: 'bank', name: 'In the bank', group: 'Money', money: true, show: (r, today) => { const b = bankBalance(r.ledger, today); return { kind: 'figure', text: gbp(b), note: 'According to the ledger. Your bank has the final say.', warn: b < 0 }; } },
+  { id: 'bank', name: 'In the bank', group: 'Money', money: true, show: fromBooks((r, today) => { const b = bankBalance(r.ledger, today); return { kind: 'figure', text: gbp(b), note: 'According to the ledger. Your bank has the final say.', warn: b < 0 }; }) },
   { id: 'forecast', name: 'Sales still to come this month', group: 'Money', money: true, show: (r, today) => { const m = salesForecast(r, today).months[0]; return { kind: 'figure', text: gbp(m.agreed), note: `Agreed and not invoiced yet. At most ${gbp(m.most)} if every open quote is accepted.` }; } },
-  { id: 'sales-months', name: 'Invoiced each month', group: 'Money', money: true, show: (r, today) => ({ kind: 'columns', note: 'Before VAT.', rows: year(today).map((m) => { const v = r2(issued(r).filter((i) => billedOn(i).slice(0, 7) === m).reduce((a, i) => a + invoiceTotals(i).netGBP, 0)); return { label: monthName(m), value: v, text: gbp(v) }; }) }) },
-  { id: 'profit-months', name: 'Profit each month', group: 'Money', money: true, show: (r, today) => {
+  { id: 'sales-months', name: 'Invoiced each month', group: 'Money', money: true, show: (r, today) => ({ kind: 'columns', note: `Before ${taxWord()}.`, rows: year(today).map((m) => { const v = r2(issued(r).filter((i) => billedOn(i).slice(0, 7) === m).reduce((a, i) => a + invoiceTotals(i).netGBP, 0)); return { label: monthName(m), value: v, text: gbp(v) }; }) }) },
+  { id: 'profit-months', name: 'Profit each month', group: 'Money', money: true, show: fromBooks((r, today) => {
     // Opening balances aren't trading, though they only touch the balance sheet anyway.
     const live = liveEntries(r.ledger).filter((e) => e.entryDate <= today);
     return { kind: 'columns', note: 'Before tax, from the ledger.', rows: year(today).map((m) => { const v = ledgerStatements(live.filter((e) => e.entryDate.slice(0, 7) === m)).netProfit; return { label: monthName(m), value: v, text: gbp(v) }; }) };
-  } },
+  }) },
   { id: 'best-customers', name: 'Biggest customers', group: 'Money', money: true, show: (r, today) => {
     const from = `${addMonth(today.slice(0, 7), -11)}-01`, by = new Map<string, number>();
     for (const i of issued(r)) if (billedOn(i) >= from && billedOn(i) <= today) by.set(i.customerName, (by.get(i.customerName) ?? 0) + invoiceTotals(i).netGBP);
-    return biggest(by, gbp, 'Invoiced in the last 12 months, before VAT.');
+    return biggest(by, gbp, `Invoiced in the last 12 months, before ${taxWord()}.`);
   } },
   { id: 'overdue', name: 'Overdue invoices', group: 'Money', money: true, show: (r, today) => list(r.invoices.filter((i) => isOpen(i) && daysOverdue(i, today) > 0).sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today)).map((i) => ({ label: i.customerName, text: `${gbp(invoiceTotals(i).balance * i.fxRate)}, ${plural(daysOverdue(i, today), 'day')} late` })), 'Nobody’s late paying.') },
 

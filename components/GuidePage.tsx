@@ -1,6 +1,7 @@
 import React from 'react';
 import { headers } from 'next/headers';
 import BiscuitLogo from './BiscuitLogo';
+import DisplayButton from './DisplaySettings';
 import { Guide, guideData, GUIDES } from '../lib/guides';
 import { SITE_URL } from '../lib/site';
 import { REPO } from '../lib/supportLinks';
@@ -13,8 +14,9 @@ export default async function GuidePage({ guide, heading, intro, sources, childr
   return (
     <div className="bg-slate-950 text-slate-100">
       <script type="application/ld+json" nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify(guideData(guide, SITE_URL)).replace(/</g, '\\u003c') }} />
-      <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-6">
+      <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-3 sm:gap-6">
         <a href="/" className="slab flex items-center gap-2.5 text-xl font-bold"><BiscuitLogo className="w-8 h-8" /> Biscuit CRM</a>
+        <DisplayButton className="ml-auto" />
         <a href="/#start" className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold">Try it free</a>
       </header>
       <main className="max-w-3xl mx-auto px-5 sm:px-8 pt-8 sm:pt-14 pb-16">
@@ -38,7 +40,8 @@ export default async function GuidePage({ guide, heading, intro, sources, childr
         <ul className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300 [&_a]:underline">
           <li><a href="/">Front page</a></li>
           {Object.values(GUIDES).filter((g) => g.path !== guide.path).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
-          <li><a href="/about">About Biscuit</a></li>
+          <li><a href="/faq">Questions</a></li>
+          <li><a href="/about">About Biscuit</a></li><li><a href="/accessibility">Accessibility</a></li>
           <li><a href="/privacy">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>
           <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>

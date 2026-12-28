@@ -5,6 +5,7 @@ import {
   Upload, FileSpreadsheet, Users, UserCheck, CheckCircle2, 
   AlertCircle, Download, Database, ShieldCheck, ArrowRight, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
 import { randomRef } from '../packages/storage/src/refs';
 import { useOwnFields } from './OwnFields';
@@ -13,6 +14,7 @@ import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppli
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { loadSharer, sharedTo } from '../packages/storage/src/leadSharingStore';
 import { findSelf } from '../packages/storage/src/selfProfile';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
 const TEMPLATES: Record<'suppliers' | 'quotes', { file: string; csv: string }> = {
@@ -174,7 +176,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             ...(item.customFields ? { customFields: item.customFields } : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
-            internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
+            internalNotes: `[MIGRATION ${dayHere(now)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
             synced: false,
             updatedAt: now,
           };
@@ -227,7 +229,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             <span className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <Upload className="w-5 h-5" />
             </span>
-            <h2 className="font-bold text-slate-100 text-base">New Business Onboarding & CRM Migration Desk</h2>
+            <h2 className="font-bold text-slate-100 text-base">Import your data</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
             Migrate from HubSpot, Salesforce, Pipedrive, or Excel. Files are read in your browser and never uploaded to a Biscuit server.
@@ -244,7 +246,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
 
       {/* Migration Track Selector */}
       <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
-        <button
+        <button aria-pressed={activeTrack === 'contacts'}
           onClick={() => {
             setActiveTrack('contacts');
             setParsedContacts([]);
@@ -257,7 +259,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         >
           <FileSpreadsheet className="w-4 h-4" /> 1. Upload Customers & Leads (Pipeline Data)
         </button>
-        <button
+        <button aria-pressed={activeTrack === 'staff'}
           onClick={() => {
             setActiveTrack('staff');
             setParsedContacts([]);
@@ -271,7 +273,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           <Users className="w-4 h-4" /> 2. Upload Staff Roster & Hierarchy (Org Structure)
         </button>
         {(['suppliers', 'quotes'] as const).map((t, k) => (
-          <button key={t} onClick={() => { setActiveTrack(t); setParsedContacts([]); setParsedStaff([]); setParsedSuppliers([]); setParsedQuotes([]); setFileName(''); setParseErrors([]); }}
+          <button aria-pressed={activeTrack === t} key={t} onClick={() => { setActiveTrack(t); setParsedContacts([]); setParsedStaff([]); setParsedSuppliers([]); setParsedQuotes([]); setFileName(''); setParseErrors([]); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition ${activeTrack === t ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}>
             <FileSpreadsheet className="w-4 h-4" /> {k + 3}. {t === 'suppliers' ? 'Suppliers' : 'Quotes (import customers first)'}
           </button>
@@ -439,7 +441,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
               <tbody className="divide-y divide-slate-800/80">
                 {activeTrack === 'suppliers'
                   ? parsedSuppliers.map((v, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{v.name}</td><td className="px-4 py-2">{v.contact}</td><td className="px-4 py-2">{v.email}</td><td className="px-4 py-2">{v.paymentTerms}</td><td className="px-4 py-2">{v.status}</td></tr>)
-                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">£{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
+                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">{homeSign()}{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString(locale(), { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
               </tbody>
             </table>
           </div>

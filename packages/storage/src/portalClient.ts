@@ -25,7 +25,8 @@ import { chatFileId, contractRef, itemId, itemRef, linkAddress, lockCopy, lockFi
 import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
-import { isSample, workspaceIsCurrent } from './workspace';
+import { isSample, usedByAnotherCompany, workspaceIsCurrent } from './workspace';
+import { needsPounds } from './homeCurrency';
 
 export type Ended = 'email' | 'gone' | 'over';
 /** One link, and then the device it was used on. */
@@ -72,6 +73,7 @@ export class PortalError extends Error { constructor(message: string, readonly g
 /** `path` is under /api/. */
 export async function askPortal(s: PortalSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the portal from here.');
+  needsPounds('The customer portal');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
   try {
@@ -90,6 +92,8 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
   try { at = new URL(url.trim()); } catch { throw new Error('That address isn’t right. It looks like https://biscuit-customer-portal.yourname.workers.dev'); }
   if (at.protocol !== 'https:' && at.hostname !== 'localhost') throw new Error('The address must start with https://');
   const s = { url: at.origin, token: token.trim() };
+  const other = usedByAnotherCompany(KEY, (v) => v.url === s.url);
+  if (other) throw new Error(`${other} already uses that portal. Each company needs its own, so its customers see the right name and only their own records.`);
   const told = await askPortal(s, 'GET', `customers/${newPortalId()}`, undefined, fetchImpl);
   if (!Array.isArray(told?.access)) throw new Error('That address answered, but it isn’t a Biscuit portal.');
   savePortal(s);

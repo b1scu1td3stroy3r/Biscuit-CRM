@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Bot as BotIcon, CheckCircle2, CheckSquare, FileText, Gavel, Link2, MessageSquare, Mic, Monitor, Paperclip, Pencil, Phone, Send, SmilePlus, Trash2, Video, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { describe } from '../packages/storage/src/recordNow';
 import { addFile, forgetFile, sendFiles, sizeText } from '../packages/storage/src/chatFiles';
@@ -24,10 +25,10 @@ const tool = 'rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slat
 export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const today = () => new Date().toLocaleDateString('sv-SE');
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE');
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const dayOf = (iso: string) => {
   const d = new Date(iso).toLocaleDateString('sv-SE');
-  return d === today() ? 'Today' : d === inDays(-1) ? 'Yesterday' : new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(d.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
+  return d === today() ? 'Today' : d === inDays(-1) ? 'Yesterday' : new Date(iso).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', ...(d.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
 };
 
 /** What this person's screens let them see of a record, and where opening one goes. */
@@ -77,7 +78,7 @@ export function MessageRow({ m, chat, records, act, replies, onReplies, where, f
   return (
     <div className={`group rounded-xl px-2.5 py-2 hover:bg-slate-900 ${decided ? 'border-l-2 border-emerald-400 bg-emerald-500/5' : fresh ? 'border-l-2 border-amber-400' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs text-slate-400"><b className="text-sm text-slate-100">{name}</b>{bot && <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-slate-700 px-1 text-[10px] font-bold text-slate-200"><BotIcon className="h-3 w-3" /> Bot</span>}{outside && <span className="ml-1 rounded bg-sky-500/20 px-1 text-[10px] font-bold text-sky-200">{shared?.kind === 'supplier' ? 'Supplier' : 'Customer'}</span>} <time dateTime={m.at} title={new Date(m.at).toLocaleString('en-GB')}>{where ? `${dayOf(m.at)}, ` : ''}{clock(m.at)}</time>{m.editedAt && ' (edited)'}{where && <> in {where}</>}</p>
+        <p className="min-w-0 text-xs text-slate-400"><b className="text-sm text-slate-100">{name}</b>{bot && <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-slate-700 px-1 text-[10px] font-bold text-slate-200"><BotIcon className="h-3 w-3" /> Bot</span>}{outside && <span className="ml-1 rounded bg-sky-500/20 px-1 text-[10px] font-bold text-sky-200">{shared?.kind === 'supplier' ? 'Supplier' : 'Customer'}</span>} <time dateTime={m.at} title={new Date(m.at).toLocaleString(locale())}>{where ? `${dayOf(m.at)}, ` : ''}{clock(m.at)}</time>{m.editedAt && ' (edited)'}{where && <> in {where}</>}</p>
         <div className="flex shrink-0 opacity-100 focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
           <button aria-label="React" aria-expanded={doing === 'react'} title="React" onClick={() => setDoing(doing === 'react' ? null : 'react')} className={tool}><SmilePlus className="h-4 w-4" /></button>
           {onReplies && !shared && <button aria-label="Reply" title="Reply" onClick={onReplies} className={tool}><MessageSquare className="h-4 w-4" /></button>}

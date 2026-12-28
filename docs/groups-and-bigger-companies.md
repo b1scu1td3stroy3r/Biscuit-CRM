@@ -1,6 +1,6 @@
 # Biscuit for groups and bigger companies: design
 
-**Status, 28 December 2026: a proposal.** Summaries (below) are in #236. Nothing else here is built. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
+**Status, 28 December 2026: mostly a proposal.** Summaries (#236), [several companies](several-companies.md), a [simple total of their figures](head-office.md) and a [home currency for each](home-currency.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
 
 One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
@@ -9,7 +9,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 - Each browser shares through **one** space. Everyone in it receives everything shared there.
 - The sync engine can already follow several spaces. The screens, and the code that moves records in and out of tables, use one.
 - A record can't move between spaces. The engine refuses it on purpose, because otherwise someone in one department could change another's.
-- There's no such thing as a second company in Biscuit. Invoice numbers, the ledger, VAT and bank details all assume one.
+- Invoice numbers, the ledger, VAT and bank details all assume one company. So each company has a database of its own.
 - The most people tested on real accounts is nine.
 
 ## To decide
@@ -18,7 +18,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 | :--- | :--- | :--- |
 | 1 | How are the companies in a group kept apart? | **Each has its own database in the browser, and its own shared space.** Not a company column on every record |
 | 2 | How are departments kept apart? | **A separate shared folder for each group of records**, with Google, Microsoft or your server deciding who can open it |
-| 3 | Which folders to begin with? | **Three: Everyone, Customers and Money.** More only when a business asks |
+| 3 | Which folders to begin with? | **Two: Everyone and Money.** Customers folders for branches after that. See [the plan](folders-plan.md) |
 | 4 | What does someone see when a record points at one they can't open? | **"In Money. Ask Jo."** Never a blank, and never a guess |
 | 5 | Can a record move from one folder to another? | **Yes, as a copy with a new ID and a note saying where it went.** Say plainly that the old folder keeps its old copy |
 | 6 | How does head office see the whole group? | **Each company sends it a locked file of totals**, as they can to an accountant now |
@@ -27,7 +27,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
 ## 1. Companies in a group
 
-**A company is a workspace.** Biscuit already gives each workspace a database of its own, and its own settings. One person can have several. What's missing is a way to add one, name it and switch between them.
+**A company is a workspace.** Biscuit already gives each workspace a database of its own, and its own settings. One person can have several, and [switch between them](several-companies.md).
 
 The other way is to put a company on every record. That looks simpler, and it's how many systems do it. Here it would be dangerous:
 
@@ -43,6 +43,8 @@ What each company has of its own: name, address, VAT number, bank details, invoi
 
 ## 2. Departments
 
+**The detail, and how an existing team would switch over, is in [the folder plan](folders-plan.md).** Where they differ, go by the plan.
+
 Roles in Biscuit tidy the screens. They protect nothing, because everything in a space is already on every computer. The only real protection is not sending it.
 
 | Folder | Holds | Who |
@@ -57,7 +59,7 @@ A branch or region is another **Customers** folder. Leeds never receives Bristol
 
 **Every record has one home.** Its kind decides which, and if you can open two of the same kind, Biscuit asks when you make it.
 
-**Links across folders.** 38 kinds of record point at a customer or a member of staff today, by an ID that's the same for everyone. If the other end is in a folder you can't open:
+**Links across folders.** 39 kinds of record point at a customer or a member of staff today, by an ID that's the same for everyone. If the other end is in a folder you can't open:
 
 - the screen says which folder it's in, and who to ask
 - it's never treated as deleted. That's the mistake to test hardest, because Biscuit would tidy the link away and send that to everyone
@@ -87,8 +89,8 @@ So folders are what make size possible, as well as what keep things private. **A
 | Piece | State |
 | :--- | :--- |
 | Fetching several files at once, and carrying on after an interruption | Built (#226) |
-| **Summaries**, so someone new reads about a tenth of the files | In #236, not tried on real accounts |
-| Asking only for what's new, instead of listing the whole folder every minute | Next. Google has a changes feed and Microsoft a delta query |
+| **Summaries**, so someone new reads about a tenth of the files | Built (#236), not tried on real accounts |
+| Asking only for what's new, instead of listing the whole folder every minute | Built ([how](sync-and-access.md#asking-only-for-whats-new)), not tried on real accounts. About a sixth of the requests in a folder of 27,000 files |
 | Clearing out old files once summaries cover them | Later. It needs every device to have read them first, and it would also remove words people thought were gone |
 | Loading only what's needed, instead of every record in the browser | Later, when a real business has more than about 50,000 records |
 
@@ -106,16 +108,16 @@ That clearing is tidying up, not protection. A laptop that never goes online aga
 2. It's locked with a code, like the [accountant's file](accountant-access.md).
 3. Head office opens them in a workspace of its own. It changes them into one currency, takes out what the companies sold to each other, and shows the total and each company side by side.
 
-Profit is usually changed at the year's average rate and the balance sheet at the closing one, and the difference is shown by itself. **An accountant must agree the rules before any of this is built.**
+Profit is usually changed at the year's average rate and the balance sheet at the closing one, and the difference is shown by itself. **An accountant must agree the rules before any of this is built.** Until then there's a [simple total](head-office.md), side by side, which takes nothing out and says so.
 
 ## 6. Other countries
 
 | Piece | Now | Needed |
 | :--- | :--- | :--- |
-| Home currency | Pounds. `GBP` is written in about 130 lines | Set for each company, once, before its first ledger entry |
-| Dates and numbers | British, in about 250 lines | Follow the company's setting |
+| Home currency | [Chosen for each company](home-currency.md), before it has any amounts | Card payments and the portal in other currencies |
+| Dates, numbers, phones, time zones, public holidays | [Follow the company's country](countries.md): the UK, Ireland, US, Canada, Australia, New Zealand | More countries, and branches on different clocks |
 | Words | English | A translation file for each language, checked by someone who speaks it |
-| Sales tax | UK VAT only | A set of rules for each country, checked by someone qualified there. Until then, Biscuit must say it can't work it out, not guess |
+| Sales tax | UK VAT, or [rates a business types in itself](tax-rates.md) | A set of rules for each country, checked by someone qualified there. Until then, Biscuit must say it can't work it out, not guess |
 | Payroll, CIS, Making Tax Digital, bank holidays | UK only | Hidden for companies elsewhere |
 
 Home currency comes first, because everything else in the books depends on it. Tax is the biggest job by far, and code isn't the hard part.
@@ -144,10 +146,10 @@ It would be the same Biscuit code, reading the same folders with an account of i
 
 ## Order of work
 
-1. **Several companies:** add, name and switch. No change to sync. Useful now to anyone with two businesses.
-2. **Home currency** for each company.
-3. **Asking only for what's new**, on Google and Microsoft.
-4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff.
+1. **Several companies:** add, name and switch. **Built**, with separate backups.
+2. **Home currency** for each company. **Built**, without any tax outside the UK.
+3. **Asking only for what's new**, on Google and Microsoft. **Built**, not tried on real accounts.
+4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff. [Planned](folders-plan.md).
 5. **Customers folders** for branches, links across them, and moving.
 6. **Group file** and the head office view, once an accountant has agreed the rules.
 7. **A company-run server.**

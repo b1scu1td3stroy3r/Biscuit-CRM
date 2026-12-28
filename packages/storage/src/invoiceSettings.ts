@@ -3,9 +3,11 @@
 // Invoice settings kept in the local database (and in backups): business
 // details printed on invoices, payment terms, reminder schedule and credit rules.
 
+import { country, here } from './country';
 import { db } from './db';
 import { localDocs } from './localDocs';
 import { CompanyDetails, CreditPolicy, DEFAULT_CREDIT_POLICY, DEFAULT_REMINDERS, ReminderRule } from './invoicing';
+import { home, ukTax } from './homeCurrency';
 
 export interface InvoiceSettings {
   company: CompanyDetails;
@@ -52,13 +54,15 @@ export async function loadInvoiceSettings(): Promise<InvoiceSettings> {
     autoSendReminders: false,
     credit: DEFAULT_CREDIT_POLICY,
   };
+  // A number kept from before means nothing where Biscuit doesn't work out tax.
+  if (!ukTax()) base.company.vatNumber = '';
   if (!saved) return base;
   // The one kept for HMRC fills a blank, unless that's the number they took out.
   if (saved.vatRemoved && plainVatNumber(saved.vatRemoved) === plainVatNumber(base.company.vatNumber)) base.company.vatNumber = '';
   return {
     ...base,
     ...saved,
-    company: { ...base.company, ...Object.fromEntries(Object.entries(saved.company || {}).filter(([, v]) => v !== '' && v != null)) },
+    company: { ...base.company, ...Object.fromEntries(Object.entries(saved.company || {}).filter(([k, v]) => v !== '' && v != null && (k !== 'vatNumber' || ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber && !/^\s*GB/i.test(String(v)))))) },
     reminders: Array.isArray(saved.reminders) && saved.reminders.length ? saved.reminders : DEFAULT_REMINDERS,
     credit: { ...DEFAULT_CREDIT_POLICY, ...(saved.credit || {}) },
   };
@@ -111,8 +115,9 @@ export async function saveSettingsForm(s: InvoiceSettings, opened: InvoiceSettin
   return loadInvoiceSettings();
 }
 
-export async function fetchGbpRate(currency: string, date?: string): Promise<number> {
-  const q = new URLSearchParams({ from: currency });
+/** What one of a currency is worth in the home one. */
+export async function fetchHomeRate(currency: string, date?: string): Promise<number> {
+  const q = new URLSearchParams({ from: currency, to: home() });
   if (date) q.set('date', date);
   const res = await fetch(`/api/fx?${q}`);
   const body = await res.json().catch(() => ({}));

@@ -19,6 +19,7 @@ import { advert, Applicant, DECIDED, deleteOn, everythingAbout, inOrder, KEEP_MO
 import { addApplicant, addInterview, addNote, closeVacancy, deleteApplicant, deleteVacancy, hire, publishVacancy, removeInterview, reopenVacancy, saveScores, saveVacancy, setHold, setKeepUntil, setStage } from '../packages/storage/src/recruitmentStore';
 import { newField } from '../packages/storage/src/webFormStore';
 import { readReceipt } from './ExpensesDesk';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -82,7 +83,7 @@ function Editor({ was, onClose }: { was: Vacancy; onClose: (id?: string) => void
         <label className={`${label} sm:col-span-2`}>What the job is, and who you’re looking for<textarea rows={7} maxLength={1200} className={input} value={v.about} onChange={(e) => set({ about: e.target.value })} /></label>
         <label className={label}>Where<input className={input} maxLength={140} value={v.place} onChange={(e) => set({ place: e.target.value })} /></label>
         <label className={label}>Hours<input className={input} maxLength={140} value={v.hours} onChange={(e) => set({ hours: e.target.value })} /></label>
-        <label className={label}>Pay<input className={input} maxLength={140} placeholder="£14.50 an hour" value={v.pay} onChange={(e) => set({ pay: e.target.value })} /></label>
+        <label className={label}>Pay<input className={input} maxLength={140} placeholder={`${homeSign()}14.50 an hour`} value={v.pay} onChange={(e) => set({ pay: e.target.value })} /></label>
         <label className={label}>Last day to apply (optional)<input type="date" className={input} value={v.closes ?? ''} onChange={(e) => set({ closes: e.target.value || undefined })} /></label>
         <label className={label}>Your privacy notice’s address (optional)<input type="url" placeholder="https://" className={input} value={v.privacyUrl} onChange={(e) => set({ privacyUrl: e.target.value })} /></label>
         <label className={label}>Months to keep applications after a decision<input type="number" min="1" max="24" className={input} value={v.keepMonths || ''} onChange={(e) => set({ keepMonths: Number(e.target.value) })} /></label>

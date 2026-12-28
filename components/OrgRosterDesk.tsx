@@ -149,16 +149,16 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
         <div>
           <div className="flex items-center gap-2">
             <Network className="w-5 h-5 text-sky-400" />
-            <h2 className="text-base font-bold text-slate-100">Enterprise Organizational Topology & RBAC</h2>
+            <h2 className="text-base font-bold text-slate-100">How your team is set up</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Configure how authority, pipeline visibility, and performance rollups cascade across the company.
+            Who reports to whom, and what each person can see.
           </p>
         </div>
 
         {/* Structure Selector Buttons */}
         <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-          <button
+          <button aria-pressed={orgStructure === 'Linear'}
             onClick={() => handleUpdateStructure('Linear')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Linear'
@@ -168,7 +168,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
           >
             <Layers className="w-3.5 h-3.5" /> Linear (Flat)
           </button>
-          <button
+          <button aria-pressed={orgStructure === 'Hierarchical'}
             onClick={() => handleUpdateStructure('Hierarchical')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Hierarchical'
@@ -178,7 +178,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
           >
             <GitFork className="w-3.5 h-3.5" /> Hierarchical
           </button>
-          <button
+          <button aria-pressed={orgStructure === 'Matrix'}
             onClick={() => handleUpdateStructure('Matrix')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Matrix'
@@ -199,7 +199,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
             Active Topology: <strong className="text-slate-200">{orgStructure} Model</strong>.
             {orgStructure === 'Linear' && ' Department leads view all department deals; individual reps view only their assigned deals.'}
             {orgStructure === 'Hierarchical' && ' Authority cascades down parent-child reporting trees. Managers see their entire subordinate tree.'}
-            {orgStructure === 'Matrix' && ' Dual reporting enabled. Functional Heads and Dotted-Line Project Leads share joint visibility.'}
+            {orgStructure === 'Matrix' && ' People can have two managers, such as a department head and a project lead, and both see their work.'}
           </span>
         </div>
         {canManage && (
@@ -359,12 +359,12 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
               {/* Clearance Level Slider */}
               <div className="mt-4 space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
-                  <label className="font-semibold text-slate-300">Security Clearance Level</label>
+                  <label className="font-semibold text-slate-300">Access level</label>
                   <span className="text-amber-400 font-mono font-bold">
                     Level {selectedEmployee.clearanceLevel || 1}
                   </span>
                 </div>
-                <input
+                <input aria-label="Access level, 1 to 5"
                   type="range"
                   min="1"
                   max="5"
@@ -388,7 +388,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   <label className="text-xs font-semibold text-slate-300 block mb-1">
                     Primary Direct Manager
                   </label>
-                  <select
+                  <select aria-label="Primary Direct Manager"
                     value={selectedEmployee.primaryManagerId || ''}
                     disabled={!canManage}
                     onChange={(e) => handleUpdateEmployee({
@@ -413,9 +413,9 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
               {orgStructure === 'Matrix' && (
                 <div className="mt-4">
                   <label className="text-xs font-semibold text-slate-300 block mb-1">
-                    Matrix Cross-Functional Lead (Dotted-Line)
+                    Second manager, such as a project lead
                   </label>
-                  <select
+                  <select aria-label="Second manager, such as a project lead"
                     value={(selectedEmployee.matrixManagerIds || [])[0] || ''}
                     disabled={!canManage}
                     onChange={(e) => {
@@ -427,7 +427,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                     }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-hidden focus:border-purple-500"
                   >
-                    <option value="">No Secondary Matrix Manager</option>
+                    <option value="">No second manager</option>
                     {potentialManagers
                       .filter(m => m.id !== selectedEmployee.id && m.id !== selectedEmployee.primaryManagerId)
                       .map(m => (
@@ -441,19 +441,19 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
               {/* Granular Permission Toggles */}
               <div className="mt-5 pt-4 border-t border-slate-800 space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Granular RBAC Privileges</h4>
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">What they can do</h4>
                 
                 {[
-                  { key: 'canViewTeamPipelines', label: 'View Subordinate Team Pipeline' },
-                  { key: 'canViewFinancials', label: 'View Deal Values & Invoicing Remittance' },
-                  { key: 'canRunPayroll', label: 'Run & Disburse Staff Payroll (HR / Finance)' },
-                  { key: 'canApproveRefunds', label: 'Authorize CS Customer Refunds & Credits' },
-                  { key: 'canDispatchWms', label: 'Pick, Pack & Dispatch Warehouse Goods (WMS)' },
-                  { key: 'canIssuePO', label: 'Issue Supplier Purchase Orders (Procurement)' },
-                  { key: 'canManageRoster', label: 'Manage Staff Clearances, Hires & Offboarding' },
-                  { key: 'canApproveLeave', label: 'Approve Departmental Holiday Requests' },
-                  { key: 'canAuditActivity', label: 'Inspect Subordinate CTI Call Logs' },
-                  { key: 'canReallocateAccounts', label: 'Reallocate Deals on Dormancy' },
+                  { key: 'canViewTeamPipelines', label: 'See their team’s customers and deals' },
+                  { key: 'canViewFinancials', label: 'See prices and payments' },
+                  { key: 'canRunPayroll', label: 'Run payroll' },
+                  { key: 'canApproveRefunds', label: 'Approve refunds and credits' },
+                  { key: 'canDispatchWms', label: 'Pick, pack and send out orders' },
+                  { key: 'canIssuePO', label: 'Send purchase orders' },
+                  { key: 'canManageRoster', label: 'Add people, change access and handle leavers' },
+                  { key: 'canApproveLeave', label: 'Approve time off' },
+                  { key: 'canAuditActivity', label: 'See their team’s calls' },
+                  { key: 'canReallocateAccounts', label: 'Pass on the deals of someone who’s left' },
                 ].map((priv) => {
                   const isChecked = Boolean(selectedEmployee.customPrivileges?.[priv.key as keyof typeof selectedEmployee.customPrivileges]);
 
@@ -490,7 +490,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">Phone Extension</label>
-                    <input
+                    <input aria-label="Phone Extension"
                       type="text"
                       placeholder="e.g. x402"
                       value={selectedEmployee.phoneExtension || ''}
@@ -503,7 +503,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">Direct Dial (DDI)</label>
-                    <input
+                    <input aria-label="Direct Dial (DDI)"
                       type="text"
                       placeholder="e.g. +44 20 7946 0912"
                       value={selectedEmployee.companyPhone || ''}
@@ -519,7 +519,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                 <div className="space-y-2">
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">LinkedIn Profile URL</label>
-                    <input
+                    <input aria-label="LinkedIn Profile URL"
                       type="url"
                       placeholder="https://linkedin.com/in/..."
                       value={selectedEmployee.linkedInUrl || ''}
@@ -532,7 +532,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">Duolingo Profile / Username</label>
-                    <input
+                    <input aria-label="Duolingo Profile / Username"
                       type="text"
                       placeholder="e.g. alex_lingo"
                       value={selectedEmployee.duolingoProfile || ''}
@@ -545,7 +545,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">OpenLearn Profile / Transcripts URL</label>
-                    <input
+                    <input aria-label="OpenLearn Profile / Transcripts URL"
                       type="url"
                       placeholder="https://www.open.edu/openlearn/..."
                       value={selectedEmployee.openLearnProfile || ''}
@@ -558,7 +558,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-400 block mb-1">Credly Digital Badges URL</label>
-                    <input
+                    <input aria-label="Credly Digital Badges URL"
                       type="url"
                       placeholder="https://www.credly.com/users/..."
                       value={selectedEmployee.credlyProfile || ''}
@@ -590,7 +590,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
             <form onSubmit={handleCreateEmployee} className="space-y-3.5">
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Full Name</label>
-                <input
+                <input aria-label="Full Name"
                   type="text"
                   placeholder="e.g. Alex Morgan"
                   value={newHire.name}
@@ -603,7 +603,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Department</label>
-                  <select
+                  <select aria-label="Department"
                     value={newHire.department}
                     onChange={(e) => setNewHire({ ...newHire, department: e.target.value as DepartmentRole })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
@@ -621,8 +621,8 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">Clearance Level</label>
-                  <select
+                  <label className="text-xs font-semibold text-slate-400 block mb-1">Access level</label>
+                  <select aria-label="Access level"
                     value={newHire.clearanceLevel}
                     onChange={(e) => setNewHire({ ...newHire, clearanceLevel: Number(e.target.value) as ClearanceLevel })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
@@ -637,7 +637,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Official Job Title</label>
-                <input
+                <input aria-label="Official Job Title"
                   type="text"
                   placeholder="e.g. Senior Business Development Exec"
                   value={newHire.role}
@@ -648,7 +648,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Primary Manager</label>
-                <select
+                <select aria-label="Primary Manager"
                   value={newHire.primaryManagerId || ''}
                   onChange={(e) => setNewHire({ ...newHire, primaryManagerId: e.target.value ? Number(e.target.value) : undefined })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
@@ -662,7 +662,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Start date</label>
-                <input
+                <input aria-label="Start date"
                   type="date"
                   value={hireStart}
                   onChange={(e) => setHireStart(e.target.value)}

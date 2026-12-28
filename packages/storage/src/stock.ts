@@ -6,6 +6,8 @@
 // pack → dispatch, plus the purchase order / delivery / supplier invoice check
 // (three-way match) before a supplier is paid. Pure functions.
 
+import { homeSign } from './homeCurrency';
+
 export interface StockLevel {
   sku: string;
   name: string;
@@ -267,7 +269,7 @@ export function threeWayMatch(po: POLike, inv: Pick<SupplierInvoice, 'lines' | '
     if (il.quantity > ol.receivedQty) p.push(`Invoiced for ${il.quantity} but only ${ol.receivedQty} arrived`);
     if (il.quantity > ol.quantity) p.push(`Invoiced for ${il.quantity} but ${ol.quantity} were ordered`);
     const diff = ol.unitCost > 0 ? ((il.unitCost - ol.unitCost) / ol.unitCost) * 100 : il.unitCost > 0 ? 100 : 0;
-    if (diff > tol.pricePercent) p.push(`Price £${il.unitCost.toFixed(2)} is ${diff.toFixed(1)}% above the agreed £${ol.unitCost.toFixed(2)}`);
+    if (diff > tol.pricePercent) p.push(`Price ${homeSign()}${il.unitCost.toFixed(2)} is ${diff.toFixed(1)}% above the agreed ${homeSign()}${ol.unitCost.toFixed(2)}`);
     lines.push({ name: ol.name, sku: ol.sku, ordered: ol.quantity, received: ol.receivedQty, invoiced: il.quantity, orderedCost: ol.unitCost, invoicedCost: il.unitCost, problems: p });
   }
   for (const ol of ordered) {

@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
-import About from '../app/about/page';
-import Privacy from '../app/privacy/page';
-import Terms from '../app/terms/page';
+import About, { metadata as aboutTags } from '../app/about/page';
+import Accessibility, { metadata as accessibilityTags } from '../app/accessibility/page';
+import Faq, { metadata as faqTags } from '../app/faq/page';
+import { ON_FRONT_PAGE, TOPICS } from '../components/Questions';
+import Privacy, { metadata as privacyTags } from '../app/privacy/page';
+import Terms, { metadata as termsTags } from '../app/terms/page';
 import { GOOGLE_SCOPE } from '../lib/googleAuth';
 import { EXTRA_SCOPES } from '../lib/extraScopes';
 import { MS_SCOPE } from '../lib/microsoftAuth';
@@ -68,6 +71,20 @@ describe('what search engines are told', () => {
       expect(existsSync(`app${g.path}/page.tsx`)).toBe(true);
     }
   });
+  it('gives every other page its own title, description and shared link', () => {
+    const pages = [aboutTags, faqTags, accessibilityTags, privacyTags, termsTags];
+    for (const m of pages) {
+      expect(m.title.length, m.title).toBeLessThanOrEqual(60);
+      expect(m.description.length, m.description).toBeLessThanOrEqual(160);
+      expect(m.title).toContain('Biscuit CRM');
+      expect(m.openGraph).toMatchObject({ title: m.title, description: m.description, url: m.alternates.canonical });
+      expect(existsSync(`app${m.alternates.canonical}/page.tsx`)).toBe(true);
+    }
+    expect(new Set([...pages, ...Object.values(GUIDES)].flatMap((m) => [m.title, m.description])).size).toBe(2 * (pages.length + Object.keys(GUIDES).length));
+  });
+  it('names the maker, as the front page does', () => {
+    expect(renderToStaticMarkup(createElement(FrontPage))).toContain(STRUCTURED_DATA.author.name);
+  });
   it('every guide is linked from the front page, and dated', () => {
     const front = renderToStaticMarkup(createElement(FrontPage));
     for (const g of Object.values(GUIDES)) {
@@ -84,7 +101,7 @@ describe('what search engines are told', () => {
   });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/about', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/faq', '/about', '/accessibility', '/privacy', '/terms']);
   });
 });
 
@@ -92,19 +109,36 @@ describe('about, privacy and terms', () => {
   const page = (p: () => React.ReactNode) => renderToStaticMarkup(createElement(p));
   it('say who is responsible and how to complain, and link to each other', () => {
     const privacy = page(Privacy), terms = page(Terms);
-    for (const html of [privacy, terms, page(About)]) for (const path of ['/about', '/privacy', '/terms']) expect(html).toContain(`href="${path}"`);
+    for (const html of [privacy, terms, page(About), page(Accessibility)]) for (const path of ['/about', '/accessibility', '/privacy', '/terms']) expect(html).toContain(`href="${path}"`);
     expect(privacy).toMatch(/within 30 days/);
     expect(privacy).toContain('Limited Use');
     expect(privacy).toContain('href="/terms#processing"');
     expect(terms).toContain('id="processing"');
   });
   it('never show a personal email address', () => {
-    for (const p of [Privacy, Terms, About]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
+    for (const p of [Privacy, Terms, About, Accessibility]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
   });
   // If this fails, Biscuit asks people for something new: say so in the privacy notice's permissions table, then change it here.
   it('cover every permission Biscuit asks Google and Microsoft for', () => {
-    expect(GOOGLE_SCOPE.split(' ').map((s) => s.split('/').pop())).toEqual(['openid', 'email', 'profile', 'drive.file', 'calendar.events']);
+    expect(GOOGLE_SCOPE.split(' ').map((s) => s.split('/').pop())).toEqual(['openid', 'email', 'profile', 'drive.file', 'calendar.events.owned']);
     expect(MS_SCOPE).toBe('openid profile email offline_access User.Read Files.ReadWrite.AppFolder Calendars.ReadWrite');
-    expect(EXTRA_SCOPES).toEqual({ mail: { google: 'https://www.googleapis.com/auth/gmail.send', microsoft: 'Mail.Send' }, team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' } });
+    expect(EXTRA_SCOPES).toEqual({ mail: { google: 'https://www.googleapis.com/auth/gmail.send', microsoft: 'Mail.Send' }, inbox: { google: '', microsoft: 'Mail.Read' }, team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' } });
+    expect(page(Privacy)).toContain('covers your whole mailbox');
+  });
+});
+
+describe('questions and answers', () => {
+  const html = renderToStaticMarkup(createElement(Faq));
+  it('asks each question once, and the front page uses the same answers', () => {
+    const all = TOPICS.flatMap((t) => t.items.map((i) => i.q));
+    expect(new Set(all).size).toBe(all.length);
+    expect(html.match(/<details/g)).toHaveLength(all.length);
+    expect(ON_FRONT_PAGE.length).toBeGreaterThan(5);
+    expect(ON_FRONT_PAGE.length).toBeLessThan(10);
+    expect(renderToStaticMarkup(createElement(FrontPage))).toContain('href="/faq"');
+  });
+  it('links only to guides that exist, and shows no personal email address', () => {
+    for (const [, name] of html.matchAll(/blob\/main\/docs\/([\w-]+\.md)/g)) expect(existsSync(`docs/${name}`), name).toBe(true);
+    for (const [, domain] of html.matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
   });
 });

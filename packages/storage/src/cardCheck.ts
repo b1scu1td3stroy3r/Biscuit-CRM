@@ -6,6 +6,7 @@
 // They aren't recorded without asking: someone may have refunded one in Stripe,
 // or already typed it in by hand, and Biscuit can't tell.
 
+import { cardIn, home, homeMoney, isHome } from './homeCurrency';
 import { db } from './db';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
 import { issueInvoice, mirrorToContact, payInvoice } from './invoiceStore';
@@ -17,7 +18,7 @@ export interface Unrecorded { id: string; invoiceId: string; number: string; cus
 const SEEN = 'card_payments_dealt_with';
 
 const ask: Ask = async (body) => {
-  const res = await fetch('/api/stripe/payment-intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch('/api/stripe/payment-intent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...cardIn() }) });
   return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 };
 
@@ -44,9 +45,10 @@ export async function recordCard(u: Unrecorded): Promise<Invoice> {
   const found = await db.invoices.get(u.invoiceId);
   if (!found) throw new Error('That invoice no longer exists.');
   if (found.payments.some((x) => x.id === paymentId(u.id))) return found;
+  if (!isHome(found.currency)) throw new Error(`${found.number || 'That invoice'} isn’t in ${home()}, so Biscuit can’t put this payment on it. Look in Stripe.`);
   const inv = await issueInvoice(found, { prefix, emailOptional: true });
   const owed = isOpen(inv) ? invoiceTotals(inv).balance : 0;
-  if (u.amount > owed) throw new Error(`Only £${owed.toFixed(2)} is owed on ${inv.number}, and the card payment was £${u.amount.toFixed(2)}. If it's already recorded, press Not needed. If they've paid twice, refund it in Stripe first.`);
+  if (u.amount > owed) throw new Error(`Only ${homeMoney(owed)} is owed on ${inv.number}, and the card payment was ${homeMoney(u.amount)}. If it's already recorded, press Not needed. If they've paid twice, refund it in Stripe first.`);
   const after = await payInvoice(inv.id, { id: paymentId(u.id), date: u.date, amount: u.amount, amountGBP: u.amount, method: 'Card (Stripe)', reference: u.id.slice(-12) });
   await mirrorToContact(after);
   return after;

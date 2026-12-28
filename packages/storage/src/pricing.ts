@@ -6,10 +6,12 @@
 // One idea keeps it easy to explain: a customer pays the lowest price any rule
 // gives them, or the usual price. Rules never add up on top of each other.
 
+import { locale } from './country';
 import type { InventoryItem } from './db';
 import { ukDate } from './invoicing';
 import { normaliseSku } from './stock';
 import type { QuoteLine } from './quoting';
+import { home } from './homeCurrency';
 
 export interface Break { /** From this many. */ from: number; /** A price each, or a percentage off the usual price. */ kind: 'price' | 'off'; amount: number }
 export type What = { kind: 'all' } | { kind: 'item'; sku: string } | { kind: 'category'; category: string } | { kind: 'bundle'; id: string };
@@ -79,7 +81,7 @@ export function priceFor(b: Buying, rules: PriceRule[]): Price {
   return { ...now, ...(next ? { next } : {}) };
 }
 
-export const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 4 });
+export const money = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 export function saysBreaks(r: Pick<PriceRule, 'breaks'>): string {
   return [...r.breaks].sort((a, b) => a.from - b.from).map((b) => `${b.kind === 'price' ? `${money(b.amount)} each` : `${b.amount}% off`}${b.from > 1 ? ` from ${b.from}` : ''}`).join(', ');
 }

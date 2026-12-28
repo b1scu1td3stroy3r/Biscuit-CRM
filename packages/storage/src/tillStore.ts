@@ -3,6 +3,8 @@
 // Saves till sales, refunds and closings. A sale, its stock and its receipt
 // number are saved together or not at all. The rules are in till.ts.
 
+import { chargesTax } from './vat';
+import { addEntries } from './addToBooks';
 import { db, InventoryItem } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -13,6 +15,7 @@ import {
 } from './till';
 import type { VatCode } from './vat';
 import { batchKey, holdings, movesOf, StockPart } from './warehouse';
+import { homeSign } from './homeCurrency';
 
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -22,7 +25,7 @@ let spare = '';
 export function thisDevice(): string {
   try { let d = localStorage.getItem(DEVICE); if (!d) localStorage.setItem(DEVICE, d = newRecordId()); return d; } catch { return (spare ||= newRecordId()); }
 }
-export const chargesVat = async () => !!(await loadInvoiceSettings()).company.vatNumber?.trim();
+export const chargesVat = async () => chargesTax((await loadInvoiceSettings()).company);
 export const salesIn = (shiftId: string) => db.tillSales.where('shiftId').equals(shiftId).toArray();
 
 /** Cash left in this till when it was last closed. */
@@ -110,7 +113,7 @@ export async function refund(d: { id: string; shiftId: string; saleId: string; b
     if ('problem' in r) throw new Error(r.problem);
     const paid = giveBack(r.total, d.how, cardLeft(sale, before)), cash = -(paid.find((p) => p.how === 'cash')?.amount ?? 0), inside = expectedCash(shift, await salesIn(shift.id));
     if (d.how === 'card' && r.total && !paid.some((p) => p.how === 'card')) throw new Error('None of this can go back to a card, because they didn’t pay for it by card. Give it back in cash.');
-    if (cash > inside) throw new Error(`There should only be £${inside.toFixed(2)} in the till.`);
+    if (cash > inside) throw new Error(`There should only be ${homeSign()}${inside.toFixed(2)} in the till.`);
     const out: TillSale = {
       id: d.id, number: nextNumber(shift.till, await numbers(shift.till)), shiftId: shift.id, till: shift.till, at: now(), day: today(), by: d.by, ...r, paid,
       refundOf: sale.id, reason: d.reason.trim().slice(0, 200), ...(sale.contactId != null ? { contactId: sale.contactId, customerName: sale.customerName } : {}), updatedAt: now(),
@@ -148,7 +151,7 @@ export async function moveCash(shiftId: string, m: { kind: CashKind; amount: num
   if (problem) throw new Error(problem);
   await db.transaction('rw', db.tillShifts, db.tillSales, async () => {
     const s = await mine(shiftId), inside = expectedCash(s, await salesIn(shiftId));
-    if (m.kind !== 'from_bank' && m.amount > inside) throw new Error(`There should only be £${inside.toFixed(2)} in it.`);
+    if (m.kind !== 'from_bank' && m.amount > inside) throw new Error(`There should only be ${homeSign()}${inside.toFixed(2)} in it.`);
     await db.tillShifts.update(shiftId, { cash: [...s.cash, { id: newRecordId(), at: now(), day: today(), kind: m.kind, amount: Math.round(m.amount * 100) / 100, note: m.note.trim().slice(0, 200), by: m.by, ...(m.kind === 'spent' ? { ...(m.account ? { account: m.account } : {}), code: m.code ?? 'outside_scope' as const } : {}) }], updatedAt: now() });
   });
 }
@@ -161,7 +164,7 @@ export async function closeTill(shiftId: string, c: { counted: number; banked: n
     const done: TillShift = { ...s, closed: { at: now(), day: today(), by: c.by, counted: c.counted, expected, banked: c.banked, left: Math.round((c.counted - c.banked) * 100) / 100, note: c.note.trim().slice(0, 300) }, updatedAt: now() };
     await db.tillShifts.put(done);
     // Named after the till's day, so it can only count once whoever records it.
-    for (const p of closingPostings(done, sales)) await db.journalEntries.bulkAdd(posting(p.entries, SOURCE.till(shiftId, p.key), `till-${shiftId}-${p.key}`));
+    for (const p of closingPostings(done, sales)) await addEntries(posting(p.entries, SOURCE.till(shiftId, p.key), `till-${shiftId}-${p.key}`));
     return done;
   });
 }

@@ -4,6 +4,7 @@
 // to be right before it goes out. Pages are made in websitePages.ts and saved
 // in websiteStore.ts. No database here.
 
+import { locale } from './country';
 import { GAP } from './courses';
 import { webLink } from '../../../lib/webLink';
 
@@ -14,8 +15,9 @@ export type Kind = 'trade' | 'shop' | 'care' | 'food' | 'office' | 'club';
 /** What the law asks a business to show. It goes at the foot of every page. */
 export interface Details { legal: Legal; name: string; owner: string; companyNumber: string; place: string; office: string; address: string; email: string; phone: string; vat: string; charity: string; /** They've been told it'll be public. */ addressOk: boolean }
 export interface Site { id: 'site'; name: string; tagline: string; style: Style; font: Font; colour: string; logo?: string; /** Its web address, once it has one. */ url: string; details: Details; /** People the MD lets publish, besides the MD. */ publishers: number[]; updatedAt: string }
-/** What was in it when it was last downloaded: each file's fingerprint. */
-export interface Last { id: 'last'; at: string; by: string; files: Record<string, string> }
+/** What was in it when it was last downloaded: each file's fingerprint. `web` is what Update my website last put there. */
+export interface Last { id: 'last'; at: string; by: string; files: Record<string, string>; web?: OnWeb }
+export interface OnWeb { at: string; by: string; files: Record<string, string>; /** The whole of it, as the website keeps it. */ print: string }
 export type SiteRow = Site | Last;
 
 export type Block =
@@ -47,7 +49,7 @@ export const isLink = (p: Pick<WebPage, 'kind'>) => p.kind === 'link';
 export const pathOf = (p: Pick<WebPage, 'slug' | 'kind'>) => (isHome(p) ? '' : `${isNews(p) ? 'news/' : ''}${p.slug}/`);
 
 /** What else of theirs is on the web, and what day it is. Only pages already open to anyone. */
-export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[]; events: { id: string; title: string; url: string; when: string; where: string; start: number; /** Its last day. */ last: string }[] }
+export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[]; events: { id: string; title: string; url: string; when: string; where: string; price?: string; start: number; /** Its last day. */ last: string }[] }
 export const NOTHING: World = { today: '9999-12-31', forms: [], help: '', jobs: [], events: [] };
 /** Counted as coming from the website (visits.ts). */
 const fromHere = (url: string) => { const u = webLink(url) && new URL(url); if (!u) return undefined; if (/\/[fb]\/[^/]+$/.test(u.pathname)) u.searchParams.set('from', 'website'); return u.href; };
@@ -178,18 +180,18 @@ export function checkSite(site: Site, all: WebPage[], pics: WebPic[], w: World =
   if (news.length && !has('news')) could.push({ text: 'Nothing leads to your news. Add “Latest news” to a page.' });
   if (!news.length && has('news')) could.push({ text: 'There’s a place for news, but no news yet, so it won’t show.' });
   const next = all.filter((p) => isNews(p) && !p.draft && (p.day ?? '') > w.today).sort((a, b) => a.day!.localeCompare(b.day!))[0];
-  if (next) could.push({ page: next.id, text: `It’s dated ${longDay(next.day!)}, so it isn’t in yet. Download the website again on that day.` });
+  if (next) could.push({ page: next.id, text: `It’s dated ${longDay(next.day!)}, so it isn’t in yet. Publish the website again on that day.` });
   const closing = has('jobs') ? jobsNow(w).filter((j) => j.closes).sort((a, b) => a.closes.localeCompare(b.closes))[0] : undefined;
   const over = has('events') ? eventsNow(w)[0] : undefined;
-  if (over) could.push({ text: `“${over.title}” is on ${longDay(over.last)}. Download the website again after that, so it comes off.` });
-  if (closing) could.push({ text: `The job “${closing.title}” closes on ${longDay(closing.closes)}. Download the website again after that, so it comes off.` });
+  if (over) could.push({ text: `“${over.title}” is on ${longDay(over.last)}. Publish the website again after that, so it comes off.` });
+  if (closing) could.push({ text: `The job “${closing.title}” closes on ${longDay(closing.closes)}. Publish the website again after that, so it comes off.` });
   if (!pages.some((p) => !p.kind && p.slug === 'privacy')) could.push({ text: 'There’s no privacy page. If you take people’s details, you need to tell them what you do with them.' });
   if (pages.filter((p) => p.menu && !isNews(p)).length > 7) could.push({ text: 'More than 7 things in the menu is a lot on a phone.' });
-  if (!site.url.trim()) could.push({ text: 'Once you know its web address, add it and download again. It helps search engines.' });
+  if (!site.url.trim()) could.push({ text: 'Once you know its web address, add it and publish again. It helps search engines.' });
   return { must, could };
 }
 export const goodDay = (d?: string): d is string => !!d && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
-export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World = NOTHING): string[] {
   const name = `“${('title' in b && b.title.trim()) || BLOCKS[b.kind]}”`, empty = `${name} is empty. Fill it in or take it out.`;
   switch (b.kind) {
@@ -212,7 +214,7 @@ export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World
 export const canPublish = (site: Pick<Site, 'publishers'>, me: { id?: number; department: string }) => me.department === 'MD' || (me.id !== undefined && site.publishers.includes(me.id));
 
 export interface Changes { added: string[]; changed: string[]; gone: string[] }
-export function changesSince(last: Last | undefined, now: Record<string, string>): Changes {
+export function changesSince(last: Last | Pick<Last, 'files'> | undefined, now: Record<string, string>): Changes {
   const was = last?.files ?? {};
   return { added: Object.keys(now).filter((k) => !(k in was)), changed: Object.keys(now).filter((k) => k in was && was[k] !== now[k]), gone: Object.keys(was).filter((k) => !(k in now)) };
 }

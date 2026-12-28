@@ -9,6 +9,7 @@
 // (Cloudflare can restore it for 30 more, still encrypted).
 
 import type { RelaySettings } from './edgeWorkerRelay';
+import { usedByAnotherCompany } from './workspace';
 
 const KEY = 'biscuit_relay_settings';
 
@@ -21,7 +22,12 @@ export function loadRelaySettings(): RelaySettings | null {
   }
 }
 
+const sameHost = (a: string, b: string) => { try { return new URL(a).host === new URL(b).host; } catch { return a === b; } };
+
 export function saveRelaySettings(s: RelaySettings | null) {
+  // A relay hands each call and enquiry over once, so whichever company was open would get the other's.
+  const other = s && usedByAnotherCompany(KEY, (v) => typeof v.url === 'string' && sameHost(v.url, s.url));
+  if (other) throw new Error(`${other} already uses that relay. Each company needs its own, or one would get the other’s calls and enquiries.`);
   if (s) globalThis.localStorage?.setItem(KEY, JSON.stringify(s));
   else globalThis.localStorage?.removeItem(KEY);
   emit({ ...status, configured: !!s, error: null });

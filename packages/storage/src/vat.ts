@@ -13,11 +13,14 @@
 
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
+import { ukTax } from './homeCurrency';
+import { codeForBought, liveRates, onRates, OwnCode, ownLabel, ownTax, splitTax, taxBack, taxInGross, taxOnNet, taxRates } from './taxRates';
 
-export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
+/** The UK's, or one of a business's own from outside it (taxRates.ts). */
+export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope' | OwnCode;
 export type VatBasis = 'invoice' | 'cash';
 
-export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
+const UK_VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
   { code: 'standard', label: 'Standard 20%', rate: 20 },
   { code: 'reduced', label: 'Reduced 5%', rate: 5 },
   { code: 'zero', label: 'Zero-rated 0%', rate: 0 },
@@ -28,10 +31,31 @@ export const VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
   { code: 'outside_scope', label: 'Outside the scope of VAT', rate: 0 },
 ];
 
-/** What a cost can be. Services bought from abroad need the reverse charge, which Biscuit doesn't do. */
-export const PURCHASE_VAT_CODES = VAT_CODES.filter((c) => c.code !== 'overseas');
+/** Outside the UK there are no rates to choose, only whether it's trade at all. "exempt" books it as a normal sale or cost, with no tax. */
+const NO_TAX_CODES: typeof UK_VAT_CODES = [{ code: 'exempt', label: 'No tax', rate: 0 }, { code: 'outside_scope', label: 'Not a sale or purchase, such as wages or a grant', rate: 0 }];
+const own = (code: OwnCode) => ({ code, label: ownLabel(ownTax(code)!), rate: ownTax(code)!.rate });
+const codesNow = () => (ukTax() ? UK_VAT_CODES : [...liveRates().map(own), ...NO_TAX_CODES]);
+/** What a sale can be. Follows the business's own rates as they change. */
+export let VAT_CODES = codesNow();
+/** In words, wherever it came from. */
+export const taxLabel = (code: string | undefined): string => { const t = ownTax(code); return t ? ownLabel(t) : [...VAT_CODES, ...UK_VAT_CODES].find((c) => c.code === code)?.label ?? String(code ?? ''); };
+/** What to offer for a line that has this one already, even if it isn't used any more. Left out, the box would show another rate and charge this one. */
+export const codesFor = (code: string | undefined, all = VAT_CODES): typeof UK_VAT_CODES => (!code || all.some((c) => c.code === code) ? all : [...all, { code: code as VatCode, label: `${taxLabel(code)} (not used now)`, rate: rateFor(code as VatCode) }]);
+/** What a sale starts on. */
+export const usualCode = (): VatCode => (ukTax() ? 'standard' : taxRates().usual ?? 'exempt');
+const canClaim = (code: string) => !!ownTax(code)?.parts.some((p) => p.back);
+/** What something bought starts on: only a rate some of can be claimed back. */
+export const usualBuy = (): VatCode => (ukTax() ? 'standard' : canClaim(usualCode()) ? usualCode() : 'exempt');
+/** Whether tax goes on sales: with a VAT number in the UK, and with a rate anywhere else. */
+export const chargesTax = (company?: { vatNumber?: string }): boolean => (ukTax() ? !!company?.vatNumber?.trim() : liveRates().length > 0);
 
-export const rateFor = (code: VatCode): number => VAT_CODES.find((c) => c.code === code)?.rate ?? 0;
+/** What a cost can be. Services bought from abroad need the reverse charge, which Biscuit doesn't do. */
+const buyingNow = () => (ukTax() ? VAT_CODES.filter((c) => c.code !== 'overseas') : VAT_CODES.filter((c) => !ownTax(c.code) || canClaim(c.code)).map((c) => (c.code === 'exempt' ? { ...c, label: 'No tax to claim back' } : c)));
+export let PURCHASE_VAT_CODES = buyingNow();
+onRates(() => { VAT_CODES = codesNow(); PURCHASE_VAT_CODES = buyingNow(); });
+
+/** A business's own rate says what it is. The UK's count for nothing outside it, so no screen can work out UK VAT for a company that isn't here. */
+export const rateFor = (code: VatCode): number => ownTax(code)?.rate ?? (!ukTax() ? 0 : UK_VAT_CODES.find((c) => c.code === code)?.rate ?? 0);
 
 export const ACCOUNTS = {
   debtors: '1100 Trade Debtors',
@@ -58,18 +82,21 @@ const toPounds = (pence: number) => pence / 100;
  * At 20% the VAT is 1/6 of the gross; at 5% it is 1/21.
  */
 export function splitGross(gross: number, code: VatCode): { gross: number; net: number; vat: number } {
-  const g = toPence(gross);
+  const g = toPence(gross), t = ownTax(code);
   const rate = rateFor(code);
-  const vat = rate ? Math.round((g * rate) / (100 + rate)) : 0;
+  const vat = t ? taxInGross(g, t) : rate ? Math.round((g * rate) / (100 + rate)) : 0;
   return { gross: toPounds(g), net: toPounds(g - vat), vat: toPounds(vat) };
 }
 
 /** Add VAT to a net amount, rounded to the nearest penny. */
 export function splitNet(net: number, code: VatCode): { gross: number; net: number; vat: number } {
-  const n = toPence(net);
-  const vat = Math.round((n * rateFor(code)) / 100);
+  const n = toPence(net), t = ownTax(code);
+  const vat = t ? taxOnNet(n, t) : Math.round((n * rateFor(code)) / 100);
   return { gross: toPounds(n + vat), net: toPounds(n), vat: toPounds(vat) };
 }
+
+/** The rate that makes the tax typed in from a bill or receipt. Only the label: what's claimed goes by what was typed. */
+export const buyCode = (net: number, vat: number): VatCode => (!ukTax() ? codeForBought(net, vat) : vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard');
 
 interface DocPosting {
   date: string;
@@ -79,6 +106,31 @@ interface DocPosting {
   code: VatCode;
   createdAt?: string;
 }
+
+/** The taxes in a rate by name, for an invoice: "GST 5%" and "PST 7%". One in the UK. */
+export function taxesIn(net: number, vat: number, code: VatCode): { label: string; amount: number }[] {
+  const t = ownTax(code);
+  if (!t) return rateFor(code) > 0 ? [{ label: `VAT at ${rateFor(code)}%`, amount: vat }] : [];
+  return splitTax(toPence(net), toPence(vat), t).map((x, i) => ({ label: `${t.parts[i].name} ${t.parts[i].pct}%`, amount: toPounds(x) }));
+}
+
+/** Every tax on a sale, each named once, for under its total. */
+export function taxLines(groups: { code: VatCode; net: number; vat: number }[]): [string, number][] {
+  const by = new Map<string, number>();
+  for (const g of groups) for (const x of taxesIn(g.net, g.vat, g.code)) by.set(x.label, (by.get(x.label) ?? 0) + toPence(x.amount));
+  return [...by].map(([label, p]) => [label, toPounds(p)]);
+}
+
+/** What something bought really cost, and the tax on it that can be claimed back. In the UK that's all of it. */
+export function bought(net: number, vat: number, code: VatCode): { net: number; vat: number } {
+  const t = ownTax(code);
+  if (!t) return { net, vat };
+  const back = taxBack(toPence(net), toPence(vat), t);
+  return { net: toPounds(toPence(net) + toPence(vat) - back), vat: toPounds(back) };
+}
+
+/** Tax someone typed in without saying which rate it was is part of the price, outside the UK. */
+const taxIn = (net: number, vat: number, code: VatCode) => (ukTax() || ownTax(code) ? { net, vat } : { net: toPounds(toPence(net) + toPence(vat)), vat: 0 });
 
 function docEntries(d: DocPosting & { gross?: number }, lines: { dr: string; cr: string; amount: number }[]): JournalEntry[] {
   const gross = d.gross ?? splitNet(d.net, d.code).gross;
@@ -109,7 +161,8 @@ export function postingsForSalesInvoice(d: DocPosting): JournalEntry[] {
 }
 
 /** A sale where the VAT is already known, such as a share of an invoice or one in another currency. */
-export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[] {
+export function postingsForSale(given: DocPosting & { vat: number }): JournalEntry[] {
+  const d = { ...given, ...taxIn(given.net, given.vat, given.code) };
   return docEntries({ ...d, gross: toPounds(toPence(d.net) + toPence(d.vat)) }, [
     { dr: ACCOUNTS.debtors, cr: ACCOUNTS.sales, amount: d.net },
     { dr: ACCOUNTS.debtors, cr: ACCOUNTS.outputVat, amount: d.vat },
@@ -118,8 +171,7 @@ export function postingsForSale(d: DocPosting & { vat: number }): JournalEntry[]
 
 /** Invoice basis: a sales credit note. Reverses part of a sale, including its VAT. */
 export function postingsForCreditNote(d: DocPosting & { vat?: number }): JournalEntry[] {
-  const { net } = splitNet(d.net, d.code);
-  const vat = d.vat ?? splitNet(d.net, d.code).vat;
+  const { net, vat } = taxIn(splitNet(d.net, d.code).net, d.vat ?? splitNet(d.net, d.code).vat, d.code);
   return docEntries({ ...d, gross: toPounds(toPence(net) + toPence(vat)) }, [
     { dr: ACCOUNTS.sales, cr: ACCOUNTS.debtors, amount: net },
     { dr: ACCOUNTS.outputVat, cr: ACCOUNTS.debtors, amount: vat },
@@ -129,8 +181,7 @@ export function postingsForCreditNote(d: DocPosting & { vat?: number }): Journal
 /** Invoice basis: a supplier invoice received. We owe the gross; the cost and input VAT are recognised now. */
 export function postingsForPurchaseInvoice(d: DocPosting & { vat?: number }): JournalEntry[] {
   // Reclaim the VAT the supplier actually charged when it's known, not what the rate implies.
-  const { net } = splitNet(d.net, d.code);
-  const vat = d.vat ?? splitNet(d.net, d.code).vat;
+  const paid = taxIn(splitNet(d.net, d.code).net, d.vat ?? splitNet(d.net, d.code).vat, d.code), { net, vat } = bought(paid.net, paid.vat, d.code);
   const cost = d.code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases;
   return docEntries({ ...d, gross: toPounds(toPence(net) + toPence(vat)) }, [
     { dr: cost, cr: ACCOUNTS.creditors, amount: net },
@@ -161,6 +212,7 @@ export function postingsForSettlement(
  * for a new ledger, cash basis if the ledger already holds cash-basis entries.
  */
 export function defaultVatBasis(entries: Partial<JournalEntry>[]): VatBasis {
+  if (!ukTax()) return 'invoice'; // cash accounting is a UK scheme here
   const cashBasis = entries.some((e) => e.reconciled && e.vatCode && accountCode(e.debitAccount) === '1200' && accountCode(e.creditAccount).startsWith('4'));
   return cashBasis ? 'cash' : 'invoice';
 }
@@ -175,7 +227,7 @@ export function postingsForBankLine(
   reference: string,
   createdAt: string = new Date().toISOString()
 ): JournalEntry[] {
-  const { gross, net, vat } = splitGross(Math.abs(tx.amount), code);
+  const split = splitGross(Math.abs(tx.amount), code), { gross } = split, { net, vat } = tx.type === 'CREDIT' ? split : bought(split.net, split.vat, code);
   const rate = rateFor(code);
   const base = { entryDate: tx.date, reference, memo: tx.description, reconciled: true, createdAt, vatCode: code, vatRate: rate, grossAmount: gross };
   const sale = tx.type === 'CREDIT';

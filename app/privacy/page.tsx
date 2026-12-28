@@ -1,15 +1,12 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { MAINTAINER, PRIVACY_EMAIL, REPO } from '../../lib/supportLinks';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'Privacy notice · Biscuit CRM',
-  description: 'What stays with your business, what passes through Biscuit’s servers, and why. No analytics, no advertising trackers, no list of who uses it.',
-  alternates: { canonical: '/privacy' },
-};
+export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM', 'What stays with your business, what passes through Biscuit’s servers, and why. No analytics, no advertising trackers, no list of who uses it.');
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="27 December 2026">
+    <LegalPage title="Privacy notice" updated="28 December 2026">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit. This notice says what stays with you, what passes through Biscuit&apos;s servers, and why.
@@ -33,7 +30,7 @@ export default function Privacy() {
       <h2>What stays with you</h2>
       <ul>
         <li>Business records are stored in your browser (IndexedDB) on your device.</li>
-        <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
+        <li>Backups, call recordings and documents are written to your own Google Drive or OneDrive, and shared team data to your own SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, there are no sign-in tokens. Biscuit&apos;s server only sees the hosting logs below, and any lookup, card payment or VAT request you choose to make.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
         <li>If you choose to have a call written down, your browser turns the speech into words on your own computer. The words are kept in your browser, for 90 days unless your business changes that, and in your backups. They reach your team&apos;s shared storage only if you share that call. If your browser has its own AI, you can ask it to read a call; it runs on your computer.</li>
@@ -42,13 +39,14 @@ export default function Privacy() {
         <li>Calls in Messages go straight between the people in them, encrypted, and aren&apos;t recorded. To connect, each browser asks Cloudflare&apos;s free service what its public address is, so Cloudflare sees that address. The people in a call can see each other&apos;s too. If your business adds its own call relay on Cloudflare, calls that can&apos;t go direct pass through it, still encrypted.</li>
         <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
+        <li>If you turn on reading customers&apos; emails (Outlook only), your browser reads them straight from Microsoft and keeps the ones with your customers on your computer. They don&apos;t go through a Biscuit server. An answer to an enquiry or ticket is put with it, so your team can see that one if you use team sync.</li>
       </ul>
 
       <h2>What passes through Biscuit&apos;s servers</h2>
       <ul>
         <li><strong>Sign-in tokens.</strong> When you sign in with Google, Microsoft or HMRC, the server exchanges the sign-in code for tokens. Long-lived tokens are encrypted and kept only in secure cookies on your device; the server keeps no copy. For Google and Microsoft, short-lived access tokens are given to your browser so it can reach your storage directly.</li>
         <li><strong>HMRC Making Tax Digital.</strong> VAT returns and lookups are sent to HMRC through the server, with the fraud prevention information the law requires (for example your device&apos;s IP address, browser, screen size, time zone, your name in Biscuit and an ID for your browser). Biscuit keeps no copy. If you add your business&apos;s own HMRC application, its secret is encrypted and kept only in a secure cookie on your device.</li>
-        <li><strong>Lookups.</strong> Companies House searches, exchange rates and UK bank holidays are fetched through the server from Companies House, Frankfurter (an exchange rate service) and GOV.UK. They get the search or company number, or the currency and date, and not who asked.</li>
+        <li><strong>Lookups.</strong> Companies House searches, searches for local businesses, exchange rates and UK bank holidays are fetched through the server from Companies House, postcodes.io, a copy of OpenStreetMap run by Private.coffee or, when that’s busy, by Christian Dresel in Germany, Frankfurter (an exchange rate service) and GOV.UK. They get the search (a name, a company number, or a kind of business and a place), or the currency and date, and not who asked.</li>
         <li><strong>Card payments</strong>, if your business takes them, are handled by your own Stripe account. Card details go to Stripe directly, never to Biscuit. The limited Stripe key you connect is encrypted and kept only in a secure cookie on your device; the server uses it to create and check payments (the amount, the invoice, and your customer&apos;s name and account number, or their email address for a receipt) and keeps no copy. Stripe&apos;s script loads only when you open a payment form.</li>
         <li><strong>Hosting logs.</strong> The hosting provider (Vercel) records basic request logs, such as IP address, time, browser and the address requested, for security and troubleshooting, and keeps them for a short period under its own policy. The address can include what you looked up at Companies House, or your VAT number when Biscuit asks HMRC about your VAT.</li>
         <li><strong>Limits.</strong> To stop anyone flooding a lookup, the server counts requests from each IP address. The count is held in memory and never saved.</li>
@@ -63,9 +61,10 @@ export default function Privacy() {
           <tbody>
             <tr><td>Signing in</td><td>Your name, email address and account ID. With Microsoft, your job title too</td><td>Knowing who you are, and choosing your department</td></tr>
             <tr><td>Signing in</td><td>Files Biscuit made or you chose (Google), or Biscuit&apos;s own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
-            <tr><td>Signing in</td><td>Your calendar&apos;s events</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
-            <tr><td>Turning on email</td><td>Sending email as you. Biscuit can&apos;t read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
-            <tr><td>Turning on team sync</td><td>With Google, all the files in your Drive, because Google has no narrower permission that can see files a colleague&apos;s Biscuit wrote. With Microsoft, only the SharePoint site your admin allows</td><td>Reading and writing the shared team folder</td></tr>
+            <tr><td>Signing in</td><td>Events in your calendar. With Google, only calendars you own, and Biscuit uses only your main one</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
+            <tr><td>Turning on email</td><td>Sending email as you. This doesn&apos;t let Biscuit read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
+            <tr><td>Turning on reading customers&apos; emails (Outlook only)</td><td>Reading your email. Microsoft&apos;s permission covers your whole mailbox. Biscuit is given who each email is to and from, its date and subject, and opens only those with a customer</td><td>Showing customers&apos; emails in the inbox and on their record</td></tr>
+            <tr><td>Turning on team sync</td><td>With Microsoft, only the SharePoint site your admin allows. Team sync through Google Drive is switched off, so Biscuit doesn&apos;t ask Google for it</td><td>Reading and writing the shared team folder</td></tr>
           </tbody>
         </table>
       </div>

@@ -4,6 +4,7 @@
 // be careful about and what to ask. Fixed rules on the records already here. No
 // AI, nothing is sent anywhere, and nothing is saved.
 
+import { locale } from './country';
 import type { BoardTask, CallLog, Contact } from './db';
 import { NEXT_STEPS, planFollowUp } from './callFollowUp';
 import type { Action, Scorecard } from './callReview';
@@ -17,6 +18,7 @@ import type { Job } from './jobs';
 import { isOpenLead } from './leadScore';
 import { isExpired, Quote, quoteTotals } from './quoting';
 import { needsCall } from './surveyStore';
+import { home } from './homeCurrency';
 
 export interface BriefRecords extends InboxWorld {
   calls: CallLog[];
@@ -44,7 +46,7 @@ export interface Brief {
   past: Past[];
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const uk = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d\d-\d\d/.test(s) && !Number.isNaN(Date.parse(s));
 const ago = (d: string, today: string) => { const n = daysBetween(d.slice(0, 10), today); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
@@ -108,7 +110,7 @@ export function callBrief(c: Contact, r: BriefRecords, sees: Sees, today: string
   for (const d of mine(r.deals).filter((x) => x.state === 'open')) open.push(`${short(d.title, 80)}${d.value && sees.quotes ? `, ${gbp(d.value)}` : ''}${d.expected ? `, expected ${uk(d.expected)}` : ''}${d.next ? `. Next: ${short(d.next)}` : ''}`);
   if (sees.jobs) for (const j of mine(r.jobs).filter((x) => (x.status === 'booked' || x.status === 'started') && x.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)) open.push(`${short(j.title, 80)} booked for ${uk(j.date)}${j.employeeName ? ` with ${j.employeeName}` : ''}`);
   for (const e of mine(r.enquiries).filter((x) => x.booking && !x.booking.cancelledAt && x.booking.start.slice(0, 10) >= today)) open.push(`Meeting booked for ${uk(e.booking!.start)}`);
-  for (const e of mine(r.enquiries).filter((x) => x.status === 'new' && !x.booking && !list(x.said).some((s) => s.from === 'us'))) open.push(`Enquiry from ${ago(e.receivedAt, today)} with no reply: ${short(list(e.answers).find((a) => a.key === 'message')?.value || e.formName)}`);
+  for (const e of mine(r.enquiries).filter((x) => x.status === 'new' && !x.booking && !list(x.said).some((s) => s.from === 'us'))) open.push(`Enquiry from ${ago(e.receivedAt, today)} with no reply: ${short(list(e.answers).find((a) => a.key === 'message')?.value || (e.via && list(e.said).at(-1)?.text) || e.formName)}`);
   for (const p of mine(r.portal).filter((x) => x.state === 'new')) open.push(`Answered in their portal ${ago(p.at, today)}, waiting for you in the Customer inbox`);
 
   for (const k of risks) if (AFTER[k]) ask.push(AFTER[k]);

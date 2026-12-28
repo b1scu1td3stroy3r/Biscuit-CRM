@@ -7,6 +7,7 @@
 // Tabs: team overview, workload, people (1:1s, goals, XP awards), approvals,
 // announcements, KPIs, and (directors) how the business is set up.
 
+import { dayHere, locale } from '../packages/storage/src/country';
 import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
@@ -28,6 +29,8 @@ import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
 import { LeadSharingForm } from './LeadSharing';
 import { OwnFieldsForm } from './OwnFields';
+import { WorkedOutForm } from './WorkedOutForm';
+import { LeadScoringForm } from './LeadScoringForm';
 import { WhoCanSee } from './LockedDetails';
 import { loadLocks, ownDetail, type Locks } from '../packages/storage/src/locks';
 import { Agree } from './TeamForms';
@@ -42,11 +45,12 @@ import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
 import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
+import { home, homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 
 export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');
@@ -59,7 +63,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
   const [leavePending, setLeavePending] = useState<LeaveRequest[]>([]);
   const [mine, setMine] = useState<NewsItem[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
 
   const isDirector = !!me && (rank(me.tier) >= 3 || me.department === 'MD');
 
@@ -222,7 +226,7 @@ function QuoteMargin({ id }: { id: string }) {
 
 function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: TeamRow[]; ones: OneToOne[]; goals: Goal[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
   const [who, setWho] = useState<number | null>(rows[0]?.person.id ?? null);
-  const [note, setNote] = useState({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] as OneToOne['actions'] });
+  const [note, setNote] = useState({ date: dayHere(), notes: '', actions: [] as OneToOne['actions'] });
   const [goal, setGoal] = useState({ title: '', measure: '', dueOn: '' });
   const [award, setAward] = useState({ amount: 25, reason: '' });
   const [history, setHistory] = useState<XpEvent[]>([]);
@@ -237,7 +241,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
     <div className="grid lg:grid-cols-[220px_1fr] gap-4">
       <ul className="space-y-1" aria-label="Team members">
         {rows.map((r) => (
-          <li key={r.person.id}><button onClick={() => setWho(r.person.id!)} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${who === r.person.id ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30' : 'text-slate-300 hover:bg-slate-900 border border-transparent'}`}>{r.person.name}<span className="block text-[10px] text-slate-500">Level {r.level} · {r.levelTitle}</span></button></li>
+          <li key={r.person.id}><button aria-pressed={who === r.person.id} onClick={() => setWho(r.person.id!)} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${who === r.person.id ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30' : 'text-slate-300 hover:bg-slate-900 border border-transparent'}`}>{r.person.name}<span className="block text-[10px] text-slate-500">Level {r.level} · {r.levelTitle}</span></button></li>
         ))}
       </ul>
       {person && (
@@ -245,17 +249,17 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
           <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-100">1:1 with {person.name}</h3>
             <p className="text-[11px] text-slate-400">With team sync on, anyone who can open the shared space can read these notes. Keep anything private in Appraisals, which stay on this computer.</p>
-            <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
+            <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input aria-label="Date" type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
             <textarea aria-label="1:1 notes" rows={3} className={input} placeholder="How it went, wins, worries, support needed" value={note.notes} onChange={(e) => setNote({ ...note, notes: e.target.value })} />
             {note.actions.map((a, i) => (
               <div key={i} className="flex gap-2 items-center">
                 <input aria-label={`Action ${i + 1}`} className={input} value={a.text} placeholder="Action" onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, text: e.target.value } : x) })} />
-                <select value={a.owner} onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, owner: e.target.value as any } : x) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs text-slate-200"><option value="employee">{person.name}</option><option value="manager">Me</option></select>
+                <select aria-label="Who will do it" value={a.owner} onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, owner: e.target.value as any } : x) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs text-slate-200"><option value="employee">{person.name}</option><option value="manager">Me</option></select>
               </div>
             ))}
             <div className="flex gap-2">
               <button onClick={() => setNote({ ...note, actions: [...note.actions, { text: '', done: false, owner: 'employee' }] })} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Action</button>
-              <button onClick={async () => { if (await run(() => saveOneToOne(me, { employeeId: person.id!, ...note }), '1:1 saved.')) setNote({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] }); }} className={`${btn} bg-amber-500 text-slate-950`}>Save 1:1</button>
+              <button onClick={async () => { if (await run(() => saveOneToOne(me, { employeeId: person.id!, ...note }), '1:1 saved.')) setNote({ date: dayHere(), notes: '', actions: [] }); }} className={`${btn} bg-amber-500 text-slate-950`}>Save 1:1</button>
             </div>
             {theirOnes.length > 0 && (
               <ul className="space-y-2 pt-2 border-t border-slate-800">
@@ -374,8 +378,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         {s.rules.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 text-xs">
             <select aria-label={`Rule ${i + 1} type`} value={r.kind} onChange={(e) => setRule(i, { kind: e.target.value as RuleKind })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
-              <option value="quote_discount">Quote discount over (%)</option><option value="quote_value">Quote net value over (£)</option>
-              <option value="quote_margin">Quote margin under (%)</option><option value="po_value">Purchase order over (£)</option>
+              <option value="quote_discount">Quote discount over (%)</option><option value="quote_value">Quote net value over ({homeUnit()})</option>
+              <option value="quote_margin">Quote margin under (%)</option><option value="po_value">Purchase order over ({homeUnit()})</option>
             </select>
             <input aria-label={`Rule ${i + 1} threshold`} type="number" min={0} value={r.threshold} onChange={(e) => setRule(i, { threshold: Number(e.target.value) })} className="w-28 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" />
             <span className="text-slate-400">needs</span>
@@ -403,6 +407,10 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
 
       <OwnFieldsForm value={s.ownFields} onChange={(ownFields) => setS({ ...s, ownFields })} />
 
+      <WorkedOutForm value={s.workedOut} own={(s.ownFields ?? []).filter((f) => !locks?.has(ownDetail(f.id)))} onChange={(workedOut) => setS({ ...s, workedOut })} />
+
+      <LeadScoringForm value={s.leadScoring} book={{ own: (s.ownFields ?? []).filter((f) => !locks?.has(ownDetail(f.id))), worked: s.workedOut ?? [] }} onChange={(leadScoring) => setS({ ...s, leadScoring })} />
+
       <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer').filter((f) => !locks?.has(ownDetail(f.id)))} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
 
       <PipelinesForm value={s.pipelines} onChange={(pipelines) => setS({ ...s, pipelines })} />
@@ -416,7 +424,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Orders from the customer portal</h3>
         <label className="block space-y-1 text-[11px] text-slate-400">What to tell customers about delivery: when, how, and what it costs. They see it before they order.
-          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder="We deliver on Fridays. It’s free over £100, and £8 plus VAT below that." className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
+          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder={`We deliver on Fridays. It’s free over ${homeSign()}100, and ${homeSign()}8 plus VAT below that.`} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
       </section>
 
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />

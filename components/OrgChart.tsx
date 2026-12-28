@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { dayHere } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { OrgNode, orgTree } from '../packages/storage/src/leave';
 
@@ -37,7 +38,7 @@ export default function OrgChart() {
   const [offToday, setOffToday] = useState<Set<number>>(new Set());
   useEffect(() => {
     const a = liveQuery(() => db.employees.toArray()).subscribe({ next: setStaff, error: () => setStaff([]) });
-    const t = new Date().toISOString().slice(0, 10);
+    const t = dayHere();
     const b = liveQuery(() => db.leaveRequests.toArray()).subscribe({
       next: list => setOffToday(new Set(list.filter(r => r.status === 'Approved' && r.startDate <= t && r.endDate >= t && r.employeeId != null).map(r => r.employeeId!))),
       error: () => {},

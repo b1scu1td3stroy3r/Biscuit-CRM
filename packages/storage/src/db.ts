@@ -177,7 +177,7 @@ export interface JournalEntry {
   reconciled: boolean;
   createdAt: string;
   /** VAT treatment of the bank line this entry came from (see vat.ts). */
-  vatCode?: 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
+  vatCode?: import('./vat').VatCode;
   vatRate?: number;
   /** The VAT-inclusive amount of the whole bank line. */
   grossAmount?: number;
@@ -206,6 +206,7 @@ export interface BankStatementLine {
   importedAt?: string;
 }
 import { addressNote } from './addressNote';
+import { inMoney, MONEY_TABLES, needBooks } from './inMoney';
 import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
@@ -450,10 +451,13 @@ export interface Contact {
   crn?: string;
   email: string;
   phone?: string;
+  website?: string;
   accountManager?: string;
   ownerId?: number;                  // Direct linkage to EmployeeProfile.id
   secondaryAssigneeIds?: number[];   // Matrix co-management
   billingAddress?: string;
+  /** The tax rate this customer's lines start on, if it isn't the usual one (taxRates.ts). */
+  taxCode?: string;
   shippingAddress?: string;
   /** The day that last changed. Kept by every way of changing it: see addressNote.ts. */
   addressChangedOn?: string;
@@ -690,6 +694,7 @@ export class BiscuitDB extends Dexie {
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
   happenings!: Table<import('./happenings').Happening, string>;
   guests!: Table<import('./happenings').Guest, string>;
+  customerMail!: Table<import('./mailbox').Mail, string>;
   website!: Table<import('./website').SiteRow, string>;
   webPages!: Table<import('./website').WebPage, string>;
   webPics!: Table<import('./website').WebPic, string>;
@@ -1072,9 +1077,27 @@ export class BiscuitDB extends Dexie {
       happenings: 'id',
       guests: 'id, eventId'
     });
+    // Emails with customers, read from Outlook (mailbox.ts). Only on this computer.
+    this.version(60).stores({
+      customerMail: 'id, contactId'
+    });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));
   }
 }
 
 export const db = new BiscuitDB();
+
+let guarded = false;
+/**
+ * The last line of defence: with the books in Money, nothing can add to them
+ * here, whichever part of Biscuit tries. What anyone can do goes through
+ * addToBooks.ts, which knows to write nothing. Only set where it's needed, as it
+ * makes Dexie look up every row it adds.
+ */
+export function guardBooks() {
+  if (guarded) return;
+  guarded = true;
+  for (const t of MONEY_TABLES) db.table(t).hook('creating', () => needBooks('This goes in the books'));
+}
+if (inMoney()) guardBooks();

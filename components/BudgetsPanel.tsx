@@ -2,22 +2,25 @@
 
 // What was planned for each kind of income and cost, against the ledger (budgets.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { MILEAGE_ACCOUNT } from '../packages/storage/src/expenses';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { accountCode, ACCOUNTS } from '../packages/storage/src/vat';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'rounded-lg px-3 py-2 text-xs font-bold';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const KNOWN = [...new Set([ACCOUNTS.sales, ACCOUNTS.otherIncome, ACCOUNTS.purchases, ACCOUNTS.nonVatCosts, MILEAGE_ACCOUNT, ...COST_KINDS.map((k) => k.account)])];
 
-export default function BudgetsPanel() {
+function BudgetsPanel() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; b: Budgets } | null>(null);
   const [form, setForm] = useState({ account: '', amount: '' });
   const [problem, setProblem] = useState('');
@@ -25,7 +28,7 @@ export default function BudgetsPanel() {
     const s = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.settings.get(BUDGET_KEY)])).subscribe({ next: ([ledger, saved]) => setData({ ledger, b: { ...NO_BUDGETS, ...((saved?.value as Budgets) ?? {}) } }), error: () => setData({ ledger: [], b: NO_BUDGETS }) });
     return () => s.unsubscribe();
   }, []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const rows = useMemo(() => (data ? budgetRows(data.ledger, data.b, today) : []), [data, today]);
   if (!data) return <p className="text-sm text-slate-400">Adding it up…</p>;
   const save = (b: Budgets) => db.settings.put({ key: BUDGET_KEY, value: b, updatedAt: new Date().toISOString() });
@@ -44,11 +47,11 @@ export default function BudgetsPanel() {
     <section aria-label="Budgets" className="space-y-4 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Budgets</h3>
-        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out VAT you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
+        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out {taxWord()} you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>
-        <label className="space-y-1 text-xs text-slate-300"><span className="block">A month (£)</span><input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+        <label className="space-y-1 text-xs text-slate-300"><span className="block">A month ({homeUnit()})</span><input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
         <button className={`${btn} bg-purple-600 text-white`}>Set budget</button>
         <label className="space-y-1 text-xs text-slate-300"><span className="block">Your year starts in</span><select className={input} value={data.b.startMonth} onChange={(e) => save({ ...data.b, startMonth: Number(e.target.value) })}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
       </form>
@@ -62,7 +65,7 @@ export default function BudgetsPanel() {
                 const gap = Math.abs(Math.round((r.year.actual - r.year.planned) * 100) / 100);
                 return (
                   <tr key={r.code}>
-                    <td className="p-3"><span className="font-semibold">{r.account}</span></td>
+                    <th scope="row" className="p-3"><span className="font-semibold">{r.account}</span></th>
                     <td className="p-3 text-right">{gbp(r.month.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.month.planned)}</td>
                     <td className="p-3 text-right">{gbp(r.year.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.year.planned)}</td>
                     <td className={`p-3 text-right font-semibold ${r.unplanned ? 'text-slate-500' : r.behind ? 'text-rose-300' : 'text-emerald-300'}`}>{r.unplanned ? 'No budget' : gap === 0 ? 'On plan' : `${gbp(gap)} ${r.year.actual > r.year.planned ? 'over' : 'under'}`}</td>
@@ -78,3 +81,5 @@ export default function BudgetsPanel() {
     </section>
   );
 }
+
+export default needsBooks(BudgetsPanel, 'Budgets are checked against what’s been earned and spent.');

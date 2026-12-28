@@ -7,6 +7,7 @@
 // changes a customer who's already here. It's kept as an enquiry linked to them,
 // and a person decides.
 
+import { clockHere } from './country';
 import { OwnField, readOwn } from './ownFields';
 import { ownFields } from './ownFieldStore';
 import type { Said } from './customerInbox';
@@ -48,6 +49,8 @@ export interface Enquiry {
   chat?: ChatLine[];
   /** A meeting they booked. */
   booking?: MeetingBooked;
+  /** A WhatsApp or Messenger chat somebody added (chatApps.ts), not a form. */
+  via?: 'whatsapp' | 'messenger';
   /** The marketing wording they ticked, or empty. */
   marketing: string;
   /** Where they came from (visits.ts). Missing on ones from before December 2026. */
@@ -92,15 +95,29 @@ export async function askRelay(s: RelaySettings, path: string, init: RequestInit
   throw new Error(res.status === 404 ? old : why || `Your relay returned ${res.status}.`);
 }
 
+/** Stops, before anything goes live, if the relay would say every time was the UK's. */
+export async function knowsZones(s: RelaySettings, fetchImpl: typeof fetch): Promise<void> {
+  const old = 'Your relay is an older version that only knows UK time, so customers would see the wrong times. Deploy it again, then publish.';
+  if ((await askRelay(s, '/visits', { method: 'GET' }, fetchImpl, old))?.zones !== true) throw new Error(old);
+}
+
+/** The same for a price: an older relay would put a pound sign on it. */
+export async function knowsCurrencies(s: RelaySettings, fetchImpl: typeof fetch): Promise<void> {
+  const old = `Your relay is an older version that only knows pounds, so customers would see the wrong price. Deploy it again, then publish.`;
+  if ((await askRelay(s, '/visits', { method: 'GET' }, fetchImpl, old))?.currencies !== true) throw new Error(old);
+}
+
 /** Saves the form and puts it live. */
 export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, now = new Date().toISOString()): Promise<WebForm> {
-  const { form, problems } = cleanForm(f);
+  const { form, problems } = cleanForm(f.booking ? { ...f, booking: { ...f.booking, zone: undefined, country: undefined, ...clockHere() } } : f);
   if (!f.name.trim()) problems.unshift('Give the form a name, for you.');
   if (problems.length) throw new Error(problems.join(' '));
   const s = loadRelaySettings();
   if (!s) throw new Error('Connect your relay first.');
   if (isSample()) throw new Error('This is the sample business, so nothing goes live from here.');
   if (form.test) form.test.id = await testId(form);
+  // Asked first: an older relay would offer UK times.
+  if (form.booking?.zone) await knowsZones(s, fetchImpl);
   const told = await askRelay(s, `/forms/${f.id}`, { method: 'PUT', body: JSON.stringify(form) }, fetchImpl);
   if (form.booking && !told?.booking) throw new Error('Your relay is an older version without bookings. Deploy it again, then publish. The form itself has gone live.');
   // A relay from before live chat takes the form and says nothing about the chat.

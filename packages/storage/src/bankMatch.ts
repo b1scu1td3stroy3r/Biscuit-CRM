@@ -7,9 +7,11 @@
 // Confident, unambiguous matches can settle by themselves; the rest are
 // offered as suggestions. Pure functions.
 
-import { parseCsv, findHeader, norm, money, isoDate } from './accountingImport';
+import { monthFirst } from './country';
+import { BOTH_WAYS, parseCsv, findHeader, norm, money, isoDate, monthsFirst } from './accountingImport';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
 import { mentions } from './ledger';
+import { booksInPounds, home, isHome } from './homeCurrency';
 
 export interface BankLine {
   date: string;
@@ -57,11 +59,13 @@ export function parseOfx(text: string): BankLine[] {
 }
 
 /** CSV exports: one signed amount column, or separate paid in / paid out columns. */
-export function parseBankCsv(text: string, preferUS = false): BankLine[] {
+export const parseBankCsv = (text: string, usual = monthFirst()): BankLine[] => readBankCsv(text, usual).lines;
+/** The lines, and whether the dates were read month first. A file with its dates both ways is refused. */
+function readBankCsv(text: string, usual: boolean): { lines: BankLine[]; monthFirst: boolean } {
   let rows = parseCsv(text);
   // HSBC's download has no headings, just date, description and amount.
-  if (rows.length && rows.every((r) => r.length === 3 && isoDate(r[0], preferUS) && r[1] && /^[-+£\d.,\s]+$/.test(r[2]))) rows = [['Date', 'Description', 'Amount'], ...rows];
-  if (rows.length < 2) return [];
+  if (rows.length && rows.every((r) => r.length === 3 && isoDate(r[0], usual) && r[1] && /^[-+£\d.,\s]+$/.test(r[2]))) rows = [['Date', 'Description', 'Amount'], ...rows];
+  if (rows.length < 2) return { lines: [], monthFirst: usual };
   const h = findHeader(rows);
   const headers = rows[h].map(norm);
   const col = (...tests: RegExp[]) => headers.findIndex(x => tests.some(t => t.test(x)));
@@ -73,9 +77,11 @@ export function parseBankCsv(text: string, preferUS = false): BankLine[] {
   const paidIn = col(/paidin/, /^credit/, /moneyin/, /^in$/);
   const paidOut = col(/paidout/, /^debit/, /moneyout/, /^out$/);
   const typeCol = col(/^type$/, /transactiontype/, /^drcr$/);
+  const way = monthsFirst(rows.slice(h + 1).map((r) => r[date] || ''), usual);
+  if (way === 'both') throw new Error(BOTH_WAYS);
   const lines: Omit<BankLine, 'fingerprint'>[] = [];
   for (const r of rows.slice(h + 1)) {
-    const d = isoDate(r[date] || '', preferUS);
+    const d = isoDate(r[date] || '', way);
     if (!d) continue;
     // Declined, reversed and still-pending payments haven't moved any money.
     if (state >= 0 && /declin|revert|fail|cancel|pending/i.test(r[state] || '')) continue;
@@ -96,12 +102,16 @@ export function parseBankCsv(text: string, preferUS = false): BankLine[] {
     const description = parts.filter((x, i) => !parts.some((y, j) => j !== i && y.toLowerCase().includes(x.toLowerCase()) && (y.length > x.length || j < i))).join(' ') || 'Bank transaction';
     lines.push({ date: d, description, amount: Math.round(Math.abs(signed) * 100) / 100, type: signed > 0 ? 'CREDIT' : 'DEBIT' });
   }
-  return withFingerprints(lines);
+  return { lines: withFingerprints(lines), monthFirst: way };
 }
 
-export function parseBankFile(name: string, text: string, preferUS = false): BankLine[] {
-  return /<OFX>|<STMTTRN>/i.test(text) || /\.(ofx|qfx)$/i.test(name) ? parseOfx(text) : parseBankCsv(text, preferUS);
+/** `turned` says so if a file's dates are the other way round from how this country writes them. */
+export function readBankFile(name: string, text: string, usual = monthFirst()): { lines: BankLine[]; turned?: 'day' | 'month' } {
+  if (/<OFX>|<STMTTRN>/i.test(text) || /\.(ofx|qfx)$/i.test(name)) return { lines: parseOfx(text) };
+  const r = readBankCsv(text, usual);
+  return { lines: r.lines, ...(r.monthFirst !== usual ? { turned: r.monthFirst ? 'month' as const : 'day' as const } : {}) };
 }
+export const parseBankFile = (name: string, text: string, usual = monthFirst()): BankLine[] => readBankFile(name, text, usual).lines;
 
 // ---------------------------------------------------------------- matching
 
@@ -168,9 +178,9 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       let score = 0;
       const hasRef = refInText(inv.number, line.description);
       if (hasRef) { score += 45; reasons.push(`mentions ${inv.number}`); }
-      const exact = inv.currency === 'GBP' ? near(line.amount, t.balance) : Math.abs(line.amount - balGBP) <= Math.max(1, balGBP * 0.03);
-      if (exact) { score += 40; reasons.push(inv.currency === 'GBP' ? 'exact amount owed' : `about the ${inv.currency} amount in pounds`); }
-      const partial = !exact && inv.currency === 'GBP' && line.amount < t.balance;
+      const exact = isHome(inv.currency) ? near(line.amount, t.balance) : Math.abs(line.amount - balGBP) <= Math.max(1, balGBP * 0.03);
+      if (exact) { score += 40; reasons.push(isHome(inv.currency) ? 'exact amount owed' : `about the ${inv.currency} amount in ${booksInPounds() ? 'pounds' : home()}`); }
+      const partial = !exact && isHome(inv.currency) && line.amount < t.balance;
       const ns = nameScore(inv.customerName, line.description);
       if (ns >= 0.5) { score += Math.round(20 * ns); reasons.push(`names ${inv.customerName}`); }
       // Part payments are only ever suggested, and only with a reference or the customer's name.
@@ -187,7 +197,7 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       let score = 0;
       const due = Number(p.grossAmount) || 0;
       if (p.currency ? Math.abs(line.amount - due) > Math.max(2, due * 0.08) : !near(line.amount, due, 0.01)) continue;
-      score += p.currency ? 35 : 45; reasons.push(p.currency ? `about the ${p.currency} amount in pounds` : 'exact amount due');
+      score += p.currency ? 35 : 45; reasons.push(p.currency ? `about the ${p.currency} amount in ${booksInPounds() ? 'pounds' : home()}` : 'exact amount due');
       const ref = String(p.reference || '').split(/[\s[]/)[0];
       if (ref && refInText(ref, line.description)) { score += 40; reasons.push(`mentions ${ref}`); }
       const ns = nameScore(p.counterparty, line.description);

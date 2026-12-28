@@ -22,7 +22,7 @@ The biggest day so far: over 100 changes were merged. The main ones, by what the
 - **Getting paid:** repeat invoices, card links and saved cards through your own Stripe account, a till, subscriptions for people, promo codes and loyalty, and price rules and bundles.
 - **Books and tax:** expenses and mileage, receipts read from a photo, bills in other currencies, CIS, payroll records, Income Tax totals for sole traders, a cash-flow forecast, assets, and a locked copy of the books for your accountant.
 - **Winning work:** lead scores, sharing out leads, territories, sales steps, your own pipelines, a sales forecast, competitors and referrals, contracts, and Companies House checks that catch a company in administration.
-- **Your website and customers:** a website of your own to download and host, enquiry forms, live chat, meeting booking, surveys, help articles, social posts, and an experimental customer portal with ordering and signing.
+- **Your website and customers:** a website of your own that you host and update with one button, enquiry forms, live chat, meeting booking, surveys, help articles, social posts, and an experimental customer portal with ordering and signing.
 - **Doing the work:** jobs, hire, a warehouse with scanning and batches, making things from recipes, boards, workload, dashboards and forms your team fill in on a phone.
 - **Your team:** messages with calls and files, a rota, hiring, appraisals, documents, a handbook and courses.
 - **Staying safe:** encrypted backups, scam checks, two people for a supplier's bank details, and the findings of a security audit fixed.
@@ -51,6 +51,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
+  - **Ask about your sales:** why quotes are lost, who's winning, what's stuck, who might buy again and what to do first, with the figures behind each answer. See [ask.md](docs/ask.md#ask-about-your-sales).
   - **Ask about your money:** plain questions answered from your own records, on your computer. See [ask.md](docs/ask.md).
   - **Suppliers abroad:** bills in 20 currencies, exchange gains and losses, and the VAT reverse charge on services from abroad. See [foreign-bills.md](docs/foreign-bills.md).
   - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
@@ -68,19 +69,21 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Meeting booking:** a page where people choose a free time, on the same relay, with your Google or Outlook calendar if you like.
   - **Two versions of a form:** show each to half your visitors and see which brings in more enquiries, without cookies.
   - **Automations:** when something happens to a customer, wait, check, email, add a task or move them along, step by step, and split depending on what they do, such as accepting a quote. Start one for a whole group, and have it stop when someone buys or gets in touch. They run while Biscuit is open on the computer that switched them on.
-  - **Customer inbox:** enquiries, chats, tickets, portal answers and unhappy surveys in one list, with an owner for each and replies from your own mailbox. It lists what they asked, turns requests into tasks, and can sum up or suggest a reply with your browser's own AI. See [customer-inbox.md](docs/customer-inbox.md).
+  - **Customer inbox:** customers' emails from Outlook, WhatsApp and Messenger chats you add, enquiries, chats, tickets, portal answers and unhappy surveys in one list, with an owner for each and replies from your own mailbox. It lists what they asked, turns requests into tasks, and can sum up or suggest a reply with your browser's own AI. See [customer-inbox.md](docs/customer-inbox.md).
 - **Stock and purchasing:** purchase orders, goods in, reservations, pick, pack and dispatch with full movement history; back orders; deliveries held until they're checked; three-way match before paying suppliers.
 - **Warehouse:** shelves in as many buildings and vans as you like, scanning with a phone's camera or a USB scanner, printed labels, batches, serial numbers and expiry dates, and who had a batch if there's a recall. See [warehouse.md](docs/warehouse.md).
 - **Making:** recipes for what you make, parts kept and used up as you go, what to order or make next, when it could be ready, and what each one really cost. See [making.md](docs/making.md).
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
-- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
-- **Events:** free places people book on a page of yours, with a waiting list and a list for the door. See [events.md](docs/events.md).
+- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, as plain files for your own hosting. Download them, or update your own free Cloudflare site with one button. See [website.md](docs/website.md).
+- **Events:** places people book on a page of yours, free or paid for by card, with a waiting list and a list for the door. See [events.md](docs/events.md).
 - **Social media posts:** write, check and plan them for eight networks, then post them yourself. See [social-posts.md](docs/social-posts.md).
 - **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
 - **Saved cards:** charge a business customer's card for each repeat invoice, through your own Stripe account, once they've agreed. See [card-payments.md](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices).
 - **Team forms:** checks, requests and reports filled in on a phone, each landing on a board, and agreed by several people in turn if you need it. See [team-forms.md](docs/team-forms.md).
+- **Find businesses:** search the map for local firms with their phone numbers, or the public register for limited companies, and add the ones worth contacting as prospects. Free, with no key for the map. See [finding-businesses.md](docs/finding-businesses.md).
+- **Formulas and your own scoring:** fields that work themselves out from others, such as a commission or the days until a renewal, and your own points for scoring leads. See [your-own-fields.md](docs/your-own-fields.md#fields-that-work-themselves-out).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
 - **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. Experimental. See [field-permissions.md](docs/field-permissions.md).
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
@@ -94,7 +97,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
   - **Handbook:** how things are done, for staff only, with who's read what.
-  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, four ready-made ones to start from, and certificates.
+  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, six ready-made ones to start from, and certificates.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. Automations tell people, add tasks and update boards while Biscuit is open, and **All projects** shows which need attention. See [boards-and-workload.md](docs/boards-and-workload.md).
   - **Messages:** channels, replies, mentions and direct messages, linked to the customer, job or invoice they're about, with calls, screen sharing, files, clips, shared documents, automations and bots. Channels can be shared with a customer or supplier (experimental). Private ones are encrypted. See [messages.md](docs/messages.md).
@@ -114,8 +117,10 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).
-- **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
+- **Team sync (beta):** colleagues share records through a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
+
+- **Display and accessibility:** light and dark, high contrast, colours for colour blindness, bigger text, more spacing, less movement, reading aloud and dictation, on every page. PDFs are tagged for screen readers. Every change is checked with axe-core in a real browser. See [accessibility.md](docs/accessibility.md).
 
 ## Capability register
 
@@ -161,10 +166,12 @@ What has actually been proven, and how. Updated for every release.
 **Built, not yet proven on real accounts or data:**
 
 - Events people can book: automated tests on the relay's real storage code, including 50 people booking the last 5 places at once, plus one person's run in Chrome with the relay in Cloudflare's local test server (28 December 2026). Not yet on a real Cloudflare account, with real email, or by two people through team sync.
+- Paid tickets for events: the same, with a stand-in for Stripe that signs its messages the way Stripe does (28 December 2026). Not yet with a real Stripe account, in test mode or live.
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
+- Update my website: automated tests, plus one person's run in Chrome on a production build with a made-up business (28 December 2026). The website ran on Cloudflare's local test server, with a stand-in for the part of Cloudflare that puts files live. A key that works on one Worker only was tried on a real account the same day. The whole button hasn't been.
 - Joining a busy team from summaries: automated tests, including 30 random histories compared with reading every file, plus a run in Chrome on a production build with a simulated Google Drive (28 December 2026): 660 customers from 60 files and 6 summaries. Not yet on a real Google or Microsoft account.
 - A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
-- Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR course.
+- Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR or respect courses, and no health and safety professional has checked the safety one.
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Pipelines of your own: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Ordering in the customer portal: automated tests, including two computers confirming the same order offline, plus one person's run of the whole journey in Chrome on a production build, with the portal on Cloudflare's own runtime, run locally (27 December 2026, made-up data). Not yet on a deployed portal, by two people through team sync, or by anyone trying to break it.
@@ -197,6 +204,8 @@ What has actually been proven, and how. Updated for every release.
 - Customer groups: automated tests, plus a run in Chrome on a production build with the sample business (27 December 2026): a group made, listed, downloaded, chosen for a campaign and deleted. Not yet a campaign sent to one.
 - Counting page openings and campaign links: automated tests, plus a run in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): openings from four places, an enquiry through a campaign's link and a booking all counted to the right place, with no cookies on the visitor. On a relay deployed to a real Cloudflare account (27 December 2026, live site, made-up data), four openings, an enquiry and a booking were each counted to the right link. Not yet with a real campaign email or advert.
 - Two people for supplier bank details: automated tests, plus two people in two Chrome windows sharing a test server on a production build (27 December 2026): one entered, the other confirmed once their computer had been put down to them, and only then could a payment file be made. The same day it passed between two real Google accounts sharing a Drive folder (live site, made-up data): the one who typed the details couldn't confirm them, the other could, and a changed account number went back on hold. Not yet on SharePoint.
+- Reading customers' emails from Outlook: automated tests, plus one person's run in Chrome on a production build with a stand-in for Microsoft (28 December 2026). Not yet on a real mailbox, or with an admin's approval.
+- WhatsApp and Messenger chats: automated tests, plus one person's run in Chrome on a production build (28 December 2026). WhatsApp and Facebook themselves weren't opened. Not yet with a chat copied out of the real app.
 - Surveys: automated tests, plus the whole journey in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): put live, asked, answered on a phone-sized page, refused a second time, collected, and a ticket opened. On a relay deployed to a real Cloudflare account (27 December 2026, live site, made-up data), a survey was put live, a low score came back flagged and a second answer was ignored; the email was stopped before it was sent. Not yet sent from a real mailbox, or with real customers.
 - Customer portal: automated tests that attack every address, plus the whole journey in Chrome on a production build with the portal on Cloudflare's own runtime, run locally (27 December 2026, made-up data): connected, previewed, a link used on a phone-sized page, a payment that showed by itself, a changed email that signed the customer out, a yes to a quote confirmed by a person, a message that became a ticket, and a request for a new link. Not yet on a portal deployed to Cloudflare, with a real mailbox, with two people through team sync, or tested by anyone outside the project.
 - Help articles: automated tests, plus a run in Chrome on a production build with the relay on Cloudflare's own runtime, run locally (27 December 2026): two published, found by search on a phone-sized page, one marked as helpful, and one suggested on a ticket. The same on a relay deployed to a real Cloudflare account (27 December 2026, live site, made-up data), apart from the ticket. Not yet read by real customers.
@@ -237,6 +246,7 @@ What has actually been proven, and how. Updated for every release.
 - Proving the shared ledger (milestone 3, built) with a real VAT-registered business.
 - Welcome emails to new customers, changes coming back from Google Calendar (Biscuit only sends to it), recurring calendar events, and sending refunds to Stripe (they're recorded in Biscuit's books only).
 - Details only some people can see ([design](docs/field-permissions.md)), which is being built. Making your own apps ([design](docs/app-builder.md)), which isn't yet. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
+- Details only some people can see ([design](docs/field-permissions.md)), which is being built.
 - Sending Income Tax updates or CIS returns to HMRC. Biscuit works out the figures; you send them with other software or on HMRC's site.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
@@ -270,7 +280,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | :--- | :--- |
 | Your business records | This browser (IndexedDB), with verified backups to your own Google Drive, OneDrive, folder or server |
 | The sample business | This browser only, in a database of its own. It can't be backed up or shared, and it's deleted when you leave |
-| Shared records, when team sync is on | Also a Google Drive folder, a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
+| Shared records, when team sync is on | Also a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
 | Call recordings and documents | Your Google Drive or OneDrive |
 | What was said on calls | This browser, for 90 days unless you change it, and your backups. In the team's shared space only if you share that call |
 | Sign-in tokens for Google, Microsoft and HMRC | Encrypted, in HttpOnly cookies the page can't read |
@@ -279,6 +289,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
 - Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, or the folder's or server's permissions, which Biscuit can't override. Everyone who can open a space can read everything in it, except private channels and [locked details](docs/field-permissions.md).
 - Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
+- You can run [more than one company](docs/several-companies.md) in one browser. Each has its own database, settings and backups.
 - Read the [privacy notice](https://biscuitcrm.app/privacy) and [terms](https://biscuitcrm.app/terms).
 
 ### Known limits
@@ -289,6 +300,8 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder, or anywhere inside it. If yours were there, automatic backups have stopped, so choose another folder and delete the old ones by hand.
 - Without a VAT number saved in Finance → Invoices → Invoice settings, new invoices and quotes start with no VAT. If you're registered, check it's there: with team sync on, everyone in the space gets the one Finance or the MD saved, and the business name, address and bank details with it.
 - Before #111, invoices with no VAT were recorded under Other Income instead of Sales. Totals are right, but those entries aren't moved.
+- A company outside the UK gets no tax worked out until it types in [its own rates](docs/tax-rates.md), which no accountant abroad has checked, and no tax returns or payroll. Online subscriptions and the customer portal only work in pounds. Card payments and paid tickets in other currencies haven't been tried with a real Stripe account. See [countries.md](docs/countries.md) and [home-currency.md](docs/home-currency.md).
+- With more than one company, only the open one syncs, backs up and sends, and HMRC and Stripe need connecting again after each switch. It has passed in Chrome with made-up data only: two companies on real Google and Microsoft accounts haven't been tried.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit with only a typed name proves nothing about who you are. Set the passcode on the setup checklist (Biscuit asks again once you have records), or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
@@ -298,13 +311,16 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 | Service | What it does | Needs |
 | :--- | :--- | :--- |
-| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email, team sync | Google OAuth client |
+| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email. Team sync only on a copy you run yourself ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync)) | Google OAuth client |
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
 | Companies House | Company search and details | `COMPANIES_HOUSE_API_KEY` |
+| OpenStreetMap | Finding local businesses | Nothing. `OVERPASS_URL` changes the map server |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
+| Your own website | Its pages, updated with one button | [workers/website](workers/website) on your own Cloudflare account |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Your own code, Zapier or Make | Look up customers, quotes, invoices and stock, and add customers, notes and tasks. See [api.md](docs/api.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Zapier, Make or your own code | A signed message when something happens, such as an invoice being paid. See [webhooks.md](docs/webhooks.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your customers' own pages | Their quotes, invoices and visits (experimental) | [workers/customer-portal](workers/customer-portal) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
@@ -332,7 +348,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
+[Architecture](docs/architecture.md) · [Accessibility](docs/accessibility.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Which country a company is in](docs/countries.md) · [Your own tax rates](docs/tax-rates.md) · [Books in another currency](docs/home-currency.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Folders (plan)](docs/folders-plan.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 

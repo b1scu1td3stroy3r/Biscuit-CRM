@@ -9,6 +9,7 @@ import { Loader2, Lock, Server } from 'lucide-react';
 import type { DepartmentRole } from '../packages/storage/src/db';
 import type { Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from './BiscuitLogo';
+import DisplayButton from './DisplaySettings';
 import Opening from './Opening';
 
 export interface ServerForm { url: string; username: string; password: string; name: string; role: DepartmentRole; soleTrader: boolean }
@@ -88,12 +89,13 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
         <header className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex items-center justify-between gap-6">
           <a href="/" className="slab flex items-center gap-2.5 text-xl font-bold"><BiscuitLogo className="w-8 h-8" /> Biscuit CRM</a>
           {front && (
-            <nav aria-label="On this page" className="hidden sm:flex gap-6 text-sm text-slate-300">
+            <nav aria-label="On this page" className="hidden sm:flex sm:ml-auto gap-6 text-sm text-slate-300">
               <a href="#what" className="hover:text-white">What it does</a>
               <a href="#data" className="hover:text-white">Your records</a>
               <a href="#questions" className="hover:text-white">Questions</a>
             </nav>
           )}
+          <DisplayButton />
         </header>
         <main>
           <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-4 pb-14 lg:pt-14 lg:pb-24 grid lg:grid-cols-[1.25fr_1fr] gap-7 lg:gap-16 items-start">
@@ -143,7 +145,7 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                 <h2 className="text-lg font-bold">Start with your own business</h2>
                 <p className="text-sm text-slate-400 mt-1">Use the account you’d like your backups kept in.</p>
               </div>
-              {error && <p className="text-xs text-rose-400">{error}</p>}
+              {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
               <button onClick={onGoogle} className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-sm hover:bg-slate-100">
                 <GoogleMark /> Continue with Google
               </button>
