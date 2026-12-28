@@ -13,7 +13,7 @@
 
 import { fail, ok, Result } from '../contract/types';
 import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId, parseSummaryFileName, summaryFileName } from './http';
-import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
+import { BatchRef, CanOpen, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
 import { listingOf, look, type Listing, type Listings, type Seen } from './whatsNew';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -119,6 +119,34 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
     this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, item.id);
     const u = item.lastModifiedBy?.user;
     return ok({ deviceId: batch.deviceId, seq: batch.seq, author: u?.email || u?.id || 'unknown' });
+  }
+
+  /** Into the site's recycle bin, where only its admins can get at someone else's. */
+  private async drop(id: string | undefined, what: string): Promise<Result<void>> {
+    if (!id) return fail('not_found', 'Not listed yet.');
+    const res = await this.f(`${this.drive()}/items/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${await this.getToken()}` } });
+    return res.ok || res.status === 404 ? ok(undefined) : httpError(res, what);
+  }
+  async dropBatch(spaceId: string, { deviceId, seq }: BatchRef): Promise<Result<void>> {
+    const r = await this.drop(this.fileIds.get(`${spaceId}/${deviceId}/${seq}`), 'Deleting an old file');
+    if (r.ok) { this.fileIds.delete(`${spaceId}/${deviceId}/${seq}`); this.at(spaceId).wholeAt = 0; }
+    return r;
+  }
+  async dropSummary(spaceId: string, ref: SummaryRef): Promise<Result<void>> { return this.drop(this.fileIds.get(`${spaceId}/${summaryFileName(ref)}`), 'Deleting an old summary'); }
+
+  /** A new folder can be opened by everyone who can open the site, until someone changes that. Null if SharePoint won't say. */
+  async whoCanOpen(spaceId: string): Promise<CanOpen[] | null> {
+    const r = await this.children(`${this.drive()}/items/${encodeURIComponent(spaceId)}/permissions`, 'Asking who can open it');
+    if (!r.ok) return null;
+    return r.value.flatMap((p: any): CanOpen[] => {
+      const inherited = !!p.inheritedFrom && Object.keys(p.inheritedFrom).length > 0;
+      const many = p.link && p.link.scope !== 'users' ? [{ name: p.link.scope === 'anonymous' ? 'Anyone with the link' : 'Anyone in the organisation with the link', kind: 'link' as const, inherited }] : [];
+      const who = [p.grantedToV2, p.grantedTo, ...(p.grantedToIdentitiesV2 ?? [])].filter(Boolean).slice(0, 50).flatMap((g: any): CanOpen[] => {
+        const person = g.user || g.siteUser, group = g.group || g.siteGroup, x = person || group;
+        return x ? [{ name: String(x.displayName || x.email || x.loginName || 'Someone').slice(0, 120), kind: person ? 'person' : 'group', inherited }] : [];
+      });
+      return [...many, ...who.filter((w, i) => who.findIndex((y) => y.name === w.name) === i)];
+    });
   }
 
   // In a folder of their own, so they don't slow down listing the changes.

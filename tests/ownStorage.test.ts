@@ -457,3 +457,25 @@ describe('change files damaged or deleted by hand', () => {
     await again.sync('Team'); expect(await again.mend('Team')).toBe(0);
   });
 });
+
+describe('taking the books out of a signed folder', () => {
+  it('works for files from before they named their space, which count for less once a later one does', async () => {
+    const root = newFolder(), signer = await memorySigner(), store = new FolderStore(root, { signer }), me = 'dev-old', id = (await store.createSpace('Team')).value!.id;
+    const wrote: ChangeBatch[] = [], write = store.appendBatch.bind(store); store.appendBatch = (space, b) => { wrote.push(structuredClone(b)); return write(space, b); };
+    const e = new SyncEngine(store, newSyncState(me));
+    for (let i = 1; i <= 6; i++) { e.put(id, i % 2 ? 'transaction' : 'contact', `r${i}`, { note: i % 2 ? 'SECRET' : 'fine' }); await e.push(); }
+    // As an old version wrote them: signed, without saying which space.
+    const team = await (await (await root.getDirectoryHandle('Biscuit')).getDirectoryHandle('Team')).getDirectoryHandle(id);
+    for (const b of wrote) { const w = await (await team.getFileHandle(`${me}.${b.seq}.json`)).createWritable(); await w.write(await signPayload(JSON.stringify(b), signer)); await w.close(); }
+    const again = new FolderStore(root, { signer }), mine = new SyncEngine(again, e.exportState());
+    await mine.sync(id); mine.holds = (_, k) => k !== 'transaction';
+    for (const r of mine.list('transaction')) mine.takeOut(r.id);
+    await mine.sync(id);
+    expect(await mine.cleanFiles(id)).toEqual({ done: true, cleaned: 7 }); // all of them: only the three would leave the newer ones looking forged
+    const left: string[] = [];
+    for (const { value } of await Promise.all((await again.listBatches(id)).value!.map((r) => again.readBatch(id, r)))) left.push(JSON.stringify(value));
+    expect([left.length, left.join('')]).toEqual([7, expect.not.stringMatching(/SECRET/)]);
+    const you = new SyncEngine(new FolderStore(root, { signer: await memorySigner() }), newSyncState('dev-new')), r = await you.sync(id);
+    expect([r.errors, r.rejectedBatches, you.list().map((x) => x.id).sort()]).toEqual([{}, [], ['r2', 'r4', 'r6']]);
+  });
+});

@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: a plan. Only steps 1 to 5 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: steps 1 to 6 are built, and marked experimental.** A director can move the books in **Team sync → Keep the books in a folder only some people can open**. It hasn't been tried on real Google Drive or SharePoint. Removing records from someone who's taken out of Money (step 7) isn't built, so don't rely on it yet. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -111,9 +111,17 @@ For a team already sharing one folder. A director starts it, from a computer tha
 6. **Clean the old files.** Taking something out leaves the words in old change files. Each computer deletes its own files that held any, and the repair Biscuit already does for deleted files puts back only what still counts.
 7. **Say what's left** (below).
 
-Stopping at any point leaves everything in Everyone, or in both, and never in neither.
+Stopping at any point leaves everything in Everyone, or in both, and never in neither. Press the button again to finish. While it's going on, other computers keep what they do about money to themselves.
 
-**Step 6 was tried** with a small script and made-up data: seven of nine files held money details. After it none did, nothing else was lost, a colleague and a newcomer had the same records, and Biscuit still knew who wrote each one. It hasn't been tried on real storage. The summaries that newcomers start from have to be deleted and made again too.
+**How it was built, where that differs:**
+
+- **A new folder isn't private everywhere.** On SharePoint, a network drive or your own server, anyone who can open the team's folder can open Money too until somebody changes that. Biscuit says so, shows who SharePoint or Google says can open it where they'll tell it, and won't go on until a person ticks that it's right.
+- **The accounts have to be shared first**, so one computer has all of the books.
+- **Everyone else's copy goes at their next sync, Finance's included.** They choose the Money folder, see who made it, and it all comes back.
+- **Someone who was away** can still send a bill to Everyone. A computer with both folders moves it into Money, then takes it out. If the same bill was changed in both, a person chooses.
+- **Files are cleaned newest first.** In a signed folder, a file that names its space makes later ones that don't look forged, so there every file is written again.
+
+The summaries that newcomers start from are deleted and made again too. `tests/moneyFolder.test.ts` stops the move at every write and carries on, and checks over random histories that nobody without Money can find a word from it in Everyone.
 
 **What can still be found afterwards:**
 
@@ -151,7 +159,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 | 3 | Sync runs once for each folder, each with its own engine. Still only one folder. **Built** (`placesOf` in `sync/teamSync.ts`) | No |
 | 4 | "Not here" and "deleted" are told apart everywhere. **Built** (`keepLinks` and `letGo` in `sync/tableBridge.ts`) | A safety net, and it fixes three faults in one folder |
 | 5 | The screens that need the books say "In Money. Ask Jo", and nothing done without them writes to them. **Built** (`inMoney.ts`, `addToBooks.ts` and `components/InMoney.tsx`) | No |
-| 6 | Make Money, switch over, and clean the old files | **This is where it goes live**, marked experimental |
+| 6 | Make Money, switch over, and clean the old files. **Built** (`sync/moneyFolder.ts`, `moveBooks` in `sync/teamSync.ts` and `cleanFiles` in `sync/engine.ts`) | **This is where it goes live**, marked experimental |
 | 7 | Joining, leaving, and removing records from a computer | Needed before anyone relies on it |
 | 8 | Branches | A plan of its own first |
 
