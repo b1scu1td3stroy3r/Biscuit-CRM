@@ -1,6 +1,6 @@
 # Biscuit for groups and bigger companies: design
 
-**Status, 28 December 2026: a proposal.** Summaries (below) are in #236. Nothing else here is built. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
+**Status, 28 December 2026: mostly a proposal.** Summaries (#236) and [several companies](several-companies.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
 
 One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
@@ -9,7 +9,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 - Each browser shares through **one** space. Everyone in it receives everything shared there.
 - The sync engine can already follow several spaces. The screens, and the code that moves records in and out of tables, use one.
 - A record can't move between spaces. The engine refuses it on purpose, because otherwise someone in one department could change another's.
-- There's no such thing as a second company in Biscuit. Invoice numbers, the ledger, VAT and bank details all assume one.
+- Invoice numbers, the ledger, VAT and bank details all assume one company. So each company has a database of its own.
 - The most people tested on real accounts is nine.
 
 ## To decide
@@ -27,7 +27,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
 ## 1. Companies in a group
 
-**A company is a workspace.** Biscuit already gives each workspace a database of its own, and its own settings. One person can have several. What's missing is a way to add one, name it and switch between them.
+**A company is a workspace.** Biscuit already gives each workspace a database of its own, and its own settings. One person can have several, and [switch between them](several-companies.md).
 
 The other way is to put a company on every record. That looks simpler, and it's how many systems do it. Here it would be dangerous:
 
@@ -87,7 +87,7 @@ So folders are what make size possible, as well as what keep things private. **A
 | Piece | State |
 | :--- | :--- |
 | Fetching several files at once, and carrying on after an interruption | Built (#226) |
-| **Summaries**, so someone new reads about a tenth of the files | In #236, not tried on real accounts |
+| **Summaries**, so someone new reads about a tenth of the files | Built (#236), not tried on real accounts |
 | Asking only for what's new, instead of listing the whole folder every minute | Next. Google has a changes feed and Microsoft a delta query |
 | Clearing out old files once summaries cover them | Later. It needs every device to have read them first, and it would also remove words people thought were gone |
 | Loading only what's needed, instead of every record in the browser | Later, when a real business has more than about 50,000 records |
@@ -144,7 +144,7 @@ It would be the same Biscuit code, reading the same folders with an account of i
 
 ## Order of work
 
-1. **Several companies:** add, name and switch. No change to sync. Useful now to anyone with two businesses.
+1. **Several companies:** add, name and switch. **Built**, with separate backups.
 2. **Home currency** for each company.
 3. **Asking only for what's new**, on Google and Microsoft.
 4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff.

@@ -20,6 +20,8 @@ export interface MoreItem { label: string; text?: string; view?: string; onPick:
 interface Props {
   view: string;
   business: string;
+  /** The company's name with its colour, for someone with more than one. Shown instead of the plain name. */
+  badge?: React.ReactNode;
   online: boolean;
   onOpen: (view: string) => void;
   more: { title: string; items: MoreItem[] }[];
@@ -27,7 +29,7 @@ interface Props {
   children?: React.ReactNode;
 }
 
-export default function SimpleNav({ view, business, online, onOpen, more, children }: Props) {
+export default function SimpleNav({ view, business, badge, online, onOpen, more, children }: Props) {
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -45,7 +47,7 @@ export default function SimpleNav({ view, business, online, onOpen, more, childr
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-xl md:text-2xl font-extrabold tracking-tight"><BiscuitLogo /> Biscuit CRM</h1>
-          {business && <p className="truncate text-sm text-slate-400">{business}</p>}
+          {badge ? <div className="mt-1">{badge}</div> : business && <p className="truncate text-sm text-slate-400">{business}</p>}
         </div>
         <div className="flex items-center gap-2">
           {!online && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">Offline: changes saved here</span>}

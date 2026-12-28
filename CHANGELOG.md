@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Run more than one company** (28 December 2026)
+- More → **Your companies**: add another company and switch between them. Each has its own customers, books, VAT number, invoice numbers, stock, team and backups, and nothing passes between them.
+- They can back up to the same place. One is never offered another's backup, or clears it away.
+- Only the open company syncs, backs up and sends. HMRC and Stripe disconnect when you switch, so one company's tax and payments can't go through the other.
+- Two of your companies can't use the same team space, relay or customer portal.
+- If someone else signs in on the same computer, the last person's own HMRC application is forgotten too. Before, it stayed until a full sign-out. See [several-companies.md](docs/several-companies.md).
+
 **Customers' emails come in from Outlook** (28 December 2026)
 - Customer service → Inbox → **Set it up**: emails from customers arrive there every couple of minutes. An answer to an enquiry or ticket goes with it, and a customer's record shows your emails both ways.
 - Only emails with customers are opened. They stay on your computer, out of backups, and never go through a Biscuit server.

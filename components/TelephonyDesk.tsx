@@ -295,7 +295,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       setNotice({ kind: 'error', text: problem });
       return;
     }
-    saveRelaySettings(s);
+    try { saveRelaySettings(s); } catch (e: any) { return setNotice({ kind: 'error', text: e.message }); }
     setNotice({ kind: 'ok', text: 'Connected to your relay. Incoming calls will pop up on any screen while Biscuit is open.' });
   };
 
