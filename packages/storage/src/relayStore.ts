@@ -6,7 +6,7 @@
 // KV's free plan allows far fewer listings a day than that. This also sees
 // every change at once, where KV can take a minute to catch up.
 
-import type { FormStorage } from './formRelay';
+import type { HappeningStorage, Row } from './happeningRelay';
 
 /** The parts of a Durable Object's storage used here. */
 export interface ObjectStorage {
@@ -18,7 +18,7 @@ export interface ObjectStorage {
 const SWEEP_MS = 24 * 60 * 60 * 1000;
 const NEVER = Number.MAX_SAFE_INTEGER;
 
-export class RelayStore implements FormStorage {
+export class RelayStore implements HappeningStorage {
   constructor(private storage: ObjectStorage, private now: () => number = Date.now) {
     storage.sql.exec('CREATE TABLE IF NOT EXISTS items (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER NOT NULL)');
     storage.sql.exec('CREATE INDEX IF NOT EXISTS items_expires ON items (expires)');
@@ -42,6 +42,17 @@ export class RelayStore implements FormStorage {
     if (row) this.storage.sql.exec('UPDATE items SET value = ? WHERE key = ?', String(n), key);
     else await this.put(key, String(n), { expirationTtl: ttlSeconds });
     return n;
+  }
+
+  /** Everything down to the last write happens without a pause, so two requests can't both take the last place. */
+  async together<T>(prefix: string, work: (rows: Row[], also: string | null) => { set?: [string, string, number][]; drop?: string[]; out: T }, also?: string): Promise<T> {
+    const rows = this.storage.sql.exec('SELECT key, value FROM items WHERE key > ? AND key < ? AND expires > ? ORDER BY key', prefix, `${prefix}~`, this.now()).toArray().map((r) => ({ key: String(r.key), value: String(r.value) }));
+    const [one] = also ? this.storage.sql.exec('SELECT value FROM items WHERE key = ? AND expires > ?', also, this.now()).toArray() : [];
+    const { set = [], drop = [], out } = work(rows, one ? String(one.value) : null);
+    for (const k of drop) this.storage.sql.exec('DELETE FROM items WHERE key = ?', k);
+    for (const [k, v, ttl] of set) this.storage.sql.exec('INSERT INTO items (key, value, expires) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires = excluded.expires', k, v, this.now() + ttl * 1000);
+    if (set.length && (await this.storage.getAlarm()) === null) await this.storage.setAlarm(this.now() + SWEEP_MS);
+    return out;
   }
 
   async delete(key: string): Promise<void> {

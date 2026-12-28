@@ -83,6 +83,7 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
       if (!cloud.role(user, parent)) return json({ files: [] }); // Drive just shows nothing
       const file = /key='biscuitFile' and value='([^']*)'/.exec(q)?.[1];
       if (file) return json({ files: [...cloud.files.values()].filter((f) => f.parent === parent && f.appProperties?.biscuitFile === file).map((f) => ({ id: f.id })) });
+      if (q.includes("key='biscuitSummary'")) return json({ files: [...cloud.files.values()].filter((f) => f.parent === parent && f.appProperties?.biscuitSummary === '1').map((f) => ({ id: f.id, name: f.name, lastModifyingUser: { emailAddress: f.author } })) });
       const dev = /key='deviceId' and value='([^']*)'/.exec(q)?.[1];
       const seq = /key='seq' and value='([^']*)'/.exec(q)?.[1];
       const files = [...cloud.files.values()]
@@ -126,6 +127,16 @@ function fakeGraph(cloud: FakeCloud): typeof fetch {
       if (init.method === 'DELETE') { cloud.files.delete(f.id); return new Response(null, { status: 204 }); }
       return new Response(f.body);
     }
+    const sums = /^\/items\/([^/:]+):\/summaries(?::\/children|\/([^/:]+):\/content)$/.exec(path);
+    if (sums) {
+      const parent = `${sums[1]}/summaries`, role = cloud.role(user, sums[1]), here = [...cloud.files.values()].filter((f) => f.parent === parent);
+      if (!role || (init.method && role !== 'write')) return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
+      if (!init.method) return here.length ? json({ value: here.map((f) => ({ id: f.id, name: f.name, file: {}, lastModifiedBy: { user: { email: f.author } } })) }) : json({ error: { message: 'not found' } }, 404);
+      if (here.some((f) => f.name === sums[2])) return json({ error: { code: 'nameAlreadyExists', message: 'exists' } }, 409);
+      const id = cloud.id();
+      cloud.files.set(id, { id, parent, name: sums[2], appProperties: {}, body: init.body, author: user });
+      return json({ id });
+    }
     const put = /^\/items\/([^/:]+):\/(.+):\/content$/.exec(path);
     if (put && init.method === 'PUT') {
       const [, parent, name] = put;
@@ -148,7 +159,7 @@ function fakeGraph(cloud: FakeCloud): typeof fetch {
     const content = /^\/items\/([^/]+)\/content$/.exec(path);
     if (content) {
       const f = cloud.files.get(content[1]);
-      if (!f || !cloud.role(user, f.parent)) return json({ error: { message: 'not found' } }, 404);
+      if (!f || !cloud.role(user, f.parent.split('/')[0])) return json({ error: { message: 'not found' } }, 404);
       return new Response(f.body);
     }
     return json({ error: { message: `unhandled ${url}` } }, 500);
@@ -190,6 +201,18 @@ for (const p of providers) {
       expect((await (p.store(cloud, 'fay@acme.test') as typeof priya).getFile(sales, id)).ok).toBe(false);
       for (const bad of ['../x', "a' or '1'='1", '']) expect((await priya.putFile(sales, bad, 'x')).ok).toBe(false);
       expect([(await priya.dropFile(sales, id)).ok, (await priya.dropFile(sales, id)).ok, (await priya.getFile(sales, id)).ok]).toEqual([true, true, false]);
+    });
+
+    it('a newcomer starts from a colleague’s summary, which older versions never see as a change file', async () => {
+      const { cloud, sales, dev } = setup(), priya = dev('priya@acme.test', 'priya-1');
+      for (let i = 0; i < 110; i++) { priya.put(sales, 'invoice', `r${i % 5}`, { i }); await priya.push(); }
+      expect([await priya.summarise(sales), await priya.summarise(sales)]).toEqual([true, false]);
+      const store = p.store(cloud, 'sam@acme.test'), read = vi.spyOn(store, 'readBatch'), sam = new SyncEngine(store, newSyncState('sam-1', 'sam'));
+      expect((await store.listBatches(sales)).value).toHaveLength(110);
+      expect((await sam.sync(sales)).errors).toEqual({});
+      expect([read.mock.calls.length, sam.list().length, sam.get('r4')?.data, sam.authorOf(sam.get('r4')!)]).toEqual([0, 5, { i: 109 }, 'priya@acme.test']);
+      expect((await p.store(cloud, 'fay@acme.test').listSummaries!(sales)).value ?? []).toEqual([]);
+      expect((await p.store(cloud, 'mo@acme.test').writeSummary!(sales, { format: 'biscuit-summary', formatVersion: 1, deviceId: 'mo', upTo: 1, part: 1, parts: 1, changes: [] })).ok).toBe(false);
     });
 
     it('says so when a person has been removed, instead of reporting a clean sync', async () => {

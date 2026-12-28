@@ -5,6 +5,18 @@
 **Tidied up** (28 December 2026)
 - Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
 
+**Joining a busy team reads about a tenth of the files** (28 December 2026)
+- Each computer now and then sums up its own changes in one file. Someone new starts from those, then reads only what came after, instead of every change ever made. In a simulated team of 50 with two months of history that was 2,900 files instead of 27,400.
+- It works on Google Drive and SharePoint. Shared folders and WebDAV servers still read every file.
+- Existing teams need nothing doing: each computer catches up the next few times it syncs. Someone on an older version carries on as before.
+
+**Events people can book** (28 December 2026)
+- Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
+- Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.
+- See who's coming, tick them off at the door, print the list, add people who ring, and write to everyone with their own link to cancel.
+- Guest lists are deleted after the time you choose.
+- Coming events can be listed on your website.
+
 **Ring back, calling campaigns and call figures** (27 December 2026)
 - Calls has a list of everyone who rang and didn't get through, with how long you have to ring them back. It's in the customer inbox too, and clears itself when somebody speaks to them. ([guide](docs/telephony.md#ringing-people-back))
 - Calling campaigns: work through a list with what to say on screen, ringing the next person as you log the last. Anyone who doesn't answer comes back another day.

@@ -29,14 +29,15 @@ export type Block =
   | { id: string; kind: 'place'; title: string; address: string }
   /** The newest few, or all of them for 0. */
   | { id: string; kind: 'news'; title: string; most: number }
-  | { id: string; kind: 'jobs'; title: string };
+  | { id: string; kind: 'jobs'; title: string }
+  | { id: string; kind: 'events'; title: string };
 export type BlockKind = Block['kind'];
 /** News has a day and lives under /news/. A link is only something in the menu. */
 export interface WebPage { id: string; kind?: 'news' | 'link'; /** News: nothing goes out before its day. */ day?: string; /** A link: where it goes. */ to?: string; /** Empty for the home page. */ slug: string; title: string; heading: string; intro: string; /** For search engines. */ about: string; hero?: string; menu: boolean; draft: boolean; order: number; blocks: Block[]; /** It came from a ready-made one, so [brackets] are for them to fill in. */ starter?: boolean; /** Addresses it had when it was on the web. */ was?: string[]; updatedAt: string }
 export interface WebPic { id: string; data: string; alt: string; at: string }
 
 export const MAX_PAGES = 60, MAX_NEWS = 200, MAX_BLOCKS = 40, MAX_FILES = 900, MAX_TEXT = 20_000;
-export const BLOCKS: Record<BlockKind, string> = { words: 'Words', pics: 'Pictures', services: 'Services or prices', hours: 'Opening hours', questions: 'Questions and answers', quotes: 'What customers said', button: 'A button', place: 'Where you are', news: 'Latest news', jobs: 'Jobs going' };
+export const BLOCKS: Record<BlockKind, string> = { words: 'Words', pics: 'Pictures', services: 'Services or prices', hours: 'Opening hours', questions: 'Questions and answers', quotes: 'What customers said', button: 'A button', place: 'Where you are', news: 'Latest news', jobs: 'Jobs going', events: 'Coming events' };
 export const KINDS: Record<Kind, string> = { trade: 'Trades and home services', shop: 'A shop', care: 'Hair, beauty or health', food: 'Food and drink', office: 'Advice or professional services', club: 'A charity or club' };
 
 export const isHome = (p: Pick<WebPage, 'slug' | 'kind'>) => !p.kind && p.slug === '';
@@ -46,10 +47,11 @@ export const isLink = (p: Pick<WebPage, 'kind'>) => p.kind === 'link';
 export const pathOf = (p: Pick<WebPage, 'slug' | 'kind'>) => (isHome(p) ? '' : `${isNews(p) ? 'news/' : ''}${p.slug}/`);
 
 /** What else of theirs is on the web, and what day it is. Only pages already open to anyone. */
-export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[] }
-export const NOTHING: World = { today: '9999-12-31', forms: [], help: '', jobs: [] };
+export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[]; events: { id: string; title: string; url: string; when: string; where: string; start: number; /** Its last day. */ last: string }[] }
+export const NOTHING: World = { today: '9999-12-31', forms: [], help: '', jobs: [], events: [] };
 /** Counted as coming from the website (visits.ts). */
 const fromHere = (url: string) => { const u = webLink(url) && new URL(url); if (!u) return undefined; if (/\/[fb]\/[^/]+$/.test(u.pathname)) u.searchParams.set('from', 'website'); return u.href; };
+export const eventsNow = (w: World) => w.events.filter((x) => x.last >= w.today).flatMap((x) => { const url = fromHere(x.url); return url ? [{ ...x, url }] : []; }).sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
 export const jobsNow = (w: World) => w.jobs.filter((j) => !j.closes || j.closes >= w.today).flatMap((j) => { const url = fromHere(j.url); return url ? [{ ...j, url }] : []; }).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
 export const slugOf = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
 const TAKEN = new Set(['pics', '404', 'index', 'style']);
@@ -72,6 +74,7 @@ export function newBlock(kind: BlockKind, id: string): Block {
     case 'place': return { id, kind, title: 'Where we are', address: '' };
     case 'news': return { id, kind, title: 'Latest news', most: 3 };
     case 'jobs': return { id, kind, title: 'Work with us' };
+    case 'events': return { id, kind, title: 'Coming up' };
   }
 }
 
@@ -94,9 +97,9 @@ export const goodColour = (c: unknown): c is string => typeof c === 'string' && 
 export function target(to: string, pages: WebPage[], w: World = NOTHING): { page: WebPage } | { url: string } | undefined {
   const t = to.trim();
   if (t.startsWith('page:')) { const page = pages.find((p) => p.id === t.slice(5)); return page && !isLink(page) && live([page], w.today).length ? { page } : undefined; }
-  const ours = t.match(/^(form|book|job|help):(.*)$/);
+  const ours = t.match(/^(form|book|job|event|help):(.*)$/);
   if (ours) {
-    const f = w.forms.find((x) => x.id === ours[2]), url = ours[1] === 'help' ? w.help : ours[1] === 'job' ? jobsNow(w).find((j) => j.id === ours[2])?.url : ours[1] === 'form' ? f?.url : f?.booking ? f.url.replace(/\/f\/([^/]*)$/, '/b/$1') : undefined, safe = url && fromHere(url);
+    const f = w.forms.find((x) => x.id === ours[2]), url = ours[1] === 'help' ? w.help : ours[1] === 'job' ? jobsNow(w).find((j) => j.id === ours[2])?.url : ours[1] === 'event' ? eventsNow(w).find((x) => x.id === ours[2])?.url : ours[1] === 'form' ? f?.url : f?.booking ? f.url.replace(/\/f\/([^/]*)$/, '/b/$1') : undefined, safe = url && fromHere(url);
     return safe ? { url: safe } : undefined;
   }
   if (/^\+?[\d\s()-]{6,20}$/.test(t)) return { url: `tel:${t.replace(/[^\d+]/g, '')}` };
@@ -177,6 +180,8 @@ export function checkSite(site: Site, all: WebPage[], pics: WebPic[], w: World =
   const next = all.filter((p) => isNews(p) && !p.draft && (p.day ?? '') > w.today).sort((a, b) => a.day!.localeCompare(b.day!))[0];
   if (next) could.push({ page: next.id, text: `It’s dated ${longDay(next.day!)}, so it isn’t in yet. Download the website again on that day.` });
   const closing = has('jobs') ? jobsNow(w).filter((j) => j.closes).sort((a, b) => a.closes.localeCompare(b.closes))[0] : undefined;
+  const over = has('events') ? eventsNow(w)[0] : undefined;
+  if (over) could.push({ text: `“${over.title}” is on ${longDay(over.last)}. Download the website again after that, so it comes off.` });
   if (closing) could.push({ text: `The job “${closing.title}” closes on ${longDay(closing.closes)}. Download the website again after that, so it comes off.` });
   if (!pages.some((p) => !p.kind && p.slug === 'privacy')) could.push({ text: 'There’s no privacy page. If you take people’s details, you need to tell them what you do with them.' });
   if (pages.filter((p) => p.menu && !isNews(p)).length > 7) could.push({ text: 'More than 7 things in the menu is a lot on a phone.' });
@@ -193,7 +198,7 @@ export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World
     case 'button': return [...(b.text.trim() ? [] : ['Say what a button is for.']), ...(target(b.to, pages, w) ? [] : [`The button ${b.text.trim() ? `“${b.text.trim()}” ` : ''}doesn’t go anywhere that works.`])];
     case 'place': return b.address.trim() ? [] : [empty];
     // These fill themselves in.
-    case 'news': case 'jobs': return [];
+    case 'news': case 'jobs': case 'events': return [];
     case 'hours': return b.items.some((i) => i.day.trim() && i.hours.trim()) ? (b.items.some((i) => !i.day.trim() !== !i.hours.trim()) ? [`${name} has a day with no hours. Put “Closed” if you are.`] : []) : [empty];
     case 'questions': return b.items.some((i) => i.q.trim()) ? (b.items.some((i) => !i.q.trim() !== !i.a.trim()) ? [`${name} has a question or an answer missing.`] : []) : [empty];
     case 'services': return b.items.some((i) => i.name.trim()) ? [...(b.items.some((i) => !i.name.trim() && (i.text.trim() || i.price.trim())) ? [`${name} has one with no name.`] : []), ...(vat && !b.vat && b.items.some((i) => /\d/.test(i.price)) ? [`Say whether the prices in ${name} include VAT.`] : [])] : [empty];

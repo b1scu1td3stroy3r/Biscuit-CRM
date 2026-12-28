@@ -39,6 +39,11 @@ How colleagues share data through their company's own Google or Microsoft storag
 - All state is plain JSON, so it can be saved and resumed after a reload.
 - **Files are fetched six at a time and applied one by one**, in the same order as before.
 - **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.
+- **Someone new starts from summaries** (`sync/summary.ts`). Once a device has written 100 files, and each time that grows by a quarter, it sums up its own changes in a file beside them, leaving out what its own later changes replaced. A newcomer reads one for each colleague, then only the files after it.
+  - A device only sums up what it wrote itself. One file covering everybody would leave a newcomer with only its author's word for who said what, and bank details and private channels rely on that.
+  - A summary is used only if every part is there, and every file it stands for is listed too, from the same account and no other. Otherwise the files are read, as before.
+  - It's only for devices nothing has been read from yet. The originals stay where they are.
+  - It keeps no older versions, so a newcomer may be asked about a clash on a customer that Biscuit could have settled by itself for someone who'd read everything.
 - **When storage says to slow down** (a 429, or SharePoint's 503 with a wait), the run stops there, keeps what arrived, and doesn't ask again until the time it was given. If it gives no time that the browser can read, the next run is a minute later as usual.
 
 Single details can be locked for a group of people, so nobody else who can open the space can read them: [details only some people can see](field-permissions.md).
@@ -140,7 +145,7 @@ Google fills `lastModifyingUser` only when a signed-in user made the last change
 
 Needs real accounts. The in-app live check (Tools → Team sync) times listing and writing on the person's own account; a space with thousands of files still needs a test with a seeded folder before deciding when to compact old files into a snapshot.
 
-With each file taking 0.3 s (simulated), 200 files took 60 s one at a time and 10 s six at a time. Speed isn't the only limit: SharePoint allows each person 3,000 requests every 5 minutes, so 30,000 files can't take less than 50 minutes there however many are fetched at once. Only snapshots would fix that. A shared folder or WebDAV server gains less, because Biscuit already reads every file there to check its signature before the sync starts, and that part isn't kept.
+With each file taking 0.3 s (simulated), 200 files took 60 s one at a time and 10 s six at a time. Speed isn't the only limit: SharePoint allows each person 3,000 requests every 5 minutes, so 30,000 files can't take less than 50 minutes there however many are fetched at once. Summaries are the answer to that: in simulated teams with a mix of new and changed records, a newcomer read 494 files instead of 5,404 (10 people), 2,883 instead of 27,433 (50 people), and 13,273 instead of 112,823 (50 people, much longer). Every sync still lists the whole folder, which is what to improve next. A shared folder or WebDAV server gains less, because Biscuit already reads every file there to check its signature before the sync starts, and that part isn't kept.
 
 ## Test accounts needed
 
