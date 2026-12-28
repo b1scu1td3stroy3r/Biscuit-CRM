@@ -27,6 +27,9 @@ import type { SyncedRecord } from './types';
 
 export const MONEY_FOLDER = 'moneyFolder';
 const RECORD_ID = 'money-folder';
+/** In Money itself, to say what it's for. */
+export const MONEY_MARK = 'booksOnly';
+const BOOKS_ONLY = 'books-only';
 
 /**
  * What Everyone says about Money: that there is one, and who to ask. Never where
@@ -45,11 +48,9 @@ export const calledOffAt = (engine: SyncEngine): string | null => { const r = en
 /** Who the storage says wrote it, whatever name it gives. */
 export const movedBy = (engine: SyncEngine, spaceId: string): string => { const r = engine.get(RECORD_ID); return r && r.spaceId === spaceId ? engine.authorOf(r) : ''; };
 export const callOff = (engine: SyncEngine, spaceId: string) => { if (moneyMove(engine, spaceId)) engine.remove(spaceId, MONEY_FOLDER, RECORD_ID); };
-/** A folder with a team's books in it and nothing else. It can't be the one everyone uses: what they did would go where most can't see it. */
-export const onlyBooks = (engine: SyncEngine, spaceId: string): boolean => {
-  const all = engine.list().filter((r) => r.spaceId === spaceId);
-  return all.some((r) => r.entityType === LEDGER_SWITCH) && all.every((r) => isMoney(r.entityType));
-};
+/** A folder made for a team's books. It can't be the one everyone uses: what they did would go where most can't see it. */
+export const onlyBooks = (engine: SyncEngine, spaceId: string): boolean => { const r = engine.get(BOOKS_ONLY); return !!r && r.spaceId === spaceId && !r.deleted && r.entityType === MONEY_MARK && engine.list().every((x) => x.spaceId !== spaceId || isMoney(x.entityType)); }; // so writing one in Everyone keeps nobody out
+export const markBooks = (engine: SyncEngine, spaceId: string) => { if (!onlyBooks(engine, spaceId)) engine.put(spaceId, MONEY_MARK, BOOKS_ONLY, { on: true }); };
 export const sayMove = (engine: SyncEngine, spaceId: string, m: MoneyMove) => { engine.put(spaceId, MONEY_FOLDER, RECORD_ID, { ...m }); };
 
 const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
@@ -58,7 +59,7 @@ const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
  * again in Money by whoever makes it, and who confirmed a supplier's bank details
  * counts by who wrote it, so a copy would be worth nothing.
  */
-const NOT_COPIED = new Set([LEDGER_SWITCH, 'bankRule', 'bankVote']);
+const NOT_COPIED = new Set([LEDGER_SWITCH, MONEY_MARK, 'bankRule', 'bankVote']);
 /** Wages stay on the computer that recorded them, whatever an old version of Biscuit did. */
 const isWages = (r: Pick<SyncedRecord, 'entityType'>, data: Record<string, unknown>) => r.entityType === 'transaction' && data.category === 'Payroll';
 

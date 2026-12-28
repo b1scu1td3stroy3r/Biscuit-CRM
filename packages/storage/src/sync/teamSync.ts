@@ -50,7 +50,7 @@ import { sendLocked } from '../costStore';
 import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
-import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
+import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
@@ -1191,6 +1191,7 @@ export async function moveBooks(ask: string, step: (doing: string) => void = () 
     const there = await its.pull(to.spaceId);
     if (there.errors[to.spaceId]) throw new Error(syncErrorText(there.errors[to.spaceId], { provider: s.provider, spaceName: to.spaceName }));
     const sharing = ledgerSharing(engine, from), rule = engine.get('bank-rule');
+    markBooks(its, to.spaceId);
     if (sharing && !ledgerSharing(its, to.spaceId)) setLedgerSharing(its, to.spaceId, sharing);
     if (rule && !rule.deleted && !its.get('bank-rule')) setBankRule(its, to.spaceId, rule.data as any);
     const sent = await its.push();

@@ -334,6 +334,8 @@ describe('a note that isn’t true', () => {
     await jo.move(); const id = books(); shared.cloud.share(id, 'fin', 'write'); fin.enter();
     fin.localStorage.setItem('biscuit_team_sync', JSON.stringify({ ...fin.settings(), spaceId: id, spaceName: 'Books', inMoney: undefined }));
     const before = held(id); expect((await fin.run()).error).toMatch(/only has a team’s books in it/); expect(held(id)).toBe(before);
+    const e = await newcomer('co', 'sam'); e.put('co', 'booksOnly', 'books-only', { on: true }); await e.push(); // and it can't be used to keep people out
+    const c = await computer('late', 'Sales'); shared.cloud.share('co', 'late', 'write'); await c.ok();
   });
 });
 
