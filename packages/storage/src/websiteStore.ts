@@ -7,6 +7,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { canPublish, checkSite, Details, fillPage, goodColour, goodDay, isHome, isLink, isNews, Kind, Last, Legal, MAX_FILES, MAX_NEWS, MAX_PAGES, MAX_BLOCKS, newBlock, pathOf, Site, slugOf, starterPages, WebPage, World } from './website';
 import { buildSite, fingerprints, safePic } from './websitePages';
 import { helpUrl } from './helpStore';
+import { sayWhen, toPublic, upcoming } from './happenings';
 import { firstWords } from './socialPosts';
 import { newPost, picsOf, savePost } from './socialPostStore';
 import { webLink } from '../../../lib/webLink';
@@ -121,10 +122,11 @@ async function world(): Promise<World> {
   const forms = (await db.webForms.toArray()).filter((f) => webLink(f.url)), jobs = (await db.vacancies.toArray()).filter((v) => v.status === 'open' && webLink(v.url));
   // Another computer may not be connected to the relay, but it can see where a form lives.
   const base = [...forms, ...jobs].map((x) => x.url!.match(/^(.*)\/f\/[^/]*$/)?.[1]).find(Boolean), help = (await db.helpArticles.toArray()).some((h) => h.publishedAt) ? helpUrl() ?? (base ? `${base}/help` : '') : '';
-  return { today: todayHere(), forms: forms.map((f) => ({ id: f.id, name: f.name || f.title, url: f.url!, booking: !!f.booking })), help, jobs: jobs.map((v) => ({ id: v.id, title: v.title, url: v.url!, about: [v.place, v.hours, v.pay].map((x) => x?.trim()).filter(Boolean).join(' · '), closes: v.closes ?? '' })) };
+  const events = (await db.happenings.toArray()).filter((h) => webLink(h.url) && !h.cancelled && upcoming(h, Date.now())).map((h) => { const p = toPublic(h); return { id: h.id, title: h.title, url: h.url!, when: sayWhen(p.start, p.end), where: h.where, start: p.start, last: h.endDay || h.day }; });
+  return { events, today: todayHere(), forms: forms.map((f) => ({ id: f.id, name: f.name || f.title, url: f.url!, booking: !!f.booking })), help, jobs: jobs.map((v) => ({ id: v.id, title: v.title, url: v.url!, about: [v.place, v.hours, v.pay].map((x) => x?.trim()).filter(Boolean).join(' · '), closes: v.closes ?? '' })) };
 }
 export async function readAll() {
-  return db.transaction('r', [db.website, db.webPages, db.webPics, db.webForms, db.vacancies, db.helpArticles], async () => ({ site: (await db.website.get('site')) as Site | undefined, last: (await db.website.get('last')) as Last | undefined, pages: await db.webPages.toArray(), pics: await db.webPics.toArray(), world: await world() }));
+  return db.transaction('r', [db.website, db.webPages, db.webPics, db.webForms, db.vacancies, db.helpArticles, db.happenings], async () => ({ site: (await db.website.get('site')) as Site | undefined, last: (await db.website.get('last')) as Last | undefined, pages: await db.webPages.toArray(), pics: await db.webPics.toArray(), world: await world() }));
 }
 /** What it would be if it went out now. */
 export async function prepare() {

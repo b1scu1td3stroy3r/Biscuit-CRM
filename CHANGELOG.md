@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Events people can book** (28 December 2026)
+- Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
+- Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.
+- See who's coming, tick them off at the door, print the list, add people who ring, and write to everyone with their own link to cancel.
+- Guest lists are deleted after the time you choose.
+- Coming events can be listed on your website.
+
 **News and links on your website** (27 December 2026)
 - Write news with a date and a page of its own. Dated news waits for its day. ([guide](docs/website.md#news))
 - Turn a social post into news, or news into a social post.

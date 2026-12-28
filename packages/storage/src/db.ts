@@ -684,6 +684,8 @@ export class BiscuitDB extends Dexie {
   boards!: Table<import('./whiteboard').Board, string>;
   trainingModules!: Table<import('./training').TrainingModule, string>;
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
+  happenings!: Table<import('./happenings').Happening, string>;
+  guests!: Table<import('./happenings').Guest, string>;
   website!: Table<import('./website').SiteRow, string>;
   webPages!: Table<import('./website').WebPage, string>;
   webPics!: Table<import('./website').WebPic, string>;
@@ -1049,6 +1051,11 @@ export class BiscuitDB extends Dexie {
     // Details only a group of people can see (lockStore.ts). Kept away from the records they belong to, so nothing that reads a record can give them away.
     this.version(57).stores({
       lockedValues: 'id, rec, detail'
+    });
+    // Events people book a place at, and who's coming (happenings.ts).
+    this.version(58).stores({
+      happenings: 'id',
+      guests: 'id, eventId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

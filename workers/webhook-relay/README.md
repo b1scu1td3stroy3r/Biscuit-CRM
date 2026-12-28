@@ -94,6 +94,8 @@ repository. In `workers/webhook-relay`:
 events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
+**Deployed one before 28 December 2026?** Deploy it again to take bookings for [events](../../docs/events.md).
+
 **Turn Cloudflare's logs off if you deployed one before this was added.** Your `wrangler.toml` is your
 own copy, so it won't change by itself. Add this to the end and deploy again:
 
