@@ -8,9 +8,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/`, lastModified: '2026-12-28' },
     ...Object.values(GUIDES).map((g) => ({ url: `${SITE_URL}${g.path}`, lastModified: g.updated })),
     { url: `${SITE_URL}/faq`, lastModified: '2026-12-28' },
-    { url: `${SITE_URL}/about`, lastModified: '2026-12-27' },
+    { url: `${SITE_URL}/about`, lastModified: '2026-12-28' },
     { url: `${SITE_URL}/accessibility`, lastModified: '2026-12-28' },
-    { url: `${SITE_URL}/privacy`, lastModified: '2026-12-27' },
+    { url: `${SITE_URL}/privacy`, lastModified: '2026-12-28' },
     { url: `${SITE_URL}/terms`, lastModified: '2026-12-27' },
   ];
 }

@@ -1,11 +1,8 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { REPO, SUPPORT_EMAIL } from '../../lib/supportLinks';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'Accessibility | Biscuit CRM',
-  description: 'How to make Biscuit CRM easier to see, hear and use, what doesn’t work well yet, and how to tell us.',
-  alternates: { canonical: '/accessibility' },
-};
+export const metadata = pageMetadata('/accessibility', 'Accessibility | Biscuit CRM', 'How to make Biscuit CRM easier to see, hear and use, what doesn’t work well yet, and how to tell us.');
 
 // Say what's been checked and what hasn't. Keep it in step with docs/accessibility.md.
 export default function Accessibility() {

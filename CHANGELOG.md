@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
 - **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.

@@ -1,11 +1,8 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { DONATE_URL, MAINTAINER, PRIVACY_EMAIL, REPO, SUPPORT_EMAIL } from '../../lib/supportLinks';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'Terms of use · Biscuit CRM',
-  description: 'The terms for using Biscuit CRM, free and open-source business software.',
-  alternates: { canonical: '/terms' },
-};
+export const metadata = pageMetadata('/terms', 'Terms of Use | Biscuit CRM', 'The terms for using Biscuit CRM, free and open-source business software: your data, tax and money, acceptable use and data processing.');
 
 export default function Terms() {
   return (
