@@ -198,7 +198,7 @@ export default function HmrcVatPanel({ vrn, onVrnChange, computeReturn, currentU
 
       <HmrcAppConnection onChanged={() => { setObligations(null); setSelected(null); refreshStatus(); }} />
 
-      {notice && <p className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
+      {notice && <p role="status" className={`text-xs ${notice.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{notice.text}</p>}
 
       {status?.sandbox && status.configured && (
         <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">

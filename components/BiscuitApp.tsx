@@ -89,6 +89,7 @@ import { getMicrosoftAccessToken, disconnectMicrosoft, connectMicrosoft } from '
 import { loadIdentity, saveIdentity, googleIdentity, localIdentity, fetchMicrosoftIdentity, Identity } from '../packages/storage/src/identity';
 import BiscuitLogo from '../components/BiscuitLogo';
 import DisplayButton, { ScreenName } from './DisplaySettings';
+import { say } from '../lib/say';
 import SplashPage from '../components/SplashPage';
 import { migrateLegacyStock } from '../packages/storage/src/stockStore';
 import { liveQuery } from 'dexie';
@@ -1155,6 +1156,7 @@ function Dashboard() {
     setIsModalOpen(false);
     await loadData();
     triggerDebouncedSync();
+    say(`${newContact.company || newContact.name} saved`);
     afterAddRef.current?.(newId as number);
     afterAddRef.current = null;
   };
@@ -1559,7 +1561,7 @@ function Dashboard() {
                 className="absolute right-0 mt-2 w-56 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-2 z-50 backdrop-blur-md"
                 onMouseLeave={() => setToolsMenuOpen(false)}
               >
-                <button
+                <button aria-current={viewMode === 'table' ? 'page' : undefined}
                   onClick={() => { setViewMode('table'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'table' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1568,7 +1570,7 @@ function Dashboard() {
                   <List className="w-3.5 h-3.5 text-slate-400" /> Table Master View ({contacts.length})
                 </button>
 
-                <button
+                <button aria-current={viewMode === 'tasks' ? 'page' : undefined}
                   onClick={() => { setViewMode('tasks'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'tasks' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1578,7 +1580,7 @@ function Dashboard() {
                 </button>
 
                 {seesDashboards && (
-                  <button
+                  <button aria-current={viewMode === 'dashboards' ? 'page' : undefined}
                     onClick={() => { setViewMode('dashboards'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'dashboards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1588,7 +1590,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'boards' ? 'page' : undefined}
                   onClick={() => { setViewMode('boards'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'boards' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1598,7 +1600,7 @@ function Dashboard() {
                 </button>
 
                 {seesContracts && (
-                  <button
+                  <button aria-current={viewMode === 'contracts' ? 'page' : undefined}
                     onClick={() => { setViewMode('contracts'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'contracts' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1608,7 +1610,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'documents' ? 'page' : undefined}
                   onClick={() => { setViewMode('documents'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'documents' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1616,7 +1618,7 @@ function Dashboard() {
                 >
                   <FileText className="w-3.5 h-3.5 text-slate-400" /> Documents
                 </button>
-                <button
+                <button aria-current={viewMode === 'forms' ? 'page' : undefined}
                   onClick={() => { setViewMode('forms'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'forms' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1626,7 +1628,7 @@ function Dashboard() {
                 </button>
 
                 {(isMD || allowedTabs.includes('gantt')) && (
-                  <button
+                  <button aria-current={viewMode === 'gantt' ? 'page' : undefined}
                     onClick={() => { setViewMode('gantt'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'gantt' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1636,7 +1638,7 @@ function Dashboard() {
                   </button>
                 )}
 
-                <button
+                <button aria-current={viewMode === 'templates' ? 'page' : undefined}
                   onClick={() => { setViewMode('templates'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'templates' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1646,7 +1648,7 @@ function Dashboard() {
                 </button>
 
                 {(isMD || allowedTabs.includes('telephony')) && (
-                  <button
+                  <button aria-current={viewMode === 'telephony' ? 'page' : undefined}
                     onClick={() => { setViewMode('telephony'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'telephony' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1657,7 +1659,7 @@ function Dashboard() {
                 )}
 
                 {(isMD || allowedTabs.includes('telephony')) && (
-                  <button
+                  <button aria-current={viewMode === 'intelligence' ? 'page' : undefined}
                     onClick={() => { setCallToOpen(null); setViewMode('intelligence'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'intelligence' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1668,7 +1670,7 @@ function Dashboard() {
                 )}
 
                 {(isMD || allowedTabs.includes('mailchimp')) && (
-                  <button
+                  <button aria-current={viewMode === 'mailchimp' ? 'page' : undefined}
                     onClick={() => { setViewMode('mailchimp'); setToolsMenuOpen(false); }}
                     className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                       viewMode === 'mailchimp' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1677,7 +1679,7 @@ function Dashboard() {
                     <Send className="w-3.5 h-3.5 text-slate-400" /> Marketing & Campaigns
                   </button>
                 )}
-                <button
+                <button aria-current={viewMode === 'scam-check' ? 'page' : undefined}
                   onClick={() => { setViewMode('scam-check'); setToolsMenuOpen(false); }}
                   className={`w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-800/80 transition ${
                     viewMode === 'scam-check' ? 'text-amber-400 font-bold bg-slate-800/50' : 'text-slate-300'
@@ -1840,7 +1842,7 @@ function Dashboard() {
           </button>
         )}
 
-        <button
+        <button aria-current={viewMode === 'messages' ? 'page' : undefined}
           onClick={() => openMessage()}
           className={`px-2.5 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-1.5 whitespace-nowrap transition ${viewMode === 'messages' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
         >

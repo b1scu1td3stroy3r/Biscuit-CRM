@@ -29,6 +29,15 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**Tried with a screen reader** (28 December 2026)
+- Biscuit was used with Orca, a real screen reader, and no mouse: adding a customer, invoices, quotes, tasks, money and the Display settings. These came out of it.
+- About 80 tabs and filters, such as **Overdue** on Invoices, only showed which one was on by its colour. Now it's said too.
+- Buttons in an invoice's row say whose it is: "Resend INV-0004", not "Resend". In other lists the row's name is read out as you reach it.
+- Saving a customer says so. Errors and notices on ten more screens are read out when they appear.
+- The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
+- **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
+- The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
 - **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.

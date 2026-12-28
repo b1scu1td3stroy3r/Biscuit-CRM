@@ -177,7 +177,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
         <div className="flex items-center gap-3">
           {/* View Mode Toggle */}
           <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-0.5">
-            <button
+            <button aria-pressed={viewMode === 'kanban'}
               type="button"
               onClick={() => setViewMode('kanban')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
@@ -187,7 +187,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
               <LayoutGrid className="w-3.5 h-3.5" />
               Kanban
             </button>
-            <button
+            <button aria-pressed={viewMode === 'gantt'}
               type="button"
               onClick={() => setViewMode('gantt')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
