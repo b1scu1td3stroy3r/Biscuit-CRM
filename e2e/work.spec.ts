@@ -21,7 +21,7 @@ test('a customer, an invoice and its payment, and the books agree', async ({ pag
   await draft.getByLabel('Unit price').fill('33.33');
   await draft.getByRole('button', { name: 'Save draft' }).click();
   const row = page.getByRole('row').filter({ hasText: 'Pat Example' });
-  await row.getByRole('button', { name: 'Issue', exact: true }).click();
+  await row.getByRole('button', { name: /^Issue / }).click();
   await expect(row.getByText('Issued', { exact: true })).toBeVisible();
   await row.getByRole('button', { name: 'Payment' }).click();
   await page.getByRole('button', { name: 'Record payment' }).click();
