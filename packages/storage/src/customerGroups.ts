@@ -101,7 +101,7 @@ export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>, fields?:
   return out;
 }
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString('en-GB')} days`}`);
 export function sayRule(r: Rule, fields?: OwnField[]): string {
   switch (r.kind) {

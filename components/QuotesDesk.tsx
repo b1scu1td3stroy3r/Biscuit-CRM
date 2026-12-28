@@ -42,7 +42,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'text-rose-300 border-rose-500/40' },
 };
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 

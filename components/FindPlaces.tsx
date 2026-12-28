@@ -35,7 +35,7 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
       if (mine !== turn.current) return;
       if (!all.length) return setNote({ ok: false, text: 'Biscuit doesn’t know that place. Try a nearby town, or the first half of a postcode such as WA1. In Northern Ireland, use a postcode.' });
       if (all.length > 1) return setSpots(all);
-      const r = await findNear({ kinds, lat: all[0].lat, lon: all[0].lon, miles }, undefined, { signal: stop.signal, onWait: (s) => { if (mine === turn.current) setBusy(`The map is busy. Trying again in ${s} seconds…`); } });
+      const r = await findNear({ kinds, lat: all[0].lat, lon: all[0].lon, miles }, undefined, { signal: stop.signal, onWait: (s) => { if (mine === turn.current) setBusy(`The map is busy. Trying again in ${s} seconds. This can take a minute or two.`); } });
       if (mine === turn.current) setGot({ at: all[0].label, ...r });
     } catch (e) { if (mine === turn.current) setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { if (mine === turn.current) setBusy(''); }
   };
@@ -55,7 +55,7 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
         <label className="block space-y-1 text-[11px] text-slate-400">Within<select className={box} value={miles} onChange={(e) => setMiles(Number(e.target.value))}>{MILES.map((m) => <option key={m} value={m}>{m} mile{m > 1 && 's'}</option>)}</select></label>
         <button disabled={!!busy || !kinds.length || where.trim().length < 2} className={`${btn} self-start bg-rose-600 text-white md:mt-5`}><Search className="h-3.5 w-3.5" /> {busy && busy !== 'add' ? 'Searching…' : 'Search'}</button>
       </form>
-      {busy.startsWith('The map') && <p role="status" className="text-xs text-amber-300">{busy}</p>}
+      {busy.startsWith('The map') && <p role="status" className="text-xs text-amber-300">{busy} <button onClick={() => { turn.current++; waiting.current?.abort(); setBusy(''); }} className="font-semibold underline">Stop</button></p>}
       {note && <p role={note.ok ? 'status' : 'alert'} className={`text-xs ${note.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{note.text}</p>}
       {spots.length > 0 && <div className="space-y-2"><p className="text-xs text-slate-300">Which one?</p><ul aria-label="Which place" className="flex flex-wrap gap-2">{spots.map((s) => <li key={s.label}><button onClick={() => search(s)} className={`${btn} border border-slate-700 text-slate-200`}>{s.label}</button></li>)}</ul></div>}
       {got && <>

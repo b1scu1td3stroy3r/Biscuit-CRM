@@ -33,8 +33,8 @@ interface Props {
   canSubmit: boolean;
 }
 
-const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const whole = (n: number) => `£${n.toLocaleString('en-GB')}`;
+const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const whole = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0 });
 const ukDate = (iso: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 function loadReceipts(): SavedReceipt[] {

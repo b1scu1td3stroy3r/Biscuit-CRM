@@ -29,7 +29,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 const long = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} hr${Math.floor(m / 60) === 1 ? '' : 's'}${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ''}`);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const amount = (qty: number, unit?: string) => `${qty}${unit ? ` ${unit}` : ''}`;
