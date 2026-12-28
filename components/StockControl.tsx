@@ -3,10 +3,10 @@
 // Stock, goods in, and the supplier invoice check (three-way match), all on
 // the stock engine: every count change is a recorded movement.
 
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { TILL_VAT } from '../packages/storage/src/till';
+import { tillVat } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
@@ -21,7 +21,7 @@ import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
 import type { QualityCheck } from '../packages/storage/src/qualityChecks';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
@@ -242,9 +242,9 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
         {costs.hidden ? <p className="space-y-1 text-[11px] text-slate-400">Cost price<span className="block text-slate-300">{costs.say}</span></p> : num('unitCost', `Cost price (${homeUnit()})`, '0.01')}
-        {num('unitPrice', `Selling price before VAT (${homeUnit()})`, '0.01')}
-        {num('tillPrice', `Shop price at the till, VAT included (${homeUnit()})`, '0.01')}
-        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
+        {num('unitPrice', `Selling price before ${taxWord()} (${homeUnit()})`, '0.01')}
+        {num('tillPrice', `Shop price at the till, ${taxWord()} included (${homeUnit()})`, '0.01')}
+        <label className="space-y-1 text-[11px] text-slate-400 col-span-2">{TaxWord()} when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">{ukTax() ? 'Not set: quotes start at Standard 20%' : 'Not set: quotes start at your usual rate'}</option>{tillVat().map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">Usual supplier<input className={input} value={f.preferredVendor || ''} onChange={e => setF({ ...f, preferredVendor: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Barcode (optional)<input className={`${input} font-mono`} value={f.barcode || ''} onChange={e => setF({ ...f, barcode: e.target.value })} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Keep track of<select className={input} value={f.tracks || ''} onChange={e => setF({ ...f, tracks: (e.target.value || undefined) as InventoryItem['tracks'] })}>{Object.entries(TRACKS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -377,7 +377,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
       <div className="grid grid-cols-3 gap-2">
         <label className="space-y-1 text-[11px] text-slate-400">Their invoice number<input className={input} value={number} onChange={e => setNumber(e.target.value)} /></label>
         <label className="space-y-1 text-[11px] text-slate-400">Invoice date<input className={input} type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-        <label className="space-y-1 text-[11px] text-slate-400">VAT on the invoice ({homeUnit()})<input className={input} type="number" step="0.01" min={0} value={vat} onChange={e => setVat(Number(e.target.value) || 0)} /></label>
+        <label className="space-y-1 text-[11px] text-slate-400">{TaxWord()} on the invoice ({homeUnit()})<input className={input} type="number" step="0.01" min={0} value={vat} onChange={e => setVat(Number(e.target.value) || 0)} /></label>
       </div>
       <table className="w-full text-left text-xs text-slate-300">
         <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Arrived</th><th className="text-right w-24">Invoiced qty</th><th className="text-right">Agreed price</th><th className="text-right w-28">Invoiced price</th><th>Check</th></tr></thead>
@@ -396,7 +396,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
           );
         })}</tbody>
       </table>
-      <div className="text-xs flex flex-wrap gap-4"><span>Invoice net: <b className="font-mono text-white">{gbp(match.invoiceNet)}</b></span><span>Value received: <b className="font-mono text-white">{gbp(match.receivedValue)}</b></span><span>Total with VAT: <b className="font-mono text-white">{gbp(match.invoiceNet + vat)}</b></span></div>
+      <div className="text-xs flex flex-wrap gap-4"><span>Invoice net: <b className="font-mono text-white">{gbp(match.invoiceNet)}</b></span><span>Value received: <b className="font-mono text-white">{gbp(match.receivedValue)}</b></span><span>Total with {taxWord()}: <b className="font-mono text-white">{gbp(match.invoiceNet + vat)}</b></span></div>
       {match.ok ? <p className="text-xs text-emerald-300 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Matches the order and the delivery.</p> : (
         <div className="space-y-1">
           <p className="text-xs text-rose-300">Doesn’t match: {match.problems.join(' ')}</p>

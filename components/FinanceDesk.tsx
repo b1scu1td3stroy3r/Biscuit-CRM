@@ -1,13 +1,14 @@
 'use client';
 
-import { dayHere, locale } from '../packages/storage/src/country';
+import TaxRates from './TaxRates';
+import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode } from '../packages/storage/src/vat';
 import { ChevronLeft,
   PoundSterling,
   FileSpreadsheet,
@@ -109,7 +110,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -266,7 +267,7 @@ export default function FinanceDesk({
   // Real invoices, for credit control balances and holds.
   const [salesInvoices, setSalesInvoices] = useState<Invoice[]>([]);
   const [holdAfterDays, setHoldAfterDays] = useState(30);
-  const [dealVat, setDealVat] = useState<VatCode>('standard');
+  const [dealVat, setDealVat] = useState<VatCode>(usualCode);
   useEffect(() => {
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setSalesInvoices, error: () => {} });
     loadInvoiceSettings().then(s => { setHoldAfterDays(s.credit.holdAfterDaysOverdue); setDealVat(startingVat(s.company)); }).catch(() => {});
@@ -298,7 +299,7 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
     return startOn && (ukTax() || !UK_ONLY.has(startOn)) ? startOn : 'dashboard';
@@ -434,7 +435,7 @@ export default function FinanceDesk({
     amount: '',
     reference: '',
     method: 'Bank Transfer' as 'Bank Transfer' | 'BACS / Direct Debit',
-    vatCode: 'zero' as VatCode,
+    vatCode: (ukTax() ? 'zero' : 'exempt') as VatCode,
     costAccount: '',
   });
 
@@ -453,7 +454,7 @@ export default function FinanceDesk({
     invoiceNumber: '',
     poReference: '',
     netAmount: '',
-    vatCode: 'standard' as VatCode,
+    vatCode: usualBuy(),
     vatAmount: '', // blank = worked out from the rate
     invoiceDate: dayHere(),
     paymentTerms: 'Net 30',
@@ -474,7 +475,7 @@ export default function FinanceDesk({
     for (const item of shippingDeductions) {
       const ref = `SHIP-${item.orderNumber}`;
       if (existingRefs.has(ref)) continue;
-      const split = splitGross(Number(item.amount) || 0, 'standard');
+      const split = splitGross(Number(item.amount) || 0, ukTax() ? 'standard' : 'exempt');
       newEntries.push({
         id: randomRef('TX', 10),
         type: 'outgoing',
@@ -613,7 +614,7 @@ export default function FinanceDesk({
     });
     setCreditNoteContact(null);
     onContactUpdated();
-    alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, home())} with VAT.${note.refundDue ? ` ${formatMoney(note.refundDue, home())} is waiting under Refunds to pay.` : ''}`);
+    alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, home())} with ${taxWord()}.${note.refundDue ? ` ${formatMoney(note.refundDue, home())} is waiting under Refunds to pay.` : ''}`);
   };
 
   // Record Manual Outgoing (Supplier bill / expense)
@@ -648,7 +649,7 @@ export default function FinanceDesk({
       category: 'Supplier Payable',
       amount: '',
       reference: '',
-      vatCode: 'zero',
+      vatCode: ukTax() ? 'zero' : 'exempt',
       costAccount: '',
       method: 'Bank Transfer'
     });
@@ -776,7 +777,7 @@ export default function FinanceDesk({
       invoiceNumber: '',
       poReference: '',
       netAmount: '',
-      vatCode: 'standard',
+      vatCode: usualBuy(),
       vatAmount: '',
       invoiceDate: dayHere(),
       paymentTerms: 'Net 30',
@@ -803,7 +804,7 @@ export default function FinanceDesk({
       // The payment needs an invoice to point at, so a deal gets its draft now. It's issued when the card goes through.
       const mine = (await db.invoices.toArray()).find((i) => i.status !== 'void' && belongsTo(i, due.contact as any));
       const { termsDays, company } = await loadInvoiceSettings();
-      const draft = mine ?? draftFromDeal(due.contact as any, termsDays, startingVat(company));
+      const draft = mine ?? draftFromDeal(due.contact as any, termsDays, startingVat(company, due.contact as any));
       if (!mine) await db.invoices.put(draft);
       id = draft.id;
     }
@@ -827,7 +828,7 @@ export default function FinanceDesk({
     if (!confirm(`Record ${formatMoney(due.owed, due.currency)} from ${due.customer} as paid by bank transfer?`)) return;
     // Paying an invoice that was never issued makes the payment the tax point,
     // so issue it first. Reconciling the bank line later ticks this payment off.
-    let split = splitGross(due.owed, 'standard');
+    let split = splitGross(due.owed, usualCode());
     let reference = due.number || `INV-${due.contact?.accountNumber ?? ''}`;
     try {
       const inv = await issueDue(due);
@@ -976,6 +977,7 @@ export default function FinanceDesk({
       { id: 'assets', label: 'Assets', icon: Building2 },
       { id: 'accountant', label: 'For Your Accountant', icon: Download },
       { id: 'tax_hmrc', label: 'Tax & HMRC', icon: Building2 },
+      ...(ukTax() ? [] : [{ id: 'tax_rates' as const, label: 'Tax rates', icon: FileText }]),
       { id: 'income_tax', label: 'Income Tax', icon: FileText },
       ...(isGiftAidEnabled ? [{ id: 'gift_aid' as const, label: 'Gift Aid', icon: HeartHandshake }] : []),
     ] },
@@ -995,7 +997,8 @@ export default function FinanceDesk({
 
   return (
     <div className="space-y-6">
-      {!ukTax() && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
+      {!ukTax() && activeTab !== 'tax_rates' && !chargesTax() && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
+      {activeTab === 'tax_rates' && !ukTax() && <TaxRates onChanged={() => { setDealVat(usualCode()); setNewInvoiceForm((f) => ({ ...f, vatCode: usualBuy() })); }} />}
       {/* Opened from the simple view for one job: show that job and nothing above it. */}
       {oneJob && onBack && <button onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"><ChevronLeft className="h-4 w-4" /> Back to Money</button>}
       {!oneJob && <>
@@ -1622,7 +1625,7 @@ export default function FinanceDesk({
                       <th className="py-3 px-4">Invoice / PO Ref</th>
                       <th className="py-3 px-4">Supplier / Payee</th>
                       <th className="py-3 px-4 text-right">Net ({homeUnit()})</th>
-                      <th className="py-3 px-4 text-right">{ukTax() ? 'VAT' : 'Tax'} ({homeUnit()})</th>
+                      <th className="py-3 px-4 text-right">{TaxWord()} ({homeUnit()})</th>
                       <th className="py-3 px-4 text-right">Gross Due ({homeUnit()})</th>
                       <th className="py-3 px-4 text-center">Status</th>
                       <th className="py-3 px-4">Received Date</th>
@@ -2354,7 +2357,7 @@ export default function FinanceDesk({
                   <span className="font-mono text-white">{homeSign()}{payingTransaction.netAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-slate-400">
-                  <span>{ukTax() ? 'VAT' : 'Tax'}:</span>
+                  <span>{TaxWord()}:</span>
                   <span className="font-mono text-slate-300">{homeSign()}{payingTransaction.vatAmount.toFixed(2)}</span>
                 </div>
                 {!!payingTransaction.cis?.deducted && <div className="flex justify-between text-slate-400"><span>CIS tax held back:</span><span className="font-mono text-amber-300">−{homeSign()}{payingTransaction.cis.deducted.toFixed(2)}</span></div>}
@@ -2448,8 +2451,10 @@ export default function FinanceDesk({
                     const vat = f.vat ?? 0;
                     p.netAmount = (Math.round((f.total - vat) * 100) / 100).toFixed(2);
                     p.vatAmount = vat.toFixed(2);
-                    p.vatCode = !vat ? 'zero' : Math.abs(vat - f.total / 21) < 0.05 ? 'reduced' : 'standard';
-                    said.push(vat ? 'the amounts' : 'the total, with no VAT found');
+                    p.vatCode = buyCode(Math.round((f.total - vat) * 100) / 100, vat);
+                    // Tax that can't be claimed back is part of the cost.
+                    if (!ukTax() && rateFor(p.vatCode) === 0) { p.netAmount = f.total.toFixed(2); p.vatAmount = ''; }
+                    said.push(vat ? 'the amounts' : `the total, with no ${taxWord()} found`);
                   }
                   setNewInvoiceForm({ ...newInvoiceForm, ...p });
                   return said.join(', ');
@@ -2520,7 +2525,7 @@ export default function FinanceDesk({
                   />
                 </div>
                 <div>
-                  <label htmlFor="bill-vat-code" className="block text-xs font-semibold text-slate-300 mb-1">VAT rate</label>
+                  <label htmlFor="bill-vat-code" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} rate</label>
                   <select
                     id="bill-vat-code"
                     value={newInvoiceForm.vatCode}
@@ -2564,12 +2569,12 @@ export default function FinanceDesk({
                     {billToPay.problem ? <p role="alert" className="text-rose-300">{billToPay.problem}</p> : <p className="text-slate-400">Held back for HMRC: {homeSign()}{billToPay.held.toFixed(2)}</p>}
                   </div>
                 )}
-                {isHome(newInvoiceForm.currency) && rateFor(newInvoiceForm.vatCode) > 0 && <label className="block space-y-1">Who accounts for the VAT<select value={newInvoiceForm.reverseCharge === 'abroad' ? 'abroad' : newInvoiceForm.reverseCharge ? 'uk' : ''} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.value === 'abroad' ? 'abroad' : e.target.value === 'uk', vatAmount: '' })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">The supplier charged it</option><option value="uk">I do: reverse charge from a UK supplier, such as building work</option><option value="abroad">I do: a service from abroad</option></select></label>}
+                {ukTax() && isHome(newInvoiceForm.currency) && rateFor(newInvoiceForm.vatCode) > 0 && <label className="block space-y-1">Who accounts for the VAT<select value={newInvoiceForm.reverseCharge === 'abroad' ? 'abroad' : newInvoiceForm.reverseCharge ? 'uk' : ''} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.value === 'abroad' ? 'abroad' : e.target.value === 'uk', vatAmount: '' })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">The supplier charged it</option><option value="uk">I do: reverse charge from a UK supplier, such as building work</option><option value="abroad">I do: a service from abroad</option></select></label>}
               </div>
 
               {rateFor(newInvoiceForm.vatCode) > 0 && !newInvoiceForm.reverseCharge && (
                 <div>
-                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice ({isHome(newInvoiceForm.currency) ? homeUnit() : newInvoiceForm.currency})</label>
+                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} on the invoice ({isHome(newInvoiceForm.currency) ? homeUnit() : newInvoiceForm.currency})</label>
                   <input
                     id="bill-vat"
                     type="number"
@@ -2692,7 +2697,7 @@ export default function FinanceDesk({
                 <select id="out-kind" value={outgoingForm.costAccount} onChange={(e) => setOutgoingForm({ ...outgoingForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">Not sure</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select>
               </div>
               <div>
-                <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT in that amount</label>
+                <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} in that amount</label>
                 <select id="out-vat" value={outgoingForm.vatCode} onChange={(e) => setOutgoingForm({ ...outgoingForm, vatCode: e.target.value as VatCode })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
               </div>
               <div>
@@ -2767,7 +2772,7 @@ export default function FinanceDesk({
                 // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
                 // The card has been charged by now, so a problem here must not hide the payment.
                 let settled = true;
-                let split = splitGross(amount, 'standard');
+                let split = splitGross(amount, usualCode());
                 let reference = cardFor.number || `CARD-${cardFor.contact?.accountNumber ?? ''}`;
                 try {
                   const inv = await issueDue(cardFor);

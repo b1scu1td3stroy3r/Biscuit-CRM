@@ -6,10 +6,10 @@
 // invoice is in another currency.
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
-import { here, paper } from './country';
+import { country, here, paper, taxWord } from './country';
 import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate, localAccount } from './invoicing';
 import { Part, PdfTags } from './pdfTags';
-import { rateFor } from './vat';
+import { rateFor, taxLines } from './vat';
 import { home, isHome, ukTax } from './homeCurrency';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
@@ -71,14 +71,14 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   };
 
   // Header
-  text(inv.status === 'draft' ? 'DRAFT INVOICE' : 'INVOICE', W - M, y, { size: 18, f: bold, right: true, in: tags.add('H1') });
+  text(`${inv.status === 'draft' ? 'DRAFT ' : ''}${country() === 'AU' && inv.lines.some((l) => rateFor(l.vatCode) > 0) ? 'TAX INVOICE' : 'INVOICE'}`, W - M, y, { size: 18, f: bold, right: true, in: tags.add('H1') });
   text(company.name || 'Your business', M, y, { size: 18, f: bold });
   y -= 18;
   const from = tags.add('P');
   for (const l of wrap(company.address || '', font, 9, 240)) { text(l, M, y, { size: 9, color: grey, in: from }); y -= 12; }
   const contactBits = [company.email, company.phone].filter(Boolean).join('  ·  ');
   if (contactBits) { text(contactBits, M, y, { size: 9, color: grey }); y -= 12; }
-  if (company.vatNumber) { text(`VAT number: ${company.vatNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
+  if (company.vatNumber) { text(`${here().taxNumber ?? 'Tax number'}: ${company.vatNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
   if (company.companyNumber) { text(`${here().companyNumber}: ${company.companyNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
 
   // Invoice facts (right column)
@@ -108,7 +108,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
     text('Description', cols.desc, y, { size: 9, f: bold, in: th() });
     text('Qty', cols.qty, y, { size: 9, f: bold, right: true, in: th() });
     text('Unit price', cols.price, y, { size: 9, f: bold, right: true, in: th() });
-    if (showVat) text('VAT', cols.vat, y, { size: 9, f: bold, right: true, in: th() });
+    if (showVat) text(ukTax() ? 'VAT' : 'Tax', cols.vat, y, { size: 9, f: bold, right: true, in: th() });
     text('Amount', cols.total, y, { size: 9, f: bold, right: true, in: th() });
     y -= 20;
   };
@@ -132,12 +132,12 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   y -= 6;
   const total = (k: string, v: string, b = false) => { const p = tags.add('P'); text(k, W - M - 150, y, { size: 10, f: b ? bold : font, in: p }); text(v, W - M, y, { size: 10, f: b ? bold : font, right: true, in: p }); y -= 15; };
   total('Subtotal', moneyText(t.net, inv.currency));
-  for (const g of t.byVat) if (g.rate > 0) total(`VAT at ${g.rate}%`, moneyText(g.vat, inv.currency));
+  for (const [label, amount] of taxLines(t.byVat)) total(label, moneyText(amount, inv.currency));
   total('Total', moneyText(t.gross, inv.currency), true);
   if (t.paid > 0) { total('Paid', `-${moneyText(t.paid, inv.currency)}`); total('Balance due', moneyText(t.balance, inv.currency), true); }
   if (!isHome(inv.currency)) {
     y -= 4;
-    text(ukTax() ? `Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.` : `At ${inv.fxRate} ${home()} per ${inv.currency}, the total is ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
+    text(ukTax() ? `Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.` : `At ${inv.fxRate} ${home()} per ${inv.currency}, the total is ${moneyText(t.grossGBP, home())}${t.vatGBP ? `, with ${moneyText(t.vatGBP, home())} ${taxWord()}` : ''}.`, M, y, { size: 8, color: grey });
     y -= 14;
   }
   const exempt = !ukTax() ? [] : t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain

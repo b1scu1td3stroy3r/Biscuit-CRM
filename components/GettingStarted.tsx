@@ -181,7 +181,7 @@ export default function GettingStarted({ identity, onOpen }: Props) {
           >
             <div className="flex items-center justify-between"><h3 className="text-sm font-bold text-white">Your business</h3><button type="button" onClick={() => setEditing(false)} aria-label="Close"><X className="w-4 h-4 text-slate-400" /></button></div>
             <WhereWeAre />
-            {([['name', 'Business name'], ['address', 'Address'], ['vatNumber', 'VAT number (leave empty if you’re not registered)'], ['sortCode', here().bankCode ?? ''], ['accountNumber', 'Account number']] as const).filter(([k]) => (k === 'vatNumber' ? ukTax() : k === 'sortCode' ? country() !== 'XX' && here().bankCode : k === 'accountNumber' ? country() !== 'XX' && !here().ibanOnly : true)).map(([k, label]) => (
+            {([['name', 'Business name'], ['address', 'Address'], ['vatNumber', `${here().taxNumber ?? ''} (leave empty if you’re not registered)`], ['sortCode', here().bankCode ?? ''], ['accountNumber', 'Account number']] as const).filter(([k]) => (k === 'vatNumber' ? ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber) : k === 'sortCode' ? country() !== 'XX' && here().bankCode : k === 'accountNumber' ? country() !== 'XX' && !here().ibanOnly : true)).map(([k, label]) => (
               <label key={k} className="block space-y-1 text-[11px] text-slate-400">{label}
                 {k === 'address'
                   ? <textarea rows={2} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" value={form[k]} placeholder={here().addressExample} onChange={e => setForm({ ...form, [k]: e.target.value })} />

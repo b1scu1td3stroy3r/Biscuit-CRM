@@ -8,22 +8,22 @@
 // VAT is worked out as HMRC's Point of Sale scheme does: each thing's rate is
 // known when it's sold (VAT Notice 727).
 
-import { locale } from './country';
+import { country, here, locale, taxWord, TaxWord } from './country';
 import type { InventoryItem, JournalEntry } from './db';
 import { costAccount, onAccount } from './costKinds';
 import type { CompanyDetails } from './invoicing';
 import { ukDate } from './invoicing';
 import { priceFor, PriceRule } from './pricing';
 import { available } from './stock';
-import { ACCOUNTS, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatCode } from './vat';
-import { homeSign } from './homeCurrency';
+import { bought, chargesTax, ACCOUNTS, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatCode, taxLabel } from './vat';
+import { homeSign, ukTax } from './homeCurrency';
 
 export const TILL_CASH = '1230 Cash in Tills';
 export const CARD_MACHINE = '1220 Card Machine Takings';
 export const TILL_DIFFERENCES = '7902 Till Differences';
 const OPENING = '3999 Opening Balance Adjustments', OWN_MONEY = '3000 Capital Introduced';
 /** What can be sold at a till. Services abroad can't. */
-export const TILL_VAT = VAT_CODES.filter((c) => c.code !== 'overseas');
+export const tillVat = () => VAT_CODES.filter((c) => c.code !== 'overseas');
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100 + 1e-7 * Math.sign(Number(n) || 0));
 const pounds = (p: number) => p / 100 || 0;
@@ -133,7 +133,7 @@ export function lineProblem(l: TillLine, registered: boolean): string | null {
   if (!l.name.trim()) return 'Say what it is.';
   if (!(l.quantity > 0 && l.quantity <= 9999) || Math.abs(l.quantity * 1000 - Math.round(l.quantity * 1000)) > 1e-6) return `Enter how many of ${l.name}, up to 9,999.`;
   if (!(l.each >= 0 && l.each <= 100_000) || Math.abs(l.each * 100 - Math.round(l.each * 100)) > 1e-6) return `Enter a price for ${l.name}, in pounds and pence.`;
-  if (!TILL_VAT.some((c) => c.code === l.code) || (!registered && l.code !== 'outside_scope')) return `Choose the VAT on ${l.name}.`;
+  if (!tillVat().some((c) => c.code === l.code) || (!registered && l.code !== 'outside_scope')) return `Choose the ${taxWord()} on ${l.name}.`;
   return null;
 }
 
@@ -237,8 +237,8 @@ export const expectedCash = (shift: TillShift, sales: TillSale[]) => add([shift.
 export function spentProblem(m: { note: string; account?: string; code?: VatCode }, registered: boolean): string | null {
   if (!m.note.trim()) return 'Say what it was spent on.';
   if (m.account && !costAccount(m.account)) return 'Choose what kind of cost it was.';
-  if (m.code && !PURCHASE_VAT_CODES.some((c) => c.code === m.code)) return 'Choose the VAT on the receipt.';
-  return !registered && m.code && m.code !== 'outside_scope' ? 'You can only claim VAT back if you’re registered for it.' : null;
+  if (m.code && !PURCHASE_VAT_CODES.some((c) => c.code === m.code)) return `Choose the ${taxWord()} on the receipt.`;
+  return ukTax() && !registered && m.code && m.code !== 'outside_scope' ? 'You can only claim VAT back if you’re registered for it.' : null;
 }
 
 export function openProblem(o: { till: string; float: number; carried: number; from?: FloatFrom }): string | null {
@@ -275,14 +275,14 @@ export function closingPostings(shift: TillShift, sales: TillSale[], now = new D
     const r = report(sales.filter((s) => s.day === day));
     put(`sales:${day}`, r.vat.flatMap((v) => {
       const tax = { vatCode: v.code, vatRate: rateFor(v.code), grossAmount: Math.abs(v.gross), reconciled: true };
-      return [...move(day, 'sales', TILL_CASH, ACCOUNTS.sales, pounds(pence(v.gross) - pence(v.vat)), tax), ...move(day, 'VAT in sales', TILL_CASH, ACCOUNTS.outputVat, v.vat, tax)];
+      return [...move(day, 'sales', TILL_CASH, ACCOUNTS.sales, pounds(pence(v.gross) - pence(v.vat)), tax), ...move(day, `${TaxWord()} in sales`, TILL_CASH, ACCOUNTS.outputVat, v.vat, tax)];
     }));
     put(`card:${day}`, move(day, `card takings, ${ukDate(day)}`, CARD_MACHINE, TILL_CASH, r.card, inside));
   }
   for (const m of shift.cash) {
     if (m.kind === 'spent') {
-      const code = m.code ?? 'outside_scope', { net, vat } = splitGross(m.amount, code), tax = { reconciled: true, vatCode: code, vatRate: rateFor(code), grossAmount: m.amount };
-      put(`cash:${m.id}`, onAccount([...move(m.day, `spent on ${m.note}`, code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases, TILL_CASH, net, tax), ...move(m.day, `VAT on ${m.note}`, ACCOUNTS.inputVat, TILL_CASH, vat, tax)], m.account));
+      const code = m.code ?? 'outside_scope', all = splitGross(m.amount, code), { net, vat } = bought(all.net, all.vat, code), tax = { reconciled: true, vatCode: code, vatRate: rateFor(code), grossAmount: m.amount };
+      put(`cash:${m.id}`, onAccount([...move(m.day, `spent on ${m.note}`, code === 'outside_scope' ? ACCOUNTS.nonVatCosts : ACCOUNTS.purchases, TILL_CASH, net, tax), ...move(m.day, `${TaxWord()} on ${m.note}`, ACCOUNTS.inputVat, TILL_CASH, vat, tax)], m.account));
     }
     else put(`cash:${m.id}`, move(m.day, CASH_KINDS[m.kind].toLowerCase(), m.kind === 'to_bank' ? ACCOUNTS.bank : TILL_CASH, m.kind === 'to_bank' ? TILL_CASH : ACCOUNTS.bank, m.amount, { vatCode: 'outside_scope', vatRate: 0 }));
   }
@@ -327,26 +327,26 @@ const PAID: Record<PaidBy, string> = { cash: 'Cash', card: 'Card' };
 
 /** For a receipt printer or ordinary paper. With `to`, it's a full VAT invoice. */
 export function receiptHtml(s: TillSale, company: Pick<CompanyDetails, 'name' | 'address' | 'phone' | 'vatNumber' | 'companyNumber'>, original?: TillSale, to?: string): string {
-  const vat = !!company.vatNumber?.trim(), cell = (a: string, b: string, big = '') => `<tr${big}><td>${a}</td><td>${b}</td></tr>`;
-  const title = s.refundOf ? 'Refund' : to ? 'VAT invoice' : 'Receipt';
+  const vat = chargesTax(company), number = here().taxNumber ?? 'Tax number', mark = (code: VatCode) => LETTER[code] ?? String.fromCharCode(65 + Math.max(0, s.vat.findIndex((x) => x.code === code))), cell = (a: string, b: string, big = '') => `<tr${big}><td>${a}</td><td>${b}</td></tr>`;
+  const title = s.refundOf ? 'Refund' : to ? (ukTax() ? 'VAT invoice' : country() === 'AU' ? 'Tax invoice' : 'Invoice') : 'Receipt';
   const net = (code: VatCode, gross: number) => { const v = s.vat.find((x) => x.code === code)!; return pounds(pence(gross) - (pence(v.gross) ? Math.round((pence(v.vat) * pence(gross)) / pence(v.gross)) : 0)); };
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${title} ${esc(s.number)}</title><style>@page{margin:4mm}body{font:12px/1.4 Arial,sans-serif;color:#000;width:${to ? '170mm' : '72mm'};max-width:100%;margin:0 auto}h1{font-size:15px;margin:0;text-align:center}p{margin:4px 0;text-align:center;white-space:pre-line}.to{text-align:left}table{width:100%;border-collapse:collapse;margin:6px 0;border-top:1px dashed #000}td{padding:2px 0;vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:6px}.t td{font-size:15px;font-weight:bold}small{display:block}</style></head><body>
-<h1>${esc(company.name)}</h1><p>${esc([company.address, company.phone].filter((x) => x?.trim()).join('\n'))}${vat ? `\nVAT number ${esc(company.vatNumber)}` : ''}${company.companyNumber ? `\nCompany number ${esc(company.companyNumber)}` : ''}</p>
+<h1>${esc(company.name)}</h1><p>${esc([company.address, company.phone].filter((x) => x?.trim()).join('\n'))}${company.vatNumber?.trim() ? `\n${number} ${esc(company.vatNumber)}` : ''}${company.companyNumber ? `\n${here().companyNumber} ${esc(company.companyNumber)}` : ''}</p>
 <p><b>${title}</b> ${esc(s.number)}\n${esc(ukDate(s.day))} ${esc(time(s.at))}, ${esc(s.till)}${s.by ? `, ${esc(s.by)}` : ''}${original ? `\nFor ${esc(original.number)}, ${esc(ukDate(original.day))}` : ''}</p>${to ? `<p class="to"><b>To</b>\n${esc(to)}</p>` : ''}
-<table>${rows(s).map(({ l, total }) => cell(`${esc(l.name)}${vat ? ` <span>${LETTER[l.code]}</span>` : ''}<small>${l.quantity} × ${gbp(l.each)}${l.usual != null && l.usual > l.each ? `, was ${gbp(l.usual)}` : ''}${l.batch ? `, ${esc(l.batch)}` : ''}${to ? `. Before VAT: ${gbp(net(l.code, total))}` : ''}</small>`, gbp(total))).join('')}</table>
+<table>${rows(s).map(({ l, total }) => cell(`${esc(l.name)}${vat ? ` <span>${mark(l.code)}</span>` : ''}<small>${l.quantity} × ${gbp(l.each)}${l.usual != null && l.usual > l.each ? `, was ${gbp(l.usual)}` : ''}${l.batch ? `, ${esc(l.batch)}` : ''}${to ? `. Before ${taxWord()}: ${gbp(net(l.code, total))}` : ''}</small>`, gbp(total))).join('')}</table>
 <table>${cell(s.refundOf ? 'Refunded' : 'Total', gbp(Math.abs(s.total)), ' class="t"')}${s.paid.map((p) => cell(PAID[p.how], gbp(Math.abs(p.how === 'cash' && s.given ? s.given : p.amount)))).join('')}${s.given ? cell('Change', gbp(changeOf(s))) : ''}</table>
-${vat ? `<table>${s.vat.map((v) => cell(`${LETTER[v.code]}: ${VAT_CODES.find((c) => c.code === v.code)!.label}<small>${gbp(v.gross)} with VAT</small>`, `VAT ${gbp(v.vat)}`)).join('')}${to ? cell('Total before VAT', gbp(pounds(pence(s.total) - s.vat.reduce((t, v) => t + pence(v.vat), 0)))) : ''}</table>` : ''}
+${vat ? `<table>${s.vat.map((v) => cell(`${mark(v.code)}: ${esc(taxLabel(v.code))}<small>${gbp(v.gross)} with ${taxWord()}</small>`, `${TaxWord()} ${gbp(v.vat)}`)).join('')}${to ? cell(`Total before ${taxWord()}`, gbp(pounds(pence(s.total) - s.vat.reduce((t, v) => t + pence(v.vat), 0)))) : ''}</table>` : ''}
 <p>${s.refundOf ? '' : 'Thank you'}</p></body></html>`;
 }
 export const changeOf = (s: Pick<TillSale, 'given' | 'paid'>) => (s.given == null ? 0 : pounds(pence(s.given) - pence(s.paid.find((p) => p.how === 'cash')?.amount)));
 
 export function receiptEmail(s: TillSale, company: Pick<CompanyDetails, 'name' | 'address' | 'vatNumber'>, original?: TillSale): { subject: string; text: string } {
-  const vat = !!company.vatNumber?.trim(), what = s.refundOf ? 'refund' : 'receipt';
+  const vat = chargesTax(company), what = s.refundOf ? 'refund' : 'receipt';
   return { subject: `Your ${what} from ${company.name}: ${s.number}`, text: [
-    `${company.name}`, company.address, vat ? `VAT number ${company.vatNumber}` : '', '',
+    `${company.name}`, company.address, company.vatNumber?.trim() ? `${here().taxNumber ?? 'Tax number'} ${company.vatNumber}` : '', '',
     `${s.refundOf ? 'Refund' : 'Receipt'} ${s.number}, ${ukDate(s.day)}${original ? `, for ${original.number}` : ''}`, '',
     ...rows(s).map(({ l, total }) => `${l.quantity} × ${l.name}: ${gbp(total)}`), '',
     `${s.refundOf ? 'Refunded' : 'Total'}: ${gbp(Math.abs(s.total))} (${s.paid.map((p) => p.how).join(' and ')})`,
-    ...(vat ? s.vat.filter((v) => rateFor(v.code)).map((v) => `Includes ${gbp(v.vat)} VAT at ${rateFor(v.code)}%`) : []),
+    ...(vat ? s.vat.filter((v) => rateFor(v.code)).map((v) => ukTax() ? `Includes ${gbp(v.vat)} VAT at ${rateFor(v.code)}%` : `Includes ${gbp(v.vat)}: ${taxLabel(v.code)}`) : []),
   ].filter((x) => x != null).join('\n').replace(/\n{3,}/g, '\n\n') };
 }

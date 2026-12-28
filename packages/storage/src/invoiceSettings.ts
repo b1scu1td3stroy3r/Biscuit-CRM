@@ -3,6 +3,7 @@
 // Invoice settings kept in the local database (and in backups): business
 // details printed on invoices, payment terms, reminder schedule and credit rules.
 
+import { country, here } from './country';
 import { db } from './db';
 import { localDocs } from './localDocs';
 import { CompanyDetails, CreditPolicy, DEFAULT_CREDIT_POLICY, DEFAULT_REMINDERS, ReminderRule } from './invoicing';
@@ -61,7 +62,7 @@ export async function loadInvoiceSettings(): Promise<InvoiceSettings> {
   return {
     ...base,
     ...saved,
-    company: { ...base.company, ...Object.fromEntries(Object.entries(saved.company || {}).filter(([k, v]) => v !== '' && v != null && (k !== 'vatNumber' || ukTax()))) },
+    company: { ...base.company, ...Object.fromEntries(Object.entries(saved.company || {}).filter(([k, v]) => v !== '' && v != null && (k !== 'vatNumber' || ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber && !/^\s*GB/i.test(String(v)))))) },
     reminders: Array.isArray(saved.reminders) && saved.reminders.length ? saved.reminders : DEFAULT_REMINDERS,
     credit: { ...DEFAULT_CREDIT_POLICY, ...(saved.credit || {}) },
   };

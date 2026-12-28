@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Pause, Play, Trash2 } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { isDone } from '../packages/storage/src/workBoards';
@@ -96,7 +96,7 @@ export default function TimeDesk({ me }: { me: EmployeeProfile }) {
         <label className={label}>Customer<select className={input} value={form.contactId} onChange={(e) => pick(e.target.value)}><option value="">None</option>{[...contacts].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((c) => <option key={c.id} value={c.id}>{nameOf(c)}</option>)}</select></label>
         {open.length > 0 && <label className={label}>Task or board item (optional)<select className={input} value={form.on} onChange={(e) => set({ on: e.target.value })}><option value="">None</option>{open.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}</optgroup>)}</select></label>}
         <label className="flex items-center gap-2 py-2 text-xs text-slate-300"><input type="checkbox" checked={form.billable} onChange={(e) => set({ billable: e.target.checked })} /> Bill the customer</label>
-        <label className={label}>Rate an hour, before VAT ({homeUnit()})<input type="number" min="0" step="0.01" disabled={!form.billable} className={`${input} disabled:opacity-40`} value={form.rate} onChange={(e) => set({ rate: e.target.value })} /></label>
+        <label className={label}>Rate an hour, before {taxWord()} ({homeUnit()})<input type="number" min="0" step="0.01" disabled={!form.billable} className={`${input} disabled:opacity-40`} value={form.rate} onChange={(e) => set({ rate: e.target.value })} /></label>
         <button className={`${btn} justify-center bg-emerald-500 text-slate-950`}>Save time</button>
       </form>
       {!mine.length && <p className="text-xs text-slate-400">Nothing recorded yet.</p>}

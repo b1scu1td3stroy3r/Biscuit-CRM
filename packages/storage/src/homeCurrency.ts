@@ -56,7 +56,8 @@ export const currencyName = (code: string): string => { let name = code; try { n
 export const ukTax = (): boolean => current === 'GBP' && country() === 'GB';
 /** Only about the currency: the parts that take card payments in pounds, and words such as "in sterling". */
 export const booksInPounds = (): boolean => current === 'GBP';
-export const NO_TAX = 'Biscuit can’t work out tax outside the UK yet, so it adds none to invoices and makes no returns. If you have to charge sales tax or VAT, don’t send invoices from here yet.';
+export const NO_TAX = 'Biscuit doesn’t know the tax rules outside the UK, so it adds none until you type in your own rates, under Money, then Tax rates. It makes no tax returns.';
+export const YOUR_RATES = 'Tax is worked out from the rates you typed in. Biscuit doesn’t check them, or know what they should be on.';
 /** Stops something that only works in pounds. `what` starts the sentence: "The customer portal". */
 export function needsPounds(what: string) { if (!booksInPounds()) throw new Error(`${what} only works for companies that keep their books in pounds, for now.`); }
 

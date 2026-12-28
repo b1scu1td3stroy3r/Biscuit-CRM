@@ -34,25 +34,29 @@ export interface Country {
   bankCode: string | null;
   /** Whether people there are paid by IBAN and not by an account number. */
   ibanOnly?: true;
+  /** What people call the tax on a sale, in the middle of a sentence. */
+  taxWord: string;
+  /** The number a business registered for it puts on invoices. Null if there isn't one, or it's the company number (Australia's ABN). */
+  taxNumber: string | null;
   companyNumber: string;
   addressExample: string;
   paper: 'A4' | 'Letter';
 }
 
 export const COUNTRIES = {
-  GB: { name: 'United Kingdom', currency: 'GBP', locale: 'en-GB', phone: { code: '44', trunk: '0', abroad: '00', min: 11, example: '01632 960123' }, bankCode: 'Sort code', companyNumber: 'Company number', addressExample: '1 High Street, Exampleton, EX1 1AA', paper: 'A4' },
-  IE: { name: 'Republic of Ireland', currency: 'EUR', locale: 'en-IE', phone: { code: '353', trunk: '0', abroad: '00', min: 11, example: '020 911 1234' }, bankCode: null, ibanOnly: true, companyNumber: 'Company number', addressExample: '1 Main Street, Exampletown, Co. Kildare, W91 X2Y3', paper: 'A4' },
-  US: { name: 'United States', currency: 'USD', locale: 'en-US', monthFirst: true, phone: { code: '1', trunk: '', abroad: '011', min: 11, example: '(212) 555-0123' }, bankCode: 'Routing number', companyNumber: 'Company number', addressExample: '1 Main Street, Springfield, IL 62701', paper: 'Letter' },
-  CA: { name: 'Canada', currency: 'CAD', locale: 'en-CA', monthFirst: true, phone: { code: '1', trunk: '', abroad: '011', min: 11, example: '(416) 555-0123' }, bankCode: 'Institution and transit numbers', companyNumber: 'Corporation number', addressExample: '1 Main Street, Toronto, ON M5V 2T6', paper: 'Letter' },
-  AU: { name: 'Australia', currency: 'AUD', locale: 'en-AU', phone: { code: '61', trunk: '0', abroad: '0011', min: 11, example: '(02) 5550 1234' }, bankCode: 'BSB', companyNumber: 'ABN', addressExample: '1 High Street, Parramatta NSW 2150', paper: 'A4' },
-  NZ: { name: 'New Zealand', currency: 'NZD', locale: 'en-NZ', phone: { code: '64', trunk: '0', abroad: '00', min: 10, example: '09 555 1234' }, bankCode: null, companyNumber: 'NZBN', addressExample: '1 High Street, Te Aro, Wellington 6011', paper: 'A4' },
+  GB: { name: 'United Kingdom', currency: 'GBP', locale: 'en-GB', phone: { code: '44', trunk: '0', abroad: '00', min: 11, example: '01632 960123' }, bankCode: 'Sort code', taxWord: 'VAT', taxNumber: 'VAT number', companyNumber: 'Company number', addressExample: '1 High Street, Exampleton, EX1 1AA', paper: 'A4' },
+  IE: { name: 'Republic of Ireland', currency: 'EUR', locale: 'en-IE', phone: { code: '353', trunk: '0', abroad: '00', min: 11, example: '020 911 1234' }, bankCode: null, ibanOnly: true, taxWord: 'VAT', taxNumber: 'VAT number', companyNumber: 'Company number', addressExample: '1 Main Street, Exampletown, Co. Kildare, W91 X2Y3', paper: 'A4' },
+  US: { name: 'United States', currency: 'USD', locale: 'en-US', monthFirst: true, phone: { code: '1', trunk: '', abroad: '011', min: 11, example: '(212) 555-0123' }, bankCode: 'Routing number', taxWord: 'sales tax', taxNumber: null, companyNumber: 'Company number', addressExample: '1 Main Street, Springfield, IL 62701', paper: 'Letter' },
+  CA: { name: 'Canada', currency: 'CAD', locale: 'en-CA', monthFirst: true, phone: { code: '1', trunk: '', abroad: '011', min: 11, example: '(416) 555-0123' }, bankCode: 'Institution and transit numbers', taxWord: 'tax', taxNumber: 'GST/HST number', companyNumber: 'Corporation number', addressExample: '1 Main Street, Toronto, ON M5V 2T6', paper: 'Letter' },
+  AU: { name: 'Australia', currency: 'AUD', locale: 'en-AU', phone: { code: '61', trunk: '0', abroad: '0011', min: 11, example: '(02) 5550 1234' }, bankCode: 'BSB', taxWord: 'GST', taxNumber: null, companyNumber: 'ABN', addressExample: '1 High Street, Parramatta NSW 2150', paper: 'A4' },
+  NZ: { name: 'New Zealand', currency: 'NZD', locale: 'en-NZ', phone: { code: '64', trunk: '0', abroad: '00', min: 10, example: '09 555 1234' }, bankCode: null, taxWord: 'GST', taxNumber: 'GST number', companyNumber: 'NZBN', addressExample: '1 High Street, Te Aro, Wellington 6011', paper: 'A4' },
 } as const satisfies Record<string, Country>;
 
 export type CountryCode = keyof typeof COUNTRIES;
 /** "XX" is somewhere Biscuit doesn't know: no tax, and dates and phone numbers read the British way. */
 export type Where = CountryCode | 'XX';
 
-const ELSEWHERE: Country = { ...COUNTRIES.GB, name: 'Somewhere else' };
+const ELSEWHERE: Country = { ...COUNTRIES.GB, name: 'Somewhere else', taxWord: 'tax', taxNumber: 'Tax number' };
 /** The first is the one used if nobody's chosen. `say` is what customers see after a time. */
 export interface Zone { id: string; name: string; say: string }
 const zone1 = (id: string, name: string, say: string): Zone => ({ id, name, say });
@@ -140,6 +144,10 @@ export function showCountry(c: Where) { chosen = c; }
 
 /** For toLocaleString, toLocaleDateString and Intl. Never for anything that reads the answer back. */
 export const locale = (): string => here().locale;
+/** "VAT", "GST" or "sales tax", for a label such as "before GST". */
+export const taxWord = (): string => here().taxWord;
+/** The same at the start of a label. */
+export const TaxWord = (): string => here().taxWord[0].toUpperCase() + here().taxWord.slice(1);
 export const monthFirst = (): boolean => !!here().monthFirst;
 /** A page's width and height in points. */
 export const paper = (): [number, number] => (here().paper === 'Letter' ? [612, 792] : [595.28, 841.89]);

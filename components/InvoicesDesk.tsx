@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, X } from 'lucide-react';
-import { dayHere, here } from '../packages/storage/src/country';
+import { dayHere, here, country, TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
@@ -24,7 +24,7 @@ import { downloadPdf } from '../packages/storage/src/sendDocument';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
-import { VAT_CODES } from '../packages/storage/src/vat';
+import { VAT_CODES, chargesTax, codesFor, taxLines } from '../packages/storage/src/vat';
 import UnrecordedCards from './UnrecordedCards';
 import { Unrecorded, unrecordedCards } from '../packages/storage/src/cardCheck';
 import { useStripeAccount } from './StripeConnection';
@@ -35,7 +35,7 @@ import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
-import { NO_TAX, home, homeUnit, isHome, booksInPounds, ukTax } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
 
 const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -110,7 +110,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const only = contacts.find((c) => customer != null && c.id === customer) || (contacts.length === 1 ? contacts[0] : null); // or the one customer they have
     return newDraft({
       customerName: only ? only.company || only.name : '', customerEmail: only?.email || '', billingAddress: only?.billingAddress, contactId: only?.id, contactSyncId: (only as any)?.syncId,
-      termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company),
+      termsDays: only ? termsFor(only, s.termsDays) : s.termsDays, vatCode: startingVat(s.company, only ?? undefined),
     });
   };
   useEffect(() => {
@@ -221,7 +221,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const billTime = async (contactId: number) => {
     const c = contacts.find((x) => x.id === contactId);
     if (!c || !settings) return;
-    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
+    try { setEditing(await draftFromTime(c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
   };
 
   const billJob = async (id: string) => {
@@ -229,7 +229,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
     const c = j && contacts.find((x) => x.id === j.contactId);
     if (!j || !settings) return;
     if (!c) return say('error', `${j.customerName} isn’t in your customers any more, so add them again first.`);
-    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company) })); } catch (e: any) { say('error', e.message); }
+    try { setEditing(await draftFromJob(id, c, { termsDays: termsFor(c, settings.termsDays), vatCode: startingVat(settings.company, c) })); } catch (e: any) { say('error', e.message); }
   };
 
   const handleSend = async (inv: Invoice) => {
@@ -410,7 +410,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200"
               >
                 <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
-                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), home())} + VAT</option>)}
+                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), home())} + {taxWord()}</option>)}
               </select>
             )}
             {stripe?.connected && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
@@ -423,7 +423,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
             {unbilledJobs.length > 0 && (
               <select value="" aria-label="Bill a job" onChange={(e) => e.target.value && billJob(e.target.value)} className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200">
                 <option value="">Bill a job…</option>
-                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), home())} + VAT</option>)}
+                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), home())} + {taxWord()}</option>)}
               </select>
             )}
             {wonDeals.length > 0 && (
@@ -431,7 +431,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 value=""
                 onChange={e => {
                   const c = contacts.find(x => String(x.id) === e.target.value);
-                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company)));
+                  if (c) setEditing(draftFromDeal(c as any, termsFor(c, settings.termsDays), startingVat(settings.company, c)));
                 }}
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200"
               >
@@ -577,14 +577,14 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
           <div className="space-y-3">
           <p className="text-xs text-slate-300">
-            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), home())} + VAT). Check before billing it, so they aren’t charged twice.
+            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), home())} + {taxWord()}). Check before billing it, so they aren’t charged twice.
           </p>
           <ul className="space-y-1.5">
             {checking.found.slice(0, 8).map(i => {
               const tot = invoiceTotals(i);
               return (
                 <li key={i.id} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300">
-                  <span><b className="font-mono">{i.number || 'Draft'}</b> · {ukDate(i.issueDate || i.createdAt.slice(0, 10))} · {formatMoney(tot.net, i.currency)} + VAT · {STATUS_LABEL[displayStatus(i, t)]}{tot.netGBP === orderNet(checking.order) ? ' · same amount' : ''}</span>
+                  <span><b className="font-mono">{i.number || 'Draft'}</b> · {ukDate(i.issueDate || i.createdAt.slice(0, 10))} · {formatMoney(tot.net, i.currency)} + {taxWord()} · {STATUS_LABEL[displayStatus(i, t)]}{tot.netGBP === orderNet(checking.order) ? ' · same amount' : ''}</span>
                   <button
                     onClick={async () => {
                       try {
@@ -642,7 +642,9 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
   const pickCustomer = (id: string) => {
     const c = contacts.find(x => String(x.id) === id);
     if (!c) return;
-    set({ contactId: c.id, contactSyncId: (c as any).syncId, customerName: c.company || c.name, customerEmail: c.email, billingAddress: c.billingAddress || '', termsDays: termsFor(c, defaultTerms), currency: (c as any).currency || inv.currency, source: (c as any).leadSource || (c as any).source || inv.source });
+    // Lines still on the last customer's starting rate move to this one's.
+    const was = startingVat(company, contacts.find((x) => x.id === inv.contactId)), next = startingVat(company, c);
+    set({ ...(was !== next ? { lines: inv.lines.map((l) => (l.vatCode === was ? { ...l, vatCode: next } : l)) } : {}), contactId: c.id, contactSyncId: (c as any).syncId, customerName: c.company || c.name, customerEmail: c.email, billingAddress: c.billingAddress || '', termsDays: termsFor(c, defaultTerms), currency: (c as any).currency || inv.currency, source: (c as any).leadSource || (c as any).source || inv.source });
   };
 
   const getRate = async () => {
@@ -701,21 +703,21 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
 
       <div className="mt-4 space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
-          <span>Description</span><span>Qty</span><span>Unit price</span><span>{ukTax() ? 'VAT' : 'Tax'}</span><span className="text-right">Amount</span><span />
+          <span>Description</span><span>Qty</span><span>Unit price</span><span>{TaxWord()}</span><span className="text-right">Amount</span><span />
         </div>
         {inv.lines.map((l, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_24px] sm:grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center rounded-lg border border-slate-800 p-2 sm:border-0 sm:p-0">
             <input className={`${input} col-span-3 sm:col-span-1`} aria-label="Description" value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What you supplied" />
             <input className={input} aria-label="Quantity" type="number" min={0} step="any" value={l.quantity} onChange={e => setLine(i, { quantity: Number(e.target.value) })} />
             <input className={`${input} col-span-2 sm:col-span-1`} aria-label="Unit price" type="number" min={0} step="any" value={l.unitPrice} onChange={e => setLine(i, { unitPrice: Number(e.target.value) })} />
-            <select className={input} aria-label={ukTax() ? 'VAT' : 'Tax'} value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
-              {VAT_CODES.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
+            <select className={input} aria-label={TaxWord()} value={l.vatCode} onChange={e => setLine(i, { vatCode: e.target.value as any })}>
+              {codesFor(l.vatCode).map(v => <option key={v.code} value={v.code}>{v.label}</option>)}
             </select>
             <span className="text-right font-mono text-xs">{formatMoney(lineNet(l), inv.currency)}</span>
             <button type="button" disabled={inv.lines.length === 1} onClick={() => set({ lines: inv.lines.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-rose-400 disabled:opacity-30" aria-label="Remove line"><X className="w-4 h-4" /></button>
           </div>
         ))}
-        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: startingVat(company) }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
+        <button type="button" onClick={() => set({ lines: [...inv.lines, { description: '', quantity: 1, unitPrice: 0, vatCode: startingVat(company, contacts.find((c) => c.id === inv.contactId)) }] })} className={`${btn} bg-slate-800 text-slate-200`}><Plus className="w-3.5 h-3.5" /> Add line</button>
       </div>
 
       <div className="mt-4 grid md:grid-cols-2 gap-3 items-start">
@@ -724,13 +726,13 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         </label>
         <div className="text-xs space-y-1 font-mono">
           <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{formatMoney(tot.net, inv.currency)}</span></div>
-          {tot.byVat.filter(g => g.rate > 0).map(g => <div key={g.code} className="flex justify-between"><span className="text-slate-400">VAT at {g.rate}%</span><span>{formatMoney(g.vat, inv.currency)}</span></div>)}
+          {taxLines(tot.byVat).map(([what, n]) => <div key={what} className="flex justify-between"><span className="text-slate-400">{what}</span><span>{formatMoney(n, inv.currency)}</span></div>)}
           <div className="flex justify-between font-bold text-white text-sm"><span>Total</span><span>{formatMoney(tot.gross, inv.currency)}</span></div>
           {!isHome(inv.currency) && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In {booksInPounds() ? 'sterling' : home()}</span><span>{formatMoney(tot.grossGBP, home())}{ukTax() && ` (VAT ${formatMoney(tot.vatGBP, home())})`}</span></div>}
         </div>
       </div>
 
-      {!ukTax() && <p role="note" className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
+      {!ukTax() && <p role="note" className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{chargesTax() ? YOUR_RATES : NO_TAX}</p>}
       {vatProblem(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatProblem(inv.lines, company)}</p>}
       {lateInvoiceNote(inv, company, today()) && <p className="mt-3 text-xs text-amber-300">{lateInvoiceNote(inv, company, today())}</p>}
       {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">{ukTax() ? 'UK invoices must also show' : 'Invoices usually show'} {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
@@ -805,7 +807,7 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
         {field('Email', 'email', 'email')}
         {field('Phone', 'phone')}
         <label className="space-y-1 text-[11px] text-slate-400 md:col-span-3">Address<textarea className={input} rows={2} placeholder={here().addressExample} value={co.address || ''} onChange={e => setCo({ address: e.target.value })} /></label>
-        {ukTax() && field('VAT number', 'vatNumber')}
+        {(ukTax() || (country() !== 'GB' && country() !== 'XX' && !!here().taxNumber)) && field(here().taxNumber!, 'vatNumber')}
         {field(here().companyNumber, 'companyNumber')}
         {field('Bank name', 'bankName')}
         {here().bankCode && field(here().bankCode!, 'sortCode')}

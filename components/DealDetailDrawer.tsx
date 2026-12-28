@@ -1,5 +1,7 @@
 'use client';
 
+import { ukTax } from '../packages/storage/src/homeCurrency';
+import { chargesTax, codesFor, taxLabel, usualCode } from '../packages/storage/src/vat';
 import { locale } from '../packages/storage/src/country';
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
@@ -502,6 +504,13 @@ export default function DealDetailDrawer({
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-100"
                         />
                       </div>
+
+                      {!ukTax() && chargesTax() && (
+                        <div>
+                          <label className="text-xs text-slate-400 block mb-1" htmlFor="customer-tax">Tax they’re charged</label>
+                          <select id="customer-tax" value={formData.taxCode || ''} onChange={(e) => setFormData({ ...formData, taxCode: e.target.value || undefined })} className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-100"><option value="">The usual: {taxLabel(usualCode())}</option>{codesFor(formData.taxCode).filter((c) => c.code !== 'outside_scope').map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
+                        </div>
+                      )}
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Shipping Address</label>

@@ -8,7 +8,9 @@ import { ParseResult, parseCSV } from './importUtils';
 import { addRecord, listRecords } from './recordTables';
 import { newRecordId } from './contract/ids';
 import { Quote, QuoteLine, QuoteStatus } from './quoting';
-import { VAT_CODES, VatCode } from './vat';
+import { ukTax } from './homeCurrency';
+import { codeForPercent } from './taxRates';
+import { usualCode, VAT_CODES, VatCode } from './vat';
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
 const num = (v: string | undefined) => { const n = parseFloat(String(v ?? '').replace(/[£$€,\s%]/g, '')); return Number.isFinite(n) ? n : NaN; };
@@ -117,7 +119,8 @@ export function parseQuotesCSV(text: string): ParseResult<QuoteImport> {
     if (!(qty > 0) || !(price >= 0)) return errors.push(`Row ${row}: quantity or price isn't a number, skipped.`);
     const disc = c.disc !== -1 && r[c.disc] ? num(r[c.disc]) : 0;
     const vatRaw = (c.vat !== -1 ? r[c.vat] : '').toLowerCase().replace(/\s+/g, '');
-    const vatCode = (VAT_WORDS[vatRaw] || (VAT_CODES.find((v) => v.code === vatRaw)?.code) || 'standard') as VatCode;
+    const pct = /^\d+(\.\d+)?%?$/.test(vatRaw) ? parseFloat(vatRaw) : null, named = VAT_CODES.find((v) => v.label.toLowerCase().replace(/\s+/g, '') === vatRaw)?.code;
+    const vatCode = !ukTax() ? named ?? (pct !== null ? codeForPercent(pct) : vatRaw ? 'exempt' : usualCode()) : (VAT_WORDS[vatRaw] || (VAT_CODES.find((v) => v.code === vatRaw)?.code) || 'standard') as VatCode;
     const cost = c.cost !== -1 && r[c.cost] ? num(r[c.cost]) : NaN;
     let q = byRef.get(ref);
     if (!q) {

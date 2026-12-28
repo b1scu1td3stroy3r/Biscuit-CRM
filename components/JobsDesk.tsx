@@ -4,7 +4,7 @@
 // day start it, add photos, materials and hours, and have the customer sign.
 // Finished jobs are billed from Invoices. Works on a phone, and offline.
 
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -189,14 +189,14 @@ function BookingForm({ d, job, start, me, seesCosts, onClose }: { d: Data; job: 
       )}
       {quoted ? (
         <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
-          <p className="text-xs text-slate-300 sm:col-span-2">The customer agreed <b>{gbp(quote ? quoteTotals(quote).net : jobPrice(job!))}</b> before VAT, on quote {quote ? quoteLabel(quote) : job!.quote!.label}. That’s what the invoice will say, however long it takes.</p>
+          <p className="text-xs text-slate-300 sm:col-span-2">The customer agreed <b>{gbp(quote ? quoteTotals(quote).net : jobPrice(job!))}</b> before {taxWord()}, on quote {quote ? quoteLabel(quote) : job!.quote!.label}. That’s what the invoice will say, however long it takes.</p>
           {seesCosts && <label className={label}>What an hour costs you ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.costRate} onChange={(e) => set({ costRate: e.target.value })} /></label>}
         </div>
       ) : <div className={`${card} grid items-end gap-3 sm:grid-cols-3`}>
         <label className={label}>Charging<select className={input} value={f.pricing} onChange={(e) => set({ pricing: e.target.value as Job['pricing'] })}><option value="time">Time and materials</option><option value="fixed">A fixed price</option></select></label>
         {f.pricing === 'fixed'
-          ? <label className={label}>Price, before VAT ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.fixedPrice} onChange={(e) => set({ fixedPrice: e.target.value })} /></label>
-          : <label className={label}>Rate an hour, before VAT ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.rate} onChange={(e) => set({ rate: e.target.value })} /></label>}
+          ? <label className={label}>Price, before {taxWord()} ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.fixedPrice} onChange={(e) => set({ fixedPrice: e.target.value })} /></label>
+          : <label className={label}>Rate an hour, before {taxWord()} ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.rate} onChange={(e) => set({ rate: e.target.value })} /></label>}
         {seesCosts && <label className={label}>What an hour costs you ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.costRate} onChange={(e) => set({ costRate: e.target.value })} /></label>}
       </div>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -230,7 +230,7 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
         {(kit || job.repeat || job.quote) && <ul className="space-y-0.5 text-xs text-slate-300">
           {kit && <li>{job.equipmentWork === 'repair' ? 'Repair' : 'Service'} of {kit.name}{kit.serial ? `, ${kit.serial}` : ''}</li>}
           {job.repeat && <li>Repeats {howOften(job.repeat)}{job.repeat.end ? ` until ${ukDate(job.repeat.end)}` : ''}</li>}
-          {job.quote && <li>From quote {job.quote.label}{job.quote.deposit > 0 ? `, with a ${job.quote.depositPct}% deposit agreed (${gbp(job.quote.deposit)} with VAT)` : ''}</li>}
+          {job.quote && <li>From quote {job.quote.label}{job.quote.deposit > 0 ? `, with a ${job.quote.depositPct}% deposit agreed (${gbp(job.quote.deposit)} with ${taxWord()})` : ''}</li>}
         </ul>}
         <div className="flex flex-wrap gap-2">
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`} target="_blank" rel="noopener noreferrer" className={quiet}><MapPin className="h-4 w-4" /> Open in Google Maps</a>
@@ -261,7 +261,7 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
           {job.materials.length > 0 && <ul className="text-xs text-slate-300">{job.materials.map((m) => <li key={m.id}>{m.quantity} × {m.description}{m.sku ? ' (from stock)' : ''}</li>)}</ul>}
           {job.signature && receiptKind(job.signature.data) === 'image' && <figure className="text-xs text-slate-400"><img src={job.signature.data} alt={`Signature of ${job.signature.name}`} className="h-24 rounded-lg bg-white" /><figcaption className="mt-1">Signed by {job.signature.name}, {new Date(job.signature.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>}
           {seesCosts && <Costing job={job} />}
-          <p className="text-xs text-slate-400">{billed ? (inv?.number ? `On invoice ${inv.number}.` : 'On a draft invoice, in Invoices.') : jobPrice(job) > 0 ? `${gbp(jobPrice(job))} before VAT is ready to bill, from Invoices → Bill a job.` : 'There’s nothing to charge for on this job.'}</p>
+          <p className="text-xs text-slate-400">{billed ? (inv?.number ? `On invoice ${inv.number}.` : 'On a draft invoice, in Invoices.') : jobPrice(job) > 0 ? `${gbp(jobPrice(job))} before ${taxWord()} is ready to bill, from Invoices → Bill a job.` : 'There’s nothing to charge for on this job.'}</p>
           {!billed && <button onClick={() => { if (confirm('Reopen this job? Its stock goes back, and the customer needs to sign again.')) run(() => reopenJob(job.id, me?.name))(); }} className={quiet}>Reopen to correct it</button>}
         </div>
       )}

@@ -33,6 +33,7 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
+import { joinRates, sendRates, takeRates } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
 import { home } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
@@ -559,9 +560,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           throw new Error(syncErrorText(problem, s));
         }
         await joinCurrency(engine, s.spaceId);
+        joinRates(engine, s.spaceId);
         saved.currency = home();
       }
       sendZone(engine, s.spaceId);
+      sendRates(engine, s.spaceId);
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -588,6 +591,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
       checkCurrency(engine, s.spaceId);
       await takeZone(engine, s.spaceId);
+      await takeRates(engine, s.spaceId);
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
         for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);

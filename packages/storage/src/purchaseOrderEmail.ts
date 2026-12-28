@@ -4,9 +4,9 @@
 // buyer comes from the business's own invoice settings; what isn't filled in is
 // left out, never made up.
 
-import { locale } from './country';
+import { locale, taxWord } from './country';
 import type { CompanyDetails } from './invoicing';
-import { homeSign } from './homeCurrency';
+import { homeSign, ukTax } from './homeCurrency';
 
 export interface PurchaseOrderDocument {
   poNumber: string;
@@ -37,7 +37,7 @@ export const purchaseOrderLines = (po: Pick<PurchaseOrderDocument, 'lines' | 'it
 
 /** VAT to expect from the supplier at the standard rate, or null if they have no VAT number saved. */
 export function purchaseOrderVat(po: Pick<PurchaseOrderDocument, 'net' | 'vendorVatNumber'>): { vat: number | null; gross: number } {
-  const vat = po.vendorVatNumber?.trim() ? Math.round(po.net * 20) / 100 : null;
+  const vat = ukTax() && po.vendorVatNumber?.trim() ? Math.round(po.net * 20) / 100 : null;
   return { vat, gross: Math.round((po.net + (vat ?? 0)) * 100) / 100 };
 }
 
@@ -58,7 +58,7 @@ export function purchaseOrderEmail(po: PurchaseOrderDocument, company: CompanyDe
     '',
     ...purchaseOrderLines(po).flatMap((l) => [`Item:            ${l.name}`, `Quantity:        ${l.quantity}`, `Unit price:      ${each(l.unitCost)}`]),
     ...(vat === null
-      ? [`Total:           ${money(po.net)} before VAT. If you're registered for VAT, add it on your invoice.`]
+      ? [`Total:           ${money(po.net)} before ${taxWord()}. ${ukTax() ? "If you're registered for VAT, add it on your invoice." : `Add any ${taxWord()} on your invoice.`}`]
       : [`Net:             ${money(po.net)}`, `VAT at 20%:      ${money(vat)}`, `Total:           ${money(gross)}`]),
     ...(po.leadTimeDays ? [`Lead time:       ${po.leadTimeDays} working days`] : []),
     `Payment terms:   ${po.paymentTerms || 'as agreed'}`,

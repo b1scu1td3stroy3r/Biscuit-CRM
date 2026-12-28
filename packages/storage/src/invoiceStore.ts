@@ -273,7 +273,7 @@ export async function invoiceForContact(contact: Contact, opts: { prefix?: strin
   const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void').sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || (a.number || '').localeCompare(b.number || ''));
   const existing = mine.find((i) => isOpen(i)) ?? mine.find((i) => i.status === 'draft') ?? mine[0];
   if (!existing && isAlreadyInvoiced(fresh, [])) return null;
-  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company)), { prefix: opts.prefix, emailOptional: true });
+  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company, fresh as any)), { prefix: opts.prefix, emailOptional: true });
   await mirrorToContact(inv, [fresh]);
   return inv;
 }

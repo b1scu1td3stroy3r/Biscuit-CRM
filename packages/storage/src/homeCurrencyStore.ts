@@ -9,6 +9,7 @@
 
 import { booksDiffer, chosenCountry, chosenZone, country, COUNTRY_KEY, countryInfo, isCountry, isZone, setCountry, setZone, Where, zone, ZONE_KEY } from './country';
 import { db } from './db';
+import { settleRates } from './taxRateStore';
 import { home, HOME_CURRENCIES, HOME_KEY, setHome } from './homeCurrency';
 
 export const HOME_EVENT = 'biscuit:home-currency';
@@ -69,6 +70,7 @@ export async function chooseHome(currency: string): Promise<void> {
  */
 export async function settleHome(): Promise<boolean> {
   const currency = await settleCurrency(), where = await settleCountry(), clock = await settleZone();
+  await settleRates();
   return currency || where || clock;
 }
 

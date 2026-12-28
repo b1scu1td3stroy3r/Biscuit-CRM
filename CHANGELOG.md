@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Your own tax rates, outside the UK** (28 December 2026)
+- **Money → Tax rates:** type in the GST, HST, sales tax or VAT you charge, and Biscuit adds it to sales. A rate can have two taxes in it, such as GST and PST, each shown by name.
+- **It does the sums and nothing else.** It doesn't know what you should charge or on what. No accountant outside the UK has checked it yet.
+- **Customers** can have their own rate, or none.
+- Tax you can claim back on what you buy is kept apart. The rest is part of the cost.
+- See what you've charged and paid, by rate and by tax, for any dates. It isn't a tax return.
+- When a rate changes, stock, customers and repeat invoices move to the new one. Invoices already sent never change.
+- UK companies see nothing different. See [tax-rates.md](docs/tax-rates.md).
+
 **A business keeps its own clock** (28 December 2026)
 - In the US, Canada, Australia and New Zealand, choose your [time zone](docs/countries.md) with your country. You can change it later, and a team shares one.
 - **Rotas, booking pages, events, ticket hours and leave in Outlook** go by it, whatever the computer's clock says. Customers see whose time it is, such as "New Zealand time".

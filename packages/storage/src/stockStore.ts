@@ -16,7 +16,7 @@ import {
   poLines, poReceiptStatus, receive, skuFromName, stockStatus, threeWayMatch,
 } from './stock';
 import { newCheck } from './qualityChecks';
-import { postingsForPurchaseInvoice, splitNet } from './vat';
+import { buyCode, postingsForPurchaseInvoice } from './vat';
 import { batchKey, holdings, loose, movesOf, partsProblem, StockPart, suggest } from './warehouse';
 
 const now = () => new Date().toISOString();
@@ -208,7 +208,7 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
   const ref = `${inv.number} [PO: ${po.poNumber}]`;
   if (vatBasis === 'invoice') {
     // The label follows the VAT charged; the amount reclaimed is exactly what's on the invoice, whatever mix of rates it has.
-    const code = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+    const code = buyCode(net, vat);
     await db.journalEntries.bulkAdd(posting(postingsForPurchaseInvoice({ date: inv.date || dayHere(), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }), SOURCE.bill(`po-${poId}`)) as any);
   }
   // Orders sent by older versions left an estimated bill behind. The real invoice replaces it, or it would be paid twice.

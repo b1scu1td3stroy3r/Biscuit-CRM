@@ -8,13 +8,13 @@
 | Phone code | +44 | +353 | +1 | +1 | +61 | +64 |
 | Bank details on invoices | Sort code, account | IBAN | Routing number, account | Institution and transit, account | BSB, account | Account |
 | Paper | A4 | A4 | Letter | Letter | A4 | A4 |
-| Tax | VAT | None yet | None yet | None yet | None yet | None yet |
+| Tax | VAT | [Your own rates](tax-rates.md) | Your own rates | Your own rates | Your own rates | Your own rates |
 
 **Somewhere else** works as before: British dates, no tax, and public holidays you add yourself.
 
-## Biscuit still doesn't work out tax outside the UK
+## Tax outside the UK
 
-It adds none, and says so on every invoice. **If you have to charge VAT, GST, HST or sales tax, don't send invoices from here yet.** The same goes for payroll. See [home-currency.md](home-currency.md).
+Biscuit doesn't know another country's rules, so it adds no tax until you [type in your own rates](tax-rates.md). It makes no returns and does no payroll. See [home-currency.md](home-currency.md).
 
 ## Dates in files
 

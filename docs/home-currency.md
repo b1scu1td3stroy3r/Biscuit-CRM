@@ -10,11 +10,11 @@ This is the currency of the ledger and every total. You can still send an invoic
 
 UK tax is for a company [in the UK](countries.md) that keeps its books in pounds. One that hasn't said where it is counts as in the UK if it's in pounds. For any other:
 
-- No tax is added to anything. Invoice lines say **No tax**.
+- No tax is added until you [type in your own rates](tax-rates.md). Until then, invoice lines say **No tax**.
 - VAT returns, CIS, payroll, Income Tax and Gift Aid aren't there.
-- Tax on a supplier's bill or a receipt is part of the cost. It isn't kept apart to reclaim.
+- Tax on a supplier's bill or a receipt is part of the cost, unless one of your rates says you can claim it back.
 
-**If you have to charge VAT or sales tax, don't send invoices from here yet.** An Irish business registered for VAT, for example, would be sending invoices without it. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them out.
+**If you have to charge VAT or sales tax, add your rates before you send an invoice.** Biscuit can't tell you what they are. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them to you.
 
 Someone in the UK who keeps books in dollars would lose the UK parts too.
 
