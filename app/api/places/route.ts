@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { companySearchProblem } from '../../../lib/companySearch';
 import { SITE_URL } from '../../../lib/site';
-import { cleanPlaces, mapQuery, readNear, readSpots, whereUrl } from '../../../packages/storage/src/placesFinder';
+import { cleanPlaces, mapQuery, readNear, readSpots, readWhere } from '../../../packages/storage/src/placesFinder';
 
 export const maxDuration = 30;
 
@@ -19,9 +19,11 @@ export async function GET(request: Request) {
   if (refused) return no(refused.error, refused.status);
   const p = new URL(request.url).searchParams, where = p.get('where');
   if (where !== null) {
-    const url = whereUrl(where);
-    if (!url) return no('Give a town, or a postcode such as WA1.', 400);
+    const asked = readWhere(where);
+    if (!asked) return no('Give a town, or a postcode such as WA1.', 400);
     try {
+      const q = encodeURIComponent(asked.q);
+      const url = asked.in === 'places' ? `https://api.postcodes.io/places?limit=50&q=${q}` : asked.in === 'outcodes' ? `https://api.postcodes.io/outcodes/${q}` : `https://api.postcodes.io/postcodes/${q}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': WHO } });
       if (res.status === 404) return fine({ spots: [] });
       if (!res.ok) return no('Biscuit couldn’t look up that place. Try again shortly.', 502);

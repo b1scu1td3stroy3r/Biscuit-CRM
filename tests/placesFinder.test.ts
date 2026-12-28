@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../app/api/places/route';
-import { cleanPlaces, contactsIn, KINDS, knownPlaces, mapQuery, Place, readNear, readSpots, searchKinds, whereUrl } from '../packages/storage/src/placesFinder';
+import { cleanPlaces, contactsIn, KINDS, knownPlaces, mapQuery, Place, readNear, readSpots, readWhere, searchKinds } from '../packages/storage/src/placesFinder';
 import { addPlaces, fillContact } from '../packages/storage/src/companyFinderStore';
 import { db } from '../packages/storage/src/db';
 
@@ -14,10 +14,10 @@ describe('what and where', () => {
   it.each([['plumber', 'Plumbers and heating'], ['Plumbing', 'Plumbers and heating'], ['café', 'Cafés'], ['garage', 'Garages'], ['solicitors', 'Solicitors'], ['hairdresser', 'Hairdressers and barbers'], ['pub', 'Pubs and bars'], ['roofer', 'Roofers and scaffolders'], ['scaffolding', 'Roofers and scaffolders'], ['b&b', 'Hotels and guest houses'], ['dentist', 'Dentists'], ['electrician', 'Electricians'], ['accountants', 'Accountants'], ['vet', 'Vets'], ['builders', 'Builders']])('%s', (typed, label) => { expect(searchKinds(typed).map((k) => k.label)).toContain(label); });
   it('has one of each, with nothing that could change the question', () => { expect(new Set(KINDS.map((k) => k.id)).size).toBe(KINDS.length); for (const k of KINDS) for (const [key, v] of k.tags) { expect(key).toMatch(/^[a-z]+$/); expect(v).toMatch(/^[a-z_|]+$/); } expect(searchKinds('')).toEqual([]); expect(searchKinds('zzz')).toEqual([]); });
   it('reads a town or a postcode, and nothing else', () => {
-    expect(whereUrl(' wa1 ')).toBe('https://api.postcodes.io/outcodes/WA1');
-    expect(whereUrl('WA1 1AA')).toBe('https://api.postcodes.io/postcodes/WA11AA');
-    expect(whereUrl('St. Helens')).toBe('https://api.postcodes.io/places?q=St.%20Helens&limit=50');
-    for (const w of ['', 'x', '../admin', 'a?b=c', 'WA1/../x', 'a'.repeat(90), '12']) expect(whereUrl(w), w).toBeNull();
+    expect(readWhere(' wa1 ')).toEqual({ in: 'outcodes', q: 'WA1' });
+    expect(readWhere('WA1 1AA')).toEqual({ in: 'postcodes', q: 'WA11AA' });
+    expect(readWhere('St. Helens')).toEqual({ in: 'places', q: 'St. Helens' });
+    for (const w of ['', 'x', '../admin', 'a?b=c', 'WA1/../x', 'a'.repeat(90), '12']) expect(readWhere(w), w).toBeNull();
   });
   it('asks which, when towns share a name, biggest first', () => {
     const p = (name: string, county: string, type = 'Town') => ({ name_1: name, county_unitary: county, local_type: type, latitude: 52, longitude: -1 });

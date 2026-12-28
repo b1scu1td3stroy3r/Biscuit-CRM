@@ -39,11 +39,11 @@ export function searchKinds(typed: string, most = 10) {
 // ------------------------------------------------------------------ where
 
 const POSTCODE = /^([A-Z]{1,2}\d[A-Z\d]?)(?: ?(\d[A-Z]{2}))?$/;
-/** Where to ask postcodes.io about, or null if it can't be a place. */
-export function whereUrl(where: string): string | null {
+/** What to ask postcodes.io about, or null if it can't be a place. The route puts it in an address. */
+export function readWhere(where: string): { in: 'postcodes' | 'outcodes' | 'places'; q: string } | null {
   const w = where.replace(/\s+/g, ' ').trim(), p = POSTCODE.exec(w.toUpperCase());
-  if (p) return `https://api.postcodes.io/${p[2] ? `postcodes/${p[1]}${p[2]}` : `outcodes/${p[1]}`}`;
-  return /^[\p{L}][\p{L} '’.-]{1,59}$/u.test(w) ? `https://api.postcodes.io/places?q=${encodeURIComponent(w)}&limit=50` : null;
+  if (p) return p[2] ? { in: 'postcodes', q: `${p[1]}${p[2]}` } : { in: 'outcodes', q: p[1] };
+  return /^[\p{L}][\p{L} '’.-]{1,59}$/u.test(w) ? { in: 'places', q: w } : null;
 }
 const inUK = (lat: unknown, lon: unknown): boolean => typeof lat === 'number' && typeof lon === 'number' && lat >= 49 && lat <= 61.5 && lon >= -9 && lon <= 2.5;
 const SETTLED: Record<string, number> = { 'Capital City': 0, City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4, 'Other Settlement': 5 };
