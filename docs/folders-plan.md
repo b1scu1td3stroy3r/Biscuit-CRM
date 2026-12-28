@@ -147,15 +147,7 @@ If that isn't good enough, start a new company folder by hand and delete the old
 
 ## Then branches
 
-Only once two folders work for a real business. A branch is a folder of customers, with their quotes, jobs, stock and invoices. This is what makes thousands of people possible.
-
-It's harder, because the kind no longer decides: Leeds and Bristol both have customers.
-
-- **Each record carries its folder**, and one that doesn't say is never sent anywhere.
-- **Links cross folders for real**, so "In Bristol. Ask Sam" appears on ordinary screens.
-- **Moving a customer** makes a copy with a new ID and leaves a note, as in [the design](groups-and-bigger-companies.md#moving-a-record). The files it leaves behind still hold the old words.
-- **Finance reads every branch.** With 100 branches, that's a lot of folders for one computer. It's the best reason for a server the company runs itself.
-- **Staff and messages stay in Everyone**, so in a company of 5,000 that folder is still too big. Messages will probably need folders by team. This isn't solved.
+Only once two folders work for a real business. **[The plan for branches](branches-plan.md) has the detail**, and changes what was here before: each branch is a workspace of its own instead of a label on every record, and they share one Company folder that most people can only read.
 
 **The numbers to work to:** aim for 50 people writing to one folder, and warn at 100. Each folder adds about two requests a minute, so someone in three folders makes about 30 every five minutes. SharePoint allows a person 3,000.
 
@@ -172,7 +164,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 | 5 | The screens that need the books say "In Money. Ask Jo", and nothing done without them writes to them. **Built** (`inMoney.ts`, `addToBooks.ts` and `components/InMoney.tsx`) | No |
 | 6 | Make Money, switch over, and clean the old files. **Built** (`sync/moneyFolder.ts`, `moveBooks` in `sync/teamSync.ts` and `cleanFiles` in `sync/engine.ts`) | **This is where it goes live**, marked experimental |
 | 7 | Joining, leaving, and removing records from a computer. **Built** (`sync/moneyFolder.ts`) | Needed before anyone relies on it |
-| 8 | Branches | A plan of its own first |
+| 8 | Branches | [A plan of its own first](branches-plan.md) |
 
 ## Proving it
 

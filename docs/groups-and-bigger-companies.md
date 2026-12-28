@@ -18,7 +18,7 @@ One Biscuit, not a small one and a big one. A sole trader sees none of this.
 | :--- | :--- | :--- |
 | 1 | How are the companies in a group kept apart? | **Each has its own database in the browser, and its own shared space.** Not a company column on every record |
 | 2 | How are departments kept apart? | **A separate shared folder for each group of records**, with Google, Microsoft or your server deciding who can open it |
-| 3 | Which folders to begin with? | **Two: Everyone and Money.** Customers folders for branches after that. See [the plan](folders-plan.md) |
+| 3 | Which folders to begin with? | **Two: Everyone and Money.** See [the plan](folders-plan.md). [Branches](branches-plan.md) after that |
 | 4 | What does someone see when a record points at one they can't open? | **"In Money. Ask Jo."** Never a blank, and never a guess |
 | 5 | Can a record move from one folder to another? | **Yes, as a copy with a new ID and a note saying where it went.** Say plainly that the old folder keeps its old copy |
 | 6 | How does head office see the whole group? | **Each company sends it a locked file of totals**, as they can to an accountant now |
@@ -55,7 +55,7 @@ Roles in Biscuit tidy the screens. They protect nothing, because everything in a
 
 Invoices are with customers, not money, because sales and service need to see whether one's paid. Wages stay where they are now: on the computer that recorded them.
 
-A branch or region is another **Customers** folder. Leeds never receives Bristol's.
+A branch or region is kept apart too, so Leeds never receives Bristol's. [The plan for branches](branches-plan.md) makes each one a workspace of its own, not another Customers folder.
 
 **Every record has one home.** Its kind decides which, and if you can open two of the same kind, Biscuit asks when you make it.
 
@@ -149,8 +149,8 @@ It would be the same Biscuit code, reading the same folders with an account of i
 1. **Several companies:** add, name and switch. **Built**, with separate backups.
 2. **Home currency** for each company. **Built**, without any tax outside the UK.
 3. **Asking only for what's new**, on Google and Microsoft. **Built**, not tried on real accounts.
-4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff. [Planned](folders-plan.md).
-5. **Customers folders** for branches, links across them, and moving.
+4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff. [Built, and experimental](folders-plan.md).
+5. **Branches**, sharing one Company folder. [Planned](branches-plan.md).
 6. **Group file** and the head office view, once an accountant has agreed the rules.
 7. **A company-run server.**
 
