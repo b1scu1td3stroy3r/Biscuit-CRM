@@ -23,6 +23,7 @@ describe('the list', () => {
     expect(kinds.length).toBeGreaterThan(15);
     const missing = kinds.filter(([, k]) => /^[A-Z_]+$/.test(k) || k.startsWith("'")).map(([f, k]) => [f, k.startsWith("'") ? k.slice(1, -1) : named.get(k) ?? k]).filter(([, k]) => !FOLDER_OF.has(k));
     expect(missing).toEqual([]);
+    for (const k of ['chatGrant', 'lockGrant']) { expect(named.size && [...named.values()]).toContain(k); expect(FOLDER_OF.has(k)).toBe(true); } // SORTS[sort].type
     // The rest take the kind from a record or a table that's already on it.
     expect([...new Set(kinds.map(([, k]) => k).filter((k) => !/^[A-Z_]+$/.test(k) && !k.startsWith("'")))].sort()).toEqual(['SORTS[sort].type', 'r.entityType', 'spec.entityType', 'type']);
   });
@@ -74,6 +75,10 @@ describe('two folders', () => {
     old.put('every', 'transaction', 'b9', { id: 'b9', note: 'from an old version' }); await old.push();
     const e = engine('fin', 'a', 'every', ['everyone']), bills = table([]); await e.sync('every');
     expect(await applyRemoteChanges(e, bills, BILLS, 'every', { known: {} })).toEqual({ added: 0, updated: 0, removed: 0 }); expect(bills.rows).toEqual([]);
+  });
+  it('leaves wages alone when it’s the other folder’s turn', async () => {
+    const { engine } = setup(), row = { id: 'w1', category: 'Payroll', syncId: 's1', synced: true }, bills = table([{ ...row }]);
+    expect(await withdrawPrivate(engine('fin', 'a', 'every', ['everyone']), bills, BILLS, 'every', { known: { s1: true } }, false)).toBe(0); expect(bills.rows).toEqual([row]);
   });
   it('one folder still holds everything', async () => {
     const { engine, words } = setup(), e = engine('fin', 'a', 'every', ALL_FOLDERS), meta = { known: {} };
