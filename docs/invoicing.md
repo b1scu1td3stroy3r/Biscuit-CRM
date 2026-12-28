@@ -40,7 +40,7 @@ Recording a sale or a payment puts it in the books at the same time. If somethin
 
 - **Put them in the books** adds the ones you've ticked. Nothing's ever added by itself.
 - **What goes in** shows the accounts it would use, the tax, and what it does to your VAT return.
-- **Is this already in?** appears when the same amount went into the bank within a week of the payment. It isn't ticked, so it stays out unless you say it's different money.
+- **Is this already in?** appears when the same amount went into the bank within a week of the payment. It isn't ticked, so it stays out unless you say it's different money. If that money was recorded as a sale, the invoice's own sale isn't ticked either, because adding it would count the income twice. If you leave it out, ask your accountant to check the VAT: money recorded straight from the bank may not have the right VAT on it.
 - **Leave them out** if they're in your accounts some other way. You can bring them back.
 - **Check the dates first.** The invoice's date decides which VAT return a sale is in, or the day you were paid if your VAT is on cash accounting. Biscuit doesn't keep a record of the VAT returns you've sent. If something falls inside one, untick it and leave it for your accountant. They'll [correct it](https://www.gov.uk/submit-vat-return/correct-errors-in-your-vat-return) on your next return, or tell HMRC if it's a large amount.
 - A payment can't go in without its sale, or the customer would look as if they were in credit.

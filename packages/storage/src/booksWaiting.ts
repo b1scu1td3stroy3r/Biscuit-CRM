@@ -38,10 +38,12 @@ export interface Waiting {
   lines: { debit: string; credit: string; amount: number; vat?: string }[];
   /** VAT in it: more to pay, or less if it's below nothing. */
   vat: number;
-  /** Money already in the books that could be the same payment. */
+  /** Money already in the books that could be the same payment, or the money for this sale. */
   like?: string;
+  /** That money was recorded as income, so adding the sale would count it twice. */
+  asSale?: boolean;
 }
-type Found0 = Omit<Waiting, 'lines' | 'vat' | 'like'>; // before it's written out for a person
+type Found0 = Omit<Waiting, 'lines' | 'vat' | 'like' | 'asSale'>; // before it's written out for a person
 type Found = Found0 & { /** The sale this goes with, if that isn't in the books either. */ needs?: string; entries?: Omit<JournalEntry, 'id'>[]; bill?: Record<string, unknown> };
 
 /** A colleague's invoice can arrive a moment before its entries. */
@@ -130,20 +132,20 @@ async function find(now: number): Promise<Found[]> {
 /** What a sale comes to, whichever way round its entries go. */
 const total = (es: { amount: number }[]) => Math.round(es.reduce((a, e) => a + e.amount * 100, 0)) / 100;
 
-/** A payment's money, if something for the same amount went in the bank within a week, and it isn't this one. */
-function alike(f: Found, ledger: JournalEntry[]): string | undefined {
+/** Something for the same amount that went in the bank within a week of a payment. Not another invoice's payment, which is known to be that. */
+function alike(f: Found, ledger: JournalEntry[]): Pick<Waiting, 'like' | 'asSale'> | undefined {
   if (f.kind !== 'payment') return undefined;
   const money = (e: { debitAccount: string }) => /^12/.test(accountCode(e.debitAccount));
   const p = Math.round((f.entries ?? []).filter((e) => money(e)).reduce((t, e) => t + e.amount * 100, 0)), day = Date.parse(f.date);
   const by = new Map<string, JournalEntry[]>();
-  for (const e of liveEntries(ledger)) if (money(e) && Math.abs(Date.parse(e.entryDate) - day) <= 7 * 86_400_000) { const k = e.posting || String(e.id); by.set(k, [...(by.get(k) ?? []), e]); }
-  const hit = [...by.values()].find((es) => Math.round(es.reduce((t, e) => t + e.amount * 100, 0)) === p)?.[0];
-  return hit && [hit.reference, hit.memo].filter(Boolean).join(', ') + `|${hit.entryDate}`;
+  for (const e of liveEntries(ledger)) if (money(e) && !e.source?.startsWith('pay:') && Math.abs(Date.parse(e.entryDate) - day) <= 7 * 86_400_000) { const k = e.posting || String(e.id); by.set(k, [...(by.get(k) ?? []), e]); }
+  const hits = [...by.values()].filter((es) => Math.round(es.reduce((t, e) => t + e.amount * 100, 0)) === p), sale = hits.find((es) => es.some(isSale)), hit = (sale ?? hits[0])?.[0];
+  return hit && { like: [hit.reference, hit.memo].filter(Boolean).join(', ') + `|${hit.entryDate}`, ...(sale ? { asSale: true } : {}) };
 }
-const inWords = ({ entries, bill: _b, needs: _n, ...w }: Found, like?: string): Waiting => {
+const inWords = ({ entries, bill: _b, needs: _n, ...w }: Found, like?: Pick<Waiting, 'like' | 'asSale'>): Waiting => {
   const pence = (test: RegExp, k: 'debitAccount' | 'creditAccount') => (entries ?? []).reduce((t, e) => t + (test.test(accountCode(e[k])) ? Math.round(e.amount * 100) : 0), 0);
   const vat = pence(/^220[01]$/, 'creditAccount') - pence(/^220[01]$/, 'debitAccount');
-  return { ...w, lines: (entries ?? []).map((e) => ({ debit: e.debitAccount, credit: e.creditAccount, amount: e.amount, ...(e.vatCode ? { vat: String(e.vatCode) } : {}) })), vat: vat / 100 || 0, ...(like ? { like } : {}) };
+  return { ...w, lines: (entries ?? []).map((e) => ({ debit: e.debitAccount, credit: e.creditAccount, amount: e.amount, ...(e.vatCode ? { vat: String(e.vatCode) } : {}) })), vat: vat / 100 || 0, ...like };
 };
 
 const leftOut = async (): Promise<string[]> => { const v = (await db.settings.get(LEFT_OUT))?.value; return Array.isArray(v) ? v : []; };
@@ -151,7 +153,10 @@ const leftOut = async (): Promise<string[]> => { const v = (await db.settings.ge
 /** What isn't in the books. Null if this computer can't tell. `left`: what somebody has said to leave out. */
 export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting[]; left: Waiting[]; basis: 'invoice' | 'cash' } | null> {
   if (!seesAllTheBooks()) return null;
-  const out = new Set(await leftOut()), found = await find(now), ledger = found.some((f) => f.kind === 'payment') ? await db.journalEntries.toArray() : [], all = found.map((f) => inWords(f, alike(f, ledger)));
+  const out = new Set(await leftOut()), found = await find(now), ledger = found.some((f) => f.kind === 'payment') ? await db.journalEntries.toArray() : [], likes = new Map(found.map((f) => [f.key, alike(f, ledger)]));
+  // If a payment's money went in as a sale, the sale it goes with is in already too.
+  for (const f of found) { const l = likes.get(f.key); if (l?.asSale && f.needs) likes.set(f.needs, l); }
+  const all = found.map((f) => inWords(f, likes.get(f.key)));
   return { waiting: all.filter((w) => !out.has(w.key)), left: all.filter((w) => out.has(w.key)), basis: await currentVatBasis() };
 }
 
