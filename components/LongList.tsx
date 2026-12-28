@@ -5,6 +5,7 @@
 // Searching and filtering still look through everything: only the drawing is cut short.
 
 import React, { useState } from 'react';
+import { locale } from '../packages/storage/src/country';
 
 interface Props<T> {
   items: T[];
@@ -21,7 +22,7 @@ export default function LongList<T>({ items, on = '', step = 100, columns, child
   const shown = state.on === on ? state.shown : step;
   const left = items.length - shown;
   const show = (n: number) => setState({ on, shown: n });
-  const number = (n: number) => n.toLocaleString('en-GB');
+  const number = (n: number) => n.toLocaleString(locale());
   const button = 'rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800';
   const more = left > 0 && (
     <div className="flex flex-wrap items-center justify-center gap-2 p-3 text-xs text-slate-400">

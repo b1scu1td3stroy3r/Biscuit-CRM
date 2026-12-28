@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Sign out everywhere** (28 December 2026)
+- For a lost or stolen computer: **More → Sign out everywhere** ends your Google or Microsoft sign-in with Biscuit on every computer, including this one. One that's in use can carry on for up to an hour.
+- It then lists what only you can do, such as changing your password and expiring a Stripe key.
+- **It can't delete records already on a computer.** A computer that uses Microsoft goes back to the sign-in page. One that uses Google stops syncing, backing up and sending, but what's on it can still be seen.
+- With Microsoft, it keeps a small file called signed-out.json in Biscuit's folder in your OneDrive. Leave it there. A work account with no OneDrive can't use this, and Biscuit says where to go instead. See [sign-out-everywhere.md](docs/sign-out-everywhere.md).
+
 **A month-end check** (28 December 2026)
 - Money or Finance → For your accountant → **Month-end check**: whether what customers and suppliers owe agrees with the ledger on any day you choose, what your bank statement should say, and entries that can't be right. Where something's out, it says by how much and which invoice or bill to look at first. It changes nothing.
 - **Still using another system?** Type its figures beside Biscuit's and see each difference. Save the whole check as a spreadsheet for your accountant.

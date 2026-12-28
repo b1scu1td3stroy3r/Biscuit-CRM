@@ -138,6 +138,7 @@ import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
 import LongList from './LongList';
+import SignOutEverywhere, { OPEN_SIGN_OUT_EVERYWHERE } from './SignOutEverywhere';
 import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
 import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
@@ -673,6 +674,8 @@ function Dashboard() {
     // Start again from nothing: no records left in this page's memory.
     window.location.replace('/');
   };
+
+  const signOutEverywhere = () => { window.dispatchEvent(new Event(OPEN_SIGN_OUT_EVERYWHERE)); };
 
   const handleDisconnectGoogle = () => {
     disconnectGoogle();
@@ -1244,6 +1247,7 @@ function Dashboard() {
       more('Help and support', 'it_helpdesk'),
       { label: 'Show everything', text: 'Every department’s screens. Come back any time.', onPick: () => chooseView('full') },
       { label: 'Sign out', onPick: handleSignOut },
+      ...(isSample() ? [] : [{ label: 'Sign out everywhere', text: 'If a computer’s been lost or stolen', onPick: signOutEverywhere }]),
     ] },
   ];
 
@@ -1346,6 +1350,7 @@ function Dashboard() {
               </select>
               <button onClick={() => chooseView('simple')} className="whitespace-nowrap text-[11px] text-slate-400 hover:text-slate-200 underline">Simple view</button>
               <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+            {!isSample() && <button onClick={signOutEverywhere} title="If a computer’s been lost or stolen" className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out everywhere</button>}
             </div>
         ) : (
           <div className="flex items-center gap-2">
@@ -1362,6 +1367,7 @@ function Dashboard() {
               </span>
             )}
             <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+            {!isSample() && <button onClick={signOutEverywhere} title="If a computer’s been lost or stolen" className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out everywhere</button>}
           </div>
         )}
 
@@ -1929,6 +1935,7 @@ function Dashboard() {
         />
       )}
 
+      {!isSample() && <SignOutEverywhere onSignOut={handleSignOut} />}
       <NewerBiscuit />
       <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}

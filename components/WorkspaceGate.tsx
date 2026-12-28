@@ -19,7 +19,7 @@ import { accountOf as savedAccount, Identity, loadIdentity, localIdentity, saveI
 import { db } from '../packages/storage/src/db';
 import { settleHome } from '../packages/storage/src/homeCurrencyStore';
 import { SAMPLE_OWNER, seedSampleBusiness } from '../packages/storage/src/sampleBusiness';
-import { connectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
+import { connectMicrosoft, ensureMicrosoftSession, ENDED_NOTE } from '../packages/storage/src/microsoftSync';
 import {
   accessFor, Account, addOwner, currentWorkspace, dropNameOnlyOwners, forgetWorkspace, maskLabel, reloadOnAccountChange, repairWorkspace, requestLink, startSampleWorkspace, startSeparateWorkspace, switchWorkspace, takeLinkRequest, workspaceSettings,
 } from '../packages/storage/src/workspace';
@@ -62,6 +62,11 @@ async function dropOtherConnections(keep: Account['provider']) {
   const done = await Promise.allSettled(jobs);
   // If any of these fail, stop: the last person's tax or card connection could still be live.
   if (done.some((d) => d.status === 'rejected' || !(d.value as Response).ok)) throw new Error('offline');
+}
+
+/** Whether they're here because they signed out everywhere, on another computer. Said once. */
+function endedNote() {
+  try { const was = sessionStorage.getItem(ENDED_NOTE); sessionStorage.removeItem(ENDED_NOTE); return !!was; } catch { return false; }
 }
 
 async function signOutCompletely() {
@@ -199,7 +204,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
       if (!account) {
         if (fresh) saveIdentity(null); // can't tell who this is, so don't assume it's the last person
         if (result) window.history.replaceState(null, '', window.location.pathname);
-        return setState({ at: 'signed-out', error: fresh ? 'Signed in, but Biscuit could not check which account it was. Try again.' : result ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
+        return setState({ at: 'signed-out', error: fresh ? 'Signed in, but Biscuit could not check which account it was. Try again.' : endedNote() ? 'You signed out everywhere, so this computer was signed out too. Your records are still here: sign in again to open them.' : result ? RESULT_TEXT[result] || RESULT_TEXT.error : undefined });
       }
       // An owner from before owners were kept: the last Google account used here.
       const hint = localStorage.getItem('biscuit_crm_user_email');

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { RT_COOKIES, RT_MAX_AGE, refreshCookieOptions } from '../../../../../lib/authCookies';
-import { openToken, sealToken } from '../../../../../lib/tokenSeal';
+import { openSession, sealSession } from '../../../../../lib/signedOut';
 import { grantedExtras } from '../../../../../lib/extraScopes';
 import { GOOGLE_TOKEN } from '../../../../../lib/googleAuth';
 import { isConfigError, logTokenFailure } from '../../../../../lib/oauthPkce';
@@ -19,7 +19,7 @@ export async function POST() {
 
     // Read the refresh token from the HttpOnly cookie — never from the client.
     const cookieStore = await cookies();
-    const opened = openToken('google', cookieStore.get(RT_COOKIES.google)?.value);
+    const opened = openSession('google', cookieStore.get(RT_COOKIES.google)?.value);
     if (!opened) {
       const none = NextResponse.json({ error: 'No active session.' }, { status: 401 });
       // A cookie that won't decrypt (tampered, or the key changed) is cleared.
@@ -64,7 +64,7 @@ export async function POST() {
     const response = NextResponse.json({ access_token: data.access_token, expires_in: data.expires_in, ...grantedExtras('google', data.scope) });
     // A new token, or one saved before encryption, is written back encrypted.
     if (rotated || opened.legacy) {
-      response.cookies.set(RT_COOKIES.google, sealToken('google', rotated || refreshToken), refreshCookieOptions(RT_MAX_AGE));
+      response.cookies.set(RT_COOKIES.google, sealSession('google', rotated || refreshToken, opened.since), refreshCookieOptions(RT_MAX_AGE));
     }
     return response;
   } catch {
