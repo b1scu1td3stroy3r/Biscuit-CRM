@@ -13,7 +13,7 @@ const MONEY = [
   'journalEntry', 'bankLine', 'ledgerSharing',
   'transaction', 'giftAidClaim',
   // Suppliers' bank details, and who confirmed them.
-  'bankRule', 'bankVote',
+  'bankRule', 'bankVote', 'booksOnly',
 ];
 
 const EVERYONE = [

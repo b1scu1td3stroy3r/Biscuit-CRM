@@ -9,6 +9,22 @@
 - **Changed:** making a ready-made app for other people now takes someone who manages people, or the MD. Anyone can still make one for themselves, or make a board for others.
 - An app isn't a lock: with team sync on, everyone in the shared space still receives the records.
 
+**Somebody in the team could make everyone's books disappear: fixed** (28 December 2026)
+- **This affected any team that shares its accounts, from #284 until this version.** Anyone who can change files in the shared folder could write a note saying the books had moved. Every computer then dropped its copy, the MD's too, with no way back on the screen. The records were still in the shared folder's files.
+- Now nothing's dropped while the books are still there, and an MD's or Finance's copy is only hidden until they agree. Biscuit says who wrote the note, and a director can press one button to put it right.
+- A director can also stop a move that didn't finish, even if whoever started it has changed their settings.
+- The Money folder can't be chosen as the one everyone uses. Before, what that person did never reached their team.
+- While the books are moving, the screen no longer says they've arrived. On your own server or a shared drive, it reminds you that the backup you've just made has all of the books in it.
+- **If your books vanished with this fault, reload Biscuit on every computer.** If they don't come back, restore your last backup.
+
+**Taking someone out of the Money folder** (28 December 2026)
+- Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.
+- Nothing's removed if the folder was deleted by mistake, or if they've only lost their connection. Anything they'd done that never reached the team is listed for them, and kept for eight days.
+- **A computer that never goes online again keeps what it had, and so do backups.** Biscuit can't reach those.
+- Someone joining the Money folder could see £0 or part of the figures while the books were still arriving. Now it says they're on their way.
+- Biscuit warns when only one person has opened the folder in the last 30 days, because nobody else's backups have the books in.
+- Team sync no longer says "Switch sync on to start" once it's on.
+
 **Update your website with one button** (28 December 2026)
 - Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
 - Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
@@ -21,7 +37,7 @@
 - Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.
 - Everyone needs to have opened this version, the accounts have to be shared, and you need a backup from the last hour. If it's stopped part way, press the button again.
 - Each computer cleans the books out of its own old files. Google and Microsoft keep deleted files for a while, and a computer that's never opened again keeps its old ones there. Biscuit lists whose are left.
-- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint, and it doesn't yet remove the books from someone who's later taken out of the folder. See [the plan](docs/folders-plan.md).
+- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint. See [the plan](docs/folders-plan.md).
 - Turning team sync off and on could undo a change made to its settings since you opened the window. It can't now.
 
 **Ready for people who can't open the books** (28 December 2026)

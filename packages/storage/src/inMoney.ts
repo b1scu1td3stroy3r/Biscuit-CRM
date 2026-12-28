@@ -9,7 +9,7 @@
 // invoice says what happened, and somebody who can open Money puts it in the
 // books (booksWaiting.ts).
 //
-// Nothing in Biscuit sets this yet.
+// Team sync sets this once a team has moved its books (sync/teamSync.ts).
 
 import { isSample } from './workspace';
 
@@ -20,6 +20,8 @@ export const IN_MONEY_EVENT = 'biscuit-in-money';
 export interface InMoney {
   /** Who can open it. */
   ask: string;
+  /** This computer can open it, and hasn't had all of it yet. Half a ledger is as wrong as none. */
+  arriving?: boolean;
 }
 
 /**
@@ -30,15 +32,17 @@ export function inMoney(): InMoney | null {
   if (isSample()) return null; // made-up books, and all of them are here
   try {
     const s = JSON.parse(globalThis.localStorage?.getItem('biscuit_team_sync') || 'null');
-    if (!s?.spaceId || !s.inMoney || s.money) return null;
-    return { ask: String(s.inMoney.ask ?? '').trim().slice(0, 80) || 'someone who can open it' };
+    // `lost`: it was using them, and the storage has said it can't any more. Hidden from then on, and removed later.
+    const away = s?.money ? s.lost ?? s.arriving : s?.inMoney;
+    if (!s?.spaceId || !away) return null;
+    return { ask: String(away.ask ?? '').trim().slice(0, 80) || 'someone who can open it', ...(s.money && !s.lost ? { arriving: true } : {}) };
   } catch { return null; }
 }
 
-export const askFor = (m: InMoney) => `In Money. Ask ${m.ask}.`;
+export const askFor = (m: InMoney) => (m.arriving ? 'The books are on their way.' : `In Money. Ask ${m.ask}.`);
 
 /** For what can't be done without the books. Throws in words a person can act on. */
 export function needBooks(what = 'This needs the books'): void {
   const m = inMoney();
-  if (m) throw new Error(`${what}, which are in Money. Ask ${m.ask}.`);
+  if (m) throw new Error(m.arriving ? `${what}, which are still on their way to this computer. Try again once they’re here.` : `${what}, which are in Money. Ask ${m.ask}.`);
 }

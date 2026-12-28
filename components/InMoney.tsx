@@ -10,7 +10,7 @@ import { askFor, IN_MONEY_EVENT, InMoney, inMoney } from '../packages/storage/sr
 export function useInMoney(): InMoney | null {
   const [m, setM] = useState(inMoney);
   useEffect(() => {
-    const look = () => setM((was) => { const now = inMoney(); return was?.ask === now?.ask ? was : now; });
+    const look = () => setM((was) => { const now = inMoney(); return was?.ask === now?.ask && was?.arriving === now?.arriving ? was : now; });
     look();
     window.addEventListener(IN_MONEY_EVENT, look);
     window.addEventListener('storage', look); // changed in another tab

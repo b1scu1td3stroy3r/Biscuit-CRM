@@ -10,10 +10,15 @@
 //
 // Until 3, everything is still in Everyone. After it, everything is in Money.
 //
+// Anyone who can write to Everyone can write that note, so it's never enough to
+// lose the books over. If they're still in Everyone, it's false or it isn't
+// finished, and nothing's dropped. And whoever does the accounts keeps a hidden
+// copy until they say they're happy, because a forger could empty Everyone too.
+//
 // A computer that was away can still send something to Everyone that belongs in
 // Money. Any computer with both folders moves it across (carryOver).
 
-import { SyncEngine } from './engine';
+import { SyncEngine, type SyncReport } from './engine';
 import { FOLDER_OF } from './folders';
 import { LEDGER_SWITCH } from './ledgerSync';
 import { DEVICE_CAN } from './lockedDetails';
@@ -22,6 +27,9 @@ import type { SyncedRecord } from './types';
 
 export const MONEY_FOLDER = 'moneyFolder';
 const RECORD_ID = 'money-folder';
+/** In Money itself, to say what it's for. */
+export const MONEY_MARK = 'booksOnly';
+const BOOKS_ONLY = 'books-only';
 
 /**
  * What Everyone says about Money: that there is one, and who to ask. Never where
@@ -34,6 +42,15 @@ export function moneyMove(engine: SyncEngine, spaceId: string): MoneyMove | null
   const r = engine.get(RECORD_ID), d = r?.data as any;
   return r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && !r.deleted && (d.state === 'moving' || d.state === 'moved') ? { state: d.state, ask: String(d.ask ?? '').slice(0, 80), at: String(d.at ?? '') } : null;
 }
+/** Whether somebody has said the move is off. Not the same as nobody ever having said it was on. */
+export const calledOff = (engine: SyncEngine, spaceId: string): boolean => { const r = engine.get(RECORD_ID); return !!r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && r.deleted; };
+export const calledOffAt = (engine: SyncEngine): string | null => { const r = engine.get(RECORD_ID); return r?.deleted ? r.version : null; };
+/** Who the storage says wrote it, whatever name it gives. */
+export const movedBy = (engine: SyncEngine, spaceId: string): string => { const r = engine.get(RECORD_ID); return r && r.spaceId === spaceId ? engine.authorOf(r) : ''; };
+export const callOff = (engine: SyncEngine, spaceId: string) => { if (moneyMove(engine, spaceId)) engine.remove(spaceId, MONEY_FOLDER, RECORD_ID); };
+/** A folder made for a team's books. It can't be the one everyone uses: what they did would go where most can't see it. */
+export const onlyBooks = (engine: SyncEngine, spaceId: string): boolean => { const r = engine.get(BOOKS_ONLY); return !!r && r.spaceId === spaceId && !r.deleted && r.entityType === MONEY_MARK && engine.list().every((x) => x.spaceId !== spaceId || isMoney(x.entityType)); }; // so writing one in Everyone keeps nobody out
+export const markBooks = (engine: SyncEngine, spaceId: string) => { if (!onlyBooks(engine, spaceId)) engine.put(spaceId, MONEY_MARK, BOOKS_ONLY, { on: true }); };
 export const sayMove = (engine: SyncEngine, spaceId: string, m: MoneyMove) => { engine.put(spaceId, MONEY_FOLDER, RECORD_ID, { ...m }); };
 
 const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
@@ -42,7 +59,7 @@ const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
  * again in Money by whoever makes it, and who confirmed a supplier's bank details
  * counts by who wrote it, so a copy would be worth nothing.
  */
-const NOT_COPIED = new Set([LEDGER_SWITCH, 'bankRule', 'bankVote']);
+const NOT_COPIED = new Set([LEDGER_SWITCH, MONEY_MARK, 'bankRule', 'bankVote']);
 /** Wages stay on the computer that recorded them, whatever an old version of Biscuit did. */
 const isWages = (r: Pick<SyncedRecord, 'entityType'>, data: Record<string, unknown>) => r.entityType === 'transaction' && data.category === 'Payroll';
 
@@ -84,6 +101,32 @@ export function takeOut(everyone: SyncEngine, from: string): number {
   const all = strays(everyone, from);
   for (const r of all) everyone.takeOut(r.id);
   return all.length;
+}
+
+/** Since when the storage has said this computer can't open Money, who to ask, and when each colleague had last said they could. */
+export interface Lost { since: string; ask: string; saw: Record<string, string> }
+export const REMOVE_AFTER_MS = 24 * 60 * 60_000;
+/** Longer if something never reached the team, so there's time to write it down. */
+export const UNSENT_AFTER_MS = 8 * REMOVE_AFTER_MS;
+
+/**
+ * Whether the storage has clearly said no, rather than not answered. A dropped
+ * connection isn't being taken out, and nor is being able to look but not write.
+ */
+export const refused = (report: SyncReport, spaceId: string): boolean => {
+  const e = report.errors[spaceId];
+  return !!e && (e.kind === 'not_found' || (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message))) && !report.begun?.includes(spaceId);
+};
+
+/**
+ * Whether to take the books off this computer. The storage says the same thing
+ * for a folder that's been deleted by mistake, and then these could be the last
+ * copies. So it waits until a colleague's computer has opened Money since.
+ */
+export function timeToRemove(lost: Lost, open: { deviceId: string; at: string }[], me: string, unsent: number, now = Date.now()): boolean {
+  const since = Date.parse(lost.since);
+  if (!(now - since >= (unsent ? UNSENT_AFTER_MS : REMOVE_AFTER_MS))) return false;
+  return open.some((o) => o.deviceId !== me && o.at !== lost.saw[o.deviceId] && Date.parse(o.at) > since);
 }
 
 /** Computers that once wrote something about money here, and haven't said their old files are clean. */

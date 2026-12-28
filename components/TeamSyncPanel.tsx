@@ -335,6 +335,7 @@ export default function TeamSyncPanel() {
     // Saving restarts the timer, which syncs straight away; a second run here would only find nothing left to do.
     saveTeamSyncSettings(next);
     setSettings(next);
+    setMessage(null); // “Switch sync on to start” isn't true any more
   };
 
   const keep = (record: SyncedRecord, version: string, bothPayments?: boolean) =>

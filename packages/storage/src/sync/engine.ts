@@ -322,6 +322,9 @@ export class SyncEngine {
     (this.state.outbox[r.spaceId] ??= []).push(change);
   }
 
+  /** Changes made here that never reached a space. */
+  unsent(spaceId: string): RecordChange[] { return clone(this.state.outbox[spaceId] ?? []); }
+
   /** Every device that has ever written one of these kinds in a space. */
   writersOf(spaceId: string, kind: (entityType: string) => boolean): string[] {
     const out = new Set<string>();
@@ -824,6 +827,9 @@ export class SyncEngine {
     }
     return { done: true, cleaned };
   }
+
+  /** What belongs elsewhere is coming back to this space, so its files need cleaning again if that ever goes. */
+  cleanAgain(spaceId: string): void { if (this.state.cleaning) delete this.state.cleaning[spaceId]; }
 
   async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {
     const p = await this.push();
