@@ -25,7 +25,7 @@ const MAX_BATCH_CHANGES = 5_000;
 /** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
 const CHANGES_PER_FILE = 1_000;
 /** Kinds of record whose last few versions are kept, so two people's changes can be put together (customerMerge.ts). */
-const KEEPS_BEFORE = new Set(['contact']);
+const KEEPS_BEFORE = new Set(['contact', 'taxRates']);
 const VERSIONS_KEPT = 20;
 /** Files fetched at the same time. They're still applied one by one, in order. */
 export const READ_AT_ONCE = 6;
