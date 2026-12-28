@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A health and safety course to start from** (28 December 2026)
+- Staying safe at work: six short lessons and a quiz, on the dangers that hurt people most and what to do if someone's hurt. Fill in your own first aider, meeting point and main dangers. ([guide](docs/courses.md))
+- It lists the official pages it's based on. No health and safety professional has checked it, and it doesn't replace showing people the job.
+
 **Paid tickets for events** (28 December 2026)
 - Charge for places at an event, by card, straight into your own Stripe account. **Deploy your relay again and add its Stripe webhook first.** ([guide](docs/events.md#taking-payment))
 - A place is kept for 30 minutes while someone pays. They see the total, who's selling and your refund terms before they do.

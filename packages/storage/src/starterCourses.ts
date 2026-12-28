@@ -273,6 +273,169 @@ const gdpr: StarterCourse = {
   ],
 };
 
+const safety: StarterCourse = {
+  id: 'safety', title: 'Staying safe at work', summary: 'The dangers that hurt people most, what to do about them, and what to do if someone’s hurt.', renewMonths: 12, everyone: true, checked: '2026-12-28',
+  caution: 'Based on the Health and Safety Executive’s guidance, but no health and safety professional has checked it. It covers the basics for any workplace in England, Scotland or Wales. It doesn’t replace your risk assessment, showing people the job, or the training some work needs, such as working at height, asbestos, forklifts or first aid.',
+  sources: [
+    { name: 'HSE: health and safety law, what you need to know', url: 'https://www.hse.gov.uk/pubns/books/lawleaflet.htm' },
+    { name: 'HSE: the most common injuries at work', url: 'https://www.hse.gov.uk/statistics/causinj/overview.htm' },
+    { name: 'HSE: good handling technique', url: 'https://www.hse.gov.uk/msd/manual-handling/good-handling-technique.htm' },
+    { name: 'HSE: using ladders safely', url: 'https://www.hse.gov.uk/work-at-height/ladders/types-of-ladder.htm' },
+    { name: 'HSE: when to use a ladder', url: 'https://www.hse.gov.uk/work-at-height/ladders/when-how-to-use-ladders-safely.htm' },
+    { name: 'HSE: electrical safety', url: 'https://www.hse.gov.uk/electricity/introduction.htm' },
+    { name: 'HSE: a worker’s guide to asbestos', url: 'https://www.hse.gov.uk/asbestos/workers.htm' },
+    { name: 'HSE: if you find or disturb asbestos', url: 'https://www.hse.gov.uk/pubns/guidance/em1.pdf' },
+    { name: 'HSE: safe use of cleaning substances', url: 'https://www.hse.gov.uk/pubns/cais22.pdf' },
+    { name: 'GOV.UK: fire safety training and drills', url: 'https://www.gov.uk/workplace-fire-safety-your-responsibilities/fire-safety-equipment-drills-and-training' },
+    { name: 'Acas: reporting a risk', url: 'https://www.acas.org.uk/health-and-safety-at-work/reporting-a-risk' },
+    { name: 'HSE: accidents that have to be reported', url: 'https://www.hse.gov.uk/riddor/types-of-reportable-incidents.htm' },
+    { name: 'St John Ambulance: burns and scalds', url: 'https://www.sja.org.uk/first-aid-advice/burns-and-scalds/' },
+    { name: 'NHS: treating burns, and electric shocks', url: 'https://www.nhs.uk/conditions/burns-and-scalds/treatment/' },
+  ],
+  lessons: [
+    { title: 'Whose job is it?', body: text(`
+      The business is responsible for your safety. You have to help.
+
+      ## What we have to do
+      - Work out what could hurt you, and do something about it. That's a **risk assessment**.
+      - Explain it in a way you understand.
+      - Train you, and give you any safety gear you need. **You never pay for either.**
+      - Provide toilets, drinking water, somewhere to wash and first aid.
+
+      ## What you have to do
+      - Do the job the way you were shown.
+      - Take care of yourself, and of anyone your work could hurt. That includes customers and passers-by.
+      - Tell someone if you think anybody is in serious danger.
+
+      ## The main dangers here
+      [the main dangers in your work, from your risk assessment]
+
+      The person who looks after health and safety here is [who looks after health and safety]. The law is on a poster at [where the health and safety law poster is, or say everyone has the leaflet].`),
+      check: q('You need safety boots for the job. Who pays?', ['You do', 'The business', 'Half each'], 1, 'If you need it to be safe, it’s free to you.') },
+    { title: 'If it isn’t safe, stop', body: text(`
+      This is the most important lesson here.
+
+      1. **Stop.** No job is worth getting hurt for, however late it's running.
+      2. **Keep other people away,** if you can do that safely.
+      3. **Tell [who to tell about a danger].** Do it now, not at the end of the day.
+      4. **Put it right only if you can do that safely.** Mopping up a spill is fine. Mending a machine probably isn't.
+
+      ## If you're in serious danger right now
+      Leave. You don't need anyone's permission, and you don't have to go back until it's safe. The law protects you if you had good reason to think you were in danger. You won't be in trouble here for being careful.
+
+      ## Near misses
+      A near miss is when something could have hurt somebody but didn't. Tell us about those too. The next one might not miss.
+
+      ## If nothing gets done
+      Say it again, to someone more senior. If that doesn't work, you can tell the Health and Safety Executive yourself, at hse.gov.uk.`),
+      check: q('A scaffold you’ve been told to work from feels loose. The customer’s waiting. What do you do?', ['Be quick and careful', 'Stay off it, and tell someone now', 'Finish today, then mention it'], 1, 'A late job can be put right. A fall often can’t.') },
+    { title: 'Slips, trips and lifting', body: text(`
+      These sound dull. They also cause nearly half of the injuries that employers report.
+
+      ## Slips and trips
+      - Wipe up a spill as soon as you see it, or stand by it until someone brings a mop.
+      - Keep walkways and stairs clear. A box "just for a minute" is how it happens.
+      - Run cables round the edge, not across the floor.
+      - Wear shoes that grip.
+
+      ## Before you lift
+      Ask whether it needs lifting at all. Could you use a trolley, split the load, or get someone to help? Then plan the way, and move anything you might trip on.
+
+      ## When you lift
+      1. Put your feet apart, with one a little in front.
+      2. Bend a bit at the back, hips and knees. Don't stoop right over, or squat right down.
+      3. Hug the load close to your waist, with the heaviest side against you.
+      4. Lift smoothly. Don't snatch.
+      5. **Turn by moving your feet. Never twist.**
+      6. Put it down first, then slide it into place.
+
+      Being able to lift something isn't the same as being able to lift it safely. If you're not sure, ask for help. If you're pregnant or have a bad back, tell us, and we'll change what you do.`),
+      check: q('You’ve picked up a heavy box and need to put it on a shelf to your left. How?', ['Twist at the waist', 'Move your feet round', 'Lean across'], 1, 'Twisting with a load is how backs get hurt.') },
+    { title: 'Ladders, tools and vehicles', body: text(`
+      Falling from a height kills more people at work than anything else. Being hit by a vehicle comes next.
+
+      ## Ladders
+      Only use one if you've been shown how, and only for light, short jobs. If you'd be up it for more than 30 minutes, it's the wrong thing to use.
+
+      - **Look it over first:** feet, rungs and locks. If anything's bent, loose or missing, don't use it.
+      - **Stand it on firm, level ground.** Never on a pallet, bricks or a van.
+      - **Lean it at 1 in 4:** one out for every four up. Secure it, and never rest it on plastic guttering or glass.
+      - **Keep hold:** two feet and one hand.
+      - **Don't stretch.** Keep your belt buckle between the sides. Climb down and move it instead.
+      - **Stay off the top three rungs or steps.**
+      - **Keep 6 metres away from overhead power lines.** Electricity can jump. If you'd be nearer than that, stop and ask.
+
+      ## Tools and machines
+      - Don't use one you haven't been shown.
+      - Never take a guard off, or tie one back.
+      - Switch it off and unplug it before you clean it, clear it or change a blade.
+      - Loose sleeves, long hair and jewellery catch. Tie them back or take them off.
+
+      ## Vehicles
+      Stay where drivers can see you, and never walk behind one that's reversing. If you drive for work, don't touch your phone, and stop if you're tired.`),
+      check: q('You can almost reach the last bit from the ladder. What do you do?', ['Stretch, it’s only a second', 'Climb down and move the ladder', 'Put one foot on the wall'], 1, 'Reaching too far is what tips people off.') },
+    { title: 'Fire, electricity and things you can’t see', body: text(`
+      ## If you find a fire
+      1. Set off the alarm, or shout.
+      2. Get out by the nearest way. **Don't stop for your things, and don't use a lift.**
+      3. Ring 999 once you're outside.
+      4. Go to [the meeting point], so we know you're safe.
+      5. Don't go back in for anything.
+
+      Only use a fire extinguisher if you've been trained to, the fire is small, and you can still get out behind you. Never block a fire exit or wedge a fire door open.
+
+      ## Electricity
+      - Look at the plug and cable before you use something. If it's cracked, taped up or scorched, don't use it. Label it and tell us.
+      - Don't plug one extension lead into another.
+      - Don't mend it yourself unless that's your job.
+      - Before you drill, assume there are cables in the wall.
+
+      ## Chemicals
+      - Read the label, and wear what it says to.
+      - **Never mix cleaning products.** Bleach with a toilet cleaner or ammonia gives off a harmful gas.
+      - Never put anything in a drinks bottle or an unmarked one.
+
+      ## Asbestos
+      It can be in any building built or refurbished before 2000, including homes. You can't see or smell the fibres, and breathing them in can kill you years later. If you find something that might be asbestos, or you've broken into it:
+
+      1. Stop work. Don't sweep up.
+      2. Keep everybody out.
+      3. If you've got dust on you, get clear of it, then stay put and ring us. Don't walk it through the building or into your van.
+      4. Tell [who to tell about a danger] straight away.`),
+      check: q('You’re drilling in a 1970s house and hit a grey board you don’t recognise. What now?', ['Carry on, with the window open', 'Sweep up and take a look', 'Stop, keep people out and tell us'], 2, 'If it’s asbestos, every extra minute puts more of it in the air.') },
+    { title: 'When someone’s hurt', body: text(`
+      1. **Check it's safe for you first.** You can't help if you're hurt too.
+      2. **Ring 999** if it's serious: they won't wake up, aren't breathing properly, are bleeding heavily, have chest pain, have had a bad fall, or you're just not sure.
+      3. **Fetch our first aider:** [your first aider's name]. The first aid box is at [where the first aid box is].
+      4. **Stay with them** until help comes. Don't move them unless they're in danger where they are.
+
+      ## Two to remember
+      - **Burns:** put it under cool running water for at least 20 minutes. No ice, no butter and no cream.
+      - **Electric shock:** don't touch them. Switch the power off first, then ring 999. If you can't switch it off, ring 999 and keep others away. If it's an overhead or underground cable, stay well back and ring 999.
+
+      ## Afterwards
+      Tell us the same day, and write it down in [where accidents are written down]: who, when, where and what happened. Do it even if it seems small. Some accidents have to be reported by law, and there are time limits. If you're still off or can't do your usual work a week later, make sure we know.
+
+      ## It isn't only accidents
+      Work can make you ill as well: a sore back, itchy hands, ringing ears, or stress that won't let you sleep. Tell your manager early. It's much easier to put right at the start.
+
+      ## On your own
+      If you work alone, make sure someone knows where you are and when you'll be finished. Here, that's [how people working alone check in].`),
+      check: q('A colleague is lying on the floor, still holding a drill with a damaged cable. What’s first?', ['Pull them away', 'Switch off the power', 'Pour water on their hand'], 1, 'Touch them while it’s live and there are two people to rescue.') },
+  ],
+  quiz: [
+    q('Who has to help keep people safe here?', ['Only the owner', 'Everyone', 'Only the first aider'], 1, 'The business is responsible, and everyone has to help.'),
+    q('You’re told to do something that puts you in serious danger. What can you do?', ['Do it, then complain', 'Ask for more money', 'Refuse, and leave if you need to'], 2, 'The law protects you if you have good reason to think you’re in danger.'),
+    q('What’s the best way to move something heavy?', ['With a trolley, or some help', 'Quickly', 'With your back bent right over'], 0, 'The safest lift is the one you don’t have to do.'),
+    q('How do you lean a ladder?', ['As upright as it’ll go', 'One out for every four up', 'Against the guttering'], 1, 'Too steep and it tips back. Too flat and the feet slide.'),
+    q('The guard on a saw keeps getting in the way. What do you do?', ['Tie it back', 'Take it off for this one job', 'Leave it on, and tell us'], 2, 'There may be a better tool for the job.'),
+    q('The fire alarm goes off and your coat’s upstairs. What do you do?', ['Leave it', 'Fetch it, quickly', 'Send someone else'], 0, 'People have died going back for less.'),
+    q('What happens if you mix bleach with toilet cleaner?', ['It cleans better', 'It can give off a harmful gas', 'Nothing'], 1, 'One product at a time, always.'),
+    q('You burn your hand on a pan. What do you do?', ['Put butter on it', 'Hold ice on it', 'Hold it under cool running water for 20 minutes'], 2, 'It feels like a long time. It makes a real difference.'),
+    q('A shelf fell where you’d been standing a minute before. Nobody was hurt. Do you tell anyone?', ['Yes, today', 'No, nobody was hurt', 'Only if it happens again'], 0, 'Next time someone might be there.'),
+  ],
+};
+
 const biscuit: StarterCourse = {
   id: 'biscuit', title: 'Using Biscuit', summary: 'Finding your way round: customers, quotes, jobs, invoices, and asking for time off.', everyone: false, checked: '2026-12-27', sources: [],
   lessons: [
@@ -348,4 +511,4 @@ const biscuit: StarterCourse = {
   ],
 };
 
-export const STARTER_COURSES: StarterCourse[] = [firstWeek, scams, gdpr, biscuit];
+export const STARTER_COURSES: StarterCourse[] = [firstWeek, safety, scams, gdpr, biscuit];
