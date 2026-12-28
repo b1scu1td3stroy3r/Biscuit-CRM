@@ -57,6 +57,7 @@ import { startAutomations } from '../packages/storage/src/automationRunner';
 import { startPassingOn } from '../packages/storage/src/leadSharingStore';
 import type { Area } from '../packages/storage/src/briefing';
 import { startBoardRules } from '../packages/storage/src/boardRules';
+import { startMailbox } from '../packages/storage/src/mailbox';
 import { startApi } from '../packages/storage/src/apiDesk';
 import { startWebhooks } from '../packages/storage/src/webhookSender';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -624,6 +625,7 @@ function Dashboard() {
   // Messages to other apps (Marketing → Automations → Tell other apps). Nothing is sent until someone switches one on.
   useEffect(() => (identity ? startWebhooks() : undefined), [!!identity]);
   useEffect(() => (identity ? startApi() : undefined), [!!identity]);
+  useEffect(() => (identity ? startMailbox(() => loadIdentity()?.name || 'Biscuit') : undefined), [!!identity]);
   useEffect(() => (identity ? startChatServices() : undefined), [!!identity]);
 
   // Enquiries from website forms (Marketing → Website forms). Nothing is fetched without a relay and a form.

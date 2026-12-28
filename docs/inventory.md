@@ -108,7 +108,7 @@ These fields store another record's **numeric** ID, so they break when IDs chang
 | Provider | Requested | Mismatch |
 | :--- | :--- | :--- |
 | Google | `userinfo.email`, `userinfo.profile`, `drive.file`, `spreadsheets`, `calendar.events` | `spreadsheets` grants every sheet the user can open; `drive.file` already covers sheets Biscuit created, so it may be removable. The Admin Directory call needs an admin scope that is never requested, so staff import from Google will fail. |
-| Microsoft | `offline_access`, `User.Read`, `Files.ReadWrite.AppFolder`, `Calendars.ReadWrite`, `Mail.Send` | The vault code writes to the drive root (`/me/drive/root:/Biscuit_CRM_Vault`), which the app-folder scope does not cover. Listing `/users` needs `User.Read.All`. `Mail.Send` is requested but never used. |
+| Microsoft | `offline_access`, `User.Read`, `Files.ReadWrite.AppFolder`, `Calendars.ReadWrite`, `Mail.Send`, `Mail.Read` | The vault code writes to the drive root (`/me/drive/root:/Biscuit_CRM_Vault`), which the app-folder scope does not cover. Listing `/users` needs `User.Read.All`. `Mail.Send` and `Mail.Read` are each asked for only when someone turns on sending or reading email. `Mail.Read` covers the whole mailbox; Biscuit opens only emails with customers (`mailbox.ts`). |
 
 ## 5. What this means for the next milestones
 

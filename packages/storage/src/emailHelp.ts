@@ -13,6 +13,7 @@ import { askBrowser } from './askAi';
 import { findActions, plain } from './callReview';
 import { dayMeant } from './callUpdates';
 import type { InboxItem, InboxWorld, Past } from './customerInbox';
+import { mailsIn } from './mailbox';
 import { newRecordId } from './contract/ids';
 import { db } from './db';
 import { show, Values } from './quickActions';
@@ -29,7 +30,8 @@ export function newPart(text: string): string {
 }
 
 /** What's been said, oldest first. */
-export function conversation(i: Pick<InboxItem, 'kind' | 'id'>, w: Pick<InboxWorld, 'enquiries' | 'tickets'>): Said[] {
+export function conversation(i: Pick<InboxItem, 'kind' | 'id'>, w: Pick<InboxWorld, 'enquiries' | 'tickets' | 'mails'>): Said[] {
+  if (i.kind === 'email') return mailsIn(i.id, w.mails).map((m) => ({ from: m.from, text: m.text, at: m.at }));
   if (i.kind === 'ticket') {
     const t = w.tickets.find((x) => x.id === i.id);
     return !t ? [] : [{ from: 'them' as const, text: newPart(String(t.description ?? '')), at: t.openedAt }, ...list(t.history).slice(1).flatMap((h): Said[] => {

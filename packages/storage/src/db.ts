@@ -691,6 +691,7 @@ export class BiscuitDB extends Dexie {
   trainingAssignments!: Table<import('./training').TrainingAssignment, string>;
   happenings!: Table<import('./happenings').Happening, string>;
   guests!: Table<import('./happenings').Guest, string>;
+  customerMail!: Table<import('./mailbox').Mail, string>;
   website!: Table<import('./website').SiteRow, string>;
   webPages!: Table<import('./website').WebPage, string>;
   webPics!: Table<import('./website').WebPic, string>;
@@ -1072,6 +1073,10 @@ export class BiscuitDB extends Dexie {
     this.version(59).stores({
       happenings: 'id',
       guests: 'id, eventId'
+    });
+    // Emails with customers, read from Outlook (mailbox.ts). Only on this computer.
+    this.version(60).stores({
+      customerMail: 'id, contactId'
     });
     // Keep this last. Another version added below it would switch it off, and with it the warning about a changed address.
     this.contacts.hook('updating', (changes, _id, was) => addressNote(changes as Record<string, any>, was));

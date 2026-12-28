@@ -25,6 +25,8 @@ export interface OutgoingMail {
   attachments?: MailAttachment[];
   /** Extra headers, e.g. List-Unsubscribe for campaigns. */
   headers?: Record<string, string>;
+  /** The Message-ID of the email this answers, so it joins that conversation. */
+  inReplyTo?: string;
 }
 
 export type MailProvider = 'google' | 'microsoft';
@@ -80,6 +82,7 @@ function checkMail(m: OutgoingMail) {
   if (!m.to.length) throw new Error('Add at least one recipient.');
   const bad = all.find(a => !isEmail(a));
   if (bad) throw new Error(`"${bad}" is not an email address.`);
+  if (m.inReplyTo && !/^<[^\s<>]{1,900}>$/.test(m.inReplyTo)) throw new Error('Invalid email header.');
   for (const [k, v] of Object.entries(m.headers || {})) {
     if (!/^[A-Za-z0-9-]+$/.test(k) || /[\r\n]/.test(v)) throw new Error('Invalid email header.');
   }
@@ -95,7 +98,7 @@ export function buildMime(m: OutgoingMail, boundarySeed = Math.random().toString
     ...(m.cc?.length ? [`Cc: ${m.cc.join(', ')}`] : []),
     `Subject: ${headerText(m.subject)}`,
     'MIME-Version: 1.0',
-    ...Object.entries(m.headers || {}).map(([k, v]) => `${k}: ${v}`),
+    ...Object.entries({ ...m.headers, ...(m.inReplyTo ? { 'In-Reply-To': m.inReplyTo, References: m.inReplyTo } : {}) }).map(([k, v]) => `${k}: ${v}`),
     `Content-Type: multipart/mixed; boundary="${mixed}"`,
     '',
     `--${mixed}`,
@@ -143,6 +146,14 @@ export async function sendMail(m: OutgoingMail, fetchImpl: typeof fetch = fetch)
   }
 
   const s = await ensureMicrosoftSession();
+  if (m.inReplyTo) {
+    // Only a whole message can say which one it answers. Not Outlook's own "reply": that goes to
+    // whatever address the sender asked for, which might not be the customer's.
+    const whole = await fetchImpl('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: `Bearer ${s!.accessToken}`, 'Content-Type': 'text/plain' }, body: utf8b64(buildMime(m)) });
+    if (whole.ok) return { provider: 'microsoft' };
+    // Refused as it stands, so nothing went: send it as an ordinary email instead.
+    if (whole.status !== 400) throw new Error(`Outlook would not send it (${whole.status}).`);
+  }
   const res = await fetchImpl('https://graph.microsoft.com/v1.0/me/sendMail', {
     method: 'POST',
     headers: { Authorization: `Bearer ${s!.accessToken}`, 'Content-Type': 'application/json' },
