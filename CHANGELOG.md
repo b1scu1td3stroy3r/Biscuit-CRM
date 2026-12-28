@@ -13,6 +13,9 @@
 - About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
 - Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).
 
+**Long email addresses on customers' phones** (28 December 2026)
+- On a narrow phone, a long email or web address ran out of its box on the pages your relay shows: subscriptions, forms, bookings, surveys, events and help articles. It now wraps. **Deploy your relay again** to get it.
+
 **Light mode, and easier to see and use** (28 December 2026)
 - A new **Display** button at the top of every page: light, dark or match your device, four text sizes, high contrast, more spacing and less movement. It stays dark until you choose.
 - **Colour blindness:** if red and green look alike, good things turn blue. If blue and green look alike, information turns purple.

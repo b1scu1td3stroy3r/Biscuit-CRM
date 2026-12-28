@@ -183,6 +183,8 @@ describe('the form itself', () => {
     expect(check({ name: 'A', phone: 'ring me', email: 'a@b' })).toMatchObject({ phone: expect.any(String), email: expect.any(String) });
     expect(checkAnswers({ fields }, (k) => (k === 'name' ? 'Mo\u202E\u0000ses\n' : k === 'email' ? 'm@example.com' : null)).answers[0].value).toBe('Moses');
     const html = renderForm(cleanForm({ ...newWebForm('Oak'), fields }).form, { values: { name: 'Ann "A"' }, errors: { email: 'Bad' } });
+    // A long email address has to stay inside its box on a phone, on every page a relay shows.
+    expect(html).toMatch(/body\{[^}]*overflow-wrap:anywhere/);
     expect(html).toContain('value="Ann &quot;A&quot;"');
     expect(html).toContain('aria-describedby="q_email_e"');
     expect([textOn('#ffffff'), textOn('#1f2937'), textOn('#f59e0b')]).toEqual(['#000000', '#ffffff', '#000000']);
