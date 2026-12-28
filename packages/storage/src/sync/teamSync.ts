@@ -18,7 +18,7 @@ import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
 import { loadIdentity } from '../identity';
 import { asSignedIn, samePersonByName } from '../selfProfile';
-import { isSample, workspaceIsCurrent } from '../workspace';
+import { isSample, usedByAnotherCompany, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
 import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
@@ -262,6 +262,9 @@ export function loadTeamSyncSettings(): TeamSyncSettings | null {
 }
 
 export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
+  // Two of one person's companies in one space would become one company, on everyone's computer.
+  const other = s && usedByAnotherCompany(SETTINGS_KEY, (v) => v.provider === s.provider && v.spaceId === s.spaceId);
+  if (other) throw new Error(`${other} already uses ${s!.provider === 'folder' || s!.provider === 'webdav' ? `a space called “${s!.spaceName}”` : 'that space'}. Each company needs its own, or their records would be mixed together. Create a new one for this company.`);
   if (s) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s));
   else globalThis.localStorage?.removeItem(SETTINGS_KEY);
   restartTeamSync();

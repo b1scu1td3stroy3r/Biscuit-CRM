@@ -37,6 +37,7 @@ import { folderBackupTarget } from '../packages/storage/src/sync/folderStore';
 import { loadTeamSyncSettings, runTeamSyncNow } from '../packages/storage/src/sync/teamSync';
 import { saveIdentity } from '../packages/storage/src/identity';
 import { forgetWorkspace } from '../packages/storage/src/workspace';
+import { myCompanies } from '../packages/storage/src/companySwitch';
 import { loadWebDavConfig, savedServer, SERVER_READY_EVENT, webDavBackupTarget } from '../packages/storage/src/sync/webdavStore';
 
 const MS_CONNECTED_FLAG = 'biscuit_ms_connected';
@@ -173,7 +174,10 @@ export default function AutoSnapshotEngine() {
         const v = await backupTo(target, { snapshot });
         kept = `Backed up to ${target.label} and checked: ${v.records ?? businessRecords(snapshot)} records.${v.encrypted ? ' It’s encrypted, so make sure you have your backup passphrase or recovery key: this browser’s copy of the key goes too.' : ''}\n\n`;
       }
-      if (!window.confirm(`${kept}Remove your Biscuit data from this browser and sign out?\n\nTo get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
+      const all = myCompanies(), here = all.find((c) => c.current), others = all.filter((c) => !c.current).map((c) => c.name || 'one with no name');
+      // Each is backed up and removed by itself, so say what stays.
+      const stays = others.length ? `Only ${here?.name || 'this company'} is removed. ${others.join(' and ')} ${others.length === 1 ? 'stays' : 'stay'} in this browser: open ${others.length === 1 ? 'it' : 'each'} and do this again to remove ${others.length === 1 ? 'it' : 'them'} too.\n\n` : '';
+      if (!window.confirm(`${kept}${others.length ? `Remove ${here?.name || 'this company'} from this browser and sign out?\n\n${stays}` : 'Remove your Biscuit data from this browser and sign out?\n\n'}To get it back, sign in again and restore the backup. Phone relay, own-server and Stripe connections will need setting up again.`)) return setDriveMessage('Nothing was removed.');
       await db.delete();
       forgetWorkspace();
       saveIdentity(null);

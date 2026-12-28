@@ -7,6 +7,18 @@
 - On Google and Microsoft, a file somebody else had written over was passed over for good. It's now read if the real one comes back.
 - Team sync says when it's happened, so you can find out who's changing them.
 
+**See several companies' figures together** (28 December 2026)
+- Money → For your accountant → **Part of a group**: each company saves a locked file of its account totals, and head office opens them side by side, with a simple total and a spreadsheet.
+- It isn't consolidated accounts: what the companies sold or owe each other is counted in both. The screen says so.
+- Files have account names and totals only, with no customers, suppliers or staff. See [head-office.md](docs/head-office.md).
+
+**Run more than one company** (28 December 2026)
+- More → **Your companies**: add another company and switch between them. Each has its own customers, books, VAT number, invoice numbers, stock, team and backups, and nothing passes between them.
+- They can back up to the same place. One is never offered another's backup, or clears it away.
+- Only the open company syncs, backs up and sends. HMRC and Stripe disconnect when you switch, so one company's tax and payments can't go through the other.
+- Two of your companies can't use the same team space, relay or customer portal.
+- If someone else signs in on the same computer, the last person's own HMRC application is forgotten too. Before, it stayed until a full sign-out. See [several-companies.md](docs/several-companies.md).
+
 **Tickets, codes and the respect course** (28 December 2026)
 - Type a customer's exact name, business, email or account number in a new ticket and it's linked to them. Biscuit says who it's for before you save, asks if two customers share the name, and warns you if they aren't on your list.
 - Who can see what: colleagues on a shared folder or your own server are told the right place to find their computer's code, which is in Messages.

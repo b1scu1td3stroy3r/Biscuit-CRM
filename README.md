@@ -285,6 +285,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Clearing your browser deletes anything not in a backup, a synced space or an export. An empty browser never overwrites a good backup; a new browser offers to restore first.
 - Roles inside Biscuit shape the screens; access to shared data is decided by Google Drive or SharePoint sharing, or the folder's or server's permissions, which Biscuit can't override. Everyone who can open a space can read everything in it, except private channels and [locked details](docs/field-permissions.md).
 - Each account signed in on a browser gets its own workspace, checked before anything loads. "Remove my data from this computer" deletes it after a checked backup.
+- You can run [more than one company](docs/several-companies.md) in one browser. Each has its own database, settings and backups.
 - Read the [privacy notice](https://biscuitcrm.app/privacy) and [terms](https://biscuitcrm.app/terms).
 
 ### Known limits
@@ -295,6 +296,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Backups and team sync use different folders: Biscuit won't put backups in a shared team folder, or anywhere inside it. If yours were there, automatic backups have stopped, so choose another folder and delete the old ones by hand.
 - Without a VAT number saved in Finance → Invoices → Invoice settings, new invoices and quotes start with no VAT. If you're registered, check it's there: with team sync on, everyone in the space gets the one Finance or the MD saved, and the business name, address and bank details with it.
 - Before #111, invoices with no VAT were recorded under Other Income instead of Sales. Totals are right, but those entries aren't moved.
+- With more than one company, only the open one syncs, backs up and sends, and HMRC and Stripe need connecting again after each switch. It has passed in Chrome with made-up data only: two companies on real Google and Microsoft accounts haven't been tried.
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit with only a typed name proves nothing about who you are. Set the passcode on the setup checklist (Biscuit asks again once you have records), or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
@@ -340,7 +342,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
+[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 

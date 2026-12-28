@@ -15,6 +15,8 @@
 // wrote each file, so every change file is signed by its device's own key
 // (signedFileStore.ts); access is decided by the server's accounts.
 
+import { isOurBackup, readBackupName } from '../backupNames';
+import { loadedCompany } from '../workspace';
 import { fail, ok, Result } from '../contract/types';
 import { eachAtOnce, FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
@@ -130,7 +132,6 @@ export function checkWebDavUrl(url: string, extra?: string, ownOrigin?: string):
 }
 
 const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
-const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-encrypted)?\.json$/;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unescapeXml = (s: string) => s.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (all, dec, hex, name) => {
@@ -280,6 +281,7 @@ export function webDavBackupTarget(cfg: WebDavConfig, f?: typeof fetch): BackupT
   const dav = new WebDavClient(cfg, f);
   const host = (() => { try { return new URL(cfg.url).host; } catch { return 'your server'; } })();
   const home = serverBackupFolder(cfg.username);
+  const company = loadedCompany();
   return {
     provider: 'webdav',
     label: host,
@@ -296,14 +298,14 @@ export function webDavBackupTarget(cfg: WebDavConfig, f?: typeof fetch): BackupT
       const items = (await dav.list(dir)) || [];
       const files: DriveBackupFile[] = [];
       await eachAtOnce(items, async (i) => {
-        const m = !i.folder ? BACKUP.exec(i.name) : null;
-        if (!m) return;
+        if (i.folder || !isOurBackup(i.name, company)) return;
         let sha256: string | undefined;
         try { sha256 = (await dav.get(`${dir}/${i.name}.sha256`)).trim(); } catch {}
-        files.push({ id: i.name, name: i.name, createdTime: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`, sha256 });
+        files.push({ id: i.name, name: i.name, createdTime: readBackupName(i.name)!.createdAt, sha256 });
       });
       return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
     },
+    companyFiles: async () => ((await dav.list(await home)) || []).filter((i) => !i.folder && !!readBackupName(i.name)?.company).map((i) => i.name),
     async bin(id) {
       const dir = await home;
       await dav.ensureFolders(`${dir}/Bin`);

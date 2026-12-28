@@ -15,7 +15,7 @@ import SplashPage, { ServerForm } from './SplashPage';
 import { fetchApp } from './LazyApp';
 import { buildSnapshot, businessRecords } from '../packages/storage/src/driveBackup';
 import { connectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
-import { Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverAccountLabel, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
+import { accountOf as savedAccount, Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
 import { db } from '../packages/storage/src/db';
 import { SAMPLE_OWNER, seedSampleBusiness } from '../packages/storage/src/sampleBusiness';
 import { connectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
@@ -43,11 +43,6 @@ async function cloudAccount(provider: Cloud): Promise<Account | null> {
   return id && label ? { provider, id, label } : null;
 }
 
-const savedAccount = (i: Identity): Account => ({
-  provider: i.provider,
-  id: i.provider === 'local' ? undefined : i.accountId,
-  label: i.provider === 'local' ? i.name : i.provider === 'server' ? serverAccountLabel(serverFromAccountId(i.accountId!)!) : i.email,
-});
 
 const PASSCODE_ASKED = 'biscuit_passcode_offered';
 /**
@@ -60,7 +55,7 @@ const offerPasscode = () => !currentWorkspace().sample && loadIdentity()?.provid
 /** Ends connections the previous person may have left behind, keeping the one just made. */
 async function dropOtherConnections(keep: Account['provider']) {
   const post = (q: string) => fetch(`/api/auth/logout${q}`, { method: 'POST' });
-  const jobs: Promise<unknown>[] = [post('?provider=hmrc'), fetch('/api/stripe/connection', { method: 'DELETE' })];
+  const jobs: Promise<unknown>[] = [post('?provider=company')];
   if (keep !== 'google') { localStorage.removeItem(GOOGLE_CONNECTED_FLAG); jobs.push(post('?provider=google')); }
   if (keep !== 'microsoft') { localStorage.removeItem(MS_FLAG); jobs.push(post('?provider=microsoft')); }
   const done = await Promise.allSettled(jobs);

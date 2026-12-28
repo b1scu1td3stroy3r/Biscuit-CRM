@@ -315,7 +315,7 @@ export default function TeamSyncPanel() {
 
   const choose = (space: SpaceInfo) => {
     const next: TeamSyncSettings = { enabled: false, provider, siteId: provider === 'microsoft' ? siteId : undefined, spaceId: space.id, spaceName: space.name, actor: actor.trim() || undefined };
-    saveTeamSyncSettings(next);
+    try { saveTeamSyncSettings(next); } catch (e: any) { return setMessage({ kind: 'error', text: e.message }); }
     setSettings(next);
     setMessage({ kind: 'ok', text: `Switch sync on to start. Everything in this browser that team sync covers will then be shared with whoever can open “${space.name}”.` });
   };

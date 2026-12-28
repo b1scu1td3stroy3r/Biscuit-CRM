@@ -33,6 +33,9 @@ import SimpleTasks from '../components/SimpleTasks';
 import InvoicesDesk from '../components/InvoicesDesk';
 import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../packages/storage/src/simpleView';
 import SampleBanner from '../components/SampleBanner';
+import Companies, { CompanyBadge } from '../components/Companies';
+import { myCompanies } from '../packages/storage/src/companySwitch';
+import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
 import { scheduleBiscuitSync } from '../packages/storage/src/biscuitSync';
@@ -398,6 +401,16 @@ function Dashboard() {
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
+  const [showCompanies, setShowCompanies] = useState(false);
+  // After restoring a backup, the name is in the records but not yet in this browser's settings.
+  const [, nameKnown] = useState(0);
+  useEffect(() => {
+    savedDetails().then(({ values }) => {
+      if (!values.name || isSample() || localStorage.getItem('biscuit_crm_company_name') === values.name) return;
+      localStorage.setItem('biscuit_crm_company_name', values.name);
+      nameKnown((n) => n + 1);
+    }).catch(() => {});
+  }, []);
   const [selectedDealForDrawer, setSelectedDealForDrawer] = useState<Contact | null>(null);
 
   const [senderName, setSenderName] = useState<string>('Managing Director');
@@ -1216,6 +1229,7 @@ function Dashboard() {
       ...(canAccessManagerHub(currentProfile) ? [more('Business set-up', 'management', 'Quote rules and kinds of order')] : []),
       more('Add your team', 'roster', 'When you take someone on'),
       more('Rota, leave, handbook and training', 'hub'),
+      ...(isSample() ? [] : [{ label: 'Your companies', text: 'Run more than one, kept completely apart', onPick: () => setShowCompanies(true) }]),
       { label: 'Share with your team', text: 'Team sync', onPick: () => setShowSyncModal(true) },
       more('Scam check', 'scam-check', 'Not sure about an email or call?'),
       more('Help and support', 'it_helpdesk'),
@@ -1253,9 +1267,10 @@ function Dashboard() {
   return (
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <SampleBanner onLeave={handleSignOut} />
+      <Companies open={showCompanies} onClose={() => setShowCompanies(false)} />
       {simple ? (
         <>
-          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
+          <SimpleNav view={viewMode === 'finance' && financeTab ? 'money' : viewMode} business={businessName} badge={!isSample() && myCompanies().length > 1 ? <CompanyBadge onOpen={() => setShowCompanies(true)} /> : null} online={isOnline} onOpen={(v) => { setFinanceTab(undefined); setViewMode(v as ViewTabType); window.scrollTo(0, 0); }} more={moreScreens}>
             {/* Backups and restore. Mounted in both views, because it also makes the automatic ones. */}
             <AutoSnapshotEngine />
             {messagesButton}
@@ -1280,6 +1295,7 @@ function Dashboard() {
                 <Lock className="w-2.5 h-2.5 text-slate-500" /> Screen Locked
               </span>
             )}
+            {!isSample() && <CompanyBadge always onOpen={() => setShowCompanies(true)} />}
           </div>
           {currentProfile?.email && <div className="flex items-center gap-1.5 text-xs text-slate-400">
             <span>{currentProfile.email}</span>

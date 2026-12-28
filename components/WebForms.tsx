@@ -201,7 +201,7 @@ export function ConnectRelay({ onDone }: { onDone: () => void }) {
     const t = { url: s.url.trim(), pullToken: s.pullToken.trim(), storageKey: s.storageKey.trim() };
     const problem = await testRelay(t);
     if (problem) return setError(problem);
-    saveRelaySettings(t);
+    try { saveRelaySettings(t); } catch (err: any) { return setError(err.message); }
     onDone();
   };
   return (

@@ -15,6 +15,8 @@
 // way Drive and SharePoint do, so every change file is signed by its device's
 // own key instead (signedFileStore.ts). See docs/own-storage.md.
 
+import { isOurBackup, readBackupName } from '../backupNames';
+import { loadedCompany } from '../workspace';
 import { fail, Result } from '../contract/types';
 import { FileBackend, SignedFileStore } from './signedFileStore';
 import type { Signer } from './signing';
@@ -150,11 +152,12 @@ export class FolderStore extends SignedFileStore {
 // ---------------------------------------------------------------- backups
 
 
-const BACKUP = /^biscuit_backup_(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z(?:-encrypted)?\.json$/;
 
 /** Backups in Biscuit/Backups, each with a .sha256 file beside it. Older ones move to Backups/Bin. */
 export function folderBackupTarget(root: DirHandle, label = 'your folder'): BackupTarget {
   const dir = (create = true) => subdir(root, ['Biscuit', 'Backups'], create);
+  const company = loadedCompany();
+  const names = async (d: DirHandle) => { const out: string[] = []; for await (const e of d.values()) if (e.kind === 'file' && readBackupName(e.name)) out.push(e.name); return out; };
   return {
     provider: 'folder',
     label,
@@ -171,14 +174,15 @@ export function folderBackupTarget(root: DirHandle, label = 'your folder'): Back
       let d: DirHandle;
       try { d = await dir(false); } catch (e) { if (isNotFound(e)) return []; throw e; }
       const files: DriveBackupFile[] = [];
-      for await (const e of d.values()) {
-        const m = e.kind === 'file' ? BACKUP.exec(e.name) : null;
-        if (!m) continue;
+      for (const name of (await names(d)).filter((n) => isOurBackup(n, company))) {
         let sha256: string | undefined;
-        try { sha256 = (await readText(d, `${e.name}.sha256`)).trim(); } catch {}
-        files.push({ id: e.name, name: e.name, createdTime: `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`, sha256 } as DriveBackupFile);
+        try { sha256 = (await readText(d, `${name}.sha256`)).trim(); } catch {}
+        files.push({ id: name, name, createdTime: readBackupName(name)!.createdAt, sha256 } as DriveBackupFile);
       }
       return files.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
+    },
+    async companyFiles() {
+      try { return (await names(await dir(false))).filter((n) => !!readBackupName(n)!.company); } catch (e) { if (isNotFound(e)) return []; throw e; }
     },
     async bin(id) {
       const d = await dir(false);
