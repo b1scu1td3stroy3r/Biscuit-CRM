@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy notice" updated="27 December 2026">
+    <LegalPage title="Privacy notice" updated="28 December 2026">
       <p>
         Biscuit CRM is free, open-source business software, built so that your business&apos;s records are never kept by
         Biscuit. This notice says what stays with you, what passes through Biscuit&apos;s servers, and why.
@@ -33,7 +33,7 @@ export default function Privacy() {
       <h2>What stays with you</h2>
       <ul>
         <li>Business records are stored in your browser (IndexedDB) on your device.</li>
-        <li>Backups, shared team data, call recordings and documents are written to your own Google Drive, OneDrive or SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
+        <li>Backups, call recordings and documents are written to your own Google Drive or OneDrive, and shared team data to your own SharePoint, using your own sign-in, or to a folder or server you choose. Biscuit&apos;s servers never receive them.</li>
         <li>If you use Biscuit without a Google or Microsoft account, there are no sign-in tokens. Biscuit&apos;s server only sees the hosting logs below, and any lookup, card payment or VAT request you choose to make.</li>
         <li>Scam check looks at emails and messages in your browser and doesn&apos;t keep them. If you choose to listen for warning signs on a call, your browser turns the speech into words on your own computer, and nothing is recorded or kept.</li>
         <li>If you choose to have a call written down, your browser turns the speech into words on your own computer. The words are kept in your browser, for 90 days unless your business changes that, and in your backups. They reach your team&apos;s shared storage only if you share that call. If your browser has its own AI, you can ask it to read a call; it runs on your computer.</li>
@@ -65,7 +65,7 @@ export default function Privacy() {
             <tr><td>Signing in</td><td>Files Biscuit made or you chose (Google), or Biscuit&apos;s own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
             <tr><td>Signing in</td><td>Your calendar&apos;s events</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
             <tr><td>Turning on email</td><td>Sending email as you. Biscuit can&apos;t read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
-            <tr><td>Turning on team sync</td><td>With Google, all the files in your Drive, because Google has no narrower permission that can see files a colleague&apos;s Biscuit wrote. With Microsoft, only the SharePoint site your admin allows</td><td>Reading and writing the shared team folder</td></tr>
+            <tr><td>Turning on team sync</td><td>With Microsoft, only the SharePoint site your admin allows. Team sync through Google Drive is switched off, so Biscuit doesn&apos;t ask Google for it</td><td>Reading and writing the shared team folder</td></tr>
           </tbody>
         </table>
       </div>

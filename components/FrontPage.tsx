@@ -37,7 +37,7 @@ const QUESTIONS: [string, React.ReactNode][] = [
   ['What about Making Tax Digital for Income Tax?', <>Biscuit adds up your year so far under HMRC’s headings and makes a file, but it can’t send it. You bring the file into software from HMRC’s list. Since April 2026, sole traders and landlords with more than £50,000 of income from self-employment and property have had to do this. The limit drops to £30,000 in April 2027 and £20,000 in April 2028. <a href={GUIDES.incomeTax.path}>Who has to, and when</a>.</>],
   ['Can I move from Xero or QuickBooks?', <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={GUIDES.moving.path}>The guide</a> lists what to export and what doesn’t come across. Run both side by side until you’re happy the figures agree.</>],
   ['What happens if my computer breaks?', 'You restore your latest backup in a new browser. Records live in the browser you use, so anything that hasn’t been backed up or shared goes with it. Switch backups on in your first few minutes.'],
-  ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a Google Drive folder, a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same detail.'],
+  ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same detail.'],
   ['Does it work on a phone?', 'It runs in your phone’s browser and the main screens are laid out for a small one. Your records don’t follow you between devices by themselves: use team sync for that.'],
 ];
 
@@ -75,7 +75,7 @@ export default function FrontPage() {
           <p className="mt-5 text-lg leading-relaxed max-w-2xl">Most business software keeps your records on its own servers, and you pay for as long as you need them. Biscuit has no database of your records. You keep it, and you can leave whenever you like.</p>
           <dl className="mt-12 grid md:grid-cols-3 border-t-2 border-slate-950 md:divide-x-2 divide-slate-950">
             <div className="py-6 md:pr-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your browser</dt><dd className="mt-2 leading-relaxed">Everything you type, on the computer you typed it on.</dd></div>
-            <div className="py-6 md:px-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your own storage</dt><dd className="mt-2 leading-relaxed">Backups and team records, in your Google Drive, OneDrive, SharePoint, a folder or a network drive.</dd></div>
+            <div className="py-6 md:px-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your own storage</dt><dd className="mt-2 leading-relaxed">Backups in your Google Drive, OneDrive or a folder, and team records in SharePoint or a network drive.</dd></div>
             <div className="py-6 md:pl-8"><dt className="slab text-xl font-bold">On Biscuit’s servers</dt><dd className="mt-2 leading-relaxed">None of your records. Requests to HMRC and Companies House pass through without being stored. There are no trackers. <a href="/privacy" className="underline font-semibold">Read the privacy notice</a></dd></div>
           </dl>
         </div>
