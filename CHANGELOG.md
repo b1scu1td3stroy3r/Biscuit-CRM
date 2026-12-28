@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Team sync can work with two folders** (28 December 2026)
+- Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
+- If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
+
 **Links to things that aren't on your computer** (28 December 2026)
 - If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
 - When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.

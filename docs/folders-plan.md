@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: a plan. Only steps 1, 2 and 4 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: a plan. Only steps 1 to 4 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -148,7 +148,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 | :--- | :--- | :--- |
 | 1 | Every kind of record names its folder, with the test, and sending to the wrong one is refused. **Built** (`sync/folders.ts`) | A safety net |
 | 2 | Biscuit says which sales, payments, voids, credit notes, refunds, claims and tills aren't in the books, and puts them in when asked. **Built** | **Yes**, for any team that shares its accounts |
-| 3 | Sync runs once for each folder, each with its own engine. Still only one folder | No |
+| 3 | Sync runs once for each folder, each with its own engine. Still only one folder. **Built** (`placesOf` in `sync/teamSync.ts`) | No |
 | 4 | "Not here" and "deleted" are told apart everywhere. **Built** (`keepLinks` and `letGo` in `sync/tableBridge.ts`) | A safety net, and it fixes three faults in one folder |
 | 5 | The 13 screens say "In Money. Ask Jo" | No |
 | 6 | Make Money, switch over, and clean the old files | **This is where it goes live**, marked experimental |

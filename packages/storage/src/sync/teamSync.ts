@@ -31,11 +31,11 @@ import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
-import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
+import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
 import { checkCurrency, joinCurrency } from './homeCurrencySync';
 import { home } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
-import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
+import { BANK_RULE, BANK_VOTE, Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
 import { mergeCustomer } from './customerMerge';
 import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsSync';
@@ -50,7 +50,7 @@ import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
 import type { Listings } from './whatsNew';
-import { ALL_FOLDERS, Folder, folderOf } from './folders';
+import { ALL_FOLDERS, Folder, FOLDER_OF, folderOf } from './folders';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
@@ -226,7 +226,21 @@ export interface TeamSyncSettings {
   spaceName: string;
   /** Shown to teammates as who made a change. */
   actor?: string;
+  /**
+   * The team's second folder, for the books (docs/folders-plan.md, step 3).
+   * Nothing in Biscuit sets this yet: until it does, one folder holds everything.
+   */
+  money?: { spaceId: string; spaceName: string };
 }
+
+/** One shared folder, and the kinds of record that go in it. */
+type Place = TeamSyncSettings & { folders: readonly Folder[] };
+/** Everyone's first: a second folder's no use to someone who can't open that one. */
+function placesOf(s: TeamSyncSettings): Place[] {
+  return s.money ? [{ ...s, folders: ['everyone'] }, { ...s, ...s.money, folders: ['money'] }] : [{ ...s, folders: ALL_FOLDERS }];
+}
+/** Where a kind of record is shared. */
+const placeOf = (s: TeamSyncSettings, entityType: string): Place => placesOf(s).find((p) => p.folders.includes(folderOf(entityType)))!;
 
 const SETTINGS_KEY = 'biscuit_team_sync';
 const RUN_EVERY_MS = 60_000;
@@ -267,7 +281,7 @@ export function loadTeamSyncSettings(): TeamSyncSettings | null {
 
 export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   // Two of one person's companies in one space would become one company, on everyone's computer.
-  const other = s && usedByAnotherCompany(SETTINGS_KEY, (v) => v.provider === s.provider && v.spaceId === s.spaceId);
+  const other = s && usedByAnotherCompany(SETTINGS_KEY, (v) => v.provider === s.provider && [v.spaceId, v.money?.spaceId].some((id) => !!id && [s.spaceId, s.money?.spaceId].includes(id)));
   if (other) throw new Error(`${other} already uses ${s!.provider === 'folder' || s!.provider === 'webdav' ? `a space called “${s!.spaceName}”` : 'that space'}. Each company needs its own, or their records would be mixed together. Create a new one for this company.`);
   if (s) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s));
   else globalThis.localStorage?.removeItem(SETTINGS_KEY);
@@ -341,12 +355,35 @@ async function loadSaved(s: TeamSyncSettings): Promise<Saved> {
   return { engine: newSyncState(newRecordId(), s.actor), meta: { known: {} } };
 }
 
-/** The only way one is made here, so every one knows what its folder holds. A team has a single folder, so that's everything. */
-function engineFor(s: TeamSyncSettings, store: ChangeLogStore, saved: Saved, folders: readonly Folder[] = ALL_FOLDERS): SyncEngine {
+/** The only way one is made here, so every one knows what its folder holds. Each folder has an engine and notes of its own, and never sees the other's. */
+function engineFor(s: Place, store: ChangeLogStore, saved: Saved): SyncEngine {
   const engine = new SyncEngine(store, saved.engine);
-  engine.holds = (spaceId, entityType) => spaceId === s.spaceId && folders.includes(folderOf(entityType));
+  engine.holds = (spaceId, entityType) => spaceId === s.spaceId && s.folders.includes(folderOf(entityType));
   return engine;
 }
+
+/** One folder while it's being synced: what's saved for it, its engine, and how it went. */
+interface Side {
+  place: Place;
+  saved: Saved;
+  downloads: KeptDownloads;
+  engine: SyncEngine;
+  report: SyncReport;
+}
+const nothingYet = (): SyncReport => ({ pushed: {}, pulled: {}, rejectedBatches: [], errors: {}, spaces: [] });
+const arrived = (x: Side) => !x.report.errors[x.place.spaceId];
+const canWrite = (x: Side) => arrived(x) && x.report.spaces.find((i) => i.id === x.place.spaceId)?.access === 'write';
+/** Sends what's been written since the folder was last synced in this run. */
+async function pushMore({ engine, report }: Side) {
+  const sent = await engine.push();
+  for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
+  Object.assign(report.errors, sent.errors);
+}
+/** How the whole team's sync went. With one folder, it's that folder's report. */
+const together = (sides: Side[]): SyncReport => sides.length === 1 ? sides[0].report : {
+  pushed: Object.assign({}, ...sides.map((x) => x.report.pushed)), pulled: Object.assign({}, ...sides.map((x) => x.report.pulled)), errors: Object.assign({}, ...sides.map((x) => x.report.errors)),
+  rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []),
+};
 
 async function save(s: TeamSyncSettings, saved: Saved) {
   await db.syncState.put({ key: stateKey(s), value: saved, updatedAt: new Date().toISOString() });
@@ -544,18 +581,28 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
     pause = null;
     emit({ running: true, slow: false, error: null, progress: null });
     const slow = setTimeout(() => emit({ slow: true }), SLOW_AFTER_MS);
-    let downloads: KeptDownloads | null = null;
+    const sides: Side[] = [];
     try {
-      if (s.provider === 'folder' || s.provider === 'webdav') {
-        const problem = await storageAnswers(`${s.provider}/${s.spaceId}`, async () => storeFor(s).getSpace(s.spaceId));
-        if (problem) throw new Error(problem);
-      }
-      const saved = await loadSaved(s);
-      downloads = new KeptDownloads(storeFor(s), db.syncState as unknown as KeptTable, stateKey(s));
-      await downloads.open();
-      const engine = engineFor(s, downloads, saved);
+      const places = placesOf(s);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
-      engine.clean = (type, d) => stripAll(type, d, locks);
+      let unreachable: StorageError | null = null;
+      for (const place of places) {
+        if (s.provider === 'folder' || s.provider === 'webdav') {
+          const problem = await storageAnswers(`${s.provider}/${place.spaceId}`, async () => storeFor(s).getSpace(place.spaceId));
+          if (problem && !sides.length) throw new Error(problem);
+          if (problem) unreachable = { kind: 'retryable', message: `${place.spaceName}: ${problem}` }; // the rest of the team's work goes on without it
+        }
+        const kept = await loadSaved(place);
+        const downloads = new KeptDownloads(storeFor(s), db.syncState as unknown as KeptTable, stateKey(place), places.filter((p) => p !== place).map(stateKey));
+        await downloads.open();
+        const engine = engineFor(place, downloads, kept);
+        engine.clean = (type, d) => stripAll(type, d, locks);
+        sides.push({ place, saved: kept, downloads, engine, report: nothingYet() });
+      }
+      // With one folder, these are the same one.
+      const everyone = sides[0], money = sides[sides.length - 1];
+      const sideOf = (spec: TableSpec) => sides.find((x) => x.place.folders.includes(folderOf(spec.entityType)))!;
+      const { engine, saved } = everyone;
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
       let joining: SyncReport | null = null;
       if (!saved.currency) {
@@ -571,6 +618,20 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await joinCurrency(engine, s.spaceId);
         saved.currency = home();
       }
+      const notSynced = (e: StorageError): SyncReport => ({ ...nothingYet(), errors: { [money.place.spaceId]: e } });
+      /** The second folder, once the first has gone. If the storage has said to slow down, or can't be reached, it isn't asked. */
+      const syncMoney = async (asked: SyncReport) => {
+        const stop = unreachable ?? Object.values(asked.errors).find((e) => e.kind === 'quota');
+        if (stop) return notSynced(stop);
+        return money.engine.sync(money.place.spaceId, progress);
+      };
+      let first: SyncReport | null = null;
+      if (money !== everyone && !money.saved.currency) {
+        // The same goes for the books: see what's there before adding to it. The currency was settled above.
+        first = await syncMoney(joining ?? nothingYet());
+        if (!first.errors[money.place.spaceId] || first.begun?.includes(money.place.spaceId)) money.saved.currency = home();
+      }
+      const ready = (x: Side) => !!x.saved.currency;
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -578,50 +639,53 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
       // invoice without its entries for a minute, never the other way round.
-      const shareLedger = !!ledgerSharing(engine, s.spaceId)?.on;
-      let scheme = saved.scheme;
+      const shareLedger = ready(money) && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
+      let scheme = money.saved.scheme;
       if (shareLedger) {
-        scheme = followScheme(engine, s.spaceId, scheme);
+        scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
-        for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        for (const spec of LEDGER_TABLES) recorded += await recordLocalChanges(money.engine, dexieTable(spec.table), spec, money.place.spaceId, money.saved.meta, ix);
       }
       for (const spec of tables) {
-        recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, seesPay);
+        const side = sideOf(spec), { engine, place, saved } = side;
+        if (!ready(side)) continue; // noted once it's been read
+        recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
-        recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
       }
       // In the same file as the records they go with, so nobody has one without the other.
       await sendLocked(engine, s.spaceId).catch((e) => console.warn('Locked details couldn’t be sent this time:', e));
       // Each record now says its change is noted, so keep the notes before anything can go
       // wrong. Without them (no internet, or the tab closed), the next sync would see nothing
       // to send, and put the old version back.
-      if (engine.waiting) await save(s, { ...saved, engine: engine.exportState() });
+      for (const x of sides) if (x.engine.waiting) await save(x.place, { ...x.saved, engine: x.engine.exportState() });
       // Asking again straight after being told to wait would only make it longer.
-      const report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
+      const report = everyone.report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
       checkCurrency(engine, s.spaceId);
-      if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+      // Money second, so the invoices and people its records point at are here first. If the
+      // storage has said to slow down, it means this folder too.
+      if (money !== everyone) {
+        const id = money.place.spaceId;
+        money.report = first?.errors[id] ? first : await syncMoney(report);
+        if (first && money.report !== first) { money.report.pulled[id] = (money.report.pulled[id] ?? 0) + (first.pulled[id] ?? 0); money.report.rejectedBatches.unshift(...first.rejectedBatches); }
+      }
+      for (const x of sides) if (canWrite(x)) {
         let missing = 0;
-        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) if (sideOf(spec) === x) missing += await shareMissing(x.engine, dexieTable(spec.table), spec, x.place.spaceId, x.saved.meta, ix);
         if (missing) {
           recorded += missing;
-          const sent = await engine.push();
-          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
-          Object.assign(report.errors, sent.errors);
+          await pushMore(x);
         }
       }
       try {
         // Before anything reaches the records, so a detail that's just been locked never lands on one.
-        const r = await followLocks(engine, s.spaceId, !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write', SYNCED_TABLES, ix);
+        const r = await followLocks(engine, s.spaceId, canWrite(everyone), SYNCED_TABLES, ix);
         ({ locks } = r);
         tables = withoutLocked(SYNCED_TABLES, locks, r.costs);
-        if (r.changed) {
-          const sent = await engine.push();
-          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
-          Object.assign(report.errors, sent.errors);
-        }
+        if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
-      await combinePayments(engine, s.spaceId, report);
+      for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       let details = saved.details, detailsDiffer: string[] = [];
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
@@ -636,16 +700,13 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         detailsDiffer = followed.differs.map((k) => DETAIL_LABELS[k]);
         newSetup = await followSetup(engine, s.spaceId, writes);
         newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
-        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) {
-          const sent = await engine.push();
-          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
-          Object.assign(report.errors, sent.errors);
-        }
+        if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) await pushMore(everyone);
       }
-      await followBankVotes(engine, s.spaceId);
+      await followBankVotes(money.engine, money.place.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of tables) {
-        const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+        const { engine, place, saved } = sideOf(spec);
+        const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
         applied.added += a.added;
         applied.updated += a.updated;
         applied.removed += a.removed;
@@ -654,43 +715,43 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
-      const ledger = ledgerSharing(engine, s.spaceId);
+      const ledger = ledgerSharing(money.engine, money.place.spaceId);
       if (ledger?.on) {
-        scheme = followScheme(engine, s.spaceId, scheme);
+        scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
         for (const spec of LEDGER_TABLES) {
-          const a = await applyRemoteChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
+          const a = await applyRemoteChanges(money.engine, dexieTable(spec.table), spec, money.place.spaceId, money.saved.meta, ix);
           applied.added += a.added;
           applied.updated += a.updated;
           applied.removed += a.removed;
         }
-        // Only once everything has arrived, and only by someone whose corrections the others will get.
-        if (shareLedger && !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
-          await settleLedger(new Set(conflictsFor(engine, s.spaceId).map((c) => c.id)));
+        // Only once everything has arrived (from both folders: it goes by the invoices as well as the books), and only by someone whose corrections the others will get.
+        if (shareLedger && sides.every(arrived) && canWrite(money)) {
+          await settleLedger(new Set(sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).map((c) => c.id)));
         }
       } else scheme = undefined;
       const recounted = await recountStock();
       try {
-        const chatWrites = !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write';
-        if (await followChat(engine, s.spaceId, chatWrites)) {
-          const sent = await engine.push();
-          for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
-          Object.assign(report.errors, sent.errors);
-        }
+        if (await followChat(engine, s.spaceId, canWrite(everyone))) await pushMore(everyone);
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
       let mended = 0;
-      if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
-        try { mended = await engine.mend(s.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
+      for (const x of sides) if (canWrite(x)) {
+        try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
       }
-      const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
+      const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
-      await save(s, { engine: engine.exportState(), meta: saved.meta, currency: saved.currency, scheme, vatNumber, details });
-      await downloads.clear();
-      const errors = Object.values(report.errors);
+      Object.assign(saved, { vatNumber, details });
+      money.saved.scheme = scheme;
+      for (const x of sides) {
+        await save(x.place, { ...x.saved, engine: x.engine.exportState() });
+        await x.downloads.clear();
+      }
+      const whole = together(sides);
+      const errors = Object.values(whole.errors), nameOf = (e: StorageError) => ({ provider: s.provider, spaceName: sides.find((x) => Object.values(x.report.errors).includes(e))?.place.spaceName ?? s.spaceName });
       const slowDown = errors.find((e) => e.kind === 'quota');
       if (slowDown) pause = { key: stateKey(s), until: Date.now() + Math.min(slowDown.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
       const at = new Date().toISOString();
-      const pushed = Object.values(report.pushed).reduce((a, b) => a + b, 0);
+      const pushed = Object.values(whole.pushed).reduce((a, b) => a + b, 0);
       const received = applied.added + applied.updated + applied.removed;
       emit({
         running: false,
@@ -700,23 +761,23 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
         ...(mended ? { lastMended: { count: mended, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
-        error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
-        stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || report.pulled[s.spaceId]))).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),
+        error: errors.length ? [...new Set(errors.map((e) => syncErrorText(e, nameOf(e))))].join(' ') : null,
+        stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
       });
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
-      if (!errors.length && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+      if (!errors.length) for (const x of sides) if (canWrite(x)) {
         // Everything is saved and on screen by now, so this can't lose anything.
         try {
-          if (await engine.summarise(s.spaceId, storeFor(s))) await save(s, { engine: engine.exportState(), meta: saved.meta, currency: saved.currency, scheme, vatNumber, details });
+          if (await x.engine.summarise(x.place.spaceId, storeFor(s))) await save(x.place, { ...x.saved, engine: x.engine.exportState() });
         } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
       }
-      return { report, recorded, applied, conflicts };
+      return { report: whole, recorded, applied, conflicts };
     } catch (err) {
-      await downloads?.stopped();
+      for (const x of sides) await x.downloads.stopped();
       const text = offline(err) ? 'There’s no internet connection just now. What you change is kept here, and goes to your team when it’s back.' : err instanceof Error ? err.message : 'Sync failed.';
       emit({ running: false, progress: null, lastRunAt: new Date().toISOString(), error: text, stopped: whyStopped(s, [{ text, sure: false }]) });
       return null;
@@ -745,6 +806,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
   if (report.errors[spaceId] || report.spaces.find((x) => x.id === spaceId)?.access !== 'write') return;
   let merged = 0;
   for (const r of conflictsFor(engine, spaceId)) {
+    if (!FOLDER_OF.has(r.entityType)) continue; // from a newer Biscuit, which knows what to do with it
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
@@ -768,9 +830,15 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s) throw new Error('Team sync is not set up.');
-    const saved = await loadSaved(s);
-    const engine = engineFor(s, storeFor(s), saved), locks = await loadLocks();
-    engine.clean = (type, d) => stripAll(type, d, locks);
+    const locks = await loadLocks();
+    // Whichever folder it's in. If it's in neither, the last one says so, as it always has.
+    let place!: Place, saved!: Saved, engine!: SyncEngine;
+    for (place of placesOf(s)) {
+      saved = await loadSaved(place);
+      engine = engineFor(place, storeFor(s), saved);
+      engine.clean = (type, d) => stripAll(type, d, locks);
+      if (conflictsFor(engine, place.spaceId).some((c) => c.id === recordId)) break;
+    }
     const r = engine.get(recordId);
     const versions = r ? versionsOf(r) : [];
     const keep = versions.find((v) => v.version === keepVersion);
@@ -780,7 +848,7 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
     } else {
       engine.resolve(recordId, keepVersion);
     }
-    await save(s, { ...saved, engine: engine.exportState() });
+    await save(place, { ...saved, engine: engine.exportState() });
   }).then(() => runTeamSyncNow().then(() => undefined));
 }
 
@@ -792,10 +860,10 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Switch team sync on first.');
-    const saved = await loadSaved(s);
-    const engine = engineFor(s, storeFor(s), saved);
-    setLedgerSharing(engine, s.spaceId, { on, scheme, by, at: new Date().toISOString() });
-    await save(s, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
+    const place = placeOf(s, LEDGER_SWITCH), saved = await loadSaved(place);
+    const engine = engineFor(place, storeFor(s), saved);
+    setLedgerSharing(engine, place.spaceId, { on, scheme, by, at: new Date().toISOString() });
+    await save(place, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
   }).then(() => runTeamSyncNow().then(() => undefined));
 }
 
@@ -804,10 +872,10 @@ export async function shareBankRule(r: { on: boolean; owners: Record<string, str
   await serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Switch team sync on first (More → Share with your team).');
-    const saved = await loadSaved(s);
-    const engine = engineFor(s, storeFor(s), saved);
-    setBankRule(engine, s.spaceId, r);
-    await save(s, { ...saved, engine: engine.exportState() });
+    const place = placeOf(s, BANK_RULE), saved = await loadSaved(place);
+    const engine = engineFor(place, storeFor(s), saved);
+    setBankRule(engine, place.spaceId, r);
+    await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
   if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
@@ -817,7 +885,7 @@ export async function shareBankRule(r: { on: boolean; owners: Record<string, str
 export async function teamComputers(): Promise<{ key: string; actor: string }[]> {
   const s = loadTeamSyncSettings();
   if (!s?.enabled || (s.provider !== 'folder' && s.provider !== 'webdav')) return [];
-  const r = await (storeFor(s) as any).devices(s.spaceId);
+  const r = await (storeFor(s) as any).devices(placeOf(s, BANK_RULE).spaceId);
   if (!r.ok) throw new Error(syncErrorText(r.error, s));
   return r.value.map((d: any) => ({ key: `key:${d.fp}`.toLowerCase(), actor: String(d.actor || 'Unnamed computer') }));
 }
@@ -827,10 +895,10 @@ export async function shareBankVote(c: Cast): Promise<void> {
   await serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Two people are needed for this, so switch team sync on first (More → Share with your team).');
-    const saved = await loadSaved(s);
-    const engine = engineFor(s, storeFor(s), saved);
-    await castBankVote(engine, s.spaceId, c);
-    await save(s, { ...saved, engine: engine.exportState() });
+    const place = placeOf(s, BANK_VOTE), saved = await loadSaved(place);
+    const engine = engineFor(place, storeFor(s), saved);
+    await castBankVote(engine, place.spaceId, c);
+    await save(place, { ...saved, engine: engine.exportState() });
   });
   const done = await runTeamSyncNow();
   if (!done || Object.keys(done.report.errors).length) throw new Error('Saved, but it couldn’t be shared yet. Biscuit will keep trying.');
