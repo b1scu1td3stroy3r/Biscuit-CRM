@@ -7,9 +7,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, FolderOpen, MessageSquare } from 'lucide-react';
 import { dayHere, locale } from '../packages/storage/src/country';
-import { BookBill, BookEntry, BookInvoice, Books, entryProblem, Item, MAX_FILE, openBooks, seal } from '../packages/storage/src/accountantFile';
+import { BookBill, BookEntry, BookInvoice, Books, entryProblem, invoiceState, Item, MAX_FILE, openBooks, seal } from '../packages/storage/src/accountantFile';
+import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { downloadCsv } from '../packages/storage/src/csv';
+import { toIsoDate } from '../packages/storage/src/dates';
 import { ukDate } from '../packages/storage/src/invoicing';
+import { EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT } from '../packages/storage/src/payroll';
 import { accountCode, ACCOUNTS, computeVatReturn } from '../packages/storage/src/vat';
 import { downloadText } from '../lib/downloadText';
 import { TrialView } from './AccountantPack';
@@ -23,7 +26,7 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-
 const label = 'block space-y-1 text-sm text-slate-300';
 const TABS = ['Trial balance', 'Reports', 'Ledger', 'VAT', 'Invoices', 'Bills', 'Questions'] as const;
 /** Offered as well as the accounts already in the books. */
-const USUAL = ['1103 Prepayments', '2109 Accruals', '3000 Capital Introduced', '3260 Drawings', '7000 Depreciation', '7050 Wages and Salaries', '8100 Bad Debts'];
+const USUAL = ['1103 Prepayments', '2109 Accruals', '3000 Capital Introduced', '3260 Drawings', '7000 Depreciation', '7050 Wages and Salaries', EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT, '8100 Bad Debts', ...COST_KINDS.map((k) => k.account)];
 export const STATUS: Record<Item['status'], string> = { open: 'Waiting', answered: 'Answered', added: 'Added to the ledger', declined: 'Not added' };
 
 function Table({ head, rows, name }: { head: string[]; rows: React.ReactNode[][]; name: string }) {
@@ -85,8 +88,8 @@ export default function AccountantDesk() {
       {tab === 'Trial balance' && <TrialView ledger={books.entries} />}
       {tab === 'Reports' && <ReportsPanel books={books} />}
       {tab === 'Ledger' && <Ledger entries={books.entries} askBtn={askBtn} />}
-      {tab === 'VAT' && <Vat entries={books.entries} />}
-      {tab === 'Invoices' && <Invoices rows={books.invoices} askBtn={askBtn} />}
+      {tab === 'VAT' && <Vat entries={books.entries} basis={books.vatBasis} />}
+      {tab === 'Invoices' && <Invoices rows={books.invoices} on={toIsoDate(books.madeAt) || dayHere()} askBtn={askBtn} />}
       {tab === 'Bills' && <Bills rows={books.bills} askBtn={askBtn} />}
       {tab === 'Questions' && <Questions books={books} mine={mine} about={about} onAdd={add} onRemove={(id) => { const left = mine.filter((i) => i.id !== id); setMine(left); setSaved(!left.length); }} />}
     </div>
@@ -114,7 +117,7 @@ function Ledger({ entries, askBtn }: { entries: BookEntry[]; askBtn: (s: string)
   );
 }
 
-function Vat({ entries }: { entries: BookEntry[] }) {
+function Vat({ entries, basis }: { entries: BookEntry[]; basis?: Books['vatBasis'] }) {
   const now = dayHere();
   const [from, setFrom] = useState(`${now.slice(0, 4)}-01-01`);
   const [to, setTo] = useState(now);
@@ -123,17 +126,17 @@ function Vat({ entries }: { entries: BookEntry[] }) {
   return (
     <section aria-label="VAT" className="space-y-4">
       <div className="flex flex-wrap gap-3"><label className={label}>From<input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label><label className={label}>To<input type="date" className={input} value={to} onChange={(e) => setTo(e.target.value)} /></label></div>
-      <p className="text-sm text-slate-400">Worked out from the ledger for these dates. It isn’t a return that’s been sent.</p>
+      <p className="text-sm text-slate-400">Worked out from the ledger for these dates. It isn’t a return that’s been sent. {basis === 'cash' ? <b>VAT is on cash accounting: it counts when money is received or paid.</b> : basis === 'invoice' ? <b>VAT goes by invoices, not payments: it counts on the date of each invoice or bill.</b> : 'This file doesn’t say whether VAT is on cash accounting, so ask your client.'}</p>
       <Table name="VAT boxes" head={['Box', 'Amount']} rows={rows.map(([k, n]) => [k, gbp(n)])} />
       {v.warnings.map((w) => <p key={w} className="text-sm text-amber-300">{w}</p>)}
     </section>
   );
 }
 
-function Invoices({ rows, askBtn }: { rows: BookInvoice[]; askBtn: (s: string) => React.ReactNode }) {
+function Invoices({ rows, on, askBtn }: { rows: BookInvoice[]; /** The day the file was made. */ on: string; askBtn: (s: string) => React.ReactNode }) {
   const list = [...rows].sort((a, b) => b.date.localeCompare(a.date));
-  return <section aria-label="Invoices" className="space-y-4"><button disabled={!rows.length} onClick={() => downloadCsv([['Number', 'Customer', 'Date', 'Due', 'Currency', 'Total', 'Owed', 'Status'], ...list.map((i) => [i.number, i.customer, i.date, i.due, i.currency, i.total.toFixed(2), i.owed.toFixed(2), i.status])], 'invoices.csv')} className={`${btn} border border-slate-600`}><Download className="h-4 w-4" /> Download</button>
-    <Table name="Invoices" head={['Number', 'Customer', 'Date', 'Due', 'Total', 'Owed', 'Status', 'Ask']} rows={list.map((i) => [i.number, i.customer, day(i.date), day(i.due), gbp(i.total, i.currency), gbp(i.owed, i.currency), i.status.replace('_', ' '), askBtn(`Invoice ${i.number}, ${i.customer}, ${gbp(i.total, i.currency)}`)])} /></section>;
+  return <section aria-label="Invoices" className="space-y-4"><button disabled={!rows.length} onClick={() => downloadCsv([['Number', 'Customer', 'Date', 'Due', 'Currency', 'Total', 'Owed', 'Status'], ...list.map((i) => [i.number, i.customer, i.date, i.due, i.currency, i.total.toFixed(2), i.owed.toFixed(2), invoiceState(i, on)])], 'invoices.csv')} className={`${btn} border border-slate-600`}><Download className="h-4 w-4" /> Download</button>
+    <Table name="Invoices" head={['Number', 'Customer', 'Date', 'Due', 'Total', 'Owed', 'Status', 'Ask']} rows={list.map((i) => [i.number, i.customer, day(i.date), day(i.due), gbp(i.total, i.currency), gbp(i.owed, i.currency), invoiceState(i, on), askBtn(`Invoice ${i.number}, ${i.customer}, ${gbp(i.total, i.currency)}`)])} /></section>;
 }
 function Bills({ rows, askBtn }: { rows: BookBill[]; askBtn: (s: string) => React.ReactNode }) {
   const list = [...rows].sort((a, b) => b.date.localeCompare(a.date));

@@ -2,7 +2,7 @@
 
 ## Logging and paying one
 
-Log the bill as usual and choose its currency. Type the exchange rate, or press **Get rate** for the reference rate on the bill's date. Only the currency and date are sent to look it up. The books hold the bill in pounds at that rate, and the list shows both amounts.
+Log the bill as usual and choose its currency. Type the exchange rate, or press **Get rate** for the reference rate on the bill's date. It's a daily central bank rate from [Frankfurter](https://frankfurter.dev), not what your bank will give you. Only the currency and date are sent to look it up. Amounts are rounded to the nearest penny. The books hold the bill in pounds at that rate, and the list shows both amounts.
 
 Biscuit doesn't send money. Pay the supplier from your bank or a service such as Wise, then either:
 
