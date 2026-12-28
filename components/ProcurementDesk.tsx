@@ -1,6 +1,6 @@
 'use client';
 
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
@@ -49,7 +49,7 @@ import { randomRef } from '../packages/storage/src/refs';
 import { RecordTalkWindow } from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
-import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
+import { homeSign, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -253,7 +253,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const addPrice = (po: PurchaseOrder) => {
     const was: any[] = (po as any).lines?.length ? (po as any).lines : [{ sku: (po as any).sku, name: po.item, quantity: po.quantity, receivedQty: 0 }], lines: any[] = [];
     for (const l of was) {
-      const said = prompt(`What does one ${l.name} cost, before VAT?`, l.unitCost != null ? String(l.unitCost) : '');
+      const said = prompt(`What does one ${l.name} cost, before ${taxWord()}?`, l.unitCost != null ? String(l.unitCost) : '');
       if (said === null) return;
       const n = Number(said.replace(/[£,\s]/g, ''));
       if (!said.trim() || !(n >= 0)) return alert('Give a price, such as 12.50.');
@@ -466,7 +466,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     try {
       await db.newsFeed.add({
         title: `ACTION REQUIRED: Supplier Payable ${po.poNumber}`,
-        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (${homeSign()}${po.amount.toFixed(2)} Net + ${homeSign()}${vatOn(po.vendorName, po.amount).toFixed(2)} VAT). Awaiting supplier invoice & settlement clearance.`,
+        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (${homeSign()}${po.amount.toFixed(2)} Net + ${homeSign()}${vatOn(po.vendorName, po.amount).toFixed(2)} ${taxWord()}). Awaiting supplier invoice & settlement clearance.`,
         category: 'Finance To-Do',
         department: 'Finance',
         actor: currentEmployee?.name || 'Authorized Procurement Officer',
@@ -512,7 +512,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       [`Quotes Pipeline Value (${homeUnit()})`, priced(totalQuotesValue)],
       ['', ''],
       ['PURCHASE ORDER AUDIT LOG', ''],
-      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', `Unit Price (${homeUnit()})`, `Net Amount (${homeUnit()})`, `VAT to expect (${homeUnit()})`, `Gross Amount (${homeUnit()})`, 'Status', 'Authorized By']
+      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', `Unit Price (${homeUnit()})`, `Net Amount (${homeUnit()})`, `${TaxWord()} to expect (${homeUnit()})`, `Gross Amount (${homeUnit()})`, 'Status', 'Authorized By']
     ];
 
     filteredPOs.forEach(p => {
@@ -923,7 +923,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 <th className="py-3 px-4">Vendor Name</th>
                 <th className="py-3 px-4">Contact Person</th>
                 <th className="py-3 px-4">Email</th>
-                <th className="py-3 px-4 font-mono">VAT Number</th>
+                <th className="py-3 px-4 font-mono">{ukTax() ? 'VAT Number' : 'Tax number'}</th>
                 <th className="py-3 px-4">Terms</th>
                 <th className="py-3 px-4 text-center">Status</th>
               </tr>
@@ -1113,7 +1113,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               </div>
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between text-xs font-mono">
-                <span className="text-slate-400">Total before VAT:</span>
+                <span className="text-slate-400">Total before {taxWord()}:</span>
                 <span className="text-white font-bold">{priced(Number(newPO.quantity) * Number(newPO.unitPrice))}</span>
               </div>
 
@@ -1320,8 +1320,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">VAT Reg Number</label>
-                  <input aria-label="VAT Reg Number"
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{ukTax() ? 'VAT Reg Number' : 'Tax number'}</label>
+                  <input aria-label={ukTax() ? 'VAT Reg Number' : 'Tax number'}
                     type="text"
                     placeholder="GB 998 1029 44"
                     value={newVendor.vatNumber}
@@ -1403,7 +1403,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   <input aria-label="Order total"
                     type="text"
                     disabled
-                    value={`${homeSign()}${emailModalPO.po.amount.toFixed(2)} before VAT, ${homeSign()}${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
+                    value={`${homeSign()}${emailModalPO.po.amount.toFixed(2)} before ${taxWord()}, ${homeSign()}${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold cursor-not-allowed"
                   />
                 </div>
