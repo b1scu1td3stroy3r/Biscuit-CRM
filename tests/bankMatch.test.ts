@@ -26,6 +26,19 @@ describe('reading statements', () => {
 });
 
 describe('clues', () => {
+  it('reads every date in a file the same way round, and refuses one written both ways', () => {
+    const file = (...d: string[]) => 'Date,Description,Amount\n' + d.map((x, i) => `${x},Payment ${i},1.00`).join('\n');
+    const days = (us: boolean, ...d: string[]) => parseBankCsv(file(...d), us).map((l) => l.date);
+    // One day after the 12th settles it for the whole file, whatever the country usually does.
+    expect(days(true, '03/04/2026', '25/12/2026')).toEqual(['2026-04-03', '2026-12-25']);
+    expect(days(false, '03/04/2026', '12/25/2026')).toEqual(['2026-03-04', '2026-12-25']);
+    expect(days(true, '03/04/2026')).toEqual(['2026-03-04']);
+    expect(days(false, '03/04/2026')).toEqual(['2026-04-03']);
+    expect(days(true, '25/12/2026 10:22', '03/04/2026 09:00')).toEqual(['2026-12-25', '2026-04-03']);
+    for (const us of [true, false]) expect(() => days(us, '25/12/2026', '12/25/2026')).toThrow(/both ways/);
+    // A heading row isn't needed for that, as in HSBC's.
+    expect(parseBankCsv('03/04/2026,Rent,-5.00\n25/04/2026,Rent,-5.00', true).map((l) => l.date)).toEqual(['2026-04-03', '2026-04-25']);
+  });
   it('finds references with the punctuation dropped', () => {
     expect(refInText('INV-0042', 'FASTER PAYMENT ACME INV0042')).toBe(true);
     expect(refInText('INV-0042', 'acme ref 42')).toBe(true);
