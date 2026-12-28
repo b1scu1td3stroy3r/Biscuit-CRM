@@ -9,6 +9,22 @@
 - Finance isn't covered: bills and the accounts still say what each supplier was paid.
 - Everyone needs the new version before anything more can be locked.
 
+**Help answering customers** (27 December 2026)
+- The Customer inbox lists what someone asked since you last answered, and ticks each one as your reply mentions it. What they'd like you to do can become a task. This works in any browser. ([guide](docs/customer-inbox.md#help-with-answering))
+- If your browser has its own AI, it can sum up the conversation, suggest a reply, and reword yours. It never sends anything, and prices, dates and links it wasn't given become gaps for you to fill in.
+- Biscuit asks before sending a reply with a gap such as [the price] still in it.
+
+**News and links on your website** (27 December 2026)
+- Write news with a date and a page of its own. Dated news waits for its day. ([guide](docs/website.md#news))
+- Turn a social post into news, or news into a social post.
+- Put your forms, booking pages, help articles and jobs in the website's menu, or behind a button. Results counts who came from the website.
+- List the jobs you have on the web on any page. Closed ones come off the next time you download.
+- Fixed: the website preview could stay on the old version after a save.
+
+**Updating a record after a call** (27 December 2026)
+- When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
+- Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
+
 **Details only some people can see** (27 December 2026)
 - Management → Who can see what: make a group of people, then lock one of your own fields for them, or keep a private note on each customer. ([guide](docs/field-permissions.md))
 - They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
@@ -45,6 +61,12 @@
 - On a customer's record, and beside a live call: what to be careful about, what you and they said you'd do, what's open, what's worth asking, and what happened lately. ([guide](docs/call-intelligence.md#before-you-ring))
 - Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
 - It's worked out from your records on your computer. Invoices, quotes and jobs only show to people who have those screens.
+
+**About Biscuit, and clearer privacy and terms** (27 December 2026)
+- A new page says why Biscuit exists, who makes it, how it stays free and how far it's been tested.
+- The privacy notice now names who is responsible, lists every Google and Microsoft permission and what it's for, covers cookies, and says how to complain and get an answer.
+- The terms now cover card and lookup requests Biscuit handles for your business (data processing terms), what happens if the site closes, and checking anything written automatically.
+- All three are linked from the sign-in page or front page, and from Help and support inside Biscuit.
 
 **Sharing out new leads** (27 December 2026)
 - Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))

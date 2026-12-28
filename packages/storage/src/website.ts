@@ -26,20 +26,39 @@ export type Block =
   | { id: string; kind: 'questions'; title: string; items: { q: string; a: string }[] }
   | { id: string; kind: 'quotes'; title: string; items: { text: string; who: string; agreed: boolean }[] }
   | { id: string; kind: 'button'; text: string; to: string }
-  | { id: string; kind: 'place'; title: string; address: string };
+  | { id: string; kind: 'place'; title: string; address: string }
+  /** The newest few, or all of them for 0. */
+  | { id: string; kind: 'news'; title: string; most: number }
+  | { id: string; kind: 'jobs'; title: string };
 export type BlockKind = Block['kind'];
-export interface WebPage { id: string; /** Empty for the home page. */ slug: string; title: string; heading: string; intro: string; /** For search engines. */ about: string; hero?: string; menu: boolean; draft: boolean; order: number; blocks: Block[]; /** It came from a ready-made one, so [brackets] are for them to fill in. */ starter?: boolean; /** Addresses it had when it was on the web. */ was?: string[]; updatedAt: string }
+/** News has a day and lives under /news/. A link is only something in the menu. */
+export interface WebPage { id: string; kind?: 'news' | 'link'; /** News: nothing goes out before its day. */ day?: string; /** A link: where it goes. */ to?: string; /** Empty for the home page. */ slug: string; title: string; heading: string; intro: string; /** For search engines. */ about: string; hero?: string; menu: boolean; draft: boolean; order: number; blocks: Block[]; /** It came from a ready-made one, so [brackets] are for them to fill in. */ starter?: boolean; /** Addresses it had when it was on the web. */ was?: string[]; updatedAt: string }
 export interface WebPic { id: string; data: string; alt: string; at: string }
 
-export const MAX_PAGES = 60, MAX_BLOCKS = 40, MAX_FILES = 900, MAX_TEXT = 20_000;
-export const BLOCKS: Record<BlockKind, string> = { words: 'Words', pics: 'Pictures', services: 'Services or prices', hours: 'Opening hours', questions: 'Questions and answers', quotes: 'What customers said', button: 'A button', place: 'Where you are' };
+export const MAX_PAGES = 60, MAX_NEWS = 200, MAX_BLOCKS = 40, MAX_FILES = 900, MAX_TEXT = 20_000;
+export const BLOCKS: Record<BlockKind, string> = { words: 'Words', pics: 'Pictures', services: 'Services or prices', hours: 'Opening hours', questions: 'Questions and answers', quotes: 'What customers said', button: 'A button', place: 'Where you are', news: 'Latest news', jobs: 'Jobs going' };
 export const KINDS: Record<Kind, string> = { trade: 'Trades and home services', shop: 'A shop', care: 'Hair, beauty or health', food: 'Food and drink', office: 'Advice or professional services', club: 'A charity or club' };
 
-export const isHome = (p: Pick<WebPage, 'slug'>) => p.slug === '';
+export const isHome = (p: Pick<WebPage, 'slug' | 'kind'>) => !p.kind && p.slug === '';
+export const isNews = (p: Pick<WebPage, 'kind'>) => p.kind === 'news';
+export const isLink = (p: Pick<WebPage, 'kind'>) => p.kind === 'link';
+/** The folder it's in, from the top. */
+export const pathOf = (p: Pick<WebPage, 'slug' | 'kind'>) => (isHome(p) ? '' : `${isNews(p) ? 'news/' : ''}${p.slug}/`);
+
+/** What else of theirs is on the web, and what day it is. Only pages already open to anyone. */
+export interface World { today: string; forms: { id: string; name: string; url: string; booking: boolean }[]; help: string; jobs: { id: string; title: string; url: string; about: string; closes: string }[] }
+export const NOTHING: World = { today: '9999-12-31', forms: [], help: '', jobs: [] };
+/** Counted as coming from the website (visits.ts). */
+const fromHere = (url: string) => { const u = webLink(url) && new URL(url); if (!u) return undefined; if (/\/[fb]\/[^/]+$/.test(u.pathname)) u.searchParams.set('from', 'website'); return u.href; };
+export const jobsNow = (w: World) => w.jobs.filter((j) => !j.closes || j.closes >= w.today).flatMap((j) => { const url = fromHere(j.url); return url ? [{ ...j, url }] : []; }).sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
 export const slugOf = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
 const TAKEN = new Set(['pics', '404', 'index', 'style']);
 export const byOrder = (a: WebPage, b: WebPage) => Number(isHome(b)) - Number(isHome(a)) || a.order - b.order || a.id.localeCompare(b.id);
-export const live = (pages: WebPage[]) => pages.filter((p) => !p.draft).sort(byOrder);
+/** What goes out today. News waits for its day. */
+export const live = (pages: WebPage[], today = NOTHING.today) => pages.filter((p) => !p.draft && !(isNews(p) && goodDay(p.day) && p.day > today)).sort(byOrder);
+const newest = (a: WebPage, b: WebPage) => (b.day ?? '').localeCompare(a.day ?? '') || b.id.localeCompare(a.id);
+export const newsOf = (pages: WebPage[], today = NOTHING.today) => live(pages, today).filter(isNews).sort(newest);
+export const allNews = (pages: WebPage[]) => pages.filter(isNews).sort(newest);
 
 export function newBlock(kind: BlockKind, id: string): Block {
   switch (kind) {
@@ -51,6 +70,8 @@ export function newBlock(kind: BlockKind, id: string): Block {
     case 'quotes': return { id, kind, title: 'What customers say', items: [{ text: '', who: '', agreed: false }] };
     case 'button': return { id, kind, text: '', to: '' };
     case 'place': return { id, kind, title: 'Where we are', address: '' };
+    case 'news': return { id, kind, title: 'Latest news', most: 3 };
+    case 'jobs': return { id, kind, title: 'Work with us' };
   }
 }
 
@@ -69,10 +90,15 @@ export const goodColour = (c: unknown): c is string => typeof c === 'string' && 
 
 // -------------------------------------------------------------------- links
 
-/** A button goes to one of their own pages, a website, a phone number or an email address. Undefined if it can't be used. */
-export function target(to: string, pages: WebPage[]): { page: WebPage } | { url: string } | undefined {
+/** A button or a menu link goes to one of their own pages, a Biscuit page of theirs, a website, a phone number or an email address. Undefined if it can't be used. */
+export function target(to: string, pages: WebPage[], w: World = NOTHING): { page: WebPage } | { url: string } | undefined {
   const t = to.trim();
-  if (t.startsWith('page:')) { const page = pages.find((p) => p.id === t.slice(5)); return page && !page.draft ? { page } : undefined; }
+  if (t.startsWith('page:')) { const page = pages.find((p) => p.id === t.slice(5)); return page && !isLink(page) && live([page], w.today).length ? { page } : undefined; }
+  const ours = t.match(/^(form|book|job|help):(.*)$/);
+  if (ours) {
+    const f = w.forms.find((x) => x.id === ours[2]), url = ours[1] === 'help' ? w.help : ours[1] === 'job' ? jobsNow(w).find((j) => j.id === ours[2])?.url : ours[1] === 'form' ? f?.url : f?.booking ? f.url.replace(/\/f\/([^/]*)$/, '/b/$1') : undefined, safe = url && fromHere(url);
+    return safe ? { url: safe } : undefined;
+  }
   if (/^\+?[\d\s()-]{6,20}$/.test(t)) return { url: `tel:${t.replace(/[^\d+]/g, '')}` };
   if (/^[^\s@<>"'?&:/]+@[^\s@<>"'?&:/]+\.[a-z]{2,}$/i.test(t)) return { url: `mailto:${t}` };
   const url = webLink(t);
@@ -82,7 +108,7 @@ export function target(to: string, pages: WebPage[]): { page: WebPage } | { url:
 // ------------------------------------------------------- the parts to fill in
 
 /** Every piece of writing on a page. Not its links, pictures or IDs. */
-const SKIP = new Set(['id', 'kind', 'to', 'pics', 'hero', 'slug', 'vat', 'was', 'updatedAt']);
+const SKIP = new Set(['id', 'kind', 'to', 'pics', 'hero', 'slug', 'vat', 'was', 'updatedAt', 'day']);
 function each<T>(v: T, f: (s: string) => string): T {
   if (typeof v === 'string') return f(v) as T;
   if (Array.isArray(v)) return v.map((x) => each(x, f)) as T;
@@ -116,44 +142,58 @@ export function detailProblems(d: Details): string[] {
 }
 
 /** `must` stops it going out. `could` is advice. */
-export function checkSite(site: Site, all: WebPage[], pics: WebPic[]): { must: Problem[]; could: Problem[] } {
-  const must: Problem[] = [], could: Problem[] = [], pages = live(all), known = new Map(pics.map((p) => [p.id, p]));
+export function checkSite(site: Site, all: WebPage[], pics: WebPic[], w: World = NOTHING): { must: Problem[]; could: Problem[] } {
+  const must: Problem[] = [], could: Problem[] = [], pages = live(all, w.today), known = new Map(pics.map((p) => [p.id, p]));
   if (!site.name.trim()) must.push({ text: 'Give the website a name.' });
   if (site.url.trim() && !webLink(site.url)) must.push({ text: 'The web address has to start with https://.' });
   if (site.logo && !known.has(site.logo)) must.push({ text: 'Your logo hasn’t reached this computer yet.' });
   must.push(...detailProblems(site.details).map((text) => ({ text })));
   if (pages.filter(isHome).length !== 1) must.push({ text: 'There has to be one home page, and it can’t be a draft.' });
-  if (pages.length > MAX_PAGES) must.push({ text: `A website can have ${MAX_PAGES} pages.` });
+  if (pages.filter((p) => !isNews(p)).length > MAX_PAGES) must.push({ text: `A website can have ${MAX_PAGES} pages.` });
   const left = gapsIn(pages);
   if (left.length) must.push({ text: `Fill in ${left.length === 1 ? 'the part' : `the ${left.length} parts`} still in [square brackets].` });
   const linked = new Set(pages.flatMap((p) => p.blocks.flatMap((b) => (b.kind === 'button' && b.to.startsWith('page:') ? [b.to.slice(5)] : []))));
+  for (const p of pages) if (isLink(p) && p.to?.startsWith('page:')) linked.add(p.to.slice(5));
+  const news = pages.filter(isNews), has = (kind: BlockKind) => pages.some((p) => p.blocks.some((b) => b.kind === kind));
   const seen = new Set<string>(), titles = new Set<string>();
   for (const p of pages) {
     const say = (list: Problem[], text: string) => list.push({ page: p.id, text });
     if (!p.title.trim()) say(must, 'It needs a title.');
-    if (!isHome(p) && (slugOf(p.slug) !== p.slug || TAKEN.has(p.slug))) say(must, 'Its address can’t be used. Try another.');
-    if (seen.has(p.slug)) say(must, 'Another page has the same address.');
-    seen.add(p.slug);
+    if (isLink(p)) { if (!target(p.to ?? '', all, w)) say(must, 'This link in the menu doesn’t go anywhere that works.'); continue; }
+    if (isNews(p) && !goodDay(p.day)) say(must, 'Give it a date.');
+    if (!isHome(p) && (slugOf(p.slug) !== p.slug || (!isNews(p) && TAKEN.has(p.slug)))) say(must, 'Its address can’t be used. Try another.');
+    if (seen.has(pathOf(p))) say(must, 'Another page has the same address.');
+    seen.add(pathOf(p));
     if (p.title.trim() && titles.has(p.title.trim().toLowerCase())) say(could, 'Another page has the same title.');
     titles.add(p.title.trim().toLowerCase());
     for (const id of [p.hero, ...p.blocks.flatMap((b) => (b.kind === 'pics' ? b.pics : []))]) if (id) { const x = known.get(id); if (!x) say(must, 'One of its pictures hasn’t reached this computer yet.'); else if (!x.alt.trim()) say(must, 'Say what’s in each picture, for people who can’t see it.'); }
     if (!p.blocks.length && !p.intro.trim()) say(must, 'There’s nothing on it yet.');
-    for (const b of p.blocks) for (const x of blockProblems(b, all, !!site.details.vat.trim())) say(must, x);
-    if (!p.about.trim()) say(could, 'Add a line about it for search engines.');
-    if (!isHome(p) && !p.menu && !linked.has(p.id) && p.slug !== 'privacy') say(could, 'Nothing leads to it. Put it in the menu, or add a button to it somewhere.');
+    for (const b of p.blocks) for (const x of blockProblems(b, all, !!site.details.vat.trim(), w)) say(must, x);
+    if (!p.about.trim() && !(isNews(p) && p.intro.trim())) say(could, 'Add a line about it for search engines.');
+    if (!isHome(p) && !isNews(p) && !p.menu && !linked.has(p.id) && p.slug !== 'privacy') say(could, 'Nothing leads to it. Put it in the menu, or add a button to it somewhere.');
   }
-  if (!pages.some((p) => p.slug === 'privacy')) could.push({ text: 'There’s no privacy page. If you take people’s details, you need to tell them what you do with them.' });
-  if (pages.filter((p) => p.menu).length > 7) could.push({ text: 'More than 7 things in the menu is a lot on a phone.' });
+  if (news.length && !has('news')) could.push({ text: 'Nothing leads to your news. Add “Latest news” to a page.' });
+  if (!news.length && has('news')) could.push({ text: 'There’s a place for news, but no news yet, so it won’t show.' });
+  const next = all.filter((p) => isNews(p) && !p.draft && (p.day ?? '') > w.today).sort((a, b) => a.day!.localeCompare(b.day!))[0];
+  if (next) could.push({ page: next.id, text: `It’s dated ${longDay(next.day!)}, so it isn’t in yet. Download the website again on that day.` });
+  const closing = has('jobs') ? jobsNow(w).filter((j) => j.closes).sort((a, b) => a.closes.localeCompare(b.closes))[0] : undefined;
+  if (closing) could.push({ text: `The job “${closing.title}” closes on ${longDay(closing.closes)}. Download the website again after that, so it comes off.` });
+  if (!pages.some((p) => !p.kind && p.slug === 'privacy')) could.push({ text: 'There’s no privacy page. If you take people’s details, you need to tell them what you do with them.' });
+  if (pages.filter((p) => p.menu && !isNews(p)).length > 7) could.push({ text: 'More than 7 things in the menu is a lot on a phone.' });
   if (!site.url.trim()) could.push({ text: 'Once you know its web address, add it and download again. It helps search engines.' });
   return { must, could };
 }
-export function blockProblems(b: Block, pages: WebPage[], vat: boolean): string[] {
+export const goodDay = (d?: string): d is string => !!d && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World = NOTHING): string[] {
   const name = `“${('title' in b && b.title.trim()) || BLOCKS[b.kind]}”`, empty = `${name} is empty. Fill it in or take it out.`;
   switch (b.kind) {
     case 'words': return b.text.trim() ? (b.text.length > MAX_TEXT ? [`${name} is too long. Split it up.`] : []) : [empty];
     case 'pics': return b.pics.length ? [] : [empty];
-    case 'button': return [...(b.text.trim() ? [] : ['Say what a button is for.']), ...(target(b.to, pages) ? [] : [`The button ${b.text.trim() ? `“${b.text.trim()}” ` : ''}doesn’t go anywhere that works.`])];
+    case 'button': return [...(b.text.trim() ? [] : ['Say what a button is for.']), ...(target(b.to, pages, w) ? [] : [`The button ${b.text.trim() ? `“${b.text.trim()}” ` : ''}doesn’t go anywhere that works.`])];
     case 'place': return b.address.trim() ? [] : [empty];
+    // These fill themselves in.
+    case 'news': case 'jobs': return [];
     case 'hours': return b.items.some((i) => i.day.trim() && i.hours.trim()) ? (b.items.some((i) => !i.day.trim() !== !i.hours.trim()) ? [`${name} has a day with no hours. Put “Closed” if you are.`] : []) : [empty];
     case 'questions': return b.items.some((i) => i.q.trim()) ? (b.items.some((i) => !i.q.trim() !== !i.a.trim()) ? [`${name} has a question or an answer missing.`] : []) : [empty];
     case 'services': return b.items.some((i) => i.name.trim()) ? [...(b.items.some((i) => !i.name.trim() && (i.text.trim() || i.price.trim())) ? [`${name} has one with no name.`] : []), ...(vat && !b.vat && b.items.some((i) => /\d/.test(i.price)) ? [`Say whether the prices in ${name} include VAT.`] : [])] : [empty];
@@ -174,7 +214,7 @@ export function changesSince(last: Last | undefined, now: Record<string, string>
 /** What a file is, in words. */
 export function fileName(path: string, pages: WebPage[]): string {
   const page = path.match(/^(?:(.+)\/)?index\.html$/);
-  if (page) { const slug = page[1] ?? '', p = pages.find((x) => x.slug === slug); return p ? p.title || 'A page with no title' : `The page at /${slug}`; }
+  if (page) { const slug = page[1] ?? '', p = pages.find((x) => !isLink(x) && pathOf(x) === (slug && `${slug}/`)); return p ? `${isNews(p) ? 'News: ' : ''}${p.title || 'A page with no title'}` : `The page at /${slug}`; }
   if (path.startsWith('pics/')) return 'A picture';
   return path === 'style.css' ? 'How it looks' : 'Behind-the-scenes files';
 }

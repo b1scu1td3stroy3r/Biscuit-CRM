@@ -56,6 +56,10 @@ describe('before you ring', () => {
     expect(b.careful).toEqual(['Also talking to acme: We’re local', 'Also talking to Other']);
     expect(b.past).toEqual([{ at: '2026-12-28T10:00:00Z', what: 'Ann rang, spoke', text: 'Liked it' }]);
   });
+  it('includes a call added from a transcript, but not one that’s in the call log twice', () => {
+    const b = brief({ calls: [call('20')], reviews: [review({ employeeName: 'Ann', summary: 'Wants two', callLogId: undefined }), review({ id: 'b', at: '2026-12-20T10:00:00Z', callLogId: 4, summary: 'Same call' })] });
+    expect(b.past.map((p) => p.what)).toEqual(['Call with Ann', 'Ann rang, spoke']);
+  });
   it('never mixes in another customer', () => {
     const other = { contactId: 2 };
     expect(brief({ quotes: [quote(other)], calls: [call('28', { ...other, risks: ['price'] })], reviews: [review({ ...other, actions: [{ by: 'us', text: 'I’ll send it' }] })], invoices: [invoice(other)], tickets: [{ ...other, status: 'Open', openedAt: '2026-12-27T09:00:00Z', description: 'x' }] })).toEqual(brief());
