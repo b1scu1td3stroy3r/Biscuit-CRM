@@ -10,6 +10,13 @@
 - Biscuit warns when only one person has opened the folder in the last 30 days, because nobody else's backups have the books in.
 - Team sync no longer says "Switch sync on to start" once it's on.
 
+**Update your website with one button** (28 December 2026)
+- Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
+- Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
+- If the website isn't what Biscuit last put there, it says so before replacing it.
+- Downloading it to upload yourself works as before.
+- It hasn't been run on a real Cloudflare account yet.
+
 **Keep the books in a folder only some people can open: experimental** (28 December 2026)
 - A director can move the ledger, bank lines, bills, Gift Aid claims and suppliers' bank checks into a second folder, in **Team sync**. Everyone else keeps customers, quotes, jobs and invoices, and sees "In Money. Ask Jo" where the figures were.
 - Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.

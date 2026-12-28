@@ -68,7 +68,7 @@ export async function savePage(p: WebPage): Promise<WebPage> {
     if (!home && !isLink(p) && !slug) throw new Error('Give the page an address, using letters or numbers.');
     if (!isLink(p) && all.some((x) => x.id !== p.id && x.kind === p.kind && x.slug === slug)) throw new Error(`Another page is already at /${pathOf({ kind: p.kind, slug }).replace(/\/$/, '')}.`);
     // It's been on the web at the old address, so that keeps working.
-    const on = was && was.slug !== slug && ((await db.website.get('last')) as Last | undefined)?.files[`${pathOf(was)}index.html`];
+    const out = (await db.website.get('last')) as Last | undefined, at = was && `${pathOf(was)}index.html`, on = at && was.slug !== slug && (out?.files[at] ?? out?.web?.files[at]);
     const old = [...new Set([...(p.was ?? []), ...(on ? [was.slug] : [])])].filter((x) => x !== slug);
     const next: WebPage = { ...p, slug, draft: home ? false : p.draft, was: old.length ? old : undefined, updatedAt: later(was?.updatedAt) };
     await db.webPages.put(next);
@@ -157,14 +157,18 @@ export async function postFromNews(id: string, by: string): Promise<void> {
   await savePost({ ...newPost(by), text: [p.title.trim(), p.intro.trim()].filter(Boolean).join('\n\n'), link: base ? `${base.replace(/\/?$/, '/')}${pathOf(p)}` : '' });
 }
 
-/** The whole site as one ZIP. `seen` is what they looked at, so nothing they haven't seen goes out. */
-export async function download(me: Me, seen: Record<string, string>): Promise<Uint8Array<ArrayBuffer>> {
+/** What can go out. `seen` is what they looked at, so nothing they haven't seen does. */
+export async function readyToGo(me: Me, seen: Record<string, string>) {
   const r = await prepare();
   if (!canPublish(r.site, me)) throw new Error('Only the MD, or someone they’ve chosen, can publish the website.');
   if (r.must.length) throw new Error('There are things to put right first.');
   if (r.files.length > MAX_FILES) throw new Error(`That’s ${r.files.length} files, and the most is ${MAX_FILES}. Take out some pictures.`);
   if (JSON.stringify(r.prints) !== JSON.stringify(seen)) throw new Error('The website has changed since you checked it. Look at the changes again.');
-  const out = zip(r.files.map((f) => [f.path, f.data]));
-  await db.website.put({ id: 'last', at: now(), by: me.name, files: r.prints });
+  return r;
+}
+/** The whole site as one ZIP. */
+export async function download(me: Me, seen: Record<string, string>): Promise<Uint8Array<ArrayBuffer>> {
+  const r = await readyToGo(me, seen), out = zip(r.files.map((f) => [f.path, f.data]));
+  await db.website.put({ id: 'last', at: now(), by: me.name, files: r.prints, ...(r.last?.web ? { web: r.last.web } : {}) });
   return out;
 }

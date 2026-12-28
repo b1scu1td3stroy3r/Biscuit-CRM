@@ -12,7 +12,7 @@ let dir = '';
 afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = ''; });
 
 /** Runs the set-up script against a wrangler.toml, with a stand-in for npx so nothing reaches Cloudflare. */
-function setUp(toml: string, worker = 'webhook-relay', keyFile = 'biscuit-relay-keys.txt', npx = 'cat > /dev/null') {
+function setUp(toml: string, worker = 'webhook-relay', keyFile = 'biscuit-relay-keys.txt', npx = 'cat > /dev/null', input = '') {
   dir = mkdtempSync(join(tmpdir(), 'relay-'));
   const bin = join(dir, 'bin');
   mkdirSync(bin);
@@ -22,7 +22,7 @@ function setUp(toml: string, worker = 'webhook-relay', keyFile = 'biscuit-relay-
   copyFileSync(join(WORKERS, 'logs-off.sh'), join(dir, 'logs-off.sh'));
   copyFileSync(join(WORKERS, worker, 'set-keys.sh'), join(dir, worker, 'set-keys.sh'));
   writeFileSync(join(dir, worker, 'wrangler.toml'), toml);
-  const r = spawnSync('bash', [join(dir, worker, 'set-keys.sh')], { env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
+  const r = spawnSync('bash', [join(dir, worker, 'set-keys.sh')], { env: { ...process.env, HOME: dir, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', input });
   return { ok: r.status === 0, out: r.stdout + r.stderr, keys: existsSync(join(dir, keyFile)) };
 }
 
@@ -63,4 +63,23 @@ describe('setting up a portal', () => {
     expect(portal(PORTAL, 'exit 1')).toMatchObject({ ok: false, keys: false });
   });
   it('gives no version a public address of its own', () => expect(PORTAL).toMatch(/^preview_urls = false$/m));
+});
+
+describe('setting up a website', () => {
+  const SITE = readFileSync(join(WORKERS, 'website/wrangler.toml.example'), 'utf8'), ID = 'ab'.repeat(16);
+  const site = (toml: string, input = `${ID}\nKEY-MARKER\n`, npx = 'echo "$@" >> "$HOME/ran"; cat >> "$HOME/got"; echo >> "$HOME/got"') => setUp(toml, 'website', 'biscuit-website-key.txt', npx, input);
+  const read = (f: string) => readFileSync(join(dir, f), 'utf8');
+  it('gives Cloudflare all four, and shows neither the key nor the token', () => {
+    const r = site(SITE);
+    expect([r.ok, r.keys]).toEqual([true, true]);
+    const token = read('biscuit-website-key.txt').split('\n')[1];
+    expect(read('got')).toBe(`${ID}\nbiscuit-website\nKEY-MARKER\n${token}\n`);
+    expect(r.out + read('ran') + read('biscuit-website-key.txt')).not.toContain('KEY-MARKER'); expect(r.out).not.toContain(token);
+  });
+  it('stops, and leaves nothing behind, if anything is wrong', () => {
+    for (const [toml, input, npx] of [[SITE.replace('enabled = false', 'enabled = true')], [SITE.replace('no_bundle = true', '')], [SITE.replace(/^name.*$/m, '')], [SITE, 'nope\nKEY\n'], [SITE, `${ID}\n\n`], [SITE, undefined, 'exit 1']] as [string, string?, string?][]) {
+      const r = site(toml, input, npx); expect([r.ok, r.keys], r.out).toEqual([false, false]); expect(r.out).not.toBe('');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
