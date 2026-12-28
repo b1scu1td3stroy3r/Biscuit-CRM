@@ -39,7 +39,9 @@ import { followDepartmentTools, sharedDepartmentTools } from './departmentToolsS
 import { DETAIL_LABELS, followDetails, SeenDetails, sharedDetails } from './businessDetailsSync';
 import { followChat } from '../messageStore';
 import { followLocks, withoutLocked } from '../lockStore';
-import { loadLocks, strip } from '../locks';
+import { sendLocked } from '../costStore';
+import { loadLocks } from '../locks';
+import { stripAll } from '../costs';
 import { LOCK_TYPES } from './lockedDetails';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
@@ -504,7 +506,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       await downloads.open();
       const engine = new SyncEngine(downloads, saved.engine);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
-      engine.clean = (_type, d) => strip(d, locks);
+      engine.clean = (type, d) => stripAll(type, d, locks);
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -524,6 +526,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
       }
+      // In the same file as the records they go with, so nobody has one without the other.
+      await sendLocked(engine, s.spaceId).catch((e) => console.warn('Locked details couldn’t be sent this time:', e));
       const report = await engine.sync(s.spaceId, (done, total) => {
         if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } });
       });
@@ -541,7 +545,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         // Before anything reaches the records, so a detail that's just been locked never lands on one.
         const r = await followLocks(engine, s.spaceId, !report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write', SYNCED_TABLES, ix);
         ({ locks } = r);
-        tables = withoutLocked(SYNCED_TABLES, locks);
+        tables = withoutLocked(SYNCED_TABLES, locks, r.costs);
         if (r.changed) {
           const sent = await engine.push();
           for (const [k, n] of Object.entries(sent.pushed)) report.pushed[k] = (report.pushed[k] ?? 0) + n;
@@ -686,7 +690,7 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
     if (!s) throw new Error('Team sync is not set up.');
     const saved = await loadSaved(s);
     const engine = new SyncEngine(storeFor(s), saved.engine), locks = await loadLocks();
-    engine.clean = (_type, d) => strip(d, locks);
+    engine.clean = (type, d) => stripAll(type, d, locks);
     const r = engine.get(recordId);
     const versions = r ? versionsOf(r) : [];
     const keep = versions.find((v) => v.version === keepVersion);

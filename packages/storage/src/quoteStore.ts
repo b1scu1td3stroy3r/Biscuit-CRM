@@ -9,7 +9,8 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { invoiceSeries } from './invoiceStore';
 import type { VatCode } from './vat';
 import { allowedActions, approvalFor, chargedPrice, lineText, lineTotals, nextQuoteNumber, Quote, quoteProblems, quoteTotals, toInvoiceLines } from './quoting';
-import { loadStructure, requestApproval } from './approvals';
+import { loadStructure, quietly, requestApproval } from './approvals';
+import { costsHidden } from './costs';
 import { OrderGoods, raiseOrder } from './orderStore';
 import { discountBeyondRules, sharePrice } from './pricing';
 import { loadPriceBook } from './pricingStore';
@@ -48,7 +49,7 @@ export async function submitQuote(q: Quote, by: EmployeeProfile): Promise<{ quot
     const c = checkCode(saved.promo.code, saved, book, await db.quotes.toArray(), today());
     if ('problem' in c) throw new Error(`${c.problem} Take the code off, or change the quote.`);
   }
-  const need = approvalFor(saved, s.rules, discountBeyondRules(saved.lines, book, saved.contactId, today(), saved.promo?.id));
+  const need = await quietly(approvalFor(saved, s.rules, discountBeyondRules(saved.lines, book, saved.contactId, today(), saved.promo?.id), await costsHidden()));
   const req = need.rank ? await requestApproval('quote', saved.id, `${saved.number} v${saved.version} · ${saved.customerName}`, quoteTotals(saved).net, need, by) : null;
   const next: Quote = req
     ? { ...saved, status: 'awaiting_approval', approval: { rank: need.rank, reasons: need.reasons, requestedAt: now() }, updatedAt: now() }

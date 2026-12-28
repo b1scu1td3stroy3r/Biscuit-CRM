@@ -3,6 +3,7 @@
 // Making things: recipes, what's being made, what to order or make next, and
 // when it could be ready.
 
+import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, Plus, Printer, X } from 'lucide-react';
@@ -52,7 +53,8 @@ function useMaking(): Data | null | 'error' {
 }
 
 type Tab = 'makes' | 'recipes' | 'short' | 'when';
-export default function MakingDesk({ by, seesCosts }: { by: string; seesCosts: boolean }) {
+export default function MakingDesk({ by, seesCosts: may }: { by: string; seesCosts: boolean }) {
+  const hidden = useCosts().hidden, seesCosts = may && !hidden;
   const d = useMaking();
   const [tab, setTab] = useState<Tab>('makes');
   const [open, setOpen] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export default function MakingDesk({ by, seesCosts }: { by: string; seesCosts: b
   if (d === 'error') return <p role="alert" className="text-sm text-rose-300">This couldn’t be loaded. Reload the page to try again.</p>;
   if (!d) return <p className="text-sm text-slate-400">Loading…</p>;
   const make = d.makes.find((m) => m.id === open);
-  if (editing) return <RecipeForm start={editing} d={d} seesCosts={seesCosts} onClose={() => setEditing(null)} />;
+  if (editing) return <RecipeForm start={editing} d={d} hidden={hidden} seesCosts={seesCosts} onClose={() => setEditing(null)} />;
   if (make) return <MakeView key={make.id} m={make} d={d} by={by} seesCosts={seesCosts} onBack={() => setOpen(null)} />;
   const short = shortages(d), inUse = d.recipes.filter((r) => !r.retired);
   const plan = (p: typeof planning) => { setPlanning(p ?? {}); setTab('makes'); };
@@ -263,12 +265,12 @@ function Recipes({ d, seesCosts, onEdit, onMake }: { d: Data; seesCosts: boolean
 
 type PartRow = { sku: string; qty: string; unit: string; waste: string };
 type StepRow = { id: string; text: string; station: string; setup: string; each: string };
-function RecipeForm({ start, d, seesCosts, onClose }: { start: Recipe; d: Data; seesCosts: boolean; onClose: () => void }) {
+function RecipeForm({ start, d, seesCosts, hidden, onClose }: { hidden: boolean; start: Recipe; d: Data; seesCosts: boolean; onClose: () => void }) {
   const str = (n?: number) => (n == null ? '' : String(n));
   const [sku, setSku] = useState(start.sku), [makes, setMakes] = useState(String(start.makes)), [rate, setRate] = useState(str(start.rate)), [other, setOther] = useState(str(start.other)), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [parts, setParts] = useState<PartRow[]>(start.parts.length ? start.parts.map((p) => ({ sku: p.sku, qty: String(p.qty), unit: p.unit ?? '', waste: str(p.waste) })) : [{ sku: '', qty: '1', unit: '', waste: '' }]);
   const [steps, setSteps] = useState<StepRow[]>(start.steps.map((s) => ({ id: s.id, text: s.text, station: s.station ?? '', setup: str(s.setup), each: str(s.each) })));
-  const [out, setOut] = useState(start.outside ? { vendor: start.outside.vendor, costEach: String(start.outside.costEach), days: String(start.outside.days) } : null);
+  const [out, setOut] = useState(start.outside ? { vendor: start.outside.vendor, costEach: hidden ? '0' : String(start.outside.costEach), days: String(start.outside.days) } : null);
   const name = (s: string) => d.items.find((i) => normaliseSku(i.sku) === normaliseSku(s))?.name ?? s, stations = d.stations.filter((s) => !s.retired);
   const recipe: Recipe = { ...start, sku, name: name(sku), makes: Number(makes), parts: parts.filter((p) => p.sku).map((p): Part => ({ sku: p.sku, name: name(p.sku), qty: Number(p.qty), unit: p.unit || undefined, waste: num(p.waste) })), steps: steps.map((s): MakeStep => ({ id: s.id, text: s.text, station: s.station || undefined, setup: num(s.setup), each: num(s.each) })), rate: num(rate), other: num(other), outside: out ? { vendor: out.vendor, costEach: Number(out.costEach), days: Number(out.days) } : undefined };
   const save = async () => { setBusy(true); try { await saveRecipe(recipe); onClose(); } catch (e) { setError(why(e)); setBusy(false); } };
@@ -300,8 +302,8 @@ function RecipeForm({ start, d, seesCosts, onClose }: { start: Recipe; d: Data; 
         <button type="button" className={quiet} onClick={() => setSteps([...steps, { id: newRecordId(), text: '', station: '', setup: '', each: '' }])}><Plus className="h-4 w-4" /> Add a step</button>
       </fieldset>
       <fieldset className={`${card} space-y-3`}><legend className="sr-only">Costs</legend><h2 className="font-bold">Who makes it{seesCosts ? ', and what else it costs' : ''}</h2>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!out} onChange={(e) => setOut(e.target.checked ? { vendor: '', costEach: '', days: '' } : null)} /> Another business makes it for us</label>
-        {out && <div className="grid gap-3 sm:grid-cols-3"><label className={label}>Who<input className={input} value={out.vendor} onChange={(e) => setOut({ ...out, vendor: e.target.value })} /></label><label className={label}>What they charge for each (£)<input className={input} type="number" min="0" step="any" value={out.costEach} onChange={(e) => setOut({ ...out, costEach: e.target.value })} /></label><label className={label}>Days it takes<input className={input} type="number" min="0" value={out.days} onChange={(e) => setOut({ ...out, days: e.target.value })} /></label></div>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!out} onChange={(e) => setOut(e.target.checked ? { vendor: '', costEach: hidden ? '0' : '', days: '' } : null)} /> Another business makes it for us</label>
+        {out && <div className="grid gap-3 sm:grid-cols-3"><label className={label}>Who<input className={input} value={out.vendor} onChange={(e) => setOut({ ...out, vendor: e.target.value })} /></label>{!hidden && <label className={label}>What they charge for each (£)<input className={input} type="number" min="0" step="any" value={out.costEach} onChange={(e) => setOut({ ...out, costEach: e.target.value })} /></label>}<label className={label}>Days it takes<input className={input} type="number" min="0" value={out.days} onChange={(e) => setOut({ ...out, days: e.target.value })} /></label></div>}
         {seesCosts && <div className="grid gap-3 sm:grid-cols-2">{!out && <label className={label}>What an hour’s work costs you (£)<input className={input} type="number" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} /></label>}<label className={label}>Anything else, each time (£): power, packaging<input className={input} type="number" min="0" step="any" value={other} onChange={(e) => setOther(e.target.value)} /></label></div>}
         {seesCosts && cost && sku && <CostLine c={cost} what="at today’s prices" />}
       </fieldset>

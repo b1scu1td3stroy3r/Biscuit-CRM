@@ -1,5 +1,6 @@
 'use client';
 
+import { useCosts } from './useCosts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
 import {
@@ -241,8 +242,24 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   // Aggregate metrics
   // Drafts, whether waiting or declined, aren't money committed yet.
   const committedPOs = filteredPOs.filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled');
-  const totalPOSpend = committedPOs.reduce((sum, p) => sum + p.amount, 0);
-  const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + q.totalAmount, 0);
+  const totalPOSpend = committedPOs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + (Number(q.totalAmount) || 0), 0);
+  const costs = useCosts();
+  /** A price, or why there isn't one. Never nothing, or £0. */
+  const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `£${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  /** An order started by someone who couldn't see what it would cost. */
+  const addPrice = (po: PurchaseOrder) => {
+    const was: any[] = (po as any).lines?.length ? (po as any).lines : [{ sku: (po as any).sku, name: po.item, quantity: po.quantity, receivedQty: 0 }], lines: any[] = [];
+    for (const l of was) {
+      const said = prompt(`What does one ${l.name} cost, before VAT?`, l.unitCost != null ? String(l.unitCost) : '');
+      if (said === null) return;
+      const n = Number(said.replace(/[£,\s]/g, ''));
+      if (!said.trim() || !(n >= 0)) return alert('Give a price, such as 12.50.');
+      lines.push({ ...l, unitCost: n });
+    }
+    const amount = Math.round(lines.reduce((t, l) => t + l.quantity * l.unitCost, 0) * 100) / 100;
+    setPos(pos.map((p) => (p.id === po.id ? { ...p, lines, amount, unitPrice: lines.length === 1 ? lines[0].unitCost : amount } as any : p)));
+  };
   const activeVendorsCount = new Set(filteredPOs.map(p => p.vendorName)).size;
 
   const vendorOf = (name: string) => vendors.find(v => v.name.trim().toLowerCase() === String(name || '').trim().toLowerCase());
@@ -322,10 +339,11 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     e.preventDefault();
     if (!newPO.vendorName || !newPO.item) return;
     const poNum = nextPONumber(pos);
-    const calculatedAmount = Number(newPO.quantity) * Number(newPO.unitPrice);
+    // Someone who can't see costs starts the order, and someone who can adds the price.
+    const blind = costs.hidden, calculatedAmount = Number(newPO.quantity) * Number(newPO.unitPrice);
     const stocked = inventory.find(i => i.item.toLowerCase() === newPO.item.trim().toLowerCase() || i.sku.toLowerCase() === newPO.item.trim().toLowerCase());
     const poId = `po-${Date.now()}`;
-    const gate = await needsSignOff(poId, poNum, newPO.vendorName, calculatedAmount);
+    const gate = blind ? { ok: false, who: costs.ask } : await needsSignOff(poId, poNum, newPO.vendorName, calculatedAmount);
     // Nothing is paid until it's approved.
     const isCard = newPO.paymentType === 'Card Upfront' && gate.ok;
     const entry: PurchaseOrder = {
@@ -335,14 +353,14 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       item: newPO.item,
       description: newPO.description || `${newPO.quantity}x ${newPO.item}`,
       quantity: Number(newPO.quantity) || 1,
-      unitPrice: Number(newPO.unitPrice) || 0,
-      amount: calculatedAmount,
+      unitPrice: (blind ? undefined : Number(newPO.unitPrice) || 0) as number,
+      amount: (blind ? undefined : calculatedAmount) as number,
       status: gate.ok ? 'Approved' : 'Draft',
       createdAt: new Date().toISOString().substring(0, 10),
       approvedBy: gate.ok ? (currentEmployee?.name || 'Authorized Procurement Officer') : undefined,
       paymentType: newPO.paymentType,
       isPaidUpfront: isCard,
-      ...({ sku: stocked?.sku, lines: [{ sku: stocked?.sku, name: stocked?.item || newPO.item, quantity: Number(newPO.quantity) || 1, unitCost: Number(newPO.unitPrice) || 0, receivedQty: 0 }] } as any),
+      ...({ sku: stocked?.sku, lines: [{ sku: stocked?.sku, name: stocked?.item || newPO.item, quantity: Number(newPO.quantity) || 1, unitCost: blind ? undefined : Number(newPO.unitPrice) || 0, receivedQty: 0 }] } as any),
     };
 
     // If paid upfront via card, log immediate settled outgoing
@@ -369,7 +387,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
     setPos([entry, ...pos]);
     setShowPOModal(false);
-    if (!gate.ok) alert(`${poNum} needs approval from ${gate.who} before it can be sent${newPO.paymentType === 'Card Upfront' ? ' or paid' : ''}. It's in their Approvals list.`);
+    if (blind) alert(`${poNum} is saved as a draft. ${costs.ask} needs to add the price before it can be approved.`);
+    else if (!gate.ok) alert(`${poNum} needs approval from ${gate.who} before it can be sent${newPO.paymentType === 'Card Upfront' ? ' or paid' : ''}. It's in their Approvals list.`);
     setNewPO({ vendorName: '', item: '', description: '', quantity: 1, unitPrice: 0, paymentType: 'Finance Invoice' });
   };
 
@@ -486,9 +505,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       ['', ''],
       ['AUDIT SUMMARY', ''],
       ['Total Purchase Orders Issued', committedPOs.length],
-      ['Total Committed Spend (£)', `£${totalPOSpend.toFixed(2)}`],
+      ['Total Committed Spend (£)', priced(totalPOSpend)],
       ['Total Received Quotes', filteredQuotes.length],
-      ['Quotes Pipeline Value (£)', `£${totalQuotesValue.toFixed(2)}`],
+      ['Quotes Pipeline Value (£)', priced(totalQuotesValue)],
       ['', ''],
       ['PURCHASE ORDER AUDIT LOG', ''],
       ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', 'Unit Price (£)', 'Net Amount (£)', 'VAT to expect (£)', 'Gross Amount (£)', 'Status', 'Authorized By']
@@ -504,10 +523,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
         p.vendorName,
         p.item,
         p.quantity,
-        p.unitPrice.toFixed(2),
-        net.toFixed(2),
-        vat.toFixed(2),
-        gross.toFixed(2),
+        ...(costs.hidden || net == null ? [priced(p.unitPrice), priced(net), priced(net), priced(net)] : [Number(p.unitPrice).toFixed(2), net.toFixed(2), vat.toFixed(2), gross.toFixed(2)]),
         statusOf(p),
         p.approvedBy || (p.status === 'Draft' ? '' : 'Automated')
       ]);
@@ -524,8 +540,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
         q.vendorName,
         q.item,
         q.quantity,
-        q.unitPrice.toFixed(2),
-        q.totalAmount.toFixed(2),
+        ...(costs.hidden || q.totalAmount == null ? [priced(q.unitPrice), priced(q.totalAmount)] : [Number(q.unitPrice).toFixed(2), q.totalAmount.toFixed(2)]),
         q.leadTimeDays,
         q.validUntil,
         q.status
@@ -561,12 +576,12 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           >
             <Download className="w-3.5 h-3.5 text-indigo-400"/> Export Audit Report
           </button>
-          <button
+          {!costs.hidden && <button
             onClick={() => setShowQuoteModal(true)}
             className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm"
           >
             <Plus className="w-3.5 h-3.5"/> Log Received Quote
-          </button>
+          </button>}
           <button
             onClick={() => setShowVendorModal(true)}
             className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition"
@@ -646,7 +661,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <DollarSign className="w-4 h-4 text-rose-400"/>
           </div>
           <div className="text-2xl font-black text-rose-400 font-mono">
-            £{totalPOSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {priced(totalPOSpend)}
           </div>
           <p className="text-[11px] text-slate-500">
             {committedPOs.length} POs issued in {timeframe.toUpperCase()}
@@ -659,7 +674,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <Layers className="w-4 h-4 text-amber-400"/>
           </div>
           <div className="text-2xl font-black text-amber-400 font-mono">
-            £{totalQuotesValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {priced(totalQuotesValue)}
           </div>
           <p className="text-[11px] text-slate-500">
             {filteredQuotes.length} quotes actively evaluated
@@ -683,7 +698,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <TrendingDown className="w-4 h-4 text-emerald-400"/>
           </div>
           <div className="text-2xl font-black text-emerald-400 font-mono">
-            £{(committedPOs.length > 0 ? totalPOSpend / committedPOs.length : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {priced(committedPOs.length > 0 ? totalPOSpend / committedPOs.length : 0)}
           </div>
           <p className="text-[11px] text-slate-500">Average transaction size</p>
         </div>
@@ -770,8 +785,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     <div className="text-[10px] text-slate-400">{po.description}</div>
                   </td>
                   <td className="py-3 px-4 text-center font-mono">{po.quantity}</td>
-                  <td className="py-3 px-4 text-right font-mono text-slate-400">£{po.unitPrice?.toFixed(2) || '-'}</td>
-                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-100">£{po.amount.toFixed(2)}</td>
+                  <td className="py-3 px-4 text-right font-mono text-slate-400">{priced(po.unitPrice)}</td>
+                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-100">{priced(po.amount)}</td>
                   <td className="py-3 px-4 text-center">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       po.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
@@ -786,7 +801,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-400">{po.createdAt}</td>
                   <td className="py-3 px-4 text-right">
-                    {po.status === 'Draft' && (!requestFor(po) || (currentEmployee && canDecideApproval(currentEmployee, requestFor(po)!))) && (
+                    {po.status === 'Draft' && !costs.hidden && po.amount == null && <button onClick={() => addPrice(po)} className="mr-1 rounded-sm bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-slate-950">Add the price</button>}
+                    {po.status === 'Draft' && costs.hidden && <span className="text-[10px] text-slate-400">Waiting for {costs.ask}</span>}
+                    {po.status === 'Draft' && !costs.hidden && po.amount != null && (!requestFor(po) || (currentEmployee && canDecideApproval(currentEmployee, requestFor(po)!))) && (
                       <button
                         onClick={() => {
                           let vendorName = po.vendorName;
@@ -801,7 +818,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                         {isDeclined(po) ? 'Ask again' : 'Approve'}
                       </button>
                     )}
-                    {po.status !== 'Draft' && po.status !== 'Cancelled' && (
+                    {po.status !== 'Draft' && po.status !== 'Cancelled' && !costs.hidden && po.amount != null && (
                       <>
                         <button onClick={() => openSend(po)} className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition mr-1">{po.status === 'Approved' ? 'Send to supplier' : 'Send again'}</button>
                         <button onClick={() => savePdf(documentFor(po))} aria-label={`Download ${po.poNumber} as a PDF`} className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold transition mr-1">PDF</button>
@@ -858,8 +875,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   <td className="py-3 px-4 font-semibold text-white">{q.vendorName}</td>
                   <td className="py-3 px-4 font-bold text-slate-200">{q.item}</td>
                   <td className="py-3 px-4 text-center font-mono">{q.quantity}</td>
-                  <td className="py-3 px-4 text-right font-mono text-emerald-400 font-bold">£{q.unitPrice.toFixed(2)}</td>
-                  <td className="py-3 px-4 text-right font-mono font-bold text-white">£{q.totalAmount.toFixed(2)}</td>
+                  <td className="py-3 px-4 text-right font-mono text-emerald-400 font-bold">{priced(q.unitPrice)}</td>
+                  <td className="py-3 px-4 text-right font-mono font-bold text-white">{priced(q.totalAmount)}</td>
                   <td className="py-3 px-4 text-center font-mono">{q.leadTimeDays} days</td>
                   <td className="py-3 px-4 font-mono text-slate-400">{q.validUntil}</td>
                   <td className="py-3 px-4 text-center">
@@ -872,7 +889,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right">
-                    {q.status === 'Received' && (
+                    {q.status === 'Received' && !costs.hidden && (
                       <button
                         onClick={() => handleConvertQuoteToPO(q)}
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 shadow-sm transition"
@@ -968,12 +985,12 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Line: {p.quantity}x {p.item} (£{p.unitPrice} / unit) &bull; Authorized by {p.approvedBy || 'Management'}
+                      Line: {p.quantity}x {p.item} ({priced(p.unitPrice)}{costs.hidden || p.unitPrice == null ? '' : ' each'}) &bull; Authorized by {p.approvedBy || 'Management'}
                     </div>
                   </div>
                 </div>
                 <div className="text-right font-mono">
-                  <div className="font-bold text-white">£{p.amount.toFixed(2)}</div>
+                  <div className="font-bold text-white">{priced(p.amount)}</div>
                   <div className="text-[10px] text-slate-500">{p.createdAt}</div>
                 </div>
               </div>
@@ -1038,7 +1055,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
-                <div>
+                {costs.hidden ? <p className="text-xs text-slate-300"><b className="mb-1 block font-semibold">Unit price</b>{costs.say} They’ll add it before it’s sent.</p> : <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price (£)</label>
                   <input
                     type="number"
@@ -1049,7 +1066,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     onChange={(e) => setNewPO({ ...newPO, unitPrice: parseFloat(e.target.value) || 0 })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-hidden focus:border-indigo-500"
                   />
-                </div>
+                </div>}
               </div>
 
               <div>
@@ -1095,7 +1112,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between text-xs font-mono">
                 <span className="text-slate-400">Total Net Commitment:</span>
-                <span className="text-white font-bold">£{(Number(newPO.quantity) * Number(newPO.unitPrice)).toFixed(2)}</span>
+                <span className="text-white font-bold">{priced(Number(newPO.quantity) * Number(newPO.unitPrice))}</span>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">

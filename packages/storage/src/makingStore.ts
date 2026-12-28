@@ -3,6 +3,7 @@
 // Saves what's being made (making.ts). Parts leave stock and the finished thing
 // goes in together or not at all, through the same movements as everything else.
 
+import { costsHidden } from './costs';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { invoiceSeries } from './invoiceStore';
@@ -204,13 +205,14 @@ export async function undoMade(id: string, by?: string): Promise<Make> {
 
 /** One draft order per supplier for what's short. Approving and sending them is the same as any other. */
 export async function draftOrders(rows: { sku: string; name: string; qty: number; vendor?: string; unitCost?: number }[], numbers: (existing: any[]) => string): Promise<string[]> {
+  const hidden = await costsHidden();
   return db.transaction('rw', db.table('purchaseOrders'), async () => {
     const by = new Map<string, typeof rows>(), out: string[] = [];
     for (const r of rows) by.set(r.vendor || '', [...(by.get(r.vendor || '') ?? []), r]);
     for (const [vendorName, ls] of by) {
-      const poNumber = numbers(await db.table('purchaseOrders').toArray()), lines = ls.map((l) => ({ sku: l.sku, name: l.name, quantity: l.qty, unitCost: Number(l.unitCost) || 0, receivedQty: 0 }));
+      const poNumber = numbers(await db.table('purchaseOrders').toArray()), lines = ls.map((l) => ({ sku: l.sku, name: l.name, quantity: l.qty, unitCost: hidden ? undefined : Number(l.unitCost) || 0, receivedQty: 0 }));
       const amount = Math.round(lines.reduce((t, l) => t + l.quantity * l.unitCost, 0) * 100) / 100, one = lines.length === 1 ? lines[0] : undefined;
-      await db.table('purchaseOrders').put({ id: newRecordId(), poNumber, vendorName, item: one?.name ?? `${lines.length} parts`, sku: one?.sku, description: lines.map((l) => `${l.quantity} × ${l.name}`).join(', '), quantity: one?.quantity ?? 1, unitPrice: one?.unitCost ?? amount, amount, lines, status: 'Draft', createdAt: today(), recordedAt: now() });
+      await db.table('purchaseOrders').put({ id: newRecordId(), poNumber, vendorName, item: one?.name ?? `${lines.length} parts`, sku: one?.sku, description: lines.map((l) => `${l.quantity} × ${l.name}`).join(', '), quantity: one?.quantity ?? 1, ...(hidden ? {} : { unitPrice: one?.unitCost ?? amount, amount }), lines, status: 'Draft', createdAt: today(), recordedAt: now() });
       out.push(poNumber);
     }
     return out;
