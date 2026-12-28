@@ -19,3 +19,7 @@ public/ocr/
 
 # The browser extension, made from extension/ by scripts/build-extension.mjs
 public/biscuit-quick-actions.zip
+
+# What the browser tests leave behind
+test-results/
+playwright-report/

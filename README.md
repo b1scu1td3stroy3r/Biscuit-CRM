@@ -255,6 +255,7 @@ Biscuit is checked in layers, from code-level tests up to real accounts and real
 | Layer | What it covers | Status |
 | :--- | :--- | :--- |
 | Automated tests | Finance maths and the ledger, VAT, refunds, bank parsing and matching, stock, tickets, leave, imports, sync conflicts and permissions, a shared ledger on three devices, the team’s VAT number and bank details, what must stay private, backups, sign-in, security rules, signing and forgery | Run on every pull request, with a type check, build, CodeQL and `npm audit` |
+| Real browser, every pull request | The production build in Chromium with made-up data: every screen in both views and every tab in Finance, an invoice from draft to paid with the ledger checked to the penny, a backup file restored into an empty browser, a disk that's full, a record that can't be drawn, and a page left open across an update | Run on every pull request, since 28 December 2026. Chromium only |
 | Real browser, production build | Scripted runs of the real app in Chrome: sign-in, the main journeys, printing, and no Content-Security-Policy or console errors | Run for each feature before merge |
 | Live site, real accounts | Sign-in, staying signed in and sign-out on Google and Microsoft; encrypted sign-in surviving the security update; an invoice raised, backed up, wiped and restored with everything matching; an empty browser offered a restore with good backups untouched | Done on two Google and two Outlook accounts, 23 December 2026, with made-up data |
 | HMRC | VAT periods, 9-box returns, liabilities and payments with fraud prevention headers | HMRC's sandbox only; no real return filed yet |
@@ -357,7 +358,7 @@ cp .env.example .env.local   # then add your own keys
 npm run dev
 ```
 
-Run the tests with `npm test`, and `npm run typecheck` for types. `tests/realServer.test.ts` runs only when `REAL_DAV_URL` points at a real WebDAV server.
+Run the tests with `npm test`, and `npm run typecheck` for types. For the browser tests, run `npx playwright install chromium` once, then `BISCUIT_BUILD=local npm run build && npm run test:browser`. `tests/realServer.test.ts` runs only when `REAL_DAV_URL` points at a real WebDAV server.
 
 ## Licence
 

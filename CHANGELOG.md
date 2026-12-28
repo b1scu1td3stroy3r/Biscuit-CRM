@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Nothing fails quietly** (28 December 2026)
+- **If the computer can't keep a change, Biscuit says so,** in plain words, and it stays until you close it. Before, a full disk showed "DataError Failed to write blobs (IOError)" for nine seconds. What you typed is still there, and a button checks whether there's room yet.
+- **One screen that can't be shown no longer takes the rest with it.** The menus, calls and backups carry on. The message no longer says your records are in your own cloud, which wasn't true for everyone.
+- **A page left open says when there's a newer Biscuit,** and says it more firmly if another tab has already moved to it. It never reloads by itself.
+- Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
+- Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
+
 **Team sync asks only for what's new** (28 December 2026)
 - On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
 - It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.

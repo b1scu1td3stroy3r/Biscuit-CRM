@@ -205,6 +205,7 @@ export interface BankStatementLine {
   matchedTo?: { kind: 'invoice' | 'payable' | 'posted'; id?: string; label: string };
   importedAt?: string;
 }
+import { watchSaves } from './saveTrouble';
 import { addressNote } from './addressNote';
 import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
@@ -1084,3 +1085,4 @@ export class BiscuitDB extends Dexie {
 }
 
 export const db = new BiscuitDB();
+watchSaves(db);

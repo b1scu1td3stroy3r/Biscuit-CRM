@@ -136,6 +136,8 @@ import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lo
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
+import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
+import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
@@ -1923,6 +1925,8 @@ function Dashboard() {
         />
       )}
 
+      <NewerBiscuit />
+      <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
@@ -1935,6 +1939,8 @@ function Dashboard() {
       {/* Website chats on every screen, once a form with live chat is published */}
       <LiveChat contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
+      {/* From here to the pop-ups, one screen that can't be drawn doesn't take the rest with it. */}
+      <ScreenGuard on={viewMode} name={screenName}>
       {/* Screen: Telephony & CTI */}
       {viewMode === 'telephony' && (isMD || allowedTabs.includes('telephony')) && (
         <TelephonyDesk
@@ -2396,6 +2402,8 @@ function Dashboard() {
       {/* Text to put in with a shortcut. Every department writes to people, so everyone has it. */}
       {viewMode === 'templates' && <QuickActions me={currentProfile} manages={isMD || canAccessManagerHub(currentProfile)} />}
 
+      </ScreenGuard>
+
       {/* Manual Business Intake Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
@@ -2600,6 +2608,7 @@ function Dashboard() {
       )}
 
       {/* Deal Detail Drawer */}
+      <ScreenGuard on={String(selectedDealForDrawer?.id ?? '')} name="This customer" onClose={() => setSelectedDealForDrawer(null)}>
       <DealDetailDrawer
         contact={contacts.find(c => c.id === selectedDealForDrawer?.id) ?? selectedDealForDrawer}
         isOpen={Boolean(selectedDealForDrawer)}
@@ -2616,6 +2625,7 @@ function Dashboard() {
           triggerDebouncedSync();
         }}
       />
+      </ScreenGuard>
 
       <QuickType me={currentProfile} contacts={contacts} seesMoney={seesMoney} onManage={() => { setSelectedDealForDrawer(null); goTo('templates'); }} onChanged={loadData} />
 
