@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**See several companies' figures together** (28 December 2026)
+- Money → For your accountant → **Part of a group**: each company saves a locked file of its account totals, and head office opens them side by side, with a simple total and a spreadsheet.
+- It isn't consolidated accounts: what the companies sold or owe each other is counted in both. The screen says so.
+- Files have account names and totals only, with no customers, suppliers or staff. See [head-office.md](docs/head-office.md).
+
 **Run more than one company** (28 December 2026)
 - More → **Your companies**: add another company and switch between them. Each has its own customers, books, VAT number, invoice numbers, stock, team and backups, and nothing passes between them.
 - They can back up to the same place. One is never offered another's backup, or clears it away.

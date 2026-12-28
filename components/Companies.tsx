@@ -94,6 +94,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
             );
           })}
         </ul>
+        {list.length > 1 && <p className="text-xs text-slate-400">To see their figures side by side: Money or Finance, then For your accountant, then Part of a group.</p>}
         {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
         <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
           <strong className="text-slate-100">Only the company that’s open is working.</strong> The others don’t sync, back up, send reminders or collect enquiries until you open them. HMRC and Stripe disconnect each time you switch, so one company’s tax and payments can’t go through the other. Connect them again when you need them.
