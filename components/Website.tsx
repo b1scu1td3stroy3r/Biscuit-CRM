@@ -8,9 +8,9 @@ import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowLeft, ArrowUp, Download, ImagePlus, Monitor, Plus, Smartphone, Trash2 } from 'lucide-react';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
-import { Block, blockProblems, BlockKind, BLOCKS, byOrder, canPublish, changesSince, checkSite, Details, detailProblems, fileName, gapsIn, isHome, Kind, KINDS, Last, Legal, live, newBlock, Problem, Site, slugOf, WebPage, WebPic } from '../packages/storage/src/website';
+import { Block, blockProblems, BlockKind, BLOCKS, allNews, byOrder, canPublish, changesSince, checkSite, Details, detailProblems, fileName, gapsIn, isHome, isLink, isNews, jobsNow, Kind, KINDS, Last, Legal, longDay, newBlock, pathOf, Problem, Site, slugOf, target, WebPage, WebPic, World } from '../packages/storage/src/website';
 import { preview, safePic } from '../packages/storage/src/websitePages';
-import { addPic, deletePage, detailsFromInvoices, download, fillIn, movePage, newPage, prepare, readAll, savePage, saveSite, startSite, tidyPics } from '../packages/storage/src/websiteStore';
+import { addPic, deletePage, detailsFromInvoices, download, fillIn, movePage, newPage, postFromNews, prepare, readAll, savePage, saveSite, startSite, tidyPics } from '../packages/storage/src/websiteStore';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -45,17 +45,19 @@ async function shrink(file: File, logo: boolean): Promise<string> {
 }
 
 export default function Website({ me }: { me: Me }) {
-  const d = useSite(), [view, setView] = useState<'pages' | 'look' | 'details' | 'out'>('pages'), [editing, setEditing] = useState<WebPage | null>(null), [msg, setMsg] = useState('');
+  const d = useSite(), [view, setView] = useState<'pages' | 'news' | 'look' | 'details' | 'out'>('pages'), [editing, setEditing] = useState<WebPage | null>(null), [msg, setMsg] = useState('');
   if (d === 'error') return <p role="alert" className="text-sm text-rose-300">Your website couldn’t be loaded. Reload the page to try again.</p>;
   if (!d) return <p className="text-sm text-slate-400">Loading your website…</p>;
   if (!d.site) return <Start />;
   const site = d.site;
+  if (editing && isLink(editing)) return <LinkEditor key={editing.id} start={editing} d={d} onClose={(m) => { setEditing(null); setMsg(m ?? ''); }} />;
   if (editing) return <PageEditor key={editing.id} start={editing} d={d} site={site} onClose={(m) => { setEditing(null); setMsg(m ?? ''); }} />;
   return (
     <section aria-label="Website" className="space-y-4">
-      <div role="tablist" aria-label="Website" className="flex flex-wrap gap-1">{([['pages', 'Pages'], ['look', 'How it looks'], ['details', 'Business details'], ['out', 'Check and download']] as const).map(([v, t]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? `${btn} bg-slate-200 text-slate-950` : quiet} onClick={() => { setView(v); setMsg(''); }}>{t}</button>)}</div>
+      <div role="tablist" aria-label="Website" className="flex flex-wrap gap-1">{([['pages', 'Pages'], ['news', 'News'], ['look', 'How it looks'], ['details', 'Business details'], ['out', 'Check and download']] as const).map(([v, t]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? `${btn} bg-slate-200 text-slate-950` : quiet} onClick={() => { setView(v); setMsg(''); }}>{t}</button>)}</div>
       {msg && <p role="status" className="text-sm text-emerald-300">{msg}</p>}
       {view === 'pages' && <Pages d={d} site={site} onEdit={(p) => { setMsg(''); setEditing(p); }} />}
+      {view === 'news' && <News d={d} me={me} onEdit={(p) => { setMsg(''); setEditing(p); }} onSaid={setMsg} />}
       {view === 'look' && <Look site={site} d={d} me={me} />}
       {view === 'details' && <DetailsForm site={site} me={me} />}
       {view === 'out' && <Out d={d} me={me} onEdit={setEditing} onDetails={() => setView('details')} />}
@@ -78,16 +80,16 @@ function Start() {
 }
 
 function Pages({ d, site, onEdit }: { d: All; site: Site; onEdit: (p: WebPage) => void }) {
-  const pages = [...d.pages].sort(byOrder), gaps = gapsIn(pages), [say, setSay] = useState<Record<string, string>>({}), [error, setError] = useState(''), [at, setAt] = useState('');
-  const shown = pages.find((p) => p.id === at) ?? pages[0], run = (f: () => Promise<unknown>) => { setError(''); f().catch((e) => setError(why(e))); };
+  const pages = d.pages.filter((p) => !isNews(p)).sort(byOrder), gaps = gapsIn(pages), [say, setSay] = useState<Record<string, string>>({}), [error, setError] = useState(''), [at, setAt] = useState('');
+  const seen = pages.filter((p) => !isLink(p)), shown = seen.find((p) => p.id === at) ?? seen[0], run = (f: () => Promise<unknown>) => { setError(''); f().catch((e) => setError(why(e))); };
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,26rem)_1fr]">
       <div className="space-y-4">
         <ul className="space-y-2">{pages.map((p, i) => <li key={p.id} className={`${card} flex items-center gap-1 py-2 pl-4 pr-2`}>
-          <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(p)}><span className="block truncate text-sm font-semibold text-slate-100">{p.title}</span><span className="text-xs text-slate-400">/{p.slug}{p.draft ? ' · draft' : p.menu ? '' : ' · not in the menu'}{gapsIn([p]).length ? <span className="text-amber-300"> · to fill in</span> : ''}</span></button>
+          <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(p)}><span className="block truncate text-sm font-semibold text-slate-100">{p.title}</span><span className="text-xs text-slate-400">{isLink(p) ? 'A link in the menu' : `/${p.slug}`}{isLink(p) && !target(p.to ?? '', d.pages, d.world) ? <span className="text-amber-300"> · doesn’t work now</span> : ''}{isLink(p) ? '' : p.draft ? ' · draft' : p.menu ? '' : ' · not in the menu'}{gapsIn([p]).length ? <span className="text-amber-300"> · to fill in</span> : ''}</span></button>
           {!isHome(p) && <><button className={icon} aria-label={`Move ${p.title} up`} disabled={i <= 1} onClick={() => run(() => movePage(p.id, -1))}><ArrowUp className="h-4 w-4" /></button><button className={icon} aria-label={`Move ${p.title} down`} disabled={i === pages.length - 1} onClick={() => run(() => movePage(p.id, 1))}><ArrowDown className="h-4 w-4" /></button><button className={icon} aria-label={`Delete ${p.title}`} onClick={() => { if (window.confirm(`Delete the page “${p.title}”? This can’t be undone.`)) run(() => deletePage(p.id)); }}><Trash2 className="h-4 w-4" /></button></>}
         </li>)}</ul>
-        <button className={main} onClick={() => run(async () => onEdit(await newPage()))}><Plus className="h-4 w-4" /> New page</button>
+        <div className="flex flex-wrap gap-2"><button className={main} onClick={() => run(async () => onEdit(await newPage()))}><Plus className="h-4 w-4" /> New page</button><button className={quiet} onClick={() => run(async () => onEdit(await newPage('link')))}><Plus className="h-4 w-4" /> Add a link to the menu</button></div>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         {gaps.length > 0 && <form aria-label="For you to fill in" className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await fillIn(say); setSay({}); }); }}>
           <h3 className="text-sm font-bold text-amber-200">{gaps.length} {gaps.length === 1 ? 'thing' : 'things'} to fill in</h3>
@@ -95,14 +97,16 @@ function Pages({ d, site, onEdit }: { d: All; site: Site; onEdit: (p: WebPage) =
           <button className={go} disabled={!gaps.some((g) => say[g]?.trim())}>Put these in</button><p className="text-xs text-slate-400">If one doesn’t apply, open the page and take that line out.</p>
         </form>}
       </div>
-      {shown && <Preview site={site} pages={d.pages} page={shown} pics={d.pics} choose={{ pages, onChange: setAt }} />}
+      {shown && <Preview site={site} pages={d.pages} page={shown} pics={d.pics} world={d.world} choose={{ pages: seen, onChange: setAt }} />}
     </div>
   );
 }
 
-function Preview({ site, pages, page, pics, choose }: { site: Site; pages: WebPage[]; page: WebPage; pics: WebPic[]; choose?: { pages: WebPage[]; onChange: (id: string) => void } }) {
-  const [phone, setPhone] = useState(() => window.innerWidth < 700), html = useMemo(() => preview(site, pages, page, pics), [site, pages, page, pics]), box = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
+function Preview({ site, pages, page, pics, world, choose }: { world: World; site: Site; pages: WebPage[]; page: WebPage; pics: WebPic[]; choose?: { pages: WebPage[]; onChange: (id: string) => void } }) {
+  const [phone, setPhone] = useState(() => window.innerWidth < 700), now = useMemo(() => preview(site, pages, page, pics, world), [site, pages, page, pics, world]), [html, setHtml] = useState(now), box = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
   useEffect(() => { const el = box.current; if (!el) return; const o = new ResizeObserver(() => setW(el.clientWidth)); o.observe(el); return () => o.disconnect(); }, []);
+  // Changed again while it's still loading, a frame can keep the old page. So it waits for a pause.
+  useEffect(() => { const t = setTimeout(() => setHtml(now), 200); return () => clearTimeout(t); }, [now]);
   // A computer's width, made to fit.
   const full = phone ? 390 : 1200, scale = w ? Math.min(1, w / full) : 1;
   return (
@@ -130,36 +134,37 @@ function AddPic({ text, logo, onAdd }: { text: string; logo?: boolean; onAdd: (i
 const Thumb = ({ pic, onRemove }: { pic?: WebPic; onRemove: () => void }) => <span className="relative inline-block">{pic && safePic(pic.data) ? <img src={pic.data} alt={pic.alt} className="h-24 rounded-lg bg-white" /> : <span className="grid h-24 w-32 place-items-center rounded-lg border border-slate-700 p-2 text-center text-xs text-slate-400">Not on this computer yet</span>}<button type="button" aria-label={`Take out the picture${pic ? `: ${pic.alt}` : ''}`} className="absolute right-1 top-1 rounded-md bg-slate-950/80 p-1.5 text-slate-100" onClick={onRemove}><Trash2 className="h-3.5 w-3.5" /></button></span>;
 
 function PageEditor({ start, d, site, onClose }: { start: WebPage; d: All; site: Site; onClose: (msg?: string) => void }) {
-  const [p, setP] = useState(start), [error, setError] = useState(''), [open, setOpen] = useState<string | null>(null), home = !!start.updatedAt && isHome(start), dirty = JSON.stringify(p) !== JSON.stringify(start);
+  const [p, setP] = useState(start), [error, setError] = useState(''), [open, setOpen] = useState<string | null>(null), home = !!start.updatedAt && isHome(start), news = isNews(start), dirty = JSON.stringify(p) !== JSON.stringify(start);
   const set = (x: Partial<WebPage>) => setP({ ...p, ...x }), put = (blocks: Block[]) => set({ blocks }), change = (b: Block) => put(p.blocks.map((x) => (x.id === b.id ? b : x)));
   const shift = (i: number, by: number) => { const to = [...p.blocks]; [to[i], to[i + by]] = [to[i + by], to[i]]; put(to); };
   const pages = useMemo(() => [...d.pages.filter((x) => x.id !== p.id), { ...p, title: p.title || 'New page', slug: home ? '' : p.slug || slugOf(p.title) || 'new' }], [d.pages, p, home]);
-  const save = async (draft: boolean) => { setError(''); try { await savePage({ ...p, draft }); await tidyPics(); onClose(draft ? 'Saved as a draft. It won’t be in the website until you say it’s ready.' : 'Saved. It goes out the next time you download the website.'); } catch (e) { setError(why(e)); } };
+  const save = async (draft: boolean) => { setError(''); try { await savePage({ ...p, draft }); await tidyPics(); onClose(draft ? 'Saved as a draft. It won’t be in the website until you say it’s ready.' : news && p.day! > d.world.today ? `Saved. It goes in when you download the website on or after ${longDay(p.day!)}.` : 'Saved. It goes out the next time you download the website.'); } catch (e) { setError(why(e)); } };
   const vat = !!site.details.vat.trim();
   return (
-    <section aria-label={start.title || 'New page'} className="space-y-4">
-      <button className={quiet} onClick={() => { if (!dirty || window.confirm('Leave without saving what you’ve changed?')) onClose(); }}><ArrowLeft className="h-4 w-4" /> Back to the pages</button>
+    <section aria-label={start.title || (news ? 'New piece of news' : 'New page')} className="space-y-4">
+      <button className={quiet} onClick={() => { if (!dirty || window.confirm('Leave without saving what you’ve changed?')) onClose(); }}><ArrowLeft className="h-4 w-4" /> {news ? 'Back to the news' : 'Back to the pages'}</button>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,32rem)_1fr]">
         <div className="min-w-0 space-y-4">
           <div className={`${card} space-y-3`}>
-            <label className={label}>Name in the menu<input className={input} maxLength={60} value={p.title} onChange={(e) => set({ title: e.target.value })} /></label>
-            {!home && <label className={label}>Address<span className="flex items-center gap-1 text-sm text-slate-400">/<input className={input} maxLength={60} placeholder={slugOf(p.title)} value={p.slug} onChange={(e) => set({ slug: e.target.value })} onBlur={(e) => set({ slug: slugOf(e.target.value) })} /></span></label>}
-            <label className={label}>Heading at the top<input className={input} maxLength={120} placeholder={p.title} value={p.heading} onChange={(e) => set({ heading: e.target.value })} /></label>
-            <label className={label}>A line or two under it<textarea rows={2} className={input} maxLength={400} value={p.intro} onChange={(e) => set({ intro: e.target.value })} /></label>
+            <label className={label}>{news ? 'Title' : 'Name in the menu'}<input className={input} maxLength={news ? 120 : 60} value={p.title} onChange={(e) => set({ title: e.target.value })} /></label>
+            {news && <label className={label}>Date<input type="date" className={`${input} w-auto`} value={p.day ?? ''} onChange={(e) => set({ day: e.target.value })} /><span className="block text-slate-400">It isn’t in the website before this day.</span></label>}
+            {!home && <label className={label}>Address<span className="flex items-center gap-1 text-sm text-slate-400">/{news && 'news/'}<input className={input} maxLength={60} placeholder={slugOf(p.title)} value={p.slug} onChange={(e) => set({ slug: e.target.value })} onBlur={(e) => set({ slug: slugOf(e.target.value) })} /></span></label>}
+            {!news && <label className={label}>Heading at the top<input className={input} maxLength={120} placeholder={p.title} value={p.heading} onChange={(e) => set({ heading: e.target.value })} /></label>}
+            <label className={label}>{news ? 'What it’s about, in a line or two' : 'A line or two under it'}<textarea rows={2} className={input} maxLength={400} value={p.intro} onChange={(e) => set({ intro: e.target.value })} /></label>
             {p.hero ? <Thumb pic={d.pics.find((x) => x.id === p.hero)} onRemove={() => set({ hero: undefined })} /> : <AddPic text="Picture for the top" onAdd={(hero) => setP((now) => ({ ...now, hero }))} />}
             <label className={label}>One line about it for search engines<input className={input} maxLength={160} value={p.about} onChange={(e) => set({ about: e.target.value })} /></label>
-            {!home && <label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={p.menu} onChange={(e) => set({ menu: e.target.checked })} />Show it in the menu</label>}
+            {!home && !news && <label className="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" checked={p.menu} onChange={(e) => set({ menu: e.target.checked })} />Show it in the menu</label>}
           </div>
-          {p.blocks.map((b, i) => { const name = ('title' in b && b.title) || (b.kind === 'button' && b.text) || BLOCKS[b.kind], bad = blockProblems(b, pages, vat); return <div key={b.id} className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/60">
+          {p.blocks.map((b, i) => { const name = ('title' in b && b.title) || (b.kind === 'button' && b.text) || BLOCKS[b.kind], bad = blockProblems(b, pages, vat, d.world); return <div key={b.id} className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/60">
             <div className="flex items-center p-2"><button type="button" aria-expanded={open === b.id} className="min-w-0 flex-1 truncate px-2 py-1 text-left text-sm font-semibold text-slate-100" onClick={() => setOpen(open === b.id ? null : b.id)}>{name}{name !== BLOCKS[b.kind] && <span className="font-normal text-slate-400"> · {BLOCKS[b.kind]}</span>}</button>
               <button type="button" className={icon} disabled={!i} aria-label={`Move ${name} up`} onClick={() => shift(i, -1)}><ArrowUp className="h-4 w-4" /></button><button type="button" className={icon} disabled={i === p.blocks.length - 1} aria-label={`Move ${name} down`} onClick={() => shift(i, 1)}><ArrowDown className="h-4 w-4" /></button><button type="button" className={icon} aria-label={`Take out ${name}`} onClick={() => put(p.blocks.filter((x) => x.id !== b.id))}><Trash2 className="h-4 w-4" /></button></div>
-            {open === b.id && <div className="space-y-3 border-t border-slate-800 p-4"><BlockEditor b={b} onChange={change} addPicTo={(id) => setP((now) => ({ ...now, blocks: now.blocks.map((x) => (x.id === b.id && x.kind === 'pics' ? { ...x, pics: [...x.pics, id] } : x)) }))} pages={pages.filter((x) => x.id !== p.id && !x.draft)} pics={d.pics} vat={vat} />{bad.map((x) => <p key={x} className="text-xs text-amber-200">{x}</p>)}</div>}
+            {open === b.id && <div className="space-y-3 border-t border-slate-800 p-4"><BlockEditor b={b} onChange={change} addPicTo={(id) => setP((now) => ({ ...now, blocks: now.blocks.map((x) => (x.id === b.id && x.kind === 'pics' ? { ...x, pics: [...x.pics, id] } : x)) }))} pages={pages.filter((x) => x.id !== p.id)} pics={d.pics} vat={vat} world={d.world} />{bad.map((x) => <p key={x} className="text-xs text-amber-200">{x}</p>)}</div>}
           </div>; })}
-          <div className="space-y-2"><p className="text-xs font-semibold text-slate-300">Add to the page</p><div className="flex flex-wrap gap-2">{(Object.keys(BLOCKS) as BlockKind[]).map((k) => <button key={k} type="button" className={quiet} onClick={() => { const b = newBlock(k, newRecordId()); put([...p.blocks, b]); setOpen(b.id); }}><Plus className="h-3.5 w-3.5" /> {BLOCKS[k]}</button>)}</div></div>
+          <div className="space-y-2"><p className="text-xs font-semibold text-slate-300">Add to the page</p><div className="flex flex-wrap gap-2">{(Object.keys(BLOCKS) as BlockKind[]).filter((k) => !news || (k !== 'news' && k !== 'jobs')).map((k) => <button key={k} type="button" className={quiet} onClick={() => { const b = newBlock(k, newRecordId()); put([...p.blocks, b]); setOpen(b.id); }}><Plus className="h-3.5 w-3.5" /> {BLOCKS[k]}</button>)}</div></div>
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
           <div className="flex flex-wrap gap-2"><button className={go} onClick={() => save(false)}>{p.draft ? 'It’s ready' : 'Save'}</button>{!home && <button className={quiet} onClick={() => save(true)}>{p.draft ? 'Save as a draft' : 'Make it a draft'}</button>}</div>
         </div>
-        <Preview site={site} pages={pages} page={pages[pages.length - 1]} pics={d.pics} />
+        <Preview site={site} pages={pages} page={pages[pages.length - 1]} pics={d.pics} world={d.world} />
       </div>
     </section>
   );
@@ -168,7 +173,7 @@ function PageEditor({ start, d, site, onClose }: { start: WebPage; d: All; site:
 function Items<T>({ items, blank, name, onChange, children }: { items: T[]; blank: T; name: string; onChange: (to: T[]) => void; children: (item: T, set: (x: Partial<T>) => void, n: number) => React.ReactNode }) {
   return <>{items.map((it, i) => <div key={i} className="flex items-start gap-1 rounded-xl border border-slate-800 p-3"><div className="min-w-0 flex-1 space-y-2">{children(it, (x) => onChange(items.map((y, k) => (k === i ? { ...y, ...x } : y))), i + 1)}</div><button type="button" className={icon} aria-label={`Take out ${name} ${i + 1}`} onClick={() => onChange(items.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></button></div>)}<button type="button" className={quiet} onClick={() => onChange([...items, blank])}><Plus className="h-3.5 w-3.5" /> Add a {name}</button></>;
 }
-function BlockEditor({ b, onChange, addPicTo, pages, pics, vat }: { b: Block; onChange: (b: Block) => void; addPicTo: (id: string) => void; pages: WebPage[]; pics: WebPic[]; vat: boolean }) {
+function BlockEditor({ b, onChange, addPicTo, pages, pics, vat, world }: { world: World; b: Block; onChange: (b: Block) => void; addPicTo: (id: string) => void; pages: WebPage[]; pics: WebPic[]; vat: boolean }) {
   const title = 'title' in b && <label className={label}>Heading<input className={input} maxLength={120} value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value })} /></label>;
   switch (b.kind) {
     case 'words': return <label className={label}>Words<textarea rows={10} className={input} value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} /><span className="block text-slate-400">Leave a blank line between paragraphs. ## starts a heading, - a bullet, 1. a step, and ** goes either side of bold words.</span></label>;
@@ -178,9 +183,46 @@ function BlockEditor({ b, onChange, addPicTo, pages, pics, vat }: { b: Block; on
     case 'hours': return <>{title}<Items items={b.items} blank={{ day: '', hours: '' }} name="line" onChange={(items) => onChange({ ...b, items })}>{(it, set, n) => <div className="grid grid-cols-2 gap-2"><input aria-label={`Day ${n}`} placeholder="Monday to Friday" className={input} maxLength={60} value={it.day} onChange={(e) => set({ day: e.target.value })} /><input aria-label={`Hours ${n}`} placeholder="9 am to 5 pm" className={input} maxLength={80} value={it.hours} onChange={(e) => set({ hours: e.target.value })} /></div>}</Items></>;
     case 'questions': return <>{title}<Items items={b.items} blank={{ q: '', a: '' }} name="question" onChange={(items) => onChange({ ...b, items })}>{(it, set, n) => <><input aria-label={`Question ${n}`} placeholder="Question" className={input} maxLength={200} value={it.q} onChange={(e) => set({ q: e.target.value })} /><textarea aria-label={`Answer ${n}`} placeholder="Answer" rows={3} className={input} maxLength={2000} value={it.a} onChange={(e) => set({ a: e.target.value })} /></>}</Items></>;
     case 'quotes': return <>{title}<p className="text-xs text-slate-400">Only real ones, in their own words. Made-up reviews are against the law.</p><Items items={b.items} blank={{ text: '', who: '', agreed: false }} name="quote" onChange={(items) => onChange({ ...b, items })}>{(it, set, n) => <><textarea aria-label={`Quote ${n}`} placeholder="What they said" rows={3} className={input} maxLength={600} value={it.text} onChange={(e) => set({ text: e.target.value, agreed: false })} /><input aria-label={`Who said quote ${n}`} placeholder="Their name, as they want it" className={input} maxLength={100} value={it.who} onChange={(e) => set({ who: e.target.value, agreed: false })} /><label className="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" className="mt-0.5" checked={it.agreed} onChange={(e) => set({ agreed: e.target.checked })} />They agreed to these words and this name being on the website</label></>}</Items></>;
-    case 'button': { const page = b.to.startsWith('page:'), known = page && pages.some((x) => `page:${x.id}` === b.to); return <><label className={label}>What it says<input className={input} maxLength={60} value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} /></label><label className={label}>Where it goes<select className={input} value={page ? (known ? b.to : 'gone') : 'other'} onChange={(e) => onChange({ ...b, to: e.target.value === 'other' ? '' : e.target.value })}>{page && !known && <option value="gone" disabled>A page that’s gone, or is a draft</option>}{pages.map((x) => <option key={x.id} value={`page:${x.id}`}>{x.title}</option>)}<option value="other">Somewhere else</option></select></label>{!page && <label className={label}>A web address, phone number or email<input className={input} maxLength={500} value={b.to} onChange={(e) => onChange({ ...b, to: e.target.value })} /></label>}</>; }
+    case 'button': return <><label className={label}>What it says<input className={input} maxLength={60} value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} /></label><Where to={b.to} onChange={(to) => onChange({ ...b, to })} pages={pages} world={world} /></>;
+    case 'news': return <>{title}<label className={label}>How much<select className={input} value={b.most} onChange={(e) => onChange({ ...b, most: Number(e.target.value) })}><option value={3}>The newest 3</option><option value={6}>The newest 6</option><option value={0}>All of it</option></select><span className="block text-slate-400">It fills itself in from the News tab.</span></label></>;
+    case 'jobs': return <>{title}<p className="text-xs text-slate-300">{jobsNow(world).length ? `It lists the jobs you have on the web now: ${jobsNow(world).map((j) => j.title).join(', ')}.` : 'You have no jobs on the web now, so it says so. Put one up under Employee Hub → Hiring, starters & compliance.'} It’s up to date each time you download the website, and not in between.</p></>;
     case 'place': return <>{title}<label className={label}>Address<textarea rows={4} className={input} maxLength={400} value={b.address} onChange={(e) => onChange({ ...b, address: e.target.value })} /><span className="block text-slate-400">It’s followed by a link to a map. Nothing is loaded from the map’s owner until someone presses it.</span></label></>;
   }
+}
+
+/** Somewhere to go: a page of the website, one of their pages in Biscuit, or anywhere else. */
+function Where({ to, onChange, pages, world }: { to: string; onChange: (to: string) => void; pages: WebPage[]; world: World }) {
+  const inside = /^(page|form|book|job|help):/.test(to), go = pages.filter((p) => !isLink(p) && !p.draft), works = inside && !!target(to, pages, world);
+  const ours = [...world.forms.flatMap((f) => [[`form:${f.id}`, `Form: ${f.name}`], ...(f.booking ? [[`book:${f.id}`, `Booking: ${f.name}`]] : [])]), ...(world.help ? [['help:', 'Help articles']] : []), ...jobsNow(world).map((j) => [`job:${j.id}`, `Job: ${j.title}`])];
+  return <><label className={label}>Where it goes<select className={input} value={!inside ? 'other' : works ? to : 'gone'} onChange={(e) => onChange(e.target.value === 'other' ? '' : e.target.value)}>{inside && !works && <option value="gone" disabled>Something that isn’t there now</option>}<option value="other">Somewhere else</option><optgroup label="Your website">{go.filter((p) => !isNews(p)).map((p) => <option key={p.id} value={`page:${p.id}`}>{p.title}</option>)}{allNews(go).slice(0, 20).map((p) => <option key={p.id} value={`page:${p.id}`}>News: {p.title}</option>)}</optgroup>{ours.length > 0 && <optgroup label="Your pages from Biscuit">{ours.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</optgroup>}</select>{!ours.length && <span className="block text-slate-400">Forms, booking, help and jobs show here once they’re on the web.</span>}</label>{!inside && <label className={label}>A web address, phone number or email<input className={input} maxLength={500} value={to} onChange={(e) => onChange(e.target.value)} /></label>}</>;
+}
+function LinkEditor({ start, d, onClose }: { start: WebPage; d: All; onClose: (msg?: string) => void }) {
+  const [p, setP] = useState(start), [error, setError] = useState(''), ok = !!target(p.to ?? '', d.pages, d.world);
+  return (
+    <section aria-label="A link in the menu" className={`${card} max-w-xl space-y-4`}>
+      <h2 className="text-base font-bold text-white">A link in the menu</h2>
+      <label className={label}>What it’s called<input autoFocus className={input} maxLength={60} placeholder="Book online" value={p.title} onChange={(e) => setP({ ...p, title: e.target.value })} /></label>
+      <Where to={p.to ?? ''} onChange={(to) => setP({ ...p, to })} pages={d.pages} world={d.world} />
+      {p.to && !ok && <p className="text-xs text-amber-200">That doesn’t work yet. A web address has to start with https://.</p>}
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      <div className="flex gap-2"><button className={go} disabled={!ok || !p.title.trim()} onClick={async () => { setError(''); try { await savePage(p); onClose('Saved. It goes out the next time you download the website.'); } catch (e) { setError(why(e)); } }}>Save</button><button className={quiet} onClick={() => onClose()}>Cancel</button></div>
+    </section>
+  );
+}
+function News({ d, me, onEdit, onSaid }: { d: All; me: Me; onEdit: (p: WebPage) => void; onSaid: (m: string) => void }) {
+  const [error, setError] = useState(''), news = allNews(d.pages), run = (f: () => Promise<unknown>) => { setError(''); onSaid(''); f().catch((e) => setError(why(e))); };
+  const state = (p: WebPage) => (p.draft ? 'draft' : p.day! > d.world.today ? 'waiting for its day' : d.last?.files[`${pathOf(p)}index.html`] ? 'in the last download' : 'ready for the next download');
+  return (
+    <div className="max-w-2xl space-y-4">
+      <p className="text-sm text-slate-300">Finished jobs, new people, changes to your hours. Each has a page of its own, and goes out when you next download the website.</p>
+      <button className={main} onClick={() => run(async () => onEdit(await newPage('news')))}><Plus className="h-4 w-4" /> Write some news</button>
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      {!news.length ? <p className="text-sm text-slate-400">Nothing yet. The first one adds a News page to your menu.</p> : <ul className="space-y-2">{news.map((p) => <li key={p.id} className={`${card} flex flex-wrap items-center gap-1 py-2 pl-4 pr-2`}>
+        <button className="min-w-0 flex-1 basis-48 text-left" onClick={() => onEdit(p)}><span className="block truncate text-sm font-semibold text-slate-100">{p.title}</span><span className="text-xs text-slate-400">{longDay(p.day!)} · {state(p)}</span></button>
+        <button className={quiet} aria-label={`Make a social post from ${p.title}`} onClick={() => run(async () => { await postFromNews(p.id, me.name); onSaid('It’s under Social posts, as an idea with no day yet.'); })}>Make a social post</button>
+        <button className={icon} aria-label={`Delete ${p.title}`} onClick={() => { if (window.confirm(`Delete “${p.title}”? This can’t be undone.`)) run(() => deletePage(p.id)); }}><Trash2 className="h-4 w-4" /></button></li>)}</ul>}
+    </div>
+  );
 }
 
 function useSave(me: Me, done: (s: Site) => void) { const [error, setError] = useState(''); return { error, save: async (s: Site) => { setError(''); try { done(await saveSite(s, me)); } catch (e) { setError(why(e)); } } }; }
@@ -198,7 +240,7 @@ function Look({ site, d, me }: { site: Site; d: All; me: Me }) {
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <button className={go} onClick={() => save(s)}>Save</button>{ok && <span role="status" className="ml-2 text-sm text-emerald-300">Saved</span>}
       </div>
-      {home && <Preview site={s} pages={d.pages} page={home} pics={d.pics} />}
+      {home && <Preview site={s} pages={d.pages} page={home} pics={d.pics} world={d.world} />}
     </div>
   );
 }
@@ -236,7 +278,7 @@ function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage
   if (error && !r) return <p role="alert" className="text-sm text-rose-300">{error}</p>;
   if (!r) return <p className="text-sm text-slate-400">Checking it…</p>;
   const allowed = canPublish(r.site, me), c = changesSince(r.last, r.prints), some = c.added.length + c.changed.length + c.gone.length;
-  const order = [...r.pages].sort(byOrder).map((p) => `${p.slug ? `${p.slug}/` : ''}index.html`), rank = (f: string) => (order.includes(f) ? order.indexOf(f) : f.endsWith('/index.html') ? 100 : f.startsWith('pics/') ? 101 : f === 'style.css' ? 102 : 103);
+  const order = [...r.pages.filter((p) => !p.kind).sort(byOrder), ...allNews(r.pages)].map((p) => `${pathOf(p)}index.html`), rank = (f: string) => (order.includes(f) ? order.indexOf(f) : f.endsWith('/index.html') ? 100 : f.startsWith('pics/') ? 101 : f === 'style.css' ? 102 : 103);
   const list = (title: string, paths: string[]) => { const n = new Map<string, number>(); for (const f of [...paths].sort((a, b) => rank(a) - rank(b))) { const t = fileName(f, r.pages); n.set(t, (n.get(t) ?? 0) + 1); } return paths.length > 0 && <div><h4 className="text-xs font-semibold text-slate-300">{title}</h4><ul className="list-disc pl-5 text-sm text-slate-200">{[...n].map(([t, k]) => <li key={t}>{t}{k > 1 ? ` (${k})` : ''}</li>)}</ul></div>; };
   const problems = (l: Problem[]) => <ul className="space-y-1.5 text-sm">{l.map((x, i) => { const p = d.pages.find((y) => y.id === x.page); return <li key={i}>{p ? <button className="text-left underline" onClick={() => onEdit(p)}>{p.title || 'A page with no title'}</button> : null}{p ? ': ' : ''}{x.text}</li>; })}</ul>;
   return (
