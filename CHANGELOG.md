@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**A respect at work course to start from** (28 December 2026)
+- Bullying, discrimination and sexual harassment in six short lessons and a quiz: what they are, what to do if it happens to you or you see it, and what to do if someone says it's you. ([guide](docs/courses.md))
+- It includes the harassment rules that changed on 30 October 2026, and asks for two people staff can tell, in case one is the problem.
+- It lists the official pages it's based on. Nobody legally qualified has checked it.
+
 **A health and safety course to start from** (28 December 2026)
 - Staying safe at work: six short lessons and a quiz, on the dangers that hurt people most and what to do if someone's hurt. Fill in your own first aider, meeting point and main dangers. ([guide](docs/courses.md))
 - It lists the official pages it's based on. No health and safety professional has checked it, and it doesn't replace showing people the job.
