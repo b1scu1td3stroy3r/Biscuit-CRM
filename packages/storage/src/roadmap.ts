@@ -3,6 +3,7 @@
 // A board laid out along the calendar: a bar from when each item starts to when
 // it's due, or a point if there's only one date. Rules only.
 
+import { locale } from './country';
 import { Field, isDone, isLate, optionOf, Ref, showValue, Tone, WorkBoard, WorkItem } from './workBoards';
 
 const DAY = 86_400_000;
@@ -69,7 +70,7 @@ export function roadmap(b: WorkBoard, items: WorkItem[], o: { start?: string; en
   const pos = (d: string) => (days(from, d) / all) * 100;
   const months = Array.from({ length: Math.max(3, count) }, (_, n) => {
     const a = monthStart(from, n), z = monthStart(from, n + 1);
-    return { label: new Date(`${a}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }), left: pos(a), width: pos(z) - pos(a) };
+    return { label: new Date(`${a}T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', year: '2-digit', timeZone: 'UTC' }), left: pos(a), width: pos(z) - pos(a) };
   });
   const groups = new Map<string, { label: string; order: number; bars: Bar[] }>();
   for (const d of drawn) {

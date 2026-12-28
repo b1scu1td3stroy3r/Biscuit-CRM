@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readAccount, stripeCall } from '../../../../lib/stripeAccount';
+import { cardCurrency, leastCents, leastWords } from '../../../../packages/storage/src/cardCurrencies';
 
 export const runtime = 'nodejs';
 
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest) {
   if (!account) return fail(401, 'Connect your Stripe account first.', 'NOT_CONNECTED');
 
   const input = await req.json().catch(() => null);
+  const currency = cardCurrency(input?.currency);
+  if (!currency) return fail(400, 'Biscuit can’t take card payments in that currency.');
 
   // Payments that went through for an invoice, so one that never got recorded (the tab was closed) can be found.
   if (input?.check === true) {
@@ -34,7 +37,7 @@ export async function POST(req: NextRequest) {
       if (!r.ok || !Array.isArray(r.data.data)) return fail(502, 'Stripe couldn’t say which card payments have gone through. Try again in a moment.');
       for (const p of r.data.data) {
         const invoice = String(p?.metadata?.[INVOICE_KEY] ?? '');
-        if (p?.status === 'succeeded' && p.currency === 'gbp' && INVOICE.test(invoice) && INTENT.test(String(p.id)) && Number.isInteger(p.amount_received) && p.amount_received > 0) {
+        if (p?.status === 'succeeded' && p.currency === currency && INVOICE.test(invoice) && INTENT.test(String(p.id)) && Number.isInteger(p.amount_received) && p.amount_received > 0) {
           payments.push({ id: p.id, invoice, amount: p.amount_received / 100, date: new Date(Number(p.created) * 1000).toISOString().slice(0, 10) });
         }
       }
@@ -48,8 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   const pence = Math.round(Number(input?.amount) * 100);
-  // Stripe's own limits for sterling.
-  if (!Number.isFinite(pence) || pence < 30) return fail(400, 'The smallest card payment Stripe takes is £0.30.');
+  if (!Number.isFinite(pence) || pence < leastCents(currency)) return fail(400, `The smallest card payment Stripe takes is ${leastWords(currency)}.`);
   if (pence > 99_999_999) return fail(400, 'That’s more than Stripe takes in one payment.');
   const attempt = String(input?.attempt ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(attempt)) return fail(400, 'This payment form is out of date. Reload the page and try again.');
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
   const accountNumber = text(contact?.accountNumber, 100);
   const body = new URLSearchParams({
     amount: String(pence),
-    currency: 'gbp',
+    currency,
     'allowed_payment_method_types[0]': 'card',
     description: `Payment from ${text(contact?.company || contact?.name, 200) || 'customer'}${accountNumber ? ` [${accountNumber}]` : ''}`,
   });
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
   // The same attempt sent twice (a double click, or a retry after the connection dropped) is one payment.
   const r = await stripeCall(account.secretKey, '/payment_intents', body, `biscuit-${attempt}`).catch(() => null);
   if (!r) return fail(502, 'Stripe couldn’t be reached. Press the button again: it won’t charge twice.', 'RETRY');
-  if (r.ok) return NextResponse.json({ clientSecret: r.data.client_secret, paymentIntentId: r.data.id, status: r.data.status }, { headers: { 'Cache-Control': 'no-store' } });
+  if (r.ok) return NextResponse.json({ clientSecret: r.data.client_secret, paymentIntentId: r.data.id, status: r.data.status, ...(currency === 'gbp' ? {} : { currency }) }, { headers: { 'Cache-Control': 'no-store' } });
   if (r.status === 401) return fail(401, 'Stripe no longer accepts your key. It may have expired: connect a new one.', 'NOT_CONNECTED');
   if (r.status === 403) return fail(403, 'Your Stripe key can’t take payments. In Stripe, edit it and set Payment Intents to Write.');
   // Not a decline. 409: the first try of this same attempt is still running. 429: too many requests at once.

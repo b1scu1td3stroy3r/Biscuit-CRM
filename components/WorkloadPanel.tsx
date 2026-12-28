@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadLeaveSettings, ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { rank, scopeOf } from '../packages/storage/src/progression';
@@ -20,7 +21,7 @@ const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 tex
 const card = 'rounded-xl border border-slate-800 bg-slate-950/60 p-4';
 const BAR: Record<Load, string> = { away: 'bg-slate-700', free: 'bg-emerald-500', busy: 'bg-sky-500', full: 'bg-amber-500', over: 'bg-rose-500' };
 const WORD: Record<Load, string> = { away: 'Off', free: 'Has room', busy: 'Busy', full: 'Full', over: 'Too much' };
-const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 interface Data extends Source { leave: LeaveRequest[]; skills: StaffSkill[]; training: TrainingAssignment[]; modules: TrainingModule[] }
 

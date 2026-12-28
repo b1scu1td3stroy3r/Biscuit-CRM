@@ -5,6 +5,7 @@ import {
   Upload, FileSpreadsheet, Users, UserCheck, CheckCircle2, 
   AlertCircle, Download, Database, ShieldCheck, ArrowRight, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
 import { randomRef } from '../packages/storage/src/refs';
 import { useOwnFields } from './OwnFields';
@@ -175,7 +176,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             ...(item.customFields ? { customFields: item.customFields } : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
-            internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
+            internalNotes: `[MIGRATION ${dayHere(now)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
             synced: false,
             updatedAt: now,
           };
@@ -440,7 +441,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
               <tbody className="divide-y divide-slate-800/80">
                 {activeTrack === 'suppliers'
                   ? parsedSuppliers.map((v, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{v.name}</td><td className="px-4 py-2">{v.contact}</td><td className="px-4 py-2">{v.email}</td><td className="px-4 py-2">{v.paymentTerms}</td><td className="px-4 py-2">{v.status}</td></tr>)
-                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">{homeSign()}{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
+                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">{homeSign()}{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString(locale(), { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
               </tbody>
             </table>
           </div>

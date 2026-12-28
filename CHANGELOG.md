@@ -11,6 +11,47 @@
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
 
+**The right tax year, and fewer British words, outside the UK** (28 December 2026)
+- **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
+- **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.
+- Asking what you owe HMRC, or how much VAT, now says Biscuit doesn't know your country's returns.
+- Screens say GST, sales tax or tax where they said VAT. Nothing changes in the UK, except that a column in Finance headed 20% VAT now just says VAT, because not everything is at 20%.
+
+**Card payments in your own currency** (28 December 2026)
+- Card links, cards typed in, and saved cards for repeat invoices now work in the currency your company [keeps its books in](docs/home-currency.md), not only pounds. That's every one you can choose except the Chinese yuan.
+- Only for invoices in that currency. A US company can't take a card for an invoice in euros yet.
+- What someone agrees to when you keep their card says whose dollars they are, such as "$60.00 CAD".
+- If Stripe has already taken money for an invoice in another currency, a saved card isn't charged for it again.
+- Paid tickets, online subscriptions and the customer portal still only work in pounds. An event in another currency now says so before you type a price.
+- Full accounts no longer asks companies outside the UK for a sort code.
+- It hasn't been tried with a real Stripe account outside the UK, so take one small payment first. See [card-payments.md](docs/card-payments.md#other-currencies).
+
+**Your own tax rates, outside the UK** (28 December 2026)
+- **Money → Tax rates:** type in the GST, HST, sales tax or VAT you charge, and Biscuit adds it to sales. A rate can have two taxes in it, such as GST and PST, each shown by name.
+- **It does the sums and nothing else.** It doesn't know what you should charge or on what. No accountant outside the UK has checked it yet.
+- **Customers** can have their own rate, or none.
+- Tax you can claim back on what you buy is kept apart. The rest is part of the cost.
+- See what you've charged and paid, by rate and by tax, for any dates. It isn't a tax return.
+- When a rate changes, stock, customers and repeat invoices move to the new one. Invoices already sent never change.
+- UK companies see nothing different. See [tax-rates.md](docs/tax-rates.md).
+
+**A business keeps its own clock** (28 December 2026)
+- In the US, Canada, Australia and New Zealand, choose your [time zone](docs/countries.md) with your country. You can change it later, and a team shares one.
+- **Rotas, booking pages, events, ticket hours and leave in Outlook** go by it, whatever the computer's clock says. Customers see whose time it is, such as "New Zealand time".
+- **What day it is** goes by it too. Before, an invoice made in Auckland in the morning had the day before's date. In the UK, that was only between midnight and 1am in summer.
+- **If you're outside the UK, deploy your relay again** before you publish a booking page or event. Biscuit checks, and won't publish to one that would show UK times.
+- Warnings about working hours on the rota are UK law, so they only show in the UK.
+- British Columbia and Alberta stopped changing their clocks in 2026. Biscuit says so if your browser doesn't know yet.
+
+**Say which country a company is in** (28 December 2026)
+- Choose the UK, the Republic of Ireland, the US, Canada, Australia or New Zealand when you [add a company](docs/several-companies.md), or in your business details before there's an amount in it. Nothing changes for a company in the UK.
+- **Dates** are written, and read from files, the way that country does. In the US and Canada, 03/04 is 4 March.
+- **Phone numbers** without a country code are read as that country's.
+- **Invoices** say routing number, BSB or whatever the bank code is called there, and print on Letter paper in the US and Canada.
+- **Public holidays** outside the UK are worked out without the internet. Untick any you work, and add your state's, province's or region's.
+- **There's still no tax outside the UK.** UK tax now goes by the country, not by keeping books in pounds. See [countries.md](docs/countries.md).
+- A bank file with dates such as "Dec 28, 2026" can now be read, wherever you are.
+
 **Links to things that aren't on your computer** (28 December 2026)
 - If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
 - When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.

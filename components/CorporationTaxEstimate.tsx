@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
 import { estimateCorporationTax, isCompany } from '../packages/storage/src/corporationTax';
@@ -18,7 +19,7 @@ export default function CorporationTaxEstimate({ ledger, utr }: { ledger: Journa
     const s = liveQuery(() => Promise.all([loadInvoiceSettings(), db.settings.get(BUDGET_KEY)])).subscribe({ next: ([i, b]) => setSaved({ companyNumber: i.company.companyNumber, startMonth: (b?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth }), error: () => {} });
     return () => s.unsubscribe();
   }, []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const e = useMemo(() => saved && estimateCorporationTax(ledger, saved.startMonth, today), [ledger, saved, today]);
   if (!saved || !e) return null;
   if (!isCompany({ companyNumber: saved.companyNumber, utr })) return <p className="text-xs text-slate-400">Limited company? Add your company number in Invoices, under your business details, or your Corporation Tax UTR above, to see an estimate of your Corporation Tax. Sole traders and partnerships don’t pay it.</p>;

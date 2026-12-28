@@ -6,6 +6,7 @@
 // A day is a calendar day, and both the first and the last count. Something
 // that's late back is still out, whatever its booking says.
 
+import { locale } from './country';
 import { addDays, daysBetween, InvoiceLine } from './invoicing';
 import type { VatCode } from './vat';
 
@@ -95,7 +96,7 @@ export function itemProblem(i: Pick<HireItem, 'name' | 'quantity' | 'dayRate' | 
   if (i.weekRate != null && !(i.weekRate > 0)) return 'The weekly price should be more than 0, or left empty.';
   return null;
 }
-const ukDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const ukDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 export function hireProblem(h: HireInput, items: HireItem[], hires: Hire[], today: string, except?: string): string | null {
   if (h.contactId == null) return 'Choose the customer.';

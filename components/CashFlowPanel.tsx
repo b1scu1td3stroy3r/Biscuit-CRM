@@ -6,17 +6,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { forecast } from '../packages/storage/src/cashForecast';
 import { bankBalance, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
-import { booksInPounds, home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
-const today = () => new Date().toISOString().slice(0, 10);
-const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
+const today = () => dayHere();
+const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const label = 'block space-y-1 text-xs text-slate-300';
@@ -65,7 +66,7 @@ export default function CashFlowPanel() {
     <section aria-label="Cash flow" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Cash flow: the next 13 weeks</h3>
-        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid{booksInPounds() && ', wages and PAYE recorded in Payroll, CIS tax you’ve held back,'} and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid{ukTax() && ', wages and PAYE recorded in Payroll, CIS tax you’ve held back,'} and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -98,12 +99,12 @@ export default function CashFlowPanel() {
           </details>
         ))}
       </div>
-      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. {booksInPounds() ? 'Wages, PAYE and pensions are there once a payday is in Payroll. CIS tax you hold back from subcontractors goes out by the 22nd after the tax month they’re paid in. VAT, other tax and future wages aren’t included unless you add them.' : 'Tax and wages aren’t included unless you add them.'}</p>
+      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. {ukTax() ? 'Wages, PAYE and pensions are there once a payday is in Payroll. CIS tax you hold back from subcontractors goes out by the 22nd after the tax month they’re paid in. VAT, other tax and future wages aren’t included unless you add them.' : 'Tax and wages aren’t included unless you add them.'}</p>
 
       <div className="space-y-3">
         <h4 className="text-sm font-bold">Regular and one-off payments</h4>
         <form onSubmit={add} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={60} placeholder="Rent, wages, VAT" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+          <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={60} placeholder={`Rent, wages, ${taxWord()}`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
           <label className={label}>In or out<select className={input} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as 'in' | 'out' })}><option value="out">Money out</option><option value="in">Money in</option></select></label>
           <label className={label}>Amount ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
           <label className={label}>Next on<input type="date" className={input} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>

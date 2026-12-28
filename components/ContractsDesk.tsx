@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { CalendarClock, ChevronLeft, Download, Lock, Mail, PenLine, Plus, Upload, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { blocks, broken, changes, Clause, cleanContract, cleanLog, Contract, ContractLog, describe, earliestEnd, fill, GAPS, inOrder, keyDates, monthly, money, Per, PER, Side, SIDES, State, Terms } from '../packages/storage/src/contracts';
 import { attachSigned, copyContract, deleteContract, giveNotice, lockContract, saveClause, saveContract, signContract, unlockContract, withdrawNotice } from '../packages/storage/src/contractStore';
@@ -128,11 +129,11 @@ function View({ c, log, us, by, onBack, onEdit }: { c: Contract; log: ContractLo
         {panel === 'notice' && <Notice c={c} busy={busy} onSave={(p) => run(() => giveNotice(c.id, p, by))} />}
       </div>
       {(c.final || c.text.trim()) && <div className={card}><Words text={c.final ?? fill(c.text, c, us)} />
-        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="max-w-xs text-xs text-slate-400">{c[w]!.portal ? <p className="rounded-lg border border-slate-700 p-2">Typed their name and agreed in the customer portal, signed in with a link sent to {c[w]!.portal!.sentTo}. {c[w]!.portal!.code === 'matched' ? 'They gave the right code.' : 'No code was asked for.'} Checked by {c[w]!.portal!.confirmedBy}.</p> : <img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" />}<figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
+        {(c.ours || c.theirs) && <div className="mt-4 flex flex-wrap gap-6 border-t border-slate-800 pt-4">{(['ours', 'theirs'] as const).map((w) => c[w] && <figure key={w} className="max-w-xs text-xs text-slate-400">{c[w]!.portal ? <p className="rounded-lg border border-slate-700 p-2">Typed their name and agreed in the customer portal, signed in with a link sent to {c[w]!.portal!.sentTo}. {c[w]!.portal!.code === 'matched' ? 'They gave the right code.' : 'No code was asked for.'} Checked by {c[w]!.portal!.confirmedBy}.</p> : <img src={c[w]!.data} alt={`Signature of ${c[w]!.name}`} className="h-20 rounded-lg bg-white" />}<figcaption className="mt-1">{c[w]!.name}, for {w === 'ours' ? c.ourName : c.partyName}<br />{new Date(c[w]!.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>)}</div>}
       </div>}
       {copy && <p className="text-sm"><a href={copy.data} download={copy.name || 'Signed copy'} className="inline-flex items-center gap-1.5 font-semibold text-amber-300 underline"><Download className="h-4 w-4" /> The signed copy{copy.name ? ` (${copy.name})` : ''}</a></p>}
       {versions.length > 1 && <Compare versions={versions} />}
-      <details className={card}><summary className="cursor-pointer text-sm font-bold">History</summary><ul className="mt-2 divide-y divide-slate-800 text-xs">{history.map((l) => <li key={l.id} className="py-2">{l.what}<span className="block text-slate-400">{l.by}, {new Date(l.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></details>
+      <details className={card}><summary className="cursor-pointer text-sm font-bold">History</summary><ul className="mt-2 divide-y divide-slate-800 text-xs">{history.map((l) => <li key={l.id} className="py-2">{l.what}<span className="block text-slate-400">{l.by}, {new Date(l.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}</ul></details>
     </section>
   );
 }

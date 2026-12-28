@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, ExternalLink, Plus, Search, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { Find, findByTrade, Finder, finderProblem, knownCompanies, MOST_FOUND, MOST_TRADES, PAGE, searchTrades, widerPlace } from '../packages/storage/src/companyFinder';
@@ -14,8 +15,8 @@ import { loadSharer } from '../packages/storage/src/leadSharingStore';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40';
 const box = 'w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2 text-xs text-slate-200 focus:border-rose-400 focus:outline-hidden';
-const n = (x: number, one = 'company', many = 'companies') => `${x.toLocaleString('en-GB')} ${x === 1 ? one : many}`;
-const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const n = (x: number, one = 'company', many = 'companies') => `${x.toLocaleString(locale())} ${x === 1 ? one : many}`;
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const ago = (years: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - years); return d.toLocaleDateString('sv-SE'); };
 const AGES = { any: 'Any age', new: 'Set up in the last year', settled: 'At least 3 years old', old: 'At least 10 years old' };
 
@@ -64,7 +65,7 @@ export default function FindCompanies({ me, onAdded, onOpenContact }: { me: { id
       {asked && !found.length && <p role="status" className="text-xs text-slate-300">No companies found. Try a bigger place, or a different trade.</p>}
       {asked && found.length > 0 && <>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <p role="status" className="mr-auto">{n(total)} on the register{total > found.length && `, showing ${found.length.toLocaleString('en-GB')}`}.{found.length > fresh.length && ` ${found.length - fresh.length} of these ${found.length - fresh.length === 1 ? 'is a customer' : 'are customers'} already.`}</p>
+          <p role="status" className="mr-auto">{n(total)} on the register{total > found.length && `, showing ${found.length.toLocaleString(locale())}`}.{found.length > fresh.length && ` ${found.length - fresh.length} of these ${found.length - fresh.length === 1 ? 'is a customer' : 'are customers'} already.`}</p>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={fresh.length > 0 && chosen.length === fresh.length} disabled={!fresh.length} onChange={(e) => setPicked(new Set(e.target.checked ? fresh.map((f) => f.number) : []))} /> Choose all shown</label>
           <button disabled={!chosen.length} onClick={() => downloadCsv([['Company', 'Number', 'Address', 'Town', 'Postcode', 'Set up', 'Trades'], ...chosen.map((f) => [f.name, f.number, f.address.replace(/\n/g, ', '), f.town, f.postcode, f.since ?? '', f.sic.map((c) => says.get(c) ?? c).join('; ')])], 'companies.csv')} className={`${btn} bg-slate-800 text-slate-200`}><Download className="h-3.5 w-3.5" /> Download</button>
           <button disabled={!chosen.length || !!busy} onClick={add} className={`${btn} bg-emerald-600 text-white`}><Plus className="h-3.5 w-3.5" /> {busy === 'add' ? 'Adding…' : `Add ${chosen.length ? n(chosen.length) : ''} as prospects`}</button>

@@ -3,6 +3,7 @@
 // What the business planned to earn and spend each month, against what the
 // ledger says it did.
 
+import { here } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { accountCode } from './vat';
@@ -14,7 +15,8 @@ export interface Budgets {
   /** A monthly amount for each account code. */
   monthly: Record<string, { account: string; amount: number }>;
 }
-export const NO_BUDGETS: Budgets = { startMonth: 4, monthly: {} };
+/** Until somebody says otherwise, the year starts in the month the tax year does where they are. */
+export const NO_BUDGETS: Budgets = { get startMonth() { return here().taxYear[0]; }, monthly: {} };
 
 export interface BudgetRow {
   code: string;

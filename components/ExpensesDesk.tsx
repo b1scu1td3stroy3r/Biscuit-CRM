@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
@@ -16,8 +17,8 @@ import { ukDate } from '../packages/storage/src/invoicing';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
-const today = () => new Date().toISOString().slice(0, 10);
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -83,7 +84,7 @@ export function ClaimDetails({ id }: { id: string }) {
               <span className="block text-slate-100">{l.description}</span>
               <span className="block text-slate-400">
                 {ukDate(l.date)} · {l.kind === 'mileage' ? `${l.miles} miles, ${VEHICLES.find((v) => v.id === l.vehicle)?.label.toLowerCase()}` : EXPENSE_TYPES.find((t) => t.id === l.type)?.label}
-                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} VAT` : ''}
+                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} ${taxWord()}` : ''}
               </span>
               {repeats.has(l.id) && <span className="block text-amber-300">Looks like one already on {repeats.get(l.id)!.number}. Check it isn’t claimed twice.</span>}
             </span>

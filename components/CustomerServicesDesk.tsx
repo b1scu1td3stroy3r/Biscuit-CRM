@@ -1,5 +1,6 @@
 // Zendesk SLA Parity Engine Enabled
 "use client";
+import { locale } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { Contact, db } from "../packages/storage/src/db";
 import { DEMO_MODE } from "../lib/demoMode";
@@ -42,7 +43,7 @@ import { sortNewestFirst } from '../packages/storage/src/recordTables';
 import { home } from '../packages/storage/src/homeCurrency';
 
 type CsOrder = TargetOrder & { id: string; customer: string; carrier?: string; trackingCode?: string; dispatchedAt?: string; items?: { name: string; quantity: number }[] };
-const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 export default function CustomerServicesDesk({
   currentEmployee,
@@ -488,7 +489,7 @@ export default function CustomerServicesDesk({
                       <td data-label="Where it is" className="px-3 py-2.5">{o.status}{o.status === 'Dispatched' && o.dispatchedAt ? `, ${orderDay(o.dispatchedAt)}` : ''}</td>
                       <td data-label="What’s in it" className="px-3 py-2.5">{(o.items || []).map((i) => `${i.quantity} × ${i.name}`).join(', ') || 'Nothing listed'}</td>
                       <td data-label="Carrier and tracking" className="px-3 py-2.5">{[o.carrier, o.trackingCode].filter(Boolean).join(' · ') || 'Not booked yet'}</td>
-                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString('en-GB', { style: 'currency', currency: home() }) : 'Not recorded'}</td>
+                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString(locale(), { style: 'currency', currency: home() }) : 'Not recorded'}</td>
                     </tr>
                   ))}
                 </tbody>

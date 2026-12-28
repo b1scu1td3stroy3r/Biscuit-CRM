@@ -4,6 +4,7 @@
 // and email them or download the list (customerGroups.ts).
 
 import React, { useMemo, useState } from 'react';
+import { locale } from '../packages/storage/src/country';
 import { groupsUsed } from '../packages/storage/src/automation';
 import { Download, Mail, Plus, Trash2, Users, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
@@ -18,7 +19,7 @@ import { homeSign } from '../packages/storage/src/homeCurrency';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const box = 'bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
 const nameOf = (c: Contact) => c.company || c.name;
-const people = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'person' : 'people'}`;
+const people = (n: number) => `${n.toLocaleString(locale())} ${n === 1 ? 'person' : 'people'}`;
 type Find = NonNullable<ReturnType<typeof useGroups>>['find'];
 
 export default function CustomerGroups({ contacts, campaigns, sources, onOpenContact, onEmail }: { contacts: Contact[]; campaigns: Campaign[]; sources: string[]; onOpenContact?: (c: Contact) => void; onEmail: (g: CustomerGroup) => void }) {
@@ -103,7 +104,7 @@ function Editor({ initial, fields, contacts, sources, find, onClose }: { initial
         ))}</ul>
         {g.rules.length < MAX_RULES && <label className="flex items-center gap-2 text-xs text-slate-300">Add a rule<select className={box} value="" onChange={e => { const s = RULES.find(x => x.kind === (e.target.value as RuleKind)); if (s) setG({ ...g, rules: [...g.rules, s.kind === 'own' ? { kind: 'own', ...startTest(fields[0]) } : { ...s.start }] }); }}><option value="">Choose…</option>{RULES.map(x => <option key={x.kind} value={x.kind}>{x.label}</option>)}</select></label>}
         <div className="space-y-2 border-t border-slate-800 pt-3">
-          <p role="status" className="text-xs text-slate-300"><b className="text-white">{people(list.length)}</b> in it now{list.length ? `: ${list.slice(0, 5).map(nameOf).join(', ')}${list.length > 5 ? ` and ${(list.length - 5).toLocaleString('en-GB')} more` : ''}.` : '.'}</p>
+          <p role="status" className="text-xs text-slate-300"><b className="text-white">{people(list.length)}</b> in it now{list.length ? `: ${list.slice(0, 5).map(nameOf).join(', ')}${list.length > 5 ? ` and ${(list.length - 5).toLocaleString(locale())} more` : ''}.` : '.'}</p>
           {dirty && problems.length > 0 && <p className="text-[11px] text-amber-300">{problems.join(' ')}</p>}
           <div className="flex justify-end"><button disabled={problems.length > 0} onClick={save} className={`${btn} bg-emerald-600 text-white`}>Save</button></div>
         </div>

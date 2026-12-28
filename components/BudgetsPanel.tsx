@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
@@ -12,7 +13,7 @@ import { ukDate } from '../packages/storage/src/invoicing';
 import { accountCode, ACCOUNTS } from '../packages/storage/src/vat';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'rounded-lg px-3 py-2 text-xs font-bold';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -26,7 +27,7 @@ export default function BudgetsPanel() {
     const s = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.settings.get(BUDGET_KEY)])).subscribe({ next: ([ledger, saved]) => setData({ ledger, b: { ...NO_BUDGETS, ...((saved?.value as Budgets) ?? {}) } }), error: () => setData({ ledger: [], b: NO_BUDGETS }) });
     return () => s.unsubscribe();
   }, []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const rows = useMemo(() => (data ? budgetRows(data.ledger, data.b, today) : []), [data, today]);
   if (!data) return <p className="text-sm text-slate-400">Adding it up…</p>;
   const save = (b: Budgets) => db.settings.put({ key: BUDGET_KEY, value: b, updatedAt: new Date().toISOString() });
@@ -45,7 +46,7 @@ export default function BudgetsPanel() {
     <section aria-label="Budgets" className="space-y-4 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Budgets</h3>
-        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out VAT you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
+        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out {taxWord()} you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>

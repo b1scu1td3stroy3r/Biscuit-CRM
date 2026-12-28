@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PhoneIncoming, ShieldAlert, UserPlus, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import CallScamHelper from './CallScamHelper';
 import { isUnproven } from '../packages/storage/src/scamDomains';
 import { Contact, db } from '../packages/storage/src/db';
@@ -143,7 +144,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
               <PhoneIncoming className="w-4 h-4" />
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">{p.test ? 'Test call' : p.missed ? `Missed call, ${new Date(p.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Incoming call'}</span>
+              <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">{p.test ? 'Test call' : p.missed ? `Missed call, ${new Date(p.at).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Incoming call'}</span>
               <h4 className="text-sm font-bold text-white truncate">{p.contact?.name || p.callerName || 'Unknown caller'}</h4>
               <p className="text-xs text-slate-400 font-mono truncate">
                 {p.phone}

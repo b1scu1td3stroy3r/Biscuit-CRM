@@ -6,6 +6,7 @@
 // One idea keeps it easy to explain: a customer pays the lowest price any rule
 // gives them, or the usual price. Rules never add up on top of each other.
 
+import { locale } from './country';
 import type { InventoryItem } from './db';
 import { ukDate } from './invoicing';
 import { normaliseSku } from './stock';
@@ -80,7 +81,7 @@ export function priceFor(b: Buying, rules: PriceRule[]): Price {
   return { ...now, ...(next ? { next } : {}) };
 }
 
-export const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 4 });
+export const money = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 export function saysBreaks(r: Pick<PriceRule, 'breaks'>): string {
   return [...r.breaks].sort((a, b) => a.from - b.from).map((b) => `${b.kind === 'price' ? `${money(b.amount)} each` : `${b.amount}% off`}${b.from > 1 ? ` from ${b.from}` : ''}`).join(', ');
 }

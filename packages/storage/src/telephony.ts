@@ -4,14 +4,21 @@
 // reading incoming-call webhooks from whatever phone system a business uses.
 // Pure functions; the browser recorder is in callRecorder.ts.
 
+import { here } from './country';
+
+/** Countries that drop their first 0 when rung from abroad. Not all do: Italy keeps it. */
+const TRUNK_KEPT = /^(44|353|61|64)0/;
+
 export type DialProtocol = 'tel' | 'callto' | 'sip';
 
 /**
- * A UK-first international (E.164) number: 07700 900123 → +447700900123,
- * 0044 20 7946 0000 → +442079460000. Numbers already starting with + keep
- * their country code. Returns null for anything too short or too long.
+ * An international (E.164) number, reading one with no country code as the
+ * company's own country's. In the UK, 07700 900123 → +447700900123 and
+ * 0044 20 7946 0000 → +442079460000. In the US, (212) 555-0123 → +12125550123.
+ * Numbers already starting with + keep their country code. Returns null for
+ * anything too short or too long.
  */
-export function toE164(input: string, defaultCountry = '44'): string | null {
+export function toE164(input: string, { code, trunk, abroad, min } = here().phone): string | null {
   let s = String(input || '').trim();
   if (!s) return null;
   // Drop extension markers and everything after them.
@@ -21,13 +28,15 @@ export function toE164(input: string, defaultCountry = '44'): string | null {
   if (!digits) return null;
   if (plus) {
     // +44 (0)20... → drop the trunk zero people often keep in brackets.
-    digits = digits.replace(/^440/, '44');
+    digits = digits.replace(TRUNK_KEPT, '$1');
+  } else if (digits.startsWith(abroad)) {
+    digits = digits.slice(abroad.length).replace(TRUNK_KEPT, '$1');
   } else if (digits.startsWith('00')) {
-    digits = digits.slice(2).replace(/^440/, '44');
-  } else if (digits.startsWith('0')) {
-    digits = defaultCountry + digits.slice(1);
-  } else if (!digits.startsWith(defaultCountry) || digits.length < 11) {
-    digits = defaultCountry + digits;
+    digits = digits.slice(2).replace(TRUNK_KEPT, '$1'); // how most of the world writes it, whatever they dial here
+  } else if (trunk && digits.startsWith(trunk)) {
+    digits = code + digits.slice(trunk.length);
+  } else if (!digits.startsWith(code) || digits.length < min) {
+    digits = code + digits;
   }
   return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readAccount, stripeCall, StripeReply } from '../../../../lib/stripeAccount';
+import { cardCurrency, leastCents, leastWords } from '../../../../packages/storage/src/cardCurrencies';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +24,7 @@ function explain(r: StripeReply | null) {
 }
 
 const receipt = (p: any) => ({ id: p.id, amount: p.amount_received / 100, date: new Date(Number(p.created) * 1000).toISOString().slice(0, 10) });
-const went = (p: any) => p?.status === 'succeeded' && p.currency === 'gbp' && INTENT.test(String(p.id)) && Number.isInteger(p.amount_received) && p.amount_received > 0;
+const went = (p: any, currency: string) => p?.status === 'succeeded' && p.currency === currency && INTENT.test(String(p.id)) && Number.isInteger(p.amount_received) && p.amount_received > 0;
 
 // Charges a card a customer agreed to have kept, for one repeat invoice, on the
 // business's own Stripe account. An invoice is charged once however many
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
   const account = readAccount(req);
   if (!account) return fail(401, 'Connect your Stripe account first.', 'NOT_CONNECTED');
   const input = await req.json().catch(() => null);
+  const currency = cardCurrency(input?.currency);
+  if (!currency) return fail(400, 'Biscuit can’t take card payments in that currency.');
 
   // Forgets a card for good.
   if (input?.remove !== undefined) {
@@ -47,7 +50,7 @@ export async function POST(req: NextRequest) {
   const pence = Math.round(Number(input?.amount) * 100);
   if (!CUSTOMER.test(customer) || !METHOD.test(method)) return fail(400, 'That isn’t a saved card.');
   if (!INVOICE.test(invoice) || !number) return fail(400, 'Issue the invoice before charging for it.');
-  if (!Number.isFinite(pence) || pence < 30) return fail(400, 'The smallest card payment Stripe takes is £0.30.');
+  if (!Number.isFinite(pence) || pence < leastCents(currency)) return fail(400, `The smallest card payment Stripe takes is ${leastWords(currency)}.`);
   if (pence > 99_999_999) return fail(400, 'That’s more than Stripe takes in one payment.');
 
   let tries = 0, after = '';
@@ -58,7 +61,9 @@ export async function POST(req: NextRequest) {
     if (!r?.ok || !Array.isArray(r.data.data)) return explain(r);
     for (const p of r.data.data) {
       if (p?.metadata?.[INVOICE_KEY] !== invoice) continue;
-      if (went(p)) return NextResponse.json({ ...receipt(p), already: true }, noStore);
+      if (went(p, currency)) return NextResponse.json({ ...receipt(p), already: true }, noStore);
+      // Paid already, but not in a way Biscuit can record. It isn't a failed try, so it's never charged again.
+      if (p.status === 'succeeded') return fail(409, 'Stripe has already taken a payment for this invoice, but not in the currency it’s in. Look in Stripe before charging anything else.', 'UNSURE');
       if (['processing', 'requires_capture'].includes(p.status)) return fail(409, 'A payment for this invoice is still going through. Look again later.', 'UNSURE');
       tries++;
     }
@@ -69,13 +74,13 @@ export async function POST(req: NextRequest) {
   if (tries >= MOST_TRIES) return fail(402, `Their card has been turned down ${tries} times for this invoice, so Biscuit won’t try it again. Send them a card link instead.`, 'DECLINED');
 
   const body = new URLSearchParams({
-    amount: String(pence), currency: 'gbp', customer, payment_method: method, off_session: 'true', confirm: 'true',
+    amount: String(pence), currency, customer, payment_method: method, off_session: 'true', confirm: 'true',
     'allowed_payment_method_types[0]': 'card', description: `Invoice ${number}`, [`metadata[${INVOICE_KEY}]`]: invoice, 'metadata[invoice]': number,
   });
   const email = text(input.email, 254);
   if (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) body.set('receipt_email', email);
   const r = await stripeCall(account.secretKey, '/payment_intents', body, `biscuit-repeat-${invoice}-${tries}`).catch(() => null);
-  if (r?.ok && went(r.data)) return NextResponse.json(receipt(r.data), noStore);
+  if (r?.ok && went(r.data, currency)) return NextResponse.json(receipt(r.data), noStore);
   if (r?.ok) return fail(409, 'Stripe hasn’t finished with this payment yet. Look again later: Biscuit checks what’s been charged first.', 'UNSURE');
   if (r?.status === 402) {
     if (r.data.error?.code === 'authentication_required') return fail(402, 'Their bank wants them to approve this payment. Send them a card link for it.', 'DECLINED');

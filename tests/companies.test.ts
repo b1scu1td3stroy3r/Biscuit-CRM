@@ -46,7 +46,7 @@ describe('adding and switching', () => {
     expect(ws.loadedDatabaseName()).toBe(`biscuit_crm_db_${id}`);
     expect(get(NAME)).toBe('Beta & Sons');
     for (const k of ['biscuit_relay_settings', 'biscuit_portal_settings', 'biscuit_team_sync', 'biscuit_invoice_series', 'biscuit_crm_drive_folder_id']) expect(get(k)).toBeNull();
-    expect(ws.companiesOf(ann)).toEqual([{ id: 'main', name: 'Alpha Ltd', current: false, currency: 'GBP' }, { id, name: 'Beta & Sons', current: true, currency: 'GBP', company: id }]);
+    expect(ws.companiesOf(ann)).toEqual([{ id: 'main', name: 'Alpha Ltd', current: false, currency: 'GBP', country: 'GB' }, { id, name: 'Beta & Sons', current: true, currency: 'GBP', country: 'GB', company: id }]);
     ws.openCompany(ann, 'main'); await reload();
     expect([get(NAME), get('biscuit_team_sync'), ws.loadedDatabaseName()]).toEqual(['Alpha Ltd', 'alpha', 'biscuit_crm_db']);
   });

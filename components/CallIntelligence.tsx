@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, BookOpen, FileText, ListChecks, Lock, Plus, ShieldAlert, Star, Trash2, Upload, Users } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { CallRules, Criterion, Imported, Line, MAX_TRANSCRIPT, readTranscript, Result, RESULTS, RISK_LABEL, Scorecard, showTime, SIGNALS, STARTER_CARDS, toLines } from '../packages/storage/src/callReview';
 import {
@@ -29,7 +30,7 @@ const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const day = (d: string) => d.split('-').reverse().join('/');
 const nextWorkingDay = (closed?: Set<string>) => { const d = new Date(), iso = () => d.toLocaleDateString('en-CA'); do d.setDate(d.getDate() + 1); while ([0, 6].includes(d.getDay()) || closed?.has(iso())); return iso(); };
 
@@ -387,7 +388,7 @@ function Deals({ contacts, onOpenContact }: { contacts: Contact[]; onOpenContact
     <div className="space-y-3">
       <p className="text-sm text-slate-400">Open leads where something came up the last time you spoke. It lowers their lead score too, until you speak to them again.</p>
       {!rows.length && <p className={`${card} text-sm text-slate-300`}>None at the moment. Only calls that were written down and linked to a customer are counted.</p>}
-      <ul className="space-y-2">{rows.map(({ c, k, risks }) => <li key={c.id}><button onClick={() => onOpenContact(c)} className={`${card} flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-left hover:border-slate-600`}><span className="min-w-0 flex-1 basis-56"><span className="block break-words text-sm font-semibold">{c.name}{c.company ? ` (${c.company})` : ''}</span><span className="block text-xs text-slate-400">Spoke {new Date(k.timestamp).toLocaleDateString('en-GB')}, {k.callerName}</span></span><span className="text-xs text-rose-200">{risks.map((x) => RISK_LABEL[x]).join(', ')}</span></button></li>)}</ul>
+      <ul className="space-y-2">{rows.map(({ c, k, risks }) => <li key={c.id}><button onClick={() => onOpenContact(c)} className={`${card} flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-left hover:border-slate-600`}><span className="min-w-0 flex-1 basis-56"><span className="block break-words text-sm font-semibold">{c.name}{c.company ? ` (${c.company})` : ''}</span><span className="block text-xs text-slate-400">Spoke {new Date(k.timestamp).toLocaleDateString(locale())}, {k.callerName}</span></span><span className="text-xs text-rose-200">{risks.map((x) => RISK_LABEL[x]).join(', ')}</span></button></li>)}</ul>
     </div>
   );
 }

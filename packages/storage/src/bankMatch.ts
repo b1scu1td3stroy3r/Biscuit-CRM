@@ -7,6 +7,7 @@
 // Confident, unambiguous matches can settle by themselves; the rest are
 // offered as suggestions. Pure functions.
 
+import { monthFirst } from './country';
 import { parseCsv, findHeader, norm, money, isoDate } from './accountingImport';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
 import { mentions } from './ledger';
@@ -58,7 +59,7 @@ export function parseOfx(text: string): BankLine[] {
 }
 
 /** CSV exports: one signed amount column, or separate paid in / paid out columns. */
-export function parseBankCsv(text: string, preferUS = false): BankLine[] {
+export function parseBankCsv(text: string, preferUS = monthFirst()): BankLine[] {
   let rows = parseCsv(text);
   // HSBC's download has no headings, just date, description and amount.
   if (rows.length && rows.every((r) => r.length === 3 && isoDate(r[0], preferUS) && r[1] && /^[-+£\d.,\s]+$/.test(r[2]))) rows = [['Date', 'Description', 'Amount'], ...rows];
@@ -100,7 +101,7 @@ export function parseBankCsv(text: string, preferUS = false): BankLine[] {
   return withFingerprints(lines);
 }
 
-export function parseBankFile(name: string, text: string, preferUS = false): BankLine[] {
+export function parseBankFile(name: string, text: string, preferUS = monthFirst()): BankLine[] {
   return /<OFX>|<STMTTRN>/i.test(text) || /\.(ofx|qfx)$/i.test(name) ? parseOfx(text) : parseBankCsv(text, preferUS);
 }
 

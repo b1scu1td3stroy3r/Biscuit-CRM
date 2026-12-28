@@ -7,7 +7,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { RefreshCw } from 'lucide-react';
-import { ukDate } from '../packages/storage/src/booking';
+import { locale } from '../packages/storage/src/country';
+import { dayAt } from '../packages/storage/src/booking';
 import { Contact, db } from '../packages/storage/src/db';
 import { formatMoney, Invoice } from '../packages/storage/src/invoicing';
 import { Campaign, campaignResult } from '../packages/storage/src/marketing';
@@ -60,7 +61,7 @@ export default function MarketingResults({ campaigns, contacts, invoices }: { ca
     return () => sub.unsubscribe();
   }, []);
 
-  const f = useMemo(() => rest && marketingFigures({ ...rest, visits, contacts, invoices, campaigns }, days, ukDate(Date.now())), [rest, visits, contacts, invoices, campaigns, days]);
+  const f = useMemo(() => rest && marketingFigures({ ...rest, visits, contacts, invoices, campaigns }, days, dayAt(Date.now(), 'Europe/London')), [rest, visits, contacts, invoices, campaigns, days]);
   const sent = useMemo(() => campaigns.map(c => ({ c, r: campaignResult(c, contacts as any, invoices) })), [campaigns, contacts, invoices]);
   if (!f) return <p className="text-xs text-slate-400">{state.problem || 'Adding it up…'}</p>;
 
@@ -77,9 +78,9 @@ export default function MarketingResults({ campaigns, contacts, invoices }: { ca
       {state.problem && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">{state.problem}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card title="Pages opened" value={counting ? f.opened.toLocaleString('en-GB') : '–'} note={!relay ? 'Connect your relay under Website forms to count these' : !counting ? undefined : f.since ? versus(f.before?.opened) || `Counted since ${new Date(f.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : 'Nothing counted yet'} />
-        <Card title="Enquiries" value={f.enquiries.toLocaleString('en-GB')} note={!counting ? versus(f.before?.enquiries) : f.rate !== null ? `${f.rate}% of openings` : f.opened ? `A percentage appears after ${ENOUGH_OPENINGS} openings` : versus(f.before?.enquiries)} />
-        <Card title="New leads, from anywhere" value={leads.leads.toLocaleString('en-GB')} note={`${leads.bought} ${leads.bought === 1 ? 'has' : 'have'} bought so far`} />
+        <Card title="Pages opened" value={counting ? f.opened.toLocaleString(locale()) : '–'} note={!relay ? 'Connect your relay under Website forms to count these' : !counting ? undefined : f.since ? versus(f.before?.opened) || `Counted since ${new Date(f.since).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}` : 'Nothing counted yet'} />
+        <Card title="Enquiries" value={f.enquiries.toLocaleString(locale())} note={!counting ? versus(f.before?.enquiries) : f.rate !== null ? `${f.rate}% of openings` : f.opened ? `A percentage appears after ${ENOUGH_OPENINGS} openings` : versus(f.before?.enquiries)} />
+        <Card title="New leads, from anywhere" value={leads.leads.toLocaleString(locale())} note={`${leads.bought} ${leads.bought === 1 ? 'has' : 'have'} bought so far`} />
         <Card title="Paid by those leads" value={gbp(leads.paid)} note="So far, including VAT" />
       </div>
 

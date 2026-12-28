@@ -2,24 +2,29 @@
 // Imports for suppliers and quotes from CSV, and saving staff with their managers.
 // Customers and staff are read by importUtils.ts.
 
+import { dayHere, monthFirst } from './country';
 import { db, EmployeeProfile } from './db';
 import { ParseResult, parseCSV } from './importUtils';
 import { addRecord, listRecords } from './recordTables';
 import { newRecordId } from './contract/ids';
 import { Quote, QuoteLine, QuoteStatus } from './quoting';
-import { VAT_CODES, VatCode } from './vat';
+import { ukTax } from './homeCurrency';
+import { codeForPercent } from './taxRates';
+import { usualCode, VAT_CODES, VatCode } from './vat';
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
 const num = (v: string | undefined) => { const n = parseFloat(String(v ?? '').replace(/[£$€,\s%]/g, '')); return Number.isFinite(n) ? n : NaN; };
 const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/** DD/MM/YYYY (UK) or YYYY-MM-DD → YYYY-MM-DD. */
+/** YYYY-MM-DD, or DD/MM/YYYY (MM/DD/YYYY in the US and Canada) → YYYY-MM-DD. */
 export function ukDate(v: string): string {
   const s = (v || '').trim();
   if (isDate(s)) return s;
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  if (!m) return '';
+  const [month, day] = monthFirst() ? [m[1], m[2]] : [m[2], m[1]];
+  return `${m[3]}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
 function table(text: string) {
@@ -114,7 +119,8 @@ export function parseQuotesCSV(text: string): ParseResult<QuoteImport> {
     if (!(qty > 0) || !(price >= 0)) return errors.push(`Row ${row}: quantity or price isn't a number, skipped.`);
     const disc = c.disc !== -1 && r[c.disc] ? num(r[c.disc]) : 0;
     const vatRaw = (c.vat !== -1 ? r[c.vat] : '').toLowerCase().replace(/\s+/g, '');
-    const vatCode = (VAT_WORDS[vatRaw] || (VAT_CODES.find((v) => v.code === vatRaw)?.code) || 'standard') as VatCode;
+    const pct = /^\d+(\.\d+)?%?$/.test(vatRaw) ? parseFloat(vatRaw) : null, named = VAT_CODES.find((v) => v.label.toLowerCase().replace(/\s+/g, '') === vatRaw)?.code;
+    const vatCode = !ukTax() ? named ?? (pct !== null ? codeForPercent(pct) : vatRaw ? 'exempt' : usualCode()) : (VAT_WORDS[vatRaw] || (VAT_CODES.find((v) => v.code === vatRaw)?.code) || 'standard') as VatCode;
     const cost = c.cost !== -1 && r[c.cost] ? num(r[c.cost]) : NaN;
     let q = byRef.get(ref);
     if (!q) {
@@ -157,7 +163,7 @@ export async function importQuotes(quotes: QuoteImport[], by: Pick<EmployeeProfi
       customerEmail: c?.email || q.customerEmail, lines: q.lines, validUntil: q.validUntil, depositPct: q.depositPct,
       orderType: 'on_account', notes: q.notes, status: q.status, createdBy: by.name, createdById: by.id,
       approval: q.status !== 'draft' ? { rank: 0, reasons: [], requestedAt: now, decidedBy: 'Imported', decidedAt: now, approved: true, note: 'Imported from another system' } : undefined,
-      sentAt: q.status !== 'draft' ? now : undefined, decidedOn: q.status === 'accepted' || q.status === 'declined' ? now.slice(0, 10) : undefined,
+      sentAt: q.status !== 'draft' ? now : undefined, decidedOn: q.status === 'accepted' || q.status === 'declined' ? dayHere(now) : undefined,
       createdAt: now, updatedAt: now,
     };
     await db.quotes.put(quote);

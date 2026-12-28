@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check, Download } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { changedSince, HEADINGS, Heading, IncomeTaxSettings, INCOME_TAX_KEY, invoicedRecords, paidRecords, quarterlyUpdate, quartersOf, readSettings, saveIncomeTax, taxYearOf, updateSheets } from '../packages/storage/src/incomeTax';
@@ -37,7 +38,7 @@ export default function IncomeTaxPanel() {
   const records = useMemo(() => data && (data.s.basis === 'cash' ? paidRecords(data.ledger, data.invoices) : invoicedRecords(data.ledger)), [data]);
   if (!data || !records) return msg ? <p role="alert" className="text-sm text-rose-300">{msg.text}</p> : <p className="text-sm text-slate-400">Adding it up…</p>;
 
-  const { s } = data, today = new Date().toISOString().slice(0, 10), thisYear = taxYearOf(today, s.period);
+  const { s } = data, today = dayHere(), thisYear = taxYearOf(today, s.period);
   const year = picked.year ?? thisYear, quarters = quartersOf(year, s.period);
   const isSent = (n: number) => s.sent.some((x) => x.year === year && x.quarter === n);
   // The next one to send.

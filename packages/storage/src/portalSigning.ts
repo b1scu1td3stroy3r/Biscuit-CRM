@@ -4,6 +4,7 @@
 // they do. The design is in docs/contract-signing.md. Nothing a customer sends
 // changes a contract: a person checks it first.
 
+import { locale } from './country';
 import { db } from './db';
 import { cleanContract, Contract, lostLetters, PortalProof, sealFor, Signature } from './contracts';
 import { change } from './contractStore';
@@ -34,7 +35,7 @@ export function askProblem(c: Contract, a: AskInput, today: string): string | nu
   if (lostLetters(who).length) return `The PDF can’t show ${lostLetters(who).join(' ')}. Use the closest letters in their name.`;
   if (!validDate(a.by) || a.by < today) return 'Choose a day from today to sign it by.';
   if (a.by > addDays(today, MOST_DAYS)) return `Choose a day in the next ${MOST_DAYS} days.`;
-  if (c.final.length > MAX_CONTRACT) return `It’s too long for the portal, which takes ${MAX_CONTRACT.toLocaleString('en-GB')} characters. Email the PDF instead.`;
+  if (c.final.length > MAX_CONTRACT) return `It’s too long for the portal, which takes ${MAX_CONTRACT.toLocaleString(locale())} characters. Email the PDF instead.`;
   return null;
 }
 const withAsk = (c: Contract, a: AskInput, by: string, code?: string): Contract => ({ ...c, ask: { who: tidy(a.who), by: a.by, code, at: now(), askedBy: by || 'Someone' } });

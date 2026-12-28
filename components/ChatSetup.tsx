@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Bot as BotIcon, Clock, Copy, Plus, Trash2, Zap } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { Bot, botKey, cleanShared, howToPost, KEEP_DAYS, KeepFor, linked, newToken, onLink, removeBot, RelayLink, saveBot, shareRelay, unshareRelay } from '../packages/storage/src/chatBots';
 import { clearOld, KEEP_NAMES, loadKeep, runOut, saveKeep } from '../packages/storage/src/chatKeep';
@@ -22,7 +23,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const some = `${input} !w-auto`;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const nameIn = (chat: Chat) => (id: string) => chat.rooms.find((r) => r.id === id)?.name ?? 'a channel that’s gone';
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function ChatSetup({ chat, act, shared }: { chat: Chat; act: Act; shared: boolean }) {
   const [relay, setRelay] = useState(() => !!loadRelaySettings());
@@ -102,7 +103,7 @@ function Keep({ chat, act }: { chat: Chat; act: Act }) {
     const next = { id: 'keep' as const, kind: 'keep' as const, days: channelId ? k?.days ?? 0 : days ?? 0, rooms: { ...k?.rooms }, by: { id: '', name: '' }, at: '' };
     if (channelId) { if (days === undefined) delete next.rooms[channelId]; else next.rooms[channelId] = days; }
     const n = (await runOut(next)).length;
-    if (n && !confirm(`${n.toLocaleString('en-GB')} ${n === 1 ? 'message is' : 'messages are'} already older than that and will be deleted for everyone, with their files. This can’t be undone. Carry on?`)) return;
+    if (n && !confirm(`${n.toLocaleString(locale())} ${n === 1 ? 'message is' : 'messages are'} already older than that and will be deleted for everyone, with their files. This can’t be undone. Carry on?`)) return;
     await saveKeep(await refTo('person', chat.me.id!), days, channelId);
     await clearOld(Date.now(), undefined, true);
   });

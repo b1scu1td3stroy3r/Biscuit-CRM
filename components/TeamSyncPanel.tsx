@@ -3,6 +3,7 @@
 // Team sync settings and status, plus the conflict screen. Sync is off until
 // someone switches it on, picks a provider and a shared space.
 
+import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
@@ -51,7 +52,7 @@ import { nameFor, useDevices, usePeople } from './deviceNames';
 /** Who changed it and when, from the version stamp (time-counter-device). */
 function describeVersion(version: string, updatedBy?: string) {
   const ms = Number(version.split('-')[0]);
-  const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString('en-GB') : 'unknown time';
+  const when = Number.isFinite(ms) && ms > 0 ? new Date(ms).toLocaleString(locale()) : 'unknown time';
   // Biscuit leaves out who changed it when it was this device.
   return `${updatedBy || 'You'} · ${when}`;
 }
@@ -61,13 +62,13 @@ const FIELD_LABELS: Record<string, string> = { assignedTechName: 'With', assigne
 /** A field's value as a person would say it. */
 export function describeValue(key: string, value: unknown): string {
   if (key === 'payments' && Array.isArray(value)) {
-    return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString('en-GB')} (${p.method || 'payment'})`).join(', ') : 'none';
+    return value.length ? value.map((p: any) => `${Number(p.amount).toFixed(2)} on ${new Date(p.date).toLocaleDateString(locale())} (${p.method || 'payment'})`).join(', ') : 'none';
   }
   if (key === 'finishes' && Array.isArray(value)) return value.map((f: any) => `${f.good} by ${f.by || 'someone'}${f.scrap ? `, ${f.scrap} went wrong` : ''}${f.undone ? ' (undone)' : ''}`).join('; ') || 'none yet';
   if (key === 'companyFacts' && value && typeof value === 'object') { const f = value as Partial<CompanyFacts>; return `${f.name || 'A company'}${f.number ? ` (${f.number})` : ''}: ${sayStatus(f.status)}`; }
   if (key === 'companyHouseStatus') return sayStatus(value);
   if (key === 'creditHold' || key === 'upfrontOnly') return value ? 'Yes' : 'No';
-  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString('en-GB');
+  if ((key === 'doneAt' || key === 'companyVerifiedAt') && typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toLocaleString(locale());
   if (key === 'matchedTo' && value && typeof value === 'object') return String((value as any).label || 'matched');
   if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'entry' : 'entries'}`;
   if (value && typeof value === 'object' && '$ref' in value) return 'a linked record';
@@ -390,11 +391,11 @@ export default function TeamSyncPanel() {
             <p className="flex items-center gap-2">
               {status.running ? <Loader2 className="w-3 h-3 animate-spin" /> : status.error ? <AlertTriangle className="w-3 h-3 text-amber-400" /> : <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
               {status.running
-                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString('en-GB')} of ${status.progress.total.toLocaleString('en-GB')} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
+                ? (status.progress ? `Getting your team’s changes: ${status.progress.done.toLocaleString(locale())} of ${status.progress.total.toLocaleString(locale())} files. You can keep working. If you close Biscuit, it carries on from about here next time.` : status.slow ? 'Still syncing. If this goes on, check your connection. Your changes are safe on this device.' : 'Syncing…')
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
-                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
+                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>

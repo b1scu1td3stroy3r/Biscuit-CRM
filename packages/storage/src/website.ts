@@ -4,6 +4,7 @@
 // to be right before it goes out. Pages are made in websitePages.ts and saved
 // in websiteStore.ts. No database here.
 
+import { locale } from './country';
 import { GAP } from './courses';
 import { webLink } from '../../../lib/webLink';
 
@@ -189,7 +190,7 @@ export function checkSite(site: Site, all: WebPage[], pics: WebPic[], w: World =
   return { must, could };
 }
 export const goodDay = (d?: string): d is string => !!d && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
-export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export function blockProblems(b: Block, pages: WebPage[], vat: boolean, w: World = NOTHING): string[] {
   const name = `“${('title' in b && b.title.trim()) || BLOCKS[b.kind]}”`, empty = `${name} is empty. Fill it in or take it out.`;
   switch (b.kind) {

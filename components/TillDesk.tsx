@@ -6,20 +6,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Mail, Minus, Plus, Printer, X } from 'lucide-react';
+import { locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { Contact, db, InventoryItem } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { InvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import type { PriceRule } from '../packages/storage/src/pricing';
-import { basketTotal, cardLeft, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, giveBack, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, TILL_VAT, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
+import { basketTotal, cardLeft, CASH_KINDS, CashKind, CHANGED, changeOf, expectedCash, FLOAT_FROM, FloatFrom, gbp, giveBack, leftToReturn, lineProblem, lineTotal, PaidBy, receiptEmail, receiptHtml, refundFor, report, settle, SIMPLE_LIMIT, stockNote, tillVat, TillLine, tillPrice, TillSale, TillShift, vatInside } from '../packages/storage/src/till';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { closeTill, fixPaid, leftIn, moveCash, notInBooks, openTill, refund, refundedTwice, sell, takeOver, thisDevice } from '../packages/storage/src/tillStore';
-import { PURCHASE_VAT_CODES, rateFor, VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { PURCHASE_VAT_CODES, rateFor, VAT_CODES, VatCode, chargesTax, splitNet, taxLabel } from '../packages/storage/src/vat';
 import { batchKey, findScan, Held, holdings, movesOf, readScan, Scan } from '../packages/storage/src/warehouse';
 import { printHtml } from '../lib/printWindow';
 import { ScanBox } from './WarehouseDesk';
-import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
+import { homeSign, homeUnit, ukTax } from '../packages/storage/src/homeCurrency';
 
 const box = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const input = `w-full ${box}`;
@@ -73,7 +74,7 @@ export default function TillDesk({ by, seesDays }: { by: string; seesDays: boole
     </section>
   );
 }
-const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- opening
 
@@ -117,7 +118,7 @@ function useScanner(onScan: (s: Scan) => void) {
 
 interface Row extends TillLine { /** Someone typed the price. */ fixed?: boolean }
 function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
-  const registered = !!d.settings.company.vatNumber?.trim();
+  const registered = chargesTax(d.settings.company);
   const [rows, setRows] = useState<Row[]>(() => { try { const b = JSON.parse(stored(BASKET)); return b.shift === shift.id && Array.isArray(b.rows) ? b.rows : []; } catch { return []; } });
   const [saleId, setSaleId] = useState(newRecordId), [who, setWho] = useState(''), [asking, setAsking] = useState<InventoryItem | null>(null), [other, setOther] = useState(false), [paying, setPaying] = useState(false), [done, setDone] = useState<TillSale | null>(null), [error, setError] = useState(''), [find, setFind] = useState('');
   useEffect(() => store(BASKET, JSON.stringify({ shift: shift.id, rows })), [rows, shift.id]);
@@ -169,7 +170,7 @@ function Sell({ d, shift, by }: { d: Data; shift: TillShift; by: string }) {
           <ul className="divide-y divide-slate-800">{lines.map((l) => { const item = d.items.find((i) => i.sku === l.sku), note = item && stockNote(item, l.quantity); return <Line key={l.id} l={l} note={note} tracks={item?.tracks} held={item ? d.held.get(item.sku) ?? [] : []} onChange={(to) => change(l.id, to)} onRemove={() => setRows((r) => r.filter((x) => x.id !== l.id))} />; })}</ul>
           {lines.length > 0 && <>
             <label className={label}>Customer (optional)<select className={input} value={who} onChange={(e) => setWho(e.target.value)}><option value="">No one in particular</option>{[...d.contacts].sort((a, b) => (a.company || a.name).localeCompare(b.company || b.name)).map((c) => <option key={c.id} value={c.id}>{c.company || c.name}</option>)}</select></label>
-            <p className="flex items-baseline justify-between"><span className="text-sm text-slate-300">To pay{registered && <span className="block text-xs text-slate-400">includes {gbp(vat)} VAT</span>}</span><b className="text-2xl">{gbp(total)}</b></p>
+            <p className="flex items-baseline justify-between"><span className="text-sm text-slate-300">To pay{registered && <span className="block text-xs text-slate-400">includes {gbp(vat)} {taxWord()}</span>}</span><b className="text-2xl">{gbp(total)}</b></p>
             {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}
             {paying ? <Pay total={total} onBack={() => setPaying(false)} onPaid={finish} /> : <div className="flex gap-2"><button disabled={!!problem} className={`${go} flex-1 py-3 text-sm`} onClick={() => setPaying(true)}>Take payment</button><button className={quiet} onClick={() => { if (window.confirm('Empty the basket?')) setRows([]); }}>Clear</button></div>}
           </>}
@@ -204,15 +205,15 @@ function Line({ l, note, tracks, held, onChange, onRemove }: { l: Row & { hint?:
 }
 
 function VatPick({ value, onChange }: { value: VatCode | ''; onChange: (v: VatCode) => void }) {
-  return <label className={label}>VAT<select required className={input} value={value} onChange={(e) => onChange(e.target.value as VatCode)}><option value="">Choose…</option>{TILL_VAT.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>;
+  return <label className={label}>{TaxWord()}<select required className={input} value={value} onChange={(e) => onChange(e.target.value as VatCode)}><option value="">Choose…</option>{tillVat().map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>;
 }
 function SetPrice({ item, registered, onClose, onDone }: { item: InventoryItem; registered: boolean; onClose: () => void; onDone: (i: InventoryItem) => void }) {
   const [price, setPrice] = useState(item.tillPrice != null ? String(item.tillPrice) : ''), [code, setCode] = useState<VatCode | ''>(item.vatCode ?? '');
-  const from = item.unitPrice != null && (!registered || code) ? (registered ? Math.round(item.unitPrice * (100 + rateFor(code as VatCode))) / 100 : item.unitPrice) : null;
+  const from = item.unitPrice != null && (!registered || code) ? (registered ? splitNet(item.unitPrice, code as VatCode).gross : item.unitPrice) : null;
   return (
     <form aria-label="Set a shop price" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); const n = price.trim() === '' && from != null ? undefined : Math.round(num(price) * 100) / 100; if (n !== undefined && !(n >= 0)) return; const to = { ...(n !== undefined ? { tillPrice: n } : {}), ...(registered && code ? { vatCode: code } : {}), updatedAt: new Date().toISOString() }; await db.inventory.update(item.id!, to); onDone({ ...item, ...to }); }}>
-      <p className="text-sm font-bold">{item.name} needs {registered && !item.vatCode ? 'a VAT rate' : 'a price'} before it can be sold here. You’ll only do this once.</p>
-      <div className="grid gap-3 sm:grid-cols-2">{registered && <VatPick value={code} onChange={setCode} />}<label className={label}>Shop price ({homeUnit()}){registered ? ', VAT included' : ''}<input required={from == null} type="number" min="0" step="0.01" placeholder={from != null ? from.toFixed(2) : ''} className={input} value={price} onChange={(e) => setPrice(e.target.value)} />{from != null && <span className="block text-slate-400">Leave it empty to use {gbp(from)}, from its selling price.</span>}</label></div>
+      <p className="text-sm font-bold">{item.name} needs {registered && !item.vatCode ? `a ${taxWord()} rate` : 'a price'} before it can be sold here. You’ll only do this once.</p>
+      <div className="grid gap-3 sm:grid-cols-2">{registered && <VatPick value={code} onChange={setCode} />}<label className={label}>Shop price ({homeUnit()}){registered ? `, ${taxWord()} included` : ''}<input required={from == null} type="number" min="0" step="0.01" placeholder={from != null ? from.toFixed(2) : ''} className={input} value={price} onChange={(e) => setPrice(e.target.value)} />{from != null && <span className="block text-slate-400">Leave it empty to use {gbp(from)}, from its selling price.</span>}</label></div>
       <div className="flex gap-2"><button className={go}>Save and add it</button><button type="button" className={quiet} onClick={onClose}>Cancel</button></div>
     </form>
   );
@@ -221,7 +222,7 @@ function Other({ registered, onClose, onAdd }: { registered: boolean; onClose: (
   const [f, setF] = useState({ name: '', price: '', code: '' as VatCode | '' });
   return (
     <form aria-label="Something else" className={`${card} space-y-3`} onSubmit={(e) => { e.preventDefault(); const each = Math.round(num(f.price) * 100) / 100; if (!f.name.trim() || !(each >= 0)) return; onAdd({ id: newRecordId(), name: f.name.trim().slice(0, 200), quantity: 1, each, code: registered ? (f.code as VatCode) : 'outside_scope', fixed: true }); }}>
-      <div className="grid gap-3 sm:grid-cols-3"><label className={label}>What is it<input autoFocus required className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label><label className={label}>Price ({homeUnit()}){registered ? ', VAT included' : ''}<input required type="number" min="0" step="0.01" className={input} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>{registered && <VatPick value={f.code} onChange={(code) => setF({ ...f, code })} />}</div>
+      <div className="grid gap-3 sm:grid-cols-3"><label className={label}>What is it<input autoFocus required className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label><label className={label}>Price ({homeUnit()}){registered ? `, ${taxWord()} included` : ''}<input required type="number" min="0" step="0.01" className={input} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>{registered && <VatPick value={f.code} onChange={(code) => setF({ ...f, code })} />}</div>
       <div className="flex gap-2"><button className={go}>Add it</button><button type="button" className={quiet} onClick={onClose}>Cancel</button></div>
     </form>
   );
@@ -259,7 +260,7 @@ function Receipt({ sale, d, original }: { sale: TillSale; d: Data; original?: Ti
     <div className="space-y-2">
       <p className="text-xs text-slate-400">{sale.refundOf ? 'Refund' : 'Receipt'} {sale.number}</p>
       <div className="flex flex-wrap gap-2"><button className={quiet} onClick={() => printHtml(receiptHtml(sale, c, original))}><Printer className="h-3.5 w-3.5" /> Print</button><button aria-expanded={open === 'email'} className={quiet} onClick={() => setOpen(open === 'email' ? null : 'email')}><Mail className="h-3.5 w-3.5" /> Email</button>{!!c.vatNumber?.trim() && !sale.refundOf && <button aria-expanded={open === 'vat'} className={quiet} onClick={() => setOpen(open === 'vat' ? null : 'vat')}>Full VAT invoice</button>}</div>
-      {sale.total > SIMPLE_LIMIT && !!c.vatNumber?.trim() && <p className="text-xs text-amber-200">It’s over {homeSign()}250, so if they’re claiming the VAT back they need a full VAT invoice.</p>}
+      {ukTax() && sale.total > SIMPLE_LIMIT && !!c.vatNumber?.trim() && <p className="text-xs text-amber-200">It’s over {homeSign()}250, so if they’re claiming the VAT back they need a full VAT invoice.</p>}
       {open === 'email' && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); email(); }}><input autoFocus required type="email" aria-label="Their email address" placeholder="Their email address" className={input} value={to} onChange={(e) => setTo(e.target.value)} /><button className={go}>Send</button></form>}
       {open === 'vat' && <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); printHtml(receiptHtml(sale, c, original, who.trim())); }}><label className={label}>Their name and address<textarea required rows={3} className={input} value={who} onChange={(e) => setWho(e.target.value)} /></label><button className={go}>Print it</button></form>}
       {said && <p role="status" className="text-xs text-emerald-300">{said}</p>}{error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
@@ -340,7 +341,7 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
         <label className={label}>How much ({homeUnit()})<input required type="number" min="0.01" step="0.01" className={input} value={m.amount} onChange={(e) => setM({ ...m, amount: e.target.value })} /></label>
         <label className={label}>{m.kind === 'spent' ? 'What was it' : 'Note (optional)'}<input required={m.kind === 'spent'} maxLength={200} className={input} value={m.note} onChange={(e) => setM({ ...m, note: e.target.value })} /></label>
         {m.kind === 'spent' && <label className={label}>Kind of cost<select required className={input} value={m.account} onChange={(e) => setM({ ...m, account: e.target.value })}><option value="">Choose…</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select></label>}
-        {m.kind === 'spent' && !!d.settings.company.vatNumber?.trim() && <label className={label}>VAT on the receipt<select required className={input} value={m.code} onChange={(e) => setM({ ...m, code: e.target.value as VatCode })}><option value="">Choose…</option>{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select><span className="block text-slate-400">Keep the receipt. If it isn’t a VAT receipt, choose Outside the scope of VAT.</span></label>}
+        {m.kind === 'spent' && chargesTax(d.settings.company) && <label className={label}>{TaxWord()} on the receipt<select required className={input} value={m.code} onChange={(e) => setM({ ...m, code: e.target.value as VatCode })}><option value="">Choose…</option>{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select><span className="block text-slate-400">Keep the receipt. If it isn’t a VAT receipt, choose Outside the scope of VAT.</span></label>}
         <button className={quiet}>Record it</button>
         {shift.cash.length > 0 && <ul className="space-y-1 text-xs text-slate-300">{shift.cash.map((c) => <li key={c.id} className="flex justify-between gap-2"><span>{clock(c.at)} {CASH_KINDS[c.kind]}{c.note && `: ${c.note}`}</span><b>{c.kind === 'from_bank' ? '+' : '−'}{gbp(c.amount)}</b></li>)}</ul>}
       </form>
@@ -354,7 +355,7 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
         <label className={label}>Taking out for the bank ({homeUnit()})<input type="number" min="0" step="0.01" max={Number.isFinite(n) ? n : undefined} placeholder="0.00" className={input} value={banked} onChange={(e) => setBanked(e.target.value)} />{Number.isFinite(n) && <span className="block text-slate-400">Leaves {gbp(n - (num(banked) || 0))} for next time.</span>}</label>
         {basket && <p className="text-xs text-amber-200">There’s still something in the basket. Closing empties it.</p>}
         <button disabled={busy} className={go}>Close the till</button>
-        <p className="text-xs text-slate-400">This puts the day’s sales and VAT in your books. It can’t be opened again.</p>
+        <p className="text-xs text-slate-400">This puts the day’s sales and {taxWord()} in your books. It can’t be opened again.</p>
       </form>
       {error && <p role="alert" className="text-sm text-rose-300 md:col-span-2">{error}</p>}
     </div>
@@ -375,7 +376,7 @@ function Day({ s, name }: { s: TillShift; name: string }) {
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-sm"><div ref={box} className="space-y-3">
       <p className="text-xs text-slate-400">{name && `${name}. `}{s.till}, {ukDate(c.day)}. Receipts {sales.length ? `${sales[sales.length - 1].number} to ${sales[0].number}` : 'none'}.</p>
       <ul className="space-y-1">{row('Sales', String(r.sales))}{row(`Refunds (${r.refunds})`, gbp(r.refunded ? -r.refunded : 0))}{row('Takings', gbp(r.takings))}{row('By card', gbp(r.card))}{row('In cash', gbp(r.cash))}{r.off > 0 && row('Money off', gbp(r.off))}</ul>
-      {r.vat.some((v) => v.code !== 'outside_scope') && <ul className="space-y-1">{r.vat.map((v) => row(`${VAT_CODES.find((x) => x.code === v.code)!.label}, on ${gbp(Math.round((v.gross - v.vat) * 100) / 100)}`, `VAT ${gbp(v.vat)}`))}</ul>}
+      {r.vat.some((v) => v.code !== 'outside_scope') && <ul className="space-y-1">{r.vat.map((v) => row(`${taxLabel(v.code)}, on ${gbp(Math.round((v.gross - v.vat) * 100) / 100)}`, `${TaxWord()} ${gbp(v.vat)}`))}</ul>}
       <ul className="space-y-1">{row('Cash at the start', gbp(s.float))}{cash}{row('Should have been there', gbp(c.expected))}{row('Counted', gbp(c.counted))}{row('For the bank', gbp(c.banked))}{row('Left in the till', gbp(c.left))}</ul>
       {c.note && <p className="text-amber-200">{c.note}</p>}
       {r.changed.length > 0 && <ul className="space-y-1">{r.changed.map((l) => row(`Price changed: ${l.quantity} × ${l.name}`, `${gbp(l.usual ?? l.each)} to ${gbp(l.each)}`))}</ul>}
