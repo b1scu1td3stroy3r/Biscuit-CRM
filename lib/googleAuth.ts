@@ -15,7 +15,7 @@ export const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
  * Least privilege for what the code does:
  * - drive.file: only files Biscuit created or the user chose (this also covers
  *   the Sheets Biscuit creates, so the broad spreadsheets scope is dropped)
- * - calendar.events: approved leave and project milestones
+ * - calendar.events.owned: leave, bookings and project milestones in the person's own calendar
  * - openid, email, profile: who signed in
  */
 export const GOOGLE_SCOPE = [
@@ -23,7 +23,7 @@ export const GOOGLE_SCOPE = [
   'email',
   'profile',
   'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.events.owned',
 ].join(' ');
 
 export const GOOGLE_OAUTH_COOKIE = 'biscuit_google_oauth';
