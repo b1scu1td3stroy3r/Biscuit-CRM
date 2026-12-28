@@ -72,6 +72,25 @@ describe('what isn’t in the books', () => {
     expect(waiting).toMatchObject([{ kind: 'payment', date: '2026-11-20', amount: 120 }]); expect(waiting[0].what).toContain(a.number);
     await putInBooks([waiting[0].key]); expect(await books()).toEqual(after);
   });
+  it('shows exactly what would go in, before it does', async () => {
+    const a = await bill([line(100), line(50, 'zero')]); await pay(a.id, 170); await wipe();
+    const seen = (await booksWaiting())!; expect(seen.basis).toBe('invoice');
+    expect(seen.waiting.map((w) => [w.kind, w.vat])).toEqual([['sale', 20], ['payment', 0]]);
+    await putInBooks(seen.waiting.map((w) => w.key));
+    const row = (l: { debit: string; credit: string; amount: number }) => `${l.debit}|${l.credit}|${l.amount}`;
+    expect(seen.waiting.flatMap((w) => w.lines.map(row)).sort()).toEqual((await db.journalEntries.toArray()).map((e) => row({ debit: e.debitAccount, credit: e.creditAccount, amount: e.amount })).sort());
+  });
+  it('on cash accounting, the VAT comes with the payment', async () => {
+    scheme(true); const a = await bill([line(100)]); await pay(a.id, 60); await wipe();
+    const seen = (await booksWaiting())!; expect(seen.basis).toBe('cash'); expect(seen.waiting.map((w) => [w.kind, w.vat])).toEqual([['payment', 10]]);
+  });
+  it('says when the same money may be in already', async () => {
+    const a = await bill([line(100)]), sale = await db.journalEntries.toArray(); await pay(a.id, 120); await wipe(); await db.journalEntries.bulkAdd(sale);
+    const bank = (entryDate: string, amount: number) => db.journalEntries.add({ entryDate, reference: 'BANK', debitAccount: '1200 Bank Account', creditAccount: '4000 Sales Revenue', amount, memo: 'FASTER PAYMENT', createdAt: 1 } as any);
+    const like = async () => (await booksWaiting())!.waiting.find((w) => w.kind === 'payment')?.like;
+    await bank('2026-11-20', 119.99); await bank('2026-11-28', 120); expect(await like()).toBeUndefined();
+    await bank('2026-11-22', 120); expect(await like()).toBe('BANK, FASTER PAYMENT|2026-11-22');
+  });
   it('won’t put a payment in without its sale', async () => {
     const a = await bill([line(100)]); await pay(a.id, 120); await wipe();
     const [sale, paid] = await keys();

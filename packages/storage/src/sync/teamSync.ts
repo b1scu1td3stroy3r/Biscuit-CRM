@@ -163,6 +163,7 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
   // Personal boards stay on the computer they were made on.
   { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
+  { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') },
   { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
   { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
   { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true },
@@ -210,7 +211,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
   portalAccess: 'Portal access record', portalReply: 'Reply from the portal', portalOrder: 'Order from the portal', deal: 'Deal',
   employee: 'Staff member', callLog: 'Call log', phoneEvent: 'Incoming call', phoneSetup: 'Ring-back settings', callCampaign: 'Calling campaign', campaignPerson: 'Person to ring', callReview: 'Call review', callScore: 'Call score', callExample: 'Call example', callSetup: 'Call scorecard', quote: 'Quote', approval: 'Approval', leaveRequest: 'Leave request', trainingModule: 'Training module', trainingPic: 'Training picture', trainingAssignment: 'Training assignment', staffSkill: 'Skill',
-  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
+  oneToOne: '1:1', goal: 'Goal', target: 'Target', board: 'Whiteboard', workBoard: 'Board', workApp: 'App', workItem: 'Board item', teamForm: 'Form', workComment: 'Board comment', chatChannel: 'Channel', chatMessage: 'Message', chatReaction: 'Reaction', chatDoc: 'Document', chatPart: 'Part of a document', chatSignal: 'Call', chatShared: 'Messages set-up', chatKey: 'Key for private messages', chatGrant: 'Private channel', lockGrant: 'Group’s key', lockRule: 'Locked details', lockedValue: 'Locked detail', deviceCan: 'Version check', xpEvent: 'XP award', task: 'Task', journalEntry: 'Ledger entry', bankLine: 'Bank line', bankVote: 'Supplier bank check', bankRule: 'Two people for bank details',
 };
 
 export interface TeamSyncResult {

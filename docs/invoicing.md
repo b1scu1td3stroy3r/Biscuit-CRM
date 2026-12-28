@@ -39,8 +39,10 @@ Every screen issues, pays, credits and voids invoices through `packages/storage/
 Recording a sale or a payment puts it in the books at the same time. If something's missing, **Money** (or **Finance**, on the screens that use the books) says how many things aren't there. **See what** lists them, each with the day it would count from and how much.
 
 - **Put them in the books** adds the ones you've ticked. Nothing's ever added by itself.
+- **What goes in** shows the accounts it would use, the tax, and what it does to your VAT return.
+- **Is this already in?** appears when the same amount went into the bank within a week of the payment. It isn't ticked, so it stays out unless you say it's different money.
 - **Leave them out** if they're in your accounts some other way. You can bring them back.
-- **Check the dates first.** Biscuit doesn't keep a record of the VAT returns you've sent. If something falls inside one, ask your accountant.
+- **Check the dates first.** The invoice's date decides which VAT return a sale is in, or the day you were paid if your VAT is on cash accounting. Biscuit doesn't keep a record of the VAT returns you've sent. If something falls inside one, untick it and leave it for your accountant. They'll [correct it](https://www.gov.uk/submit-vat-return/correct-errors-in-your-vat-return) on your next return, or tell HMRC if it's a large amount.
 - A payment can't go in without its sale, or the customer would look as if they were in credit.
 
 It covers sales, payments, voids, credit notes, refunds, approved expense claims and closed tills. It leaves these alone:
@@ -51,4 +53,4 @@ It covers sales, payments, voids, credit notes, refunds, approved expense claims
 - In a team, anything changed in the last ten minutes, or that two people disagree about.
 - **A team that doesn't [share its accounts](sync-and-access.md#sharing-the-accounts).** There, each computer only has its own entries, so Biscuit can't tell what's missing.
 
-It's in `booksWaiting.ts`. The tests run 120 made-up businesses on both VAT schemes, check nothing's wrongly reported, then empty the books and put them back to the penny. It hasn't been used by a real business, or checked by an accountant.
+It's in `booksWaiting.ts`. The tests run 120 made-up businesses on both VAT schemes, check nothing's wrongly reported, then empty the books and put them back to the penny. It hasn't been used by a real business. An accountant has looked at the wording, but not at the changes made since.
