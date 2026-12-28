@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, JournalEntry } from '../packages/storage/src/db';
-import { accountantSettings, addSuggested, answerItem, Books, buildBooks, entryProblem, newCode, openBooks, seal, startSharing, takeReply, tidyCode } from '../packages/storage/src/accountantFile';
+import { accountantSettings, addSuggested, answerItem, Books, buildBooks, entryProblem, invoiceState, newCode, openBooks, seal, startSharing, takeReply, tidyCode } from '../packages/storage/src/accountantFile';
 import { feeFor, likelyPayout, recordPayout, STRIPE_BALANCE, waitingPayouts } from '../packages/storage/src/cardPayouts';
 import { cashFlow } from '../packages/storage/src/cashFlow';
 import { postingsForPayment } from '../packages/storage/src/invoicing';
@@ -29,6 +29,16 @@ describe('the locked file', () => {
     await expect(openBooks(JSON.stringify(f), code)).rejects.toThrow('doesn’t open');
     await expect(openBooks(JSON.stringify({ ...JSON.parse(file), kind: 'reply' }), code)).rejects.toThrow();
     await expect(openBooks('{}', code)).rejects.toThrow('isn’t one of');
+  });
+  it('says how VAT is counted, and nothing about it in an older file', async () => {
+    const { code } = await startSharing(), b = await buildBooks(4); expect(b.vatBasis).toBe('invoice');
+    expect((await openBooks(await seal('books', b, code), code)).vatBasis).toBe('invoice');
+    const { vatBasis: _, ...old } = b; expect((await openBooks(await seal('books', old, code), code)).vatBasis).toBeUndefined();
+    expect((await openBooks(await seal('books', { ...b, vatBasis: 'guess' as any }, code), code)).vatBasis).toBeUndefined();
+  });
+  it('an invoice is overdue the day after it’s due, if anything’s owed', () => {
+    const s = (status: string, due: string, owed: number) => invoiceState({ status, due, owed } as any, '2026-12-28');
+    expect([s('sent', '2026-12-27', 5), s('part_paid', '2026-12-27', 5), s('sent', '2026-12-28', 5), s('part_paid', '2027-01-03', 5), s('paid', '2026-12-01', 0), s('void', '2026-12-01', 5), s('sent', '', 5)]).toEqual(['overdue', 'overdue, part paid', 'sent', 'part paid', 'paid', 'void', 'sent']);
   });
   it('codes read the letters people mix up, and don’t repeat', () => {
     expect(tidyCode('OIL0-AAAA-AAAA-AAAA-AAAA')).toBe('0110AAAAAAAAAAAAAAAA');

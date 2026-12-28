@@ -94,6 +94,49 @@ describe('counting money when it’s paid', () => {
     expect(some(paid(es))).toEqual({});
     expect(paid(es).checks.join()).toContain('£900.00 of equipment');
   });
+  const asset = (id: string, category: any, more = {}) => ({ id, category, ...more });
+  const kept = (id: string, from: string, amount: number, date = '2026-06-01') => posting([e(date, '0010 Fixed Assets at Cost', from, amount, { vatCode: 'outside_scope' })] as any, `asset:${id}`) as any[];
+  const withAssets = (es: any[], assets: any[], q = 3, s = cash) => quarterlyUpdate(paidRecords(es, [], assets), Q[q], s);
+  const bill = (date = '2026-06-01') => [e(date, '5000 Cost of Sales / Expense', '2100 Trade Creditors', 900, { memo: 'Supplier invoice from Shop', reference: 'L1' }), e(date, '2201 VAT on Purchases (Input)', '2100 Trade Creditors', 180, { memo: 'Supplier invoice from Shop', reference: 'L1' })];
+  const settle = (date: string, amount: number) => e(date, '2100 Trade Creditors', '1200 Bank Current Account', amount, { memo: 'Paid Shop', reference: 'L1' });
+  it('counts a laptop when it’s paid for, not when it’s billed, and leaves out the VAT', () => {
+    const laptop = [asset('a', 'Computers & IT')], es = [...bill(), ...kept('a', '5000 Cost of Sales / Expense', 900)];
+    expect(some(withAssets(es, laptop))).toEqual({});
+    expect(some(withAssets([...es, settle('2026-08-01', 1080)], laptop, 0))).toEqual({});
+    const u = withAssets([...es, settle('2026-08-01', 540), settle('2027-01-10', 540)], laptop);
+    expect(some(u)).toEqual({ other: 900 }); expect(some(withAssets([...es, settle('2026-08-01', 540), settle('2027-01-10', 540)], laptop, 1))).toEqual({ other: 450 });
+    expect(u.checks.join()).toContain('£900.00 of equipment is counted as a cost'); expect(u.records[0].date).toBe('2026-08-01');
+  });
+  it('counts one bought straight from the bank, by the owner, or billed as an asset, once each', () => {
+    const laptop = [asset('a', 'Computers & IT')];
+    expect(some(withAssets([e('2026-06-01', '7506 Software and Subscriptions', '1200 Bank Current Account', 900), ...kept('a', '7506 Software and Subscriptions', 900)], laptop))).toEqual({ other: 900 });
+    expect(some(withAssets(kept('a', '3000 Capital Introduced', 900), laptop))).toEqual({ other: 900 });
+    expect(some(withAssets([...kept('a', '2100 Trade Creditors', 900).map((x) => ({ ...x, reference: 'L1', memo: 'Supplier invoice from Shop' })), settle('2026-07-01', 900)], laptop))).toEqual({ other: 900 });
+    // Nothing left to match it with: moved from one heading to the other, and nothing extra.
+    expect(withAssets(kept('a', '5000 Cost of Sales / Expense', 900), laptop).costs).toBe(0);
+  });
+  it('two the same are two', () => {
+    const two = [asset('a', 'Equipment'), asset('b', 'Equipment')], buy = () => e('2026-06-01', '5000 Cost of Sales / Expense', '1200 Bank Current Account', 900);
+    expect(some(withAssets([buy(), buy(), buy(), ...kept('a', '5000 Cost of Sales / Expense', 900), ...kept('b', '5000 Cost of Sales / Expense', 900)], two))).toEqual({ goods: 900, other: 1800 });
+  });
+  it('leaves out a car, a lease, and anything it can’t be sure of, and says which', () => {
+    const es = [e('2026-06-01', '7300 Vehicles and Fuel', '1200 Bank Current Account', 9000), ...kept('v', '7300 Vehicles and Fuel', 9000)];
+    for (const [assets, says] of [[[asset('v', 'Vehicles', { car: true })], 'for a car'], [[asset('v', 'Vehicles')], 'whether it’s a car'], [[asset('v', 'Leasehold')], 'lease'], [[], 'this computer']] as const) {
+      const u = withAssets(es, assets as any); expect(some(u)).toEqual({}); expect(u.checks.join()).toContain(says);
+    }
+    expect(some(withAssets(es, [asset('v', 'Vehicles', { car: false })]))).toEqual({ other: 9000 });
+  });
+  it('what it’s sold for is income, because all of it was a cost', () => {
+    const es = [e('2026-09-01', '1200 Bank Current Account', '4000 Sales Revenue', 300), ...posting([e('2026-09-01', '0020 Accumulated Depreciation', '0010 Fixed Assets at Cost', 100), e('2026-09-01', '7010 Profit or Loss on Selling Assets', '0010 Fixed Assets at Cost', 800), e('2026-09-01', '4000 Sales Revenue', '7010 Profit or Loss on Selling Assets', 300)] as any, 'sold:a') as any[]];
+    const u = withAssets(es, [asset('a', 'Equipment')]); expect(some(u)).toEqual({ otherIncome: 300 }); expect(u.checks.join()).toContain('capital allowances');
+    expect(some(withAssets(es, [asset('a', 'Vehicles', { car: true })]))).toEqual({});
+  });
+  it('can be moved to another heading or left out, and isn’t counted when money counts on the invoice', () => {
+    const laptop = [asset('a', 'Computers & IT')], es = [...bill(), ...kept('a', '5000 Cost of Sales / Expense', 900), settle('2026-06-02', 1080)];
+    expect(some(withAssets(es, laptop, 3, { ...cash, moved: { '0010': 'office' } }))).toEqual({ office: 900 });
+    expect(some(withAssets(es, laptop, 3, readSettings({ moved: { '0010': 'none' } })))).toEqual({});
+    const t = quarterlyUpdate(invoicedRecords(es), Q[3], trad); expect(some(t)).toEqual({}); expect(t.checks.join()).toContain('capital allowances');
+  });
   it('ignores a posting that was cancelled', () => {
     const inv = invoice(), es = [...invoiced(inv, 'invoice')], p = received(inv, pay(inv, 'a', '2026-07-01', 1200), 'invoice');
     expect(some(paid([...es, ...p, ...undoPosting(p, 0) as any]))).toEqual({});

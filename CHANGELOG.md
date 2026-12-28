@@ -9,6 +9,13 @@
 - **Changed:** making a ready-made app for other people now takes someone who manages people, or the MD. Anyone can still make one for themselves, or make a board for others.
 - An app isn't a lock: with team sync on, everyone in the shared space still receives the records.
 
+**After an accountant's look at the books** (28 December 2026)
+- **Income Tax:** if you count money when it's paid, equipment you've listed under Assets is now a cost on the day you pay for it. It was left out before. Cars still are, so Biscuit asks whether a vehicle is a car. **If you've already sent an update this year, look at it again:** the screen shows what's changed.
+- **Things that aren't in the books:** see the accounts, the tax and the return each one falls in before you add it. Biscuit warns you if the same amount has already gone into the bank, and says what to do if you've sent that return.
+- **Payroll:** employer's National Insurance and pension have accounts of their own, and Employment Allowance comes off the National Insurance. Paydays you've already recorded stay as they were.
+- **The accountant's page** offers every account Biscuit uses, marks invoices as overdue, and says whether VAT goes by invoices or payments. Save a new file for your accountant to see that.
+- It's plainer about why VAT is left out of Income Tax figures, where exchange rates come from, and what stays UK-shaped in another currency.
+
 **Small things from a first real business** (28 December 2026)
 - On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
 - Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
