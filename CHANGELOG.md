@@ -10,6 +10,13 @@
 - **Check once, by hand:** Biscuit can't tell if they were changed before this version. Look at the account number on a recent invoice, your approval rules and your VAT number.
 - Everyone needs to reload Biscuit. A computer on an older version still takes any change.
 
+**Make your own apps** (28 December 2026)
+- **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
+- Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.
+- Removing an app leaves its boards and everything on them.
+- **Changed:** making a ready-made app for other people now takes someone who manages people, or the MD. Anyone can still make one for themselves, or make a board for others.
+- An app isn't a lock: with team sync on, everyone in the shared space still receives the records.
+
 **Small things from a first real business** (28 December 2026)
 - On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
 - Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
@@ -23,6 +30,9 @@
 - The Money folder can't be chosen as the one everyone uses. Before, what that person did never reached their team.
 - While the books are moving, the screen no longer says they've arrived. On your own server or a shared drive, it reminds you that the backup you've just made has all of the books in it.
 - **If your books vanished with this fault, reload Biscuit on every computer.** If they don't come back, restore your last backup.
+
+**Someone new keeps their own books to themselves** (28 December 2026)
+- Somebody who brought books of their own and joined a team while its books were being moved, or lost their connection while joining one that had moved them, had those books sent to the team. Now they stay on that person's computer.
 
 **Taking someone out of the Money folder** (28 December 2026)
 - Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.

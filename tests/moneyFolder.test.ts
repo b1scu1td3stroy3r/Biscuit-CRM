@@ -339,6 +339,42 @@ describe('a note that isn’t true', () => {
   });
 });
 
+describe('somebody who joins the team at a bad moment', () => {
+  const leaks = () => /SECRETnats/.test(held('co') + (books() ? held(books()) : ''));
+  const nats = async () => { const nat = await computer('new'); await nat.bill('n1', 'SECRETnats'); await nat.sale('n-i1'); await nat.customer('Lee'); return nat; };
+  /** Jo's move stops once everyone's been told. */
+  const halfWay = async () => {
+    jo.enter(); jo.backedUp(); await jo.team.makeMoneyFolder('Books');
+    shared.stop = (k, s) => { if (s === books() && k === 'appendBatch') throw new TypeError('Failed to fetch'); };
+    await jo.team.moveBooks('Jo').catch(() => {}); shared.stop = null;
+  };
+
+  it('while the books are moving, keeps their own to themselves for good', async () => {
+    await halfWay(); const nat = await nats();
+    for (let i = 0; i < 3; i++) await nat.ok();
+    expect([leaks(), nat.asks()]).toEqual([false, null]);
+    await jo.move(); await everyone(nat, jo, sam, nat);
+    expect([leaks(), nat.asks(), await nat.billsHere()]).toEqual([false, 'Jo', ['n1:SECRETnats']]);
+    expect(await sam.db.contacts.count()).toBe(2); // the rest of what they brought is shared, as ever
+    await everyone(nat, jo); expect([leaks(), await jo.billsHere()]).toEqual([false, ['b1:SECRETrent', 'b2:SECRETpower']]);
+  });
+  it('and is cut off at any point, the same', async () => {
+    await jo.move();
+    for (let at = 1; at <= 4; at++) {
+      const nat = await nats(); let n = 0;
+      shared.stop = (k, s) => { if (s === 'co' && k === 'appendBatch' && ++n <= at) throw new TypeError('Failed to fetch'); };
+      for (let i = 0; i <= at; i++) await nat.run();
+      shared.stop = null; await nat.ok(); await nat.ok();
+      expect([at, leaks(), nat.asks(), await nat.billsHere()]).toEqual([at, false, 'Jo', ['n1:SECRETnats']]);
+    }
+  });
+  it('and the move’s called off, joins like anyone else', async () => {
+    await halfWay(); const nat = await nats(); await nat.ok();
+    jo.enter(); await jo.team.stopMove(); await everyone(jo, nat, jo, nat);
+    expect([nat.asks(), await nat.billsHere(), await jo.billsHere()]).toEqual([null, ['b1:SECRETrent', 'b2:SECRETpower', 'n1:SECRETnats'], ['b1:SECRETrent', 'b2:SECRETpower', 'n1:SECRETnats']]);
+  });
+});
+
 describe('joining Money', () => {
   it('shows no figures until all the books are here, even if it’s cut off part way', async () => {
     await jo.move(); await everyone(sam, fin, jo);

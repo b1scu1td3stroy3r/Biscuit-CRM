@@ -2,7 +2,7 @@
 
 ## Boards
 
-A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
+A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Apps and boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
 
 1. **New board:** start with a template (projects, building sites, vehicles, recruitment, new customers, content plan, cases, software sprints, bug tracker) or a blank one.
 2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
@@ -12,13 +12,21 @@ A column's type can't be changed once it's saved. Add a new column instead.
 
 ### Apps: several boards that work together
 
-Press **New board** and describe what you need, or choose from the list. Each app is a few boards linked to each other, and a dashboard if you have the Dashboards screen.
+An app is a few boards with a page of their own: a front page, and a tab for each board. It's in your menu under **Your apps**.
+
+**Making one:** press **New app**, then describe what you need, choose from the list, or start with an empty one.
 
 | App | Boards |
 |---|---|
 | Vehicle maintenance | Vehicles, repairs and services, checks |
+| Equipment maintenance | Machines, services and mending, faults |
 | Property lettings | Properties, tenancies, repairs |
 | Building projects | Sites, materials, inspections, snags |
+| Quality control | What you check, checks, problems to put right |
+| Compliance inspections | Rules and licences, inspections and audits, findings |
+| Supplier assessments | Suppliers, scores, problems |
+| Customer onboarding | Customers being set up, steps, settling-in calls |
+| Things the business owns | Things you own, handovers |
 | Hiring | Vacancies, applicants |
 | Events | Events, jobs, costs |
 | Software development | Releases, features, bugs |
@@ -27,9 +35,23 @@ Press **New board** and describe what you need, or choose from the list. Each ap
 
 The description is matched against words for each app, on your computer. There's no AI, and nothing is sent anywhere. If nothing's close, it says so.
 
-Afterwards they're ordinary boards: change the columns, rename them, or delete the ones you don't need. Making an app of your own is [planned](app-builder.md), not built. **Approved** in Vehicle maintenance can only be chosen by a manager. If you made that app before this was added, tick **Managers only** on it yourself.
+Before you make a ready-made one, you can rename it and its boards, and untick any you don't need. Everything on it can be changed afterwards. **Approved**, in Vehicle maintenance and Supplier assessments, can only be chosen by a manager. If you made Vehicle maintenance before this was added, tick **Managers only** on it yourself.
+
+**Changing one:** open it and press **Change app** to rename it, or to add boards, take them out or put them in order. **Change front page** holds up to six figures and charts, such as how many repairs are late, or what each van has cost. Forms on its boards are on the front page too, ready to fill in.
+
+- **Who can make one:** anyone, for themselves. For other people, someone who manages people, or the MD. The same people can change or remove it.
+- **Who sees it:** the people it's for, if they can open at least one of its boards. They only see the boards they can open. Anyone can press **Hide from my menu**, which only affects the computer they're on.
+- **Your own boards** can go in an app for other people, but that shares them and what's on them. Biscuit asks first, and it can't be taken back.
+- **One app each:** a board can be in one app for the team, and in one of your own as well.
+- **Removing an app** leaves its boards, and everything on them. Deleting a board takes it out of its app.
+- **Limits:** 30 apps, with up to 10 boards in each.
+- **It isn't a lock.** With team sync on, everyone in your shared space receives the records, whoever the app is for. Apps that are **Just me** never leave your computer.
+
+Apps made before this are listed by name on the same screen. Press **Make this an app** to give one its own page. Colleagues who haven't updated see the boards but not the app.
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
+
+What's planned next, such as columns that work something out, is in [building your own apps](app-builder.md).
 
 ### Links between boards
 
