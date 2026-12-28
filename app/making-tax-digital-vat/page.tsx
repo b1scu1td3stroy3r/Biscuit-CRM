@@ -60,7 +60,7 @@ export default function MakingTaxDigitalVat() {
       <h2>How far it’s been tested</h2>
       <ul>
         <li>HMRC’s <strong>test service</strong> has accepted returns from Biscuit, including one sent through a business’s own application.</li>
-        <li>An <strong>accountant</strong> has checked the VAT rules and the ledger behind them.</li>
+        <li><strong>Someone other than the developer</strong> has checked the VAT rules and the ledger behind them.</li>
         <li><strong>No real return</strong> has been filed yet. If you’re the first, have your accountant check the figures before you send it.</li>
       </ul>
 

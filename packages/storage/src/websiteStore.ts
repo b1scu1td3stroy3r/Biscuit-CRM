@@ -4,8 +4,12 @@
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
-import { canPublish, checkSite, Details, fillPage, goodColour, isHome, Kind, Last, Legal, MAX_FILES, MAX_PAGES, MAX_BLOCKS, Site, slugOf, starterPages, WebPage } from './website';
+import { canPublish, checkSite, Details, fillPage, goodColour, goodDay, isHome, isLink, isNews, Kind, Last, Legal, MAX_FILES, MAX_NEWS, MAX_PAGES, MAX_BLOCKS, newBlock, pathOf, Site, slugOf, starterPages, WebPage, World } from './website';
 import { buildSite, fingerprints, safePic } from './websitePages';
+import { helpUrl } from './helpStore';
+import { firstWords } from './socialPosts';
+import { newPost, picsOf, savePost } from './socialPostStore';
+import { webLink } from '../../../lib/webLink';
 import { zip } from './xlsx';
 
 const now = () => new Date().toISOString();
@@ -43,26 +47,32 @@ export async function saveSite(s: Site, me: Me): Promise<Site> {
 }
 const later = (was?: string) => new Date(Math.max(Date.now(), (Date.parse(was ?? '') || 0) + 1)).toISOString();
 
-export async function newPage(): Promise<WebPage> {
+/** Today where they are, not in Greenwich. */
+export const todayHere = () => new Date().toLocaleDateString('sv-SE');
+export async function newPage(kind?: WebPage['kind']): Promise<WebPage> {
   const all = await db.webPages.toArray();
-  return { id: newRecordId(), slug: '', title: '', heading: '', intro: '', about: '', menu: true, draft: true, order: Math.max(0, ...all.map((p) => p.order)) + 1, blocks: [], updatedAt: '' };
+  return { ...(kind ? { kind } : {}), ...(kind === 'news' ? { day: todayHere() } : {}), ...(kind === 'link' ? { to: '' } : {}), id: newRecordId(), slug: '', title: '', heading: '', intro: '', about: '', menu: kind !== 'news', draft: kind !== 'link', order: Math.max(0, ...all.map((p) => p.order)) + 1, blocks: [], updatedAt: '' };
 }
 /** The home page keeps its place at the front. Any other gets an address from its title, unless one's given. */
 export async function savePage(p: WebPage): Promise<WebPage> {
-  if (!p.title.trim()) throw new Error('Give the page a title.');
+  if (!p.title.trim()) throw new Error(isLink(p) ? 'Say what it’s called in the menu.' : isNews(p) ? 'Give the news a title.' : 'Give the page a title.');
+  if (isNews(p) && !goodDay(p.day)) throw new Error('Give it a date.');
   if (p.blocks.length > MAX_BLOCKS) throw new Error(`A page can have ${MAX_BLOCKS} parts. Split it into two.`);
   return db.transaction('rw', db.webPages, db.website, async () => {
     const all = await db.webPages.toArray(), was = all.find((x) => x.id === p.id), home = !!was && isHome(was);
     if (was ? was.updatedAt !== p.updatedAt : p.updatedAt) throw new Error(CHANGED);
-    if (!was && all.length >= MAX_PAGES) throw new Error(`A website can have ${MAX_PAGES} pages.`);
-    const slug = home ? '' : slugOf(p.slug || p.title);
-    if (!home && !slug) throw new Error('Give the page an address, using letters or numbers.');
-    if (all.some((x) => x.id !== p.id && x.slug === slug)) throw new Error(`Another page is already at /${slug}.`);
+    if (was && was.kind !== p.kind) throw new Error(CHANGED);
+    if (!was && all.filter((x) => isNews(x) === isNews(p)).length >= (isNews(p) ? MAX_NEWS : MAX_PAGES)) throw new Error(isNews(p) ? `There’s room for ${MAX_NEWS} pieces of news. Delete some old ones first.` : `A website can have ${MAX_PAGES} pages.`);
+    const slug = home || isLink(p) ? '' : slugOf(p.slug || p.title);
+    if (!home && !isLink(p) && !slug) throw new Error('Give the page an address, using letters or numbers.');
+    if (!isLink(p) && all.some((x) => x.id !== p.id && x.kind === p.kind && x.slug === slug)) throw new Error(`Another page is already at /${pathOf({ kind: p.kind, slug }).replace(/\/$/, '')}.`);
     // It's been on the web at the old address, so that keeps working.
-    const on = was && was.slug !== slug && ((await db.website.get('last')) as Last | undefined)?.files[`${was.slug}/index.html`];
+    const on = was && was.slug !== slug && ((await db.website.get('last')) as Last | undefined)?.files[`${pathOf(was)}index.html`];
     const old = [...new Set([...(p.was ?? []), ...(on ? [was.slug] : [])])].filter((x) => x !== slug);
     const next: WebPage = { ...p, slug, draft: home ? false : p.draft, was: old.length ? old : undefined, updatedAt: later(was?.updatedAt) };
     await db.webPages.put(next);
+    // The first piece of news brings somewhere to list it, unless they've made one.
+    if (isNews(p) && !all.some((x) => (!x.kind && x.slug === 'news') || x.blocks.some((b) => b.kind === 'news'))) await db.webPages.put({ id: newRecordId(), slug: 'news', title: 'News', heading: '', intro: '', about: 'The latest from us.', menu: true, draft: false, order: Math.max(0, ...all.map((x) => x.order)) + 1, blocks: [{ ...newBlock('news', newRecordId()), title: '', most: 0 } as WebPage['blocks'][number]], updatedAt: later() });
     return next;
   });
 }
@@ -76,7 +86,7 @@ export async function deletePage(id: string): Promise<void> {
 }
 export async function movePage(id: string, by: 1 | -1): Promise<void> {
   await db.transaction('rw', db.webPages, async () => {
-    const all = (await db.webPages.toArray()).filter((p) => !isHome(p)).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)), i = all.findIndex((p) => p.id === id), j = i + by;
+    const all = (await db.webPages.toArray()).filter((p) => !isHome(p) && !isNews(p)).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)), i = all.findIndex((p) => p.id === id), j = i + by;
     if (i < 0 || j < 0 || j >= all.length) return;
     [all[i], all[j]] = [all[j], all[i]];
     for (const [n, p] of all.entries()) if (p.order !== n + 1) await db.webPages.update(p.id, { order: n + 1, updatedAt: later(p.updatedAt) });
@@ -106,16 +116,45 @@ export async function tidyPics(): Promise<void> {
   });
 }
 
+/** Their other pages that are on the web now. Nothing private: these are open to anyone already. */
+async function world(): Promise<World> {
+  const forms = (await db.webForms.toArray()).filter((f) => webLink(f.url)), jobs = (await db.vacancies.toArray()).filter((v) => v.status === 'open' && webLink(v.url));
+  // Another computer may not be connected to the relay, but it can see where a form lives.
+  const base = [...forms, ...jobs].map((x) => x.url!.match(/^(.*)\/f\/[^/]*$/)?.[1]).find(Boolean), help = (await db.helpArticles.toArray()).some((h) => h.publishedAt) ? helpUrl() ?? (base ? `${base}/help` : '') : '';
+  return { today: todayHere(), forms: forms.map((f) => ({ id: f.id, name: f.name || f.title, url: f.url!, booking: !!f.booking })), help, jobs: jobs.map((v) => ({ id: v.id, title: v.title, url: v.url!, about: [v.place, v.hours, v.pay].map((x) => x?.trim()).filter(Boolean).join(' · '), closes: v.closes ?? '' })) };
+}
 export async function readAll() {
-  return db.transaction('r', db.website, db.webPages, db.webPics, async () => ({ site: (await db.website.get('site')) as Site | undefined, last: (await db.website.get('last')) as Last | undefined, pages: await db.webPages.toArray(), pics: await db.webPics.toArray() }));
+  return db.transaction('r', [db.website, db.webPages, db.webPics, db.webForms, db.vacancies, db.helpArticles], async () => ({ site: (await db.website.get('site')) as Site | undefined, last: (await db.website.get('last')) as Last | undefined, pages: await db.webPages.toArray(), pics: await db.webPics.toArray(), world: await world() }));
 }
 /** What it would be if it went out now. */
 export async function prepare() {
-  const { site, last, pages, pics } = await readAll();
+  const { site, last, pages, pics, world: w } = await readAll();
   if (!site) throw new Error('There’s no website yet.');
-  const files = await buildSite(site, pages, pics);
-  return { site, last, pages, files, prints: await fingerprints(files), ...checkSite(site, pages, pics) };
+  const files = await buildSite(site, pages, pics, w);
+  return { site, last, pages, files, prints: await fingerprints(files), ...checkSite(site, pages, pics, w) };
 }
+
+/** A social post as a draft piece of news. Its pictures come only if they've said people in them agreed to the website too. */
+export async function newsFromPost(postId: string, agreed: boolean): Promise<{ page: WebPage; left: number }> {
+  if (!(await loadSite())) throw new Error('Make your website first, under Marketing → Website.');
+  const post = await db.socialPosts.get(postId);
+  if (!post) throw new Error('That post isn’t here any more.');
+  const text = post.text.trim() || Object.values(post.own).find((t) => t?.trim())?.trim();
+  if (!text) throw new Error('There are no words in that post yet.');
+  const title = firstWords({ text, own: {}, note: '' }).slice(0, 60).trim(), slugs = new Set((await db.webPages.toArray()).filter(isNews).map((p) => p.slug)), base = slugOf(title) || 'news';
+  let slug = base; for (let n = 2; slugs.has(slug); n++) slug = `${base.slice(0, 55)}-${n}`;
+  const pics: string[] = []; let left = 0;
+  for (const x of await picsOf(postId)) try { if (!agreed) throw 0; pics.push(await addPic(x.data, x.alt, true)); } catch { left++; }
+  const words = text === title ? [] : [{ id: newRecordId(), kind: 'words' as const, text }];
+  return { page: await savePage({ ...(await newPage('news')), title, slug, intro: words.length ? '' : text, ...(pics.length ? { hero: pics[0] } : {}), blocks: [...words, ...(pics.length > 1 ? [{ id: newRecordId(), kind: 'pics' as const, pics: pics.slice(1) }] : [])], draft: true }), left };
+}
+/** News as an idea for a social post, with a link to it if the website has an address. */
+export async function postFromNews(id: string, by: string): Promise<void> {
+  const p = await db.webPages.get(id), site = await loadSite(), base = webLink(site?.url);
+  if (!p || !isNews(p)) throw new Error('That news isn’t here any more.');
+  await savePost({ ...newPost(by), text: [p.title.trim(), p.intro.trim()].filter(Boolean).join('\n\n'), link: base ? `${base.replace(/\/?$/, '/')}${pathOf(p)}` : '' });
+}
+
 /** The whole site as one ZIP. `seen` is what they looked at, so nothing they haven't seen goes out. */
 export async function download(me: Me, seen: Record<string, string>): Promise<Uint8Array<ArrayBuffer>> {
   const r = await prepare();
