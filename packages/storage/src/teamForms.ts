@@ -10,6 +10,7 @@ import type { EmployeeProfile } from './db';
 import { approversFor, ApproverRank } from './businessStructure';
 import { rank } from './progression';
 import type { BoardScope } from './whiteboard';
+import { wrongWith } from './boardSums';
 import { cleanValue, Field, Ref, showValue, Value, WorkBoard, WorkItem } from './workBoards';
 
 export interface Question {
@@ -118,7 +119,7 @@ export function asking(form: Pick<TeamForm, 'questions'>, b: Pick<WorkBoard, 'fi
   return out;
 }
 /** What was answered, ready to save, or what's wrong with it. */
-export function readAnswers(form: TeamForm, b: Pick<WorkBoard, 'fields'>, a: Answers): { values: Record<string, Value>; problems: { field: string; why: string }[] } {
+export function readAnswers(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'checks'>, a: Answers): { values: Record<string, Value>; problems: { field: string; why: string }[] } {
   const values: Record<string, Value> = {}, problems: { field: string; why: string }[] = [];
   for (const { q, f } of asking(form, b, a)) {
     const v = blank(a[f.id]) ? undefined : cleanValue(f, a[f.id]), say = (why: string) => problems.push({ field: f.id, why });
@@ -127,6 +128,9 @@ export function readAnswers(form: TeamForm, b: Pick<WorkBoard, 'fields'>, a: Ans
     else if (v === undefined && q.must) say(f.type === 'tick' ? 'This has to be ticked.' : 'This one’s needed.');
     else if (v !== undefined) values[f.id] = v;
   }
+  // What the board insists on, for the questions they were asked. Whatever the form doesn't ask is for whoever has the board.
+  const asked = asking(form, b, a).map(({ f }) => f.id);
+  for (const w of wrongWith(b, { id: '', values }, [], showValue)) if (asked.includes(w.field) && !problems.some((p) => p.field === w.field)) problems.push({ field: w.field, why: w.empty ? 'This one’s needed.' : `This ${w.why}` });
   return { values, problems };
 }
 

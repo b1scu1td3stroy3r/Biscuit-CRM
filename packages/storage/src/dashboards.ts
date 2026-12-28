@@ -21,6 +21,7 @@ import { moneySummary } from './simpleView';
 import { needsReorder, available } from './stock';
 import { nextClock, results, share, showDue, standing, TicketTargets } from './ticketTargets';
 import { Pattern, planWorkload, Work } from './workload';
+import { addsUp } from './boardSums';
 import { Field, isDone, isLate, Ref, showValue, summarise, WorkBoard, WorkItem } from './workBoards';
 import { home } from './homeCurrency';
 
@@ -135,7 +136,7 @@ export type Tile = { id: string; kind: string } | { id: string; chart: BoardChar
 export interface Dashboard { id: string; name: string; tiles: Tile[] }
 
 export const splitFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'status' || f.type === 'person' || f.type === 'customer' || f.type === 'item');
-export const sumFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'number' || f.type === 'money' || f.type === 'hours');
+export const sumFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => (f.type === 'number' || f.type === 'money' || f.type === 'hours') && addsUp(f));
 
 /** Null if the board or a column it needs has gone, or isn't shared with this person. */
 export function boardChart(c: BoardChart, boards: Records['boards']): { title: string; shown: Shown } | null {
