@@ -14,7 +14,8 @@
 // back any it can't find. A copy counts if it was sealed with the group's key as
 // it is now, which someone who's been taken out never gets.
 
-import { cleanRule, Detail, isDetail, LockBook, LockedValue, Locks, LockRule, MAX_NOTE, valueId } from '../locks';
+import { cleanRule, COST, Detail, isDetail, LockBook, LockedValue, Locks, LockRule, MAX_NOTE, valueId } from '../locks';
+import { COSTS } from '../costs';
 import type { SyncEngine } from './engine';
 import { ChatKey, Computer, LOCK_GRANT, openWith, PrivateRoom, sealFor } from './privateChannels';
 
@@ -22,7 +23,7 @@ export const LOCK_RULE = 'lockRule', LOCKED_VALUE = 'lockedValue', DEVICE_CAN = 
 /** Never shown as a clash: there's nothing in them for a person to choose between. */
 export const LOCK_TYPES = new Set([LOCK_GRANT, LOCK_RULE, LOCKED_VALUE, DEVICE_CAN]);
 /** The shared records that can have a locked detail. */
-export const LOCKABLE = ['contact', 'job', 'stockItem', 'vendor'];
+export const LOCKABLE = [...new Set(['contact', 'job', 'stockItem', 'vendor', ...Object.keys(COSTS)])];
 
 const heads = (engine: SyncEngine, spaceId: string, type: string) =>
   engine.list(type, { includeDeleted: true }).filter((r) => r.spaceId === spaceId)
@@ -32,17 +33,19 @@ const heads = (engine: SyncEngine, spaceId: string, type: string) =>
 // ------------------------------------------------- is everyone up to date
 
 export const RECENT_DAYS = 30;
+/** Goes up when there's something new to lock: a version from before it would go on sharing it. 2: what things cost. */
+const KNOWS = 2;
 const canId = (deviceId: string) => `can-${deviceId}`;
 /** Says this computer keeps locked details locked. True if it had to. */
 export function sayReady(engine: SyncEngine, spaceId: string): boolean {
   const id = canId(engine.deviceId), r = engine.get(id);
-  if (r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) && (r.data as any).locks === 1) return false;
-  engine.put(spaceId, DEVICE_CAN, id, { locks: 1 });
+  if (r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) && (r.data as any).locks === KNOWS) return false;
+  engine.put(spaceId, DEVICE_CAN, id, { locks: KNOWS });
   return true;
 }
 /** Computers used lately whose version of Biscuit would still share a locked detail. */
 export function notReady(engine: SyncEngine, spaceId: string, now = Date.now()): { who: string; at: string }[] {
-  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks === 1 && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
+  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
   return engine.lastWrites(spaceId).filter((d) => d.deviceId !== engine.deviceId && !ready.has(d.deviceId) && d.at > now - RECENT_DAYS * 864e5)
     .sort((a, b) => b.at - a.at).map((d) => ({ who: d.author, at: new Date(Math.min(d.at, now)).toISOString() }));
 }
@@ -80,7 +83,7 @@ export const stamp = (fp: string, after: string[] = [], now = Date.now()) => `${
 
 const copyId = (c: { cid: string; detail: Detail; rec: string; by: string }) => `locked-${c.cid}-${c.detail}-${c.rec}-${c.by}`;
 const place = (c: { cid: string; detail: Detail; rec: string; by: string }) => ({ id: `${c.detail}|${c.rec}|${c.by}`, channelId: c.cid });
-const okValue = (v: unknown): v is LockedValue['v'] => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= MAX_NOTE);
+const okValue = (v: unknown, d: Detail): v is LockedValue['v'] => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= (d === COST ? 500_000 : MAX_NOTE));
 
 const opened = new Map<string, unknown>(); // so each is only decrypted once while Biscuit is open
 export async function readCopies(engine: SyncEngine, spaceId: string, locks: Locks, groups: Groups, computers: Computer[]): Promise<Copy[]> {
@@ -93,7 +96,7 @@ export async function readCopies(engine: SyncEngine, spaceId: string, locks: Loc
     const key = `${id} ${d.box}`;
     if (!opened.has(key)) opened.set(key, await openWith(group, 'locked', { ...place(d), kid: d.kid, box: d.box }));
     const x = opened.get(key) as any;
-    if (x && okValue(x.v) && STAMP.test(x.n) && (x.b === '' || STAMP.test(x.b))) out.push({ rec: d.rec, detail: d.detail, by: d.by, v: x.v, n: x.n, b: x.b });
+    if (x && okValue(x.v, d.detail) && STAMP.test(x.n) && (x.b === '' || STAMP.test(x.b))) out.push({ rec: d.rec, detail: d.detail, by: d.by, v: x.v, n: x.n, b: x.b });
   }
   return out;
 }
@@ -104,7 +107,8 @@ export function newest(copies: Copy[]): Map<string, Copy & { clash?: LockedValue
   for (const c of copies) { const k = valueId(c.detail, c.rec); all.set(k, [...(all.get(k) ?? []), c]); }
   return new Map([...all].map(([k, list]) => {
     const [top, ...rest] = list.sort((a, b) => b.n.localeCompare(a.n) || b.by.localeCompare(a.by));
-    const other = rest.find((c) => c.n > top.b && c.n !== top.n && c.v !== top.v);
+    // Costs change by themselves as deliveries come in, so the latest simply counts.
+    const other = top.detail === COST ? undefined : rest.find((c) => c.n > top.b && c.n !== top.n && c.v !== top.v);
     return [k, { ...top, ...(other ? { clash: { v: other.v, by: other.by, n: other.n } } : {}) }];
   }));
 }
@@ -128,11 +132,11 @@ export function dropCopies(engine: SyncEngine, spaceId: string, locks: Locks, fp
 }
 
 /** The owner's computer takes a locked detail out of the shared record, and again if an edit made elsewhere brings it back. */
-export function cleanShared(engine: SyncEngine, spaceId: string, mine: Locks, tidy: (d: Record<string, unknown>) => Record<string, unknown>): boolean {
+export function cleanShared(engine: SyncEngine, spaceId: string, mine: Locks, tidy: (type: string, d: Record<string, unknown>) => Record<string, unknown>): boolean {
   let changed = false;
   if (mine.size) for (const type of LOCKABLE) for (const r of engine.list(type)) {
-    if (r.spaceId !== spaceId || r.conflicts.length || tidy(r.data) === r.data) continue;
-    engine.put(spaceId, type, r.id, tidy(r.data));
+    if (r.spaceId !== spaceId || r.conflicts.length || tidy(type, r.data) === r.data) continue;
+    engine.put(spaceId, type, r.id, tidy(type, r.data));
     changed = true;
   }
   return changed;

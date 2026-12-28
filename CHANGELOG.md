@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Hide what things cost you** (28 December 2026)
+- Management → Who can see what: choose who can see cost prices and margins. They come off stock, quotes, jobs, recipes, purchase orders and suppliers' quotes for everyone else, who see "Hidden from you". ([guide](docs/field-permissions.md#hiding-what-things-cost))
+- People who can't see them can still write quotes, start orders and book in deliveries. Someone who can sees to the prices.
+- A quote whose margin can't be checked waits for someone who can check it, however senior its writer is.
+- Finance isn't covered: bills and the accounts still say what each supplier was paid.
+- Everyone needs the new version before anything more can be locked.
+
 **Tidied up** (28 December 2026)
 - Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
 
@@ -47,7 +54,7 @@
 - They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
 - What's already been shared stays in the shared folder and in people's backups.
 - Nothing can be locked until every computer your team has used in the last 30 days is up to date.
-- Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
+- Experimental: nobody outside the project has tried to break it.
 
 **The front page, guides and README brought up to date** (27 December 2026)
 - Two new guides people can find by searching: Making Tax Digital for Income Tax, and CIS deductions and statements. Both say what Biscuit can't send to HMRC.

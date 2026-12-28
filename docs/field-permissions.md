@@ -1,6 +1,6 @@
 # Details only some people can see or change
 
-**Status, 27 December 2026: step 1 is built, and experimental.** You can lock your own fields, and keep a private note on each customer. What items cost, and details that only some can change, aren't built. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
+**Status, 28 December 2026: steps 1 and 2 are built, and experimental.** You can lock your own fields, keep a private note on each customer, and hide what things cost you. Details that only some can change aren't built. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
 
 You choose a detail, such as what an item costs you, and the people who can see it. Everyone else's Biscuit never receives it, so there's nothing on their computer to find.
 
@@ -24,7 +24,27 @@ You need team sync, and yourself on the team list.
 
 **If two people in the group change the same one while apart,** the later one shows, with the other beside it to choose from.
 
-**Before you lock a field,** ask everyone to sync. If someone in the group had changed it without syncing, both versions are shown. If someone outside had, their change is lost.
+### Hiding what things cost
+
+Choose **What things cost you, and margins**. It covers cost prices on stock, quotes, jobs, recipes and what you've made, the prices on purchase orders and suppliers' quotes, and what an hour's work costs you. Selling prices aren't hidden.
+
+| Someone who can't see costs | What happens |
+| :--- | :--- |
+| Writes a quote | They can't see its margin. If you have a margin rule, it goes to someone who can, however senior they are. Biscuit fills in what stock items cost there |
+| Starts a purchase order | It's a draft with no price, never £0. Someone who can see costs prices, approves and sends it |
+| Books in a delivery | Works as usual. What the items cost is brought up to date on the next sync of someone who can see it |
+| Records something as made | Works, but what the finished item costs isn't worked out |
+| Checks or approves a supplier's invoice, or logs a supplier's quote | They can't |
+| Has a supplier's portal page | Their computer leaves it alone, and one that can see prices keeps it up to date |
+
+**What it doesn't cover:**
+
+- **Finance.** Bills, bank lines and the accounts still say what each supplier was paid. If an order was for one thing, that gives its price away. Anyone who can open the shared folder can read the bills.
+- **Suppliers' names, and how many you ordered.**
+- What someone already knows, or has on paper.
+- If two people in the group change costs on the same record while apart, the later one counts. It isn't shown as a clash, because costs change by themselves as deliveries come in.
+
+**Before you lock anything,** ask everyone to sync. If someone in the group had changed it without syncing, both versions are shown. If someone outside had, their change is lost.
 
 ## Where things stood
 
@@ -61,7 +81,7 @@ So there are only two real protections: **don't send it**, which needs a separat
 - **A locked detail leaves the shared record.** It's kept beside it in a record of its own, so someone who can't see it can still edit the rest without wiping it.
 - **Each computer writes its own copy.** Readers take the newest from someone in the group. Who wrote it comes from the storage, never from the record.
 - Lengths are rounded up, so the size of a note says little about it.
-- On a group member's computer it's kept in a table of its own, not on the record. So search, exports, automations, the portal and anything added later can't come across it by accident. Someone taken out has it deleted from their computer. That's tidying up, not protection: they could have copied it.
+- On a group member's computer it's kept in a table of its own, not on the record. Costs are the exception: too much needs them where they are, so in the group they stay on the record, and come off as it's shared. So search, exports, automations, the portal and anything added later can't come across it by accident. Someone taken out has it deleted from their computer. That's tidying up, not protection: they could have copied it.
 
 ### What was tried
 
@@ -85,13 +105,13 @@ A detail can only be hidden if nothing else gives it away. That rules out more t
 | :--- | :--- | :--- |
 | **Your own fields** on customers, jobs, stock and suppliers | Kept together on each record. Also used by customer groups, automations, sales steps and website forms, which refuse a locked one | **Built** |
 | **A private note** on a customer | New, so it has no past to leak | **Built** |
-| **What items cost you,** and margins | Used in 25 files. Copied onto quotes, jobs, purchase orders and what you make. Stock value and profit on dashboards give it away too | Second, by itself |
+| **What items cost you,** and margins | Used in 25 files. Copied onto quotes, jobs, purchase orders and what you make. Stock value on dashboards gives it away too | **Built** |
 | Customer notes as they are now | Calls, handovers and stage changes all write into them, whoever makes them, and lead scores read them | Not suggested. Use the private note |
 | Credit limits | Refusing an order gives the limit away, and hiding it means nobody else can check one | Not suggested |
 | Deal values | Used in 21 files, and in every total and forecast | Not suggested |
 | Bank details and accounts | These have protections of their own already | No change |
 
-**Costs change how approvals work.** If a quote needs approval below a certain margin, the rep's own Biscuit works that out today. Without costs it can't. The quote would say "margin can't be checked here" and go to someone who can see costs, so more quotes would wait for a person. That's the price of hiding costs from sales.
+**Costs change how approvals work.** If a quote needs approval below a certain margin, the rep's own Biscuit used to work that out. Without costs it can't, so every quote they write goes to someone who can see costs, and more wait for a person. That's the price of hiding costs from sales.
 
 **Where a locked detail mustn't turn up:** search, exports, totals, dashboards, the activity log, announcements, webhooks, the customer portal, Ask, quick actions, and the copy of customers in Google Sheets. Each needs a test.
 
@@ -113,7 +133,7 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 | Someone says a detail isn't locked any more | The same. And Biscuit never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
 | Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them | A new computer may have to wait until one of those is next on |
 | Someone in the group passes it on | None | Anyone who can see it can copy it |
-| Working it out from something else, such as profit | Those figures are hidden with it | One that's been missed, so each is tested. A total for a single item can still give it away |
+| Working it out from something else | Margins, stock value and order totals are hidden with costs | Bills and the accounts aren't, and one could have been missed. A total for a single item can still give it away |
 | Whoever runs the Google or Microsoft account | They can read the files, but not what's locked | They could reset a colleague's password and sign in as them. A new computer would then be let in by account |
 | A group member's lost or shared computer | Take the computer out of the group | What's on it, unless the disk is encrypted |
 | Knowing that something is there | Lengths are rounded | Which records have a locked detail, who wrote it and when |
@@ -140,9 +160,9 @@ The better answer is the one team sync was designed around: **a separate shared 
 
 ## Proving it
 
-**Tested automatically,** with whole copies of Biscuit syncing through a pretend Google Drive, and one test with a folder's codes: everything under "Using it"; reading, writing over, deleting, claiming and "unlocking" locked details from outside the group; someone outside editing the same customer 40 times; edits made before hearing of a lock; removal and return; new computers; lost owners; backups; and a browser that can't keep a key. A marker phrase was looked for in the shared folder and in every table on the outsider's computer. Then each safeguard was switched off in turn, to check a test noticed.
+**Tested automatically,** with whole copies of Biscuit syncing through a pretend Google Drive, and one test with a folder's codes: everything under "Using it"; reading, writing over, deleting, claiming and "unlocking" locked details from outside the group; someone outside editing the same customer 40 times; edits made before hearing of a lock; removal and return; new computers; lost owners; backups; and a browser that can't keep a key. A marker phrase was looked for in the shared folder and in every table on the outsider's computer. For costs, 17 different numbers were put in the places a cost can be, and none was left on the outsider's computer or in the newest shared records. Then each safeguard was switched off in turn, to check a test noticed.
 
-**In Chrome** (27 December 2026): three separate browsers with made-up data, sharing through a simple WebDAV server on one computer, with a code checked between two of them. One locked a field and wrote a note, the second read and changed them, and the third saw "Hidden from you". The note and the changed value were in no file on the server. Then the second was taken out, and the field unlocked.
+**In Chrome** (27 December 2026): three separate browsers with made-up data, sharing through a simple WebDAV server on one computer, with a code checked between two of them. One locked a field and wrote a note, the second read and changed them, and the third saw "Hidden from you". The note and the changed value were in no file on the server. Then the second was taken out, and the field unlocked. On 28 December the same was done with costs: someone outside the group, signed in as an MD, raised an order, booked in a delivery and wrote a quote without seeing a price, and the first priced the order and was asked about the quote.
 
 **Still to do:**
 
@@ -152,13 +172,12 @@ The better answer is the one team sync was designed around: **a separate shared 
 - Two people in the group changing the same detail while apart.
 - An older version joining after something's been locked.
 - Someone taken out, put back, and using a new computer.
-- Every total that includes a hidden figure says so (step 2).
 - Then two people on real Google and Microsoft accounts, and somebody outside the project trying to break it.
 
 ## Order of work
 
 1. **Built.** Groups, the locked record, and the check that everyone is up to date. Used for your own fields and the private note.
-2. What items cost you, with margins, dashboards and approvals.
+2. **Built.** What things cost you, with margins, purchase orders and approvals.
 3. Details everyone sees but only some can change.
 4. A design for separate spaces, if you need to hide whole customers.
 
