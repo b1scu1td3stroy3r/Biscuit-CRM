@@ -62,16 +62,25 @@ export async function findByTrade(f: Finder, fetchImpl: typeof fetch = fetch): P
 
 /** What people call a trade, where the register's words are different. */
 const CALLED: [words: string, codes: string][] = [
-  ['plumber heating engineer gas boiler', '43220'], ['electrician', '43210'], ['builder house building housebuilder', '41202 41201 43999'], ['plasterer', '43310'], ['joiner carpenter kitchen fitter', '43320'], ['tiler flooring carpet fitter', '43330'], ['painter decorator', '43341'], ['glazier window fitter double glazing', '43342'], ['roofer', '43910'], ['scaffolder', '43991'], ['groundworks', '43120'],
-  ['garage mechanic mot car repair bodyshop', '45200'], ['car dealer', '45111 45112'], ['tyres car parts', '45310 45320'],
-  ['cafe coffee shop tea room', '56102'], ['restaurant', '56101 56102'], ['takeaway chip shop food van', '56103'], ['caterer', '56210'], ['pub bar', '56302'], ['hotel guest house bed and breakfast', '55100'], ['holiday let cottage', '55209'], ['butcher', '47220'], ['baker bakery', '47240 10710'], ['greengrocer', '47210'], ['florist', '47760'], ['convenience store corner shop supermarket', '47110'], ['online shop ecommerce', '47910'], ['chemist pharmacy', '47730'], ['optician', '47782'], ['jeweller', '47770'], ['bike shop sports shop', '47640'],
-  ['hairdresser barber salon beautician nails', '96020'], ['gym fitness', '93130'], ['spa massage', '96040'], ['undertaker funeral director', '96030'], ['laundry dry cleaner launderette', '96010'],
-  ['accountant bookkeeper', '69201 69202'], ['solicitor lawyer', '69102'], ['estate agent letting agent', '68310'], ['landlord property company', '68209'], ['property management', '68320'], ['architect', '71111'], ['surveyor quantity surveyor', '74902'], ['engineer', '71122 71129'], ['recruitment agency', '78109 78200'], ['marketing agency advertising', '73110'], ['designer graphic design', '74100'], ['photographer', '74201 74209'], ['printer signs', '18129'], ['consultant', '70229'], ['insurance broker', '66220'], ['travel agent', '79110'],
-  ['software developer app web development', '62012'], ['it support', '62020 62090'], ['computer repair', '95110'],
-  ['cleaner cleaning', '81210 81229'], ['window cleaner', '81221'], ['gardener landscaper', '81300'], ['pest control', '81291'], ['security guard', '80100'], ['skip hire waste', '38110'],
-  ['haulage lorry freight', '49410'], ['courier delivery', '53202'], ['removals', '49420'], ['taxi', '49320'], ['warehouse storage', '52103'], ['plant hire tool hire', '77320'],
+  ['plumber heating engineer gas boiler', '43220'], ['electrician sparky sparks', '43210'], ['builder brickie bricklayer extension house building housebuilder', '41202 41201 43999'], ['plasterer', '43310'], ['joiner carpenter chippy kitchen fitter', '43320'], ['tiler flooring carpet fitter', '43330'], ['painter decorator', '43341'], ['glazier window fitter double glazing', '43342'], ['roofer', '43910'], ['scaffolder', '43991'], ['groundworks', '43120'], ['fencing fence', '43290'], ['demolition', '43110'], ['drains drainage unblocking', '37000'], ['handyman odd jobs', '43390 43999'],
+  ['locksmith', '25720 80200 96090'], ['key cutting', '96090'], ['burglar alarm cctv', '80200'],
+  ['garage mechanic mot car repair bodyshop valeting car wash', '45200'], ['car dealer', '45111 45112'], ['tyres car parts', '45310 45320'],
+  ['cafe coffee shop tea room', '56102'], ['restaurant', '56101 56102'], ['takeaway chip shop chippy fish and chips food van', '56103'], ['caterer', '56210'], ['pub bar', '56302'], ['hotel guest house bed and breakfast', '55100'], ['holiday let cottage', '55209'], ['butcher', '47220'], ['baker bakery', '47240 10710'], ['greengrocer', '47210'], ['florist', '47760'], ['convenience store corner shop supermarket', '47110'], ['online shop ecommerce', '47910'], ['chemist pharmacy', '47730'], ['optician', '47782'], ['jeweller', '47770'], ['bike shop sports shop', '47640'],
+  ['hairdresser barber salon beautician nails', '96020'], ['gym fitness', '93130'], ['spa massage', '96040'], ['tattoo tattooist piercing', '96090'], ['dog groomer grooming dog walker pet sitter kennels cattery', '96090'], ['undertaker funeral director', '96030'], ['laundry dry cleaner launderette', '96010'],
+  ['accountant bookkeeper', '69201 69202'], ['solicitor lawyer', '69102'], ['estate agent letting agent', '68310'], ['landlord property company', '68209'], ['property management', '68320'], ['architect', '71111'], ['surveyor quantity surveyor', '74902'], ['engineer', '71122 71129'], ['recruitment agency', '78109 78200'], ['marketing agency advertising', '73110'], ['designer graphic design interior design', '74100'], ['event organiser exhibition', '82301'], ['photographer', '74201 74209'], ['printer signs', '18129'], ['consultant', '70229'], ['insurance broker', '66220'], ['travel agent', '79110'],
+  ['software developer app web development web design website designer', '62012'], ['it support', '62020 62090'], ['computer repair', '95110'],
+  ['cleaner cleaning', '81210 81229'], ['window cleaner', '81221'], ['gardener landscaper tree surgeon', '81300'], ['pest control', '81291'], ['security guard', '80100'], ['skip hire waste', '38110'],
+  ['haulage lorry freight', '49410'], ['courier delivery', '53202'], ['removals man and van man with a van', '49420'], ['taxi', '49320'], ['warehouse storage', '52103'], ['plant hire tool hire', '77320'],
   ['nursery childminder', '88910 85100'], ['school', '85200 85310'], ['driving school', '85530'], ['tutor training', '85590'], ['dentist', '86230'], ['doctor gp', '86210'], ['vet', '75000'], ['care home', '87100 87300'], ['home care carer', '88100'], ['farm farmer', '01500 01110 01410'], ['brewery', '11050'], ['furniture maker', '31090'], ['metal fabrication welding', '25110 25620'],
 ];
+/**
+ * The register matches whole addresses, and hardly any company is registered at any one
+ * postcode, so a full one is widened to the area around it: WA1 1AA to WA1.
+ */
+export function widerPlace(place: string): { place: string; from?: string } {
+  const p = place.replace(/\s+/g, ' ').trim(), m = /^([A-Z]{1,2}\d[A-Z\d]?) ?\d[A-Z]{2}$/i.exec(p);
+  return m ? { place: m[1].toUpperCase(), from: p.toUpperCase() } : { place: p };
+}
 const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const stem = (w: string) => (w.length > 3 ? w.replace(/(ies|es|s)$/, (e) => (e === 'ies' ? 'y' : '')) : w);
 /** Trades matching what's typed: everyday words first, then the register's own, or a code. */

@@ -21,20 +21,21 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
   const [typed, setTyped] = useState(''), [kinds, setKinds] = useState<string[]>([]), [where, setWhere] = useState(''), [miles, setMiles] = useState<number>(2);
   const [spots, setSpots] = useState<Spot[]>([]), [got, setGot] = useState<{ at: string; found: Place[]; full: boolean } | null>(null), [picked, setPicked] = useState<Set<string>>(new Set()), [reach, setReach] = useState(true), [chains, setChains] = useState(false);
   const [busy, setBusy] = useState(''), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [contacts, setContacts] = useState<Contact[]>([]), [canShare, setCanShare] = useState(false), [share, setShare] = useState(false);
-  const turn = useRef(0);
-  useEffect(() => { const s = liveQuery(() => db.contacts.toArray()).subscribe({ next: setContacts, error: () => {} }); loadSharer().then((x) => setCanShare(!!x)).catch(() => {}); return () => s.unsubscribe(); }, []);
+  const turn = useRef(0), waiting = useRef<AbortController | null>(null);
+  useEffect(() => { const s = liveQuery(() => db.contacts.toArray()).subscribe({ next: setContacts, error: () => {} }); loadSharer().then((x) => setCanShare(!!x)).catch(() => {}); return () => { s.unsubscribe(); waiting.current?.abort(); }; }, []);
   const known = useMemo(() => knownPlaces(contacts), [contacts]), options = searchKinds(typed).filter((k) => !kinds.includes(k.id)), name = (id: string) => KINDS.find((k) => k.id === id)?.label ?? id;
   const list = (got?.found ?? []).filter((p) => (chains || !p.chain) && (!reach || p.phone || p.email || p.website)), fresh = list.filter((p) => !known(p)), chosen = fresh.filter((p) => picked.has(p.id));
   const take = (id: string) => { setKinds([...kinds, id].slice(0, MOST_KINDS)); setTyped(''); };
   const search = async (spot?: Spot) => {
-    const mine = ++turn.current;
+    const mine = ++turn.current, stop = new AbortController();
+    waiting.current?.abort(); waiting.current = stop;
     setBusy('find'); setNote(null); setGot(null); setPicked(new Set()); setSpots([]);
     try {
       const all = spot ? [spot] : await findSpots(where);
       if (mine !== turn.current) return;
       if (!all.length) return setNote({ ok: false, text: 'Biscuit doesn’t know that place. Try a nearby town, or the first half of a postcode such as WA1. In Northern Ireland, use a postcode.' });
       if (all.length > 1) return setSpots(all);
-      const r = await findNear({ kinds, lat: all[0].lat, lon: all[0].lon, miles });
+      const r = await findNear({ kinds, lat: all[0].lat, lon: all[0].lon, miles }, undefined, { signal: stop.signal, onWait: (s) => { if (mine === turn.current) setBusy(`The map is busy. Trying again in ${s} seconds…`); } });
       if (mine === turn.current) setGot({ at: all[0].label, ...r });
     } catch (e) { if (mine === turn.current) setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { if (mine === turn.current) setBusy(''); }
   };
@@ -52,8 +53,9 @@ export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: 
         </div>
         <label className="block space-y-1 text-[11px] text-slate-400">Near<input className={box} value={where} maxLength={60} placeholder="Warrington, or WA1" onChange={(e) => setWhere(e.target.value)} /></label>
         <label className="block space-y-1 text-[11px] text-slate-400">Within<select className={box} value={miles} onChange={(e) => setMiles(Number(e.target.value))}>{MILES.map((m) => <option key={m} value={m}>{m} mile{m > 1 && 's'}</option>)}</select></label>
-        <button disabled={!!busy || !kinds.length || where.trim().length < 2} className={`${btn} self-start bg-rose-600 text-white md:mt-5`}><Search className="h-3.5 w-3.5" /> {busy === 'find' ? 'Searching…' : 'Search'}</button>
+        <button disabled={!!busy || !kinds.length || where.trim().length < 2} className={`${btn} self-start bg-rose-600 text-white md:mt-5`}><Search className="h-3.5 w-3.5" /> {busy && busy !== 'add' ? 'Searching…' : 'Search'}</button>
       </form>
+      {busy.startsWith('The map') && <p role="status" className="text-xs text-amber-300">{busy}</p>}
       {note && <p role={note.ok ? 'status' : 'alert'} className={`text-xs ${note.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{note.text}</p>}
       {spots.length > 0 && <div className="space-y-2"><p className="text-xs text-slate-300">Which one?</p><ul aria-label="Which place" className="flex flex-wrap gap-2">{spots.map((s) => <li key={s.label}><button onClick={() => search(s)} className={`${btn} border border-slate-700 text-slate-200`}>{s.label}</button></li>)}</ul></div>}
       {got && <>

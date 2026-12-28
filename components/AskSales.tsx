@@ -16,7 +16,7 @@ import { canSee } from '../packages/storage/src/deals';
 import { scoreBook } from '../packages/storage/src/ownFieldStore';
 import { rank } from '../packages/storage/src/progression';
 
-const MEANT: Record<SalesTopic, string> = { focus: 'what to do first', why: 'why quotes are lost', rivals: 'competitors', people: 'how people are doing', products: 'which products get accepted', sources: 'where customers come from', again: 'who might buy again', stuck: 'what’s holding things up', forecast: 'sales still to come', leads: 'your best leads', open: 'quotes waiting for an answer', rate: 'how many quotes you win' };
+const MEANT: Record<SalesTopic, string> = { focus: 'what to do first', why: 'why quotes are lost', rivals: 'competitors', people: 'how people are doing', products: 'which products get accepted', sources: 'where customers come from', again: 'who might buy again', stuck: 'what’s holding things up', forecast: 'sales still to come', leads: 'your best leads', open: 'quotes waiting for an answer', rate: 'how many quotes you win', bought: 'what people buy most', lapsed: 'customers who’ve stopped buying' };
 const SHOWN = 10;
 
 async function records(me: EmployeeProfile | null, money: boolean, contacts: Contact[]): Promise<SalesRecords> {

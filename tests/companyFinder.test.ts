@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../app/api/companies-house/route';
-import { cleanFinds, everydayCodes, finderParams, finderQuery, findByTrade, knownCompanies, readFinder, searchTrades } from '../packages/storage/src/companyFinder';
+import { widerPlace, cleanFinds, everydayCodes, finderParams, finderQuery, findByTrade, knownCompanies, readFinder, searchTrades } from '../packages/storage/src/companyFinder';
 import { addProspects } from '../packages/storage/src/companyFinderStore';
 import { SIC } from '../packages/storage/src/sicCodes';
 import { db } from '../packages/storage/src/db';
@@ -79,4 +79,11 @@ describe('adding them', () => {
     const at = new Date(Date.now() - 864e5).toISOString();
     expect(replies(await db.contacts.toArray(), { calls: [], enquiries: [], quotes: [] }, { hours: 1, since: at } as any, startingTargets(at), new Set()).waiting).toEqual([]);
   });
+});
+
+it('knows trades the way people say them', () => {
+  for (const [said, code] of [['man and van', '49420'], ['chippy', '43320'], ['chippy', '56103'], ['dog groomer', '96090'], ['dog grooming', '96090'], ['sparky', '43210'], ['web design', '62012'], ['locksmith', '25720'], ['tattoo', '96090'], ['tree surgeon', '81300'], ['fencing', '43290']]) expect(searchTrades(said, SIC).map(([c]) => c), said).toContain(code);
+});
+it('looks around a full postcode, not only at it', () => {
+  expect(widerPlace(' wa1  1aa ')).toEqual({ place: 'WA1', from: 'WA1 1AA' }); expect(widerPlace('SW1A1AA').place).toBe('SW1A'); expect(widerPlace('WA1')).toEqual({ place: 'WA1' }); expect(widerPlace('St  Helens')).toEqual({ place: 'St Helens' });
 });
