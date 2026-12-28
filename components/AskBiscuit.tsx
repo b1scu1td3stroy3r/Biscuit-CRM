@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { db } from '../packages/storage/src/db';
 import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
+import { isAboutSelling } from '../packages/storage/src/askSales';
 import { AiState, aiState, getAi, understandWithAi } from '../packages/storage/src/askAi';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
 import { CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
@@ -30,7 +31,7 @@ async function records(): Promise<Records> {
 
 export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<Answer['open']>) => void }) {
   const [text, setText] = useState('');
-  const [said, setSaid] = useState<{ asked: string; answer?: Answer; meant?: string } | null>(null);
+  const [said, setSaid] = useState<{ asked: string; answer?: Answer; meant?: string; selling?: boolean } | null>(null);
   const [busy, setBusy] = useState('');
   const [ai, setAi] = useState<AiState>('none');
   const [problem, setProblem] = useState('');
@@ -43,6 +44,8 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
     turn.current?.abort();
     const mine = turn.current = new AbortController();
     setText(asked); setSaid(null); setProblem('');
+    // "Why are we losing quotes?" isn't about profit, whatever the word "losing" suggests.
+    if (isAboutSelling(asked)) return setSaid({ asked, selling: true });
     try {
       const r = await records();
       let q = understand(asked, r), meant: string | undefined;
@@ -71,7 +74,8 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
       <div aria-live="polite" className="space-y-3">
         {busy && <p className="text-sm text-slate-400">{busy}</p>}
         {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}
-        {said && !a && (
+        {said?.selling && <p className="text-sm">That’s about your sales, not your money. Ask it under <b>Quotes</b>, in <b>Ask about your sales</b>.</p>}
+        {said && !a && !said.selling && (
           <div className="space-y-2 text-sm">
             <p>I can’t answer that one. I can tell you about sales, costs, profit, VAT, who owes you, what you owe, what HMRC is owed, your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
             {ai === 'needs_download' && <p className="text-xs text-slate-400"><button onClick={download} disabled={!!busy} className="text-amber-300 underline">Let your browser’s AI help with the wording</button>. It’s free and runs on this computer, but the browser has to download several gigabytes first. It only sees your question, never your figures.</p>}

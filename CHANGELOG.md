@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Ask about your sales** (28 December 2026)
+- In Quotes, ask why quotes are lost, who's winning the most, what's holding things up, who might buy again, or what to do first. The answer and its figures are worked out from your records, not written by AI. ([guide](docs/ask.md#ask-about-your-sales))
+- It says when there's too little to go on, and when a difference between two people could be luck.
+- Fixed: asking "why are we losing quotes?" under Money got an answer about profit.
+
 **Events people can book** (28 December 2026)
 - Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
 - Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.
