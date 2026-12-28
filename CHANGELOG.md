@@ -25,6 +25,14 @@
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
 
+**The customer portal outside the UK** (28 December 2026)
+- **A business that isn't in the UK, or doesn't keep its books in pounds, can use the customer portal.** Its customers see its own currency, dates, clock and word for tax, and can order at its own tax rates. **Deploy your portal again first:** an older one would show dollars as pounds, so Biscuit sends nothing to it.
+- Quotes and contracts there run out at the end of the day where the business is.
+- A customer who's always on another tax rate is shown, and charged, that rate when they order in the portal.
+- An order isn't lost if a tax rate is taken off your list while the customer is ordering.
+- Outside the UK, asking for a signature says to check that signing online counts there.
+- UK pages are as they were, and there's nothing to deploy.
+
 **Search results and shared links** (28 December 2026)
 - Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
 - The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.

@@ -65,7 +65,7 @@ export const takesCards = (): boolean => cardCurrency(current) !== null;
 export const leastCard = (): number => leastCents(cardCurrency(current) ?? 'gbp') / 100;
 /** Goes with everything asked of Stripe. Left out for pounds, which it takes as read. */
 export const cardIn = (): { currency?: string } => (current === 'GBP' ? {} : { currency: current.toLowerCase() });
-/** Stops something that only works in pounds. `what` starts the sentence: "The customer portal". */
+/** Stops something that only works in pounds. `what` starts the sentence: "Subscribing online". */
 export function needsPounds(what: string) { if (!booksInPounds()) throw new Error(`${what} only works for companies that keep their books in pounds, for now.`); }
 
 /** For reading somebody else's books in this tab, such as an accountant does. Nothing is kept. */

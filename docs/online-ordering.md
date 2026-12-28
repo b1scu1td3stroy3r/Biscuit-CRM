@@ -127,7 +127,7 @@ So the suggestion is to start with businesses. Switching a customer on asks "Do 
 - ~~Raising an order is written twice.~~ Done, in `orderStore.ts`.
 - ~~Biscuit deletes what it doesn't recognise.~~ Done.
 - ~~Nothing records when a customer's delivery address last changed.~~ Done, however the record is changed. Changes made before 27 December 2026 weren't noted.
-- Only orders in pounds.
+- Only orders in the currency you keep your books in. Outside the UK, each item has one of [your own tax rates](tax-rates.md), and a customer who's always on another rate is shown that one.
 
 ## Proving it
 

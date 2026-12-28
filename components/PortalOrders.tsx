@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ShoppingCart } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import type { CompanyDetails } from '../packages/storage/src/invoicing';
@@ -64,8 +64,8 @@ export function PortalOrderCard({ request: r, by, me }: { request: OrderRequest;
         <>
           <p className="whitespace-pre-wrap text-slate-300"><span className="font-semibold">Going to:</span> {ok.contact.shippingAddress}</p>
           {ok.differs && <fieldset className="space-y-1"><legend className="font-semibold text-amber-100">What it costs has changed since they saw it. Which will you charge?</legend>
-            {([['today', 'Today’s price'], ['shown', 'What they were shown']] as const).map(([k, label]) => <label key={k} className="flex items-center gap-2"><input type="radio" name={`price-${r.id}`} checked={use === k} onChange={() => setPrice(k)} /> {label}: {gbp(ok[k].total)} with VAT</label>)}{use === 'today' && ok.today.total > ok.shown.total && <p className="text-amber-200">That’s more than they were shown, so they haven’t agreed to it. Ring them first.</p>}</fieldset>}
-          <p><b className="text-white">{gbp(t!.total)}</b> with VAT, {gbp(t!.net)} before. {!ok.differs && Math.abs(r.shown.total - t!.total) < 0.005 && 'That’s what they were shown.'}</p>
+            {([['today', 'Today’s price'], ['shown', 'What they were shown']] as const).map(([k, label]) => <label key={k} className="flex items-center gap-2"><input type="radio" name={`price-${r.id}`} checked={use === k} onChange={() => setPrice(k)} /> {label}: {gbp(ok[k].total)} with {taxWord()}</label>)}{use === 'today' && ok.today.total > ok.shown.total && <p className="text-amber-200">That’s more than they were shown, so they haven’t agreed to it. Ring them first.</p>}</fieldset>}
+          <p><b className="text-white">{gbp(t!.total)}</b> with {taxWord()}, {gbp(t!.net)} before. {!ok.differs && Math.abs(r.shown.total - t!.total) < 0.005 && 'That’s what they were shown.'}</p>
           <fieldset className="flex flex-wrap gap-x-4 gap-y-1"><legend className="mb-1 font-semibold text-slate-300">How they’ll pay</legend>
             {([['Invoice Terms', 'On account, with an invoice'], ['Immediate Card', 'Up front, before it’s sent']] as const).map(([v, label]) => <label key={v} className="flex items-center gap-2"><input type="radio" name={`route-${r.id}`} checked={route === v} onChange={() => setRoute(v)} /> {label}</label>)}</fieldset>
           {ok.hold && <p className="text-amber-200">They’re on credit hold, so it can’t go on account: {ok.hold}. They haven’t been told this.</p>}

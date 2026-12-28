@@ -9,7 +9,8 @@
 
 import { locale } from './country';
 import { HIDDEN } from './contractWords';
-import { clock, date, eachPrice, esc, hidden, money, row } from './portalHtml';
+import { esc, hidden, row, type Say } from './portalHtml';
+import { ownLabel, ownTax } from './taxRates';
 import { orderTotals, rateFor, VAT_CODES, type VatCode } from './vat';
 
 export type StockWord = 'in' | 'few' | 'none';
@@ -44,10 +45,12 @@ const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const rows = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map(obj);
 
+/** The UK's rates, or one of the business's own, which says what it is. A UK rate means nothing for a business outside it. */
+export const isTax = (v: unknown, uk: boolean): v is VatCode => (uk ? VAT_CODES.some((c) => c.code === v) : !!ownTax(v) || v === 'exempt' || v === 'outside_scope');
 /** An item is offered exactly as it was sent or not at all. Tidying up a price would change what it costs. */
-function cleanItem(r: Record<string, any>): PortalItem | null {
+function cleanItem(r: Record<string, any>, uk: boolean): PortalItem | null {
   if (!ID.test(r.id) || typeof r.name !== 'string' || !r.name.trim() || r.name.length > 200 || HIDDEN.test(r.name)) return null;
-  if (!VAT_CODES.some((c) => c.code === r.vat) || !['in', 'few', 'none'].includes(r.stock)) return null;
+  if (!isTax(r.vat, uk) || !['in', 'few', 'none'].includes(r.stock)) return null;
   const p: unknown = r.prices;
   if (!Array.isArray(p) || !p.length || p.length > 20) return null;
   let last = 0;
@@ -58,10 +61,10 @@ function cleanItem(r: Record<string, any>): PortalItem | null {
   }
   return { id: r.id, name: r.name, prices: p.map((x: [number, number]) => [x[0], x[1]]), vat: r.vat, stock: r.stock, ref: typeof r.ref === 'string' && ID.test(r.ref) ? r.ref : '' };
 }
-export function cleanShop(raw: unknown): PortalShop | null {
+export function cleanShop(raw: unknown, uk = true): PortalShop | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = obj(raw), seen = new Set<string>();
-  const items = rows(r.items, MAX_ITEMS).flatMap((x) => { const i = cleanItem(x); if (!i || seen.has(i.id)) return []; seen.add(i.id); return [i]; });
+  const items = rows(r.items, MAX_ITEMS).flatMap((x) => { const i = cleanItem(x, uk); if (!i || seen.has(i.id)) return []; seen.add(i.id); return [i]; });
   return { to: text(r.to, 500), delivery: text(r.delivery, 1000), items };
 }
 const STATE: Record<OrderState, string> = { preparing: 'Being prepared', part: 'Part sent', sent: 'Sent', cancelled: 'Cancelled', declined: 'Not accepted' };
@@ -125,22 +128,23 @@ export function orderReference(id: string): string {
 // ---- pages ----
 
 const STOCK: Record<StockWord, string> = { in: 'In stock', few: 'Only a few left', none: 'Not in stock, ask us' };
-const priceWords = (i: PortalItem) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${from.toLocaleString(locale())} or more`)).join('<br>');
-const vatWords = (i: PortalItem) => { const r = rateFor(i.vat); return r ? `plus ${r}% VAT` : i.vat === 'outside_scope' ? '' : 'no VAT to add'; };
+const priceWords = (i: PortalItem, { each: eachPrice, count }: Say) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${count(from)} or more`)).join('<br>');
+const vatWords = (i: PortalItem, s: Say) => { const r = rateFor(i.vat), own = ownTax(i.vat); return own && r ? `plus ${esc(ownLabel(own))}` : r ? `plus ${r}% VAT` : i.vat === 'outside_scope' ? '' : `no ${s.tax} to add`; };
 
-function listTable(shop: PortalShop, boxed: boolean, had = new Map<string, number>()): string {
-  const line = (i: PortalItem) => `<tr><td>${esc(i.name)}<br>${STOCK[i.stock]}</td><td>${priceWords(i)}${vatWords(i) ? `<br>${vatWords(i)}` : ''}</td>${!boxed ? '' : `<td class="n">${canBuy(i) ? `<input class="many" name="n.${i.id}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="How many: ${esc(i.name)}"${had.has(i.id) ? ` value="${had.get(i.id)}"` : ''}>` : ''}</td>`}</tr>`;
+function listTable(shop: PortalShop, boxed: boolean, s: Say, had = new Map<string, number>()): string {
+  const line = (i: PortalItem) => `<tr><td>${esc(i.name)}<br>${STOCK[i.stock]}</td><td>${priceWords(i, s)}${vatWords(i, s) ? `<br>${vatWords(i, s)}` : ''}</td>${!boxed ? '' : `<td class="n">${canBuy(i) ? `<input class="many" name="n.${i.id}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="How many: ${esc(i.name)}"${had.has(i.id) ? ` value="${had.get(i.id)}"` : ''}>` : ''}</td>`}</tr>`;
   return `<div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col">Price</th>${boxed ? '<th scope="col" class="n">How many</th>' : ''}</tr>${shop.items.map(line).join('')}</table></div>`;
 }
 
 export interface OrderActs { token: string; /** Orders sent from here in the last 30 days. */ ordered: { id: string; at: number }[] }
 /** The ordering part of the customer's page. Without `acts` it only shows things. */
-export function shopHtml(shop: PortalShop | null, orders: PortalOrder[], updated: number, now: number, business: string, reach: string, acts?: OrderActs): string {
+export function shopHtml(shop: PortalShop | null, orders: PortalOrder[], updated: number, now: number, business: string, reach: string, s: Say, acts?: OrderActs): string {
+  const { clock, date } = s;
   // Once Biscuit's copy has the order in it, that's what to show.
   const waiting = (acts?.ordered ?? []).filter((o) => !orders.some((x) => x.asked === o.id));
   const sent = waiting.map((o) => `<p class="said">Your order was sent on ${clock(o.at)}. Reference <b>${orderReference(o.id)}</b>. It isn’t agreed until ${esc(business)} confirms it.</p>`).join('');
   const offered = !!shop?.items.length, open = offered && !!acts && freshEnough(updated, now) && shop!.items.some(canBuy);
-  const list = !offered ? '' : `${sent}${freshEnough(updated, now) ? '' : `<p>These prices haven’t been updated for a few days, so you can’t order here at the moment. ${reach ? `Contact ${reach}.` : 'Please ring us.'}</p>`}${shop!.delivery ? `<p class="pre">${esc(shop!.delivery)}</p>` : ''}${open ? `<form method="post" action="/order/check">${hidden('token', acts!.token)}${listTable(shop!, true)}<button>Check your order</button></form>` : listTable(shop!, false)}`;
+  const list = !offered ? '' : `${sent}${freshEnough(updated, now) ? '' : `<p>These prices haven’t been updated for a few days, so you can’t order here at the moment. ${reach ? `Contact ${reach}.` : 'Please ring us.'}</p>`}${shop!.delivery ? `<p class="pre">${esc(shop!.delivery)}</p>` : ''}${open ? `<form method="post" action="/order/check">${hidden('token', acts!.token)}${listTable(shop!, true, s)}<button>Check your order</button></form>` : listTable(shop!, false, s)}`;
   const again = (o: PortalOrder) => {
     const can = open ? o.lines.filter((l) => Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= MAX_EACH && shop!.items.some((i) => i.id === l.id && canBuy(i))) : [], many = new Map<string, number>();
     for (const l of can) many.set(l.id, Math.min(MAX_EACH, (many.get(l.id) ?? 0) + l.qty));
@@ -151,14 +155,14 @@ export function shopHtml(shop: PortalShop | null, orders: PortalOrder[], updated
 }
 
 /** Everything there is to check, and a way to put it right, before anything is sent. */
-export function checkHtml(shop: PortalShop, read: Read, token: string, business: string, typed: { po: string; note: string } = { po: '', note: '' }): string {
-  const { chosen } = read, t = chosenTotals(chosen), who = esc(business);
+export function checkHtml(shop: PortalShop, read: Read, token: string, business: string, s: Say, typed: { po: string; note: string } = { po: '', note: '' }): string {
+  const { money, each: eachPrice } = s, { chosen } = read, t = chosenTotals(chosen), who = esc(business);
   const notes = [read.gone ? 'Something you chose can’t be ordered here now, so it’s been left out.' : '', read.moved ? 'A price or item has changed since you checked. Nothing was sent. This is how it is now.' : '', read.edited ? 'You changed how many. Nothing was sent. This is what it comes to now.' : ''].filter(Boolean);
-  const line = ({ item, qty }: Chosen) => { const each = eachFor(item, qty); return `<tr><td>${esc(item.name)}<br>${STOCK[item.stock]}${vatWords(item) ? `, ${vatWords(item)}` : ''}</td><td class="n">${qty}</td><td class="n">${eachPrice(each)}</td><td class="n">${money(orderTotals([{ quantity: qty, unitPrice: each, vatCode: item.vat }]).net)}</td></tr>`; };
-  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p><div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col" class="n">Qty</th><th scope="col" class="n">Each</th><th scope="col" class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
-    + `<table>${row('Net', money(t.net))}${row('VAT', money(t.vat))}${row('<b>Total</b>', `<b>${money(t.total)}</b>`)}</table>`
+  const line = ({ item, qty }: Chosen) => { const each = eachFor(item, qty); return `<tr><td>${esc(item.name)}<br>${STOCK[item.stock]}${vatWords(item, s) ? `, ${vatWords(item, s)}` : ''}</td><td class="n">${qty}</td><td class="n">${eachPrice(each)}</td><td class="n">${money(orderTotals([{ quantity: qty, unitPrice: each, vatCode: item.vat }]).net)}</td></tr>`; };
+  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p>${s.whose}<div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col" class="n">Qty</th><th scope="col" class="n">Each</th><th scope="col" class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
+    + `<table>${row('Net', money(t.net))}${row(s.Tax, money(t.vat))}${row('<b>Total</b>', `<b>${money(t.total)}</b>`)}</table>`
     // The first button is the one that Enter presses, so it's the one that only checks.
-    + `<form method="post" action="/order">${hidden('token', token)}${chosen.map((c) => hidden('i', `${c.item.id}.${c.item.ref}.${c.qty}`)).join('')}<details><summary>Change how many, or add something</summary><div>${listTable(shop, true, new Map(chosen.map((c) => [c.item.id, c.qty])))}<button class="no" formaction="/order/check">Check it again</button></div></details>`
+    + `<form method="post" action="/order">${hidden('token', token)}${chosen.map((c) => hidden('i', `${c.item.id}.${c.item.ref}.${c.qty}`)).join('')}<details><summary>Change how many, or add something</summary><div>${listTable(shop, true, s, new Map(chosen.map((c) => [c.item.id, c.qty])))}<button class="no" formaction="/order/check">Check it again</button></div></details>`
     + `<h2>Where it’s going</h2>${shop.to ? `<p class="pre">${esc(shop.to)}</p><p>If that’s wrong, don’t order here. Ring ${who} first.</p>` : `<p>${who} will ask you.</p>`}${shop.delivery ? `<p class="pre">${esc(shop.delivery)}</p>` : ''}`
     + `<label>Your order number, if you use them<input name="po" maxlength="${MAX_PO}" autocomplete="off" value="${esc(typed.po)}"></label><label>Anything ${who} should know<textarea name="note" rows="3" maxlength="${MAX_NOTE}">${esc(typed.note)}</textarea></label><p>This asks ${who} for the order. It isn’t agreed until they confirm it. You don’t pay now.</p><button>Send order</button></form>`
     + `<p><a href="/">Leave it and go back to your page</a></p>`;
