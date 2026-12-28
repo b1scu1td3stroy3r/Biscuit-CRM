@@ -30,6 +30,12 @@ describe('what and where', () => {
     const read = (q: string) => readNear(new URLSearchParams(q));
     const n = read('kinds=caf-s,garages&lat=53.39&lon=-2.59&miles=2') ?? read(`kinds=${searchKinds('cafe')[0].id},garages&lat=53.39&lon=-2.59&miles=2`)!;
     expect(mapQuery(n)).toContain('nwr["shop"~"^(coffee|tea|car_repair|tyres|car_parts|motorcycle_repair)$"]["name"](around:3219,53.39000,-2.59000);');
+    // The box has to hold the whole circle, at the top of Shetland too.
+    for (const lat of [49.9, 53.39, 60.8]) for (const miles of [1, 10]) {
+      const [s, w, no, e] = /\[bbox:([^\]]+)\]/.exec(mapQuery({ kinds: ['garages'], lat, lon: -1, miles }))![1].split(',').map(Number), km = miles * 1.60934, wide = 111.32 * Math.cos((lat * Math.PI) / 180);
+      for (const d of [lat - s, no - lat]) { expect(d * 111.2).toBeGreaterThan(km); expect(d * 111.2).toBeLessThan(km * 1.12); }
+      for (const d of [-1 - w, e + 1]) { expect(d * wide).toBeGreaterThan(km); expect(d * wide).toBeLessThan(km * 1.12); }
+    }
     for (const q of ['kinds=garages&lat=53&lon=-2&miles=50', 'kinds=nope&lat=53&lon=-2&miles=2', 'kinds=constructor&lat=53&lon=-2&miles=2', 'kinds=garages&lat=0&lon=0&miles=2', 'kinds=garages&lat=53);out;&lon=-2&miles=2', 'kinds=garages&miles=2', `kinds=${KINDS.slice(0, 7).map((k) => k.id)}&lat=53&lon=-2&miles=2`]) expect(read(q), q).toBeNull();
   });
 });
@@ -84,17 +90,32 @@ describe('Biscuit’s server', () => {
     expect(asked).toEqual(['8,16777216', '18,67108864']);
     asked.length = 1; await GET(req('kinds=garages,restaurants&lat=53.4&lon=-2.6&miles=10', '203.0.113.60')); expect(asked[1]).toBe('18,67108864');
   });
+  it('asks the spare when the first is busy, broken or silent, but not one of your own', async () => {
+    const near = 'kinds=electricians&lat=53.4&lon=-2.6&miles=5'; let asked: string[] = [];
+    const first = (f: (o: any) => any) => { asked = []; vi.stubGlobal('fetch', async (u: string, o: any) => { asked.push(new URL(u).host); return asked.length === 1 ? f(o) : Response.json({ elements: [el(1, {})] }); }); };
+    for (const f of [() => new Response('', { status: 504, headers: { 'retry-after': '10' } }), () => new Response('', { status: 500 }), () => { throw new Error('gone'); }]) {
+      first(f); expect((await (await GET(req(near, '203.0.113.70'))).json()).found).toHaveLength(1); expect(asked).toEqual(['overpass.private.coffee', 'ovp.dresel.systems']);
+    }
+    vi.useFakeTimers();
+    try {
+      const at: number[] = [], silent = (big = '') => { vi.stubGlobal('fetch', (u: string, o: any) => { at.push(Date.now()); return new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('late')))); }); return GET(req(big || near, '203.0.113.71')); };
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; });
+      let r = silent(); await vi.advanceTimersByTimeAsync(28_000); expect((await (await r).json()).wait).toBe(10); expect(at[1] - at[0]).toBe(8000);
+      r = silent('kinds=garages,restaurants&lat=53.4&lon=-2.6&miles=10'); await vi.advanceTimersByTimeAsync(28_000); expect([(await r).status, (await (await r).json()).error]).toEqual([504, expect.stringMatching(/smaller distance/)]);
+    } finally { vi.useRealTimers(); vi.restoreAllMocks(); }
+    vi.stubEnv('OVERPASS_URL', 'https://map.example/api'); first(() => new Response('', { status: 504 })); expect((await GET(req(near, '203.0.113.70'))).status).toBe(503); expect(asked).toEqual(['map.example']);
+  });
   it('says how long to wait when the map is busy', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 504, headers: { 'retry-after': '10' } }));
     const r = await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61')); expect(r.status).toBe(503); expect(await r.json()).toMatchObject({ wait: 10 });
     vi.stubGlobal('fetch', async () => new Response('', { status: 429, headers: { 'retry-after': '99999' } })); expect((await (await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61'))).json()).wait).toBe(30);
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 })); expect((await (await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61'))).json()).wait).toBeUndefined();
   });
-  it('waits and asks again, three times at most, and stops if you start another search', async () => {
+  it('waits and asks again, for two minutes at most, and stops if you start another search', async () => {
     const n = { kinds: ['electricians'], lat: 53.4, lon: -2.6, miles: 5 }, no = () => Response.json({ error: 'busy', wait: 10 }, { status: 503 });
     let c = 0; const waited: number[] = [], o = { onWait: (s: number) => waited.push(s), wait: async () => {} };
     expect((await findNear(n, (async () => (++c < 3 ? no() : Response.json({ found: [], full: false }))) as any, o)).full).toBe(false); expect([c, waited]).toEqual([3, [10, 20]]);
-    c = 0; await expect(findNear(n, (async () => { c++; return no(); }) as any, o)).rejects.toThrow(/three times/); expect(c).toBe(3);
+    c = 0; await expect(findNear(n, (async () => { c++; return no(); }) as any, o)).rejects.toThrow(/two minutes/); expect(c).toBe(6);
     c = 0; const stop = new AbortController(); await expect(findNear(n, (async () => { c++; return no(); }) as any, { signal: stop.signal, wait: async () => stop.abort() })).rejects.toThrow(); expect(c).toBe(1);
     c = 0; await expect(findNear(n, (async () => { c++; return Response.json({ error: 'too much' }, { status: 502 }); }) as any, o)).rejects.toThrow('too much'); expect(c).toBe(1);
   });

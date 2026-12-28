@@ -20,7 +20,7 @@
 - The respect at work course has help lines for Scotland after a sexual assault. If you've already made the course, add them to yours: copies you've made don't change by themselves.
 
 **Fixes from testing on 28 December** (28 December 2026)
-- Finding local businesses: when the map's busy, Biscuit waits and tries again by itself, and small searches ask for less, so they're turned away less often.
+- Finding local businesses: when the map's busy, Biscuit asks a second free one. If both are, it waits and tries again for up to two minutes, with a Stop button. Small searches ask for less, so they're turned away less often.
 - Finding companies: it knows more trades the way people say them, such as sparky, chippy, locksmith, dog groomer, web design and man and van. A full postcode now looks all around its area.
 - Ask about your sales: staff who ask about a colleague are told only a manager can see that. It also answers what people buy most, who's stopped buying, who hasn't replied, and your hit rate.
 - An amount below zero shows as -£69.55, not £-69.55: in your own fields, quotes, stock, VAT, purchases, hire, making, management and the printed accounts.
