@@ -199,7 +199,8 @@ export default function SplashPage({ onGoogle, onMicrosoft, onLocal, onSample, o
                 </form>
               )}
               <div className="text-xs text-slate-400 space-y-1.5 pt-3 border-t border-slate-800">
-                <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Biscuit only asks for its own files in your Drive or OneDrive, not everything in them.</p>
+                <p className="flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" /> Signing in only gives Biscuit its own files in your Drive or OneDrive, not everything in them. Team sync asks for more, if you turn it on.</p>
+                <p>By using Biscuit you agree to the <a href="/terms" className="underline hover:text-slate-200">terms of use</a>. The <a href="/privacy" className="underline hover:text-slate-200">privacy notice</a> says what happens to your data.</p>
                 <p>Personal accounts (Gmail, Outlook.com and similar) are set up as a sole trader with full control. Work accounts start in the department that matches your job title where your Microsoft account has one.</p>
               </div>
             </div>

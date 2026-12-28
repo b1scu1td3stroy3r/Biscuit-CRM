@@ -38,7 +38,9 @@ export default async function GuidePage({ guide, heading, intro, sources, childr
         <ul className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300 [&_a]:underline">
           <li><a href="/">Front page</a></li>
           {Object.values(GUIDES).filter((g) => g.path !== guide.path).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
+          <li><a href="/about">About Biscuit</a></li>
           <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
           <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
         </ul>
       </footer>

@@ -1,4 +1,5 @@
 import LegalPage from '../../components/legal/LegalPage';
+import { DONATE_URL, MAINTAINER, PRIVACY_EMAIL, REPO, SUPPORT_EMAIL } from '../../lib/supportLinks';
 
 export const metadata = {
   title: 'Terms of use · Biscuit CRM',
@@ -6,53 +7,91 @@ export const metadata = {
   alternates: { canonical: '/terms' },
 };
 
-const REPO = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM';
-
 export default function Terms() {
   return (
-    <LegalPage title="Terms of use" updated="23 December 2026">
+    <LegalPage title="Terms of use" updated="27 December 2026">
       <p>
-        These terms cover the hosted copy of Biscuit CRM at biscuitcrm.app. Biscuit is free and open source under
-        the <a href={`${REPO}/blob/main/LICENSE`}>MIT licence</a>; you can also run your own copy.
+        These terms cover the hosted copy of Biscuit CRM at biscuitcrm.app. By using it, you agree to them. If you&apos;re using it for
+        a business, you agree for that business and confirm you&apos;re allowed to.
+      </p>
+      <p>
+        Biscuit is made and run by {MAINTAINER}, an individual in England. There is no company behind it. In these terms, &quot;I&quot; means him.
       </p>
 
       <h2>The service</h2>
       <ul>
-        <li>Biscuit is free. There is no subscription and no charge for any feature.</li>
-        <li>It is early software, released as a pre-release. Features may change, and some are not yet proven on real business accounts; the README says which.</li>
-        <li>Keep your own backups and, while you try Biscuit, keep your existing systems running alongside it.</li>
+        <li>Biscuit is free. There is no subscription and no charge for any feature. You can <a href={DONATE_URL}>chip in towards running costs</a>, but it&apos;s a gift: it buys nothing and unlocks nothing.</li>
+        <li>It is early software. Features may change, and some haven&apos;t been proven in a real business yet; the <a href={`${REPO}#capability-register`}>capability register</a> says which.</li>
+        <li>There&apos;s no promise that the site will always be up, or that support will come within a set time.</li>
+        <li>If I ever have to close the hosted copy, I&apos;ll give as much notice on this site as I can. Your records and backups would still be yours, and the code would still be there to run yourself.</li>
       </ul>
+
+      <h2>The code</h2>
+      <p>The code is open source under the <a href={`${REPO}/blob/main/LICENSE`}>MIT licence</a>. You can use, change and run your own copy under that licence, and nothing in these terms takes that away. If you run your own copy, you&apos;re responsible for it.</p>
 
       <h2>Your data</h2>
       <ul>
-        <li>Your records stay in your browser and your own Google or Microsoft storage. You are responsible for that storage, its sharing settings and who can open it.</li>
-        <li>See the <a href="/privacy">privacy notice</a> for what passes through Biscuit&apos;s servers.</li>
+        <li>Your records are yours. They stay in your browser and the storage you choose: Google, Microsoft, a folder or your own server. I claim no rights over them, and I can&apos;t recover them for you.</li>
+        <li>You are responsible for that storage, its sharing settings and who can open it. Roles in Biscuit shape the screens; they don&apos;t stop someone opening a file they have access to.</li>
+        <li>Keep your own backups and, while you try Biscuit, keep your existing systems running alongside it.</li>
+        <li>You are responsible for having the right to hold what you put in Biscuit, and for telling your customers and staff how you use it.</li>
+        <li>The <a href="/privacy">privacy notice</a> says what passes through Biscuit&apos;s servers.</li>
       </ul>
 
-      <h2>Tax, VAT and accounts</h2>
+      <h2>Tax, money and advice</h2>
       <ul>
         <li>Biscuit works out figures from what you enter. Check every VAT return before you submit it: the submission is yours, made under your own HMRC sign-in.</li>
-        <li>Biscuit is not tax, accounting or legal advice. Ask an accountant if you are unsure.</li>
+        <li>Check who you&apos;re paying and how much before you send a payment file to your bank.</li>
+        <li>Biscuit is not tax, accounting, employment or legal advice. That includes its guides, courses, and contract and letter wording. Ask a professional if you are unsure.</li>
         <li>Biscuit is not approved or endorsed by HMRC.</li>
+        <li>Anything written or suggested automatically, such as call summaries, scores, forecasts and receipts read from a photo, can be wrong. Check it before you act on it.</li>
+        <li>Scam check looks for warning signs. It can miss a scam, so a clear result isn&apos;t proof that something is safe.</li>
       </ul>
 
       <h2>Acceptable use</h2>
       <ul>
-        <li>Use Biscuit lawfully, including data protection and email marketing law (consent and unsubscribes).</li>
-        <li>Don&apos;t attack, overload or try to get around the security of the service. Security research is welcome under the <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.</li>
+        <li>Use Biscuit lawfully. That includes data protection law, email marketing law (consent and unsubscribes), and telling people when a call is recorded or written down.</li>
+        <li>Don&apos;t use it to send spam, deceive people or harm anyone.</li>
+        <li>Don&apos;t attack or overload the service, or try to get at anyone else&apos;s data. Security research is welcome under the <a href={`${REPO}/blob/main/SECURITY.md`}>security policy</a>.</li>
+        <li>I may block access that breaks these terms or puts the service or other people at risk.</li>
       </ul>
 
-      <h2>No warranty</h2>
+      <h2>Other companies&apos; services</h2>
+      <p>If you connect Google, Microsoft, HMRC, Stripe, Cloudflare or anything else, your agreement for that service is with them, and any charges are between you and them. I&apos;m not responsible for their services.</p>
+
+      <h2 id="processing">Data processing terms</h2>
       <p>
-        Biscuit is provided &quot;as is&quot;, without warranty of any kind, as the MIT licence says. To the extent the law allows,
-        the project is not liable for losses from using it. Nothing in these terms limits liability that cannot be limited by law.
+        Most of what you do in Biscuit never reaches its server. When your customers&apos;, suppliers&apos; or colleagues&apos; personal data does pass through it because you
+        asked, your business is the controller and I am its processor. These terms then apply, as UK GDPR Article 28 requires.
+      </p>
+      <ul>
+        <li><strong>What it covers:</strong> passing on requests you make, such as card payments through Stripe, Companies House searches and VAT returns. The data is names, account and invoice numbers, email addresses, amounts and VAT details, about your customers, suppliers and people in your business. It lasts for as long as each request takes, plus the short time the host keeps request logs.</li>
+        <li><strong>Your instructions:</strong> I use it only to do what you asked in Biscuit, unless the law requires something else. If so, I&apos;ll tell you first where the law allows. I&apos;ll also say if I think an instruction breaks data protection law.</li>
+        <li><strong>Confidentiality and security:</strong> anyone with access to the server must keep it confidential, and it&apos;s protected as the <a href={`${REPO}/blob/main/docs/threat-model.md`}>threat model</a> describes.</li>
+        <li><strong>Other processors:</strong> you agree to Vercel hosting the server. I&apos;ll post any change in the privacy notice before it happens, so you can object or stop using the hosted copy. I stay responsible for what they do with the data.</li>
+        <li><strong>Outside the UK:</strong> the server runs in London. If a processor handles data elsewhere, it must be under safeguards UK law accepts.</li>
+        <li><strong>Helping you:</strong> I&apos;ll give reasonable help with people&apos;s data rights, security, breach reports and impact assessments. If I learn of a breach affecting your data, I&apos;ll tell you without undue delay. As there&apos;s no list of who uses Biscuit, that will be on this site unless you&apos;ve given me a contact address at <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</li>
+        <li><strong>Afterwards:</strong> the server keeps no copy, so there&apos;s nothing to return. Request logs are deleted on the host&apos;s schedule.</li>
+        <li><strong>Checking:</strong> the code is public, and I&apos;ll answer reasonable questions and allow reasonable audits to show these terms are being kept.</li>
+      </ul>
+
+      <h2>No warranty, and limits on liability</h2>
+      <p>
+        Biscuit is free and provided &quot;as is&quot;, without warranty of any kind, as the MIT licence says. To the extent the law allows,
+        I&apos;m not liable for losses from using it or being unable to use it, including lost data, profit or business, tax penalties and interest.
+      </p>
+      <p>
+        Nothing in these terms limits liability that cannot be limited by law, such as for fraud, or for death or injury caused by negligence. If you&apos;re using Biscuit as a consumer, your legal rights aren&apos;t affected.
       </p>
 
-      <h2>Changes and contact</h2>
-      <p>
-        Changes are made in the open in the <a href={REPO}>project repository</a>. Questions: open an issue there. These terms
-        are governed by the law of England and Wales.
-      </p>
+      <h2>Changes, law and contact</h2>
+      <ul>
+        <li>Changes are made in the open, and the date above is updated. <a href={`${REPO}/commits/main/app/terms/page.tsx`}>See every version</a>. If you carry on using Biscuit after a change, the new terms apply. If you don&apos;t agree with it, stop using the hosted copy and take your records with you.</li>
+        <li>You can stop at any time. There&apos;s no account with me to close.</li>
+        <li>If part of these terms can&apos;t be enforced, the rest still applies.</li>
+        <li>These terms are governed by the law of England and Wales, and its courts deal with disputes. If you&apos;re a consumer elsewhere, you can also use your local courts.</li>
+        <li>Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</li>
+      </ul>
     </LegalPage>
   );
 }
