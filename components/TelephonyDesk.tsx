@@ -509,9 +509,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
           </p>
           <p className="text-[11px] font-mono text-indigo-300 break-all bg-slate-950 border border-slate-800 rounded-lg p-2">{relayBase}/in/phone/&lt;your INBOUND_TOKEN&gt;</p>
           <div className="grid grid-cols-1 gap-2">
-            <input value={relay.url} onChange={(e) => setRelay({ ...relay, url: e.target.value })} placeholder="Relay URL, e.g. https://biscuit-webhook-relay.you.workers.dev" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
-            <input value={relay.pullToken} onChange={(e) => setRelay({ ...relay, pullToken: e.target.value })} type="password" autoComplete="off" placeholder="PULL_TOKEN" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
-            <input value={relay.storageKey} onChange={(e) => setRelay({ ...relay, storageKey: e.target.value })} type="password" autoComplete="off" placeholder="STORAGE_KEY" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="Relay address" value={relay.url} onChange={(e) => setRelay({ ...relay, url: e.target.value })} placeholder="Relay URL, e.g. https://biscuit-webhook-relay.you.workers.dev" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="PULL_TOKEN" value={relay.pullToken} onChange={(e) => setRelay({ ...relay, pullToken: e.target.value })} type="password" autoComplete="off" placeholder="PULL_TOKEN" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
+            <input aria-label="STORAGE_KEY" value={relay.storageKey} onChange={(e) => setRelay({ ...relay, storageKey: e.target.value })} type="password" autoComplete="off" placeholder="STORAGE_KEY" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 font-mono" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={saveRelay} disabled={relayBusy || !relay.url || !relay.pullToken || !relay.storageKey} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold">
@@ -540,7 +540,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-800 flex flex-wrap gap-3 justify-between items-center">
           <h4 className="font-semibold text-slate-200 text-sm">Contacts</h4>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company or number" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 w-64" />
+          <input aria-label="Search contacts to ring" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company or number" className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 w-64" />
         </div>
         <table className="w-full text-left text-sm text-slate-300">
           <thead className="bg-slate-900/80 text-xs uppercase text-slate-400 border-b border-slate-800">

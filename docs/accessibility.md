@@ -16,6 +16,8 @@ Press **Display** at the top of any page. Choices show straight away and are kep
 ## Keyboard and screen readers
 
 - The first press of Tab on a page offers **Skip to main content**.
+- Buttons, menus and boxes are at least 24 pixels each way, or have room round them.
+- Esc closes a pop-up. If you've typed in it, the first Esc moves to Close, and the second closes it.
 - Pop-ups are announced by name. The keyboard goes into them, stays there, and goes back to the button that opened them.
 - Opening a screen says its name. The open screen is marked in the menu.
 
@@ -33,13 +35,17 @@ Invoices, credit notes, purchase orders, contracts and appraisals are tagged, in
 
 ## What's been checked
 
-On 28 December 2026, in Chrome, on the sample business: the front page and the screens in the main menu, in each look, with axe-core against WCAG 2.1 A and AA. It found nothing left to fix. A tool like that finds only some problems, so it isn't a claim that Biscuit meets the standard.
+Every pull request is checked in two ways, and can't pass with a fault in either:
+
+- `npm run check:accessibility` opens Biscuit in Chrome with the sample business. It goes to the public pages and every main screen in seven looks, presses the buttons it finds, and checks each pop-up that opens: 26 of about 60 on 28 December 2026. It uses axe-core with the rules for WCAG 2.2 A and AA that a tool can test, and makes sure Esc closes each one.
+- `tests/labels.test.ts` reads the code of every screen, including pop-ups the first can't open, for a box, menu or picture button with no name.
+
+Tools find only some problems, so this isn't a claim that Biscuit meets the standard.
 
 Not done yet:
 
 - Nobody who uses a screen reader has tried it. NVDA, VoiceOver and TalkBack are untested.
-- Most pop-ups, and screens inside screens, haven't been through the checker.
-- Some older pop-ups close with their Close button but not with Esc.
+- More than half the pop-ups need records or accounts the sample business hasn't got, so the browser check doesn't open them.
 - The whiteboard is drawn with a mouse or finger, stays dark, and can't be used with a keyboard.
 - Customers' own pages (the portal, forms and the website builder) don't have a Display button. They follow the visitor's own browser. A form, a survey, a help page, the chat and a portal page passed the checker on 28 December 2026.
 - Read aloud and Dictate have been tried with stand-ins for the voice and the microphone, not real ones.
@@ -48,5 +54,6 @@ Not done yet:
 
 - Choices are in `lib/display.ts`, which puts them on `<html>`. A small script does it before the page is drawn.
 - `app/display.css` changes what the colour names mean, so write screens for dark as usual and they work in every look. Avoid colours written as `#hex`. To keep something dark in every look, add the class `as-dark`.
+- Run `npm run build`, then `npm run check:accessibility`. Add `-- --only=Finance` for one screen, and set `CHROME` if yours is somewhere unusual.
 - Never use colour alone: add a word or an icon.
 - A pop-up is a `fixed inset-0` layer. `lib/dialogHelp.ts` looks after the keyboard and the announcement. Still give it `role="dialog"` and a name.

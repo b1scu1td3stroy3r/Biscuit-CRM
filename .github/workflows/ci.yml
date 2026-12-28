@@ -32,9 +32,7 @@ jobs:
         env:
           BISCUIT_BUILD: ${{ github.sha }}
       # The real app in a real browser: every screen, an invoice through to its payment, a backup
-      # restored into an empty browser, and what happens when something goes wrong.
-      - name: Get Chromium
-        run: npx playwright install --with-deps chromium
+      # restored into an empty browser, and what happens when something goes wrong. In Chrome, which is already on the runner.
       - name: Browser tests
         run: npm run test:browser
       - name: Keep what the browser saw
@@ -44,3 +42,6 @@ jobs:
           name: browser-tests
           path: test-results/
           retention-days: 7
+      - name: Accessibility check
+        # Opens the main screens and pop-ups in Chrome, which is already on the runner. About four minutes.
+        run: npm run check:accessibility

@@ -259,6 +259,10 @@ html body :is(.as-dark,
   }
 }
 
+/* Big enough to press: 24 pixels each way, as WCAG 2.2 asks. */
+html body :is(button, [role='button'], summary, select) { min-height: 1.5rem; min-width: 1.5rem; }
+html body input:is([type='checkbox'], [type='radio']):not(.sr-only) { min-height: 1rem; min-width: 1rem; }
+
 /* Edges of boxes to type in, clear enough to find. */
 html[data-theme='light'] body :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { border-color: var(--color-slate-600); }
 
@@ -293,7 +297,7 @@ html body :is(.bg-amber-400, .bg-amber-500, .bg-white):focus-visible { outline-c
 html[data-still] :is(*, ::before, ::after) {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 

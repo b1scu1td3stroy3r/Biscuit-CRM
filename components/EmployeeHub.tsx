@@ -596,7 +596,7 @@ export default function EmployeeHub({
             </div>
             <div className="relative w-full md:w-72">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
+              <input aria-label="Search the directory"
                 type="text"
                 placeholder="Search by name, role, dept, ext..."
                 value={directorySearch}
@@ -938,7 +938,7 @@ export default function EmployeeHub({
                 Accounts currently under management:
               </p>
               
-              <div className="mt-4 space-y-2 max-h-72 overflow-y-auto">
+              <div role="group" aria-label="Accounts you look after" tabIndex={0} className="mt-4 space-y-2 max-h-72 overflow-y-auto">
                 {contacts.map((c) => (
                   <div key={c.id} className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center justify-between">
                     <div>

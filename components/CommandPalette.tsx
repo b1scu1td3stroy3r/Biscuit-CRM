@@ -170,7 +170,7 @@ export default function CommandPalette({
       >
         <div className="flex items-center px-4 border-b border-slate-800">
           <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
-          <input
+          <input aria-label="Search everything"
             type="text"
             placeholder="Search everything: customers, invoices, jobs, messages, documents"
             value={query}

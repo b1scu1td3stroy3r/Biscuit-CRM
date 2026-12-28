@@ -32,7 +32,7 @@ export function WorkedOutForm({ value, own, onChange }: { value?: WorkedOut[]; /
       </div>
       {(Object.keys(OWN_ON) as OwnOn[]).map((on) => { const here = all.filter((w) => w.on === on); return (
         <div key={on} className="space-y-3 border-t border-slate-800 pt-2">
-          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add a formula to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_WORKED} onClick={() => onChange([...all, { id: newWorkedId(), on, label: '', type: on === 'customer' || on === 'stock' ? 'money' : 'number', sum: '' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add formula</button></div>
+          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add formula to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_WORKED} onClick={() => onChange([...all, { id: newWorkedId(), on, label: '', type: on === 'customer' || on === 'stock' ? 'money' : 'number', sum: '' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add formula</button></div>
           {here.map((w, i) => <One key={w.id} w={w} at={`${OWN_ON[on]} formula ${i + 1}`} book={book} onChange={(p) => onChange(all.map((x) => (x.id === w.id ? { ...x, ...p } : x)))} onRemove={() => onChange(all.filter((x) => x.id !== w.id))} />)}
         </div>
       ); })}

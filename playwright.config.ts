@@ -14,6 +14,7 @@ export default defineConfig({
     baseURL: 'http://localhost:3123',
     acceptDownloads: true,
     trace: 'retain-on-failure',
+    channel: process.env.CI ? 'chrome' : undefined,
     // A browser that's already on the computer, if you'd rather not download one.
     launchOptions: { executablePath: process.env.CHROME_PATH || undefined },
   },
