@@ -114,6 +114,8 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'website', table: 'website', key: 'text' },
   { entityType: 'webPage', table: 'webPages', key: 'text' },
   { entityType: 'webPic', table: 'webPics', key: 'text' },
+  { entityType: 'happening', table: 'happenings', key: 'text' },
+  { entityType: 'guest', table: 'guests', key: 'text' },
   { entityType: 'tillShift', table: 'tillShifts', key: 'text' },
   { entityType: 'tillSale', table: 'tillSales', key: 'text', refs: { contactId: { entityType: 'contact' } } },
   { entityType: 'recipe', table: 'recipes', key: 'text' },
@@ -190,7 +192,7 @@ export function several(label: string): string {
   return `${/^people$/.test(first) ? first : /[^aeiou]y$/.test(first) ? first.replace(/y$/, 'ies') : /(?:s|sh|ch|x)$/.test(first) ? `${first}es` : /shelf$/.test(first) ? first.replace(/f$/, 'ves') : `${first}s`}${rest ?? ''}`;
 }
 export const ENTITY_LABELS: Record<string, string> = {
-  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
+  contact: 'Contact', project: 'Project', itTicket: 'IT ticket', customerTicket: 'Customer ticket', template: 'Template', stockItem: 'Stock item', stockPlace: 'Shelf', socialPost: 'Social media post', socialPic: 'Picture for a post', website: 'Website', webPage: 'Website page', webPic: 'Website picture', happening: 'Event', guest: 'Event guest', tillShift: 'Till', tillSale: 'Till sale', recipe: 'Recipe', make: 'Thing being made', station: 'Place work is done', priceRule: 'Price rule', bundle: 'Bundle', quickAction: 'Quick action', quickList: 'Quick action list', quickUse: 'Quick action count', giftAidClaim: 'Gift Aid claim',
   vendor: 'Supplier', purchaseOrder: 'Purchase order', vendorQuote: 'Supplier quote', dispatchOrder: 'Dispatch order',
   creditNote: 'Credit note', transaction: 'Transaction', expenseClaim: 'Expense claim', expenseReceipt: 'Receipt', timeEntry: 'Time entry', job: 'Job', jobPhoto: 'Job photo', recurringInvoice: 'Repeat invoice', contract: 'Contract', contractLog: 'Contract history', contractClause: 'Contract clause', equipment: 'Equipment', equipmentLog: 'Equipment history', qualityCheck: 'Delivery check', shippingCost: 'Shipping cost', invoice: 'Invoice', campaign: 'Campaign', suppression: 'Unsubscribe', webForm: 'Website form', enquiry: 'Website enquiry', survey: 'Survey', customerGroup: 'Customer group', helpArticle: 'Help article', helpSite: 'Help page', surveyInvite: 'Survey invitation', surveyResponse: 'Survey reply', stockMovement: 'Stock movement',
   shift: 'Shift', hireItem: 'Item for hire', hire: 'Hire', document: 'Document', documentFile: 'Document file', handbookPage: 'Handbook page', handbookRead: 'Handbook page read',
@@ -635,6 +637,12 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
       });
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
+      if (!errors.length && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+        // Everything is saved and on screen by now, so this can't lose anything.
+        try {
+          if (await engine.summarise(s.spaceId, storeFor(s))) await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+        } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
+      }
       return { report, recorded, applied, conflicts };
     } catch (err) {
       await downloads?.stopped();

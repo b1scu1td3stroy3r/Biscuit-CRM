@@ -163,7 +163,7 @@ describe('the check', () => {
     expect(could(S({ url: 'https://a.example' }), [P('', { blocks: [{ id: '1', kind: 'button', text: 'x', to: 'page:x' }] }), P('x', { menu: false }), P('privacy')])).toBe('');
   });
   it('looks inside every part', () => {
-    for (const k of Object.keys(BLOCKS) as (keyof typeof BLOCKS)[]) if (k !== 'news' && k !== 'jobs') expect(blockProblems(newBlock(k, 'x'), [], false).length, k).toBeGreaterThan(0);
+    for (const k of Object.keys(BLOCKS) as (keyof typeof BLOCKS)[]) if (k !== 'news' && k !== 'jobs' && k !== 'events') expect(blockProblems(newBlock(k, 'x'), [], false).length, k).toBeGreaterThan(0);
     const bad = (b: Block, vat = false) => blockProblems(b, [], vat).join(' ');
     expect(bad({ id: '', kind: 'quotes', title: '', items: [{ text: 'Good', who: 'Jo', agreed: false }] })).toMatch(/agreed/);
     const priced: Block = { id: '', kind: 'services', title: '', vat: '', items: [{ name: 'Door', text: '', price: '£50' }] };

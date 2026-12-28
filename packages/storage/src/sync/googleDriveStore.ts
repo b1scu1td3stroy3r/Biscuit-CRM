@@ -15,8 +15,8 @@
 // - The author is Drive's lastModifyingUser, not anything in the file.
 
 import { fail, ok, Result } from '../contract/types';
-import { batchFileName, httpError, plainFetch, safeDeviceId } from './http';
-import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo } from './types';
+import { batchFileName, httpError, plainFetch, safeDeviceId, parseSummaryFileName, summaryFileName } from './http';
+import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -125,6 +125,45 @@ export class GoogleDriveStore implements ChangeLogStore, SpaceFiles {
     this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, created.id);
     const author = created.lastModifyingUser?.emailAddress || created.lastModifyingUser?.permissionId || 'unknown';
     return ok({ deviceId: batch.deviceId, seq: batch.seq, author });
+  }
+
+  async listSummaries(spaceId: string): Promise<Result<SummaryRef[]>> {
+    const refs: SummaryRef[] = [];
+    let pageToken = '';
+    do {
+      const query = `'${q(spaceId)}' in parents and trashed = false and appProperties has { key='biscuitSummary' and value='1' }`;
+      const res = await this.get(`${DRIVE}/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,lastModifyingUser(emailAddress,permissionId))&pageSize=1000&${ALL_DRIVES}${pageToken ? `&pageToken=${pageToken}` : ''}`);
+      if (!res.ok) return httpError(res, 'Listing summaries');
+      const data: any = await res.json();
+      for (const x of data.files ?? []) {
+        const parsed = parseSummaryFileName(x.name ?? ''), author = x.lastModifyingUser?.emailAddress || x.lastModifyingUser?.permissionId;
+        if (!parsed || !author) continue;
+        this.fileIds.set(`${spaceId}/${x.name}#${author}`, x.id);
+        refs.push({ ...parsed, author });
+      }
+      pageToken = data.nextPageToken ?? '';
+    } while (pageToken);
+    return ok(refs);
+  }
+
+  async readSummary(spaceId: string, ref: SummaryRef): Promise<Result<unknown>> {
+    const id = this.fileIds.get(`${spaceId}/${summaryFileName(ref)}#${ref.author}`);
+    if (!id) return fail('not_found', 'Summary not listed yet.');
+    const res = await this.get(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`);
+    return res.ok ? ok(await res.json().catch(() => null)) : httpError(res, 'Reading a summary');
+  }
+
+  /** Drive allows two files with one name, so the caller lists first. Only this device writes its own. */
+  async writeSummary(spaceId: string, s: Summary): Promise<Result<void>> {
+    if (!safeDeviceId(s.deviceId)) return fail('invalid', 'Unsafe device ID.');
+    const boundary = `biscuit-summary-${s.deviceId}-${s.upTo}-${s.part}`;
+    const metadata = JSON.stringify({ name: summaryFileName(s), parents: [spaceId], mimeType: 'application/json', appProperties: { biscuitSummary: '1' } });
+    const res = await this.f(`${UPLOAD}/files?uploadType=multipart&supportsAllDrives=true&fields=id`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(s)}\r\n--${boundary}--`,
+    });
+    return res.ok ? ok(undefined) : httpError(res, 'Writing a summary');
   }
 
   private async fileId(spaceId: string, id: string): Promise<Result<string | null>> {

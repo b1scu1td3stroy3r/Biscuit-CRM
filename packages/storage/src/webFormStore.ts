@@ -311,7 +311,8 @@ export function startCollecting(everyMs = 60_000): () => void {
   const run = async () => { if (loadRelaySettings() && ((await db.webForms.count()) || (await db.surveys.count()) || (await db.vacancies.count()))) { await collectEnquiries(); await applyWaitingCancels(); await (await import('./bookings')).keepCalendar(); } };
   // Also without a relay: applications are deleted on time either way.
   const tidy = async () => { if (workspaceIsCurrent()) await (await import('./recruitmentStore')).tidyRecruitment(); };
-  const go = () => { run().catch(() => {}); tidy().catch(() => {}); };
+  const events = async () => { if (!workspaceIsCurrent() || !(await db.happenings.count())) return; const m = await import('./happeningStore'); await m.tidyGuests(); await m.syncAllGuests(); };
+  const go = () => { run().catch(() => {}); tidy().catch(() => {}); events().catch(() => {}); };
   const first = setTimeout(go, 5_000), timer = setInterval(go, everyMs);
   return () => { clearTimeout(first); clearInterval(timer); };
 }

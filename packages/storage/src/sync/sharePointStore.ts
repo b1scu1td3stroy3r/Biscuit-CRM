@@ -12,8 +12,8 @@
 // - The author is Graph's lastModifiedBy, not anything in the file.
 
 import { fail, ok, Result } from '../contract/types';
-import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId } from './http';
-import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo } from './types';
+import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId, parseSummaryFileName, summaryFileName } from './http';
+import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
@@ -117,6 +117,33 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
   }
 
   // In a folder of their own, so they don't slow down listing the changes.
+  async listSummaries(spaceId: string): Promise<Result<SummaryRef[]>> {
+    const r = await this.children(`${this.drive()}/items/${encodeURIComponent(spaceId)}:/summaries:/children?$select=id,name,file,lastModifiedBy&$top=999`, 'Listing summaries');
+    if (!r.ok) return r.error.kind === 'not_found' ? ok([]) : r; // nobody has written one yet
+    const refs: SummaryRef[] = [];
+    for (const x of r.value) {
+      const parsed = x.file ? parseSummaryFileName(x.name ?? '') : null, author = x.lastModifiedBy?.user?.email || x.lastModifiedBy?.user?.id;
+      if (!parsed || !author) continue;
+      this.fileIds.set(`${spaceId}/${x.name}`, x.id);
+      refs.push({ ...parsed, author });
+    }
+    return ok(refs);
+  }
+  async readSummary(spaceId: string, ref: SummaryRef): Promise<Result<unknown>> {
+    const id = this.fileIds.get(`${spaceId}/${summaryFileName(ref)}`);
+    if (!id) return fail('not_found', 'Summary not listed yet.');
+    const res = await this.get(`${this.drive()}/items/${encodeURIComponent(id)}/content`);
+    return res.ok ? ok(await res.json().catch(() => null)) : httpError(res, 'Reading a summary');
+  }
+  async writeSummary(spaceId: string, s: Summary): Promise<Result<void>> {
+    if (!safeDeviceId(s.deviceId)) return fail('invalid', 'Unsafe device ID.');
+    const res = await this.f(`${this.drive()}/items/${encodeURIComponent(spaceId)}:/summaries/${encodeURIComponent(summaryFileName(s))}:/content?@microsoft.graph.conflictBehavior=fail`, {
+      method: 'PUT', headers: { Authorization: `Bearer ${await this.getToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(s),
+    });
+    return res.ok ? ok(undefined) : httpError(res, 'Writing a summary');
+  }
+
+  // The same for files.
   private fileAt(spaceId: string, id: string) { return `${this.drive()}/items/${encodeURIComponent(spaceId)}:/files/${id}.bin:`; }
 
   async putFile(spaceId: string, id: string, body: string): Promise<Result<void>> {

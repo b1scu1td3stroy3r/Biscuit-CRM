@@ -6,6 +6,7 @@ import { fail } from '../packages/storage/src/contract/types';
 import { newSyncState, READ_AT_ONCE, SyncEngine } from '../packages/storage/src/sync/engine';
 import { httpError } from '../packages/storage/src/sync/http';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
+import { inParts, sumUp } from '../packages/storage/src/sync/summary';
 import type { BatchRef } from '../packages/storage/src/sync/types';
 
 const shared = vi.hoisted(() => ({ store: null as any }));
@@ -156,6 +157,31 @@ describe('the app, when a first sync is interrupted', () => {
     expect(await db.contacts.count()).toBe(300);
     expect(await kept()).toBe(0);
   });
+
+  it('starts from colleagues’ summaries, with every customer in place', async () => {
+    const list = await new MemoryLogStore(cloud, 'me').listBatches('co');
+    for (const d of ['dev0', 'dev1', 'dev2']) {
+      const changes = [];
+      for (const f of list.value!.filter((x) => x.deviceId === d)) changes.push(...((await new MemoryLogStore(cloud, 'me').readBatch('co', f)).value as any).changes);
+      const all = cloud.summaries.get('co') ?? new Map();
+      for (const p of inParts(d, 100, sumUp(d, changes))) all.set(`${d}/100/${p.part}/${p.parts}`, { author: `who-${d}`, body: JSON.stringify(p) });
+      cloud.summaries.set('co', all);
+    }
+    await team.runTeamSyncNow();
+    expect([store.reads.length, await db.contacts.count(), team.teamSyncStatus().error]).toEqual([0, 300, null]);
+  });
+
+  it('sums up its own changes once there are enough, and remembers that it has', async () => {
+    cloud = new MemoryCloud(); cloud.createSpace('co', 'Company', { me: 'write' }); again();
+    await db.contacts.add(contact(1));
+    for (let i = 0; i < 101; i++) { await db.contacts.where('email').equals('c1@example.com').modify({ phone: String(i) }); await team.runTeamSyncNow(); }
+    const files = [...cloud.summaries.get('co')!];
+    expect(files).toHaveLength(1);
+    expect(files[0][0]).toMatch(/\/100\/1\/1$/);
+    const row = await db.syncState.where('key').startsWith('team:').first();
+    expect(row.value.engine.summarised).toEqual({ co: 100 });
+    expect(team.teamSyncStatus()).toMatchObject({ error: null, stopped: null });
+  }, 60_000);
 
   it('an everyday sync keeps nothing', async () => {
     await team.runTeamSyncNow();
