@@ -148,6 +148,16 @@ export class SyncEngine {
   /** Takes out what must never be shared, whoever is writing it: an edit, a merge or a settled clash (lockedDetails.ts). */
   clean?: (entityType: string, data: Record<string, unknown>) => Record<string, unknown>;
 
+  /**
+   * Whether a kind of record belongs in a space (folders.ts). If it's set, nothing
+   * else can be sent there, whichever part of Biscuit asks.
+   */
+  holds?: (spaceId: string, entityType: string) => boolean;
+  /** Changes to records that aren't this space's stop here, before they're recorded anywhere. */
+  private check(spaceId: string, entityType: string): void {
+    if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit stopped a record going to the wrong shared folder (${entityType}).`);
+  }
+
   /** The files last listed in each space, and how many of its own this device had written by then. */
   private readonly seen = new Map<string, { files: BatchRef[]; written: number }>();
 
@@ -260,6 +270,7 @@ export class SyncEngine {
   // ---- local edits ----
 
   put(spaceId: string, entityType: string, id: string, data: Record<string, unknown>, opts: { resolves?: string[]; basedOn?: string } = {}): SyncedRecord {
+    this.check(spaceId, entityType);
     const current = this.state.records[id];
     // Building on a version also settles any others that say exactly the same.
     const settled = [...(opts.resolves ?? []), ...(current && !opts.basedOn ? current.conflicts.filter((c) => agree(c, current)).map((c) => c.version) : [])];
@@ -280,6 +291,7 @@ export class SyncEngine {
   }
 
   remove(spaceId: string, entityType: string, id: string): void {
+    this.check(spaceId, entityType);
     const current = this.state.records[id];
     const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick() };
     this.applyChange(spaceId, change, this.state.actor);

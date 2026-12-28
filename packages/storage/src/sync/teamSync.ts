@@ -50,6 +50,7 @@ import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
 import type { Listings } from './whatsNew';
+import { ALL_FOLDERS, Folder, folderOf } from './folders';
 
 /** What team sync shares, in the order it is applied. */
 export const SYNCED_TABLES: TableSpec[] = [
@@ -340,6 +341,13 @@ async function loadSaved(s: TeamSyncSettings): Promise<Saved> {
   return { engine: newSyncState(newRecordId(), s.actor), meta: { known: {} } };
 }
 
+/** The only way one is made here, so every one knows what its folder holds. A team has a single folder, so that's everything. */
+function engineFor(s: TeamSyncSettings, store: ChangeLogStore, saved: Saved, folders: readonly Folder[] = ALL_FOLDERS): SyncEngine {
+  const engine = new SyncEngine(store, saved.engine);
+  engine.holds = (spaceId, entityType) => spaceId === s.spaceId && folders.includes(folderOf(entityType));
+  return engine;
+}
+
 async function save(s: TeamSyncSettings, saved: Saved) {
   await db.syncState.put({ key: stateKey(s), value: saved, updatedAt: new Date().toISOString() });
 }
@@ -542,7 +550,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const saved = await loadSaved(s);
       downloads = new KeptDownloads(storeFor(s), db.syncState as unknown as KeptTable, stateKey(s));
       await downloads.open();
-      const engine = new SyncEngine(downloads, saved.engine);
+      const engine = engineFor(s, downloads, saved);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
       engine.clean = (type, d) => stripAll(type, d, locks);
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
@@ -754,7 +762,7 @@ export function resolveConflict(recordId: string, keepVersion: string, bothPayme
     const s = loadTeamSyncSettings();
     if (!s) throw new Error('Team sync is not set up.');
     const saved = await loadSaved(s);
-    const engine = new SyncEngine(storeFor(s), saved.engine), locks = await loadLocks();
+    const engine = engineFor(s, storeFor(s), saved), locks = await loadLocks();
     engine.clean = (type, d) => stripAll(type, d, locks);
     const r = engine.get(recordId);
     const versions = r ? versionsOf(r) : [];
@@ -778,7 +786,7 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Switch team sync on first.');
     const saved = await loadSaved(s);
-    const engine = new SyncEngine(storeFor(s), saved.engine);
+    const engine = engineFor(s, storeFor(s), saved);
     setLedgerSharing(engine, s.spaceId, { on, scheme, by, at: new Date().toISOString() });
     await save(s, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
   }).then(() => runTeamSyncNow().then(() => undefined));
@@ -790,7 +798,7 @@ export async function shareBankRule(r: { on: boolean; owners: Record<string, str
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Switch team sync on first (More → Share with your team).');
     const saved = await loadSaved(s);
-    const engine = new SyncEngine(storeFor(s), saved.engine);
+    const engine = engineFor(s, storeFor(s), saved);
     setBankRule(engine, s.spaceId, r);
     await save(s, { ...saved, engine: engine.exportState() });
   });
@@ -813,7 +821,7 @@ export async function shareBankVote(c: Cast): Promise<void> {
     const s = loadTeamSyncSettings();
     if (!s?.enabled) throw new Error('Two people are needed for this, so switch team sync on first (More → Share with your team).');
     const saved = await loadSaved(s);
-    const engine = new SyncEngine(storeFor(s), saved.engine);
+    const engine = engineFor(s, storeFor(s), saved);
     await castBankVote(engine, s.spaceId, c);
     await save(s, { ...saved, engine: engine.exportState() });
   });
