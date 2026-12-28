@@ -65,7 +65,7 @@ export default function FrontPage() {
           <p className="mt-5 text-lg leading-relaxed max-w-2xl">Most business software keeps your records on its own servers, and you pay for as long as you need them. Biscuit has no database of your records. You keep it, and you can leave whenever you like.</p>
           <dl className="mt-12 grid md:grid-cols-3 border-t-2 border-slate-950 md:divide-x-2 divide-slate-950">
             <div className="py-6 md:pr-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your browser</dt><dd className="mt-2 leading-relaxed">Everything you type, on the computer you typed it on.</dd></div>
-            <div className="py-6 md:px-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your own storage</dt><dd className="mt-2 leading-relaxed">Backups and team records, in your Google Drive, OneDrive, SharePoint, a folder or a network drive.</dd></div>
+            <div className="py-6 md:px-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your own storage</dt><dd className="mt-2 leading-relaxed">Backups in your Google Drive, OneDrive or a folder, and team records in SharePoint or a network drive.</dd></div>
             <div className="py-6 md:pl-8"><dt className="slab text-xl font-bold">On Biscuit’s servers</dt><dd className="mt-2 leading-relaxed">None of your records. Requests to HMRC and Companies House pass through without being stored. There are no trackers. <a href="/privacy" className="underline font-semibold">Read the privacy notice</a></dd></div>
           </dl>
         </div>

@@ -13,6 +13,7 @@ import { AiState, aiState, salesTopicWithAi } from '../packages/storage/src/askA
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
 import { listDeals } from '../packages/storage/src/dealStore';
 import { canSee } from '../packages/storage/src/deals';
+import { scoreBook } from '../packages/storage/src/ownFieldStore';
 import { rank } from '../packages/storage/src/progression';
 
 const MEANT: Record<SalesTopic, string> = { focus: 'what to do first', why: 'why quotes are lost', rivals: 'competitors', people: 'how people are doing', products: 'which products get accepted', sources: 'where customers come from', again: 'who might buy again', stuck: 'what’s holding things up', forecast: 'sales still to come', leads: 'your best leads', open: 'quotes waiting for an answer', rate: 'how many quotes you win' };
@@ -20,9 +21,9 @@ const SHOWN = 10;
 
 async function records(me: EmployeeProfile | null, money: boolean, contacts: Contact[]): Promise<SalesRecords> {
   const everyone = !!me && (rank(me.tier) >= 1 || me.department === 'MD');
-  const [quotes, invoices, orders, jobs, repeats, calls, deals, setup, budgets] = await Promise.all([db.quotes.toArray(), db.invoices.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.recurringInvoices.toArray(), db.callLogs.toArray(), listDeals(), loadStructure(), db.settings.get(BUDGET_KEY)]);
+  const [quotes, invoices, orders, jobs, repeats, calls, deals, setup, budgets, scoring] = await Promise.all([db.quotes.toArray(), db.invoices.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.recurringInvoices.toArray(), db.callLogs.toArray(), listDeals(), loadStructure(), db.settings.get(BUDGET_KEY), scoreBook()]);
   const seen = new Set(contacts.map((c) => c.id!));
-  return { today: new Date().toLocaleDateString('sv-SE'), startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth, quotes, invoices, contacts, orders, jobs, repeats, calls, deals: deals.filter((d) => canSee(d, seen, me?.name ?? '', everyone)), competitors: setup.competitors ?? [], money, me: me?.name ?? '', everyone };
+  return { scoring, today: new Date().toLocaleDateString('sv-SE'), startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth, quotes, invoices, contacts, orders, jobs, repeats, calls, deals: deals.filter((d) => canSee(d, seen, me?.name ?? '', everyone)), competitors: setup.competitors ?? [], money, me: me?.name ?? '', everyone };
 }
 
 export default function AskSales({ me, money, contacts, onOpen }: { me: EmployeeProfile | null; money: boolean; /** The ones this person can see. */ contacts: Contact[]; onOpen?: (c: Contact) => void }) {

@@ -5,6 +5,25 @@
 **Questions and answers** (28 December 2026)
 - A new page answers what people ask before trying Biscuit: cost, where records live, VAT, teams, moving in and out, and what isn't ready yet. It's linked from every public page and from Help and support.
 
+**Team sync through Google Drive is off for now** (28 December 2026)
+- Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
+- If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
+
+**Find companies to sell to** (28 December 2026)
+- Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
+- It marks companies that are customers already and won't add one twice.
+- It's free. The register has no phone numbers, emails or websites, and no sole traders.
+
+**Formulas, and your own lead scoring** (28 December 2026)
+- Management → Business set-up: add fields that work themselves out, such as an area, a commission or the days until a renewal. They show on customers, jobs, stock and suppliers, and customers' ones work in groups, automations and downloads. ([guide](docs/your-own-fields.md#fields-that-work-themselves-out))
+- Score leads your way: change Biscuit's points, and add rules about your own fields. It shows who'd move before you save. Hot still only means someone's said they'll order.
+- A formula can't use a locked field, and gives no answer to anyone who can't see a cost it needs.
+- Get everyone onto this version first: saving the set-up from an older one would remove formulas and scoring.
+
+**A health and safety course to start from** (28 December 2026)
+- Staying safe at work: six short lessons and a quiz, on the dangers that hurt people most and what to do if someone's hurt. Fill in your own first aider, meeting point and main dangers. ([guide](docs/courses.md))
+- It lists the official pages it's based on. No health and safety professional has checked it, and it doesn't replace showing people the job.
+
 **Ask about your sales** (28 December 2026)
 - In Quotes, ask why quotes are lost, who's winning the most, what's holding things up, who might buy again, or what to do first. The answer and its figures are worked out from your records, not written by AI. ([guide](docs/ask.md#ask-about-your-sales))
 - It says when there's too little to go on, and when a difference between two people could be luck.

@@ -131,6 +131,8 @@ export async function usesOf(d: Detail): Promise<string[]> {
   const setup = await loadStructure(), out: string[] = [], named = (rows: any[], what: string) => { for (const r of rows) if (!r.isDeleted && JSON.stringify(r).includes(id)) out.push(`${what} “${r.name || 'Untitled'}”`); };
   if (setup.ownFields?.some((f) => f.id === id && f.must)) out.push('“Needed to finish a job”');
   if (setup.salesSteps?.some((s) => s.field === id)) out.push('a sales step');
+  for (const w of setup.workedOut ?? []) if (w.sum.includes(`{${id}}`)) out.push(`the formula for “${w.label}”`);
+  if (JSON.stringify(setup.leadScoring?.rules ?? []).includes(id)) out.push('scoring leads');
   named(await db.customerGroups.toArray(), 'the customer group');
   named(await db.automations.toArray(), 'the automation');
   named(await db.webForms.toArray(), 'the website form');

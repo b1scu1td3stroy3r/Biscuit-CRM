@@ -31,7 +31,7 @@ export default function CustomerGroups({ contacts, campaigns, sources, onOpenCon
     const autos = (await db.automations.toArray()).filter(a => a.trigger.groupId === g.id || groupsUsed(a.steps).includes(g.id)).map(a => `“${a.name || 'Untitled'}”`);
     if (confirm(`Delete “${g.name}”? The customers in it aren’t touched.${used ? `\n\n${used} draft ${used === 1 ? 'campaign goes' : 'campaigns go'} to it, and will go to nobody until you choose someone else.` : ''}${autos.length ? `\n\nAutomations use it too: ${autos.join(', ')}. Nobody will start or get past a check on it.` : ''}`)) await db.customerGroups.delete(g.id);
   };
-  const download = (g: CustomerGroup, list: Contact[]) => downloadCsv([['Name', 'Company', 'Email', 'Phone', 'Stage', 'Marketing consent', ...ownHeads(d.fields)], ...list.map(c => [c.name, c.company || '', c.email, c.phone || '', c.stage, c.marketingConsent || 'unknown', ...ownCells(d.fields, c.customFields)])], `${g.name.replace(/[^\w -]+/g, '').trim() || 'group'}.csv`);
+  const download = (g: CustomerGroup, list: Contact[]) => downloadCsv([['Name', 'Company', 'Email', 'Phone', 'Stage', 'Marketing consent', ...ownHeads(d.fields)], ...list.map(c => [c.name, c.company || '', c.email, c.phone || '', c.stage, c.marketingConsent || 'unknown', ...ownCells(d.fields, d.valuesOf(c))])], `${g.name.replace(/[^\w -]+/g, '').trim() || 'group'}.csv`);
 
   return (
     <div className="space-y-4">

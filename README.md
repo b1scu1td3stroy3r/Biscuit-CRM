@@ -82,6 +82,8 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
 - **Saved cards:** charge a business customer's card for each repeat invoice, through your own Stripe account, once they've agreed. See [card-payments.md](docs/card-payments.md#charging-a-saved-card-for-repeat-invoices).
 - **Team forms:** checks, requests and reports filled in on a phone, each landing on a board, and agreed by several people in turn if you need it. See [team-forms.md](docs/team-forms.md).
+- **Find companies:** search the public register by trade and place, and add the ones worth contacting as prospects. No phone numbers or emails, because the register has none. See [finding-companies.md](docs/finding-companies.md).
+- **Formulas and your own scoring:** fields that work themselves out from others, such as a commission or the days until a renewal, and your own points for scoring leads. See [your-own-fields.md](docs/your-own-fields.md#fields-that-work-themselves-out).
 - **Your own fields:** add what your business needs to customers, jobs, stock and suppliers, and use customers' in groups, automations, sales steps, website forms and imports. See [your-own-fields.md](docs/your-own-fields.md).
 - **Who can see what:** hide what things cost you and your margins, lock one of your own fields, or keep a private note on customers, for a group of people. It's encrypted before it's shared, so nobody else in the team can read it. Experimental. See [field-permissions.md](docs/field-permissions.md).
 - **Sales steps:** choose what has to happen before a customer moves to each stage, and who can agree to skip it. Biscuit checks what it can see and someone ticks the rest. See [sales-steps.md](docs/sales-steps.md).
@@ -95,7 +97,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Rota:** plan the week, copy the last one, and publish it to the team, with warnings about leave, rest and long weeks. See [rota.md](docs/rota.md).
   - **Appraisals:** goals, feedback and a PDF to sign, kept on the manager's computer and never put in the team's shared space. See [people-and-management.md](docs/people-and-management.md#appraisals).
   - **Handbook:** how things are done, for staff only, with who's read what.
-  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, four ready-made ones to start from, and certificates.
+  - **Training:** write modules or link to courses, quizzes, renewals, assignment by managers, team progress. [Courses](docs/courses.md) with several lessons, five ready-made ones to start from, and certificates.
   - **Levels and the ticker:** 10 levels for staff, 5 each for team leaders and assistant managers, managers and directors; XP only from real work, training and manager awards. The ticker carries announcements, wins, level-ups and promotions.
   - **Boards:** track vehicles, vacancies, sites, sprints or anything else with columns you choose, as a table, cards, by date or on a roadmap, with comments and mentions. Ready-made apps, such as vehicle maintenance or lettings, set up several linked boards and a dashboard at once. Automations tell people, add tasks and update boards while Biscuit is open, and **All projects** shows which need attention. See [boards-and-workload.md](docs/boards-and-workload.md).
   - **Messages:** channels, replies, mentions and direct messages, linked to the customer, job or invoice they're about, with calls, screen sharing, files, clips, shared documents, automations and bots. Channels can be shared with a customer or supplier (experimental). Private ones are encrypted. See [messages.md](docs/messages.md).
@@ -115,7 +117,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).
-- **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
+- **Team sync (beta):** colleagues share records through a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
 
 ## Capability register
@@ -166,7 +168,7 @@ What has actually been proven, and how. Updated for every release.
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
 - Joining a busy team from summaries: automated tests, including 30 random histories compared with reading every file, plus a run in Chrome on a production build with a simulated Google Drive (28 December 2026): 660 customers from 60 files and 6 summaries. Not yet on a real Google or Microsoft account.
 - A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
-- Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR course.
+- Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR course, and no health and safety professional has checked the safety one.
 - Promo codes and loyalty: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Pipelines of your own: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or in a real business.
 - Ordering in the customer portal: automated tests, including two computers confirming the same order offline, plus one person's run of the whole journey in Chrome on a production build, with the portal on Cloudflare's own runtime, run locally (27 December 2026, made-up data). Not yet on a deployed portal, by two people through team sync, or by anyone trying to break it.
@@ -272,7 +274,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | :--- | :--- |
 | Your business records | This browser (IndexedDB), with verified backups to your own Google Drive, OneDrive, folder or server |
 | The sample business | This browser only, in a database of its own. It can't be backed up or shared, and it's deleted when you leave |
-| Shared records, when team sync is on | Also a Google Drive folder, a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
+| Shared records, when team sync is on | Also a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
 | Call recordings and documents | Your Google Drive or OneDrive |
 | What was said on calls | This browser, for 90 days unless you change it, and your backups. In the team's shared space only if you share that call |
 | Sign-in tokens for Google, Microsoft and HMRC | Encrypted, in HttpOnly cookies the page can't read |
@@ -300,7 +302,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 | Service | What it does | Needs |
 | :--- | :--- | :--- |
-| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email, team sync | Google OAuth client |
+| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email. Team sync only on a copy you run yourself ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync)) | Google OAuth client |
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
 | Companies House | Company search and details | `COMPANIES_HOUSE_API_KEY` |
