@@ -34,7 +34,7 @@ import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
-import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
+import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, SWITCH_ID as LEDGER_SWITCH_ID, setLedgerSharing, settleLedger } from './ledgerSync';
 import { joinRates, mergeRates, sendRates, takeRates, TAX_RATES } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
 import { home } from '../homeCurrency';
@@ -365,6 +365,12 @@ interface Saved {
   newHere?: boolean;
   /** Somebody's said the books have moved, and they're still here. Nothing about money is sent or dropped meanwhile. `sending`: they've gone, so what was done here since goes out before anything's dropped. */
   doubt?: 'waiting' | 'sending';
+  /**
+   * Whether this computer's books may go to the space while the accounts are shared.
+   * The switch is a shared record, so anyone who can write to the space can set it.
+   * Missing before there was a question: then it's yes if it was sharing already.
+   */
+  agreed?: boolean;
   /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
   scheme?: string;
   /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
@@ -379,6 +385,19 @@ async function loadSaved(s: TeamSyncSettings): Promise<Saved> {
   const row = await db.syncState.get(stateKey(s));
   if (row?.value) return row.value as Saved;
   return { engine: newSyncState(newRecordId(), s.actor), meta: { known: {} } };
+}
+
+const hasAgreed = (saved: Saved) => saved.agreed ?? saved.scheme !== undefined;
+/**
+ * Whether to ask before following the switch. A computer that only sells has
+ * nothing the invoices don't say already. A director's or Finance's can have all
+ * of the books, and so can one with bank statements on it.
+ */
+async function askFirst(newHere: boolean): Promise<boolean> {
+  const lines = (await db.table('bankLines').toArray()).some((r) => !r.syncHash);
+  if (!['MD', 'Finance'].includes(loadIdentity()?.role || '')) return lines;
+  // Someone who's just joined a team that shares them already, and has none of their own.
+  return !newHere || lines || (await db.table('journalEntries').count()) > 0;
 }
 
 /** The only way one is made here, so every one knows what its folder holds. Each folder has an engine and notes of its own, and never sees the other's. */
@@ -499,6 +518,8 @@ export interface TeamSyncStatus {
   conflicts: SyncedRecord[];
   /** Whether this space shares the ledger and bank lines, and who switched it. Null until the first sync says. */
   ledger: LedgerSharing | null;
+  /** Somebody's switched on sharing the accounts, and nobody here has said yes, so this computer's haven't gone anywhere. `name` is what they typed, and `by` is who the storage says it was. */
+  ledgerAsk?: { name: string; by: string; entries: number; lines: number } | null;
   /** The team's VAT number, and this device's if it's a different one. Null until someone shares one. */
   vat: (SharedVatNumber & { differs?: string }) | null;
   /** Who last changed the team's business details, and which of this device's are different. Null until someone shares some. */
@@ -698,7 +719,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
       // invoice without its entries for a minute, never the other way round.
-      const shareLedger = !!money && ready(money) && (!!ledgerSharing(money.engine, money.place.spaceId)?.on
+      // Choosing the books' own folder was saying yes. In the one everyone uses, a person says it.
+      const follows = money !== everyone || hasAgreed(saved) || !(await askFirst(newHere));
+      const shareLedger = !!money && ready(money) && ((follows && !!ledgerSharing(money.engine, money.place.spaceId)?.on)
         // The switch goes with the books. What was shared from here until then still is, this once.
         || (saved.doubt === 'sending' && !ledgerSharing(engine, s.spaceId) && (await db.table('journalEntries').toArray()).some((r) => !!r.syncHash)));
       let scheme = money?.saved.scheme;
@@ -788,7 +811,9 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
-      const ledger = money ? ledgerSharing(money.engine, money.place.spaceId) : null;
+      const said = money ? ledgerSharing(money.engine, money.place.spaceId) : null, asking = !!said?.on && !follows, ledger = asking ? null : said;
+      // Yes lasts until it's switched off. Switched on again, by whoever, it's asked again.
+      if (money === everyone && !move && !saved.doubt && arrived(everyone)) saved.agreed = !!ledger?.on;
       if (ledger?.on) {
         scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
@@ -894,6 +919,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || Object.values(whole.pulled).some((n) => n > 0)))).map((e) => ({ text: syncErrorText(e, nameOf(e)), sure: e.kind === 'not_found' }))),
         conflicts,
         ledger,
+        ledgerAsk: asking ? { name: said.by, by: money.engine.authorOf(money.engine.get(LEDGER_SWITCH_ID)!), entries: await db.table('journalEntries').count(), lines: await db.table('bankLines').count() } : null,
         vat: vat && { ...vat, differs: vatDiffers },
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
         move: move && { ...move, by: movedBy(engine, s.spaceId), doubt: !!saved.doubt, open: openers(engine, s.spaceId).map(({ who, at }) => ({ who, at })), left: move.state === 'moved' ? notCleaned(engine, s.spaceId) : [] },
@@ -993,8 +1019,18 @@ export function shareLedgerWithTeam(on: boolean, scheme: string, by: string): Pr
     const place = placeOf(s, LEDGER_SWITCH), saved = await loadSaved(place);
     const engine = engineFor(place, storeFor(s), saved);
     setLedgerSharing(engine, place.spaceId, { on, scheme, by, at: new Date().toISOString() });
-    await save(place, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined });
+    await save(place, { ...saved, engine: engine.exportState(), scheme: on ? scheme : undefined, agreed: on });
   }).then(() => runTeamSyncNow().then(() => undefined));
+}
+
+/** The person here says yes: this computer's books go to the space, and the team's come here. */
+export async function agreeToShareLedger(): Promise<void> {
+  await serial(async () => {
+    const s = settingsNow(), { place, saved, engine } = await everyoneNow(s);
+    if (!ledgerSharing(engine, place.spaceId)?.on) throw new Error('Sharing the accounts has been switched off since, so there’s nothing to agree to.');
+    await save(place, { ...saved, agreed: true });
+  });
+  inWords(await runTeamSyncNow());
 }
 
 /** Sets the two-person rule for everyone. Whoever does it first is the one who can change it. */
@@ -1117,6 +1153,7 @@ export async function stopMove(): Promise<void> {
     callOff(engine, at);
     await bringBack(engine, at, saved, !!s.money);
     if (!ledgerSharing(engine, at)) setLedgerSharing(engine, at, { on: true, scheme: saved.scheme ?? 'Standard Accrual', by: loadIdentity()?.name || s.actor || '', at: new Date().toISOString() });
+    saved.agreed = true; // it's this person's own doing
     await save(place, { ...saved, engine: engine.exportState() });
     useSettings(asBefore, s);
   });
@@ -1138,9 +1175,10 @@ export async function dropKept(): Promise<void> {
 
 /** What has to be put right before the books can move. Empty when it's all ready. */
 export async function beforeMoving(): Promise<string[]> {
-  const s = settingsNow(), { place, engine } = await everyoneNow(s), out: string[] = [], at = place.spaceId;
+  const s = settingsNow(), { place, saved, engine } = await everyoneNow(s), out: string[] = [], at = place.spaceId;
   if (moneyMove(engine, at)?.state === 'moved') return ['The books have been moved already.'];
   if (!ledgerSharing(engine, at)?.on) out.push('Share the accounts first, so all of the books are in one place, and let everyone sync.');
+  else if (!hasAgreed(saved)) out.push('Somebody’s switched on sharing the accounts, and this computer’s aren’t shared yet. Answer that first, below.');
   const behind = notReady(engine, at, Date.now(), true);
   if (behind.length) out.push(`These need to open Biscuit again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
   const clashes = teamSyncStatus().conflicts.filter((c) => FOLDER_OF.get(c.entityType) === 'money').length;

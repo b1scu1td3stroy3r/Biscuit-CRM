@@ -24,7 +24,7 @@ export const LEDGER_TABLES: TableSpec[] = [
   { entityType: 'bankLine', table: 'bankLines', key: 'auto', localOnly: ['matchedJournalId'] },
 ];
 export const LEDGER_SWITCH = 'ledgerSharing';
-const SWITCH_ID = 'ledger-sharing';
+export const SWITCH_ID = 'ledger-sharing';
 const HMRC_KEY = 'biscuit_crm_hmrc_settings';
 export const VAT_SCHEME_EVENT = 'biscuit:vat-scheme';
 

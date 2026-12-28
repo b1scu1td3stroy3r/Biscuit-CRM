@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Your books aren't shared until you say so** (28 December 2026)
+- When somebody switches on **Share the accounts**, each director and Finance person is now asked on their own computer before its books go anywhere. Before, anyone who could change files in the team's shared folder could switch it on, and those computers sent their ledger and bank lines without a word.
+- The question shows on every screen, says who the storage says switched it on, and can switch it off for everyone.
+- **Until they answer, the team's figures are without what's on that computer,** so check before a VAT return.
+- Teams already sharing their accounts aren't asked. Everyone should load Biscuit again to get this.
+
 **Small things from a first real business** (28 December 2026)
 - On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
 - Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
