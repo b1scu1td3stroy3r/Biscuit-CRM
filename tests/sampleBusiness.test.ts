@@ -34,6 +34,7 @@ describe('the sample business', () => {
     await b.sample.seedSampleBusiness('2026-12-26');
     expect(await b.db.contacts.count()).toBe(6);
     await b.sample.seedSampleBusiness('2026-12-26'); // opening it again adds nothing
+    expect(await (await import('../packages/storage/src/booksWaiting')).booksWaiting()).toEqual({ waiting: [], left: [] });
     expect(await b.db.contacts.count()).toBe(6);
 
     await expect(b.backup.backupTo({} as any)).rejects.toThrow('sample business');

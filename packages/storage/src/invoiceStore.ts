@@ -40,8 +40,9 @@ export async function currentVatBasis(): Promise<VatBasis> {
  * more than the reference, because a supplier can use the same invoice number
  * and cash-basis payments carry it too.
  */
-async function issueEntries({ id, number }: Pick<Invoice, 'id' | 'number'>): Promise<JournalEntry[]> {
-  const all = await db.journalEntries.where('reference').equals(number).toArray();
+const issueEntries = async (inv: Pick<Invoice, 'id' | 'number'>): Promise<JournalEntry[]> => issueEntriesIn(await db.journalEntries.where('reference').equals(inv.number).toArray(), inv);
+/** The same, out of all the entries with the invoice's number. */
+export function issueEntriesIn(all: JournalEntry[], { id }: Pick<Invoice, 'id'>): JournalEntry[] {
   // Entries that say which invoice they're for are only ever that invoice's.
   return liveEntries(all).filter((e) => (!e.source || e.source === SOURCE.issue(id)) && e.debitAccount === ACCOUNTS.debtors && /^(4|2200)/.test(accountCode(e.creditAccount)) && /^Invoice /.test(e.memo || ''));
 }
@@ -164,6 +165,10 @@ async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'> & 
   });
 }
 
+/** Turns round what was posted when an invoice was issued. */
+export const voidPostings = (inv: Pick<Invoice, 'number'>, issued: JournalEntry[], day: string, createdAt = nowIso()): Omit<JournalEntry, 'id'>[] =>
+  issued.map((e) => ({ ...contentOf(e), debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${inv.number}`, entryDate: day, createdAt }));
+
 /** Voids an unpaid invoice. Reverses exactly what was posted for it, which is nothing for imported or cash-basis invoices. */
 export async function voidInvoice(id: string, today = isoToday()): Promise<Invoice> {
   return db.transaction('rw', db.invoices, db.journalEntries, async () => {
@@ -173,11 +178,9 @@ export async function voidInvoice(id: string, today = isoToday()): Promise<Invoi
     if (latest.status === 'draft') throw new Error('A draft can be deleted instead.');
     if (invoiceTotals(latest).paid > 0) throw new Error('This invoice has payments or credits: raise a credit note instead.');
     const createdAt = nowIso();
-    const reversal = posting((await issueEntries(latest)).map((e) => ({
-      ...contentOf(e), debitAccount: e.creditAccount, creditAccount: e.debitAccount, memo: `Void ${latest.number}`, entryDate: today, createdAt,
-    })), SOURCE.void(id));
+    const reversal = posting(voidPostings(latest, await issueEntries(latest), today, createdAt), SOURCE.void(id));
     if (reversal.length) await db.journalEntries.bulkAdd(reversal as JournalEntry[]);
-    const done: Invoice = { ...latest, status: 'void', updatedAt: createdAt };
+    const done: Invoice = { ...latest, status: 'void', voidedAt: today, updatedAt: createdAt };
     await db.invoices.put(done);
     return done;
   });

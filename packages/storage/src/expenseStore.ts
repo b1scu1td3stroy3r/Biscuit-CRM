@@ -102,6 +102,17 @@ export async function withdrawClaim(id: string): Promise<void> {
 /** The payment has the claim's own ID, so two people approving it apart still make one. */
 export const paymentIdFor = (claimId: string) => `exp-${claimId}`;
 
+/** What an approved claim leaves to pay. */
+export function paymentForClaim(done: ExpenseClaim) {
+  const lines = postedLines(done), gross = claimTotal(done), id = paymentIdFor(done.id);
+  const vat = lines.reduce((t, l) => t + (l.noVatBack ? 0 : Math.round(l.vat * 100)), 0) / 100;
+  return {
+    id, syncId: id, type: 'outgoing', category: EXPENSE_CATEGORY, reference: done.number, counterparty: done.employeeName,
+    grossAmount: gross, vatAmount: vat, netAmount: Math.round((gross - vat) * 100) / 100, status: 'Pending', paymentMethod: 'Bank Transfer',
+    timestamp: done.decidedAt, recordedAt: done.decidedAt, claimId: done.id, expenseLines: lines,
+  };
+}
+
 /** Approves a claim and puts it with the bills to pay. Mileage is worked out again, in case earlier miles have been approved since. */
 export async function approveClaim(id: string, by: string, note?: string): Promise<ExpenseClaim> {
   const payments = db.table('financialTransactions');
@@ -111,14 +122,7 @@ export async function approveClaim(id: string, by: string, note?: string): Promi
     if (c.status !== 'submitted') throw new Error('This claim isn’t waiting for approval any more.');
     const done: ExpenseClaim = { ...priceClaim(c, approvedFor(c, await db.expenseClaims.toArray())), status: 'approved', decidedBy: by, decidedAt: now(), decisionNote: note, updatedAt: now() };
     await db.expenseClaims.put(done);
-    const lines = postedLines(done);
-    const gross = claimTotal(done);
-    const vat = lines.reduce((t, l) => t + (l.noVatBack ? 0 : Math.round(l.vat * 100)), 0) / 100;
-    await payments.put({
-      id: paymentIdFor(id), type: 'outgoing', category: EXPENSE_CATEGORY, reference: done.number, counterparty: done.employeeName,
-      grossAmount: gross, vatAmount: vat, netAmount: Math.round((gross - vat) * 100) / 100, status: 'Pending', paymentMethod: 'Bank Transfer',
-      timestamp: done.decidedAt, recordedAt: done.decidedAt, claimId: id, expenseLines: lines,
-    });
+    await payments.put(paymentForClaim(done));
     return done;
   });
 }

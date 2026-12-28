@@ -89,7 +89,8 @@ import { AmountDue, CURRENCIES, Invoice, agedDebtors, amountsDue, belongsTo, cre
 import { invoiceForContact, issueInvoice, leaveCashAccounting, mirrorToContact, payInvoice } from '../packages/storage/src/invoiceStore';
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
-import { CreditNote, isRefundTo, Refund, REFUND_CATEGORY } from '../packages/storage/src/creditNotes';
+import BooksWaiting from './BooksWaiting';
+import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKnown } from '../packages/storage/src/creditNotes';
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -596,7 +597,7 @@ export default function FinanceDesk({
     onContactUpdated();
   };
 
-  const refunds = transactions.filter((t) => t.category === REFUND_CATEGORY) as unknown as Refund[];
+  const refunds: KnownRefund[] = refundsKnown(creditNotes, transactions.filter((t) => t.category === REFUND_CATEGORY) as unknown as Refund[]);
 
   // After a credit note is saved (creditNotes.ts does the money and stock)
   const handleCreditNoteIssued = async (note: CreditNote, changed: Invoice[]) => {
@@ -1271,6 +1272,7 @@ export default function FinanceDesk({
       {/* VIEW 1: DASHBOARD OVERVIEW */}
       {activeTab !== 'reconciliation' && <StatementFolder onOpen={() => setActiveTab('reconciliation')} onPicked={onContactUpdated} />}
       {activeTab === 'dashboard' && <PayrollDue onOpen={() => setActiveTab('payroll')} />}
+      {(['dashboard', 'ledger', 'reports', 'tax_hmrc', 'accountant', 'income_tax'] as string[]).includes(activeTab) && <BooksWaiting canAdd={canEditTax} />}
       {activeTab === 'dashboard' && <AskBiscuit onOpen={setActiveTab} />}
       {activeTab === 'dashboard' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

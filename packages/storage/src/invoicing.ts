@@ -77,6 +77,8 @@ export interface Invoice {
   payLink?: import('./payLinks').PayLink;
   /** Lead source carried from the deal, for campaign attribution. */
   source?: string;
+  /** The day it was voided, which is when that counts in the books. */
+  voidedAt?: string;
   /** Moved in from another system: its sale was already in that system's books, so Biscuit doesn't post it again. */
   importedFrom?: string;
   createdAt: string;

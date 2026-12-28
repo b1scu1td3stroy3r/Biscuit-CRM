@@ -12,6 +12,7 @@ import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import AskBiscuit from './AskBiscuit';
 import StatementFolder from './StatementFolder';
 import { PayrollDue } from './PayrollPanel';
+import BooksWaiting from './BooksWaiting';
 import { moneySummary } from '../packages/storage/src/simpleView';
 import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
@@ -56,6 +57,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
       <h2 className="text-lg font-bold">Money</h2>
       <StatementFolder onOpen={() => onOpen('reconciliation')} />
       <PayrollDue onOpen={() => onOpen('payroll')} />
+      <BooksWaiting />
       <AskBiscuit onOpen={(s) => (s === 'invoices' ? onInvoices() : onOpen(s))} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(([label, amount, note]) => (
