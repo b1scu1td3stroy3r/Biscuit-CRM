@@ -247,12 +247,12 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
           <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-100">1:1 with {person.name}</h3>
             <p className="text-[11px] text-slate-400">With team sync on, anyone who can open the shared space can read these notes. Keep anything private in Appraisals, which stay on this computer.</p>
-            <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
+            <div className="flex gap-2 items-center text-[11px] text-slate-400">Date <input aria-label="Date" type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></div>
             <textarea aria-label="1:1 notes" rows={3} className={input} placeholder="How it went, wins, worries, support needed" value={note.notes} onChange={(e) => setNote({ ...note, notes: e.target.value })} />
             {note.actions.map((a, i) => (
               <div key={i} className="flex gap-2 items-center">
                 <input aria-label={`Action ${i + 1}`} className={input} value={a.text} placeholder="Action" onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, text: e.target.value } : x) })} />
-                <select value={a.owner} onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, owner: e.target.value as any } : x) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs text-slate-200"><option value="employee">{person.name}</option><option value="manager">Me</option></select>
+                <select aria-label="Who will do it" value={a.owner} onChange={(e) => setNote({ ...note, actions: note.actions.map((x, j) => j === i ? { ...x, owner: e.target.value as any } : x) })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs text-slate-200"><option value="employee">{person.name}</option><option value="manager">Me</option></select>
               </div>
             ))}
             <div className="flex gap-2">

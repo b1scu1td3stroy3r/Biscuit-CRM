@@ -320,7 +320,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-white">Preview</span>
-              <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-300 max-w-[60%]" value={previewId ?? ''} onChange={e => setPreviewId(e.target.value ? Number(e.target.value) : undefined)}>
+              <select aria-label="Preview for" className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-300 max-w-[60%]" value={previewId ?? ''} onChange={e => setPreviewId(e.target.value ? Number(e.target.value) : undefined)}>
                 <option value="">{seg.included[0] ? `${seg.included[0].name}` : 'Example person'}</option>
                 {seg.included.slice(1, 50).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
@@ -404,13 +404,13 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
                   <tr key={c.id}>
                     <td className="py-2 px-3"><div className="font-bold text-white">{c.company || c.name}</div><div className="text-[10px] text-slate-500">{c.name} · {c.email || 'no email'}</div></td>
                     <td className="py-2 px-3">
-                      <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={isOut ? 'opted_out' : c.marketingConsent || 'unknown'} onChange={e => setConsent(c, e.target.value as Consent)}>
+                      <select aria-label={`Consent for ${c.name}`} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={isOut ? 'opted_out' : c.marketingConsent || 'unknown'} onChange={e => setConsent(c, e.target.value as Consent)}>
                         {(Object.keys(CONSENT_LABELS) as Consent[]).map(k => <option key={k} value={k}>{CONSENT_LABELS[k]}</option>)}
                       </select>
                     </td>
                     <td className="py-2 px-3 text-[10px] text-slate-500">{c.consentSource ? `${c.consentSource}${c.consentAt ? `, ${c.consentAt.slice(0, 10)}` : ''}` : '—'}</td>
                     <td className="py-2 px-3">
-                      <select className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={c.leadSource || ''} onChange={e => setSource(c, e.target.value)}>
+                      <select aria-label={`Where ${c.name} came from`} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={c.leadSource || ''} onChange={e => setSource(c, e.target.value)}>
                         <option value="">Not set</option>
                         {[...new Set([...(c.leadSource && !sourceOptions.includes(c.leadSource) ? [c.leadSource] : []), ...sourceOptions])].map(s => <option key={s} value={s}>{s}</option>)}
                       </select>

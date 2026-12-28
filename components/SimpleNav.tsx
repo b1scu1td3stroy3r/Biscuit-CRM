@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckSquare, FileText, MoreHorizontal, PoundSterling, Receipt, Users, X } from 'lucide-react';
 import BiscuitLogo from './BiscuitLogo';
+import DisplayButton from './DisplaySettings';
 
 const TABS = [
   { id: 'customers', label: 'Customers', icon: Users },
@@ -49,9 +50,10 @@ export default function SimpleNav({ view, business, badge, online, onOpen, more,
           <h1 className="flex items-center gap-2 text-xl md:text-2xl font-extrabold tracking-tight"><BiscuitLogo /> Biscuit CRM</h1>
           {badge ? <div className="mt-1">{badge}</div> : business && <p className="truncate text-sm text-slate-400">{business}</p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!online && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">Offline: changes saved here</span>}
           {children}
+          <DisplayButton />
         </div>
       </header>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-700 bg-slate-950 px-1 pb-[env(safe-area-inset-bottom)] md:static md:mb-6 md:gap-1 md:rounded-xl md:border md:border-slate-800 md:bg-slate-900/90 md:p-1">

@@ -237,7 +237,7 @@ export default function DealDetailDrawer({
                 <p className="text-xs text-slate-400">{contact.company || 'Private Client'}</p>
               </div>
 
-              <button 
+              <button aria-label="Close" 
                 onClick={onClose}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
               >
@@ -354,7 +354,7 @@ export default function DealDetailDrawer({
                             <div className="mt-2 p-2.5 rounded-lg bg-slate-900 border border-slate-700 space-y-2">
                               <p className="text-[11px] font-semibold text-slate-300">Log this call</p>
                               <div className="grid grid-cols-2 gap-2">
-                                <select
+                                <select aria-label="How the call went"
                                   value={callOutcome}
                                   onChange={(e) => { const o = e.target.value as CallLog['outcome']; setCallOutcome(o); setCallNext(suggestedNextStep(o)); }}
                                   className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
@@ -430,7 +430,7 @@ export default function DealDetailDrawer({
                     <form onSubmit={handleSaveContact} className="space-y-3.5">
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Stage</label>
-                        <select
+                        <select aria-label="Stage"
                           value={formData.stage}
                           onChange={(e) => setFormData({ ...formData, stage: e.target.value as any })}
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200"
@@ -444,7 +444,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Contact Name</label>
-                        <input
+                        <input aria-label="Contact Name"
                           type="text"
                           value={formData.name || ''}
                           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -454,7 +454,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Company</label>
-                        <input
+                        <input aria-label="Company"
                           type="text"
                           value={formData.company || ''}
                           onChange={(e) => setFormData({ ...formData, company: e.target.value })}
@@ -464,7 +464,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Email</label>
-                        <input
+                        <input aria-label="Email"
                           type="email"
                           value={formData.email || ''}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -474,7 +474,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Phone</label>
-                        <input
+                        <input aria-label="Phone"
                           type="text"
                           value={formData.phone || ''}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -484,7 +484,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Account Manager</label>
-                        <input
+                        <input aria-label="Account Manager"
                           type="text"
                           value={formData.accountManager || ''}
                           onChange={(e) => setFormData({ ...formData, accountManager: e.target.value })}
@@ -494,7 +494,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Billing Address</label>
-                        <textarea
+                        <textarea aria-label="Billing Address"
                           rows={2}
                           value={formData.billingAddress || ''}
                           onChange={(e) => setFormData({ ...formData, billingAddress: e.target.value })}
@@ -504,7 +504,7 @@ export default function DealDetailDrawer({
 
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Shipping Address</label>
-                        <textarea
+                        <textarea aria-label="Shipping Address"
                           rows={2}
                           value={formData.shippingAddress || ''}
                           onChange={(e) => setFormData({ ...formData, shippingAddress: e.target.value })}

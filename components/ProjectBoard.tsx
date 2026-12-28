@@ -201,7 +201,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
           <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
+            <select aria-label="Department"
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
               className="bg-transparent text-xs text-slate-300 font-medium focus:outline-hidden cursor-pointer"
@@ -403,7 +403,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
             <div>
               <label className="text-xs text-slate-400 block mb-1">Task</label>
-              <input
+              <input aria-label="Task"
                 type="text"
                 required
                 value={newTaskTitle}
@@ -442,7 +442,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-slate-400 block mb-1">Department</label>
-                <select
+                <select aria-label="Department"
                   value={newTaskDept}
                   onChange={(e) => setNewTaskDept(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
@@ -453,7 +453,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
               <div>
                 <label className="text-xs text-slate-400 block mb-1">Priority</label>
-                <select
+                <select aria-label="Priority"
                   value={newTaskPriority}
                   onChange={(e) => setNewTaskPriority(e.target.value as any)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"
@@ -469,7 +469,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-slate-400 block mb-1">Start Date</label>
-                <input
+                <input aria-label="Start Date"
                   type="date"
                   value={newTaskStartDate}
                   onChange={(e) => setNewTaskStartDate(e.target.value)}
@@ -479,7 +479,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
               <div>
                 <label className="text-xs text-slate-400 block mb-1">Due Date</label>
-                <input
+                <input aria-label="Due Date"
                   type="date"
                   value={newTaskDueDate}
                   onChange={(e) => setNewTaskDueDate(e.target.value)}
@@ -490,7 +490,7 @@ export default function ProjectBoard({ currentUser }: ProjectBoardProps) {
 
             <div>
               <label className="text-xs text-slate-400 block mb-1">Has to wait for</label>
-              <select
+              <select aria-label="Has to wait for"
                 value={newTaskDep}
                 onChange={(e) => setNewTaskDep(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-hidden"

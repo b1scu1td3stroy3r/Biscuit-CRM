@@ -1063,7 +1063,7 @@ export default function FinanceDesk({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="text-[10px] text-slate-400 uppercase font-mono">Bank Name</label>
-              <input
+              <input aria-label="Bank Name"
                 type="text"
                 placeholder="e.g. Barclays Business / NatWest"
                 disabled={!canEditTax}
@@ -1074,7 +1074,7 @@ export default function FinanceDesk({
             </div>
             <div>
               <label className="text-[10px] text-slate-400 uppercase font-mono">Sort Code</label>
-              <input
+              <input aria-label="Sort Code"
                 type="text"
                 placeholder="00-00-00"
                 disabled={!canEditTax}
@@ -1085,7 +1085,7 @@ export default function FinanceDesk({
             </div>
             <div>
               <label className="text-[10px] text-slate-400 uppercase font-mono">Account Number</label>
-              <input
+              <input aria-label="Account Number"
                 type="text"
                 placeholder="8 Digits"
                 disabled={!canEditTax}
@@ -1416,7 +1416,7 @@ export default function FinanceDesk({
                         )}
                       </td>
                       <td data-label="Terms" className="py-3 px-3 align-middle">
-                        <select
+                        <select aria-label="Credit terms"
                           value={contact.creditTerms || 'Net 30'}
                           onChange={(e) => handleUpdateCreditStatus(contact, { creditTerms: e.target.value as any })}
                           className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-hidden focus:border-purple-400"
@@ -1821,7 +1821,7 @@ export default function FinanceDesk({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <select aria-label="VAT quarter"
                     value={taxQuarter}
                     onChange={(e) => setTaxQuarter(e.target.value as any)}
                     className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-bold focus:outline-hidden focus:border-purple-400"
@@ -1843,7 +1843,7 @@ export default function FinanceDesk({
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                   <label className="text-[10px] uppercase font-bold text-slate-500 block">VAT Registration Number (VRN)</label>
-                  <input
+                  <input aria-label="VAT Registration Number (VRN)"
                     type="text"
                     value={hmrcSettings.vrn}
                     onChange={(e) => handleSaveHmrcSettings({ vrn: e.target.value })}
@@ -1852,7 +1852,7 @@ export default function FinanceDesk({
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                   <label className="text-[10px] uppercase font-bold text-slate-500 block">PAYE Employer Ref</label>
-                  <input
+                  <input aria-label="PAYE Employer Ref"
                     type="text"
                     value={hmrcSettings.payeRef}
                     onChange={(e) => handleSaveHmrcSettings({ payeRef: e.target.value })}
@@ -1861,7 +1861,7 @@ export default function FinanceDesk({
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                   <label className="text-[10px] uppercase font-bold text-slate-500 block">Corporation Tax UTR</label>
-                  <input
+                  <input aria-label="Corporation Tax UTR"
                     type="text"
                     value={hmrcSettings.utr}
                     onChange={(e) => handleSaveHmrcSettings({ utr: e.target.value })}
@@ -1870,7 +1870,7 @@ export default function FinanceDesk({
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                   <label className="text-[10px] uppercase font-bold text-slate-500 block">VAT Scheme</label>
-                  <select
+                  <select aria-label="VAT Scheme"
                     value={vatBasis === 'cash' ? 'Cash Accounting' : 'Standard Accrual'}
                     onChange={(e) => changeVatBasis(e.target.value === 'Cash Accounting' ? 'cash' : 'invoice')}
                     className="mt-1 bg-transparent text-xs font-semibold text-white w-full focus:outline-hidden cursor-pointer"
@@ -2172,7 +2172,7 @@ export default function FinanceDesk({
                     <h4 className="font-bold text-white text-sm flex items-center gap-2">
                       <HeartHandshake className="w-4 h-4 text-rose-400" /> Log Donor Gift & Gift Aid Declaration
                     </h4>
-                    <button onClick={() => setIsNewGiftAidModalOpen(false)} className="text-slate-400 hover:text-white p-1">
+                    <button aria-label="Close" onClick={() => setIsNewGiftAidModalOpen(false)} className="text-slate-400 hover:text-white p-1">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
@@ -2180,7 +2180,7 @@ export default function FinanceDesk({
                   <div className="space-y-3">
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Donor Full Name</label>
-                      <input
+                      <input aria-label="Donor Full Name"
                         type="text"
                         value={newDonation.donorName}
                         onChange={(e) => setNewDonation({ ...newDonation, donorName: e.target.value })}
@@ -2189,7 +2189,7 @@ export default function FinanceDesk({
                     </div>
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Donor House Address</label>
-                      <input
+                      <input aria-label="Donor House Address"
                         type="text"
                         value={newDonation.donorAddress}
                         onChange={(e) => setNewDonation({ ...newDonation, donorAddress: e.target.value })}
@@ -2199,7 +2199,7 @@ export default function FinanceDesk({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">UK Postcode</label>
-                        <input
+                        <input aria-label="UK Postcode"
                           type="text"
                           value={newDonation.donorPostcode}
                           onChange={(e) => setNewDonation({ ...newDonation, donorPostcode: e.target.value })}
@@ -2208,7 +2208,7 @@ export default function FinanceDesk({
                       </div>
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Gift Amount (£)</label>
-                        <input
+                        <input aria-label="Gift Amount"
                           type="number"
                           value={newDonation.donationAmount}
                           onChange={(e) => setNewDonation({ ...newDonation, donationAmount: Number(e.target.value) || 0 })}
@@ -2218,7 +2218,7 @@ export default function FinanceDesk({
                     </div>
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Donation Date</label>
-                      <input
+                      <input aria-label="Donation Date"
                         type="date"
                         value={newDonation.donationDate}
                         onChange={(e) => setNewDonation({ ...newDonation, donationDate: e.target.value })}
@@ -2300,7 +2300,7 @@ export default function FinanceDesk({
                   Paying <span className="text-white font-bold">{payingTransaction.counterparty}</span> &bull; {payingTransaction.reference}
                 </p>
               </div>
-              <button onClick={() => setPayingTransaction(null)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setPayingTransaction(null)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2365,7 +2365,7 @@ export default function FinanceDesk({
                   {payingTransaction.category !== EXPENSE_CATEGORY && <PayByHandNote name={payingTransaction.counterparty} />}
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Remittance Reference</label>
-                    <input
+                    <input aria-label="Remittance Reference"
                       type="text"
                       placeholder="e.g. BACS-PO-2026-003"
                       value={bankDetails.remittanceRef}
@@ -2378,7 +2378,7 @@ export default function FinanceDesk({
                 <div className="space-y-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-300 mb-1">Bank Auth Code (Optional)</label>
-                      <input
+                      <input aria-label="Bank Auth Code (Optional)"
                         type="text"
                         placeholder="AUTH-9281"
                         value={cardDetails.authCode}
@@ -2422,7 +2422,7 @@ export default function FinanceDesk({
                   Record supplier PDF bill to queue for Finance settlement and VAT reclaim.
                 </p>
               </div>
-              <button onClick={() => setIsNewInvoiceModalOpen(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setIsNewInvoiceModalOpen(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2450,7 +2450,7 @@ export default function FinanceDesk({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier / Vendor Name</label>
-                <input
+                <input aria-label="Supplier / Vendor Name"
                   type="text"
                   required
                   placeholder="e.g. Supplier Name Ltd"
@@ -2464,7 +2464,7 @@ export default function FinanceDesk({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Supplier Invoice No.</label>
-                  <input
+                  <input aria-label="Supplier Invoice No."
                     type="text"
                     required
                     placeholder="INV-94812"
@@ -2475,7 +2475,7 @@ export default function FinanceDesk({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Matching PO Number</label>
-                  <input
+                  <input aria-label="Matching PO Number"
                     type="text"
                     placeholder="PO-2026-003"
                     value={newInvoiceForm.poReference}
@@ -2488,6 +2488,7 @@ export default function FinanceDesk({
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Net Invoice Amount{newInvoiceForm.currency === 'GBP' ? ' (£)' : ` (${newInvoiceForm.currency})`}</label>
                 <input
+                  aria-label="Net invoice amount"
                   type="number"
                   step="0.01"
                   min="0.01"
@@ -2617,7 +2618,7 @@ export default function FinanceDesk({
                   {chSelectedContact.company || chSelectedContact.name}
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setChSelectedContact(null)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg"
               >
@@ -2648,7 +2649,7 @@ export default function FinanceDesk({
                   Deducts from gross revenue and enters in audit ledger.
                 </p>
               </div>
-              <button onClick={() => setIsOutgoingModalOpen(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setIsOutgoingModalOpen(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2656,7 +2657,7 @@ export default function FinanceDesk({
             <form onSubmit={handleRecordOutgoing} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Payee / Supplier</label>
-                <input
+                <input aria-label="Payee / Supplier"
                   type="text"
                   required
                   placeholder="e.g. Packaging Supply Co."
@@ -2668,7 +2669,7 @@ export default function FinanceDesk({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Amount (£)</label>
-                <input
+                <input aria-label="Amount"
                   type="number"
                   step="0.01"
                   required
@@ -2689,7 +2690,7 @@ export default function FinanceDesk({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Payment Method</label>
-                <select
+                <select aria-label="Payment Method"
                   value={outgoingForm.method}
                   onChange={(e) => setOutgoingForm({ ...outgoingForm, method: e.target.value as any })}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"
@@ -2823,7 +2824,7 @@ export default function FinanceDesk({
                   <Printer className="w-3.5 h-3.5" />
                   Print or save as PDF
                 </button>
-                <button
+                <button aria-label="Close"
                   type="button"
                   onClick={() => setShowStatutoryModal(false)}
                   className="p-1 text-slate-400 hover:text-slate-200 rounded-lg"

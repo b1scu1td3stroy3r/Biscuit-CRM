@@ -65,7 +65,7 @@ export default function DepartmentToolsModal({ departments, extras, onClose, onS
       >
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-base font-bold text-white">Department Tool Access</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-white text-sm">✕</button>
         </div>
         <p className="text-xs text-slate-500 mb-4">
           Grant extra operational tools to a department. Sensitive surfaces (finance, user roster,

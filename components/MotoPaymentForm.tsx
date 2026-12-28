@@ -145,7 +145,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
         <label className="block text-xs font-semibold text-slate-300 mb-1">
           Total Charge (£)
         </label>
-        <input
+        <input aria-label="Total Charge"
           type="number"
           step="0.01"
           required
@@ -159,7 +159,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
         <label className="block text-xs font-semibold text-slate-300 mb-1">
           Card Details
         </label>
-        <div className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div className="as-dark w-full bg-slate-950 border border-slate-800 rounded-xl p-3">
           <CardElement
             options={{
               style: {

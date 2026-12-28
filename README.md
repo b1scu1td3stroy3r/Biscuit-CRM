@@ -120,6 +120,8 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Team sync (beta):** colleagues share records through a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
 
+- **Display and accessibility:** light and dark, high contrast, colours for colour blindness, bigger text, more spacing and less movement, on every page. See [accessibility.md](docs/accessibility.md).
+
 ## Capability register
 
 What has actually been proven, and how. Updated for every release.
@@ -342,7 +344,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). The
 
 ## Docs
 
-[Architecture](docs/architecture.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
+[Architecture](docs/architecture.md) · [Accessibility](docs/accessibility.md) · [What's stored where](docs/inventory.md) · [Team sync and access](docs/sync-and-access.md) · [More than one company](docs/several-companies.md) · [Several companies' figures together](docs/head-office.md) · [Groups and bigger companies (design)](docs/groups-and-bigger-companies.md) · [Invoicing](docs/invoicing.md) · [Bank matching](docs/bank-matching.md) · [HMRC VAT](docs/hmrc-vat.md) · [Marketing](docs/marketing.md) · [Ordering in the portal](docs/online-ordering.md) · [Signing contracts in the portal](docs/contract-signing.md) · [Card payments](docs/card-payments.md) · [Leave](docs/hr-leave.md) · [Starters and leavers](docs/starters-leavers.md) · [Stock](docs/stock.md) · [Moving from Xero or QuickBooks](docs/moving-from-xero-quickbooks.md) · [Telephony](docs/telephony.md) · [Migration](docs/migration.md) · [Your own storage](docs/own-storage.md) · [People, management and quotes](docs/people-and-management.md)
 
 ## Local development
 

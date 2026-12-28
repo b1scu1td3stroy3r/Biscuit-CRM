@@ -273,7 +273,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
             <p className="text-[10px] text-slate-500">Leave all unticked to assign it by hand from My team.</p>
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="text-[11px] text-slate-400">Quiz (optional) · pass mark <input type="number" min={1} max={100} value={draft.passMark ?? 80} onChange={(e) => setDraft({ ...draft, passMark: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 text-slate-200" />%</legend>
+            <legend className="text-[11px] text-slate-400">Quiz (optional) · pass mark <input aria-label="Pass mark, as a percentage" type="number" min={1} max={100} value={draft.passMark ?? 80} onChange={(e) => setDraft({ ...draft, passMark: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 text-slate-200" />%</legend>
             {(draft.quiz || []).map((q, qi) => <QuestionEditor key={qi} q={q} name={`Question ${qi + 1}`} onChange={(x) => setQuiz(draft.quiz!.map((y, i) => (i === qi ? x : y)))} onRemove={() => setQuiz(draft.quiz!.filter((_, i) => i !== qi))} />)}
             <button onClick={() => setQuiz([...(draft.quiz || []), newQuestion()])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add question</button>
           </fieldset>
