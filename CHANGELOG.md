@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Agreeing to the terms, and what they say** (28 December 2026)
+- Biscuit asks everyone to tick that they agree to the [terms of use](https://biscuitcrm.app/terms) before their business opens: once, and again if the terms change in a way that matters. **You'll see this the next time you open it.** Your records are as you left them, and you can save a copy without agreeing. The sample business doesn't ask.
+- The terms have a £100 limit if the wider one doesn't hold, and say more on calls and staff records, using Biscuit outside the UK, and data that passes through its server.
+- A business can give an address to be emailed about a data breach or a change of processor.
+- Reminders to check the figures next to **Submit VAT return to HMRC**, and the details next to supplier payment files. Biscuit Intelligence says what to do before using marks on staff.
+
 **Make your own apps** (28 December 2026)
 - **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
 - Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.

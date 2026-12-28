@@ -1,15 +1,17 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { DONATE_URL, MAINTAINER, PRIVACY_EMAIL, REPO, SUPPORT_EMAIL } from '../../lib/supportLinks';
 import { pageMetadata } from '../../lib/site';
+import { LIABILITY_CAP } from '../../lib/terms';
 
 export const metadata = pageMetadata('/terms', 'Terms of Use | Biscuit CRM', 'The terms for using Biscuit CRM, free and open-source business software: your data, tax and money, acceptable use and data processing.');
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms of use" updated="27 December 2026">
+    <LegalPage title="Terms of use" updated="28 December 2026">
       <p>
-        These terms cover the hosted copy of Biscuit CRM at biscuitcrm.app. By using it, you agree to them. If you&apos;re using it for
-        a business, you agree for that business and confirm you&apos;re allowed to.
+        These terms cover the hosted copy of Biscuit CRM at biscuitcrm.app. You agree to them by ticking the box
+        before your business opens, or by using anything here that doesn&apos;t need it, such as the sample business. If you&apos;re using Biscuit for
+        a business, you agree for that business and confirm you&apos;re allowed to, or that someone who is has already agreed.
       </p>
       <p>
         Biscuit is made and run by {MAINTAINER}, an individual in England. There is no company behind it. In these terms, &quot;I&quot; means him.
@@ -45,6 +47,21 @@ export default function Terms() {
         <li>Scam check looks for warning signs. It can miss a scam, so a clear result isn&apos;t proof that something is safe.</li>
       </ul>
 
+      <h2>Calls and staff records</h2>
+      <p>If you record calls, write them down or have them marked, or keep staff records in Biscuit, your business decides how that&apos;s done and must follow the law. Before you start:</p>
+      <ul>
+        <li>Tell callers and staff that calls are recorded, written down or marked, and why.</li>
+        <li>Decide your lawful basis for it under UK GDPR, and write it down.</li>
+        <li>Check whether you need a data protection impact assessment, especially if marks could affect someone&apos;s job.</li>
+        <li>Have a person make any decision about someone. Don&apos;t leave it to a score.</li>
+      </ul>
+
+      <h2>Outside the UK</h2>
+      <p>
+        Biscuit&apos;s tax rules, guides and wording are written for the UK. It can follow some other countries&apos; dates and holidays, and use tax rates you type in, but it
+        can&apos;t make a tax return for another country, and no adviser there has checked it. You&apos;re responsible for whether it suits the law where you are.
+      </p>
+
       <h2>Acceptable use</h2>
       <ul>
         <li>Use Biscuit lawfully. That includes data protection law, email marketing law (consent and unsubscribes), and telling people when a call is recorded or written down.</li>
@@ -65,17 +82,24 @@ export default function Terms() {
         <li><strong>What it covers:</strong> passing on requests you make, such as card payments through Stripe, Companies House searches and VAT returns. The data is names, account and invoice numbers, email addresses, amounts and VAT details, about your customers, suppliers and people in your business. It lasts for as long as each request takes, plus the short time the host keeps request logs.</li>
         <li><strong>Your instructions:</strong> I use it only to do what you asked in Biscuit, unless the law requires something else. If so, I&apos;ll tell you first where the law allows. I&apos;ll also say if I think an instruction breaks data protection law.</li>
         <li><strong>Confidentiality and security:</strong> anyone with access to the server must keep it confidential, and it&apos;s protected as the <a href={`${REPO}/blob/main/docs/threat-model.md`}>threat model</a> describes.</li>
-        <li><strong>Other processors:</strong> you agree to Vercel hosting the server. I&apos;ll post any change in the privacy notice before it happens, so you can object or stop using the hosted copy. I stay responsible for what they do with the data.</li>
+        <li><strong>Other processors:</strong> you agree to Vercel hosting the server. I&apos;ll post any change in the privacy notice before it happens, and email the address you&apos;ve given me for notices, so you can object or stop using the hosted copy. I stay responsible for what they do with the data.</li>
+        <li><strong>Services that aren&apos;t my processors:</strong> Stripe, HMRC, Companies House, GOV.UK, postcodes.io, the OpenStreetMap search services and Frankfurter get what you ask Biscuit to send or look up, and handle it under their own terms. The privacy notice says what each one gets.</li>
         <li><strong>Outside the UK:</strong> the server runs in London. If a processor handles data elsewhere, it must be under safeguards UK law accepts.</li>
-        <li><strong>Helping you:</strong> I&apos;ll give reasonable help with people&apos;s data rights, security, breach reports and impact assessments. If I learn of a breach affecting your data, I&apos;ll tell you without undue delay. As there&apos;s no list of who uses Biscuit, that will be on this site unless you&apos;ve given me a contact address at <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</li>
+        <li><strong>Helping you:</strong> I&apos;ll give reasonable help with people&apos;s data rights, and with your duties on security, breach reports and impact assessments under Articles 32 to 36 of UK GDPR. If I learn of a breach affecting your data, I&apos;ll tell you without undue delay.</li>
+        <li><strong>Notices:</strong> please give me an address for notices, so I can email you about a breach or a change of processor. If you don&apos;t, you agree to be told by a notice on this site and in the project&apos;s repository. Send it to <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</li>
         <li><strong>Afterwards:</strong> the server keeps no copy, so there&apos;s nothing to return. Request logs are deleted on the host&apos;s schedule.</li>
-        <li><strong>Checking:</strong> the code is public, and I&apos;ll answer reasonable questions and allow reasonable audits to show these terms are being kept.</li>
+        <li><strong>Checking:</strong> the code is public, and I&apos;ll give you the information you need to show these terms and Article 28 are being kept. You, or an auditor you choose, can also audit how I keep them, with reasonable notice, at your own reasonable expense, and keeping what you learn confidential.</li>
       </ul>
 
       <h2>No warranty, and limits on liability</h2>
       <p>
         Biscuit is free and provided &quot;as is&quot;, without warranty of any kind, as the MIT licence says. To the extent the law allows,
-        I&apos;m not liable for losses from using it or being unable to use it, including lost data, profit or business, tax penalties and interest.
+        I&apos;m not liable for losses from using it or being unable to use it, including lost data, profit or business, tax penalties and interest,
+        and indirect, consequential or punitive losses. No warranties are implied either, including of merchantability, fitness for a particular purpose or non-infringement.
+      </p>
+      <p>
+        <strong>If that doesn&apos;t hold:</strong> if a court decides that any of the paragraph above doesn&apos;t apply, the most I can owe you in total, for everything connected with Biscuit,
+        is {LIABILITY_CAP}. This limit is a separate term, so it still applies if the paragraph above can&apos;t be enforced.
       </p>
       <p>
         Nothing in these terms limits liability that cannot be limited by law, such as for fraud, or for death or injury caused by negligence. If you&apos;re using Biscuit as a consumer, your legal rights aren&apos;t affected.
@@ -83,7 +107,7 @@ export default function Terms() {
 
       <h2>Changes, law and contact</h2>
       <ul>
-        <li>Changes are made in the open, and the date above is updated. <a href={`${REPO}/commits/main/app/terms/page.tsx`}>See every version</a>. If you carry on using Biscuit after a change, the new terms apply. If you don&apos;t agree with it, stop using the hosted copy and take your records with you.</li>
+        <li>Changes are made in the open, and the date above is updated. <a href={`${REPO}/commits/main/app/terms/page.tsx`}>See every version</a>. If a change matters to you, Biscuit says what&apos;s new and asks you to agree before it opens again. If you don&apos;t agree, stop using the hosted copy. You can save a copy of your records from that page first.</li>
         <li>You can stop at any time. There&apos;s no account with me to close.</li>
         <li>If part of these terms can&apos;t be enforced, the rest still applies.</li>
         <li>These terms are governed by the law of England and Wales, and its courts deal with disputes. If you&apos;re a consumer elsewhere, you can also use your local courts.</li>
