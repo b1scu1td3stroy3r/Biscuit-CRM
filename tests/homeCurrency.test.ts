@@ -38,7 +38,7 @@ const BRITISH = new Set([
 it('no other screen writes pounds itself', () => {
   const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : [join(d, e.name)]));
   const bad = [...files('components'), ...files('packages/storage/src')].filter((f) => /\.tsx?$/.test(f) && !BRITISH.has(f.split(/[\\/]/).pop()!)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => {
-    const code = l.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)(\/\/|\*).*$/, '').replace(/\/(?:\\.|\[(?:\\.|[^\]])*\]|[^/\s[])+\/[a-z]*/g, ''); // comments and patterns
+    const code = l.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)(\/\/|\*).*$/, '').replace(/(?<=[(=&|!] ?)\/[^/\n]*\/[a-z]*/g, ''); // comments and patterns
     return /£\$?\{|£\d|\(£|'£'|£\s*</.test(code) || /style: 'currency', currency: 'GBP'/.test(code) ? [`${f}:${i + 1}`] : [];
   }));
   expect(bad).toEqual([]);
