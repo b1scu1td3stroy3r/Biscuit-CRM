@@ -113,7 +113,7 @@ export function OwnFieldsForm({ value, onChange }: { value?: OwnField[]; onChang
       </div>
       {(Object.keys(OWN_ON) as OwnOn[]).map((on) => { const here = fieldsOn(fields, on), gone = fields.filter((f) => f.on === on && f.off); return (
         <div key={on} className="space-y-2 border-t border-slate-800 pt-2">
-          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add a field to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_OWN} onClick={() => onChange([...fields, { id: newOwnId(), on, label: '', type: 'text' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add field</button></div>
+          <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-slate-200">{OWN_ON[on]}</h4><button aria-label={`Add field to ${OWN_ON[on].toLowerCase()}`} disabled={here.length >= MAX_OWN} onClick={() => onChange([...fields, { id: newOwnId(), on, label: '', type: 'text' }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="h-3.5 w-3.5" /> Add field</button></div>
           {here.map((f, i) => { const at = `${OWN_ON[on]} field ${i + 1}`; return (
             <div key={f.id} className="space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">

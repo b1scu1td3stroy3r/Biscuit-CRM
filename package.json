@@ -11,6 +11,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check:accessibility": "node scripts/check-accessibility.mjs",
     "predev": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs",
     "prebuild": "node scripts/copy-ocr.mjs && node scripts/build-extension.mjs",
     "test:browser": "playwright test"
@@ -35,7 +36,9 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
     "fake-indexeddb": "^6.2.9",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.4.47",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

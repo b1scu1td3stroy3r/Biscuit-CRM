@@ -76,14 +76,14 @@ export default function WorkspaceConfigModal({ baseStages, overrides, onClose, o
                   </button>
                 )}
               </div>
-              <input
+              <input aria-label={`Name for the ${s.label} step`}
                 type="text"
                 value={draft[s.key]?.label ?? ''}
                 placeholder={s.label}
                 onChange={(e) => set(s.key, 'label', e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-hidden focus:border-amber-400"
               />
-              <input
+              <input aria-label={`Description of the ${s.label} step`}
                 type="text"
                 value={draft[s.key]?.desc ?? ''}
                 placeholder={s.desc}

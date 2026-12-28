@@ -153,6 +153,8 @@ declare global {
 
 type ViewTabType = 'kanban' | 'table' | 'gantt' | 'templates' | 'hub' | 'finance' | 'roster' | 'telephony' | 'intelligence' | 'mailchimp' | 'import' | 'procurement' | 'customer-services' | 'operations' | 'it_helpdesk' | 'management' | 'quotes' | 'tasks' | 'scam-check' | 'jobs' | 'till' | 'warehouse' | 'making' | 'boards' | 'contracts' | 'documents' | 'forms' | 'messages' | 'dashboards' | 'customers' | 'invoices' | 'money'; // the last three belong to the simple view
 
+const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
+
 const DEPARTMENT_CONFIG: Record<DepartmentRole, { label: string; icon: any; color: string; defaultTab: ViewTabType; allowedTabs: ViewTabType[] }> = {
   MD: { 
     label: 'Managing Director (Executive All-Access)', 
@@ -1269,8 +1271,8 @@ function Dashboard() {
     );
   }
 
-  const screenName = moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label
-    || ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks' } as Record<string, string>)[viewMode] || 'Screen';
+  const screenName = ({ kanban: 'Pipeline', table: 'All customers', quotes: 'Quotes', invoices: 'Invoices', customers: 'Customers', money: 'Money', tasks: 'Tasks', management: 'Management', hub: 'Employee Hub', roster: 'Your team', finance: 'Finance', procurement: 'Suppliers and purchase orders', 'customer-services': 'Customer service' } as Record<string, string>)[viewMode]
+    || moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label || 'Screen';
 
   return (
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
@@ -1380,11 +1382,11 @@ function Dashboard() {
 
           <button
             onClick={() => setIsCommandOpen(true)}
-            aria-label="Search and commands"
+            aria-label={`Search, ${SEARCH_KEY}`}
             className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-400 transition"
           >
             <Search className="w-3.5 h-3.5" />
-            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">⌘K</kbd>
+            <kbd className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-sm border border-slate-700">{SEARCH_KEY}</kbd>
           </button>
           <DisplayButton />
           {messagesButton}

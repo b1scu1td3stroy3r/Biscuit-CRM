@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
 import About from '../app/about/page';
+import Accessibility from '../app/accessibility/page';
 import Faq from '../app/faq/page';
 import { ON_FRONT_PAGE, TOPICS } from '../components/Questions';
 import Privacy from '../app/privacy/page';
@@ -86,7 +87,7 @@ describe('what search engines are told', () => {
   });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/faq', '/about', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/faq', '/about', '/accessibility', '/privacy', '/terms']);
   });
 });
 
@@ -94,14 +95,14 @@ describe('about, privacy and terms', () => {
   const page = (p: () => React.ReactNode) => renderToStaticMarkup(createElement(p));
   it('say who is responsible and how to complain, and link to each other', () => {
     const privacy = page(Privacy), terms = page(Terms);
-    for (const html of [privacy, terms, page(About)]) for (const path of ['/about', '/privacy', '/terms']) expect(html).toContain(`href="${path}"`);
+    for (const html of [privacy, terms, page(About), page(Accessibility)]) for (const path of ['/about', '/accessibility', '/privacy', '/terms']) expect(html).toContain(`href="${path}"`);
     expect(privacy).toMatch(/within 30 days/);
     expect(privacy).toContain('Limited Use');
     expect(privacy).toContain('href="/terms#processing"');
     expect(terms).toContain('id="processing"');
   });
   it('never show a personal email address', () => {
-    for (const p of [Privacy, Terms, About]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
+    for (const p of [Privacy, Terms, About, Accessibility]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
   });
   // If this fails, Biscuit asks people for something new: say so in the privacy notice's permissions table, then change it here.
   it('cover every permission Biscuit asks Google and Microsoft for', () => {
