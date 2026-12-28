@@ -4,14 +4,14 @@
 // More. On a phone the tabs sit at the bottom, in reach of a thumb.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckSquare, FileText, MoreHorizontal, PoundSterling, Receipt, Users, X } from 'lucide-react';
+import { CheckSquare, FileText, MoreHorizontal, PoundSterling, ReceiptText, Users, X } from 'lucide-react';
 import BiscuitLogo from './BiscuitLogo';
 import DisplayButton from './DisplaySettings';
 
 const TABS = [
   { id: 'customers', label: 'Customers', icon: Users },
   { id: 'quotes', label: 'Quotes', icon: FileText },
-  { id: 'invoices', label: 'Invoices', icon: Receipt },
+  { id: 'invoices', label: 'Invoices', icon: ReceiptText },
   { id: 'money', label: 'Money', icon: PoundSterling },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
 ] as const;
@@ -42,7 +42,7 @@ export default function SimpleNav({ view, business, badge, online, onOpen, more,
     return () => { window.removeEventListener('keydown', key); back?.focus?.(); };
   }, [open]);
   const inMore = !TABS.some((t) => t.id === view);
-  const tab = (on: boolean) => `flex flex-1 md:flex-none flex-col md:flex-row items-center justify-center gap-1 md:gap-2 rounded-lg px-1 md:px-4 py-2 text-xs md:text-sm font-semibold ${on ? 'text-amber-300 md:bg-amber-500 md:text-slate-950' : 'text-slate-300 hover:text-white'}`;
+  const tab = (on: boolean) => `flex flex-1 md:flex-none flex-col md:flex-row items-center justify-center gap-1 md:gap-2 rounded-lg px-0 md:px-4 py-2 text-[min(0.75rem,3.1vw)] md:text-sm font-semibold ${on ? 'text-amber-300 md:bg-amber-500 md:text-slate-950' : 'text-slate-300 hover:text-white'}`;
   return (
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">

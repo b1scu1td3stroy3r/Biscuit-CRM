@@ -385,6 +385,8 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         </div>
       )}
 
+      {filter === 'open' && shown.some(i => i.status === 'draft') && <p className="text-xs text-slate-400">Drafts are listed here too, but nobody owes them until you press Issue or Send.</p>}
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">

@@ -1814,7 +1814,7 @@ function Dashboard() {
         {hasTill && (
           <button
             onClick={() => setViewMode('till')} aria-current={viewMode === 'till' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'till' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <ShoppingBasket className="w-3.5 h-3.5 text-emerald-400" /> Till
           </button>
@@ -1823,7 +1823,7 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('making')) && (
           <button
             onClick={() => setViewMode('making')} aria-current={viewMode === 'making' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'making' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Hammer className="w-3.5 h-3.5 text-indigo-400" /> Making
           </button>
@@ -1832,7 +1832,7 @@ function Dashboard() {
         {(isMD || allowedTabs.includes('warehouse')) && (
           <button
             onClick={() => setViewMode('warehouse')} aria-current={viewMode === 'warehouse' ? 'page' : undefined}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-2 transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg flex shrink-0 items-center gap-2 whitespace-nowrap transition ${viewMode === 'warehouse' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
           >
             <Building2 className="w-3.5 h-3.5 text-indigo-400" /> Warehouse
           </button>
