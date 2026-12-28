@@ -169,7 +169,7 @@ export default function LiveStockHUDModal({ currentUserRole,
         <div className="p-4 border-b border-slate-800/60 bg-slate-900/30 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input
+            <input aria-label="Search stock"
               type="text"
               placeholder="Search SKU, item name, or bin location..."
               value={query}

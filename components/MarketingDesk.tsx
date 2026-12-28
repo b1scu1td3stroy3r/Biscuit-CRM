@@ -391,7 +391,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
           <div key={k} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800"><div className="text-[10px] text-slate-400">{CONSENT_LABELS[k]}</div><div className="text-lg font-black text-white font-mono">{counts[k] || 0}</div></div>
         ))}
       </div>
-      <input className={`${input} max-w-sm`} placeholder="Search contacts" value={q} onChange={e => setQ(e.target.value)} />
+      <input aria-label="Search contacts" className={`${input} max-w-sm`} placeholder="Search contacts" value={q} onChange={e => setQ(e.target.value)} />
       {contacts.length === 0 ? (
         <div className="p-10 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-400">No contacts yet. Add or import some first.</div>
       ) : (
@@ -428,7 +428,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
         <div className="text-xs font-bold text-white flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-400" /> Unsubscribe list ({suppressions.length})</div>
         <p className="text-[11px] text-slate-400">Nobody on this list gets marketing email, even if they're added again as a contact. Record "unsubscribe" replies here.</p>
         <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addEmail)) return; await suppress(addEmail, 'manual'); setAddEmail(''); onChanged(); }}>
-          <input className={`${input} max-w-xs`} type="email" placeholder="name@example.com" value={addEmail} onChange={e => setAddEmail(e.target.value)} />
+          <input aria-label="Email address to add" className={`${input} max-w-xs`} type="email" placeholder="name@example.com" value={addEmail} onChange={e => setAddEmail(e.target.value)} />
           <button className={`${btn} bg-slate-800 text-slate-200`}>Add</button>
         </form>
         <div className="max-h-48 overflow-y-auto divide-y divide-slate-800 text-[11px]">

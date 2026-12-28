@@ -14,6 +14,12 @@ export const TOOLS = '[data-reading-tools]';
 /** The pop-up in front, if there is one. */
 export const frontDialog = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(LAYER)].filter((l) => l.tagName !== 'SECTION' && shown(l)).pop();
 
+/** The button that shuts a pop-up and does nothing else. Never one like “Cancel invoice” or “Close ticket”. */
+const closer = (layer: HTMLElement) => {
+  const all = [...layer.querySelectorAll<HTMLButtonElement>('button')].filter((b) => shown(b) && !b.disabled);
+  const says = (b: HTMLElement) => (b.textContent ?? '').trim().toLowerCase();
+  return all.find((b) => b.getAttribute('aria-label') === 'Close') ?? ['cancel', 'not now', 'close'].map((w) => all.find((b) => says(b) === w)).find(Boolean);
+};
 const shown = (el: HTMLElement) => el.getClientRects().length > 0;
 
 function describe(layer: HTMLElement): HTMLElement {
@@ -32,6 +38,8 @@ export function watchDialogs(): () => void {
   let open: { layer: HTMLElement; back: Element | null }[] = [];
   /** Where the keyboard last was, noted before a pop-up can take it. */
   let last: Element | null = null;
+  /** Pop-ups somebody has typed in. */
+  const typed = new WeakSet<HTMLElement>();
 
   const add = (layer: HTMLElement) => {
     // The till fills the screen as a section of its own, and isn't a pop-up.
@@ -66,7 +74,32 @@ export function watchDialogs(): () => void {
     if (!t.closest?.(LAYER) || open.some((o) => o.layer.contains(t))) last = t;
   };
 
+  /**
+   * Esc closes the one in front, by pressing its own Close button. Most do it
+   * themselves, so this waits to see.
+   */
+  const onEscape = () => {
+    const top = open[open.length - 1];
+    if (!top) return;
+    setTimeout(() => {
+      if (!top.layer.isConnected || open[open.length - 1] !== top) return;
+      const close = closer(top.layer);
+      if (!close) return;
+      close.click();
+    }, 30);
+  };
+  /** If something's been typed, the first Esc goes to Close instead, so nothing's lost by accident. Comes before a pop-up's own Esc. */
+  const beforeEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    const top = open[open.length - 1]?.layer, close = top && typed.has(top) ? closer(top) : undefined;
+    if (!close || document.activeElement === close) return;
+    e.preventDefault(); e.stopPropagation();
+    close.focus();
+  };
+  const onType = (e: Event) => { const l = (e.target as Element | null)?.closest?.<HTMLElement>(LAYER); if (l && e.isTrusted) typed.add(l); };
+
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) return onEscape();
     if (e.key !== 'Tab' || e.defaultPrevented) return;
     const top = open[open.length - 1]?.layer;
     if (!top) return;
@@ -87,9 +120,13 @@ export function watchDialogs(): () => void {
   watcher.observe(document.body, { childList: true, subtree: true });
   document.addEventListener('focusin', onFocus);
   document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', beforeEscape, true);
+  document.addEventListener('input', onType);
   return () => {
     watcher.disconnect();
     document.removeEventListener('focusin', onFocus);
     document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keydown', beforeEscape, true);
+    document.removeEventListener('input', onType);
   };
 }

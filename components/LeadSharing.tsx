@@ -83,8 +83,8 @@ export function LeadSharingForm({ value, onChange }: { value?: LeadSharing; onCh
         <People legend="Who gets everyone else" staff={staff} value={s.others} onChange={(others) => set({ others })} />
         <fieldset className="space-y-1 text-xs text-slate-300">
           <legend className="mb-1 text-[11px] text-slate-400">When several people could have one</legend>
-          <label className="flex items-center gap-1.5"><input type="radio" name="lead-turns" checked={!s.turns} onChange={() => set({ turns: undefined })} /> Whoever has the fewest open leads</label>
-          <label className="flex items-center gap-1.5"><input type="radio" name="lead-turns" checked={!!s.turns} onChange={() => set({ turns: true })} /> Each in turn</label>
+          <label className="flex min-h-6 items-center gap-1.5"><input type="radio" name="lead-turns" className="!h-6 !w-6" checked={!s.turns} onChange={() => set({ turns: undefined })} /> Whoever has the fewest open leads</label>
+          <label className="flex min-h-6 items-center gap-1.5"><input type="radio" name="lead-turns" className="!h-6 !w-6" checked={!!s.turns} onChange={() => set({ turns: true })} /> Each in turn</label>
         </fieldset>
       </div>
 

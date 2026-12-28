@@ -275,7 +275,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
                     {clashes.length > 0 && <div className="text-[10px] text-amber-300">Also off then: {clashes.map(c => c.employeeName).join(', ')}</div>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <input className={`${input} w-44`} placeholder={typeIsPrivate(r) ? 'Note (by email only)' : 'Note (optional)'} value={decisionNote[r.id!] || ''} onChange={e => setDecisionNote({ ...decisionNote, [r.id!]: e.target.value })} />
+                    <input aria-label="Note with your answer" className={`${input} w-44`} placeholder={typeIsPrivate(r) ? 'Note (by email only)' : 'Note (optional)'} value={decisionNote[r.id!] || ''} onChange={e => setDecisionNote({ ...decisionNote, [r.id!]: e.target.value })} />
                     <button onClick={() => decide(r, true)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Approve</button>
                     <button onClick={() => decide(r, false)} className={`${btn} bg-rose-600 hover:bg-rose-500 text-white`}><X className="w-3.5 h-3.5" /> Decline</button>
                   </div>
@@ -369,7 +369,7 @@ function LeaveSettingsModal({ settings, staff, onClose, onSave }: { settings: Le
                   <tr key={p.id}>
                     <td className="py-1.5 px-3 text-white">{p.name}<div className="text-[10px] text-slate-500">{p.department}</div></td>
                     <td className="py-1.5 px-3"><div className="flex gap-0.5">{DAY_NAMES.map((d, i) => { const on = wd.length ? wd.includes(i) : s.workDays.includes(i); return <button type="button" key={d} onClick={() => { const base = wd.length ? wd : s.workDays; setP(p.id, { workDays: on ? base.filter(x => x !== i) : [...base, i].sort() }); }} className={`w-5 h-5 rounded text-[9px] border ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-100' : 'border-slate-700 text-slate-500'}`}>{d[0]}</button>; })}</div></td>
-                    <td className="py-1.5 px-3"><input className={`${input} w-20`} type="number" min={0} step={0.5} placeholder={String(entitlementFor(p as any, s))} value={(p as any).holidayEntitlement ?? ''} onChange={e => setP(p.id, { holidayEntitlement: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></td>
+                    <td className="py-1.5 px-3"><input aria-label={`Days of holiday for ${p.name}`} className={`${input} w-20`} type="number" min={0} step={0.5} placeholder={String(entitlementFor(p as any, s))} value={(p as any).holidayEntitlement ?? ''} onChange={e => setP(p.id, { holidayEntitlement: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></td>
                     <td className="py-1.5 px-3"><input aria-label={`Days carried over for ${p.name}`} className={`${input} w-20`} type="number" min={0} step={0.5} value={(p as any).carriedOver ?? ''} onChange={e => setP(p.id, { carriedOver: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></td>
                   </tr>
                 );

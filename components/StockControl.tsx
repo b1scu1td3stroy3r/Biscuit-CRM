@@ -109,7 +109,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <input className={`${input} max-w-xs`} placeholder="Search SKU, name or location" value={q} onChange={e => setQ(e.target.value)} />
+            <input aria-label="Search stock" className={`${input} max-w-xs`} placeholder="Search SKU, name or location" value={q} onChange={e => setQ(e.target.value)} />
             <div className="flex items-center gap-3 text-[11px] text-slate-400">
               <span>Stock value at cost: {costs.hidden ? costs.say : <b className="text-white font-mono">{gbp(stockValue)}</b>}</span>
               <button onClick={() => setEditing({ sku: '', name: '', category: 'General', binLocation: '', reorderPoint: undefined })} className={`${btn} bg-indigo-600 text-white`}><Plus className="w-3.5 h-3.5" /> New item</button>
