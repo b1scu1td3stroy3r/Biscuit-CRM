@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
@@ -46,7 +46,7 @@ export default function BudgetsPanel() {
     <section aria-label="Budgets" className="space-y-4 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Budgets</h3>
-        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out VAT you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
+        <p className="max-w-2xl text-xs text-slate-400">A monthly amount for each kind of income or cost, against what’s in the ledger. Amounts leave out {taxWord()} you reclaim. Say what each bill was for when you log it, or it counts under Cost of Sales. Budgets stay on this computer and in its backups.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>

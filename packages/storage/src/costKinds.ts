@@ -3,6 +3,7 @@
 // What a cost was for, and the ledger account it goes to. Shared by supplier
 // bills and bank lines, so profit and loss and budgets can be split by kind.
 
+import { ukTax } from './homeCurrency';
 import type { JournalEntry } from './db';
 import { EXPENSE_TYPES } from './expenses';
 import { accountCode, ACCOUNTS } from './vat';
@@ -10,8 +11,8 @@ import { accountCode, ACCOUNTS } from './vat';
 export const COST_KINDS: { account: string; label: string }[] = [
   { account: ACCOUNTS.purchases, label: 'Materials, stock and direct costs' },
   { account: '5100 Subcontractors', label: 'Subcontractors' },
-  { account: '7050 Wages and Salaries', label: 'Wages, PAYE and pensions' },
-  { account: '7100 Rent and Rates', label: 'Rent and business rates' },
+  { account: '7050 Wages and Salaries', get label() { return ukTax() ? 'Wages, PAYE and pensions' : 'Wages, payroll tax and pensions'; } },
+  { account: '7100 Rent and Rates', get label() { return ukTax() ? 'Rent and business rates' : 'Rent and property tax'; } },
   { account: '7200 Power, Heat and Water', label: 'Power, heat and water' },
   { account: '7300 Vehicles and Fuel', label: 'Vehicles and fuel' },
   { account: '7600 Legal, Accountancy and Professional', label: 'Accountant, legal and professional' },

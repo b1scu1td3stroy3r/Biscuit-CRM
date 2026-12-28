@@ -5,19 +5,18 @@
 // words aren't recognised, the browser's own AI may be asked which question it
 // is (askAi.ts), but it never sees a figure or writes an answer.
 
-import { locale } from './country';
+import { locale, taxWord, taxYearEnd, taxYearHere } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { bankBalance, CashFlow } from './cashFlow';
 import { CIS_ACCOUNTS, cisOwed } from './cis';
 import { COST_KINDS } from './costKinds';
 import { addDays, CREDIT_METHOD, daysOverdue, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
-import { taxYearStart } from './simpleView';
 import { yearStart } from './budgets';
 import { OWED, OwedTo, stillOwed } from './payroll';
 import { liveEntries } from './postings';
 import { accountCode, ACCOUNTS, computeVatReturn } from './vat';
-import { home } from './homeCurrency';
+import { home, ukTax } from './homeCurrency';
 
 export const TOPICS = ['owed', 'late', 'bills', 'sales', 'costs', 'profit', 'customers', 'biggest_costs', 'customer', 'supplier', 'bank', 'cash', 'vat', 'hmrc'] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -36,6 +35,9 @@ const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 
+/** Biscuit only knows what's owed on a return in the UK. */
+const NOT_HERE = (): Answer => ({ text: 'Biscuit doesn’t know your country’s tax returns, so it can’t say what you owe. What you’ve charged and paid is under Money, then Tax rates.', rows: [] });
+
 /** The dates a question is about. Null if it doesn't say. Nothing runs past today. */
 export function readPeriod(question: string, today: string, startMonth: number): Period | null {
   const q = plain(question), [y, m, d] = today.split('-').map(Number);
@@ -45,7 +47,7 @@ export function readPeriod(question: string, today: string, startMonth: number):
   if (/\btoday\b/.test(q)) return make(today, today, 'today');
   if (/\byesterday\b/.test(q)) return make(addDays(today, -1), addDays(today, -1), 'yesterday');
   if ((hit = /\b(?:last|past) (\d{1,3}) (day|week|month)s?\b/.exec(q))) { const n = Number(hit[1]); return n ? make(hit[2] === 'month' ? addDays(iso(y, m - 1 - n, Math.min(d, 28)), 1) : addDays(today, 1 - n * (hit[2] === 'week' ? 7 : 1)), today, `the last ${n} ${hit[2]}${n === 1 ? '' : 's'}`) : null; }
-  if (/\btax year\b/.test(q)) { const s = taxYearStart(last ? addDays(taxYearStart(today), -1) : today); return make(s, `${Number(s.slice(0, 4)) + 1}-04-05`, last ? 'last tax year' : 'this tax year'); }
+  if (/\btax year\b/.test(q)) { const s = taxYearHere(last ? addDays(taxYearHere(today), -1) : today); return make(s, taxYearEnd(s), last ? 'last tax year' : 'this tax year'); }
   if (/\bquarter\b/.test(q)) { const n = Math.floor((m - 1) / 3) * 3 - (last ? 3 : 0); return make(iso(y, n, 1), iso(y, n + 3, 0), last ? 'last quarter' : 'this quarter'); }
   if (/\bweek\b/.test(q)) { const s = addDays(today, -week - (last ? 7 : 0)); return make(s, addDays(s, 6), last ? 'last week' : 'this week'); }
   // "May" is a month only when something says so: "may I" isn't one.
@@ -170,28 +172,28 @@ export function answer(q: Question, r: Records): Answer {
       const by = new Map<string, number>(); for (const b of r.bills) if (b.type === 'outgoing' && b.status === 'Pending') add(by, b.counterparty || 'Unnamed', pence(b.grossAmount));
       const pay = stillOwed(r.ledger); for (const o of pay) add(by, PAY_TO[o.to], pence(o.amount));
       const rows = top(by);
-      return rows.length ? { text: `You owe ${gbp(sum(rows))}. The most is to ${rows[0][0].replace(/^(Your|The|Other)/, (w) => w.toLowerCase())}: ${gbp(rows[0][1])}.`, rows, note: 'Bills, refunds and expense claims waiting to be paid, and anything unpaid in Payroll. VAT, CIS and other tax aren’t included: ask what you owe HMRC.', open: pay.length && Object.values(PAY_TO).includes(rows[0][0]) ? 'payroll' : 'payables' } : { text: 'You have no bills waiting to be paid.', rows: [], open: 'payables' };
+      return rows.length ? { text: `You owe ${gbp(sum(rows))}. The most is to ${rows[0][0].replace(/^(Your|The|Other)/, (w) => w.toLowerCase())}: ${gbp(rows[0][1])}.`, rows, note: `Bills, refunds and expense claims waiting to be paid, and anything unpaid in Payroll. ${ukTax() ? 'VAT, CIS and other tax aren’t included: ask what you owe HMRC.' : 'Tax isn’t included.'}`, open: pay.length && Object.values(PAY_TO).includes(rows[0][0]) ? 'payroll' : 'payables' } : { text: 'You have no bills waiting to be paid.', rows: [], open: 'payables' };
     }
-    case 'sales': { const f = (x: Period) => total(accounts(r.ledger, x, /^4/, -1)); return { text: `Sales and other income ${p.label}: ${gbp(f(p))}.${before(r.ledger, p, f)}`, rows: [], note: `Before VAT, ${dates(p)}.`, open: 'reports' }; }
+    case 'sales': { const f = (x: Period) => total(accounts(r.ledger, x, /^4/, -1)); return { text: `Sales and other income ${p.label}: ${gbp(f(p))}.${before(r.ledger, p, f)}`, rows: [], note: `Before ${taxWord()}, ${dates(p)}.`, open: 'reports' }; }
     case 'profit': {
       const inc = (x: Period) => total(accounts(r.ledger, x, /^4/, -1)), cost = (x: Period) => total(accounts(r.ledger, x, /^[5-8]/, 1)), f = (x: Period) => (pence(inc(x)) - pence(cost(x))) / 100, n = f(p);
-      return { text: `${n < 0 ? `A loss of ${gbp(-n)}` : `A profit of ${gbp(n)}`} ${p.label}.${before(r.ledger, p, f)}`, rows: [['Sales and other income', inc(p)], ['Costs', cost(p)]], note: `Before tax and VAT, ${dates(p)}. ${WAGES}`, open: 'reports' };
+      return { text: `${n < 0 ? `A loss of ${gbp(-n)}` : `A profit of ${gbp(n)}`} ${p.label}.${before(r.ledger, p, f)}`, rows: [['Sales and other income', inc(p)], ['Costs', cost(p)]], note: `${ukTax() ? 'Before tax and VAT' : 'Before tax'}, ${dates(p)}. ${WAGES}`, open: 'reports' };
     }
     case 'costs': case 'biggest_costs': {
       const all = accounts(r.ledger, p, /^[5-8]/, 1);
       if (q.kind) {
         const f = (x: Period) => (accounts(r.ledger, x, new RegExp(`^${q.kind}$`), 1).get(q.kind!)?.total ?? 0) / 100;
         const name = COST_KINDS.find((k) => accountCode(k.account) === q.kind)?.label ?? all.get(q.kind)?.name ?? (q.kind === '7401' ? 'Mileage' : 'That');
-        return { text: `${name} ${p.label}: ${gbp(f(p))}.${before(r.ledger, p, f)}`, rows: [], note: `Before VAT you can reclaim, ${dates(p)}. It only counts costs marked as this kind.${q.kind === '7050' ? ` ${WAGES}` : ''}`, open: 'reports' };
+        return { text: `${name} ${p.label}: ${gbp(f(p))}.${before(r.ledger, p, f)}`, rows: [], note: `Before ${taxWord()} you can reclaim, ${dates(p)}. It only counts costs marked as this kind.${q.kind === '7050' ? ` ${WAGES}` : ''}`, open: 'reports' };
       }
       const rows = top(new Map([...all.values()].map((x) => [x.name, x.total]))), sumAll = total(all);
       if (!rows.length) return { text: `No costs are recorded ${p.label}.`, rows, note: `${dates(p)}. ${WAGES}`, open: 'reports' };
-      return { text: q.topic === 'costs' ? `You spent ${gbp(sumAll)} ${p.label}.${before(r.ledger, p, (x) => total(accounts(r.ledger, x, /^[5-8]/, 1)))}` : `Your biggest cost ${p.label} is ${rows[0][0].toLowerCase()}: ${gbp(rows[0][1])} of ${gbp(sumAll)}.`, rows, note: `Before VAT you can reclaim, ${dates(p)}. ${WAGES}`, open: 'reports' };
+      return { text: q.topic === 'costs' ? `You spent ${gbp(sumAll)} ${p.label}.${before(r.ledger, p, (x) => total(accounts(r.ledger, x, /^[5-8]/, 1)))}` : `Your biggest cost ${p.label} is ${rows[0][0].toLowerCase()}: ${gbp(rows[0][1])} of ${gbp(sumAll)}.`, rows, note: `Before ${taxWord()} you can reclaim, ${dates(p)}. ${WAGES}`, open: 'reports' };
     }
     case 'customers': {
       const by = new Map<string, number>(); for (const i of r.invoices) if (i.status !== 'draft' && i.status !== 'void' && inPeriod(i.issueDate)) add(by, i.customerName, net(i));
       const rows = top(by);
-      return rows.length ? { text: `${rows[0][0]} is your biggest customer ${p.label}: ${gbp(rows[0][1])}.`, rows, note: `Invoices issued ${dates(p)}, before VAT and any credit notes.`, open: 'invoices' } : { text: `No invoices were issued ${p.label}.`, rows: [], open: 'invoices' };
+      return rows.length ? { text: `${rows[0][0]} is your biggest customer ${p.label}: ${gbp(rows[0][1])}.`, rows, note: `Invoices issued ${dates(p)}, before ${taxWord()} and any credit notes.`, open: 'invoices' } : { text: `No invoices were issued ${p.label}.`, rows: [], open: 'invoices' };
     }
     case 'customer': {
       const name = q.names![0], mine = r.invoices.filter((i) => i.customerName === name && i.status !== 'draft' && i.status !== 'void');
@@ -203,21 +205,23 @@ export function answer(q: Question, r: Records): Answer {
     case 'supplier': {
       const name = q.names![0], mine = r.bills.filter((b) => isBill(b) && b.counterparty === name);
       const spent = mine.filter((b) => inPeriod(toIsoDate(b.invoiceDate || b.timestamp))).reduce((t, b) => t + pence(b.netAmount), 0) / 100, owed = mine.filter((b) => b.status === 'Pending').reduce((t, b) => t + pence(b.grossAmount), 0) / 100;
-      return { text: `${name} billed you ${gbp(spent)} ${p.label}. ${owed ? `You owe them ${gbp(owed)}.` : 'You don’t owe them anything.'}`, rows: [], note: `Bills dated ${dates(p)}, before VAT. What’s owed includes it.`, open: 'payables' };
+      return { text: `${name} billed you ${gbp(spent)} ${p.label}. ${owed ? `You owe them ${gbp(owed)}.` : 'You don’t owe them anything.'}`, rows: [], note: `Bills dated ${dates(p)}, before ${taxWord()}. What’s owed includes it.`, open: 'payables' };
     }
     case 'bank': return { text: `Your bank account should have ${gbp(bankBalance(r.ledger, r.today))} in it.`, rows: [], note: 'From what’s recorded in Biscuit. Your bank’s own figure is the right one.', open: 'reconciliation' };
     case 'cash': {
       if (!r.flow) return { text: 'There isn’t enough here to look ahead yet.', rows: [], open: 'cash_flow' };
       const { lowest, shortFrom } = r.flow;
-      return { text: shortFrom ? `You could run short in the week of ${ukDate(shortFrom)}. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.` : `Your balance should stay above zero for the next 13 weeks. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.`, rows: [], note: 'A forecast from unpaid invoices, bills, what’s unpaid in Payroll, CIS tax and the regular payments you’ve added. It won’t know about anything else, such as VAT, other tax and future wages.', open: 'cash_flow' };
+      return { text: shortFrom ? `You could run short in the week of ${ukDate(shortFrom)}. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.` : `Your balance should stay above zero for the next 13 weeks. The lowest point is ${gbp(lowest.amount)}, in the week of ${ukDate(lowest.week)}.`, rows: [], note: `A forecast from unpaid invoices, bills${ukTax() ? ', what’s unpaid in Payroll, CIS tax' : ''} and the regular payments you’ve added. It won’t know about anything else, such as ${ukTax() ? 'VAT, other tax' : 'tax'} and future wages.`, open: 'cash_flow' };
     }
     case 'hmrc': {
+      if (!ukTax()) return NOT_HERE();
       const rows = ([['PAYE and National Insurance', owedOn(r.ledger, r.today, [accountCode(OWED.hmrc.account)])], ['CIS tax held back', owedOn(r.ledger, r.today, [accountCode(CIS_ACCOUNTS.owed)])], ['VAT so far', owedOn(r.ledger, r.today, [accountCode(ACCOUNTS.outputVat), accountCode(ACCOUNTS.inputVat)])]] as [string, number][]).filter(([, n]) => n !== 0);
       const owe = sum(rows.filter(([, n]) => n > 0)), back = -sum(rows.filter(([, n]) => n < 0));
       const late = [...stillOwed(r.ledger, r.quarterly).filter((o) => o.to === 'hmrc'), ...cisOwed(r.ledger)].map((o) => o.due ?? '').filter((d) => d && d < r.today).sort();
       return { text: `${owe ? `You owe HMRC ${gbp(owe)}, from what’s recorded.` : 'Nothing is recorded as owed to HMRC.'}${back ? ` ${gbp(back)} is due back to you.` : ''}`, rows, note: `${late.length ? `Some of this may be late: it was due by ${ukDate(late[0])}. ` : ''}VAT builds up until your return is due, so it may not all need paying yet. Income Tax and Corporation Tax aren’t included.`, open: rows[0]?.[0].startsWith('PAYE') ? 'payroll' : 'tax_hmrc' };
     }
     case 'vat': {
+      if (!ukTax()) return NOT_HERE();
       const v = computeVatReturn(r.ledger, p);
       return { text: v.box5 ? `VAT ${p.label}: ${gbp(v.box5)} ${v.payable ? 'to pay HMRC' : 'to get back from HMRC'}.` : `No VAT is due either way ${p.label}.`, rows: [['VAT on sales', v.box3], ['VAT to reclaim', v.box4]], note: `${dates(p)}. If your VAT period has different dates, use VAT and HMRC.${v.warnings.length ? ` ${v.warnings.join(' ')}` : ''}`, open: 'tax_hmrc' };
     }

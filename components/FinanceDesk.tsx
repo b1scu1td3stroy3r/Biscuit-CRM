@@ -916,10 +916,10 @@ export default function FinanceDesk({
       ['Total Outgoings (Overheads & Payroll)', `${homeSign()}${metrics.outgoings.toFixed(2)}`],
       ['Carrier Shipping Deductions', `${homeSign()}${metrics.shippingCosts.toFixed(2)}`],
       ['Net Settled Revenue', `${homeSign()}${metrics.netRevenue.toFixed(2)}`],
-      ['Money in less money out, with VAT', `${homeSign()}${metrics.operatingProfit.toFixed(2)}`],
+      [`Money in less money out, with ${taxWord()}`, `${homeSign()}${metrics.operatingProfit.toFixed(2)}`],
       ['', ''],
       ['TRANSACTION LEDGER BREAKDOWN', ''],
-      ['Date', 'Type', 'Category', 'Reference', 'Counterparty', `Gross (${homeUnit()})`, `20% VAT (${homeUnit()})`, `Net (${homeUnit()})`, 'Payment Method', 'Status']
+      ['Date', 'Type', 'Category', 'Reference', 'Counterparty', `Gross (${homeUnit()})`, `${TaxWord()} (${homeUnit()})`, `Net (${homeUnit()})`, 'Payment Method', 'Status']
     ];
 
     const filteredTx = transactions.filter(t => isWithinTimeframe(t.timestamp, timeframe));
@@ -1263,7 +1263,7 @@ export default function FinanceDesk({
           <div className={`text-2xl font-black font-mono ${metrics.operatingProfit >= 0 ? 'text-purple-300' : 'text-rose-400'}`}>
             {homeSign()}{metrics.operatingProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-slate-500">With VAT, so it isn’t your profit. See Reports for that</p>
+          <p className="text-[11px] text-slate-500">With {taxWord()}, so it isn’t your profit. See Reports for that</p>
         </div>
       </div>}
 
@@ -1533,7 +1533,7 @@ export default function FinanceDesk({
                           {unissued && (
                             <button
                               onClick={() => handleIssueInvoice(row)}
-                              title={vatBasis === 'invoice' ? 'Fix the invoice number and date, and record the VAT' : 'Fix the invoice number and date'}
+                              title={vatBasis === 'invoice' ? 'Fix the invoice number and date, and record the tax' : 'Fix the invoice number and date'}
                               className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
                             >
                               <FileText className="w-3.5 h-3.5" /> Issue
@@ -1769,7 +1769,7 @@ export default function FinanceDesk({
                   <th className="py-3 px-4">Counterparty / Payee</th>
                   <th className="py-3 px-4">Payment Method</th>
                   <th className="py-3 px-4 text-right">Gross Amount</th>
-                  <th className="py-3 px-4 text-right">20% VAT</th>
+                  <th className="py-3 px-4 text-right">{TaxWord()}</th>
                   <th className="py-3 px-4 text-right">Net Amount</th>
                 </tr>
               </thead>
@@ -2355,7 +2355,7 @@ export default function FinanceDesk({
             <form onSubmit={handleSettleSupplierInvoice} className="space-y-4">
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 text-xs">
                 <div className="flex justify-between text-slate-400">
-                  <span>To pay, before VAT:</span>
+                  <span>To pay, before {taxWord()}:</span>
                   <span className="font-mono text-white">{homeSign()}{payingTransaction.netAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-slate-400">
@@ -2431,7 +2431,7 @@ export default function FinanceDesk({
                   <FileText className="w-5 h-5 text-purple-400" /> Log Received Supplier Invoice
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Record supplier PDF bill to queue for Finance settlement and VAT reclaim.
+                  Record supplier PDF bill to queue for Finance settlement{ukTax() && ' and VAT reclaim'}.
                 </p>
               </div>
               <button aria-label="Close" onClick={() => setIsNewInvoiceModalOpen(false)} className="text-slate-400 hover:text-white p-1">

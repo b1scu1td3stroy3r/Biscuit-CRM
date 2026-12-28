@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { LOST_WHY, LostWhy } from '../packages/storage/src/competitors';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -137,7 +137,7 @@ function DealForm({ deal, start, pipelines, contacts, me, onOpenContact, onClose
             <label className={`${label} col-span-2`}>What it’s for<input required maxLength={120} className={wide} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Kitchen refit, or their yearly service" /></label>
             <label className={label}>Pipeline<select className={wide} value={f.pipelineId} onChange={(e) => { const n = pipelines.find((x) => x.id === e.target.value)!; setF({ ...f, pipelineId: n.id, stageId: n.stages[0]?.id ?? '' }); }}>{!p && <option value={f.pipelineId}>One that’s been removed</option>}{pipelines.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             <label className={label}>Stage<select className={wide} value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })}>{!p?.stages.some((s) => s.id === f.stageId) && <option value={f.stageId}>Choose…</option>}{p?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label className={label}>Worth, before VAT ({homeUnit()})<input inputMode="decimal" className={wide} value={worth} onChange={(e) => setWorth(e.target.value)} placeholder="0" /></label>
+            <label className={label}>Worth, before {taxWord()} ({homeUnit()})<input inputMode="decimal" className={wide} value={worth} onChange={(e) => setWorth(e.target.value)} placeholder="0" /></label>
             <label className={label}>Should be settled by<input type="date" className={wide} value={f.expected ?? ''} onChange={(e) => setF({ ...f, expected: e.target.value || undefined })} /></label>
             <label className={`${label} col-span-2`}>Who’s looking after it<select className={wide} value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}><option value="">Nobody yet</option>{[...new Set([...(me ? [me] : []), ...(f.owner ? [f.owner] : []), ...people])].map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className={`${label} col-span-2`}>What happens next<textarea rows={2} maxLength={500} className={wide} value={f.next ?? ''} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
