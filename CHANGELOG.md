@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Team sync puts back damaged files** (28 December 2026)
+- If a change file in the shared folder was deleted or altered, colleagues who hadn't read it got nothing more from the computer that wrote it. That computer now notices, and makes it good within a few minutes. This covers locked details as well as everything else.
+- On Google and Microsoft, a file somebody else had written over was passed over for good. It's now read if the real one comes back.
+- Team sync says when it's happened, so you can find out who's changing them.
+
 **Tickets, codes and the respect course** (28 December 2026)
 - Type a customer's exact name, business, email or account number in a new ticket and it's linked to them. Biscuit says who it's for before you save, asks if two customers share the name, and warns you if they aren't on your list.
 - Who can see what: colleagues on a shared folder or your own server are told the right place to find their computer's code, which is in Messages.

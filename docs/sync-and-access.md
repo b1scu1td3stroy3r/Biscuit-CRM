@@ -29,13 +29,18 @@ How colleagues share data through their company's own Google or Microsoft storag
 - Deletions are tombstones, and merge like edits.
 - The merge only adds to sets of known versions, so every device ends up identical whatever order the files arrive in. `tests/syncEngine.test.ts` checks this across many random sequences of edits, deletions and syncs on three devices.
 
-**Accountability.** Who made a change comes from the provider's own file metadata (Drive's `lastModifyingUser`, Graph's `lastModifiedBy`), not from what the file says about itself. A device is tied to the account that first wrote its files, so a colleague who can write to the folder can't slip edits in under someone else's name. Forged files are rejected and reported, and the real device's later files still apply.
+**Accountability.** Who made a change comes from the provider's own file metadata (Drive's `lastModifyingUser`, Graph's `lastModifiedBy`), not from what the file says about itself. A device is tied to the account that first wrote its files, so a colleague who can write to the folder can't slip edits in under someone else's name. Forged files are rejected and reported, and the real device's later files still apply. If the real one is put back later, it's read then.
 
 **Reliability.**
 
 - Edits are applied locally at once and kept in an outbox until the provider confirms the write.
 - A change written twice (after a crash or retry) is applied once.
 - A device's read position only moves after a file has been applied. If a file isn't visible yet, the engine waits for it rather than skipping it.
+- **Files that are deleted or altered are made good by the computer that wrote them** (`mend` in `sync/engine.ts`). Anyone who hadn't read one would otherwise wait for it for ever, and get nothing that computer wrote afterwards. After each sync, Biscuit checks its own files are all still there as it wrote them. If one hasn't been for two minutes:
+  - It says again, in a new file, whatever in the missing one still counts, then puts an empty file under the old number so nobody waits for it. Details that had been replaced aren't written again.
+  - Only that computer can, because the storage says who wrote a file. If it's never opened again, such as when someone has left, its missing files stay missing.
+  - It does nothing if the whole folder is empty, which is more likely to be a drive that isn't connected.
+  - Team sync says when it's happened. `tests/syncMend.test.ts` checks that everyone ends up identical over 300 random histories, with files deleted and written over, someone who's behind, and someone new.
 - All state is plain JSON, so it can be saved and resumed after a reload.
 - **Files are fetched six at a time and applied one by one**, in the same order as before.
 - **A long first sync carries on after an interruption** (`sync/keptDownloads.ts`). Files are kept in the browser, a hundred at a time, until the run is saved. It's the files that are kept, not a half-finished merge: if the engine's position ran ahead of the tables, someone deleting a record after an interruption would wipe out a colleague's edit they'd never seen, with no clash. A kept file is only used if the storage has just listed it, from the same account, so losing access to a space still means getting nothing more from it.

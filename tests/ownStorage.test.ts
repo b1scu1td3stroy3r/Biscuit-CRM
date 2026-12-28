@@ -439,3 +439,19 @@ describe('files sent with messages', () => {
     expect([(await s.dropFile('Sales', id)).ok, (await s.dropFile('Sales', id)).ok, (await s.getFile('Sales', id)).ok]).toEqual([true, true, false]);
   });
 });
+
+describe('change files damaged or deleted by hand', () => {
+  it.each(['changed', 'deleted', 'the key file too'])('are put back, so a new computer isn’t stuck (%s)', async (how) => {
+    const { fetchImpl, files, cfg } = davServer(), signer = await memorySigner(), other = await memorySigner();
+    let t = 1e12; const now = () => (t += 1000), store = (s: typeof signer) => new WebDavStore(cfg, fetchImpl, { signer: s });
+    const a = new SyncEngine(store(signer), newSyncState('dev-a'), now); await store(signer).createSpace('Team');
+    for (const n of [1, 2, 3]) { a.put('Team', 'job', `j${n}`, { n }); await a.sync('Team'); }
+    const two = [...files.keys()].find((k) => k.endsWith('/dev-a.2.json'))!, key = [...files.keys()].find((k) => k.endsWith('/keys/dev-a.json'))!; expect(two).toBeTruthy();
+    if (how === 'deleted') files.delete(two); else files.set(two, files.get(two)!.replace(/[a-z]/g, 'x')); if (how === 'the key file too') files.delete(key);
+    const stuck = new SyncEngine(store(other), newSyncState('dev-b'), now); await stuck.sync('Team'); expect(stuck.list('job').length).toBeLessThan(3);
+    const again = new SyncEngine(store(signer), a.exportState(), now); // Biscuit opened again
+    let n = 0; for (let i = 0; i < 4; i++) { await again.sync('Team'); n += await again.mend('Team'); t += 200_000; }
+    expect(n).toBeGreaterThan(0); await stuck.sync('Team'); expect(stuck.list('job').map((r) => r.data)).toEqual([{ n: 1 }, { n: 2 }, { n: 3 }]);
+    await again.sync('Team'); expect(await again.mend('Team')).toBe(0);
+  });
+});
