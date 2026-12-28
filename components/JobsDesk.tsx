@@ -4,6 +4,7 @@
 // day start it, add photos, materials and hours, and have the customer sign.
 // Finished jobs are billed from Invoices. Works on a phone, and offline.
 
+import { useCosts } from './useCosts';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
@@ -49,7 +50,8 @@ interface Props {
 interface Start { quote?: Quote; equipment?: Equipment }
 type Data = { equipment: Equipment[]; log: EquipmentLog[]; jobs: Job[]; contacts: Contact[]; people: EmployeeProfile[]; leave: LeaveRequest[]; stock: InventoryItem[]; invoices: Invoice[] };
 
-export default function JobsDesk({ me, seesCosts, fromQuote, onFromQuote }: Props) {
+export default function JobsDesk({ me, seesCosts: may, fromQuote, onFromQuote }: Props) {
+  const seesCosts = !useCosts().hidden && may;
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
