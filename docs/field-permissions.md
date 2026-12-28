@@ -9,7 +9,7 @@ You choose a detail, such as what an item costs you, and the people who can see 
 You need team sync, and yourself on the team list.
 
 1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it.
-2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. Google and Microsoft say whose account it is, so there's no code.
+2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. They'll find theirs in Messages, under **New channel or message**. Google and Microsoft say whose account it is, so there's no code.
 3. Under **What's locked**, choose **Lock for…** beside a detail. Biscuit says who'll see it and who won't.
 4. You'll find it on the record, with who else can see it. Everyone else sees "Hidden from you", and who to ask.
 

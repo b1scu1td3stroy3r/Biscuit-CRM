@@ -157,7 +157,7 @@ function Group({ g, v, busy, act }: { g: LockView['groups'][number]; v: LockView
               {own && !me && <button disabled={busy} className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${name} out of ${g.name}? Biscuit removes these details from their computer and they get nothing new. They could have copied what they’ve already seen.`)) void act(() => takeOutOfGroup(g.id, m), `${name} is out.`); }}>Take out</button>}
             </div>
             {own && !me && waiting.map((c) => <div key={c.fp} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
-              {accounts ? <p>A computer on <b>{c.account}</b> says it’s {name}’s, but you added them as {m.account ?? 'someone without an email'}. Only let it in if you’ve checked with them.</p> : <p>Ring {name} or ask in person: does their computer show <b className="font-mono">{c.code}</b>? They’ll find it here, at the bottom of this page.</p>}
+              {accounts ? <p>A computer on <b>{c.account}</b> says it’s {name}’s, but you added them as {m.account ?? 'someone without an email'}. Only let it in if you’ve checked with them.</p> : <p>Ring {name} or ask in person: does their computer show <b className="font-mono">{c.code}</b>? They’ll find it in Messages, under New channel or message.</p>}
               {!(accounts && m.account) && <button disabled={busy} className={`${btn} mt-1.5 bg-amber-500 text-slate-950`} onClick={() => act(() => confirmComputer(c.fp), `${name}’s computer is let in.`)}>It’s the same code</button>}
             </div>)}
           </li>
