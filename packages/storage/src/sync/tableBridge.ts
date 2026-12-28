@@ -193,6 +193,9 @@ export function fingerprint(data: Row): string {
 
 const keyOf = (row: Row) => row.id;
 
+/** This table's records belong in a different shared folder, so none are sent to this one or taken from it. */
+const elsewhere = (engine: SyncEngine, spaceId: string, spec: TableSpec) => !!engine.holds && !engine.holds(spaceId, spec.entityType);
+
 /**
  * Fields every screen treats as text. A colleague's file can hold anything, and
  * an object in one of these would crash each screen that shows it, on every
@@ -215,6 +218,7 @@ export function tidyText(row: Row): Row {
  * dropped unless `keepReceived`. Run before anything else is recorded.
  */
 export async function withdrawPrivate(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, keepReceived: boolean): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   if (!spec.isPrivate) return 0;
   let taken = 0;
   for (const row of await local.all()) {
@@ -234,6 +238,7 @@ export async function withdrawPrivate(engine: SyncEngine, local: LocalTable, spe
 
 /** Steps 1 and 2: record this table's local edits in the engine. Returns how many. */
 export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   let recorded = 0;
   const rows = await local.all();
   const present = new Set<string>();
@@ -304,6 +309,7 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
  * the engine knows everything the space already holds (deletions included).
  */
 export async function shareMissing(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<number> {
+  if (elsewhere(engine, spaceId, spec)) return 0;
   let shared = 0;
   for (const row of await local.all()) {
     if (keyOf(row) == null || !row.syncId || row.isDeleted || spec.isPrivate?.(row) || engine.get(row.syncId)) continue;
@@ -339,6 +345,7 @@ function theirsIsNewer(mine: Row, theirs: Row, theirVersion: string, spec: Table
 
 /** Step 4: apply teammates' changes to this table. */
 export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, spec: TableSpec, spaceId: string, meta: BridgeMeta, ix?: RefIndex): Promise<Applied> {
+  if (elsewhere(engine, spaceId, spec)) return { added: 0, updated: 0, removed: 0 };
   const rows = await local.all();
   const bySyncId = new Map(rows.filter((r) => r.syncId).map((r) => [r.syncId as string, r]));
   const usedKeys = new Set(rows.map(keyOf));

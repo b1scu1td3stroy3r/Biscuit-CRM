@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: a plan. None of it is built.** It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: a plan. Only step 1 of the work is built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -143,7 +143,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 
 | # | Step | Useful by itself? |
 | :--- | :--- | :--- |
-| 1 | Every kind of record names its folder, with the test, and sending to the wrong one is refused | A safety net |
+| 1 | Every kind of record names its folder, with the test, and sending to the wrong one is refused. **Built** (`sync/folders.ts`) | A safety net |
 | 2 | The ledger, refunds and bills catch up from invoices, payments, voids, credit notes, claims, orders, tills and tickets, and Biscuit says what's waiting | **Yes**, for any team that shares its accounts |
 | 3 | Sync runs once for each folder, each with its own engine. Still only one folder | No |
 | 4 | "Not here" and "deleted" are told apart everywhere | A safety net |

@@ -37,6 +37,9 @@
 - **There's still no tax outside the UK.** UK tax now goes by the country, not by keeping books in pounds. See [countries.md](docs/countries.md).
 - A bank file with dates such as "Dec 28, 2026" can now be read, wherever you are.
 
+**Getting ready for a separate Money folder** (28 December 2026)
+- Every kind of record that team sync shares now says which folder it will belong in, and the sync engine refuses to send one to the wrong place. Teams still have one folder, and nothing looks different. See [the plan](docs/folders-plan.md).
+
 **Team sync asks only for what's new** (28 December 2026)
 - On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
 - It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
