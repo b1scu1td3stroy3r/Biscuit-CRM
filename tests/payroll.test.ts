@@ -4,12 +4,12 @@ import { importBankLines, postUnmatched, tickOffRecorded } from '../packages/sto
 import { cashFlow } from '../packages/storage/src/cashFlow';
 import { NO_SETTINGS, invoicedRecords, paidRecords, quarterlyUpdate, quartersOf } from '../packages/storage/src/incomeTax';
 import { ledgerStatements } from '../packages/storage/src/ledger';
-import { alsoPosted, listPayments, listRuns, OWED, owedTo, payeDue, payrollPaid, PayRun, pensionDue, recordPaid, recordRun, runProblem, runTotals, stillOwed, takeBack } from '../packages/storage/src/payroll';
+import { alsoPosted, EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT, listPayments, listRuns, OWED, owedTo, payeDue, payrollPaid, PayRun, pensionDue, recordPaid, recordRun, runProblem, runTotals, stillOwed, takeBack } from '../packages/storage/src/payroll';
 import { settleLedger } from '../packages/storage/src/sync/ledgerSync';
 import { computeVatReturn } from '../packages/storage/src/vat';
 
 const today = '2026-12-27';
-const run: PayRun = { date: '2026-11-30', gross: 5000, tax: 500, ni: 250, loan: 50, pension: 200, other: 40, net: 3960, employerNi: 600, employerPension: 150, relief: 100 };
+const run: PayRun = { date: '2026-11-30', gross: 5000, tax: 500, ni: 250, loan: 50, pension: 200, other: 40, net: 3960, employerNi: 600, employerPension: 150, allowance: 0, relief: 100 };
 const ledger = () => db.journalEntries.toArray() as Promise<JournalEntry[]>;
 const balance = (es: JournalEntry[], a: string) => Math.round(es.reduce((t, e) => t + (e.debitAccount === a ? e.amount : 0) - (e.creditAccount === a ? e.amount : 0), 0) * 100) / 100;
 beforeEach(async () => { await Promise.all([db.journalEntries.clear(), db.bankLines.clear(), db.settings.clear(), db.invoices.clear(), db.table('financialTransactions').clear()]); });
@@ -31,6 +31,17 @@ describe('a payday', () => {
     expect(ledgerStatements(es)).toMatchObject({ expenses: 5650, liabilities: 5650 });
     expect([balance(es, OWED.staff.account), balance(es, OWED.hmrc.account), balance(es, OWED.pension.account), balance(es, OWED.other.account)]).toEqual([-3960, -1300, -350, -40]);
     expect(listRuns(es)[0]).toMatchObject({ staff: 3960, hmrc: 1300, pension: 350, other: 40, cost: 5650 });
+  });
+  it('has what the employer pays on top in accounts of its own, with Employment Allowance off the National Insurance', async () => {
+    await recordRun({ ...run, other: 0, net: 4000, allowance: 600, relief: 0 }, today);
+    const es = await ledger(), rows = Object.fromEntries(['7050 Wages and Salaries', EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT].map((a) => [a, [es.filter((e) => e.debitAccount === a), es.filter((e) => e.creditAccount === a)].map((l) => l.reduce((t, e) => t + e.amount, 0))]));
+    expect(Object.values(rows)).toEqual([[5000, 0], [600, 600], [150, 0]]);
+    expect([balance(es, OWED.hmrc.account), balance(es, OWED.pension.account)]).toEqual([-800, -350]); expect(ledgerStatements(es).expenses).toBe(5150);
+    expect(stillOwed(es).find((o) => o.to === 'hmrc')).toEqual({ to: 'hmrc', due: '2026-12-22', amount: 800 });
+    await takeBack(listRuns(es)[0].source); const after = await ledger(); expect([EMPLOYER_NI_ACCOUNT, EMPLOYER_PENSION_ACCOUNT, '7050 Wages and Salaries'].map((a) => balance(after, a))).toEqual([0, 0, 0]);
+  });
+  it('statutory pay kept back still comes off wages', async () => {
+    await recordRun(run, today); const es = await ledger(); expect([balance(es, '7050 Wages and Salaries'), balance(es, EMPLOYER_NI_ACCOUNT)]).toEqual([4900, 600]);
   });
   it('stays out of the VAT return', async () => {
     await recordRun(run, today);

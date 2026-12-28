@@ -12,7 +12,7 @@ The file is a copy from that moment. Send a new one when they need newer figures
 
 ## What they see
 
-The trial balance, profit and loss, balance sheet, every ledger entry, the nine VAT boxes for any dates, issued invoices with customer names, and suppliers' bills. They can download most of it as spreadsheets.
+The trial balance, profit and loss, balance sheet, every ledger entry, the nine VAT boxes for any dates, whether VAT goes by invoices or payments, issued invoices with customer names and which are overdue, and suppliers' bills. They can download most of it as spreadsheets.
 
 Not in the file: customers' contact details, bank details, staff records, payroll, draft invoices and notes. A ledger entry's description can still name someone, such as a customer or a person whose expenses were repaid.
 

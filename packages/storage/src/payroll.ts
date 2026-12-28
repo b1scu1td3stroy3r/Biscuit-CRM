@@ -17,6 +17,9 @@ import { contentOf, posting } from './postings';
 import { accountCode, ACCOUNTS } from './vat';
 
 export const WAGES_ACCOUNT = '7050 Wages and Salaries';
+/** What an employer pays on top of wages. Paydays recorded before 29 December 2026 have it all in 7050. */
+export const EMPLOYER_NI_ACCOUNT = '7051 Employer’s National Insurance';
+export const EMPLOYER_PENSION_ACCOUNT = '7052 Employer’s Pension Contributions';
 export type OwedTo = 'staff' | 'hmrc' | 'pension' | 'other';
 export const OWED: Record<OwedTo, { account: string; label: string }> = {
   staff: { account: '2220 Wages Owed to Staff', label: 'Take-home pay' },
@@ -41,18 +44,20 @@ export interface PayRun {
   net: number;
   /** On top of pay. */
   employerNi: number; employerPension: number;
-  /** Employment Allowance and statutory pay HMRC lets the business keep back. */
+  /** Employment Allowance, which comes off the employer's National Insurance. */
+  allowance: number;
+  /** Statutory pay, such as maternity pay, that HMRC lets the business keep back. */
   relief: number;
 }
-const AMOUNTS = ['gross', 'tax', 'ni', 'loan', 'pension', 'other', 'net', 'employerNi', 'employerPension', 'relief'] as const;
+const AMOUNTS = ['gross', 'tax', 'ni', 'loan', 'pension', 'other', 'net', 'employerNi', 'employerPension', 'allowance', 'relief'] as const;
 
 export function runTotals(r: PayRun) {
   const p = Object.fromEntries(AMOUNTS.map((k) => [k, pence(r[k])])) as Record<(typeof AMOUNTS)[number], number>;
   return {
     takeHome: (p.gross - p.tax - p.ni - p.loan - p.pension - p.other) / 100,
-    hmrc: (p.tax + p.ni + p.loan + p.employerNi - p.relief) / 100,
+    hmrc: (p.tax + p.ni + p.loan + p.employerNi - p.allowance - p.relief) / 100,
     pension: (p.pension + p.employerPension) / 100,
-    cost: (p.gross + p.employerNi + p.employerPension - p.relief) / 100,
+    cost: (p.gross + p.employerNi + p.employerPension - p.allowance - p.relief) / 100,
   };
 }
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -69,15 +74,16 @@ export function runProblem(r: PayRun, today: string): string | null {
 }
 
 export function runEntries(r: PayRun, createdAt = new Date().toISOString()): JournalEntry[] {
-  const line = (memo: string, to: OwedTo, amount: number, back = false): JournalEntry => ({ entryDate: r.date, reference: `PAY-${r.date}`, memo, debitAccount: back ? OWED[to].account : WAGES_ACCOUNT, creditAccount: back ? WAGES_ACCOUNT : OWED[to].account, amount: pence(amount) / 100, reconciled: true, createdAt, vatCode: 'outside_scope', vatRate: 0 }) as JournalEntry;
+  const line = (memo: string, to: OwedTo, amount: number, back = false, cost = WAGES_ACCOUNT): JournalEntry => ({ entryDate: r.date, reference: `PAY-${r.date}`, memo, debitAccount: back ? OWED[to].account : cost, creditAccount: back ? cost : OWED[to].account, amount: pence(amount) / 100, reconciled: true, createdAt, vatCode: 'outside_scope', vatRate: 0 }) as JournalEntry;
   return [
     line('Take-home pay', 'staff', r.net),
     line('Tax, National Insurance and student loans taken from pay', 'hmrc', (pence(r.tax) + pence(r.ni) + pence(r.loan)) / 100),
     line('Pension contributions taken from pay', 'pension', r.pension),
     line('Other deductions from pay', 'other', r.other),
-    line('Employer’s National Insurance', 'hmrc', r.employerNi),
-    line('Employer’s pension contributions', 'pension', r.employerPension),
-    line('Employment Allowance and statutory pay kept back', 'hmrc', r.relief, true),
+    line('Employer’s National Insurance', 'hmrc', r.employerNi, false, EMPLOYER_NI_ACCOUNT),
+    line('Employer’s pension contributions', 'pension', r.employerPension, false, EMPLOYER_PENSION_ACCOUNT),
+    line('Employment Allowance', 'hmrc', r.allowance, true, EMPLOYER_NI_ACCOUNT),
+    line('Statutory pay kept back', 'hmrc', r.relief, true),
   ].filter((e) => e.amount > 0);
 }
 
