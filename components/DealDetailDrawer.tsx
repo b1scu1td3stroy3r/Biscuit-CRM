@@ -23,6 +23,7 @@ import type { Sees } from '../packages/storage/src/callBrief';
 import { ReferredBy } from './Referrals';
 import { CustomerLoyalty } from './LoyaltyPanel';
 import { CustomerSurveys } from './Surveys';
+import ContactPaste from './ContactPaste';
 import { CompanyCard } from './CompanyDetails';
 import { CustomerDeals } from './Deals';
 import { CustomerPortalCard } from './CustomerPortal';
@@ -395,6 +396,7 @@ export default function DealDetailDrawer({
                         </div>
                       </div>
 
+                      <ContactPaste key={`${contact.id}-paste`} contact={contact} onSaved={onContactUpdated} />
                       <CompanyCard key={`${contact.id}-company`} contact={contact} by={currentUser || 'Someone'} onSaved={onContactUpdated} />
 
                       <div>

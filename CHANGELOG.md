@@ -6,12 +6,28 @@
 - Biscuit now asks Google only for calendars you own, instead of every calendar you can edit. It has only ever used your main one, so leave, bookings and project dates work the same.
 - You don't need to do anything. You'll see the new wording next time you sign in with Google.
 
+**An API, for connecting other apps** (28 December 2026)
+- Marketing → Automations → **Let other apps in**: make a key for your own code, Zapier or Make, and choose what it can do. It can look up customers, quotes, invoices and stock, and add customers, notes and tasks. **Deploy your relay again first.** ([guide for developers](docs/api.md))
+- It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
+- Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
+
+**A respect at work course to start from** (28 December 2026)
+- Bullying, discrimination and sexual harassment in six short lessons and a quiz: what they are, what to do if it happens to you or you see it, and what to do if someone says it's you. ([guide](docs/courses.md))
+- It includes the harassment rules that changed on 30 October 2026, and asks for two people staff can tell, in case one is the problem.
+- It lists the official pages it's based on. Nobody legally qualified has checked it.
+
+**Find local businesses, with phone numbers** (28 December 2026)
+- Marketing → Find businesses → **Places near you**: shops, offices and workshops where they really are, often with a phone number or website, and sole traders too. Search near a town or postcode. ([guide](docs/finding-businesses.md))
+- It's free, from OpenStreetMap. Volunteers make it, so it's patchy for tradespeople who work from home.
+- A customer with no phone or email has **Fill in from their website**: paste their contact page, and pick from what's in it.
+- Customers can have a website.
+
 **Team sync through Google Drive is off for now** (28 December 2026)
 - Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
 - If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
 
 **Find companies to sell to** (28 December 2026)
-- Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
+- Marketing → Find businesses → Registered companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-businesses.md))
 - It marks companies that are customers already and won't add one twice.
 - It's free. The register has no phone numbers, emails or websites, and no sole traders.
 

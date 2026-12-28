@@ -106,6 +106,7 @@ export function sanitizeVaultContacts(raw: unknown): Contact[] {
     assign('company', str(entry.company));
     assign('crn', str(entry.crn));
     assign('phone', str(entry.phone));
+    assign('website', str(entry.website));
     assign('accountManager', str(entry.accountManager));
     assign('ownerId', num(entry.ownerId));
     assign('secondaryAssigneeIds', numArray(entry.secondaryAssigneeIds));

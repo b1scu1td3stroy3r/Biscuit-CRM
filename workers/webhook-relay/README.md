@@ -50,6 +50,9 @@ screen, about 6,000 requests for each computer over an 8-hour day.
   new" and passes on call set-up, and `POST /team/turn`, below. It can't read enquiries, calls or anything else here. Nothing is kept.
 - **POST `/bot/<id>`**: lets one of your programs post in Messages, with that bot's own token. Biscuit collects the posts from
   `/botposts` with `PULL_TOKEN`. They're encrypted while waiting, and go after 7 days.
+- **`/api/v1/…`**: lets your other apps look things up in Biscuit and add to it ([docs/api.md](../../docs/api.md)), each with a key of its
+  own. The relay keeps a fingerprint of each key, never the key. Biscuit adds and removes them at `/apikeys/<id>`, and collects and answers
+  requests at `/apirequests`, with `PULL_TOKEN`. Requests are encrypted, and wait up to a day for Biscuit; answers go after an hour.
 - **GET `/events`** and **DELETE `/events/<id>`**: Biscuit collects and
   acknowledges events with `Authorization: Bearer <PULL_TOKEN>`. Deleting is
   how an event is marked handled.
@@ -95,7 +98,7 @@ repository. In `workers/webhook-relay`:
 events in Workers KV. Copy `wrangler.toml.example` again and deploy; your
 secrets stay. You can then delete the old KV namespace.
 
-**Deployed one before 29 December 2026?** Deploy it again to take bookings and payment for [events](../../docs/events.md).
+**Deployed one before 29 December 2026?** Deploy it again to take bookings and payment for [events](../../docs/events.md), and for the [API](../../docs/api.md).
 
 **Turn Cloudflare's logs off if you deployed one before this was added.** Your `wrangler.toml` is your
 own copy, so it won't change by itself. Add this to the end and deploy again:

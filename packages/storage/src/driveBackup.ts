@@ -16,6 +16,7 @@
 //   - If the person has turned encryption on (backupLock.ts), a readable backup is
 //     never written: with no usable key, backing up fails instead.
 
+import { API_DONE, API_SETTING } from './apiDesk';
 import { WEBHOOK_KEYS } from './webhooks';
 import { isSample, workspaceIsCurrent } from './workspace';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
@@ -54,7 +55,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open, and the keys to locked details. Left out of backups, and kept through a restore.
  */
-export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
+export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, API_SETTING, API_DONE, 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see

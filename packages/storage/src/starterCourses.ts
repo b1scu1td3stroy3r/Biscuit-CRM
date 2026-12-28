@@ -84,6 +84,170 @@ const firstWeek: StarterCourse = {
   ],
 };
 
+const respect: StarterCourse = {
+  id: 'respect', title: 'Respect at work', summary: 'Bullying, harassment and discrimination: what they are, what to do if it happens to you or you see it, and how to put it right.', renewMonths: 12, everyone: true, checked: '2026-12-28',
+  caution: 'Based on Acas and government guidance, including the rules on harassment that changed on 30 October 2026, but nobody legally qualified has checked it. It’s for England, Scotland and Wales. Employers have to take all reasonable steps to prevent sexual harassment, and a course is only one of them. You also need a policy, a look at where the risks are, and more than one person people can tell.',
+  sources: [
+    { name: 'Acas: Employment Rights Act 2025, what’s changed', url: 'https://www.acas.org.uk/employment-rights-act-2025' },
+    { name: 'Acas: discrimination and the law', url: 'https://www.acas.org.uk/discrimination-and-the-law' },
+    { name: 'Acas: bullying at work', url: 'https://www.acas.org.uk/bullying-at-work' },
+    { name: 'Acas: sexual harassment', url: 'https://www.acas.org.uk/sexual-harassment' },
+    { name: 'Acas: preventing sexual harassment, for employers', url: 'https://www.acas.org.uk/sexual-harassment/steps-for-employers-to-prevent-sexual-harassment' },
+    { name: 'Acas: if you’ve been sexually harassed at work', url: 'https://www.acas.org.uk/sexual-harassment/if-youve-been-sexually-harassed-at-work' },
+    { name: 'Acas: witnessing sexual harassment', url: 'https://www.acas.org.uk/sexual-harassment/witnessing-sexual-harassment' },
+    { name: 'Acas: reasonable adjustments', url: 'https://www.acas.org.uk/reasonable-adjustments' },
+    { name: 'GOV.UK: harassment by customers and others', url: 'https://www.business.gov.uk/campaign/employment-changes/employers/workplace-sexual-harassment-and-third-party-harassment/' },
+    { name: 'GOV.UK: time limits for a tribunal', url: 'https://www.gov.uk/employment-tribunals/claim' },
+    { name: 'NHS: help after rape and sexual assault', url: 'https://www.nhs.uk/live-well/sexual-health/help-after-rape-and-sexual-assault/' },
+  ],
+  lessons: [
+    { title: 'What we expect', body: text(`
+      Everyone here should be able to come to work without dreading it. That goes for the newest person and the owner, and for customers and suppliers too.
+
+      In practice it means:
+
+      - talk to people the way you'd want someone to talk to your family
+      - disagree about the work, not about the person
+      - if someone asks you to stop, stop
+      - include people, and don't leave someone out on purpose
+
+      ## Where it counts
+      On site, in the van, in customers' homes, in group chats and at the Christmas do. A message sent on your own phone on a Sunday counts too, if it's to or about someone you work with.
+
+      ## "It was only a joke"
+      People can laugh along because they feel they have to. What counts is how it lands, as well as how you meant it. If you'd be uncomfortable seeing it read out in front of everyone, don't say it.
+
+      Our policy is at [where your policy on bullying and harassment is].
+
+      Some of this course describes behaviour that's upsetting to read about. If it's close to home, take your time, or do it with someone.`),
+      check: q('You made a joke, and a colleague looked upset. You meant no harm. What’s best?', ['Tell them to lighten up', 'Say sorry, and don’t do it again', 'Explain why it was funny'], 1, 'A quick, real apology puts most things right.') },
+    { title: 'Bullying', body: text(`
+      Bullying is behaviour that frightens, insults or humiliates someone, or uses power to put them down. It can happen once or go on for months. It can come from a boss, a colleague, or someone in your own team.
+
+      ## What it can look like
+      - shouting at someone, or mocking them in front of others
+      - picking at everything one person does
+      - spreading rumours
+      - leaving someone out on purpose
+      - always giving the same person the worst jobs, to punish them
+      - posting something humiliating about them
+
+      People don't always realise they're doing it. It can still be bullying.
+
+      ## What it isn't
+      Being told, fairly and in private, that something needs to improve isn't bullying. Nor is being asked to do your job. The difference is in how it's done, and whether everyone's treated the same.
+
+      Compare "This joint isn't tight enough. Let me show you" with "Are you thick?" in front of a customer.
+
+      ## Is it against the law?
+      There's no law against bullying itself. When it's linked to who someone is, it can be unlawful, and that's the next lesson. We won't put up with it either way.`),
+      check: q('Which of these is bullying?', ['Showing someone in private how to fix a mistake', 'Making fun of someone’s mistakes in front of the team', 'Asking someone to be on time'], 1, 'Correcting work is fine. Humiliating someone isn’t.') },
+    { title: 'Discrimination', body: text(`
+      The Equality Act protects people from being treated badly because of:
+
+      - age
+      - disability
+      - gender reassignment
+      - marriage or civil partnership
+      - pregnancy or maternity
+      - race, which includes colour, nationality and where your family's from
+      - religion or belief, or having none
+      - sex
+      - sexual orientation
+
+      Everybody has some of these, so it protects everybody.
+
+      ## Four kinds
+      - **Treating someone worse because of one.** Not giving a job to a woman because "it's heavy work".
+      - **A rule for everyone that's unfair to some,** with no good reason. "Everybody works Saturdays" can be hard on someone whose religion rests that day.
+      - **Harassment.** Unwanted behaviour linked to one of these that humiliates or offends someone, or makes work feel hostile. Nicknames about where someone's from are an example.
+      - **Punishing someone for complaining,** or for backing up someone who did. It's called victimisation, and it's unlawful even if the complaint turns out to be mistaken, as long as it was honest.
+
+      It can be discrimination even if nobody meant it.
+
+      ## Disabled people
+      If someone's disabled, the business has to make **reasonable adjustments**: different hours, a different chair, instructions in writing. Many disabilities can't be seen. If you need something changed, ask [who to ask about adjustments]. You don't pay for it.
+
+      ## Customers too
+      The same law protects the people we serve. We don't turn someone away, or treat them worse, because of who they are.`),
+      check: q('Someone speaks up for a colleague who’s complained, and then gets all the worst shifts. What is that?', ['Bad luck', 'Victimisation, and it’s unlawful', 'Fair, they caused trouble'], 1, 'The law protects people who complain and people who back them up.') },
+    { title: 'Sexual harassment', body: text(`
+      Sexual harassment is **unwanted behaviour of a sexual nature** that takes away someone's dignity, or makes work frightening, humiliating or offensive. It can happen to anyone, and be done by anyone. Once is enough.
+
+      ## It includes
+      - remarks about someone's body or clothes
+      - questions about their sex life, and sexual jokes
+      - sharing sexual pictures, including ones made with AI
+      - touching, hugging or standing too close when it isn't wanted
+      - asking someone out again after they've said no
+      - treating someone worse because they turned you down
+
+      Sexual assault and rape are crimes as well.
+
+      It doesn't matter that nobody objected, or that "it's always been like that here". Saying nothing isn't saying yes.
+
+      ## The law
+      Since 30 October 2026, employers have to take **all reasonable steps** to stop it happening. The business can also be responsible when it's done by **customers, clients or anyone else you meet through work**.
+
+      So if a customer does it, you don't have to put up with it to keep the job. **Leave, and tell us.** We'd rather lose the customer.
+
+      Here, these are the times to take most care: [when people here are most at risk, such as alone in customers’ homes or at work parties].`),
+      check: q('A good customer keeps making sexual remarks to you while you work in their house. What do you do?', ['Put up with it, they’re a good customer', 'Leave, and tell us', 'Joke back so it isn’t awkward'], 1, 'No customer is worth that, and we have to deal with it.') },
+    { title: 'If it happens to you', body: text(`
+      It isn't your fault, and there's no single right way to deal with it. **If you're in danger, get away and ring 999.**
+
+      ## You can
+      - **Tell them to stop,** if you feel safe to. "Don't speak to me like that" is enough. You don't have to do this first.
+      - **Write it down:** what happened, when, where, who was there. Keep any messages.
+      - **Tell [who to tell about bullying or harassment].** If they're part of the problem, or you'd rather not, tell [someone else to tell]. Take somebody with you if it helps.
+      - **Make a formal complaint,** called a grievance, if talking hasn't worked or it's too serious for that.
+
+      Do it as soon as you can. If it was a while ago, tell us anyway.
+
+      ## What we'll do
+      We'll listen, take it seriously, look into it quickly and be fair to everyone. We'll only tell people who need to know. We can't always promise to keep it secret, because sometimes we have to act to keep people safe. You won't be treated worse for telling us.
+
+      ## Help from outside
+      - **Acas**, free advice about anything at work: 0300 123 1100, Monday to Friday.
+      - **Equality Advisory and Support Service**, about discrimination: 0808 800 0082.
+      - **After a sexual assault**, the 24-hour support line for England and Wales is 0808 500 2222. The NHS website lists centres that can help. Telling the police is your choice.
+
+      If you're thinking about an employment tribunal, there's a time limit. It's usually 6 months, less a day, and 3 months for anything before October 2026. **You have to tell Acas first, inside that time,** so ring them early.`),
+      check: q('The person you’re meant to tell is the person who’s doing it. What do you do?', ['Keep quiet', 'Tell the other person named here, or ring Acas', 'Wait until they leave'], 1, 'That’s why there’s more than one person to tell.') },
+    { title: 'If you see it, or it’s you', body: text(`
+      ## If you see it
+      Most people who are being picked on notice who said nothing.
+
+      - **Step in if it's safe.** It needn't be a showdown. "Come on, that's enough", or asking the person to give you a hand with something, often breaks it up.
+      - **Check on them afterwards.** "I saw that. Are you all right? What would you like to happen?"
+      - **Write down what you saw** while it's fresh.
+      - **Tell [who to tell about bullying or harassment].** Ask them first how they feel about it if you can. You don't need their permission to report it, and if somebody's at risk, don't wait.
+
+      ## If someone says it's you
+      It's horrible to hear. What you do next matters more than what you meant.
+
+      1. Listen. Don't argue about whether they should be upset.
+      2. Say sorry, and stop.
+      3. Don't try to find out who complained, and don't take it out on anyone.
+      4. If there's a formal complaint, you'll be told what's been said and get to give your side.
+
+      ## If you're in charge of people
+      If someone tells you about it, it's now yours to deal with. Thank them, write it down and pass it on the same day. Don't say "that's just how he is", don't promise to keep it secret, and don't wait for it to be put in writing.`),
+      check: q('You overhear a colleague being mocked for their accent. Later they look fed up. What’s a good start?', ['Say nothing, it isn’t your business', 'Ask if they’re all right, and what they’d like to happen', 'Tell the whole team about it'], 1, 'It shows them they’re not on their own, and lets them have a say.') },
+  ],
+  quiz: [
+    q('Where do these rules apply?', ['Only in the workplace', 'Only in working hours', 'Anywhere to do with work, including parties and group chats'], 2, 'If it’s with or about people you work with, it counts.'),
+    q('Someone says, “I was only joking.” Does that make it all right?', ['Yes, if others laughed', 'No, how it lands matters too', 'Yes, if they say it nicely'], 1, 'It can be harassment even if nobody meant harm.'),
+    q('Which of these is a fair way to manage someone?', ['Telling them in private what needs to improve', 'Shouting so everyone learns from it', 'Ignoring them until they get it right'], 0, 'Clear, private and about the work.'),
+    q('How many times does it have to happen to be sexual harassment?', ['Three', 'Once is enough', 'It has to go on for a month'], 1, 'One serious thing is enough.'),
+    q('A customer harasses you. Who has to do something about it?', ['Nobody, they don’t work here', 'You, on your own', 'The business'], 2, 'Since October 2026 it can be held responsible for what customers do.'),
+    q('You need instructions written down because you’re dyslexic. What can you do?', ['Ask for it. The business may have to do it', 'Keep it to yourself', 'Pay someone to help'], 0, 'It’s a reasonable adjustment, and it doesn’t cost you anything.'),
+    q('What’s the best thing to write down?', ['How annoyed you are', 'What happened, when, where and who was there', 'Nothing, in case it’s found'], 1, 'Facts written on the day are worth a lot later.'),
+    q('A colleague tells you, their supervisor, that they’re being harassed. They ask you to keep it secret. What do you say?', ['“I promise.”', '“I can’t promise that, but I’ll only tell who I have to.”', '“Put it in writing first.”'], 1, 'You may have to act to keep people safe, so don’t promise what you can’t do.'),
+    q('Someone complains about you, and you’re sure they’re wrong. What do you do?', ['Find out who else agrees with them', 'Give your side when you’re asked, and leave them alone', 'Stop talking to them, and swap their shifts'], 1, 'Taking it out on them is unlawful, whoever was right.'),
+  ],
+};
+
 const scams: StarterCourse = {
   id: 'scams', title: 'Spotting scams', summary: 'Fake invoices, changed bank details and messages that hurry you, and what to do about them.', renewMonths: 12, everyone: true, checked: '2026-12-27',
   sources: [
@@ -511,4 +675,4 @@ const biscuit: StarterCourse = {
   ],
 };
 
-export const STARTER_COURSES: StarterCourse[] = [firstWeek, safety, scams, gdpr, biscuit];
+export const STARTER_COURSES: StarterCourse[] = [firstWeek, safety, respect, scams, gdpr, biscuit];
