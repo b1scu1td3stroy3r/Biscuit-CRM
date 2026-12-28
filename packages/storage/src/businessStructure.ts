@@ -180,13 +180,15 @@ export function validateStructure(s: BusinessStructure): string[] {
   return errs;
 }
 
-export interface ApprovalNeed { rank: 0 | ApproverRank; reasons: string[] }
+export interface ApprovalNeed { rank: 0 | ApproverRank; reasons: string[]; /** Someone who can see what things cost has to look at it. */ needsCosts?: boolean }
 
 /** The most senior approval the facts trigger, and why. 0 = no approval needed. */
-export function approvalNeeded(rules: ApprovalRule[], facts: { discountPct?: number; value?: number; marginPct?: number | null; poValue?: number }): ApprovalNeed {
+export function approvalNeeded(rules: ApprovalRule[], facts: { discountPct?: number; value?: number; marginPct?: number | null; /** Whoever's asking can't see costs, so the margin can't be checked here. */ marginHidden?: boolean; poValue?: number }): ApprovalNeed {
   let need: 0 | ApproverRank = 0;
   const reasons: string[] = [];
+  let needsCosts = false;
   for (const r of rules) {
+    if (r.kind === 'quote_margin' && facts.marginHidden) { needsCosts = true; if (r.rank > need) need = r.rank; continue; }
     const hit =
       (r.kind === 'quote_discount' && facts.discountPct != null && facts.discountPct > r.threshold) ||
       (r.kind === 'quote_value' && facts.value != null && facts.value > r.threshold) ||
@@ -196,7 +198,8 @@ export function approvalNeeded(rules: ApprovalRule[], facts: { discountPct?: num
     reasons.push(`${RULE_LABEL[r.kind](r.threshold)} needs ${RANK_LABEL[r.rank]}`);
     if (r.rank > need) need = r.rank;
   }
-  return { rank: need, reasons };
+  if (needsCosts) reasons.push('Its margin has to be checked by someone who can see what things cost');
+  return { rank: need, reasons, ...(needsCosts ? { needsCosts } : {}) };
 }
 
 export interface Staff { id?: number; name: string; tier: Tier | string; department: string; primaryManagerId?: number; status?: string }

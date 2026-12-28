@@ -7,6 +7,9 @@
 // Tabs: team overview, workload, people (1:1s, goals, XP awards), approvals,
 // announcements, KPIs, and (directors) how the business is set up.
 
+import { fillFromStock } from '../packages/storage/src/costs';
+import { quoteTotals } from '../packages/storage/src/quoting';
+import { normaliseSku } from '../packages/storage/src/stock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Award, LifeBuoy, Lock, Building2, CheckCircle2, ClipboardCheck, Gauge, Timer, Megaphone, NotebookPen, Plus, Target, Trash2, Users, XCircle } from 'lucide-react';
 import { db, EmployeeProfile, LeaveRequest, NewsItem, XpEvent } from '../packages/storage/src/db';
@@ -194,6 +197,7 @@ function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: bool
       </div>
       <ul className="text-[11px] text-amber-200 list-disc ml-5">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
       {a.kind === 'expense' && <ClaimDetails id={a.ref} />}
+      {a.needsCosts && <QuoteMargin id={a.ref} />}
       <div className="flex flex-wrap gap-2 items-center">
         <input aria-label="Note" className={`${input} max-w-sm`} placeholder="Note (needed to send it back)" value={note} onChange={(e) => setNote(e.target.value)} />
         <button onClick={() => onDecide(true, note)} className={`${btn} bg-emerald-500 text-slate-950`}><CheckCircle2 className="w-3.5 h-3.5" /> Approve</button>
@@ -201,6 +205,19 @@ function ApprovalCard({ a, onDecide }: { a: ApprovalRequest; onDecide: (ok: bool
       </div>
     </div>
   );
+}
+
+/** For a quote written by someone who can't see costs: what its margin is, with anything they couldn't fill in taken from stock. */
+function QuoteMargin({ id }: { id: string }) {
+  const [say, setSay] = useState('Working out the margin…');
+  useEffect(() => {
+    void (async () => {
+      const q = await db.quotes.get(id), stock = new Map((await db.inventory.toArray()).map((i) => [normaliseSku(i.sku), i.unitCost]));
+      const t = q && quoteTotals(fillFromStock('quote', q, (sku) => stock.get(normaliseSku(sku))));
+      setSay(!t ? 'That quote hasn’t arrived on this computer yet.' : t.marginPct == null ? 'Something on it has no cost, so its margin can’t be worked out. Open the quote to see which.' : t.net < t.cost! ? `It loses ${gbp(t.cost! - t.net)}: it’s being sold for less than it costs.` : `It makes ${gbp(t.net - t.cost!)}, a margin of ${t.marginPct}%.`);
+    })().catch(() => setSay('The margin couldn’t be worked out.'));
+  }, [id]);
+  return <p className="text-xs text-slate-200">{say}</p>;
 }
 
 function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: TeamRow[]; ones: OneToOne[]; goals: Goal[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {

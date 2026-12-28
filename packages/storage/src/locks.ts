@@ -11,12 +11,12 @@
 import { db } from './db';
 import { OWN_ID } from './ownFields';
 
-/** 'note' is the private note on a customer. 'own:…' is one of the business's own fields. */
+/** 'note' is the private note on a customer. 'cost' is what everything costs, wherever it's written (costs.ts). 'own:…' is one of the business's own fields. */
 export type Detail = string;
-export const NOTE: Detail = 'note';
+export const NOTE: Detail = 'note', COST: Detail = 'cost';
 export const ownDetail = (fieldId: string): Detail => `own:${fieldId}`;
 export const fieldOf = (d: Detail): string => (d.startsWith('own:') ? d.slice(4) : '');
-export const isDetail = (d: unknown): d is Detail => typeof d === 'string' && (d === NOTE || (d.startsWith('own:') && OWN_ID.test(d.slice(4))));
+export const isDetail = (d: unknown): d is Detail => typeof d === 'string' && (d === NOTE || d === COST || (d.startsWith('own:') && OWN_ID.test(d.slice(4))));
 export const MAX_NOTE = 5000;
 
 export interface LockRule {
@@ -50,6 +50,8 @@ export interface LockedValue {
   b: string;
   by: string;
   cid: string;
+  /** The version of it this computer last sent. Only for ones written here. */
+  sent?: string;
   clash?: { v: LockedValue['v']; by: string; n: string };
 }
 export const valueId = (detail: Detail, rec: string) => `${detail}|${rec}`;

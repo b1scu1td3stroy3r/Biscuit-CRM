@@ -35,7 +35,8 @@ import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '.
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { type OwnField, spellOwn } from '../packages/storage/src/ownFields';
 import { ownFields } from '../packages/storage/src/ownFieldStore';
-import { loadLocks, type Locks, strip } from '../packages/storage/src/locks';
+import { loadLocks, type Locks } from '../packages/storage/src/locks';
+import { stripAll } from '../packages/storage/src/costs';
 import { chooseFolder, folderAccessSupported, folderState, usableFolder, savedFolder } from '../packages/storage/src/ownStorage';
 import { checkWebDavUrl, loadWebDavConfig, savedServer, saveWebDavConfig, SERVER_READY_EVENT } from '../packages/storage/src/sync/webdavStore';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
@@ -91,7 +92,7 @@ function ConflictCard({ record, onKeep, busy }: { record: SyncedRecord; onKeep: 
   const [own, setOwn] = useState<OwnField[]>([]);
   const [locks, setLocks] = useState<Locks>(new Map());
   useEffect(() => { Promise.all([ownFields(), loadLocks()]).then(([f, l]) => { setOwn(f); setLocks(l); }).catch(() => {}); }, []);
-  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : { ...v, data: spellOwn(strip(v.data ?? {}, locks), own) }));
+  const versions = [{ version: record.version, deleted: record.deleted, data: record.data, updatedBy: record.updatedBy }, ...record.conflicts].map((v) => (fields ? { ...v, data: spellOut(fields, v.data) } : { ...v, data: spellOwn(stripAll(record.entityType, v.data ?? {}, locks), own) }));
   const keys = [...new Set(versions.flatMap((v) => Object.keys(v.data || {})))].filter((k) => !['updatedAt', 'contactId'].includes(k));
   const clash = record.entityType === 'invoice' ? paymentClash(versions) : 'none';
   const differing = keys.filter((k) => new Set(versions.map((v) => JSON.stringify(v.data?.[k] ?? null))).size > 1);

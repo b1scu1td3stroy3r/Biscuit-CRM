@@ -15,6 +15,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail } from './mailer';
 import { loadStructure } from './approvals';
 import { fetchFile } from './chatFiles';
+import { costsHidden } from './costs';
 import { partyFor, Party, purchasesFor, talkWith, Who } from './outsideChat';
 import { buildCopy, buildSupplierCopy, Named } from './portalCopy';
 import { ordersFor, shopFor } from './portalShop';
@@ -175,6 +176,7 @@ export async function giveAccess(who: Who, by?: string, fetchImpl: typeof fetch 
   const s = settings();
   if (isSample()) throw new Error('This is the sample business, so nobody is given access from here.');
   if (!caughtUp()) throw new Error(BEHIND);
+  if (typeof who === 'string' && (await costsHidden())) throw new Error('A supplier’s page shows what their orders come to, so this needs someone who can see what things cost.');
   const p = await partyFor(who);
   if (!p) throw new Error(typeof who === 'string' ? 'That supplier isn’t here any more.' : 'That customer isn’t here any more.');
   const { email } = p;
@@ -286,11 +288,13 @@ export async function keepPortal(force = false, fetchImpl: typeof fetch = fetch)
     const live = await db.portalAccess.filter((x) => !x.ended && whoseAccess(x) != null).toArray();
     if (force || Date.now() - checked > HOUR) { for (const id of new Set(live.map((a) => a.portalId))) await checkCustomer(id, fetchImpl); checked = Date.now(); }
     if (!caughtUp()) throw new Error(BEHIND);
-    const copies = new Map<Who, { copy: PortalCopy; print: string; late?: boolean }>();
+    const copies = new Map<Who, { copy: PortalCopy; print: string; late?: boolean }>(), blind = await costsHidden();
     for (const { id } of live) {
       const a = await db.portalAccess.get(id);
       if (!a || a.ended) continue;
       const who = whoseAccess(a)!;
+      // From here a supplier's orders would all come to nothing. A colleague who can see prices keeps their page.
+      if (blind && typeof who === 'string') continue;
       if (!copies.has(who)) { const copy = await copyFor(who); copies.set(who, { copy, print: await printOf(copy) }); }
       const c = copies.get(who)!, { copy, print } = c;
       const fresh = !!a.published && copy.updated - a.published.at < ((a.published.stock ?? '') === stockOf(copy) ? REFRESH_MS : STOCK_MS);

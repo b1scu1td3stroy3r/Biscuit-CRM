@@ -159,6 +159,8 @@ export interface POReceipt {
   deliveryNote?: string;
   by?: string;
   lines: { sku?: string; name: string; qty: number }[];
+  /** Booked in by someone who can't see costs, so what the items cost is brought up to date by someone who can (costStore.ts). */
+  costLater?: boolean;
 }
 
 export interface SupplierInvoice {

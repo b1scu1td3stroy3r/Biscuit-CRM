@@ -3,6 +3,7 @@
 // The one place stock counts change. Each change updates the item and writes
 // a movement in the same transaction, so counts and history always agree.
 
+import { costsHidden } from './costs';
 import { posting, SOURCE } from './postings';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
@@ -131,6 +132,7 @@ export async function cancelOrder(orderId: string, by?: string) {
 // ---------------------------------------------------------------- purchase orders
 
 export async function receiveGoods(poId: string, delivered: { index: number; qty: number; /** Hold it until it's been checked. */ check?: boolean; /** Where it was put, and its batch or serial numbers. */ parts?: StockPart[] }[], opts: { deliveryNote?: string; location?: string; by?: string }) {
+  const costLater = await costsHidden();
   // All of a delivery or none of it, so a wrong batch on the last line can't leave the rest half booked in.
   return db.transaction('rw', [db.table('purchaseOrders'), db.table('dispatchOrders'), db.inventory, db.stockMovements, db.qualityChecks], async () => {
   const po: any = await db.table('purchaseOrders').get(poId);
@@ -138,7 +140,7 @@ export async function receiveGoods(poId: string, delivered: { index: number; qty
   if (po.status === 'Cancelled') throw new Error('This purchase order was cancelled.');
   const lines = poLines(po);
   const { lines: after, warnings } = receive(lines, delivered);
-  const receipt: POReceipt = { id: newRecordId(), at: now(), deliveryNote: opts.deliveryNote, by: opts.by, lines: [] };
+  const receipt: POReceipt = { id: newRecordId(), at: now(), deliveryNote: opts.deliveryNote, by: opts.by, lines: [], ...(costLater ? { costLater } : {}) };
   for (const d of delivered) {
     const l = lines[d.index];
     if (!l || !(d.qty > 0)) continue;
@@ -181,6 +183,7 @@ export async function fillBackorders(sku: string, by?: string) {
 }
 
 export async function recordSupplierInvoice(poId: string, inv: Omit<SupplierInvoice, 'match' | 'approvedAt' | 'approvedBy'>) {
+  if (await costsHidden()) throw new Error('Checking a supplier’s invoice needs someone who can see what things cost.');
   const po: any = await db.table('purchaseOrders').get(poId);
   if (!po) throw new Error('Purchase order not found.');
   if (po.supplierInvoice?.approvedAt) throw new Error('An invoice for this order is already approved for payment.');
@@ -192,6 +195,7 @@ export async function recordSupplierInvoice(poId: string, inv: Omit<SupplierInvo
 
 /** Approves a checked invoice for payment: it goes to Finance's payables and, on invoice basis, the ledger. */
 export async function approveSupplierInvoice(poId: string, by: string, overrideNote: string | undefined, vatBasis: 'invoice' | 'cash') {
+  if (await costsHidden()) throw new Error('Approving a supplier’s invoice needs someone who can see what things cost.');
   const po: any = await db.table('purchaseOrders').get(poId);
   const inv: SupplierInvoice | undefined = po?.supplierInvoice;
   if (!inv?.match) throw new Error('Check the invoice first.');

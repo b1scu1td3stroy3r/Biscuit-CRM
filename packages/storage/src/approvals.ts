@@ -8,6 +8,8 @@ import { newRecordId } from './contract/ids';
 import { ApprovalNeed, approversFor, normaliseStructure, BusinessStructure } from './businessStructure';
 import { rank } from './progression';
 import { inTheWay } from './teamForms';
+import { costKeeper, costsHidden, costsLocked } from './costs';
+import { RULE_LABEL } from './businessStructure';
 
 export type ApprovalKind = 'quote' | 'purchase_order' | 'expense' | 'sales_steps' | 'form';
 export const APPROVAL_LABEL: Record<ApprovalKind, string> = { quote: 'Quote', purchase_order: 'Purchase order', expense: 'Expense claim', sales_steps: 'Skip sales steps', form: 'Form' };
@@ -24,6 +26,8 @@ export interface ApprovalRequest {
   amount: number;
   reasons: string[];
   needRank: number;
+  /** It's about a margin that whoever asked couldn't see, so whoever decides has to be able to. */
+  needsCosts?: boolean;
   requestedBy: string;
   requestedById?: number;
   approverIds: number[];
@@ -63,17 +67,27 @@ export function canDecideApproval(me: Pick<EmployeeProfile, 'id' | 'tier'>, r: A
   return rank(me.tier) >= Math.max(r.needRank, 3);
 }
 
+/** While costs are kept to a group, a reason mustn't say what a margin or an order came to: everyone can read it. */
+export async function quietly(need: ApprovalNeed): Promise<ApprovalNeed> {
+  if (!(await costsLocked())) return need;
+  const word = (kind: 'quote_margin' | 'po_value') => RULE_LABEL[kind](0).split('0')[0];
+  return { ...need, reasons: need.reasons.map((r) => (r.startsWith(word('quote_margin')) ? 'Its margin needs approving' : r.startsWith(word('po_value')) ? 'Its value needs approving' : r)) };
+}
+
 /** Opens a request if one is needed. Returns null when the requester can approve it themselves. */
 export async function requestApproval(kind: ApprovalKind, ref: string, title: string, amount: number, need: ApprovalNeed, requester: EmployeeProfile, extra: Pick<ApprovalRequest, 'contactId' | 'steps'> = {}): Promise<ApprovalRequest | null> {
   const people = await db.employees.toArray();
+  need = await quietly(need);
   const { selfApproves, approvers } = approversFor(need.rank, requester, people);
-  if (selfApproves) return null;
+  // However senior they are, someone who can't see the margin can't approve it.
+  if (selfApproves && !need.needsCosts) return null;
+  const keeper = need.needsCosts ? (await costKeeper())?.id : undefined;
   // One open request per item.
   const open = (await db.approvals.where('ref').equals(ref).toArray()).filter((r) => r.status === 'pending');
   for (const o of open) await db.approvals.update(o.id, { status: 'withdrawn' });
   const req: ApprovalRequest = {
-    id: newRecordId(), kind, ref, title, ...extra, amount, reasons: need.reasons, needRank: need.rank,
-    requestedBy: requester.name, requestedById: requester.id, approverIds: approvers.map((a) => a.id!).filter((x) => x != null),
+    id: newRecordId(), kind, ref, title, ...extra, amount, reasons: need.reasons, needRank: need.rank, ...(need.needsCosts ? { needsCosts: true } : {}),
+    requestedBy: requester.name, requestedById: requester.id, approverIds: [...new Set([...(keeper != null ? [keeper] : []), ...approvers.map((a) => a.id!).filter((x) => x != null)])],
     status: 'pending', createdAt: new Date().toISOString(),
   };
   await db.approvals.put(req);
@@ -85,6 +99,7 @@ export async function decideApproval(id: string, me: EmployeeProfile, approve: b
   if (!r) throw new Error('That request no longer exists.');
   if (r.kind === 'form') return (await import('./teamFormStore')).decideForm(id, me, approve, note);
   if (!canDecideApproval(me, r)) throw new Error("You can't decide this one.");
+  if (approve && (r.needsCosts || r.kind === 'purchase_order') && (await costsHidden())) throw new Error(`This needs someone who can see what things cost. Ask ${(await costKeeper())?.name ?? 'whoever keeps the costs'}.`);
   if (!approve && !note?.trim()) throw new Error('Say why, so they can fix it.');
   const decided: ApprovalRequest = { ...r, status: approve ? 'approved' : 'declined', decidedBy: me.name, decidedAt: new Date().toISOString(), note: note?.trim() || undefined };
   // Claims first: if one hasn't arrived on this computer, nothing is decided.
@@ -110,7 +125,8 @@ export async function decideApproval(id: string, me: EmployeeProfile, approve: b
 
 export async function pendingFor(me: EmployeeProfile): Promise<ApprovalRequest[]> {
   const all = await db.approvals.where('status').equals('pending').toArray();
-  const mine = all.filter((r) => canDecideApproval(me, r)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const blind = all.some((r) => r.needsCosts || r.kind === 'purchase_order') && (await costsHidden());
+  const mine = all.filter((r) => canDecideApproval(me, r) && !(blind && (r.needsCosts || r.kind === 'purchase_order'))).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (!mine.some((r) => r.kind === 'form')) return mine;
   const forms = await db.approvals.where('kind').equals('form').toArray();
   return mine.filter((r) => r.kind !== 'form' || !inTheWay(r, forms, me));

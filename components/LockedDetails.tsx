@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { EyeOff, Lock as LockIcon, Plus, Users } from 'lucide-react';
 import { acceptClaim, addToGroup, detailName, groupStanding, ignoreClaim, loadLockView, lockDetail, lockedOn, LockView, makeGroup, membersOf, ownerName, saveLocked, Seen, takeOutOfGroup, unlockDetail } from '../packages/storage/src/lockStore';
-import { Detail, fieldOf, Lock, MAX_NOTE, NOTE, ownDetail } from '../packages/storage/src/locks';
+import { COST, Detail, fieldOf, Lock, MAX_NOTE, NOTE, ownDetail } from '../packages/storage/src/locks';
 import { confirmComputer } from '../packages/storage/src/messageStore';
 import { cantRead, OWN_ON, OwnField, OwnOn, readOwn, showOwn } from '../packages/storage/src/ownFields';
 import { runTeamSyncNow, syncSoon } from '../packages/storage/src/sync/teamSync';
@@ -170,7 +170,7 @@ function Group({ g, v, busy, act }: { g: LockView['groups'][number]; v: LockView
 }
 
 function Locked({ v, mine, busy, act }: { v: LockView; mine: LockView['groups']; busy: boolean; act: Act }) {
-  const all: { d: Detail; name: string }[] = [{ d: NOTE, name: detailName(NOTE, v.fields) }, ...v.fields.filter((f) => !f.off && f.label.trim()).map((f) => ({ d: ownDetail(f.id), name: `${f.label} (${OWN_ON[f.on].toLowerCase()})` }))];
+  const all: { d: Detail; name: string }[] = [{ d: COST, name: detailName(COST, v.fields) }, { d: NOTE, name: detailName(NOTE, v.fields) }, ...v.fields.filter((f) => !f.off && f.label.trim()).map((f) => ({ d: ownDetail(f.id), name: `${f.label} (${OWN_ON[f.on].toLowerCase()})` }))];
   const self = v.team?.computers.find((c) => c.account === v.account && !!v.me && !!findRef([v.me], c.person));
   const lock = (d: Detail, name: string, to: string, was?: Lock) => {
     const g = mine.find((x) => x.id === to);
@@ -179,6 +179,7 @@ function Locked({ v, mine, busy, act }: { v: LockView; mine: LockView['groups'];
     const text = [
       d === NOTE && !was ? `Keep a private note on each customer, for ${g.name} only?` : `${was ? 'Move' : 'Lock'} “${name}” ${was ? 'to' : 'for'} ${g.name}?`,
       `Can see it: ${list(see)}.`, lose.length ? `Can’t see it: ${list(lose)}.` : '',
+      d === COST ? 'This covers cost prices on stock, quotes, jobs and recipes, and the prices on purchase orders and suppliers’ quotes. People who can’t see them can still start orders and book in deliveries, but can’t price, approve or send an order, or check a supplier’s invoice. More quotes will wait for someone who can see margins.\n\nFinance isn’t covered: bills, bank lines and the accounts still show what each supplier was paid.' : '',
       d === NOTE ? '' : 'What’s been shared already stays in the shared folder and in people’s backups. It isn’t shared again from now on. Changes a colleague makes before their Biscuit hears about this may be lost, so ask everyone to sync first.',
       was && was.owner !== v.account ? `It’s ${ownerName(was, v.people)}’s now, so each colleague will be asked before their Biscuit follows you.` : '',
     ].filter(Boolean).join('\n\n');
@@ -187,7 +188,7 @@ function Locked({ v, mine, busy, act }: { v: LockView; mine: LockView['groups'];
   return (
     <section aria-label="What’s locked" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
       <h3 className="flex items-center gap-1.5 font-bold text-slate-100"><LockIcon className="h-3.5 w-3.5" /> What’s locked</h3>
-      <p className="text-slate-400">These can be locked: a private note on customers, and your own fields (Business set-up). What items cost, and margins, can’t yet.</p>
+      <p className="text-slate-400">These can be locked: what things cost you, a private note on customers, and your own fields (Business set-up).</p>
       <ul className="divide-y divide-slate-800">{all.map(({ d, name }) => {
         const l = v.locks.find((x) => x.detail === d), group = l && v.groups.find((g) => g.owner === l.owner && g.channelId === l.cid && !g.removed), own = l?.owner === v.account;
         const others = mine.filter((g) => !(l && own && g.channelId === l.cid)), may = !l || !!group || !!v.held[d];
@@ -196,7 +197,7 @@ function Locked({ v, mine, busy, act }: { v: LockView; mine: LockView['groups'];
             <span className="min-w-0"><b className="text-slate-100">{name}</b> <span className="break-words text-slate-400">{!l ? (d === NOTE ? 'Not in use' : 'Everyone in your team can see it') : group ? `Only ${group.name}: ${list(membersOf(group, v.people))}` : `Hidden from you. Ask ${ownerName(l, v.people)}`}{l && l.owner.includes('@') ? ` (locked by ${l.owner})` : ''}</span></span>
             <span className="flex flex-wrap gap-2">
               {may && others.length > 0 && <select aria-label={`${l ? 'Move' : 'Lock'} ${name}`} disabled={busy || !!v.behind?.list.length} className={`${input} !w-auto`} value="" onChange={(e) => lock(d, name, e.target.value, l)}><option value="">{l ? 'Move to…' : 'Lock for…'}</option>{others.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}
-              {l && own && group && fieldOf(d) && <button disabled={busy} className={quiet} onClick={() => { if (confirm(`Unlock “${name}”? Everyone in your team will be able to see what’s in it, on every record.`)) void act(() => unlockDetail(d), 'Unlocked. Everyone can see it.'); }}>Unlock</button>}
+              {l && own && group && d !== NOTE && <button disabled={busy} className={quiet} onClick={() => { if (confirm(`Unlock “${name}”? Everyone in your team will be able to see what’s in it, on every record.`)) void act(() => unlockDetail(d), 'Unlocked. Everyone can see it.'); }}>Unlock</button>}
             </span>
           </li>
         );

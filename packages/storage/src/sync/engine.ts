@@ -18,7 +18,8 @@
 
 import { newRecordId } from '../contract/ids';
 import type { StorageError } from '../contract/types';
-import type { BatchRef, ChangeBatch, ChangeLogStore, RecordChange, RecordStatus, SpaceInfo, SyncedRecord } from './types';
+import { FILES_A_TIME, inParts, summaryDue, sumUp, usable } from './summary';
+import type { BatchRef, ChangeBatch, ChangeLogStore, RecordChange, RecordStatus, SpaceInfo, SummaryRef, SyncedRecord } from './types';
 
 const MAX_BATCH_CHANGES = 5_000;
 /** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
@@ -49,6 +50,8 @@ export interface SyncState {
   superseded: Record<string, Record<string, true>>;
   /** For KEEPS_BEFORE: what each recent version was built on, and what it said once something replaced it. This device's own, never sent. */
   before?: Record<string, Record<string, { from: string[]; data?: Record<string, unknown> }>>;
+  /** Per space: how many of this device's own files its latest summary stands for. */
+  summarised?: Record<string, number>;
   /** Last error per space, e.g. permission_denied. */
   spaceErrors: Record<string, StorageError['kind']>;
 }
@@ -93,20 +96,32 @@ export function validateBatch(raw: unknown, ref: BatchRef): ChangeBatch | null {
   if (b.format !== 'biscuit-changes' || b.formatVersion !== 1) return null;
   // The file must be where it says it is: a batch cannot claim another device's identity.
   if (b.deviceId !== ref.deviceId || b.seq !== ref.seq) return null;
-  if (!Array.isArray(b.changes) || b.changes.length > MAX_BATCH_CHANGES) return null;
-  if (hasDangerousKeys(b.changes)) return null;
-  for (const c of b.changes as RecordChange[]) {
-    if (!c || typeof c !== 'object') return null;
-    if (typeof c.mutationId !== 'string' || typeof c.id !== 'string' || typeof c.entityType !== 'string') return null;
+  return validChanges(b.changes, ref.deviceId) ? (b as ChangeBatch) : null;
+}
+
+/** The changes in one part of a summary, held to the same rules as a file. Null if it must not be used. */
+function summaryChanges(raw: unknown, ref: SummaryRef): RecordChange[] | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const s = raw as any;
+  if (s.format !== 'biscuit-summary' || s.formatVersion !== 1 || s.deviceId !== ref.deviceId || s.upTo !== ref.upTo || s.part !== ref.part || s.parts !== ref.parts) return null;
+  return validChanges(s.changes, ref.deviceId) ? s.changes : null;
+}
+
+function validChanges(changes: unknown, deviceId: string): changes is RecordChange[] {
+  if (!Array.isArray(changes) || changes.length > MAX_BATCH_CHANGES) return false;
+  if (hasDangerousKeys(changes)) return false;
+  for (const c of changes as RecordChange[]) {
+    if (!c || typeof c !== 'object') return false;
+    if (typeof c.mutationId !== 'string' || typeof c.id !== 'string' || typeof c.entityType !== 'string') return false;
     // These become keys in the engine's own lists, so names of built-in object parts are refused.
-    if ([c.mutationId, c.id, c.entityType, c.baseVersion, ...(Array.isArray(c.resolves) ? c.resolves : [])].some((k) => DANGEROUS.has(k as string))) return null;
-    if (c.op !== 'put' && c.op !== 'delete') return null;
-    if (typeof c.version !== 'string' || !parseVersion(c.version) || !c.version.endsWith(`-${ref.deviceId}`)) return null;
-    if (c.baseVersion !== null && typeof c.baseVersion !== 'string') return null;
-    if (c.op === 'put' && (!c.data || typeof c.data !== 'object' || Array.isArray(c.data))) return null;
-    if (c.resolves !== undefined && (!Array.isArray(c.resolves) || c.resolves.some((r) => typeof r !== 'string'))) return null;
+    if ([c.mutationId, c.id, c.entityType, c.baseVersion, ...(Array.isArray(c.resolves) ? c.resolves : [])].some((k) => DANGEROUS.has(k as string))) return false;
+    if (c.op !== 'put' && c.op !== 'delete') return false;
+    if (typeof c.version !== 'string' || !parseVersion(c.version) || !c.version.endsWith(`-${deviceId}`)) return false;
+    if (c.baseVersion !== null && typeof c.baseVersion !== 'string') return false;
+    if (c.op === 'put' && (!c.data || typeof c.data !== 'object' || Array.isArray(c.data))) return false;
+    if (c.resolves !== undefined && (!Array.isArray(c.resolves) || c.resolves.some((r) => typeof r !== 'string'))) return false;
   }
-  return b as ChangeBatch;
+  return true;
 }
 
 export interface SyncReport {
@@ -434,6 +449,13 @@ export class SyncEngine {
       const authors = (this.state.deviceAuthors[space.id] ??= {});
       const stopped = new Set<string>();
 
+      // Devices this one has read nothing from yet: start from their summary, if there's one to trust.
+      const wait = await this.startFromSummaries(space.id, listed.value, pulled);
+      if (wait) {
+        errors[space.id] = wait;
+        continue;
+      }
+
       // Fetch the next few while one is being applied. Only files that will be
       // wanted: nothing after a gap, or already known to be from the wrong account.
       const reads = new Map<BatchRef, ReturnType<ChangeLogStore['readBatch']>>();
@@ -456,7 +478,7 @@ export class SyncEngine {
         fetchAhead();
         const fetched = reads.get(ref);
         reads.delete(ref);
-        if (stopped.has(ref.deviceId)) continue;
+        if (stopped.has(ref.deviceId) || ref.seq <= (cursor[ref.deviceId] ?? 0)) continue; // a summary may have covered it
         // Apply each device's batches in unbroken order. A missing number means
         // the file is not visible yet, so wait rather than skip it for ever.
         if (ref.seq !== (cursor[ref.deviceId] ?? 0) + 1) {
@@ -491,6 +513,84 @@ export class SyncEngine {
       }
     }
     return { pulled, errors, rejectedBatches, spaces };
+  }
+
+  /**
+   * Only for devices nothing has been read from: a summary leaves out versions
+   * someone part way through a device's files may be holding. Anything wrong with
+   * one just means its files are read instead. Returns an error only if the
+   * storage asked for a pause.
+   */
+  private async startFromSummaries(spaceId: string, files: BatchRef[], pulled: Record<string, number>): Promise<StorageError | null> {
+    const { store } = this;
+    if (!store.listSummaries || !store.readSummary) return null;
+    const cursor = this.state.cursors[spaceId], authors = this.state.deviceAuthors[spaceId];
+    const count = new Map<string, number>();
+    for (const f of files) if (f.deviceId !== this.state.deviceId && !cursor[f.deviceId]) count.set(f.deviceId, (count.get(f.deviceId) ?? 0) + 1);
+    const long = [...count].filter(([, n]) => summaryDue(n, 0)).map(([d]) => d).sort();
+    if (!long.length) return null;
+    const listed = await store.listSummaries(spaceId);
+    if (!listed.ok) return listed.error.kind === 'quota' ? listed.error : null;
+    for (const deviceId of long) {
+      const parts = usable(deviceId, listed.value, files, authors[deviceId]);
+      if (!parts) continue;
+      const changes: RecordChange[] = [];
+      let whole = true;
+      for (const ref of parts) {
+        const raw = await store.readSummary(spaceId, ref);
+        if (!raw.ok && raw.error.kind === 'quota') return raw.error;
+        const got = raw.ok ? summaryChanges(raw.value, ref) : null;
+        if (!got) { whole = false; break; }
+        for (const c of got) changes.push(c);
+      }
+      if (!whole) continue;
+      authors[deviceId] ??= parts[0].author;
+      for (const c of changes) this.applyChange(spaceId, c, parts[0].author);
+      cursor[deviceId] = parts[0].upTo;
+      pulled[spaceId] = (pulled[spaceId] ?? 0) + changes.length;
+    }
+    return null;
+  }
+
+  /**
+   * Sums up this device's own files, when there are enough new ones. Worked out
+   * from the files themselves, so it can't say anything they don't. Returns
+   * whether it wrote one. Nothing depends on it: if it fails, try another day.
+   */
+  async summarise(spaceId: string, store: ChangeLogStore = this.store): Promise<boolean> {
+    const me = this.state.deviceId, written = (this.state.nextSeq[spaceId] ?? 1) - 1, author = this.authorOf({ spaceId, version: null });
+    let from = this.state.summarised?.[spaceId] ?? 0;
+    if (!store.listSummaries || !store.readSummary || !store.writeSummary || !author || !summaryDue(written, from)) return false;
+    const files = await store.listBatches(spaceId), summaries = await store.listSummaries(spaceId);
+    if (!files.ok || !summaries.ok) return false;
+    const own = new Map(files.value.filter((f) => f.deviceId === me && f.author === author).map((f) => [f.seq, f]));
+    const changes: RecordChange[] = [];
+    const last = usable(me, summaries.value.filter((s) => s.upTo === from), files.value, author);
+    if (last) {
+      for (const ref of last) {
+        const raw = await store.readSummary(spaceId, ref), got = raw.ok ? summaryChanges(raw.value, ref) : null;
+        if (!got) return false;
+        for (const c of got) changes.push(c);
+      }
+    } else from = 0;
+    const upTo = Math.min(written, from + FILES_A_TIME);
+    for (let at = from + 1; at <= upTo; at += READ_AT_ONCE) {
+      const some = Array.from({ length: Math.min(READ_AT_ONCE, upTo - at + 1) }, (_, i) => own.get(at + i));
+      if (some.some((f) => !f)) return false; // one isn't showing yet
+      for (const [i, raw] of (await Promise.all(some.map((f) => store.readBatch(spaceId, f!)))).entries()) {
+        const batch = raw.ok ? validateBatch(raw.value, some[i]!) : null;
+        if (!batch) return false;
+        for (const c of batch.changes) changes.push(c);
+      }
+    }
+    const there = new Set(summaries.value.filter((s) => s.deviceId === me && s.upTo === upTo && s.author === author).map((s) => `${s.part}/${s.parts}`));
+    for (const part of inParts(me, upTo, sumUp(me, changes))) {
+      if (there.has(`${part.part}/${part.parts}`)) continue; // written before a crash, from the same files
+      const res = await store.writeSummary(spaceId, part);
+      if (!res.ok && res.error.kind !== 'conflict') return false;
+    }
+    (this.state.summarised ??= {})[spaceId] = upTo;
+    return true;
   }
 
   async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {

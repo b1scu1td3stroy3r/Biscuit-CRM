@@ -4,6 +4,7 @@
 // record the customer's answer, and turn an accepted quote into an invoice or
 // a sales order. Replaces the old CPQ pop-up, which only showed an alert.
 
+import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2, XCircle } from 'lucide-react';
 import { Contact, db, EmployeeProfile, InventoryItem } from '../packages/storage/src/db';
@@ -104,6 +105,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     onStarted?.();
   }, [startFor, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const costs = useCosts();
   /** The price the rules give, for a line whose price nobody has typed. */
   const repriced = (l: QuoteLine): QuoteLine => (book ? reprice(l, book, editing?.contactId, today, codeId) : l);
   /** The code on a quote, if it works today with these lines. */
@@ -122,12 +124,12 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
     const b = book?.bundles.find((x) => x.id === id);
     if (!editing || !book || !b) return;
     const f = bundleFigures(b, book.items);
-    setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] }));
+    setEditing(changed(editing, { ...editing, lines: [...editing.lines.filter(filled), repriced({ description: b.name, bundle: bundleLine(b, costs.locked ? book.items.map((i) => ({ ...i, unitCost: undefined })) : book.items), quantity: 1, unitPrice: f.price, discountPct: 0, vatCode: startingVat(company), unitCost: f.cost ?? undefined, priced: '' })] }));
   };
   const addLine = (item?: InventoryItem) => editing && setEditing(changed(editing, { ...editing, lines: [...(item ? editing.lines.filter(filled) : editing.lines), repriced({ description: item?.name || '', sku: item?.sku, quantity: 1, unitPrice: Number(item?.unitPrice || 0), discountPct: 0, vatCode: stockVat(item, company), unitCost: item?.unitCost != null ? Number(item.unitCost) : undefined, ...(item?.unitPrice ? { priced: '' } : {}) })] }));
 
   const totals = useMemo(() => (editing ? quoteTotals(editing) : null), [editing]);
-  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today, codeId) : undefined) : null), [editing, structure, book, codeId]);
+  const need = useMemo(() => (editing && structure ? approvalFor(editing, structure.rules, book ? discountBeyondRules(editing.lines, book, editing.contactId, today, codeId) : undefined, costs.hidden) : null), [editing, structure, book, codeId, costs.hidden]);
 
   /** Under a line: what's in a bundle, where the price came from, and whether a few more would be cheaper. */
   const hint = (l: QuoteLine) => {
@@ -176,7 +178,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
           </div>
           <div className="overflow-x-auto">
             <table className="stack-on-phone w-full text-xs">
-              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price £</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th><th className="w-24">Cost £</th><th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
+              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price £</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th>{!costs.hidden && <th className="w-24">Cost £</th>}<th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
               <tbody>
                 {editing.lines.map((l, i) => (
                   <tr key={i} className="border-t border-slate-800">
@@ -185,7 +187,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
                     <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
                     <td data-label="Discount %" className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
                     <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
-                    <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>
+                    {!costs.hidden && <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>}
                     <td data-label="Net" className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
                     <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing(changed(editing, { ...editing, lines: editing.lines.filter((_, j) => j !== i) }))} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
                   </tr>
@@ -230,7 +232,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
           <div className="grid md:grid-cols-2 gap-3 items-start">
             {vatProblem(editing.lines, company) && <p role="alert" className="text-xs text-rose-300">{vatProblem(editing.lines, company)}</p>}
             <div hidden={simple && !need?.rank} className={`rounded-xl border p-3 text-xs ${need?.rank ? 'border-amber-500/30 bg-amber-500/5 text-amber-200' : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200'}`}>
-              {need?.rank ? (<><p className="font-semibold flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Needs approval from {RANK_LABEL[need.rank as 1 | 2 | 3]}</p><ul className="list-disc ml-5 mt-1">{need.reasons.map((r) => <li key={r}>{r}</li>)}</ul><p className="mt-1 text-amber-300/80">If that's you or above, it's approved when you submit.</p></>)
+              {need?.rank ? (<><p className="font-semibold flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Needs approval from {RANK_LABEL[need.rank as 1 | 2 | 3]}</p><ul className="list-disc ml-5 mt-1">{need.reasons.map((r) => <li key={r}>{r}</li>)}</ul><p className="mt-1 text-amber-300/80">{need.needsCosts ? `It goes to ${costs.ask}, or a manager who can see what things cost.` : 'If that\'s you or above, it\'s approved when you submit.'}</p></>)
                 : <p className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Within the rules: approved when you submit.</p>}
             </div>
             <dl className="text-xs text-slate-300 grid grid-cols-2 gap-x-4 gap-y-0.5 justify-self-end">
@@ -239,7 +241,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
               <dt>Net</dt><dd className="text-right">{gbp(totals.net)}</dd>
               <dt>VAT</dt><dd className="text-right">{gbp(totals.vat)}</dd>
               <dt className="font-bold text-slate-100">Total</dt><dd className="text-right font-bold text-slate-100">{gbp(totals.total)}</dd>
-              <dt>Margin</dt><dd className="text-right">{totals.marginPct == null ? 'add costs to see it' : `${totals.marginPct}%`}</dd>
+              <dt>Margin</dt><dd className="text-right">{costs.hidden ? costs.say : totals.marginPct == null ? 'add costs to see it' : `${totals.marginPct}%`}</dd>
               {totals.deposit > 0 && (<><dt>Deposit</dt><dd className="text-right">{gbp(totals.deposit)}</dd></>)}
             </dl>
           </div>

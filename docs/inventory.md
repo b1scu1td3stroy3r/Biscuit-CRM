@@ -12,10 +12,10 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 
 | Table | Key | Read or written by |
 | :--- | :--- | :--- |
-| contacts | `++id` | page, AccountAuditDrawer, BiscuitAICopilotDrawer, DataImportWizard, DealDetailDrawer, EmployeeHub, FinanceDesk, HealthWizard, MailchimpDesk, ManagementHub, TelephonyDesk, microsoftSync, sheetsSync |
+| contacts | `++id` | page, BiscuitAICopilotDrawer, DataImportWizard, DealDetailDrawer, EmployeeHub, FinanceDesk, HealthWizard, MailchimpDesk, ManagementHub, TelephonyDesk, microsoftSync, sheetsSync |
 | employees | `++id` | page, DataImportWizard, EmployeeHub, ITHelpdesk, ManagementHub, OrgRosterDesk |
-| settings | `key` | page, DealDetailDrawer, EmployeeHub, FinanceDesk, ITHelpdesk, IndustrySetupWizardModal, OrgRosterDesk, departmentConfig, workspaceConfig |
-| journalEntries | `++id` | FinanceDesk, EnterpriseFinanceOperationsDesk, BackgroundJobWorkerModal, BiscuitAICopilotDrawer |
+| settings | `key` | page, DealDetailDrawer, EmployeeHub, FinanceDesk, ITHelpdesk, OrgRosterDesk, departmentConfig, workspaceConfig |
+| journalEntries | `++id` | FinanceDesk, EnterpriseFinanceOperationsDesk, BiscuitAICopilotDrawer |
 | bankLines | `++id` | FinanceDesk |
 | inventory | `++id` | BiscuitAICopilotDrawer, CPQModal, LiveStockHUDModal |
 | callLogs | `++id` | CustomerServicesDesk, DealDetailDrawer, ManagementHub, SalesPacingHUD |
@@ -25,7 +25,7 @@ Every table except `settings` uses auto-increment numbers or ad-hoc strings as I
 | internalTickets, leaveRequests, complianceCertificates, whiteboardNotes | `++id` | EmployeeHub |
 | newsFeed | `++id` | page, DepartmentNewsfeed, FinanceDesk, ProcurementDesk |
 | outbox | `++id` | page, DataImportWizard, DealDetailDrawer, EmployeeHub, TelephonyDesk, sheetsSync |
-| auditLogs | `++id` | page, FinanceDesk, TimeMachineAuditDrawer |
+| auditLogs | `++id` | page, FinanceDesk |
 | giftAidClaims | `++id` | FinanceDesk (charities only: `giftAid.ts`) |
 | projects | `++id` | page |
 | templates | `++id` | Nothing now. quickActions replaced it |

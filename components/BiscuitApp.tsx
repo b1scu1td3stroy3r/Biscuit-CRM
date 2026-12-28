@@ -46,7 +46,6 @@ import DepartmentToolsModal from '../components/DepartmentToolsModal';
 import { SalesPacingHUD } from '../components/SalesPacingHUD';
 import SalesOrderForm from '../components/SalesOrderForm';
 import LiveStockHUDModal from '../components/LiveStockHUDModal';
-import AccountAuditDrawer from '../components/AccountAuditDrawer';
 import LiveActivityToasts from '../components/LiveActivityToasts';
 import { LeadBadge, useLeadScores } from '../components/LeadScore';
 import { byScore } from '../packages/storage/src/leadScore';
@@ -110,18 +109,12 @@ import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidation
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
-import UniversalCSVOnboardingModal from '../components/UniversalCSVOnboardingModal';
 import SyncDiagnosticsModal from '../components/SyncDiagnosticsModal';
-import BackgroundJobWorkerModal from '../components/BackgroundJobWorkerModal';
-import EnterpriseAppConnectorModal from '../components/EnterpriseAppConnectorModal';
 import MakingDesk from '../components/MakingDesk';
 import TeamForms from '../components/TeamForms';
-import IndustrySetupWizardModal from '../components/IndustrySetupWizardModal';
 import ManagementTools from '../components/ManagementTools';
 import QuotesDesk from '../components/QuotesDesk';
 import SupportCard from '../components/SupportCard';
-import OpenBankingSyncModal from '../components/OpenBankingSyncModal';
-import TimeMachineAuditDrawer from '../components/TimeMachineAuditDrawer';
 import { ensureSelfProfile } from '../packages/storage/src/selfProfile';
 import OrgRosterDesk from '../components/OrgRosterDesk';
 import TelephonyDesk from '../components/TelephonyDesk';
@@ -301,14 +294,8 @@ export default function BiscuitApp() {
 }
 
 function Dashboard() {
-  const [showIndustryWizard, setShowIndustryWizard] = useState(false);
-  const [showOpenBankingModal, setShowOpenBankingModal] = useState(false);
-  const [showAuditDrawer, setShowAuditDrawer] = useState(false);
-  const [showCSVModal, setShowCSVModal] = useState(false);
   const [showSyncModal, setShowSyncModal] = useState(false);
 
-  const [showComputeWorkerModal, setShowComputeWorkerModal] = useState(false);
-  const [showConnectorsModal, setShowConnectorsModal] = useState(false);
 
 
 
@@ -409,8 +396,6 @@ function Dashboard() {
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
-  const [selectedAuditContact, setSelectedAuditContact] = useState<any | null>(null);
-  const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
   const [selectedDealForDrawer, setSelectedDealForDrawer] = useState<Contact | null>(null);
 
   const [senderName, setSenderName] = useState<string>('Managing Director');
@@ -1889,13 +1874,6 @@ function Dashboard() {
         isOpen={isStockHUDOpen}
         onClose={() => setIsStockHUDOpen(false)}
       />
-      {/* Enterprise Unified Account Audit & Activity Timeline Drawer */}
-      <AccountAuditDrawer
-        contact={selectedAuditContact}
-        isOpen={isAuditDrawerOpen}
-        onClose={() => setIsAuditDrawerOpen(false)}
-        currentUser={senderName}
-      />
 
       {/* Global Automated Workflow Activity Toasts */}
       <LiveActivityToasts />
@@ -2632,21 +2610,9 @@ function Dashboard() {
         onClose={() => setIsHealthOpen(false)}
         folderId={folderId}
       />
-          <IndustrySetupWizardModal
-        isOpen={showIndustryWizard}
-        onClose={() => setShowIndustryWizard(false)}
-        onApplyProfile={(profile) => {
-          console.log('Applied profile:', profile);
-        }}
-      />
 
-      <OpenBankingSyncModal isOpen={showOpenBankingModal} onClose={() => setShowOpenBankingModal(false)} />
-      <TimeMachineAuditDrawer isOpen={showAuditDrawer} onClose={() => setShowAuditDrawer(false)} />
 
-          <UniversalCSVOnboardingModal isOpen={showCSVModal} onClose={() => setShowCSVModal(false)} />
       <SyncDiagnosticsModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
-      <BackgroundJobWorkerModal isOpen={showComputeWorkerModal} onClose={() => setShowComputeWorkerModal(false)} />
-      <EnterpriseAppConnectorModal isOpen={showConnectorsModal} onClose={() => setShowConnectorsModal(false)} />
 
 
     </main>
