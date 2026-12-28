@@ -106,7 +106,7 @@ export function SalesStepsForm({ value, fields, onChange }: { value?: SalesStep[
           <div key={stage} className="space-y-2 border-t border-slate-800 pt-2">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-semibold text-slate-200">Before {name(stage)}</h4>
-              <button aria-label={`Add a step before ${name(stage)}`} disabled={steps.length >= 40} onClick={() => onChange([...steps, { id: newRecordId(), before: stage, kind: 'tick', label: '', skip: 2 }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add step</button>
+              <button aria-label={`Add step before ${name(stage)}`} disabled={steps.length >= 40} onClick={() => onChange([...steps, { id: newRecordId(), before: stage, kind: 'tick', label: '', skip: 2 }])} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Add step</button>
             </div>
             {here.map((s, i) => (
               <div key={s.id} className="space-y-1">

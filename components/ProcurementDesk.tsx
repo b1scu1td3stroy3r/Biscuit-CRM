@@ -711,7 +711,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           {/* Item / Part Number / Keyword Search */}
           <div className="relative flex-1 max-w-sm">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5"/>
-            <input
+            <input aria-label="Search purchases"
               type="text"
               placeholder="Filter by item, spec or description..."
               value={itemSearchTerm}
@@ -1083,7 +1083,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     }`}
                   >
                     <div>Finance Receives &amp; Pays</div>
-                    <div className="text-[10px] font-normal text-slate-500">Invoice credit terms</div>
+                    <div className="text-[10px] font-normal text-slate-400">Invoice credit terms</div>
                   </button>
                   <button
                     type="button"
@@ -1095,7 +1095,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     }`}
                   >
                     <div>Procurement Card Upfront</div>
-                    <div className="text-[10px] font-normal text-slate-500">Immediate settlement</div>
+                    <div className="text-[10px] font-normal text-slate-400">Immediate settlement</div>
                   </button>
                 </div>
               </div>

@@ -7,6 +7,13 @@
 - When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.
 - Deleting someone no longer makes colleagues settle a clash over an approval list that says the same thing.
 
+**Accessibility, checked every time** (28 December 2026)
+- Every change to Biscuit is now checked in a real browser, on the main screens and 26 pop-ups, before it can go live. It found 19 things, now fixed.
+- **Esc closes pop-ups** that used to need a mouse or a lot of Tab. If you've typed something, the first Esc moves to Close, so you don't lose it by accident.
+- Small buttons are at least 24 pixels each way, so they're easier to press. The search button shows Ctrl K on Windows and Linux.
+- A page says what works, what doesn't yet and how to tell us: [biscuitcrm.app/accessibility](https://biscuitcrm.app/accessibility).
+- **Bank details in Finance now save.** Pressing Save Credentials did nothing and kept nothing. If you filled them in there, please do it again: new invoices use them if you haven't set any under Invoice settings.
+
 **Biscuit tells you if something isn't in the books** (28 December 2026)
 - If a sale, payment, void, credit note, refund, expense claim or till never reached your accounts, **Money** and **Finance** now say so, and you can put it in with one press. Nothing's added by itself, and most people will never see it.
 - **A refund can't be given twice** just because the first one isn't on this computer. The check now looks at credit notes too.

@@ -385,7 +385,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
           <div className="flex flex-wrap items-center gap-3 bg-slate-900/60 border border-slate-800/80 p-3 rounded-xl">
             <div className="relative flex-1 min-w-[240px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input
+              <input aria-label="Search tickets"
                 type="text"
                 placeholder="Search ticket #, issue description, requester, technician..."
                 value={searchQuery}

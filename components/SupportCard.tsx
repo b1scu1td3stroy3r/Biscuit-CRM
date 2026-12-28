@@ -40,6 +40,7 @@ export default function SupportCard({ screen }: { screen: string }) {
       <p className="text-[11px] text-slate-400 flex flex-wrap gap-x-4 gap-y-1 [&_a]:underline [&_a:hover]:text-slate-200">
         <a href="/faq" target="_blank" rel="noopener noreferrer">Questions and answers</a>
         <a href="/about" target="_blank" rel="noopener noreferrer">About Biscuit</a>
+        <a href="/accessibility" target="_blank" rel="noopener noreferrer">Accessibility</a>
         <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy notice</a>
         <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of use</a>
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
