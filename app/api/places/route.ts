@@ -1,0 +1,43 @@
+import { NextResponse } from 'next/server';
+import { companySearchProblem } from '../../../lib/companySearch';
+import { SITE_URL } from '../../../lib/site';
+import { cleanPlaces, mapQuery, readNear, readSpots, whereUrl } from '../../../packages/storage/src/placesFinder';
+
+export const maxDuration = 30;
+
+// Run by volunteers at Private.coffee, who allow any project, commercial ones too, and
+// ask for fewer than ten at once. OpenStreetMap's main server doesn't allow apps.
+const MAP = 'https://overpass.private.coffee/api/interpreter', AT_ONCE = 4;
+const WHO = `BiscuitCRM (+${SITE_URL}; https://github.com/b1scu1td3stroy3r/Biscuit-CRM/issues)`;
+let asking = 0;
+const no = (error: string, status: number) => NextResponse.json({ error }, { status });
+const fine = (data: unknown) => NextResponse.json(data, { headers: { 'Cache-Control': 'private, max-age=3600' } });
+
+/** Where a place is, or the businesses near one. Asks two fixed services, with nothing typed used as an address. */
+export async function GET(request: Request) {
+  const refused = companySearchProblem(request, 'places', 20);
+  if (refused) return no(refused.error, refused.status);
+  const p = new URL(request.url).searchParams, where = p.get('where');
+  if (where !== null) {
+    const url = whereUrl(where);
+    if (!url) return no('Give a town, or a postcode such as WA1.', 400);
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': WHO } });
+      if (res.status === 404) return fine({ spots: [] });
+      if (!res.ok) return no('Biscuit couldn’t look up that place. Try again shortly.', 502);
+      return fine({ spots: readSpots(await res.json(), where) });
+    } catch { return no('Biscuit couldn’t look up that place. Try again shortly.', 502); }
+  }
+  const near = readNear(p);
+  if (!near) return no('That search isn’t one Biscuit can do.', 400);
+  if (asking >= AT_ONCE) return no('The map is busy. Try again in a minute.', 429);
+  asking++;
+  try {
+    const own = (process.env.OVERPASS_URL || '').trim(), res = await fetch(/^https:\/\//.test(own) ? own : MAP, { method: 'POST', signal: AbortSignal.timeout(25_000), headers: { 'User-Agent': WHO, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ data: mapQuery(near) }) });
+    if (!res.ok) return no('The map is busy. Try again in a minute.', res.status === 429 ? 429 : 502);
+    const data = await res.json();
+    // It answers 200 even when it ran out of time, with only some of the places or none.
+    if (/error|timed out/i.test(String(data?.remark || ''))) return no('That was too much for the map. Try a smaller distance or fewer kinds of business.', 502);
+    return fine(cleanPlaces(data));
+  } catch { return no('The map didn’t answer in time. Try again, or a smaller distance.', 504); } finally { asking--; }
+}

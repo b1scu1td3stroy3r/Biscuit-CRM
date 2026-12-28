@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+**Find local businesses, with phone numbers** (28 December 2026)
+- Marketing → Find businesses → **Places near you**: shops, offices and workshops where they really are, often with a phone number or website, and sole traders too. Search near a town or postcode. ([guide](docs/finding-businesses.md))
+- It's free, from OpenStreetMap. Volunteers make it, so it's patchy for tradespeople who work from home.
+- A customer with no phone or email has **Fill in from their website**: paste their contact page, and pick from what's in it.
+- Customers can have a website.
+
 **Find companies to sell to** (28 December 2026)
-- Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
+- Marketing → Find businesses → Registered companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-businesses.md))
 - It marks companies that are customers already and won't add one twice.
 - It's free. The register has no phone numbers, emails or websites, and no sole traders.
 
