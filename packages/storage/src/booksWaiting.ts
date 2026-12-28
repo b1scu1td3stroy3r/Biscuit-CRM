@@ -1,0 +1,156 @@
+// packages/storage/src/booksWaiting.ts
+//
+// Finds sales, payments and refunds that happened but aren't in the books, and
+// puts them in when somebody says so.
+//
+// Usually nothing is: whoever records a payment writes its ledger entries in the
+// same breath. It matters once the person taking a payment can't open the ledger
+// (docs/folders-plan.md), and for anything that went astray before then.
+//
+// It only ever adds, and never by itself. It says less rather than guess: if
+// there's an older entry that might be the one that's missing, it's left alone.
+// Every entry says what it came from, so if two people do this at once the
+// second set is cancelled (sync/ledgerSync.ts, settleLedger).
+
+import { db, JournalEntry } from './db';
+import { CreditNote, creditNotePostings, Refund, REFUND_CATEGORY, refundFor } from './creditNotes';
+import { paymentForClaim, paymentIdFor } from './expenseStore';
+import { CREDIT_METHOD, Invoice, postingsForIssue, postingsForPayment } from './invoicing';
+import { currentVatBasis, issueEntriesIn, voidPostings } from './invoiceStore';
+import { liveEntries, posting, SOURCE } from './postings';
+import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
+import { closingPostings } from './till';
+import { addRecord } from './recordTables';
+import { claimTotal, ExpenseClaim } from './expenses';
+import { accountCode } from './vat';
+
+export type WaitingKind = 'sale' | 'payment' | 'void' | 'credit' | 'refund' | 'claim' | 'till';
+export interface Waiting {
+  /** The same on every computer. */
+  key: string;
+  kind: WaitingKind;
+  what: string;
+  /** The day it will count from. */
+  date: string;
+  amount: number;
+}
+type Found = Waiting & { /** The sale this goes with, if that isn't in the books either. */ needs?: string; entries?: Omit<JournalEntry, 'id'>[]; bill?: Record<string, unknown> };
+
+/** A colleague's invoice can arrive a moment before its entries. */
+export const SETTLE_MS = 10 * 60_000;
+const LEFT_OUT = 'books-left-out';
+
+/** Paid in the system this invoice was moved from, so it's in the opening balances. */
+const paidBefore = (inv: Invoice, method?: string) => !!inv.importedFrom && /^Paid before moving/.test(method || '');
+const isSale = (e: Partial<JournalEntry>) => /^4/.test(accountCode(e.creditAccount || ''));
+
+/**
+ * Whether this computer has the whole of the books, so that something missing
+ * from them really is missing. In a team that doesn't share its accounts, each
+ * computer only has what was recorded on it.
+ */
+export function seesAllTheBooks(): boolean {
+  return !loadTeamSyncSettings()?.enabled || !!teamSyncStatus().ledger?.on;
+}
+
+async function find(now: number): Promise<Found[]> {
+  const basis = await currentVatBasis(), team = !!loadTeamSyncSettings()?.enabled;
+  const [invoices, all, money, notes, claims, contacts, shifts] = await Promise.all([
+    db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray() as Promise<any[]>, db.table('creditNotes').toArray() as Promise<CreditNote[]>,
+    db.expenseClaims.toArray(), db.contacts.toArray(), db.tillShifts.toArray(),
+  ]);
+  const unsettled = new Set(team ? teamSyncStatus().conflicts.map((c) => c.id) : []);
+  const wait = (r: any, at?: string) => unsettled.has(r.syncId) || (team && now - Date.parse(at || '') < SETTLE_MS);
+  // Anything ever recorded counts as known, even if it's been cancelled since: that was decided already.
+  const known = new Set(all.map((e) => e.source)), postings = new Set(all.map((e) => e.posting));
+  const byRef = new Map<string, JournalEntry[]>();
+  for (const e of all) if (e.reference) byRef.set(e.reference, [...(byRef.get(e.reference) ?? []), e]);
+  const out: Found[] = [];
+  /** Invoices whose sale is in the books, or will be. */
+  const sold = new Set<string>(), missing = new Set<string>();
+  /** When what was still owed went in, on leaving cash accounting. Credit given before that is already off it. */
+  const owedFrom = new Map<string, string>();
+
+  for (const inv of invoices) {
+    const issued = issueEntriesIn(byRef.get(inv.number) ?? [], inv);
+    if (issued.length) sold.add(inv.id);
+    if (issued.length && issued[0].entryDate !== inv.issueDate) owedFrom.set(inv.id, issued[0].createdAt);
+    if (inv.status === 'draft' || !inv.number || !inv.issueDate || wait(inv, inv.updatedAt)) continue;
+    const refs = byRef.get(inv.number) ?? [], unnamed = refs.filter((e) => !e.source && !issued.includes(e)), who = `${inv.number}, ${inv.customerName}`;
+    if (inv.status === 'void') {
+      if (issued.length && !known.has(SOURCE.void(inv.id)) && !unnamed.length) { const day = inv.voidedAt ?? inv.updatedAt.slice(0, 10), entries = voidPostings(inv, issued, day); out.push({ key: SOURCE.void(inv.id), kind: 'void', what: `${who}: voided`, date: day, amount: total(entries), entries }); }
+      continue;
+    }
+    const paidFor = refs.filter((e) => e.source?.startsWith(`pay:${inv.id}:`));
+    // On cash accounting a sale counts when it's paid, so there's nothing to add until then, or if payments have counted it already.
+    if (basis === 'invoice' && !inv.importedFrom && !issued.length && !known.has(SOURCE.issue(inv.id)) && !unnamed.length && !liveEntries(paidFor).some(isSale)) {
+      const entries = postingsForIssue(inv);
+      if (entries.length) { sold.add(inv.id); missing.add(inv.id); out.push({ key: SOURCE.issue(inv.id), kind: 'sale', what: `${who}: the sale`, date: inv.issueDate, amount: total(entries), entries }); }
+    }
+    if (unnamed.length) continue; // from before entries said which payment they were for
+    for (const p of inv.payments || []) {
+      const key = SOURCE.payment(inv.id, p.id);
+      if (p.method === CREDIT_METHOD || paidBefore(inv, p.method) || known.has(key)) continue;
+      const entries = postingsForPayment(inv, p, sold.has(inv.id) ? 'invoice' : basis);
+      if (entries.length) out.push({ key, kind: 'payment', what: `${who}: paid`, date: p.date, amount: p.amountGBP ?? p.amount, entries, needs: missing.has(inv.id) ? SOURCE.issue(inv.id) : undefined });
+    }
+  }
+
+  for (const n of notes) {
+    if (!n.parts?.length || wait(n, n.issuedAt)) continue;
+    const date = n.date ?? n.issuedAt.slice(0, 10), what = `${n.creditNoteNumber}, ${n.customerName}`;
+    // Not if the sales it came off aren't in the books, as when they were made on cash accounting.
+    const from = invoices.filter((i) => i.payments?.some((p) => p.method === CREDIT_METHOD && p.reference === n.creditNoteNumber)), counted = from.filter((i) => sold.has(i.id) && !(n.issuedAt < (owedFrom.get(i.id) ?? '')));
+    if (basis === 'invoice' && (!from.length || counted.length) && !known.has(SOURCE.credit(n.id)) && !byRef.has(n.creditNoteNumber)) out.push({ key: SOURCE.credit(n.id), kind: 'credit', what: `${what}: credit note`, date, amount: n.grossAmount ?? n.amount, entries: creditNotePostings(n, date), needs: counted.length && counted.every((i) => missing.has(i.id)) ? SOURCE.issue(counted[0].id) : undefined });
+    if ((n.refundDue || 0) > 0 && !money.some((t) => t.category === REFUND_CATEGORY && t.reference === n.creditNoteNumber)) {
+      const bill: Refund = refundFor(n, contacts.find((c) => c.id === n.contactId) as any);
+      out.push({ key: bill.id, kind: 'refund', what: `${what}: refund to pay`, date, amount: n.refundDue!, bill: bill as any });
+    }
+  }
+  for (const c of claims as ExpenseClaim[]) {
+    if (c.status !== 'approved' || wait(c, c.decidedAt) || money.some((t) => t.claimId === c.id || t.id === paymentIdFor(c.id))) continue;
+    out.push({ key: paymentIdFor(c.id), kind: 'claim', what: `${c.number}, ${c.employeeName}: expenses to repay`, date: (c.decidedAt || c.updatedAt || '').slice(0, 10), amount: claimTotal(c), bill: paymentForClaim(c) });
+  }
+  for (const s of shifts) {
+    if (!s.closed || wait(s, s.closed.at)) continue;
+    const gaps = closingPostings(s, await db.tillSales.where('shiftId').equals(s.id).toArray()).filter((p) => !postings.has(`till-${s.id}-${p.key}`));
+    for (const p of gaps) out.push({ key: SOURCE.till(s.id, p.key), kind: 'till', what: p.entries[0].memo || s.till, date: p.entries[0].entryDate, amount: total(p.entries), entries: p.entries.map((e, line) => ({ ...e, source: SOURCE.till(s.id, p.key), posting: `till-${s.id}-${p.key}`, line })) as any });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** What a sale comes to, whichever way round its entries go. */
+const total = (es: { amount: number }[]) => Math.round(es.reduce((a, e) => a + e.amount * 100, 0)) / 100;
+
+const leftOut = async (): Promise<string[]> => { const v = (await db.settings.get(LEFT_OUT))?.value; return Array.isArray(v) ? v : []; };
+
+/** What isn't in the books. Null if this computer can't tell. `left`: what somebody has said to leave out. */
+export async function booksWaiting(now = Date.now()): Promise<{ waiting: Waiting[]; left: Waiting[] } | null> {
+  if (!seesAllTheBooks()) return null;
+  const out = new Set(await leftOut()), all = (await find(now)).map(({ entries: _e, bill: _b, needs: _n, ...w }): Waiting => w);
+  return { waiting: all.filter((w) => !out.has(w.key)), left: all.filter((w) => out.has(w.key)) };
+}
+
+/** Puts these in the books: all of them, or none. Looks again first, so doing it twice adds nothing. Returns how many. */
+export async function putInBooks(keys: string[], now = Date.now()): Promise<number> {
+  if (!seesAllTheBooks()) throw new Error('This computer doesn’t have all of the books, so it can’t tell what’s missing.');
+  const want = new Set(keys), money = db.table('financialTransactions');
+  return db.transaction('rw', [db.invoices, db.journalEntries, money, db.table('creditNotes'), db.expenseClaims, db.contacts, db.tillShifts, db.tillSales], async () => {
+    const found = (await find(now)).filter((f) => want.has(f.key));
+    // A payment on a sale that isn't in would leave the customer in credit.
+    const short = found.find((f) => f.needs && !want.has(f.needs));
+    if (short) throw new Error(`Put the sale in as well, or leave this out: ${short.what}.`);
+    for (const f of found) {
+      if (f.entries) await db.journalEntries.bulkAdd((f.kind === 'till' ? f.entries : posting(f.entries, f.key)) as JournalEntry[]);
+      if (f.bill) await addRecord('financialTransactions', f.bill);
+    }
+    return found.length;
+  });
+}
+
+export async function leaveOut(keys: string[], out = true): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const was = await leftOut();
+    await db.settings.put({ key: LEFT_OUT, value: out ? [...new Set([...was, ...keys])] : was.filter((k) => !keys.includes(k)), updatedAt: new Date().toISOString() });
+  });
+}

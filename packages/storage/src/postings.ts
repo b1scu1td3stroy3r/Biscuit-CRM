@@ -44,6 +44,7 @@ export const SOURCE = {
   issue: (invoiceId: string) => `issue:${invoiceId}`,
   void: (invoiceId: string) => `void:${invoiceId}`,
   payment: (invoiceId: string, paymentId: string) => `pay:${invoiceId}:${paymentId}`,
+  credit: (creditNoteId: string) => `credit:${creditNoteId}`,
   bill: (id: string) => `bill:${id}`,
   billPayment: (transactionId: string) => `billpay:${transactionId}`,
   bankLine: (key: string) => `bank:${key}`,

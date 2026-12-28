@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { Download, FileText, Mail, Printer, Undo2, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { belongsTo, creditVatCode, formatMoney, formatUnitPrice, Invoice, ukDate } from '../packages/storage/src/invoicing';
-import { creditEffect, CreditNote, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
+import { creditEffect, CreditNote, KnownRefund, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
@@ -22,7 +22,7 @@ const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-ce
 const REASONS = ['Returned goods', 'Goodwill / Damaged packaging', 'Pricing / Tariff dispute', 'Service disruption SLA credit', 'Cancelled'];
 const gbp = (n: number) => formatMoney(n, home());
 
-export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIssued }: { contact: Contact; invoices: Invoice[]; refunds: Refund[]; by: string; onClose: () => void; onIssued: (note: CreditNote, changed: Invoice[]) => Promise<void> | void }) {
+export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIssued }: { contact: Contact; invoices: Invoice[]; refunds: KnownRefund[]; by: string; onClose: () => void; onIssued: (note: CreditNote, changed: Invoice[]) => Promise<void> | void }) {
   const [orders, setOrders] = useState<any[]>([]);
   useEffect(() => { db.table('dispatchOrders').toArray().then(setOrders); }, []);
   const lines = useMemo(() => returnable(contact.id, orders), [contact.id, orders]);

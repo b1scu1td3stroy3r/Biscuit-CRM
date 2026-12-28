@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: a plan. None of it is built.** It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: a plan. Only steps 1 and 2 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -50,24 +50,27 @@ Today's code was tried with two folders. Three things went wrong, so each is a r
 
 At the moment, recording a payment changes the invoice and writes the ledger, together, on one computer. If that person can't open Money, the second half has nowhere to go.
 
-**So the invoice says what happened, and a computer with Money writes the entries.** Nearly every entry already says what it came from, such as "this payment on this invoice". A computer with Money looks for anything without entries and adds them. If two do it at once, one set counts and the other is cancelled, which is how it works now.
+**So the invoice says what happened, and somebody with Money puts it in the ledger.** Every entry says what it came from, such as "this payment on this invoice". A computer with Money looks for anything without entries and lists it. If two people put the same thing in, one set counts and the other is cancelled, which is how it works now.
+
+**This part is built** (`booksWaiting.ts`), and works in one folder too: see [things that aren't in the books](invoicing.md#things-that-arent-in-the-books). It waits for a person to press the button, because these are the books and Biscuit doesn't know which VAT returns have been sent. With two folders, that would be a job every day, so it may need to do sales and payments by itself. That's worth deciding once a real business has used it.
 
 | What happened | Can it be worked out later from the record? |
 | :--- | :--- |
 | Invoice issued | Yes |
 | Payment taken | Yes |
-| Till closed, ticket sold or refunded | Yes. Both already use the same name whichever computer does it |
-| Invoice voided | **Not yet.** The date it was voided isn't kept |
-| Credit note | **Not yet.** Its entries don't say which credit note they came from, and a date you choose for it isn't kept |
+| Till closed | Yes |
+| Ticket sold or refunded | Yes, by hand, on the event's own page as now |
+| Invoice voided | Yes. The day it was voided is kept from now on. For older ones it's the day it was last changed |
+| Credit note | Yes. Its entries say which one they came from, and its date is kept, from now on |
 | Refund owed on a credit note | Yes. The credit note says how much |
 | Expense claim approved, so there's something to pay | Yes, from the claim |
-| Purchase order sent, so a bill's expected | Yes, from the order |
+| Purchase order paid up front by card | **Not yet** |
 | Bills, bank lines, card payouts, payroll, assets, CIS | Only done by people with Money |
 
 - **Someone without Money writes no entries, refunds or bills at all.** Otherwise their computer would hold a ledger with only their own sales in it, and its reports would look real.
-- **The check against refunding too much has to change.** It adds up earlier refunds, which will be in Money, so someone in sales could refund a customer twice. It must use the credit notes, which everyone has.
+- **The check against refunding too much uses credit notes** as well as the refunds themselves, which will be in Money. Otherwise someone in sales could refund a customer twice. **Built.**
 - **Money says what's waiting:** "3 payments from Everyone aren't in the ledger yet". It checks again before a VAT return, a year end or an accountant's file.
-- **A payment dated in a VAT period you've already filed** is listed for a person to look at, not added quietly.
+- **Biscuit doesn't keep a record of the VAT returns you've sent,** so it can't warn about one particular payment. It asks you to check the dates. Keeping one is worth doing before anything's added by itself.
 - **Anyone who can write to Everyone can say an invoice was paid.** That's true today. The entry shows whose account it came from, and it isn't ticked off until it's matched to the bank.
 
 This is useful even without folders, so it's built early and by itself.
@@ -143,8 +146,8 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 
 | # | Step | Useful by itself? |
 | :--- | :--- | :--- |
-| 1 | Every kind of record names its folder, with the test, and sending to the wrong one is refused | A safety net |
-| 2 | The ledger, refunds and bills catch up from invoices, payments, voids, credit notes, claims, orders, tills and tickets, and Biscuit says what's waiting | **Yes**, for any team that shares its accounts |
+| 1 | Every kind of record names its folder, with the test, and sending to the wrong one is refused. **Built** (`sync/folders.ts`) | A safety net |
+| 2 | Biscuit says which sales, payments, voids, credit notes, refunds, claims and tills aren't in the books, and puts them in when asked. **Built** | **Yes**, for any team that shares its accounts |
 | 3 | Sync runs once for each folder, each with its own engine. Still only one folder | No |
 | 4 | "Not here" and "deleted" are told apart everywhere | A safety net |
 | 5 | The 13 screens say "In Money. Ask Jo" | No |
