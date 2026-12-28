@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Help answering customers** (27 December 2026)
+- The Customer inbox lists what someone asked since you last answered, and ticks each one as your reply mentions it. What they'd like you to do can become a task. This works in any browser. ([guide](docs/customer-inbox.md#help-with-answering))
+- If your browser has its own AI, it can sum up the conversation, suggest a reply, and reword yours. It never sends anything, and prices, dates and links it wasn't given become gaps for you to fill in.
+- Biscuit asks before sending a reply with a gap such as [the price] still in it.
+
 **News and links on your website** (27 December 2026)
 - Write news with a date and a page of its own. Dated news waits for its day. ([guide](docs/website.md#news))
 - Turn a social post into news, or news into a social post.

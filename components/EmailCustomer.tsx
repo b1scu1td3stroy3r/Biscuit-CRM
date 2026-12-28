@@ -10,6 +10,7 @@ import { addCustomerNote } from '../packages/storage/src/customerNotes';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
 import { connectMicrosoftMail } from '../packages/storage/src/microsoftSync';
 import { isEmail, MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
+import { gapIn } from '../packages/storage/src/emailHelp';
 import { draftEmail, reword, WAYS } from '../packages/storage/src/quickAi';
 import { countUse, customerFacts, myFacts } from '../packages/storage/src/quickActionStore';
 import BrowserAi from './BrowserAi';
@@ -35,7 +36,7 @@ export default function EmailCustomer({ contact, by, onClose, onSent }: { contac
     if (!subject.trim()) return setError('Give it a subject.');
     if (!text.trim()) return setError('Write something first.');
     // A gap such as [new date] is easy to miss. Asked about once for each wording.
-    const gap = /\[[^\]\n]{2,60}\]/.exec(`${subject}\n${text}`)?.[0];
+    const gap = gapIn(`${subject}\n${text}`);
     if (gap && warned !== text) { setWarned(text); return setError(`It still says ${gap}. Fill that in, or press again if it’s meant to be there.`); }
     setBusy(true); setError('');
     const m = { to: [to.trim()], subject: subject.trim(), text: text.trim() };
