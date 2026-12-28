@@ -40,6 +40,12 @@
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
 
+**A false note can't make the books disappear** (28 December 2026)
+- **Anyone who could write to a team's shared folder could make the books vanish from everyone's screen**, by adding a note that they'd moved to another folder. A director couldn't undo it. Now each computer checks the books have really gone first. If they haven't, nothing changes, and Team sync says whose account the note came from.
+- A director can clear a false note, call off a move that somebody else started, and bring the books back on a computer that had put them away.
+- After a real move, removing the note no longer lets a newcomer's own books go to everyone.
+- **Everyone in a team that shares its accounts should load Biscuit again**, because a computer keeps the fault until it has.
+
 **The customer portal outside the UK** (28 December 2026)
 - **A business that isn't in the UK, or doesn't keep its books in pounds, can use the customer portal.** Its customers see its own currency, dates, clock and word for tax, and can order at its own tax rates. **Deploy your portal again first:** an older one would show dollars as pounds, so Biscuit sends nothing to it.
 - Quotes and contracts there run out at the end of the day where the business is.

@@ -15,7 +15,7 @@
 
 import { SyncEngine } from './engine';
 import { FOLDER_OF } from './folders';
-import { LEDGER_SWITCH } from './ledgerSync';
+import { LEDGER_SWITCH, SWITCH_ID as LEDGER_SWITCH_ID } from './ledgerSync';
 import { DEVICE_CAN } from './lockedDetails';
 import { stable } from './tableBridge';
 import type { SyncedRecord } from './types';
@@ -30,10 +30,15 @@ const RECORD_ID = 'money-folder';
  */
 export interface MoneyMove { state: 'moving' | 'moved'; ask: string; at: string }
 
-export function moneyMove(engine: SyncEngine, spaceId: string): MoneyMove | null {
-  const r = engine.get(RECORD_ID), d = r?.data as any;
-  return r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && !r.deleted && (d.state === 'moving' || d.state === 'moved') ? { state: d.state, ask: String(d.ask ?? '').slice(0, 80), at: String(d.at ?? '') } : null;
+/** `by` is who the storage says wrote it, not who it says to ask. */
+export function moneyMove(engine: SyncEngine, spaceId: string): (MoneyMove & { by: string }) | null {
+  const r = engine.get(RECORD_ID);
+  if (!r || r.spaceId !== spaceId || r.entityType !== MONEY_FOLDER) return null;
+  const v = [r, ...r.conflicts].find((x) => !x.deleted && ['moving', 'moved'].includes((x.data as any).state)), d = v?.data as any;
+  return v ? { state: d.state, ask: String(d.ask ?? '').slice(0, 80), at: String(d.at ?? ''), by: engine.authorOf({ spaceId, version: v.version }) } : null;
 }
+/** Takes back what Everyone says about Money. */
+export const unsayMove = (engine: SyncEngine) => engine.takeOut(RECORD_ID);
 export const sayMove = (engine: SyncEngine, spaceId: string, m: MoneyMove) => { engine.put(spaceId, MONEY_FOLDER, RECORD_ID, { ...m }); };
 
 const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
@@ -49,6 +54,27 @@ const isWages = (r: Pick<SyncedRecord, 'entityType'>, data: Record<string, unkno
 /** Records in Everyone that belong in Money, and still say something. */
 export const strays = (everyone: SyncEngine, spaceId: string): SyncedRecord[] =>
   everyone.list(undefined, { includeDeleted: true }).filter((r) => r.spaceId === spaceId && isMoney(r.entityType) && [r, ...r.conflicts].some((v) => !v.deleted));
+
+/** The team's books, as this computer has them: which are still there, and whether the accounts are shared. */
+const stillIn = (everyone: SyncEngine, spaceId: string) => strays(everyone, spaceId).filter((r) => [r, ...r.conflicts].every((v) => !v.deleted));
+export const accountsStillIn = (everyone: SyncEngine, spaceId: string) => stillIn(everyone, spaceId).some((r) => r.entityType === LEDGER_SWITCH);
+export const booksIn = (everyone: SyncEngine, spaceId: string): string[] => stillIn(everyone, spaceId).map((r) => r.id);
+
+/**
+ * Whether the books really have gone, whatever the note says. Anyone who can
+ * write to Everyone can write the note, and a computer that believed it would
+ * put its books away. But a real move takes every one of them out first.
+ *
+ * `had` is what the team had here before this sync, less anything this computer
+ * has just changed itself. Something newer may be from a computer that was away,
+ * and is carried across later. With no `had` (someone who's just joined), there's
+ * no telling which is which, so everything has to have gone.
+ */
+export function reallyMoved(everyone: SyncEngine, spaceId: string, had: string[] | null): boolean {
+  const here = booksIn(everyone, spaceId);
+  if (had) return !had.some((id) => here.includes(id));
+  return !here.length && !!everyone.get(LEDGER_SWITCH_ID)?.deleted;
+}
 
 /**
  * Makes sure Money says everything Everyone does. Where it says something

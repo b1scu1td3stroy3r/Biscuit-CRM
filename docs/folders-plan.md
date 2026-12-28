@@ -99,6 +99,13 @@ This is useful even without folders, so it's built early and by itself.
 
 **Biscuit never opens a folder because a shared record says to.** Anyone who can write to Everyone could write "Money is over here", and Finance's computers would send the books there. So Everyone only says that Money exists and who to ask. The person picks it from what the storage shows them, and Biscuit names its owner first.
 
+**Nor does it put anyone's books away because a note says to.** The same person could write "the books have moved", and every computer would have dropped them. So the note only counts once the books each computer already had from the team have really been taken out of Everyone, which a real move always does first. Otherwise nothing changes, Team sync says who the storage says wrote it, and a director can clear it.
+
+- **Someone who's just joined** has nothing to compare with, so they wait: nothing about money goes either way until it's settled.
+- **A note that they've started moving** does stop everyone sharing anything about money. A director can call it off. If the move was real, it stops before anything's taken out, and can be carried on.
+- **After a real move**, a computer with both folders puts the note back if somebody removes it.
+- **What this doesn't stop:** someone who can write to Everyone can delete every record in it, the books included. That's true of any shared folder. Backups are the way back.
+
 ## Switching over
 
 For a team already sharing one folder. A director starts it, from a computer that has everything.

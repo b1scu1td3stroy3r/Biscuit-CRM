@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newSyncState, SyncEngine } from '../packages/storage/src/sync/engine';
 import { folderOf, FOLDER_OF } from '../packages/storage/src/sync/folders';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
+import { sayReady } from '../packages/storage/src/sync/lockedDetails';
+import { sayMove } from '../packages/storage/src/sync/moneyFolder';
 
 vi.setConfig({ testTimeout: 60_000 });
 const shared = vi.hoisted(() => ({ cloud: null as any, user: '', stop: null as null | ((call: string, space: string) => void) }));
@@ -260,6 +262,110 @@ describe('Money itself', () => {
   });
 });
 
+/** Somebody with Sam's access, writing straight to the shared folder. */
+async function asSam(what: (e: SyncEngine) => void) {
+  const e = new SyncEngine(new MemoryLogStore(shared.cloud, 'sam'), newSyncState(`forger-${Math.random().toString(36).slice(2)}`));
+  await e.pull('co'); sayReady(e, 'co'); what(e); expect((await e.push()).errors).toEqual({});
+}
+const note = (state: 'moving' | 'moved') => (e: SyncEngine) => sayMove(e, 'co', { state, ask: 'Sam', at: new Date().toISOString() });
+
+describe('a note that isn’t true', () => {
+  const same = async () => { for (const c of [jo, fin]) expect([c.user, await c.billsHere(), await c.sales(), c.asks()]).toEqual([c.user, ['b1:SECRETrent', 'b2:SECRETpower'], 200, null]); };
+
+  it('that the books have moved takes nobody’s away, says who wrote it, and work goes on', async () => {
+    await asSam(note('moved')); await everyone(jo, fin, sam); await same();
+    for (const c of [jo, fin, sam]) expect([c.team.teamSyncStatus().move, c.team.teamSyncStatus().moveDoubt]).toEqual([null, { by: 'sam', joined: false }]);
+    await jo.bill('b4', 'SECRETnew'); await jo.sale('i4'); await everyone(jo, fin, sam);
+    expect([await fin.billsHere(), await fin.sales()]).toEqual([['b1:SECRETrent', 'b2:SECRETpower', 'b4:SECRETnew'], 300]);
+    // Something this computer changed at that moment doesn't make it look true.
+    await asSam(note('moved')); await fin.bill('b1', 'SECRETrent'); await fin.ok(); expect(fin.asks()).toBeNull();
+  });
+  it('isn’t believed because the accounts were unshared, or most of the books deleted', async () => {
+    await asSam((e) => { e.takeOut('ledger-sharing'); note('moved')(e); }); await everyone(jo, fin);
+    for (const c of [jo, fin]) expect([c.asks(), (await c.billsHere()).length, await c.sales()]).toEqual([null, 2, 200]);
+    await asSam((e) => { for (const r of e.list().filter((x) => FOLDER_OF.get(x.entityType) === 'money' && (x.data as any).description !== 'SECRETrent')) e.takeOut(r.id); }); await jo.ok();
+    expect([jo.asks(), await jo.billsHere()]).toEqual([null, ['b1:SECRETrent']]);
+  });
+  it('can be cleared, and doesn’t stop a real move', async () => {
+    await asSam(note('moved')); await jo.ok(); jo.enter(); await jo.team.clearMove();
+    expect(jo.team.teamSyncStatus().moveDoubt).toBeNull(); await everyone(fin, sam); await same();
+    expect(fin.team.teamSyncStatus().moveDoubt).toBeNull();
+    await asSam(note('moved')); await everyone(jo, fin, sam);
+    await jo.move(); await everyone(fin, sam, jo);
+    for (const c of [fin, sam]) expect([c.asks(), await c.billsHere()]).toEqual(['Jo', []]);
+    expect(await jo.billsHere()).toHaveLength(2); expect(held('co')).not.toMatch(/SECRET/);
+    jo.enter(); await expect(jo.team.clearMove()).rejects.toThrow(/really have moved/); sam.enter(); await expect(sam.team.clearMove()).rejects.toThrow(/really have moved/);
+  });
+  it('that they’ve started moving can be called off', async () => {
+    await asSam(note('moving')); await jo.ok(); await jo.bill('b9', 'SECRETheld'); await everyone(jo, fin);
+    expect([jo.team.teamSyncStatus().move, held('co').includes('SECRETheld')]).toEqual([expect.objectContaining({ state: 'moving', by: 'sam' }), false]);
+    jo.enter(); await jo.team.clearMove(); await everyone(jo, fin);
+    expect([await fin.billsHere(), fin.asks()]).toEqual([['b1:SECRETrent', 'b2:SECRETpower', 'b9:SECRETheld'], null]);
+  });
+  it('makes a newcomer wait, with their own books kept to themselves', async () => {
+    await asSam(note('moved')); const nat = await computer('new'); await nat.bill('n1', 'SECRETnats');
+    for (let i = 0; i < 3; i++) await nat.ok();
+    expect([nat.asks(), await nat.billsHere(), held('co').includes('SECRETnats'), nat.team.teamSyncStatus().moveDoubt]).toEqual([null, ['n1:SECRETnats'], false, { by: 'sam', joined: true }]);
+    await jo.ok(); jo.enter(); await jo.team.clearMove(); await nat.ok(); await nat.ok();
+    expect(await nat.billsHere()).toEqual(['b1:SECRETrent', 'b2:SECRETpower', 'n1:SECRETnats']);
+  });
+  it('a newcomer who joins half way through a real move keeps theirs too', async () => {
+    jo.enter(); jo.backedUp(); await jo.team.makeMoneyFolder('Books');
+    shared.stop = (k, s) => { if (s === books() && k === 'appendBatch') throw new TypeError('Failed to fetch'); };
+    await jo.team.moveBooks('Jo').catch(() => {}); shared.stop = null;
+    const nat = await computer('new'); await nat.bill('n1', 'SECRETnats'); await nat.ok(); await nat.ok();
+    await jo.move(); await everyone(nat, jo, nat);
+    expect([nat.asks(), await nat.billsHere(), (held('co') + held(books())).includes('SECRETnats')]).toEqual(['Jo', ['n1:SECRETnats'], false]);
+  });
+  it('a computer that did put its books away can have them back', async () => {
+    // As the version before this one left them.
+    await jo.move(); await everyone(sam, fin, jo); fin.enter();
+    await expect(fin.team.bringBooksBack()).rejects.toThrow(/aren’t in the folder/); expect(fin.team.teamSyncStatus().putAway).toBe(false);
+  });
+  it('and they’re all there', async () => {
+    await asSam(note('moved')); await fin.ok(); fin.enter();
+    const key = 'team:google:drive:co', row: any = await fin.db.table('syncState').get(key);
+    await fin.db.table('syncState').put({ ...row, value: { ...row.value, split: true } });
+    fin.localStorage.setItem('biscuit_team_sync', JSON.stringify({ ...fin.settings(), inMoney: { ask: 'Sam' } }));
+    for (const t of ['financialTransactions', 'journalEntries', 'bankLines']) for (const r of await fin.db.table(t).toArray()) { delete row.value.meta.known[r.syncId]; await fin.db.table(t).delete(r.id); }
+    await fin.db.table('syncState').put({ ...row, value: { ...row.value, split: true } });
+    await fin.ok(); expect([fin.asks(), await fin.billsHere(), fin.team.teamSyncStatus().putAway]).toEqual(['Sam', [], true]);
+    fin.enter(); await fin.team.bringBooksBack(); await everyone(jo, fin, sam); await same();
+  });
+  it('called off part way, a real move can be carried on', async () => {
+    jo.enter(); jo.backedUp(); await jo.team.makeMoneyFolder('Books');
+    let n = 0; shared.stop = (k, s) => { if (s === books() && k === 'appendBatch' && ++n === 2) throw new TypeError('Failed to fetch'); };
+    await jo.team.moveBooks('Jo').catch(() => {}); shared.stop = null;
+    await fin.ok(); fin.enter(); await fin.team.clearMove(); await jo.ok(); expect(jo.team.teamSyncStatus().move).toBeNull();
+    expect(await fin.billsHere()).toHaveLength(2);
+    await jo.move(); await everyone(fin, sam, jo);
+    expect([await jo.billsHere(), fin.asks(), await fin.billsHere(), /SECRET/.test(held('co'))]).toEqual([['b1:SECRETrent', 'b2:SECRETpower'], 'Jo', [], false]);
+  });
+  it('called off while it’s running, it says so and takes nothing out', async () => {
+    jo.enter(); jo.backedUp(); await jo.team.makeMoneyFolder('Books');
+    let off: Promise<void> | undefined;
+    await expect(jo.team.moveBooks('Jo', (d) => { if (d === 'Copying the books') off = asSam((e) => e.takeOut('money-folder')); })).rejects.toThrow(/called the move off/);
+    await off; expect(live(await newcomer('co'), 'transaction')).toEqual(['SECRETpower', 'SECRETrent']);
+    await jo.move(); await everyone(fin, jo); expect([fin.asks(), await jo.billsHere()]).toEqual(['Jo', ['b1:SECRETrent', 'b2:SECRETpower']]);
+  });
+  it('something that hadn’t gone when it really happened doesn’t cast doubt on it', async () => {
+    shared.stop = (k) => { if (k === 'appendBatch') throw new TypeError('Failed to fetch'); };
+    await fin.bill('b3', 'SECRETstuck'); await fin.run(); shared.stop = null;
+    await jo.move(); await fin.ok();
+    expect([fin.asks(), fin.team.teamSyncStatus().moveDoubt, await fin.billsHere()]).toEqual(['Jo', null, []]);
+    await everyone(jo, fin); expect([await jo.billsHere(), held('co').includes('SECRET')]).toEqual([['b1:SECRETrent', 'b2:SECRETpower', 'b3:SECRETstuck'], false]);
+  });
+  it('after a real move, rubbing the note out doesn’t bring anyone’s books into the open', async () => {
+    await jo.move(); await everyone(fin, sam, jo);
+    for (const change of [(e: SyncEngine) => e.takeOut('money-folder'), note('moving')]) {
+      await asSam(change); await everyone(jo, sam, fin);
+      expect([jo.team.teamSyncStatus().move, sam.asks()]).toEqual([expect.objectContaining({ state: 'moved', ask: 'Jo', by: 'jo' }), 'Jo']);
+    }
+    const nat = await computer('new'); await nat.bill('n1', 'SECRETnats'); await nat.ok(); await nat.ok();
+    expect([nat.asks(), held('co').includes('SECRET')]).toEqual(['Jo', false]);
+  });
+});
+
 describe('random work', () => {
   const seeds = Number(process.env.MONEY_SEEDS || 6), from = Number(process.env.MONEY_FROM || 1);
   it.each(Array.from({ length: seeds }, (_, i) => i + from))('run %i: the same books for everyone in Money, and not a word for anyone else', async (seed) => {
@@ -267,6 +373,7 @@ describe('random work', () => {
     const all = [jo, fin, sam]; let made = 0, moved = false;
     for (let step = 0; step < 40; step++) {
       const c = all[rnd(3)], op = rnd(8);
+      if (seed % 2 && rnd(6) === 0 && !moved) { await asSam(note('moved')); for (const d of all) expect([seed, step, d.asks()]).toEqual([seed, step, null]); }
       if (step === 12 + rnd(6) || (step === 20 && !moved)) { if (!moved) { for (const d of all) await d.run(); if (!(await jo.run()).conflicts.length) { await jo.move(); moved = true; } } }
       else if (c.asks()) { if (op === 0 && c === fin) await fin.join(); else if (op < 3) await c.sale(`s${seed}-${++made}`); else await c.run(); }
       else if (op < 2) await c.bill(`r${++made}`, `SECRET${made}`);

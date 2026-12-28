@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { loadIdentity } from '../packages/storage/src/identity';
-import { beforeMoving, lookAtMoney, makeMoneyFolder, moveBooks, storeFor, TeamSyncSettings, TeamSyncStatus, useMoneyFolder as startUsing, whoCanOpen } from '../packages/storage/src/sync/teamSync';
+import { beforeMoving, bringBooksBack, clearMove, lookAtMoney, makeMoneyFolder, moveBooks, storeFor, TeamSyncSettings, TeamSyncStatus, useMoneyFolder as startUsing, whoCanOpen } from '../packages/storage/src/sync/teamSync';
 import type { CanOpen, SpaceInfo } from '../packages/storage/src/sync/types';
 import { nameFor, useDevices } from './deviceNames';
 import { InMoneyNote, useInMoney } from './InMoney';
@@ -93,9 +93,33 @@ function Join({ settings }: { settings: TeamSyncSettings }) {
   );
 }
 
+/** One button that puts something right, and what went wrong if it didn't. */
+function Fix({ label, busyLabel, run }: { label: string; busyLabel: string; run: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  return <><button type="button" disabled={busy} className={quiet} onClick={async () => { setBusy(true); setError(''); try { await run(); } catch (e) { setError(why(e)); } setBusy(false); }}>{busy ? busyLabel : label}</button>{error && <p role="alert" className="text-rose-300">{error}</p>}</>;
+}
+
+/** Something says the books have moved, and they haven't. */
+function Doubt({ by, joined, space, director }: { by: string; joined: boolean; space: string; director: boolean }) {
+  const who = <b className="[overflow-wrap:anywhere]">{by || 'Somebody your storage doesn’t name'}</b>;
+  return (
+    <div className={box} role="alert">
+      {joined ? <p className="text-amber-200">A note in “{space}” from {who} says the team’s books have moved, but some are still there. Until that’s sorted out, nothing about money comes to this computer or goes from it.</p>
+        : <p className="text-amber-200">A note in “{space}” says the books have moved to a folder of their own. They haven’t, so Biscuit has taken no notice, and your books are as they were. The note came from {who}.</p>}
+      {director ? <><p>Ask them about it. If they didn’t do it, their account may not be safe, so stop sharing the folder with them until it is.</p><Fix label="Clear the note" busyLabel="Clearing it…" run={clearMove} /></> : <p>Tell a director, who can clear it.</p>}
+    </div>
+  );
+}
+
 export default function BooksFolder({ settings, status }: { settings: TeamSyncSettings; status: TeamSyncStatus }) {
   const inMoney = useInMoney(), devices = useDevices(), move = status.move, director = loadIdentity()?.role === 'MD';
-  if (inMoney) return <div className="space-y-2"><InMoneyNote who={inMoney}>The books are in a folder this computer doesn’t use, so they don’t reach it.</InMoneyNote><Join settings={settings} /></div>;
+  if (inMoney) return (
+    <div className="space-y-2">
+      <InMoneyNote who={inMoney}>The books are in a folder this computer doesn’t use, so they don’t reach it.</InMoneyNote><Join settings={settings} />
+      {status.putAway && director && <div className={box}><p className="text-amber-200">The team’s accounts are still in “{settings.spaceName}”, so they may never have moved. If nobody in your team moved them, you can have them back here.</p><Fix label="They haven’t moved. Bring them back" busyLabel="Bringing them back…" run={bringBooksBack} /></div>}
+    </div>
+  );
+  if (settings.money && move === null && !status.error && !status.running) return <Make settings={settings} status={status} moving />; // somebody called it off part way
   if (settings.money && move?.state !== 'moving') {
     const others = [...new Set((move?.left ?? []).filter((l) => !l.mine).map((l) => nameFor(l.who, devices) || 'an unnamed computer'))], mine = move?.left.some((l) => l.mine);
     return (
@@ -106,6 +130,12 @@ export default function BooksFolder({ settings, status }: { settings: TeamSyncSe
       </div>
     );
   }
-  if (move?.state === 'moving') return director ? <Make settings={settings} status={status} moving /> : <p className={box}>The books are being moved to a folder of their own. Nothing about money is shared until that’s done.</p>;
-  return director ? <Make settings={settings} status={status} moving={false} /> : null;
+  if (move?.state === 'moving') return director ? (
+    <div className="space-y-2">
+      <Make settings={settings} status={status} moving />
+      {!settings.money && <div className={box}><p><b className="[overflow-wrap:anywhere]">{nameFor(move.by, devices) || 'Somebody'}</b> started this. If they didn’t mean to, or never did, call it off. The books are still where they were.</p><Fix label="Call it off" busyLabel="Calling it off…" run={clearMove} /></div>}
+    </div>
+  ) : <p className={box}>The books are being moved to a folder of their own. Nothing about money is shared until that’s done.</p>;
+  const doubt = status.moveDoubt && <Doubt by={nameFor(status.moveDoubt.by, devices)} joined={status.moveDoubt.joined} space={settings.spaceName} director={director} />;
+  return doubt || director ? <div className="space-y-2">{doubt}{director && <Make settings={settings} status={status} moving={false} />}</div> : null;
 }
