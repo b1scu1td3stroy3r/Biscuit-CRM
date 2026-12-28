@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**A smaller Google Calendar permission** (28 December 2026)
+- Biscuit now asks Google only for calendars you own, instead of every calendar you can edit. It has only ever used your main one, so leave, bookings and project dates work the same.
+- You don't need to do anything. You'll see the new wording next time you sign in with Google.
+
 **Team sync through Google Drive is off for now** (28 December 2026)
 - Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
 - If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))

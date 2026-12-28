@@ -63,7 +63,7 @@ export default function Privacy() {
           <tbody>
             <tr><td>Signing in</td><td>Your name, email address and account ID. With Microsoft, your job title too</td><td>Knowing who you are, and choosing your department</td></tr>
             <tr><td>Signing in</td><td>Files Biscuit made or you chose (Google), or Biscuit&apos;s own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
-            <tr><td>Signing in</td><td>Your calendar&apos;s events</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
+            <tr><td>Signing in</td><td>Events in your calendar. With Google, only calendars you own, and Biscuit uses only your main one</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
             <tr><td>Turning on email</td><td>Sending email as you. Biscuit can&apos;t read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
             <tr><td>Turning on team sync</td><td>With Microsoft, only the SharePoint site your admin allows. Team sync through Google Drive is switched off, so Biscuit doesn&apos;t ask Google for it</td><td>Reading and writing the shared team folder</td></tr>
           </tbody>
