@@ -23,6 +23,11 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**Links to things that aren't on your computer** (28 December 2026)
+- If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
+- When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.
+- Deleting someone no longer makes colleagues settle a clash over an approval list that says the same thing.
+
 **Changes made with no internet are no longer lost** (28 December 2026)
 - **On team sync through SharePoint,** if Biscuit tried to sync while you were offline, a change you'd made could go back to how it was once you were online again, with nothing said. If a colleague had changed the same record, theirs replaced yours without asking. Google Drive had the same fault. **Load Biscuit again on every computer to get the fix.** It can't bring back a change that's already gone, so check anything you changed while offline.
 - Closing Biscuit in the middle of a sync could do the same. A change caught that way is now sent the next time.
