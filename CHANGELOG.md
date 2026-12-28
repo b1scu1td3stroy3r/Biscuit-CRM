@@ -8,6 +8,10 @@
 - A customer with no phone or email has **Fill in from their website**: paste their contact page, and pick from what's in it.
 - Customers can have a website.
 
+**Team sync through Google Drive is off for now** (28 December 2026)
+- Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
+- If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
+
 **Find companies to sell to** (28 December 2026)
 - Marketing → Find businesses → Registered companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-businesses.md))
 - It marks companies that are customers already and won't add one twice.

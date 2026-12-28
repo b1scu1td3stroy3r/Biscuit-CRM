@@ -20,6 +20,7 @@ import { loadIdentity } from '../identity';
 import { asSignedIn, samePersonByName } from '../selfProfile';
 import { isSample, workspaceIsCurrent } from '../workspace';
 import { newSyncState, SyncEngine, SyncState } from './engine';
+import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import { folderSyncStore, webDavSyncStore } from '../ownStorage';
@@ -244,10 +245,11 @@ export function saveTeamSyncDraft(patch: TeamSyncDraft) {
  */
 export function initialTeamSyncProvider(settings: Pick<TeamSyncSettings, 'provider'> | null, draft: TeamSyncDraft, identityProvider?: 'google' | 'microsoft' | 'server' | 'local'): TeamSyncSettings['provider'] {
   if (settings?.provider) return settings.provider;
-  if (draft.provider) return draft.provider;
+  if (draft.provider && (draft.provider !== 'google' || googleTeamSyncOn())) return draft.provider;
   if (identityProvider === 'local') return 'folder';
   if (identityProvider === 'server') return 'webdav';
-  return identityProvider === 'microsoft' ? 'microsoft' : 'google';
+  if (identityProvider === 'microsoft') return 'microsoft';
+  return googleTeamSyncOn() ? 'google' : 'folder';
 }
 
 export function loadTeamSyncSettings(): TeamSyncSettings | null {
@@ -268,7 +270,10 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
 export type StoreWithSpaces = ChangeLogStore & SpaceFiles & { createSpace(name: string): Promise<Result<SpaceInfo>>; removeSpace(spaceId: string): Promise<Result<void>> };
 
 export function storeFor(s: Pick<TeamSyncSettings, 'provider' | 'siteId'> & { actor?: string }): StoreWithSpaces {
-  if (s.provider === 'google') return new GoogleDriveStore(getGoogleAccessToken);
+  if (s.provider === 'google') {
+    if (!googleTeamSyncOn()) throw new Error(GOOGLE_TEAM_SYNC_OFF);
+    return new GoogleDriveStore(getGoogleAccessToken);
+  }
   if (s.provider === 'folder') return folderSyncStore(s.actor);
   if (s.provider === 'webdav') return webDavSyncStore(s.actor);
   if (!s.siteId) throw new Error('Choose a SharePoint site first.');
@@ -498,6 +503,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
   return serial(async () => {
     const s = loadTeamSyncSettings();
     if (!s?.enabled || !workspaceIsCurrent() || isSample()) return null; // made-up records must never reach a real team
+    if (s.provider === 'google' && !googleTeamSyncOn()) {
+      emit({ running: false, error: GOOGLE_TEAM_SYNC_OFF, stopped: GOOGLE_TEAM_SYNC_OFF });
+      return null;
+    }
     if (pause && pause.key === stateKey(s) && Date.now() < pause.until) return null;
     pause = null;
     emit({ running: true, slow: false, error: null, progress: null });

@@ -31,6 +31,7 @@ import { loadIdentity } from '../packages/storage/src/identity';
 import type { SpaceInfo, SyncedRecord } from '../packages/storage/src/sync/types';
 import { onlyActivityDiffers, paymentClash } from '../packages/storage/src/sync/invoiceMerge';
 import { connectGoogleTeam, googleHasTeamAccess } from '../packages/storage/src/googleSession';
+import { googleTeamSyncOn } from '../packages/storage/src/googleTeamSync';
 import { CheckStep, LiveCheckReport, NEEDS_SECOND_PERSON, runLiveCheck } from '../packages/storage/src/sync/liveCheck';
 import { connectMicrosoftTeam, microsoftHasTeamAccess } from '../packages/storage/src/microsoftSync';
 import { type OwnField, spellOwn } from '../packages/storage/src/ownFields';
@@ -341,7 +342,7 @@ export default function TeamSyncPanel() {
             <Users className="w-4 h-4 text-emerald-400" /> Team sync
             <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">Beta</span>
           </h4>
-          <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through a folder in your own Google Drive or SharePoint. Who can see and edit is whoever that folder is shared with.</p>
+          <p className="text-xs text-slate-400 mt-0.5">Shares records with your team through {googleTeamSyncOn() ? 'a folder in your own Google Drive, SharePoint' : 'your own SharePoint'}, a shared folder or your own server. Who can see and edit is whoever that folder is shared with.</p>
           <p className="text-[11px] text-slate-500 mt-1">Shared: {[...new Set(SYNCED_TABLES.map((t) => several(ENTITY_LABELS[t.entityType] ?? 'Record')))].join(', ')}. Ledger entries and bank lines are shared only if you switch that on. Leave shares only the name, dates and decision, never the type or notes. The business name, address, contact, VAT and bank details that go on your invoices are shared, and so is the business set-up (approval rules, who can approve leave, quote settings). HR records stay on each person’s own device.</p>
         </div>
         {settings && (
@@ -357,8 +358,8 @@ export default function TeamSyncPanel() {
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
-            {settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
-            <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); }} className="underline text-slate-400 hover:text-white">Change</button>
+            {settings.provider === 'google' && !googleTeamSyncOn() ? 'Paused. Was set to sync through' : settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
+            <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {settings.enabled && status.vat && (status.vat.differs ? (
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
@@ -404,7 +405,7 @@ export default function TeamSyncPanel() {
       {!settings && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-            <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>
+            {googleTeamSyncOn() && <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'google'} onChange={() => { setProvider('google'); setSpaces(null); }} /> Google Drive</label>}
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'microsoft'} onChange={() => { setProvider('microsoft'); setSpaces(null); }} /> SharePoint</label>
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'folder'} onChange={() => { setProvider('folder'); setSpaces(null); }} /> Folder or network drive</label>
             <label className="flex items-center gap-1.5"><input type="radio" checked={provider === 'webdav'} onChange={() => { setProvider('webdav'); setSpaces(null); }} /> Own server (WebDAV)</label>
