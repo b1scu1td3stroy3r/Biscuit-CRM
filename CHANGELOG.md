@@ -9,6 +9,10 @@
 - List the jobs you have on the web on any page. Closed ones come off the next time you download.
 - Fixed: the website preview could stay on the old version after a save.
 
+**Updating a record after a call** (27 December 2026)
+- When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
+- Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
+
 **Details only some people can see** (27 December 2026)
 - Management → Who can see what: make a group of people, then lock one of your own fields for them, or keep a private note on each customer. ([guide](docs/field-permissions.md))
 - They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
