@@ -25,7 +25,7 @@ test('a long list of customers shows part, shows more, and searches all of it', 
   await expect(rows).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Search customers' }).fill('');
   await expect(rows).toHaveCount(200);
-  await page.getByRole('button', { name: 'Show all' }).click();
+  await page.getByRole('button', { name: 'Show 56 more' }).click();
   await expect(rows).toHaveCount(256);
   await expect(page.getByText(/^Showing/)).toHaveCount(0);
 });
