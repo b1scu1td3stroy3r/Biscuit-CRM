@@ -388,6 +388,7 @@ function ConditionPick({ c, sources, groups, onChange }: { c: Condition; sources
         <option value="stage_is">their stage is</option><option value="stage_is_not">their stage isn’t</option><option value="source_is">their lead source is</option>
         <option value="in_group">they’re in the group</option><option value="not_in_group">they’re not in the group</option>
         <option value="value_at_least">their deal is worth at least</option><option value="quote_unanswered">they haven’t answered the quote</option><option value="invoice_unpaid">the invoice is still unpaid</option>
+        <option value="not_rung_back">nobody has rung them back</option>
         <option value="quote_accepted">they accept a quote</option><option value="quote_declined">they turn a quote down</option><option value="invoice_paid">they pay an invoice</option><option value="bought">they buy</option><option value="in_touch">they get in touch</option>
       </select>
       {(c.kind === 'stage_is' || c.kind === 'stage_is_not') && <StagePick value={c.stage} onChange={stage => onChange({ ...c, stage })} />}

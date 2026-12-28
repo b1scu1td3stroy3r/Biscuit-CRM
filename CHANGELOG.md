@@ -5,6 +5,15 @@
 **Tidied up** (28 December 2026)
 - Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
 
+**Ring back, calling campaigns and call figures** (27 December 2026)
+- Calls has a list of everyone who rang and didn't get through, with how long you have to ring them back. It's in the customer inbox too, and clears itself when somebody speaks to them. ([guide](docs/telephony.md#ringing-people-back))
+- Calling campaigns: work through a list with what to say on screen, ringing the next person as you log the last. Anyone who doesn't answer comes back another day.
+- Sales campaigns won't start until someone confirms the numbers have been checked against the TPS and CTPS, and leave out anyone who has asked not to be called.
+- Figures for calls, missed callers, the best time to ring, and what was invoiced after a call.
+- Automations can start when you miss a call or speak to someone, and check whether anyone has rung back.
+- Fixed: a phone system saying "unanswered" was read as answered.
+- Fixed: the next step chosen for one call could carry over to the next.
+
 **Help answering customers** (27 December 2026)
 - The Customer inbox lists what someone asked since you last answered, and ticks each one as your reply mentions it. What they'd like you to do can become a task. This works in any browser. ([guide](docs/customer-inbox.md#help-with-answering))
 - If your browser has its own AI, it can sum up the conversation, suggest a reply, and reword yours. It never sends anything, and prices, dates and links it wasn't given become gaps for you to fill in.
