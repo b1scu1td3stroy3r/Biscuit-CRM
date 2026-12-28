@@ -236,7 +236,7 @@ What has actually been proven, and how. Updated for every release.
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
 - Proving the shared ledger (milestone 3, built) with a real VAT-registered business.
 - Welcome emails to new customers, changes coming back from Google Calendar (Biscuit only sends to it), recurring calendar events, and sending refunds to Stripe (they're recorded in Biscuit's books only).
-- Details only some people can see ([design](docs/field-permissions.md)), which is being built. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
+- Details only some people can see ([design](docs/field-permissions.md)), which is being built. Making your own apps ([design](docs/app-builder.md)), which isn't yet. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
 - Sending Income Tax updates or CIS returns to HMRC. Biscuit works out the figures; you send them with other software or on HMRC's site.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
