@@ -4,6 +4,7 @@
 // each subcontractor, their statements, the figures for HMRC, and tax held
 // back from this business by its own customers (cis.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, Printer } from 'lucide-react';
@@ -24,7 +25,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const EMPLOYER_REF = 'biscuit_cis_employer_ref';
 const blank: Subcontractor = { name: '', rate: 30 };
 
-export default function CisPanel() {
+function CisPanel() {
   const [data, setData] = useState<{ bills: any[]; ledger: JournalEntry[]; cis: CisSettings; ref: string } | null>(null);
   const [tm, setTm] = useState(taxMonth(today()));
   const [form, setForm] = useState<Subcontractor | null>(null);
@@ -98,3 +99,5 @@ export default function CisPanel() {
     </section>
   );
 }
+
+export default needsBooks(CisPanel, 'Tax held back from subcontractors is worked out from their bills.');

@@ -206,6 +206,7 @@ export interface BankStatementLine {
   importedAt?: string;
 }
 import { addressNote } from './addressNote';
+import { inMoney, MONEY_TABLES, needBooks } from './inMoney';
 import { loadedDatabaseName } from './workspace';
 import Dexie, { Table } from 'dexie';
 
@@ -1086,3 +1087,17 @@ export class BiscuitDB extends Dexie {
 }
 
 export const db = new BiscuitDB();
+
+let guarded = false;
+/**
+ * The last line of defence: with the books in Money, nothing can add to them
+ * here, whichever part of Biscuit tries. What anyone can do goes through
+ * addToBooks.ts, which knows to write nothing. Only set where it's needed, as it
+ * makes Dexie look up every row it adds.
+ */
+export function guardBooks() {
+  if (guarded) return;
+  guarded = true;
+  for (const t of MONEY_TABLES) db.table(t).hook('creating', () => needBooks('This goes in the books'));
+}
+if (inMoney()) guardBooks();

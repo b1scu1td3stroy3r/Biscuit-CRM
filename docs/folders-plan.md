@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: a plan. Only steps 1 to 4 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: a plan. Only steps 1 to 5 of the work are built,** and a team still has one folder. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -79,11 +79,11 @@ This is useful even without folders, so it's built early and by itself.
 
 **With Money:** as now.
 
-**Without it:** 13 screens read the ledger, including Reports, Budgets, Cash flow, Dashboards, Ask Biscuit and the simple Money screen. Each says "In Money. Ask Jo", and **a total that needs it isn't shown**, rather than shown wrong. They can still make an invoice, take a payment and see who owes what.
+**Without it (built):** about 20 screens read the books, including Reports, Budgets, Cash flow, Dashboards, Ask Biscuit and the simple Money screen. Each says "In Money. Ask Jo", and **a total that needs it isn't shown**, rather than shown wrong. They can still make an invoice, take a payment and see who owes what. Approving a supplier's invoice, paying for an order by card up front and putting ticket sales in the books need somebody with Money, and Biscuit says who.
 
 **Links.** 39 kinds of record point at a customer or a member of staff. Both are in Everyone, so with two folders those links still work. What breaks is the other way round: an order whose bill is in Money. The rule from the start is that **"not here" and "deleted" are different answers**. A link is only ever tidied away if its own folder says the record was deleted.
 
-**Backups.** A computer without Money makes a backup without it, so **at least two people in Money should back up**, and Biscuit warns if only one can. Restoring a backup from before the split, on a computer without Money, leaves the money out.
+**Backups.** A computer without Money makes a backup without it, so **at least two people in Money should back up**, and Biscuit warns if only one can. Restoring a backup from before the split, on a computer without Money, leaves the money out. That part is built.
 
 ## Joining and leaving
 
@@ -150,7 +150,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 | 2 | Biscuit says which sales, payments, voids, credit notes, refunds, claims and tills aren't in the books, and puts them in when asked. **Built** | **Yes**, for any team that shares its accounts |
 | 3 | Sync runs once for each folder, each with its own engine. Still only one folder. **Built** (`placesOf` in `sync/teamSync.ts`) | No |
 | 4 | "Not here" and "deleted" are told apart everywhere. **Built** (`keepLinks` and `letGo` in `sync/tableBridge.ts`) | A safety net, and it fixes three faults in one folder |
-| 5 | The 13 screens say "In Money. Ask Jo" | No |
+| 5 | The screens that need the books say "In Money. Ask Jo", and nothing done without them writes to them. **Built** (`inMoney.ts`, `addToBooks.ts` and `components/InMoney.tsx`) | No |
 | 6 | Make Money, switch over, and clean the old files | **This is where it goes live**, marked experimental |
 | 7 | Joining, leaving, and removing records from a computer | Needed before anyone relies on it |
 | 8 | Branches | A plan of its own first |

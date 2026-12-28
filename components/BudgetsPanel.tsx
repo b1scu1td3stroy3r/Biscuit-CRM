@@ -2,6 +2,7 @@
 
 // What was planned for each kind of income and cost, against the ledger (budgets.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { dayHere, locale, taxWord } from '../packages/storage/src/country';
@@ -19,7 +20,7 @@ const btn = 'rounded-lg px-3 py-2 text-xs font-bold';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const KNOWN = [...new Set([ACCOUNTS.sales, ACCOUNTS.otherIncome, ACCOUNTS.purchases, ACCOUNTS.nonVatCosts, MILEAGE_ACCOUNT, ...COST_KINDS.map((k) => k.account)])];
 
-export default function BudgetsPanel() {
+function BudgetsPanel() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; b: Budgets } | null>(null);
   const [form, setForm] = useState({ account: '', amount: '' });
   const [problem, setProblem] = useState('');
@@ -80,3 +81,5 @@ export default function BudgetsPanel() {
     </section>
   );
 }
+
+export default needsBooks(BudgetsPanel, 'Budgets are checked against what’s been earned and spent.');

@@ -3,6 +3,7 @@
 // A business's own tax rates, outside the UK, and what was charged and paid at
 // each. Biscuit does the sums and nothing else: packages/storage/src/taxRates.ts.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
@@ -107,6 +108,8 @@ function Report() {
   );
 }
 
+const TaxCharged = needsBooks(Report, 'What you’ve charged and paid comes from the books.');
+
 export default function TaxRates({ onChanged }: { onChanged?: () => void }) {
   const [, again] = useState(0), [stopping, setStopping] = useState<OwnCode | null>(null), [error, setError] = useState('');
   useEffect(() => { const f = () => again((n) => n + 1); window.addEventListener(RATES_EVENT, f); return () => window.removeEventListener(RATES_EVENT, f); }, []);
@@ -131,7 +134,7 @@ export default function TaxRates({ onChanged }: { onChanged?: () => void }) {
         {old.length > 0 && <details className="text-xs text-slate-400"><summary className="cursor-pointer">Not used now ({old.length})</summary><ul className="mt-1 space-y-0.5">{old.map((r) => <li key={r.code}>{rateName(r.code)}</li>)}</ul></details>}
       </section>
       <AddRate onDone={done} />
-      <Report />
+      <TaxCharged />
     </div>
   );
 }

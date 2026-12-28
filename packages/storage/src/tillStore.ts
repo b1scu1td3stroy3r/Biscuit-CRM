@@ -4,6 +4,7 @@
 // number are saved together or not at all. The rules are in till.ts.
 
 import { chargesTax } from './vat';
+import { addEntries } from './addToBooks';
 import { db, InventoryItem } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -163,7 +164,7 @@ export async function closeTill(shiftId: string, c: { counted: number; banked: n
     const done: TillShift = { ...s, closed: { at: now(), day: today(), by: c.by, counted: c.counted, expected, banked: c.banked, left: Math.round((c.counted - c.banked) * 100) / 100, note: c.note.trim().slice(0, 300) }, updatedAt: now() };
     await db.tillShifts.put(done);
     // Named after the till's day, so it can only count once whoever records it.
-    for (const p of closingPostings(done, sales)) await db.journalEntries.bulkAdd(posting(p.entries, SOURCE.till(shiftId, p.key), `till-${shiftId}-${p.key}`));
+    for (const p of closingPostings(done, sales)) await addEntries(posting(p.entries, SOURCE.till(shiftId, p.key), `till-${shiftId}-${p.key}`));
     return done;
   });
 }

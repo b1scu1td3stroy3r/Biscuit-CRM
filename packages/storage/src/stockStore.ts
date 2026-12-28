@@ -5,6 +5,7 @@
 
 import { dayHere } from './country';
 import { costsHidden } from './costs';
+import { needBooks } from './inMoney';
 import { posting, SOURCE } from './postings';
 import { db, InventoryItem } from './db';
 import { localDocs } from './localDocs';
@@ -196,6 +197,7 @@ export async function recordSupplierInvoice(poId: string, inv: Omit<SupplierInvo
 
 /** Approves a checked invoice for payment: it goes to Finance's payables and, on invoice basis, the ledger. */
 export async function approveSupplierInvoice(poId: string, by: string, overrideNote: string | undefined, vatBasis: 'invoice' | 'cash') {
+  needBooks('Approving a supplier’s invoice puts a bill in the books');
   if (await costsHidden()) throw new Error('Approving a supplier’s invoice needs someone who can see what things cost.');
   const po: any = await db.table('purchaseOrders').get(poId);
   const inv: SupplierInvoice | undefined = po?.supplierInvoice;

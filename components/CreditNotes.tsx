@@ -3,6 +3,7 @@
 // Credit notes in Finance → Credit Control: raise one (with goods coming back,
 // if any), see what has to be paid back to customers, and print a copy.
 
+import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, FileText, Mail, Printer, Undo2, X } from 'lucide-react';
@@ -130,7 +131,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 }
 
 export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditNote[]; contacts: Contact[]; vatBasis: VatBasis }) {
-  const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [refunds, setRefunds] = useState<Refund[]>([]), inMoney = useInMoney();
   const [msg, setMsg] = useState('');
   const [sending, setSending] = useState('');
   const [noteMsg, setNoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -174,9 +175,9 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
-        <h4 className="text-sm font-bold text-white flex items-center gap-2"><Undo2 className="w-4 h-4 text-amber-400" /> Refunds to pay ({refunds.length})</h4>
+        <h4 className="text-sm font-bold text-white flex items-center gap-2"><Undo2 className="w-4 h-4 text-amber-400" /> Refunds to pay{!inMoney && ` (${refunds.length})`}</h4>
         {msg && <p role="status" className="text-[11px] text-emerald-300">{msg}</p>}
-        {refunds.length === 0 ? <p className="text-xs text-slate-400">Nobody is waiting for money back.</p> : (
+        {inMoney ? <InMoneyNote who={inMoney}>They pay refunds, and can see which are still waiting. Each credit note says how much is due back.</InMoneyNote> : refunds.length === 0 ? <p className="text-xs text-slate-400">Nobody is waiting for money back.</p> : (
           <ul className="space-y-1.5">{refunds.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 text-xs text-slate-300">
               <span><b className="text-white">{r.counterparty}</b> · {gbp(r.grossAmount)}<span className="block text-[11px] text-slate-500 font-mono">{r.reference}</span></span>
@@ -184,7 +185,7 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
             </li>
           ))}</ul>
         )}
-        <p className="text-[11px] text-slate-500">Importing the bank statement also matches them.</p>
+        {!inMoney && <p className="text-[11px] text-slate-500">Importing the bank statement also matches them.</p>}
       </section>
       <section className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 space-y-2">
         <h4 className="text-sm font-bold text-white flex items-center gap-2"><FileText className="w-4 h-4 text-amber-400" /> Credit notes ({notes.length})</h4>

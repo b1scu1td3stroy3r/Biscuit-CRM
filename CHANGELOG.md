@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-**Search results and shared links** (28 December 2026)
-- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
-- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+**Ready for people who can't open the books** (28 December 2026)
+- Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
+- Nothing switches this on yet, so nothing looks or works differently.
 
 **Two people's tax rates, and dates in bank files** (28 December 2026)
 - **If two people each added a tax rate while one was offline, one of the rates was lost.** Team sync asked which list to keep, without saying what it was, and either answer lost somebody's. Now both are kept, and nobody's asked.
@@ -24,6 +24,10 @@
 - The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
 
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
