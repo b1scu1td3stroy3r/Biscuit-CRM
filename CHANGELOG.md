@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Tidied up** (28 December 2026)
+- Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
+
 **Updating a record after a call** (27 December 2026)
 - When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
 - Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
