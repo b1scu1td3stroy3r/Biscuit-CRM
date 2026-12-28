@@ -42,6 +42,7 @@ export default function Privacy() {
         <li>Calls in Messages go straight between the people in them, encrypted, and aren&apos;t recorded. To connect, each browser asks Cloudflare&apos;s free service what its public address is, so Cloudflare sees that address. The people in a call can see each other&apos;s too. If your business adds its own call relay on Cloudflare, calls that can&apos;t go direct pass through it, still encrypted.</li>
         <li>If you send your books to your accountant, you save an encrypted file and send it yourself. They open it in their own browser with a code you give them. Neither the file nor the code is sent to Biscuit, and nothing is kept in their browser.</li>
         <li>Emails (invoices, reminders, campaigns) are sent from your own Gmail or Outlook mailbox, straight from your browser.</li>
+        <li>If you turn on reading customers&apos; emails (Outlook only), your browser reads them straight from Microsoft and keeps the ones with your customers on your computer. They don&apos;t go through a Biscuit server. An answer to an enquiry or ticket is put with it, so your team can see that one if you use team sync.</li>
       </ul>
 
       <h2>What passes through Biscuit&apos;s servers</h2>
@@ -64,7 +65,8 @@ export default function Privacy() {
             <tr><td>Signing in</td><td>Your name, email address and account ID. With Microsoft, your job title too</td><td>Knowing who you are, and choosing your department</td></tr>
             <tr><td>Signing in</td><td>Files Biscuit made or you chose (Google), or Biscuit&apos;s own folder (OneDrive)</td><td>Backups, recordings and documents</td></tr>
             <tr><td>Signing in</td><td>Your calendar&apos;s events</td><td>Adding leave, bookings and project dates, and checking when you&apos;re busy if you take bookings</td></tr>
-            <tr><td>Turning on email</td><td>Sending email as you. Biscuit can&apos;t read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
+            <tr><td>Turning on email</td><td>Sending email as you. This doesn&apos;t let Biscuit read your mailbox</td><td>Invoices, reminders, campaigns and replies</td></tr>
+            <tr><td>Turning on reading customers&apos; emails (Outlook only)</td><td>Reading your email. Microsoft&apos;s permission covers your whole mailbox. Biscuit is given who each email is to and from, its date and subject, and opens only those with a customer</td><td>Showing customers&apos; emails in the inbox and on their record</td></tr>
             <tr><td>Turning on team sync</td><td>With Microsoft, only the SharePoint site your admin allows. Team sync through Google Drive is switched off, so Biscuit doesn&apos;t ask Google for it</td><td>Reading and writing the shared team folder</td></tr>
           </tbody>
         </table>

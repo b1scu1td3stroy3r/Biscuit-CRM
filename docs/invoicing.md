@@ -24,7 +24,7 @@ Biscuit asks for permission to send email only when someone clicks **Allow email
 
 **Google**: in Google Cloud Console → Google Auth Platform → Data Access, add the `https://www.googleapis.com/auth/gmail.send` scope to the Biscuit CRM app. While the app is in Testing, only listed test users can grant it. Before publishing to everyone, Google reviews apps that use this scope.
 
-**Microsoft**: in Entra ID → App registrations → Biscuit CRM → API permissions, add Microsoft Graph → Delegated → `Mail.Send`.
+**Microsoft**: in Entra ID → App registrations → Biscuit CRM → API permissions, add Microsoft Graph → Delegated → `Mail.Send`. Reading customers' emails is separate: see [customer-inbox.md](customer-inbox.md#emails-from-your-outlook).
 
 Emails are sent as the signed-in person and saved in their Sent folder. Nothing passes through a Biscuit server.
 

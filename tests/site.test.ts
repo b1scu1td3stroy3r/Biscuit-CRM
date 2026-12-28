@@ -107,7 +107,8 @@ describe('about, privacy and terms', () => {
   it('cover every permission Biscuit asks Google and Microsoft for', () => {
     expect(GOOGLE_SCOPE.split(' ').map((s) => s.split('/').pop())).toEqual(['openid', 'email', 'profile', 'drive.file', 'calendar.events']);
     expect(MS_SCOPE).toBe('openid profile email offline_access User.Read Files.ReadWrite.AppFolder Calendars.ReadWrite');
-    expect(EXTRA_SCOPES).toEqual({ mail: { google: 'https://www.googleapis.com/auth/gmail.send', microsoft: 'Mail.Send' }, team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' } });
+    expect(EXTRA_SCOPES).toEqual({ mail: { google: 'https://www.googleapis.com/auth/gmail.send', microsoft: 'Mail.Send' }, inbox: { google: '', microsoft: 'Mail.Read' }, team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' } });
+    expect(page(Privacy)).toContain('covers your whole mailbox');
   });
 });
 
