@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { loadIdentity } from '../packages/storage/src/identity';
-import { beforeMoving, lookAtMoney, makeMoneyFolder, moveBooks, storeFor, TeamSyncSettings, TeamSyncStatus, unsentBooks, useMoneyFolder as startUsing, whoCanOpen } from '../packages/storage/src/sync/teamSync';
+import { beforeMoving, dropKept, lookAtMoney, makeMoneyFolder, moveBooks, stopMove, storeFor, TeamSyncSettings, TeamSyncStatus, unsentBooks, useMoneyFolder as startUsing, whoCanOpen } from '../packages/storage/src/sync/teamSync';
 import type { CanOpen, SpaceInfo } from '../packages/storage/src/sync/types';
 import { nameFor, useDevices } from './deviceNames';
 import { InMoneyNote, useInMoney } from './InMoney';
@@ -41,6 +41,18 @@ function Who({ id }: { id: string }) {
   );
 }
 
+/** For a director: everyone's books come back. Only while the move isn't finished, or if it never happened. */
+function Stop({ label }: { label: string }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const stop = async () => {
+    if (!window.confirm('Keep the books in the folder everyone uses?\n\nEveryone who can open that folder will be able to see them again. Then check the rule for two people confirming suppliers’ bank details is still on.')) return;
+    setBusy(true); setError('');
+    try { await stopMove(); } catch (e) { setError(why(e)); }
+    setBusy(false);
+  };
+  return <div className="space-y-1"><button type="button" disabled={busy} className={quiet} onClick={stop}>{busy ? 'Bringing them back…' : label}</button>{error && <p role="alert" className="text-rose-300">{error}</p>}</div>;
+}
+
 function Make({ settings, status, moving }: { settings: TeamSyncSettings; status: TeamSyncStatus; moving: boolean }) {
   const [open, setOpen] = useState(moving || !!settings.making), [name, setName] = useState('Money'), [wrong, setWrong] = useState<string[] | null>(null);
   const [sure, setSure] = useState(false), [doing, setDoing] = useState(''), [error, setError] = useState('');
@@ -65,12 +77,14 @@ function Make({ settings, status, moving }: { settings: TeamSyncSettings; status
         </form>
       )}
       {made && <>
+        {!moving && ownStorage(settings.provider) && <p className="text-amber-200">The backup you’ve just made has all of the books in it. Unless it’s encrypted, anyone who can open where your backups are kept can read them.</p>}
         {!moving && <p>{howToShare(settings.provider, made.spaceName)}</p>}
         {!ownStorage(settings.provider) && <Who id={made.spaceId} />}
         <label className="flex items-start gap-2 text-slate-200"><input type="checkbox" className="mt-0.5" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Only people who should see the books can open “{made.spaceName}”.</label>
         <button type="button" disabled={!sure || !!doing || (!moving && wrong?.length !== 0)} className={go} onClick={() => act('Starting…', () => moveBooks(loadIdentity()?.name || 'a director', (d) => setDoing(`${d}…`)))}>{moving ? 'Carry on moving the books' : '2. Move the books'}</button>
       </>}
       {doing && <p role="status">{doing} Keep Biscuit open.</p>}
+      {moving && !doing && <Stop label="Stop, and leave the books where they were" />}
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </div>
   );
@@ -110,11 +124,25 @@ function Lost({ settings }: { settings: TeamSyncSettings }) {
 
 const MONTH_MS = 30 * 24 * 60 * 60_000;
 
+/** The books were here, and somebody's said they've moved. A note can be false, so this person says what happens to their copy. */
+function Kept({ who, director }: { who: string; director: boolean }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const drop = async () => { if (!window.confirm('Take the books off this computer?\n\nOnly do this if you know they’ve really been moved.')) return; setBusy(true); try { await dropKept(); } catch (e) { setError(why(e)); } setBusy(false); };
+  return (
+    <div className={box}>
+      <p><b className="[overflow-wrap:anywhere]">{who || 'Somebody'}</b> has said the books are in a folder of their own now. If you weren’t expecting that, ask them, but not through Biscuit.</p>
+      <p>Your copy is hidden, and nothing’s been removed. It goes when you choose the new folder, or say you don’t need it.</p>
+      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={quiet} onClick={drop}>Take them off this computer</button>{director && <Stop label="That’s wrong. Bring them back" />}</div>
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
 export default function BooksFolder({ settings, status }: { settings: TeamSyncSettings; status: TeamSyncStatus }) {
   const inMoney = useInMoney(), devices = useDevices(), move = status.move, director = loadIdentity()?.role === 'MD';
   if (inMoney && settings.money && settings.lost) return <div className="space-y-2"><InMoneyNote who={inMoney} /><Lost settings={settings} /></div>;
   if (inMoney?.arriving) return <InMoneyNote who={inMoney}>They’re coming from “{settings.money?.spaceName}”. Figures that need them show once they’re all here, which can take a few minutes the first time.</InMoneyNote>;
-  if (inMoney) return <div className="space-y-2"><InMoneyNote who={inMoney}>The books are in a folder this computer doesn’t use, so they don’t reach it.</InMoneyNote><Join settings={settings} /></div>;
+  if (inMoney) return <div className="space-y-2"><InMoneyNote who={inMoney}>The books are in a folder this computer doesn’t use, so they don’t reach it.</InMoneyNote>{settings.inMoney?.kept && <Kept who={nameFor(move?.by ?? '', devices)} director={director} />}<Join settings={settings} /></div>;
   if (settings.money && move?.state !== 'moving') {
     const others = [...new Set((move?.left ?? []).filter((l) => !l.mine).map((l) => nameFor(l.who, devices) || 'an unnamed computer'))], mine = move?.left.some((l) => l.mine);
     const people = new Set((move?.open ?? []).filter((o) => Date.now() - Date.parse(o.at) < MONTH_MS).map((o) => o.who));
@@ -127,6 +155,13 @@ export default function BooksFolder({ settings, status }: { settings: TeamSyncSe
       </div>
     );
   }
+  if (move?.doubt) return (
+    <div className={box}>
+      <p role="alert" className="text-amber-200"><b className="[overflow-wrap:anywhere]">{nameFor(move.by, devices) || 'Somebody'}</b> has said the books are in a folder of their own now, but they’re still in “{settings.spaceName}”.</p>
+      <p>Nothing’s been hidden or removed. Until this is settled, nothing about money is shared. If they really have moved, it sorts itself out the next few times whoever moved them syncs. If you weren’t expecting it, {director ? 'ask them, but not through Biscuit.' : 'tell a director.'}</p>
+      {director && <Stop label="That’s wrong. Carry on as before" />}
+    </div>
+  );
   if (move?.state === 'moving') return director ? <Make settings={settings} status={status} moving /> : <p className={box}>The books are being moved to a folder of their own. Nothing about money is shared until that’s done.</p>;
   return director ? <Make settings={settings} status={status} moving={false} /> : null;
 }

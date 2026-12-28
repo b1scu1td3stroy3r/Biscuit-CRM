@@ -256,7 +256,7 @@ export function fingerprint(data: Row): string {
   return `${(h >>> 0).toString(16).padStart(8, '0')}-${s.length.toString(36)}`;
 }
 
-const keyOf = (row: Row) => row.id;
+export const keyOf = (row: Row) => row.id;
 
 /** This table's records belong in a different shared folder, so none are sent to this one or taken from it. */
 const elsewhere = (engine: SyncEngine, spaceId: string, spec: TableSpec) => !!engine.holds && !engine.holds(spaceId, spec.entityType);

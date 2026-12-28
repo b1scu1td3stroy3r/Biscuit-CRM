@@ -45,6 +45,13 @@ export function sayReady(engine: SyncEngine, spaceId: string, also: { clean?: tr
   engine.put(spaceId, DEVICE_CAN, id, { ...(said?.clean ? { clean: true } : {}), ...(said?.open ? { open: said.open } : {}), ...also, locks: KNOWS, folders: KNOWS_FOLDERS });
   return true;
 }
+/** This computer's files are about to have words in again that would need cleaning. */
+export function notCleanNow(engine: SyncEngine, spaceId: string): void {
+  const id = canId(engine.deviceId), r = engine.get(id);
+  if (!r || r.deleted || !(r.data as any).clean) return;
+  const { clean: _, ...rest } = r.data as any;
+  engine.put(spaceId, DEVICE_CAN, id, rest);
+}
 /** Once a day is enough. */
 const OPEN_EVERY_MS = 20 * 60 * 60_000;
 /** The computers that have opened Money, and when each last said so. */

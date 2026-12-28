@@ -125,7 +125,10 @@ Stopping at any point leaves everything in Everyone, or in both, and never in ne
 
 - **A new folder isn't private everywhere.** On SharePoint, a network drive or your own server, anyone who can open the team's folder can open Money too until somebody changes that. Biscuit says so, shows who SharePoint or Google says can open it where they'll tell it, and won't go on until a person ticks that it's right.
 - **The accounts have to be shared first**, so one computer has all of the books.
-- **Everyone else's copy goes at their next sync, Finance's included.** They choose the Money folder, see who made it, and it all comes back.
+- **Everyone else's copy goes at their next sync.** A director's or Finance's is hidden, and goes when they choose the Money folder or say they don't need it.
+- **Being told the books have moved isn't enough.** Anyone who can write to Everyone can write that note. If the books are still there, nothing's hidden or dropped, and Biscuit names who wrote it. If a forger empties Everyone too, the directors and Finance still have their hidden copies.
+- **A director can stop a move** that isn't finished, or that somebody only said had happened, and everyone's books come back. After a real move, the computers with Money say so again if somebody takes the note away.
+- **Money can't be picked as the folder everyone uses.**
 - **Someone who was away** can still send a bill to Everyone. A computer with both folders moves it into Money, then takes it out. If the same bill was changed in both, a person chooses.
 - **Files are cleaned newest first.** In a signed folder, a file that names its space makes later ones that don't look forged, so there every file is written again.
 

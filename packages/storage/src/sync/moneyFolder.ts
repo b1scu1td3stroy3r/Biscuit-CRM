@@ -10,6 +10,11 @@
 //
 // Until 3, everything is still in Everyone. After it, everything is in Money.
 //
+// Anyone who can write to Everyone can write that note, so it's never enough to
+// lose the books over. If they're still in Everyone, it's false or it isn't
+// finished, and nothing's dropped. And whoever does the accounts keeps a hidden
+// copy until they say they're happy, because a forger could empty Everyone too.
+//
 // A computer that was away can still send something to Everyone that belongs in
 // Money. Any computer with both folders moves it across (carryOver).
 
@@ -34,6 +39,17 @@ export function moneyMove(engine: SyncEngine, spaceId: string): MoneyMove | null
   const r = engine.get(RECORD_ID), d = r?.data as any;
   return r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && !r.deleted && (d.state === 'moving' || d.state === 'moved') ? { state: d.state, ask: String(d.ask ?? '').slice(0, 80), at: String(d.at ?? '') } : null;
 }
+/** Whether somebody has said the move is off. Not the same as nobody ever having said it was on. */
+export const calledOff = (engine: SyncEngine, spaceId: string): boolean => { const r = engine.get(RECORD_ID); return !!r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && r.deleted; };
+export const calledOffAt = (engine: SyncEngine): string | null => { const r = engine.get(RECORD_ID); return r?.deleted ? r.version : null; };
+/** Who the storage says wrote it, whatever name it gives. */
+export const movedBy = (engine: SyncEngine, spaceId: string): string => { const r = engine.get(RECORD_ID); return r && r.spaceId === spaceId ? engine.authorOf(r) : ''; };
+export const callOff = (engine: SyncEngine, spaceId: string) => { if (moneyMove(engine, spaceId)) engine.remove(spaceId, MONEY_FOLDER, RECORD_ID); };
+/** A folder with a team's books in it and nothing else. It can't be the one everyone uses: what they did would go where most can't see it. */
+export const onlyBooks = (engine: SyncEngine, spaceId: string): boolean => {
+  const all = engine.list().filter((r) => r.spaceId === spaceId);
+  return all.some((r) => r.entityType === LEDGER_SWITCH) && all.every((r) => isMoney(r.entityType));
+};
 export const sayMove = (engine: SyncEngine, spaceId: string, m: MoneyMove) => { engine.put(spaceId, MONEY_FOLDER, RECORD_ID, { ...m }); };
 
 const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';

@@ -1,5 +1,6 @@
 // Moving a team's books into a folder of their own, with whole computers sharing
 // one made-up storage: Jo runs it, Fin does the accounts, Sam sells.
+import { sayReady } from '../packages/storage/src/sync/lockedDetails';
 import Dexie from 'dexie';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +79,8 @@ describe('moving the books', () => {
     expect(doing).toEqual(['Getting everyone’s latest changes', 'Telling the team it’s starting', 'Copying the books', 'Reading them back', 'Taking them out of the folder everyone can open', 'Cleaning this computer’s old files']);
     expect([await jo.billsHere(), await jo.sales(), jo.asks()]).toEqual([['b1:SECRETrent', 'b2:SECRETpower'], 200, null]);
     await everyone(fin, sam, jo);
+    expect([fin.asks(), (await fin.billsHere()).length, fin.settings().inMoney.kept]).toEqual(['Jo', 2, true]); // hidden, until whoever does the accounts says so
+    fin.enter(); await fin.team.dropKept(); await fin.ok();
     for (const c of [fin, sam]) { expect([c.asks(), await c.billsHere(), await c.db.journalEntries.count(), await c.db.invoices.count(), await c.db.contacts.count()]).toEqual(['Jo', [], 0, 2, 1]); }
     // Not a word in any file, and nobody new gets one.
     expect(held('co')).not.toMatch(/SECRET|"debitAccount"/);
@@ -122,9 +125,10 @@ describe('somebody who was away', () => {
     await sam.bill('b3', 'SECRETaway'); await sam.sale('i3'); await fin.bill('b1', 'SECRETfins');
     await jo.move(); await jo.bill('b1', 'SECRETjos'); await jo.ok();
     await sam.ok(); await fin.ok();
-    expect([sam.asks(), await sam.billsHere(), fin.asks()]).toEqual(['Jo', [], 'Jo']);
+    expect([sam.asks(), (await sam.billsHere()).length]).toEqual([null, 3]); // nothing's dropped while there's any of it here
     expect(held('co')).toMatch(/SECRETaway/); // on its way
-    await jo.ok(); await jo.ok();
+    await jo.ok(); await jo.ok(); await everyone(sam, fin, sam, fin);
+    expect([sam.asks(), await sam.billsHere(), fin.asks()]).toEqual(['Jo', [], 'Jo']);
     expect(await jo.billsHere()).toContain('b3:SECRETaway'); expect(await jo.sales()).toBe(300);
     const [clash] = jo.team.teamSyncStatus().conflicts;
     expect([clash, ...clash.conflicts].map((v) => (v.data as any).description).sort()).toEqual(['SECRETfins', 'SECRETjos']);
@@ -257,6 +261,79 @@ describe('Money itself', () => {
     old.put('co', 'transaction', 'w2', { id: 'w2', category: 'Payroll', description: 'SECRETwages2' }); await old.push(); await jo.ok(); await jo.ok();
     expect(held(books())).not.toMatch(/SECRETwages/); expect((await newcomer('co')).list('transaction')).toEqual([]);
     expect(jo.team.teamSyncStatus().move!.left).toEqual([{ who: 'fin', mine: false }]); // that computer's never been opened since
+  });
+});
+
+describe('a note that isn’t true', () => {
+  const NOTE = { ask: 'Sam', at: '2026-12-28T12:00:00Z' };
+  const forge = async (state: string, empty = false) => { const e = await newcomer('co', 'sam'); if (empty) for (const r of e.list()) if (MONEY_KINDS.has(r.entityType)) e.takeOut(r.id); e.put('co', 'moneyFolder', 'money-folder', { ...NOTE, state }); sayReady(e, 'co'); await e.push(); };
+  const MONEY_KINDS = new Set(['transaction', 'journalEntry', 'bankLine', 'giftAidClaim', 'ledgerSharing', 'bankRule', 'bankVote']);
+  const rounds = async (n = 3) => { for (let i = 0; i < n; i++) await everyone(jo, fin, sam); };
+  const all = async (c: Computer) => [c.asks(), await c.billsHere(), await c.sales(), c.team.teamSyncStatus().error];
+
+  it('costs nobody their books, and a director can put it right', async () => {
+    const was = await Promise.all([await all(jo), await all(fin), await all(sam)]);
+    await forge('moved'); await rounds();
+    expect([await all(jo), await all(fin), await all(sam)]).toEqual(was);
+    expect(jo.team.teamSyncStatus().move).toMatchObject({ doubt: true, by: 'sam' });
+    await jo.bill('b9', 'SECRETmeanwhile'); await jo.dropBill('b1'); await rounds();
+    expect(held('co')).not.toContain('SECRETmeanwhile'); // it could be true, so nothing more is sent
+    fin.enter(); await expect(fin.team.stopMove()).rejects.toThrow('Only a director');
+    jo.enter(); await jo.team.stopMove(); await rounds();
+    for (const c of [jo, fin, sam]) { const h = await c.billsHere(); expect([h.length, h.some((b) => b.includes('SECRETmeanwhile')), h.some((b) => b.startsWith('b1:')), await c.sales(), c.asks()]).toEqual([2, true, false, was[0][2], null]); }
+    await fin.bill('b8', 'SECRETafter'); await rounds(); expect(await jo.billsHere()).toHaveLength(3);
+  });
+  it('even from somebody who emptied the folder as well', async () => {
+    const was = [await jo.billsHere(), await jo.sales()];
+    await forge('moved', true); await rounds();
+    for (const c of [jo, fin]) { expect([c.asks(), await c.billsHere(), await c.sales()]).toEqual(['Sam', ...was]); expect(c.settings().inMoney.kept).toBe(true); } // hidden, and all there
+    expect(await sam.billsHere()).toEqual([]);
+    jo.enter(); await jo.team.stopMove(); await rounds();
+    for (const c of [jo, fin, sam]) expect([c.asks(), await c.billsHere(), await c.sales()]).toEqual([null, ...was]);
+    await fin.bill('b8', 'SECRETafter'); await rounds(); expect(await sam.billsHere()).toHaveLength(3);
+    await jo.move(); await rounds(); await fin.join(); await rounds(); // and it can still be done properly
+    expect([jo.asks(), fin.asks(), await sam.billsHere(), (await fin.billsHere()).length]).toEqual([null, null, [], 3]);
+    expect(held('co')).not.toMatch(/SECRET/);
+  });
+  it('what’s sold while a true one settles reaches the books too', async () => {
+    await sam.bill('b3', 'SECRETaway'); await jo.move(); await sam.run(); expect(sam.team.teamSyncStatus().move?.doubt).toBe(true);
+    await sam.sale('i9'); await rounds(6);
+    expect([await jo.sales(), sam.asks(), await sam.db.journalEntries.count()]).toEqual([300, 'Jo', 0]); expect(held('co')).not.toMatch(/SECRET|"debitAccount"/);
+  });
+  it('is forgotten properly: files are cleaned again, and what was deleted since doesn’t come back', async () => {
+    await forge('moved', true); await rounds(4); jo.enter(); await jo.team.stopMove(); await rounds();
+    const clean = () => newcomer('co').then((e) => e.list('deviceCan').filter((r) => (r.data as any).clean && r.id !== 'can-new-one').length);
+    expect(await clean()).toBe(0);
+    await jo.move(); await rounds(4); expect(fin.settings().inMoney.kept).toBe(true); await jo.dropBill('b2'); await jo.ok();
+    await fin.join(); await rounds(); for (const c of [jo, fin]) expect(await c.billsHere()).toEqual(['b1:SECRETrent']);
+    expect(fin.settings().inMoney).toBeUndefined(); expect(await clean()).toBe(3);
+  });
+  it('that says it’s started can be stopped', async () => {
+    await forge('moving'); await rounds(); await jo.bill('b9', 'SECRETnine'); await rounds();
+    expect(await fin.billsHere()).toHaveLength(2); jo.enter(); await jo.team.stopMove(); await rounds();
+    for (const c of [jo, fin, sam]) expect(await c.billsHere()).toHaveLength(3);
+  });
+  it('that says it’s off, once they’ve really moved, brings nothing back', async () => {
+    await jo.move(); await rounds(); await fin.join(); await rounds();
+    const e = await newcomer('co', 'sam'); e.remove('co', 'moneyFolder', 'money-folder'); await e.push();
+    await fin.bill('b9', 'SECRETnine'); await rounds(4);
+    expect(held('co')).not.toMatch(/SECRET/); expect([sam.asks(), await sam.billsHere(), (await jo.billsHere()).length]).toEqual([expect.any(String), [], 3]);
+    jo.enter(); await expect(jo.team.stopMove()).rejects.toThrow('can’t be stopped');
+  });
+  it('a real move that stopped can be called off by any director, with what was done meanwhile', async () => {
+    shared.stop = (k, s) => { if (s === books() && k === 'getSpace' && jo.settings()?.money) throw new TypeError('Failed to fetch'); };
+    await jo.move().catch(() => {}); shared.stop = null; await rounds();
+    expect(jo.team.teamSyncStatus().move?.state).toBe('moving');
+    await jo.bill('b2', 'SECRETedited'); await jo.bill('b9', 'SECRETnine'); await jo.run();
+    const boss = await computer('boss', 'MD'); shared.cloud.share('co', 'boss', 'write'); await boss.run(); await boss.run();
+    boss.enter(); await boss.team.stopMove(); await everyone(boss, jo, fin, sam, boss, jo, fin, sam, boss);
+    for (const c of [boss, jo, fin, sam]) { const h = await c.billsHere(); expect([c.user, h.length, h.some((b) => b.includes('SECRETedited')), c.asks()]).toEqual([c.user, 3, true, null]); }
+    await jo.move(); await rounds(); expect([(await jo.billsHere()).length, await sam.billsHere(), /SECRET/.test(held('co'))]).toEqual([3, [], false]);
+  });
+  it('the books’ own folder can’t be used as the one for everyone', async () => {
+    await jo.move(); const id = books(); shared.cloud.share(id, 'fin', 'write'); fin.enter();
+    fin.localStorage.setItem('biscuit_team_sync', JSON.stringify({ ...fin.settings(), spaceId: id, spaceName: 'Books', inMoney: undefined }));
+    const before = held(id); expect((await fin.run()).error).toMatch(/only has a team’s books in it/); expect(held(id)).toBe(before);
   });
 });
 
@@ -394,7 +471,8 @@ describe('random work', () => {
       else await c.run();
     }
     if (!moved) { for (const d of all) await d.run(); for (let i = 0; i < 9; i++) { const k = (await jo.run()).conflicts[0]; if (!k) break; jo.enter(); await jo.team.resolveConflict(k.id, k.version); } await jo.move(); }
-    for (const c of all) await c.run();
+    let rounds = 0; do { for (const c of all) await c.run(); } while (!(sam.asks() && (fin.asks() || fin.settings().money)) && ++rounds < 8);
+    expect(rounds).toBeLessThan(6);
     if (fin.asks()) await fin.join();
     for (let i = 0; i < 12; i++) { for (const c of all) await c.run(); const k = jo.team.teamSyncStatus().conflicts[0]; if (!k) break; jo.enter(); await jo.team.resolveConflict(k.id, k.version); }
     await everyone(...all);

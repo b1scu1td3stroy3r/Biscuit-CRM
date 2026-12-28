@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Somebody in the team could make everyone's books disappear: fixed** (28 December 2026)
+- **This affected any team that shares its accounts, from #284 until this version.** Anyone who can change files in the shared folder could write a note saying the books had moved. Every computer then dropped its copy, the MD's too, with no way back on the screen. The records were still in the shared folder's files.
+- Now nothing's dropped while the books are still there, and an MD's or Finance's copy is only hidden until they agree. Biscuit says who wrote the note, and a director can press one button to put it right.
+- A director can also stop a move that didn't finish, even if whoever started it has changed their settings.
+- The Money folder can't be chosen as the one everyone uses. Before, what that person did never reached their team.
+- While the books are moving, the screen no longer says they've arrived. On your own server or a shared drive, it reminds you that the backup you've just made has all of the books in it.
+- **If your books vanished with this fault, reload Biscuit on every computer.** If they don't come back, restore your last backup.
+
 **Taking someone out of the Money folder** (28 December 2026)
 - Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.
 - Nothing's removed if the folder was deleted by mistake, or if they've only lost their connection. Anything they'd done that never reached the team is listed for them, and kept for eight days.
