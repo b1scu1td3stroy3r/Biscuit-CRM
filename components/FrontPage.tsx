@@ -1,3 +1,4 @@
+import { ON_FRONT_PAGE, QuestionList } from './Questions';
 import { GUIDES } from '../lib/guides';
 import { DONATE_URL, REPO, SOURCEFORGE_URL } from '../lib/supportLinks';
 
@@ -28,17 +29,6 @@ const DOES: [string, React.ReactNode][] = [
   ['Your team', 'Rota, leave, training, hiring, messages and a handbook, when you take people on.'],
   ['Projects', 'Boards with your own columns, forms to fill in on a phone, and dashboards.'],
   ['Moving in', 'Bring customers, invoices, products and opening balances from Xero, QuickBooks or a spreadsheet.'],
-];
-
-const QUESTIONS: [string, React.ReactNode][] = [
-  ['Is it really free?', <>Yes. There’s no paid plan and no trial that runs out. The code is open source under the MIT licence. If Biscuit is useful to you, you can <a href={DONATE_URL} target="_blank" rel="noopener noreferrer">chip in towards running costs</a>, but it unlocks nothing.</>],
-  ['Do I need a Google or Microsoft account?', 'No. With one, Biscuit can keep backups in your own Drive or OneDrive and send invoices from your mailbox. Without one, type your name, set a passcode and back up to a folder in Chrome or Edge.'],
-  ['Can it send my VAT return to HMRC?', <>It’s built for Making Tax Digital, and HMRC’s test system has accepted its returns. To file real ones, your business <a href={`${REPO}/blob/main/docs/hmrc-own-credentials.md`} target="_blank" rel="noopener noreferrer">registers its own application with HMRC</a> and adds it to Biscuit. Nobody has filed a real return this way yet, so keep your current way of filing for now. <a href={GUIDES.vat.path}>More about VAT and Biscuit</a>.</>],
-  ['What about Making Tax Digital for Income Tax?', <>Biscuit adds up your year so far under HMRC’s headings and makes a file, but it can’t send it. You bring the file into software from HMRC’s list. Since April 2026, sole traders and landlords with more than £50,000 of income from self-employment and property have had to do this. The limit drops to £30,000 in April 2027 and £20,000 in April 2028. <a href={GUIDES.incomeTax.path}>Who has to, and when</a>.</>],
-  ['Can I move from Xero or QuickBooks?', <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={GUIDES.moving.path}>The guide</a> lists what to export and what doesn’t come across. Run both side by side until you’re happy the figures agree.</>],
-  ['What happens if my computer breaks?', 'You restore your latest backup in a new browser. Records live in the browser you use, so anything that hasn’t been backed up or shared goes with it. Switch backups on in your first few minutes.'],
-  ['Can my team use it too?', 'Yes. Team sync is in beta. It shares records through a SharePoint site or a network drive that your business already controls, and asks you to choose if two people change the same detail.'],
-  ['Does it work on a phone?', 'It runs in your phone’s browser and the main screens are laid out for a small one. Your records don’t follow you between devices by themselves: use team sync for that.'],
 ];
 
 export default function FrontPage() {
@@ -103,15 +93,9 @@ export default function FrontPage() {
 
       <section id="questions" className={`${wide} scroll-mt-6 pb-20 sm:pb-28 grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-16`}>
         <h2 className={heading}>Questions</h2>
-        <div className="border-b border-slate-700">
-          {QUESTIONS.map(([q, a]) => (
-            <details key={q} className="group border-t border-slate-700">
-              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden py-4 flex items-center justify-between gap-4 text-lg font-semibold hover:text-amber-300">
-                {q}<span aria-hidden="true" className="text-2xl leading-none font-normal text-amber-400 group-open:rotate-45 motion-safe:transition-transform">+</span>
-              </summary>
-              <p className="pb-5 text-slate-300 leading-relaxed max-w-2xl [&_a]:text-amber-400 [&_a]:underline">{a}</p>
-            </details>
-          ))}
+        <div>
+          <QuestionList items={ON_FRONT_PAGE} />
+          <p className="mt-6"><a href="/faq" className="text-amber-400 underline">More questions and answers</a></p>
         </div>
       </section>
 
@@ -122,6 +106,7 @@ export default function FrontPage() {
             {Object.values(GUIDES).map((g) => <li key={g.path}><a href={g.path}>{g.link}</a></li>)}
             <li><a href={REPO} target="_blank" rel="noopener noreferrer">See the code</a></li>
             <li><a href={SOURCEFORGE_URL} target="_blank" rel="noopener noreferrer">Biscuit on SourceForge</a></li>
+            <li><a href="/faq">Questions</a></li>
             <li><a href="/about">About Biscuit</a></li>
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms</a></li>
