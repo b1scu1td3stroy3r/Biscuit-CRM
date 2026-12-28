@@ -13,7 +13,7 @@ import { pullRelayEvents } from '../packages/storage/src/edgeWorkerRelay';
 import { applyUnsubscribeEvent } from '../packages/storage/src/unsubscribes';
 import { emit, loadRelaySettings, relayStatus } from '../packages/storage/src/relayClient';
 import { findContactByNumber, isMissedCall, parseCallEvent, shouldScreenPop } from '../packages/storage/src/telephony';
-import { randomRef } from '../packages/storage/src/refs';
+import { addCaller, keepPhoneEvent } from '../packages/storage/src/missedCalls';
 import { isSample, workspaceIsCurrent } from '../packages/storage/src/workspace';
 
 interface Pop {
@@ -58,16 +58,18 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
     busy.current = true;
     try {
       let lastEventAt = relayStatus().lastEventAt;
-      await pullRelayEvents(settings, (event) => {
+      await pullRelayEvents(settings, async (event) => {
         if (!workspaceIsCurrent()) throw new Error('This browser has switched account.');
         lastEventAt = event.receivedAt;
         // Unsubscribe link clicks from campaign emails come through the same relay.
-        if (event.source === 'unsubscribe') return applyUnsubscribeEvent(event.body, event.receivedAt).then(() => {});
+        if (event.source === 'unsubscribe') { await applyUnsubscribeEvent(event.body, event.receivedAt); return; }
         const call = parseCallEvent(event.body, event.contentType);
         if (!call) return;
+        // Kept first, so a missed call is on the list to ring back whatever happens to its pop-up.
+        await keepPhoneEvent(call, event.receivedAt);
         if (call.status === 'ended') {
-          // The call is over: drop its pop if it is still showing.
-          if (call.callId) setPops((list) => list.filter((x) => x.callId !== call.callId));
+          // The call is over: drop its pop if it is still showing, or say it was missed.
+          if (call.callId) setPops((list) => (call.missed ? list.map((x) => (x.callId === call.callId ? { ...x, missed: true } : x)) : list.filter((x) => x.callId !== call.callId)));
           return;
         }
         if (shouldScreenPop(call)) addPop({ callId: call.callId, phone: call.from, callerName: call.callerName, at: event.receivedAt, missed: isMissedCall(event.receivedAt) });
@@ -111,7 +113,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
       direction: 'Inbound',
       durationSeconds: 0,
       outcome: pop.missed ? 'Busy / No Answer' : 'Spoke with DM',
-      notes: pop.missed ? 'Rang while Biscuit was closed.' : 'Inbound call answered from screen pop.',
+      notes: pop.missed ? 'Missed call.' : 'Inbound call answered from screen pop.',
       timestamp: pop.at,
     });
   };
@@ -120,22 +122,7 @@ export default function InboundCallWatcher({ contacts, onOpenContact, currentUse
     setPops((list) => list.filter((x) => x.key !== pop.key));
     let contact = pop.contact;
     if (!contact) {
-      const now = new Date().toISOString();
-      const fresh: Contact = {
-        accountNumber: randomRef('ACC', 8),
-        name: pop.callerName || 'New caller',
-        company: '',
-        crn: '',
-        email: '',
-        phone: pop.phone,
-        stage: 'Lead',
-        synced: false,
-        createdAt: now,
-        updatedAt: now,
-      } as Contact;
-      const id = await db.contacts.add(fresh);
-      contact = { ...fresh, id: id as number };
-      window.dispatchEvent(new Event('biscuit-contacts-changed'));
+      contact = await addCaller(pop.phone, pop.callerName);
     }
     await logInbound(pop, contact);
     onOpenContact(contact);
