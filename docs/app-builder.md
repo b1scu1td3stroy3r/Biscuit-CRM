@@ -79,7 +79,7 @@ Each is its own pull request, and useful without the next.
 2. **Columns that work something out, and rules.**
 3. **Links to jobs, suppliers and stock,** and a customer's boards shown on their record.
 4. **Photos, and saving an app as a file.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
-5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). A separate proposal, [pull request 239](https://github.com/b1scu1td3stroy3r/Biscuit-CRM/pull/239), would keep departments in shared folders of their own. If that goes ahead, it may do this job for whole departments, so settle it first.
+5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). The proposal for [bigger companies](groups-and-bigger-companies.md) would keep departments in shared folders of their own. If that goes ahead, it may do this job for whole departments, so settle it first.
 
 **Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.
 
@@ -101,5 +101,5 @@ Each is its own pull request, and useful without the next.
 | 4 | Typed formulas? | No. A list of sums covers the examples here, and can't be used to run anything |
 | 5 | What if an existing item breaks a new rule? | List it, and leave it alone until someone changes it |
 | 6 | Share apps as files? | Yes, the design only, never the records |
-| 7 | Hide apps from some people properly? | Yes, but last. Until then, say plainly that it isn't hidden. Decide it with pull request 239 |
+| 7 | Hide apps from some people properly? | Yes, but last. Until then, say plainly that it isn't hidden. Decide it with the plan for [bigger companies](groups-and-bigger-companies.md) |
 | 8 | What order? | As above. Step 1 makes it an app builder, and step 2 makes it a useful one |
