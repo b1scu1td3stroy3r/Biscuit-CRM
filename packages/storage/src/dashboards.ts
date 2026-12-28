@@ -40,6 +40,8 @@ export interface Records extends ForecastRecords {
   documents?: Doc[];
   /** Who to ask, if what things cost is hidden from this person. */
   costsWith?: string;
+  /** Who to ask, if the books are in a folder this person can't open. The ledger is empty then. */
+  booksWith?: string;
   /** Only for people who do the marketing. */
   posts?: SocialPost[];
 }
@@ -64,6 +66,8 @@ const issued = (r: Records) => r.invoices.filter((i) => i.status !== 'draft' && 
 const billedOn = (i: Records['invoices'][number]) => String(i.issueDate || i.createdAt).slice(0, 10);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const TOP = 6;
+/** Never £0: nobody could tell it from a business with nothing in the bank. */
+const fromBooks = (show: TileKind['show']): TileKind['show'] => (r, today) => (r.booksWith ? { kind: 'figure', text: 'In Money', note: `This comes from the books. Ask ${r.booksWith}.` } : show(r, today));
 const list = (rows: { label: string; text: string }[], empty: string): Shown => ({ kind: 'list', rows: rows.slice(0, TOP), more: Math.max(0, rows.length - TOP), empty });
 const biggest = (by: Map<string, number>, text: (n: number) => string, note?: string): Shown => ({ kind: 'bars', note, rows: [...by].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, TOP).map(([label, value]) => ({ label, value: r2(value), text: text(value) })) });
 
@@ -72,16 +76,16 @@ export const TILES: TileKind[] = [
     const m = today.slice(0, 7), last = addMonth(m, -1), total = (x: string) => issued(r).filter((i) => billedOn(i).slice(0, 7) === x).reduce((a, i) => a + invoiceTotals(i).netGBP, 0);
     return { kind: 'figure', text: gbp(total(m)), note: `Before ${taxWord()}. All of last month: ${gbp(total(last))}.` };
   } },
-  { id: 'profit', name: 'Profit this tax year', group: 'Money', money: true, show: (r, today) => { const s = moneySummary(r.invoices, r.ledger, today); return { kind: 'figure', text: gbp(s.profit), note: `Before tax, since ${uk(s.taxYearFrom)}, from the ledger.`, warn: s.profit < 0 }; } },
+  { id: 'profit', name: 'Profit this tax year', group: 'Money', money: true, show: fromBooks((r, today) => { const s = moneySummary(r.invoices, r.ledger, today); return { kind: 'figure', text: gbp(s.profit), note: `Before tax, since ${uk(s.taxYearFrom)}, from the ledger.`, warn: s.profit < 0 }; }) },
   { id: 'owed', name: 'Owed to you', group: 'Money', money: true, show: (r, today) => { const a = agedDebtors(r.invoices, today), late = r2(a.total - a.current); return { kind: 'figure', text: gbp(a.total), note: late ? `${gbp(late)} is overdue.` : 'None of it is overdue.', warn: late > 0 }; } },
-  { id: 'bank', name: 'In the bank', group: 'Money', money: true, show: (r, today) => { const b = bankBalance(r.ledger, today); return { kind: 'figure', text: gbp(b), note: 'According to the ledger. Your bank has the final say.', warn: b < 0 }; } },
+  { id: 'bank', name: 'In the bank', group: 'Money', money: true, show: fromBooks((r, today) => { const b = bankBalance(r.ledger, today); return { kind: 'figure', text: gbp(b), note: 'According to the ledger. Your bank has the final say.', warn: b < 0 }; }) },
   { id: 'forecast', name: 'Sales still to come this month', group: 'Money', money: true, show: (r, today) => { const m = salesForecast(r, today).months[0]; return { kind: 'figure', text: gbp(m.agreed), note: `Agreed and not invoiced yet. At most ${gbp(m.most)} if every open quote is accepted.` }; } },
   { id: 'sales-months', name: 'Invoiced each month', group: 'Money', money: true, show: (r, today) => ({ kind: 'columns', note: `Before ${taxWord()}.`, rows: year(today).map((m) => { const v = r2(issued(r).filter((i) => billedOn(i).slice(0, 7) === m).reduce((a, i) => a + invoiceTotals(i).netGBP, 0)); return { label: monthName(m), value: v, text: gbp(v) }; }) }) },
-  { id: 'profit-months', name: 'Profit each month', group: 'Money', money: true, show: (r, today) => {
+  { id: 'profit-months', name: 'Profit each month', group: 'Money', money: true, show: fromBooks((r, today) => {
     // Opening balances aren't trading, though they only touch the balance sheet anyway.
     const live = liveEntries(r.ledger).filter((e) => e.entryDate <= today);
     return { kind: 'columns', note: 'Before tax, from the ledger.', rows: year(today).map((m) => { const v = ledgerStatements(live.filter((e) => e.entryDate.slice(0, 7) === m)).netProfit; return { label: monthName(m), value: v, text: gbp(v) }; }) };
-  } },
+  }) },
   { id: 'best-customers', name: 'Biggest customers', group: 'Money', money: true, show: (r, today) => {
     const from = `${addMonth(today.slice(0, 7), -11)}-01`, by = new Map<string, number>();
     for (const i of issued(r)) if (billedOn(i) >= from && billedOn(i) <= today) by.set(i.customerName, (by.get(i.customerName) ?? 0) + invoiceTotals(i).netGBP);

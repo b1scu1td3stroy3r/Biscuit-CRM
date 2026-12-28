@@ -5,6 +5,7 @@
 // minute while one is open. The bank screen shows it in full; others only
 // speak up when there's something to say.
 
+import { needsBooks } from './InMoney';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { FolderOpen } from 'lucide-react';
@@ -20,7 +21,7 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-
 const say = (p: Picked) => `${p.name}: ${p.added ? `${p.added} new ${p.added === 1 ? 'line' : 'lines'}, ${p.matched} matched` : 'nothing new'}`;
 type State = { at: 'none' } | { at: 'ask' | 'on' | 'gone'; name: string };
 
-export default function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: () => void; onPicked?: () => void }) {
+function StatementFolder({ full, onOpen, onPicked }: { full?: boolean; onOpen?: () => void; onPicked?: () => void }) {
   const [state, setState] = useState<State | null>(null);
   const [look, setLook] = useState<Look>({ picked: [], waiting: [], unread: [] });
   const [news, setNews] = useState<Picked[]>([]);
@@ -119,3 +120,5 @@ export default function StatementFolder({ full, onOpen, onPicked }: { full?: boo
     </section>
   );
 }
+
+export default needsBooks(StatementFolder, null);

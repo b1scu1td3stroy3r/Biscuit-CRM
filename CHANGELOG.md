@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Ready for people who can't open the books** (28 December 2026)
+- Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
+- Nothing switches this on yet, so nothing looks or works differently.
+
 **Team sync can work with two folders** (28 December 2026)
 - Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
 - If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.

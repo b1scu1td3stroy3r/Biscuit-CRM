@@ -9,6 +9,7 @@
 // says so on the screen and in the download, and doesn't guess.
 
 import { db } from './db';
+import { needBooks } from './inMoney';
 import { trialBalance } from './accountantPack';
 import { validDate } from './leave';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -61,6 +62,7 @@ export async function setGroupCode(typed?: string): Promise<Settings> {
 }
 
 export async function buildTotals(from: string, to: string): Promise<CompanyTotals> {
+  needBooks('This company’s totals come from its books');
   const s = await headOfficeSettings();
   if (!s) throw new Error('Add head office’s code first.');
   if (!validDate(from) || !validDate(to) || from > to) throw new Error('The start needs to be before the end.');

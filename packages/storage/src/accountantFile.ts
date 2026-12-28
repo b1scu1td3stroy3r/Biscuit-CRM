@@ -10,6 +10,7 @@
 
 import { country, countryFor, isCountry, Where } from './country';
 import { db, JournalEntry } from './db';
+import { needBooks } from './inMoney';
 import { toIsoDate } from './dates';
 import { Invoice, invoiceTotals } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -118,6 +119,7 @@ export async function startSharing(): Promise<Settings> {
 
 /** Only the books: no contact details, bank details, staff, wages or notes. */
 export async function buildBooks(startMonth: number): Promise<Books> {
+  needBooks('This sends the books');
   const s = await accountantSettings();
   if (!s) throw new Error('Make a code first.');
   const { company } = await loadInvoiceSettings();

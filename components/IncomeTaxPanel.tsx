@@ -3,6 +3,7 @@
 // Making Tax Digital for Income Tax: the year so far under HMRC's headings,
 // and a file for the software that sends it (incomeTax.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check, Download } from 'lucide-react';
@@ -24,7 +25,7 @@ const FIRST_YEAR = 2026; // when the scheme began
 const yearName = (y: number) => `${y} to ${y + 1}`;
 const plain = (account: string) => account.replace(/^\s*\d+\s*/, '');
 
-export default function IncomeTaxPanel() {
+function IncomeTaxPanel() {
   const [data, setData] = useState<{ ledger: JournalEntry[]; invoices: Invoice[]; s: IncomeTaxSettings; business: string; vat: 'invoice' | 'cash' } | null>(null);
   const [picked, setPicked] = useState<{ year?: number; quarter?: number }>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -122,3 +123,5 @@ export default function IncomeTaxPanel() {
     </section>
   );
 }
+
+export default needsBooks(IncomeTaxPanel, 'Your totals for HMRC come from the books.');

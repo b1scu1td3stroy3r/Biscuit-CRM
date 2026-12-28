@@ -3,6 +3,7 @@
 // Sales, payments and refunds that aren't in the books yet (booksWaiting.ts).
 // Shows nothing if there aren't any, which is nearly always.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { booksWaiting, leaveOut, putInBooks, Waiting } from '../packages/storage/src/booksWaiting';
@@ -12,7 +13,7 @@ import { onTeamSyncStatus } from '../packages/storage/src/sync/teamSync';
 
 const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
 
-export default function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
+function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
   const [found, setFound] = useState<Awaited<ReturnType<typeof booksWaiting>>>(null);
   const [open, setOpen] = useState(false), [old, setOld] = useState(false);
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -56,3 +57,5 @@ export default function BooksWaiting({ canAdd = true }: { canAdd?: boolean }) {
     </section>
   );
 }
+
+export default needsBooks(BooksWaiting, null);

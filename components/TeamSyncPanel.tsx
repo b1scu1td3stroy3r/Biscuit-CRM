@@ -5,6 +5,7 @@
 
 import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
+import { InMoneyNote, useInMoney } from './InMoney';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -186,7 +187,8 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
   const [error, setError] = useState('');
   const who = loadIdentity();
   const mayChange = who?.role === 'MD' || who?.role === 'Finance';
-  const on = !!status.ledger?.on;
+  const on = !!status.ledger?.on, inMoney = useInMoney();
+  if (inMoney) return <InMoneyNote who={inMoney}>The accounts are in a folder this computer can’t open, so they don’t reach it.</InMoneyNote>;
   const change = async () => {
     if (!window.confirm(on
       ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`

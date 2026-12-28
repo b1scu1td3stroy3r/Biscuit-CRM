@@ -13,7 +13,8 @@
 // MD switches that on for the space (ledgerSync.ts).
 
 import { locale } from '../country';
-import { db } from '../db';
+import { db, guardBooks } from '../db';
+import { IN_MONEY_EVENT } from '../inMoney';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
 import { newRecordId } from '../contract/ids';
@@ -233,16 +234,23 @@ export interface TeamSyncSettings {
    * Nothing in Biscuit sets this yet: until it does, one folder holds everything.
    */
   money?: { spaceId: string; spaceName: string };
+  /** Or the team has one that this computer can't open, and who to ask (inMoney.ts). Nothing sets this yet either. */
+  inMoney?: { ask: string };
 }
 
 /** One shared folder, and the kinds of record that go in it. */
 type Place = TeamSyncSettings & { folders: readonly Folder[] };
 /** Everyone's first: a second folder's no use to someone who can't open that one. */
 function placesOf(s: TeamSyncSettings): Place[] {
-  return s.money ? [{ ...s, folders: ['everyone'] }, { ...s, ...s.money, folders: ['money'] }] : [{ ...s, folders: ALL_FOLDERS }];
+  if (s.money) return [{ ...s, folders: ['everyone'] }, { ...s, ...s.money, folders: ['money'] }];
+  return [{ ...s, folders: s.inMoney ? ['everyone'] : ALL_FOLDERS }];
 }
 /** Where a kind of record is shared. */
-const placeOf = (s: TeamSyncSettings, entityType: string): Place => placesOf(s).find((p) => p.folders.includes(folderOf(entityType)))!;
+function placeOf(s: TeamSyncSettings, entityType: string): Place {
+  const at = placesOf(s).find((p) => p.folders.includes(folderOf(entityType)));
+  if (!at) throw new Error(`That’s kept in Money, which this computer can’t open. Ask ${s.inMoney?.ask || 'someone who can'}.`);
+  return at;
+}
 
 const SETTINGS_KEY = 'biscuit_team_sync';
 const RUN_EVERY_MS = 60_000;
@@ -287,6 +295,8 @@ export function saveTeamSyncSettings(s: TeamSyncSettings | null) {
   if (other) throw new Error(`${other} already uses ${s!.provider === 'folder' || s!.provider === 'webdav' ? `a space called “${s!.spaceName}”` : 'that space'}. Each company needs its own, or their records would be mixed together. Create a new one for this company.`);
   if (s) globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s));
   else globalThis.localStorage?.removeItem(SETTINGS_KEY);
+  if (s?.inMoney) guardBooks();
+  globalThis.dispatchEvent?.(new Event(IN_MONEY_EVENT));
   listings.clear();
   restartTeamSync();
 }
@@ -601,9 +611,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         engine.clean = (type, d) => stripAll(type, d, locks);
         sides.push({ place, saved: kept, downloads, engine, report: nothingYet() });
       }
-      // With one folder, these are the same one.
-      const everyone = sides[0], money = sides[sides.length - 1];
+      // With one folder, these are the same one. There's no `money` if the team's is one this computer can't open.
+      const everyone = sides[0], money: Side | undefined = sides.find((x) => x.place.folders.includes('money'));
       const sideOf = (spec: TableSpec) => sides.find((x) => x.place.folders.includes(folderOf(spec.entityType)))!;
+      const shared = (all: TableSpec[]) => all.filter(sideOf); // the rest stays where it is, sent nowhere
+      tables = shared(tables);
       const { engine, saved } = everyone;
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
       let joining: SyncReport | null = null;
@@ -631,7 +643,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         return money.engine.sync(money.place.spaceId, progress);
       };
       let first: SyncReport | null = null;
-      if (money !== everyone && !money.saved.currency) {
+      if (money && money !== everyone && !money.saved.currency) {
         // The same goes for the books: see what's there before adding to it. The currency was settled above.
         first = await syncMoney(joining ?? nothingYet());
         if (!first.errors[money.place.spaceId] || first.begun?.includes(money.place.spaceId)) money.saved.currency = home();
@@ -644,8 +656,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const seesPay = ['MD', 'Finance'].includes(loadIdentity()?.role || '');
       // The ledger goes first: a payment taken while this runs is then on the
       // invoice without its entries for a minute, never the other way round.
-      const shareLedger = ready(money) && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
-      let scheme = money.saved.scheme;
+      const shareLedger = !!money && ready(money) && !!ledgerSharing(money.engine, money.place.spaceId)?.on;
+      let scheme = money?.saved.scheme;
       if (shareLedger) {
         scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
@@ -672,7 +684,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       await takeRates(engine, s.spaceId);
       // Money second, so the invoices and people its records point at are here first. If the
       // storage has said to slow down, it means this folder too.
-      if (money !== everyone) {
+      if (money && money !== everyone) {
         const id = money.place.spaceId;
         money.report = first?.errors[id] ? first : await syncMoney(report);
         if (first && money.report !== first) { money.report.pulled[id] = (money.report.pulled[id] ?? 0) + (first.pulled[id] ?? 0); money.report.rejectedBatches.unshift(...first.rejectedBatches); }
@@ -689,7 +701,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         // Before anything reaches the records, so a detail that's just been locked never lands on one.
         const r = await followLocks(engine, s.spaceId, canWrite(everyone), SYNCED_TABLES, ix);
         ({ locks } = r);
-        tables = withoutLocked(SYNCED_TABLES, locks, r.costs);
+        tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
@@ -709,7 +721,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         newSetup = await followDepartmentTools(engine, s.spaceId, writes) || newSetup;
         if (sharedVatNumber(engine, s.spaceId)?.at !== before?.at || sharedSetup(engine, s.spaceId)?.at !== setupBefore?.at || sharedDepartmentTools(engine, s.spaceId)?.at !== toolsBefore?.at || JSON.stringify(sharedDetails(engine, s.spaceId)) !== detailsBefore) await pushMore(everyone);
       }
-      await followBankVotes(money.engine, money.place.spaceId);
+      if (money) await followBankVotes(money.engine, money.place.spaceId);
       const applied: Applied = { added: 0, updated: 0, removed: 0 };
       for (const spec of tables) {
         const { engine, place, saved } = sideOf(spec);
@@ -722,7 +734,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       for (const spec of tables) await resolvePendingRefs(dexieTable(spec.table), spec, ix);
       await linkInvoiceCustomers();
-      const ledger = ledgerSharing(money.engine, money.place.spaceId);
+      const ledger = money ? ledgerSharing(money.engine, money.place.spaceId) : null;
       if (ledger?.on) {
         scheme = followScheme(money.engine, money.place.spaceId, scheme);
         await prepareLedger();
@@ -748,7 +760,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       Object.assign(saved, { vatNumber, details });
-      money.saved.scheme = scheme;
+      if (money) money.saved.scheme = scheme;
       for (const x of sides) {
         await save(x.place, { ...x.saved, engine: x.engine.exportState() });
         await x.downloads.clear();
