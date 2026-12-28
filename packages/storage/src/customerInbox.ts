@@ -11,6 +11,7 @@
 import { CallLog, Contact, CustomerTicket, db } from './db';
 import { giveTicket, recordReply, recordTheirs } from './customerTickets';
 import { isEmail, sameAddress, sendMail } from './mailer';
+import { Missed, notePerson } from './missedCalls';
 import type { Waiting } from './outsideChat';
 import type { PortalReply } from './portalReplies';
 import type { OrderRequest } from './portalShop';
@@ -21,7 +22,7 @@ import { long } from './webForms';
 
 /** Something said about an enquiry after it arrived. */
 export interface Said { at: string; from: 'us' | 'them'; by: string; to?: string; text: string }
-export type InboxKind = 'enquiry' | 'chat' | 'meeting' | 'ticket' | 'survey' | 'portal' | 'order' | 'talk';
+export type InboxKind = 'enquiry' | 'chat' | 'meeting' | 'ticket' | 'survey' | 'portal' | 'order' | 'talk' | 'call';
 export interface InboxItem {
   /** Kind of record and its ID, so two kinds can't be mixed up. */
   key: string;
@@ -40,7 +41,7 @@ export interface InboxItem {
   /** They typed this address themselves, and it isn't the one on the customer they match. */
   unsure?: boolean;
 }
-export interface InboxWorld { enquiries: Enquiry[]; tickets: CustomerTicket[]; responses: SurveyResponse[]; invites: SurveyInvite[]; portal: PortalReply[]; /** Sent in the portal. */ orders?: OrderRequest[]; contacts: Contact[]; /** Channels shared with customers and suppliers. */ talks?: Waiting[] }
+export interface InboxWorld { enquiries: Enquiry[]; tickets: CustomerTicket[]; responses: SurveyResponse[]; invites: SurveyInvite[]; portal: PortalReply[]; /** Sent in the portal. */ orders?: OrderRequest[]; contacts: Contact[]; /** Channels shared with customers and suppliers. */ talks?: Waiting[]; /** Callers nobody has got back to. */ missed?: Missed[] }
 
 const REPLIED = /^Replied to the customer/;
 const latest = (...at: (string | undefined)[]) => at.filter((x): x is string => typeof x === 'string').sort().at(-1) || '';
@@ -94,6 +95,7 @@ export function inboxItems(w: InboxWorld): InboxItem[] {
       return { key: `order:${o.id}`, kind: 'order', id: o.id, name: nameOf(c) || 'Someone', contactId: c?.id, at: o.at, about: `Wants to order ${n === 1 ? list(o.lines)[0].name : `${n} things`}`, owner: o.assignedTo, answered: false };
     }),
     ...(w.talks ?? []).map((t): InboxItem => ({ key: `talk:${t.room}`, kind: 'talk', id: t.room, name: t.name, contactId: t.contactId, at: t.at, about: t.text, answered: t.answered })),
+    ...(w.missed ?? []).map((m): InboxItem => ({ key: `call:${m.key}`, kind: 'call', id: m.key, name: m.contact ? nameOf(m.contact) || m.name : m.name === 'Unknown caller' ? m.phone : m.name, contactId: m.contact?.id, at: m.last, about: `${m.sure ? 'Missed call' : 'Rang, and may not have been answered'}${m.calls.length > 1 ? `, ${m.calls.length} times` : ''}${m.tries ? `. Rung back ${m.tries === 1 ? 'once' : `${m.tries} times`} without getting through` : ''}`, owner: m.taken?.by, answered: false })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -122,6 +124,7 @@ const addTo = (id: string, s: Said) => db.transaction('rw', db.enquiries, async 
 export async function giveItem(i: Pick<InboxItem, 'kind' | 'id'>, to: string, by: string): Promise<void> {
   const change = { assignedTo: to || undefined, updatedAt: new Date().toISOString() };
   if (i.kind === 'ticket') { if (to) await giveTicket(i.id, to, by); }
+  else if (i.kind === 'call') { const e = (await db.phoneEvents.toArray()).find((x) => x.call === i.id); if (e) await notePerson({ phone: e.phone, calls: [e.call] }, 'taken', to); }
   else if (i.kind === 'survey') await db.surveyResponses.update(i.id, change);
   else if (i.kind === 'order') await db.portalOrders.update(i.id, change);
   else if (i.kind === 'portal') await db.portalReplies.update(i.id, change);

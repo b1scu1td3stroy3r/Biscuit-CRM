@@ -6,9 +6,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart, MessagesSquare } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart, MessagesSquare, PhoneMissed } from 'lucide-react';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
-import { addTheirs, AnsweredAlready, giveItem, InboxItem, inboxItems, InboxKind, InboxWorld, pastWith, recordSent, saidSoFar, sendReply } from '../packages/storage/src/customerInbox';
+import { addTheirs, AnsweredAlready, giveItem, InboxItem, inboxItems, InboxKind, InboxWorld, Past, pastWith, recordSent, saidSoFar, sendReply } from '../packages/storage/src/customerInbox';
+import { missedCallers, notePerson, PhoneEvent } from '../packages/storage/src/missedCalls';
 import { outsideTalks } from '../packages/storage/src/outsideChat';
 import { mailStatus, MailStatus, mailtoLink } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -17,24 +18,26 @@ import { markSpam } from '../packages/storage/src/webFormStore';
 import { PortalItem } from './CustomerPortal';
 import { PortalOrderCard } from './PortalOrders';
 import { SuggestedArticles } from './HelpArticles';
+import { Asked, InboxAi } from './EmailHelp';
+import { conversation, gapIn, Said } from '../packages/storage/src/emailHelp';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
-const KIND: Record<InboxKind, [string, typeof Inbox]> = { enquiry: ['Enquiry', Globe], chat: ['Chat', MessageCircle], meeting: ['Meeting', CalendarClock], ticket: ['Ticket', LifeBuoy], survey: ['Survey', Star], portal: ['Portal', KeyRound], order: ['Order', ShoppingCart], talk: ['Shared channel', MessagesSquare] };
+const KIND: Record<InboxKind, [string, typeof Inbox]> = { enquiry: ['Enquiry', Globe], chat: ['Chat', MessageCircle], meeting: ['Meeting', CalendarClock], ticket: ['Ticket', LifeBuoy], survey: ['Survey', Star], portal: ['Portal', KeyRound], order: ['Order', ShoppingCart], talk: ['Shared channel', MessagesSquare], call: ['Missed call', PhoneMissed] };
 const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const waited = (at: string, now: number) => { const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} hr` : `${Math.floor(m / 1440)} day${m < 2880 ? '' : 's'}`; };
 type World = InboxWorld & { calls: CallLog[] };
 
 function useWorld(contacts: Contact[]): World | null | 'failed' {
-  const [w, setW] = useState<Omit<World, 'contacts'> | null | 'failed'>(null);
+  const [w, setW] = useState<(Omit<World, 'contacts'> & { phone: PhoneEvent[] }) | null | 'failed'>(null);
   useEffect(() => {
     const s = liveQuery(async () => {
-      const [enquiries, tickets, responses, invites, portal, calls, orders] = await Promise.all([db.enquiries.toArray(), db.customerTickets.toArray(), db.surveyResponses.toArray(), db.surveyInvites.toArray(), db.portalReplies.toArray(), db.callLogs.toArray(), db.portalOrders.toArray()]);
-      return { enquiries, tickets, responses, invites, portal, calls, orders, talks: await outsideTalks() };
+      const [enquiries, tickets, responses, invites, portal, calls, orders, phone] = await Promise.all([db.enquiries.toArray(), db.customerTickets.toArray(), db.surveyResponses.toArray(), db.surveyInvites.toArray(), db.portalReplies.toArray(), db.callLogs.toArray(), db.portalOrders.toArray(), db.phoneEvents.toArray()]);
+      return { enquiries, tickets, responses, invites, portal, calls, orders, phone, talks: await outsideTalks() };
     }).subscribe({ next: setW, error: () => setW('failed') });
     return () => s.unsubscribe();
   }, []);
-  return useMemo(() => (w && w !== 'failed' ? { ...w, contacts } : (w as null | 'failed')), [w, contacts]);
+  return useMemo(() => (w && w !== 'failed' ? { ...w, contacts, missed: missedCallers(w.phone, w.calls, contacts).waiting } : (w as null | 'failed')), [w, contacts]);
 }
 
 /** How many still need an answer, for the tab. */
@@ -85,8 +88,10 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<string>) => { setBusy(true); setNote(null); try { setNote({ ok: true, text: await f() }); } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
   const e = w.enquiries.find((x) => x.id === i.id), t = i.kind === 'ticket' ? w.tickets.find((x) => x.id === i.id) : undefined, r = i.kind === 'survey' ? w.responses.find((x) => x.id === i.id) : undefined, p = i.kind === 'portal' ? w.portal.find((x) => x.id === i.id) : undefined, o = i.kind === 'order' ? w.orders?.find((x) => x.id === i.id) : undefined;
+  const m = i.kind === 'call' ? w.missed?.find((x) => x.key === i.id) : undefined;
   const asked = !!e && !t && !r && !p && !o && i.kind !== 'talk';
   const past = i.contactId === undefined ? [] : pastWith(i.contactId, w, i.key);
+  const said = useMemo(() => conversation(i, w), [i, w]);
   const stamp = () => new Date().toISOString();
   return (
     <section aria-label={`From ${i.name}`} data-quick-customer={i.contactId} className="min-w-0 space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -110,9 +115,10 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
       {i.kind === 'talk' && <><ol className="space-y-2"><Line who={i.name} at={i.at}>{i.about}</Line></ol><p className="text-xs text-slate-400">From the channel you share with them.</p>{onTalk && <button onClick={() => onTalk(i.id)} className={`${btn} bg-emerald-500 text-slate-950`}>{i.answered ? 'Open the conversation' : 'Answer in Messages'}</button>}</>}
       {p && <PortalItem reply={p} contacts={contact ? [contact] : w.contacts} by={me} onOpen={(c) => onOpenContact?.(c)} />}
       {o && <PortalOrderCard request={o} by={me} me={profile} />}
+      {m && <div className="space-y-2 text-xs text-slate-300"><p>{i.about}. First at {when(m.first)}{m.last !== m.first ? `, last at ${when(m.last)}` : ''}.</p><p>Ring <a className="font-semibold underline" href={`tel:${m.phone}`}>{m.phone}</a>. When a call with them is logged they come off this list by themselves.</p><button disabled={busy} onClick={() => act(async () => { await notePerson(m, 'done', me); return 'Done.'; })} className={`${btn} bg-emerald-600 text-white`}><Check className="h-3 w-3" /> Dealt with</button></div>}
       {i.kind === 'survey' && <p className="text-xs text-slate-300">They’re not happy, so a call will do more than an email.{contact?.phone ? <> Ring <a className="underline" href={`tel:${contact.phone}`}>{contact.phone}</a>.</> : ''}</p>}
 
-      {(asked || t) && <Reply i={i} me={me} contact={contact} act={act} busy={busy} text={i.about} />}
+      {(asked || t) && <Reply i={i} me={me} contact={contact} act={act} busy={busy} text={i.about} said={said} past={past} />}
 
       <div className="flex flex-wrap gap-1.5 border-t border-slate-800 pt-3">
         {asked && <button disabled={busy} onClick={() => act(async () => { await db.enquiries.update(i.id, { status: 'done', updatedAt: stamp() }); return 'Done.'; })} className={`${btn} bg-emerald-600 text-white`}><Check className="h-3 w-3" /> Dealt with</button>}
@@ -126,17 +132,20 @@ function Item({ i, w, me, profile, people, contact, onOpenContact, onTickets, on
   );
 }
 
-function Reply({ i, me, contact, act, busy, text: about }: { i: InboxItem; me: string; contact?: Contact; act: (f: () => Promise<string>) => Promise<void>; busy: boolean; text: string }) {
+function Reply({ i, me, contact, act, busy, text: about, said, past }: { said: Said[]; past: Past[]; i: InboxItem; me: string; contact?: Contact; act: (f: () => Promise<string>) => Promise<void>; busy: boolean; text: string }) {
   const first = (contact?.name && !i.unsure ? contact.name : i.kind === 'ticket' ? '' : i.name).trim().split(/\s+/)[0];
   const hello = `Hi${first ? ` ${first}` : ''},\n\n`;
   const [mail, setMail] = useState<MailStatus | null>(null);
   const [subject, setSubject] = useState(i.kind === 'ticket' ? 'About your question' : i.kind === 'meeting' ? 'About your meeting' : 'Your enquiry');
-  const [text, setText] = useState(hello), [theirs, setTheirs] = useState(''), [adding, setAdding] = useState(false), [opened, setOpened] = useState(false);
+  const [text, setText] = useState(hello), [theirs, setTheirs] = useState(''), [adding, setAdding] = useState(false), [opened, setOpened] = useState(false), [warned, setWarned] = useState('');
   const seen = useRef(0);
   useEffect(() => { mailStatus().then(setMail).catch(() => {}); saidSoFar(i).then((n) => { seen.current = n; }).catch(() => {}); }, [i.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const clear = () => { setText(hello); setOpened(false); seen.current++; };
   const written = text.trim() !== hello.trim() && !!text.trim();
   const send = () => act(async () => {
+    // A gap such as [new date] is easy to miss. Asked about once for each wording.
+    const gap = gapIn(`${subject}\n${text}`);
+    if (gap && warned !== text) { setWarned(text); throw new Error(`It still says ${gap}. Fill that in, or press again if it’s meant to be there.`); }
     if (!mail?.canSend) { window.location.href = mailtoLink({ to: [i.to!], subject, text }); setOpened(true); return 'It’s opened in your mail app. Once you’ve sent it, press “I’ve sent it” so it’s kept here.'; }
     try { await sendReply(i, { subject, text }, me, seen.current); } catch (e) { if (e instanceof AnsweredAlready) seen.current = await saidSoFar(i); throw e; }
     clear();
@@ -145,6 +154,8 @@ function Reply({ i, me, contact, act, busy, text: about }: { i: InboxItem; me: s
   return (
     <div className="space-y-2">
       {i.unsure && <p className="flex gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100"><AlertTriangle className="h-4 w-4 shrink-0" /> They typed {i.to}, which isn’t the address on {contact?.company || contact?.name}’s record. Anyone can type someone’s name or number, so don’t send anything private.</p>}
+      <Asked said={said} reply={written ? text : ''} name={i.name} me={me} />
+      <InboxAi said={said} past={past} contactId={i.unsure ? undefined : i.contactId} first={first} me={me} written={written} text={text} onText={i.to ? setText : undefined} />
       {i.to ? (
         <form onSubmit={(e) => { e.preventDefault(); send(); }} aria-label="Reply" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
           <p className="break-words text-[11px] text-slate-400">Reply to {i.to}{mail?.canSend && mail.from ? `, from ${mail.from}` : ''}</p>
