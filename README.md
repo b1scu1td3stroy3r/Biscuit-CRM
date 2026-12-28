@@ -51,6 +51,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Repeat invoices:** subscriptions, retainers and service plans, with a draft made for each period to check and send. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Card links:** customers pay an invoice by card into your own Stripe account.
   - **Subcontractors, CIS and reports:** tax held back under the Construction Industry Scheme, statements and the figures for the monthly return, and profit and loss or a balance sheet with periods side by side. See [cis-and-reports.md](docs/cis-and-reports.md).
+  - **Ask about your sales:** why quotes are lost, who's winning, what's stuck, who might buy again and what to do first, with the figures behind each answer. See [ask.md](docs/ask.md#ask-about-your-sales).
   - **Ask about your money:** plain questions answered from your own records, on your computer. See [ask.md](docs/ask.md).
   - **Suppliers abroad:** bills in 20 currencies, exchange gains and losses, and the VAT reverse charge on services from abroad. See [foreign-bills.md](docs/foreign-bills.md).
   - **Your accountant:** a locked copy of the books they can open without an account, with questions and suggested entries sent back for you to accept. See [accountant-access.md](docs/accountant-access.md).
