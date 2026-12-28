@@ -8,6 +8,7 @@
 - Buttons in an invoice's row say whose it is: "Resend INV-0004", not "Resend". In other lists the row's name is read out as you reach it.
 - Saving a customer says so. Errors and notices on ten more screens are read out when they appear.
 - The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
+- **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
 
 **Links to things that aren't on your computer** (28 December 2026)
