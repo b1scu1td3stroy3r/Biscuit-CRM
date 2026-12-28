@@ -323,7 +323,7 @@ function ReceiveModal({ po, items, by, onClose, onSaved }: { po: any; items: Inv
       <table className="w-full text-left text-xs text-slate-300">
         <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">Item</th><th className="text-right">Ordered</th><th className="text-right">Already in</th><th className="text-right w-28">Arrived now</th><th className="text-right w-24">Check first</th></tr></thead>
         <tbody>{lines.map((l, i) => (
-          <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
+          <tr key={i}><td className="py-1.5">{l.name}<span className="text-slate-500 font-mono"> {l.sku || ''}</span></td><td className="text-right font-mono">{l.quantity}</td><td className="text-right font-mono text-slate-400">{l.receivedQty}</td><td className="text-right"><input aria-label={`Quantity of ${l.name}`} className={`${input} text-right`} type="number" min={0} value={qty[i]} onChange={e => setQty(qty.map((x, j) => (j === i ? Math.max(0, Math.round(Number(e.target.value) || 0)) : x)))} /></td><td className="text-right"><input type="checkbox" aria-label={`Check ${l.name} before it’s used`} checked={check[i]} onChange={e => setCheck(check.map((x, j) => (j === i ? e.target.checked : x)))} /></td></tr>
         ))}</tbody>
       </table>
       {lines.map((l, i) => qty[i] > 0 && (tracks(i) || places.length > 0) && (
@@ -387,9 +387,9 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
               <td className="py-1.5">{l.name}</td>
               <td className="text-right font-mono">{ml?.ordered ?? '—'}</td>
               <td className="text-right font-mono">{ml?.received ?? '—'}</td>
-              <td><input className={`${input} text-right`} type="number" min={0} value={l.quantity} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, quantity: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
+              <td><input aria-label={`Quantity of ${l.name}`} className={`${input} text-right`} type="number" min={0} value={l.quantity} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, quantity: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
               <td className="text-right font-mono">{ml ? gbp(ml.orderedCost) : '—'}</td>
-              <td><input className={`${input} text-right`} type="number" step="0.01" min={0} value={l.unitCost} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, unitCost: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
+              <td><input aria-label={`Unit cost of ${l.name}`} className={`${input} text-right`} type="number" step="0.01" min={0} value={l.unitCost} onChange={e => setInv(inv.map((x, j) => (j === i ? { ...x, unitCost: Math.max(0, Number(e.target.value) || 0) } : x)))} /></td>
               <td className="pl-2">{ml?.problems.length ? <span className="text-[10px] text-rose-300">{ml.problems.join('; ')}</span> : <span className="text-[10px] text-emerald-300">OK</span>}</td>
             </tr>
           );

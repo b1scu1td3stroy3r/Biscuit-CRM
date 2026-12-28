@@ -494,7 +494,7 @@ export default function TeamSyncPanel() {
               ))}
               <p className="text-[11px] text-slate-500">Just been given access? It can take a few minutes to show here. Then press Find shared spaces again.</p>
               <div className="flex items-center gap-2">
-                <input value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
+                <input aria-label="Name of the new space" value={newSpace} onChange={(e) => setNewSpace(e.target.value)} className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200" />
                 <button onClick={createSpace} disabled={busy || !newSpace.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-50 text-xs font-bold">
                   <FolderPlus className="w-3.5 h-3.5" /> Create space
                 </button>

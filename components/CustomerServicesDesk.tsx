@@ -398,6 +398,7 @@ export default function CustomerServicesDesk({
                 <FileText className="w-3.5 h-3.5 text-amber-400" /> Log Call Interaction & Email Memo
               </label>
               <textarea
+                aria-label="Notes on the call"
                 value={callNotes}
                 onChange={(e) => setCallNotes(e.target.value)}
                 rows={3}
@@ -406,7 +407,7 @@ export default function CustomerServicesDesk({
               />
               <div className="flex justify-end gap-2">
                 <div className="flex items-center gap-2">
-                  <select 
+                  <select aria-label="Priority" 
                     value={ticketPriority} 
                     onChange={(e) => setTicketPriority(e.target.value as any)}
                     className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
@@ -415,7 +416,7 @@ export default function CustomerServicesDesk({
                     <option value="High">High Priority</option>
                     <option value="Urgent">Urgent Priority</option>
                   </select>
-                  <select 
+                  <select aria-label="Category" 
                     value={ticketCategory} 
                     onChange={(e) => setTicketCategory(e.target.value)}
                     className="bg-slate-900 border border-slate-800 text-slate-300 rounded-sm px-2 py-1 text-[11px]"
@@ -510,7 +511,7 @@ export default function CustomerServicesDesk({
                   Real-time stock availability verified directly from Goods In receiving.
                 </p>
               </div>
-              <button onClick={() => setShowStockModal(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Close" onClick={() => setShowStockModal(false)} className="text-slate-400 hover:text-white p-1">
                 ✕
               </button>
             </div>

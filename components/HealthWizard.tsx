@@ -58,7 +58,7 @@ export default function HealthWizard({ isOpen, onClose, folderId, currentUserRol
           <h3 className="font-bold text-base text-slate-100 flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-400" /> Pre-Flight System Diagnostic
           </h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200">✕</button>
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-200">✕</button>
         </div>
 
         <p className="text-xs text-slate-400 mb-4">

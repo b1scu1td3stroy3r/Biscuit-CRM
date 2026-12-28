@@ -13,6 +13,13 @@
 - About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
 - Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).
 
+**Light mode, and easier to see and use** (28 December 2026)
+- A new **Display** button at the top of every page: light, dark or match your device, four text sizes, high contrast, more spacing and less movement. It stays dark until you choose.
+- **Colour blindness:** if red and green look alike, good things turn blue. If blue and green look alike, information turns purple.
+- **Screen readers and keyboards:** pop-ups are announced and keep the keyboard inside, you can skip past the menus, the open screen is announced, and about 140 boxes, menus and Close buttons now have names.
+- For everyone: faint grey text is a little lighter, and green, blue and orange buttons with white writing are a little deeper, so they're easier to read.
+- It hasn't been tried by someone who uses a screen reader yet. See [accessibility.md](docs/accessibility.md).
+
 **Team sync puts back damaged files** (28 December 2026)
 - If a change file in the shared folder was deleted or altered, colleagues who hadn't read it got nothing more from the computer that wrote it. That computer now notices, and makes it good within a few minutes. This covers locked details as well as everything else.
 - On Google and Microsoft, a file somebody else had written over was passed over for good. It's now read if the real one comes back.

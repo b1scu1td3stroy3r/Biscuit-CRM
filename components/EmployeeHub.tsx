@@ -362,7 +362,7 @@ export default function EmployeeHub({
 
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <input
+              <input aria-label="Your name"
                 type="text"
                 value={currentRepName}
                 onChange={(e) => {
@@ -781,6 +781,7 @@ export default function EmployeeHub({
                 {supportType === 'IT' ? 'IT Incident / Asset Problem' : 'HR Subject / Request Category'}
               </label>
               <input
+                aria-label={supportType === 'IT' ? 'IT problem' : 'HR subject'}
                 type="text"
                 required
                 placeholder={supportType === 'IT' ? 'e.g. Cannot access VPN client or keyboard replacement' : 'e.g. Payroll tax code adjustment inquiry'}
@@ -793,7 +794,7 @@ export default function EmployeeHub({
             {supportType === 'IT' && (
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Impact & Priority</label>
-                <select
+                <select aria-label="Impact & Priority"
                   value={supportPriority}
                   onChange={(e) => setSupportPriority(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 focus:outline-hidden focus:border-indigo-500"
@@ -808,7 +809,7 @@ export default function EmployeeHub({
 
             <div>
               <label className="text-xs font-semibold text-slate-400 block mb-1">Detailed Description</label>
-              <textarea
+              <textarea aria-label="Detailed Description"
                 rows={4}
                 required
                 placeholder="Provide complete context, affected files, device IDs, or dates..."
@@ -848,7 +849,7 @@ export default function EmployeeHub({
             <form onSubmit={handleExecuteHandover} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Select Customer Account</label>
-                <select
+                <select aria-label="Select Customer Account"
                   value={selectedContactForHandover}
                   onChange={(e) => setSelectedContactForHandover(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400"
@@ -866,7 +867,7 @@ export default function EmployeeHub({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Covering Rep Name</label>
-                  <input
+                  <input aria-label="Covering Rep Name"
                     type="text"
                     value={handoverCoverRep}
                     onChange={(e) => setHandoverCoverRep(e.target.value)}
@@ -877,7 +878,7 @@ export default function EmployeeHub({
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-400 block mb-1">Covering Rep Email</label>
-                  <input
+                  <input aria-label="Covering Rep Email"
                     type="email"
                     value={handoverCoverEmail}
                     onChange={(e) => setHandoverCoverEmail(e.target.value)}
@@ -890,7 +891,7 @@ export default function EmployeeHub({
 
               <div>
                 <label className="text-xs font-semibold text-slate-400 block mb-1">Handover Brief & Special Instructions</label>
-                <textarea
+                <textarea aria-label="Handover Brief & Special Instructions"
                   rows={4}
                   value={handoverNotes}
                   onChange={(e) => setHandoverNotes(e.target.value)}
@@ -1161,7 +1162,7 @@ export default function EmployeeHub({
                   <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" /> Log Regulatory Certificate Renewal
                   </h4>
-                  <button
+                  <button aria-label="Close"
                     onClick={() => setIsRenewModalOpen(false)}
                     className="p-1 text-slate-400 hover:text-slate-200"
                   >
@@ -1172,7 +1173,7 @@ export default function EmployeeHub({
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Standard / Certification Name</label>
-                    <input
+                    <input aria-label="Standard / Certification Name"
                       type="text"
                       value={certForm.certificationName}
                       onChange={(e) => setCertForm({ ...certForm, certificationName: e.target.value })}
@@ -1181,7 +1182,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Issuing Authority / Body</label>
-                    <input
+                    <input aria-label="Issuing Authority / Body"
                       type="text"
                       value={certForm.issuingBody}
                       onChange={(e) => setCertForm({ ...certForm, issuingBody: e.target.value })}
@@ -1191,7 +1192,7 @@ export default function EmployeeHub({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Completed Date</label>
-                      <input
+                      <input aria-label="Completed Date"
                         type="date"
                         value={certForm.completedDate}
                         onChange={(e) => setCertForm({ ...certForm, completedDate: e.target.value })}
@@ -1200,7 +1201,7 @@ export default function EmployeeHub({
                     </div>
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Expiry Date</label>
-                      <input
+                      <input aria-label="Expiry Date"
                         type="date"
                         value={certForm.expiryDate}
                         onChange={(e) => setCertForm({ ...certForm, expiryDate: e.target.value })}
@@ -1210,7 +1211,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Certificate Number / Reference</label>
-                    <input
+                    <input aria-label="Certificate Number / Reference"
                       type="text"
                       value={certForm.certificateRef}
                       onChange={(e) => setCertForm({ ...certForm, certificateRef: e.target.value })}
@@ -1219,7 +1220,7 @@ export default function EmployeeHub({
                   </div>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">Auditor / Refresher Notes</label>
-                    <textarea
+                    <textarea aria-label="Auditor / Refresher Notes"
                       rows={2}
                       value={certForm.notes}
                       onChange={(e) => setCertForm({ ...certForm, notes: e.target.value })}

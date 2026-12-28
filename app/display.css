@@ -1,0 +1,291 @@
+/*
+  Light and dark, high contrast, colours that are easier to tell apart, text
+  size, spacing and movement. lib/display.ts puts the choices on <html>.
+
+  Screens are written for dark: `bg-slate-900` is a card and `text-slate-100` is
+  strong text. The other looks change what those names mean, so a new screen
+  gets them for nothing. Three layers, and the order matters:
+    1. html: the colours as written, swapped for colour blindness if asked
+    2. html, as --as-*: a copy of those, to go back to
+    3. body: turned over for light, or strengthened for high contrast
+  Something with its own solid colour, such as a green button, goes back to
+  the copy, so its white or black writing stays right in every look.
+
+  To keep something as it's written in every look, add the class `as-dark`.
+*/
+
+html {
+  color-scheme: dark;
+  background: var(--color-slate-950);
+  /* A little lighter than Tailwind's, which is too faint on these backgrounds to read when small. */
+  --color-slate-500: #8494aa;
+
+  --as-white: var(--color-white);
+  --as-slate-100: var(--color-slate-100); --as-slate-200: var(--color-slate-200); --as-slate-300: var(--color-slate-300); --as-slate-400: var(--color-slate-400); --as-slate-500: var(--color-slate-500); --as-slate-600: var(--color-slate-600); --as-slate-700: var(--color-slate-700); --as-slate-800: var(--color-slate-800); --as-slate-900: var(--color-slate-900); --as-slate-950: var(--color-slate-950);
+  --as-amber-100: var(--color-amber-100); --as-amber-200: var(--color-amber-200); --as-amber-300: var(--color-amber-300); --as-amber-400: var(--color-amber-400); --as-amber-900: var(--color-amber-900); --as-amber-950: var(--color-amber-950);
+  --as-emerald-100: var(--color-emerald-100); --as-emerald-200: var(--color-emerald-200); --as-emerald-300: var(--color-emerald-300); --as-emerald-400: var(--color-emerald-400); --as-emerald-900: var(--color-emerald-900); --as-emerald-950: var(--color-emerald-950);
+  --as-rose-100: var(--color-rose-100); --as-rose-200: var(--color-rose-200); --as-rose-300: var(--color-rose-300); --as-rose-400: var(--color-rose-400); --as-rose-900: var(--color-rose-900); --as-rose-950: var(--color-rose-950);
+  --as-sky-100: var(--color-sky-100); --as-sky-200: var(--color-sky-200); --as-sky-300: var(--color-sky-300); --as-sky-400: var(--color-sky-400); --as-sky-900: var(--color-sky-900); --as-sky-950: var(--color-sky-950);
+  --as-indigo-100: var(--color-indigo-100); --as-indigo-200: var(--color-indigo-200); --as-indigo-300: var(--color-indigo-300); --as-indigo-400: var(--color-indigo-400); --as-indigo-900: var(--color-indigo-900); --as-indigo-950: var(--color-indigo-950);
+  --as-purple-100: var(--color-purple-100); --as-purple-200: var(--color-purple-200); --as-purple-300: var(--color-purple-300); --as-purple-400: var(--color-purple-400); --as-purple-900: var(--color-purple-900); --as-purple-950: var(--color-purple-950);
+  --as-teal-100: var(--color-teal-100); --as-teal-200: var(--color-teal-200); --as-teal-300: var(--color-teal-300); --as-teal-400: var(--color-teal-400); --as-teal-900: var(--color-teal-900); --as-teal-950: var(--color-teal-950);
+  --as-violet-200: var(--color-violet-200); --as-violet-300: var(--color-violet-300); --as-violet-400: var(--color-violet-400); --as-violet-900: var(--color-violet-900); --as-violet-950: var(--color-violet-950);
+  --as-fuchsia-200: var(--color-fuchsia-200); --as-fuchsia-300: var(--color-fuchsia-300); --as-fuchsia-400: var(--color-fuchsia-400); --as-fuchsia-900: var(--color-fuchsia-900); --as-fuchsia-950: var(--color-fuchsia-950);
+  --as-orange-200: var(--color-orange-200); --as-orange-300: var(--color-orange-300); --as-orange-400: var(--color-orange-400); --as-orange-900: var(--color-orange-900); --as-orange-950: var(--color-orange-950);
+  --as-blue-200: var(--color-blue-200); --as-blue-300: var(--color-blue-300); --as-blue-400: var(--color-blue-400); --as-blue-900: var(--color-blue-900); --as-blue-950: var(--color-blue-950);
+  --as-lime-200: var(--color-lime-200); --as-lime-300: var(--color-lime-300); --as-lime-400: var(--color-lime-400); --as-lime-900: var(--color-lime-900); --as-lime-950: var(--color-lime-950);
+  --as-cyan-200: var(--color-cyan-200); --as-cyan-300: var(--color-cyan-300); --as-cyan-400: var(--color-cyan-400); --as-cyan-900: var(--color-cyan-900); --as-cyan-950: var(--color-cyan-950);
+}
+
+/* White writing on these needs a deeper colour behind it. */
+html {
+  --color-emerald-600: var(--color-emerald-700);
+  --color-sky-600: var(--color-sky-700);
+  --color-teal-600: var(--color-teal-700);
+  --color-amber-600: var(--color-amber-700);
+}
+.text-white:is(.bg-emerald-500, .hover\:bg-emerald-500:hover) { background-color: var(--color-emerald-800); }
+.text-white:is(.bg-sky-500, .hover\:bg-sky-500:hover) { background-color: var(--color-sky-800); }
+.text-white:is(.bg-teal-500, .hover\:bg-teal-500:hover) { background-color: var(--color-teal-800); }
+.text-white:is(.bg-rose-500, .hover\:bg-rose-500:hover) { background-color: var(--color-rose-700); }
+.text-white:is(.bg-purple-500, .hover\:bg-purple-500:hover) { background-color: var(--color-purple-700); }
+.text-white:is(.bg-indigo-500, .hover\:bg-indigo-500:hover) { background-color: var(--color-indigo-700); }
+.text-white.bg-amber-500 { color: var(--as-slate-950); }
+.text-slate-600, .text-slate-700 { color: var(--color-slate-500); }
+.placeholder-slate-600::placeholder { color: var(--color-slate-500); }
+
+/* Red and green look alike: good is blue, and bad is a stronger red, further from amber. */
+html[data-colours='red-green'] {
+  --color-emerald-100: var(--color-blue-100); --color-emerald-200: var(--color-blue-200); --color-emerald-300: var(--color-blue-300); --color-emerald-400: var(--color-blue-400); --color-emerald-500: var(--color-blue-500); --color-emerald-600: var(--color-blue-600); --color-emerald-700: var(--color-blue-700); --color-emerald-800: var(--color-blue-800); --color-emerald-900: var(--color-blue-900); --color-emerald-950: var(--color-blue-950);
+  --color-teal-300: var(--color-blue-300); --color-teal-400: var(--color-blue-400); --color-teal-500: var(--color-blue-500); --color-teal-600: var(--color-blue-600);
+  --color-rose-300: var(--color-rose-400);
+}
+/* Blue and green look alike: information is purple. */
+html[data-colours='blue-yellow'] {
+  --color-sky-100: var(--color-purple-100); --color-sky-200: var(--color-purple-200); --color-sky-300: var(--color-purple-300); --color-sky-400: var(--color-purple-400); --color-sky-500: var(--color-purple-500); --color-sky-600: var(--color-purple-600); --color-sky-700: var(--color-purple-700); --color-sky-800: var(--color-purple-800); --color-sky-900: var(--color-purple-900); --color-sky-950: var(--color-purple-950);
+  --color-rose-300: var(--color-red-400); --color-rose-400: var(--color-red-400);
+}
+
+/* Light. */
+html[data-theme='light'] { color-scheme: light; background: #f1f5f9; }
+html[data-theme='light'] body {
+  --color-white: var(--as-slate-950);
+  --color-slate-950: #f1f5f9;
+  --color-slate-900: #ffffff;
+  --color-slate-800: #dde4ed;
+  --color-slate-700: #c3cedb;
+  --color-slate-600: #8391a5;
+  --color-slate-500: #56657a;
+  --color-slate-400: var(--as-slate-600);
+  --color-slate-300: var(--as-slate-700);
+  --color-slate-200: var(--as-slate-800);
+  --color-slate-100: var(--as-slate-900);
+  --color-amber-400: var(--color-amber-800); --color-amber-300: var(--color-amber-800); --color-amber-200: var(--as-amber-900); --color-amber-900: var(--as-amber-200); --color-amber-950: var(--as-amber-100); --color-amber-100: var(--as-amber-950);
+  --color-emerald-400: var(--color-emerald-800); --color-emerald-300: var(--color-emerald-800); --color-emerald-200: var(--as-emerald-900); --color-emerald-900: var(--as-emerald-200); --color-emerald-950: var(--as-emerald-100); --color-emerald-100: var(--as-emerald-950);
+  --color-rose-400: var(--color-rose-700); --color-rose-300: var(--color-rose-800); --color-rose-200: var(--as-rose-900); --color-rose-900: var(--as-rose-200); --color-rose-950: var(--as-rose-100); --color-rose-100: var(--as-rose-950);
+  --color-sky-400: var(--color-sky-700); --color-sky-300: var(--color-sky-800); --color-sky-200: var(--as-sky-900); --color-sky-900: var(--as-sky-200); --color-sky-950: var(--as-sky-100); --color-sky-100: var(--as-sky-950);
+  --color-indigo-400: var(--color-indigo-700); --color-indigo-300: var(--color-indigo-800); --color-indigo-200: var(--as-indigo-900); --color-indigo-900: var(--as-indigo-200); --color-indigo-950: var(--as-indigo-100); --color-indigo-100: var(--as-indigo-950);
+  --color-purple-400: var(--color-purple-700); --color-purple-300: var(--color-purple-800); --color-purple-200: var(--as-purple-900); --color-purple-900: var(--as-purple-200); --color-purple-950: var(--as-purple-100); --color-purple-100: var(--as-purple-950);
+  --color-teal-400: var(--color-teal-800); --color-teal-300: var(--color-teal-800); --color-teal-200: var(--as-teal-900); --color-teal-900: var(--as-teal-200); --color-teal-950: var(--as-teal-100); --color-teal-100: var(--as-teal-950);
+  --color-violet-400: var(--color-violet-700); --color-violet-300: var(--color-violet-800); --color-violet-200: var(--as-violet-900); --color-violet-900: var(--as-violet-200); --color-violet-950: var(--as-violet-200);
+  --color-fuchsia-400: var(--color-fuchsia-700); --color-fuchsia-300: var(--color-fuchsia-800); --color-fuchsia-200: var(--as-fuchsia-900); --color-fuchsia-900: var(--as-fuchsia-200); --color-fuchsia-950: var(--as-fuchsia-200);
+  --color-orange-400: var(--color-orange-800); --color-orange-300: var(--color-orange-800); --color-orange-200: var(--as-orange-900); --color-orange-900: var(--as-orange-200); --color-orange-950: var(--as-orange-200);
+  --color-blue-400: var(--color-blue-800); --color-blue-300: var(--color-blue-800); --color-blue-200: var(--as-blue-900); --color-blue-900: var(--as-blue-200); --color-blue-950: var(--as-blue-200);
+  --color-lime-400: var(--color-lime-800); --color-lime-300: var(--color-lime-800); --color-lime-200: var(--as-lime-900); --color-lime-900: var(--as-lime-200); --color-lime-950: var(--as-lime-200);
+  --color-cyan-400: var(--color-cyan-800); --color-cyan-300: var(--color-cyan-800); --color-cyan-200: var(--as-cyan-900); --color-cyan-900: var(--as-cyan-200); --color-cyan-950: var(--as-cyan-200);
+}
+
+html[data-theme='light'] [class*='text-amber-500'] { color: var(--color-amber-400); }
+html[data-theme='light'] [class*='text-emerald-500'] { color: var(--color-emerald-400); }
+html[data-theme='light'] [class*='text-indigo-500'] { color: var(--color-indigo-400); }
+html[data-theme='light'] .bg-white { box-shadow: 0 0 0 1px var(--as-slate-300); }
+/* Red and amber writing are close in the light, so red goes deeper. */
+html[data-theme='light'][data-colours] body { --color-rose-400: var(--as-rose-900); --color-rose-300: var(--as-rose-900); }
+
+/* High contrast. */
+html[data-contrast='high'] body {
+  --color-slate-950: #000; --color-slate-900: #0a0d14; --color-slate-800: #1c2533; --color-slate-700: #2f3b4d;
+  --color-slate-600: #cbd5e1; --color-slate-500: #dbe3ec; --color-slate-400: #e2e8f0; --color-slate-300: #f1f5f9; --color-slate-200: #fff; --color-slate-100: #fff;
+  --color-amber-400: var(--as-amber-300); --color-amber-300: var(--as-amber-200);
+  --color-emerald-400: var(--as-emerald-300); --color-emerald-300: var(--as-emerald-200);
+  --color-rose-400: var(--as-rose-300); --color-rose-300: var(--as-rose-200);
+  --color-sky-400: var(--as-sky-300); --color-sky-300: var(--as-sky-200);
+  --color-indigo-400: var(--as-indigo-300); --color-indigo-300: var(--as-indigo-200);
+  --color-purple-400: var(--as-purple-300); --color-purple-300: var(--as-purple-200);
+  --color-teal-400: var(--as-teal-300); --color-teal-300: var(--as-teal-200);
+}
+html[data-contrast='high'][data-theme='light'] body {
+  --color-white: #000; --color-slate-950: #fff; --color-slate-900: #fff; --color-slate-800: #e2e8f0; --color-slate-700: #cbd5e1;
+  --color-slate-600: #334155; --color-slate-500: #1e293b; --color-slate-400: #1e293b; --color-slate-300: #0f172a; --color-slate-200: #000; --color-slate-100: #000;
+  --color-amber-400: var(--as-amber-900); --color-amber-300: var(--as-amber-900); --color-amber-200: var(--as-amber-950);
+  --color-emerald-400: var(--as-emerald-900); --color-emerald-300: var(--as-emerald-900); --color-emerald-200: var(--as-emerald-950);
+  --color-rose-400: var(--as-rose-900); --color-rose-300: var(--as-rose-900); --color-rose-200: var(--as-rose-950);
+  --color-sky-400: var(--as-sky-900); --color-sky-300: var(--as-sky-900); --color-sky-200: var(--as-sky-950);
+  --color-indigo-400: var(--as-indigo-900); --color-indigo-300: var(--as-indigo-900); --color-indigo-200: var(--as-indigo-950);
+  --color-purple-400: var(--as-purple-900); --color-purple-300: var(--as-purple-900); --color-purple-200: var(--as-purple-950);
+  --color-teal-400: var(--as-teal-900); --color-teal-300: var(--as-teal-900); --color-teal-200: var(--as-teal-950);
+}
+html[data-contrast='high'] body :is([class*='border-']:not([class*='border-transparent'], [class*='border-amber-4']), [class*='divide-'] > *, input, select, textarea) { border-color: var(--color-slate-600); }
+html[data-contrast='high'] body :is(button, [role='button']):not([class*='border']) { outline: 1px solid var(--color-slate-600); outline-offset: -1px; }
+html[data-contrast='high'] body a:not([class*='bg-']) { text-decoration: underline; }
+html[data-contrast='high'] body ::placeholder { color: var(--color-slate-400); opacity: 1; }
+html[data-contrast='high'] body [class*='opacity-']:not([class*='opacity-0']):not(:disabled) { opacity: 1; }
+
+/* Solid colours, and anything marked as-dark, go back to the colours as written. */
+html body :is(.as-dark,
+  .bg-white,
+  .from-amber-500,
+  .bg-amber-400,
+  .bg-amber-500,
+  .bg-amber-600,
+  .bg-emerald-500,
+  .bg-emerald-600,
+  .bg-emerald-700,
+  .bg-emerald-800,
+  .bg-rose-500,
+  .bg-rose-600,
+  .bg-rose-700,
+  .bg-rose-800,
+  .bg-sky-500,
+  .bg-sky-600,
+  .bg-sky-700,
+  .bg-sky-800,
+  .bg-indigo-500,
+  .bg-indigo-600,
+  .bg-indigo-700,
+  .bg-indigo-800,
+  .bg-purple-500,
+  .bg-purple-600,
+  .bg-purple-700,
+  .bg-purple-800,
+  .bg-teal-500,
+  .bg-teal-600,
+  .bg-teal-700,
+  .bg-teal-800,
+  .bg-violet-500,
+  .bg-violet-600,
+  .bg-violet-700,
+  .bg-violet-800,
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-blue-700,
+  .bg-blue-800,
+  .hover\:bg-amber-400:hover,
+  .hover\:bg-amber-500:hover,
+  .hover\:bg-amber-600:hover,
+  .hover\:bg-emerald-500:hover,
+  .hover\:bg-emerald-600:hover,
+  .hover\:bg-emerald-700:hover,
+  .hover\:bg-emerald-800:hover,
+  .hover\:bg-rose-500:hover,
+  .hover\:bg-rose-600:hover,
+  .hover\:bg-rose-700:hover,
+  .hover\:bg-rose-800:hover,
+  .hover\:bg-sky-500:hover,
+  .hover\:bg-sky-600:hover,
+  .hover\:bg-sky-700:hover,
+  .hover\:bg-sky-800:hover,
+  .hover\:bg-indigo-500:hover,
+  .hover\:bg-indigo-600:hover,
+  .hover\:bg-indigo-700:hover,
+  .hover\:bg-indigo-800:hover,
+  .hover\:bg-purple-500:hover,
+  .hover\:bg-purple-600:hover,
+  .hover\:bg-purple-700:hover,
+  .hover\:bg-purple-800:hover,
+  .hover\:bg-teal-500:hover,
+  .hover\:bg-teal-600:hover,
+  .hover\:bg-teal-700:hover,
+  .hover\:bg-teal-800:hover,
+  .hover\:bg-violet-500:hover,
+  .hover\:bg-violet-600:hover,
+  .hover\:bg-violet-700:hover,
+  .hover\:bg-violet-800:hover,
+  .hover\:bg-blue-500:hover,
+  .hover\:bg-blue-600:hover,
+  .hover\:bg-blue-700:hover,
+  .hover\:bg-blue-800:hover,
+  .bg-emerald-400:not(:empty),
+  .bg-sky-400:not(:empty),
+  .bg-teal-400:not(:empty),
+  .bg-rose-400:not(:empty),
+  .bg-purple-400:not(:empty),
+  .bg-violet-400:not(:empty),
+  .hover\:bg-emerald-400:hover,
+  .focus\:bg-amber-500:focus) {
+  --color-white: var(--as-white);
+  --color-slate-100: var(--as-slate-100); --color-slate-200: var(--as-slate-200); --color-slate-300: var(--as-slate-300); --color-slate-400: var(--as-slate-400); --color-slate-500: var(--as-slate-500); --color-slate-600: var(--as-slate-600); --color-slate-700: var(--as-slate-700); --color-slate-800: var(--as-slate-800); --color-slate-900: var(--as-slate-900); --color-slate-950: var(--as-slate-950);
+  --color-amber-100: var(--as-amber-100); --color-amber-200: var(--as-amber-200); --color-amber-300: var(--as-amber-300); --color-amber-400: var(--as-amber-400); --color-amber-900: var(--as-amber-900); --color-amber-950: var(--as-amber-950);
+  --color-emerald-100: var(--as-emerald-100); --color-emerald-200: var(--as-emerald-200); --color-emerald-300: var(--as-emerald-300); --color-emerald-400: var(--as-emerald-400); --color-emerald-900: var(--as-emerald-900); --color-emerald-950: var(--as-emerald-950);
+  --color-rose-100: var(--as-rose-100); --color-rose-200: var(--as-rose-200); --color-rose-300: var(--as-rose-300); --color-rose-400: var(--as-rose-400); --color-rose-900: var(--as-rose-900); --color-rose-950: var(--as-rose-950);
+  --color-sky-100: var(--as-sky-100); --color-sky-200: var(--as-sky-200); --color-sky-300: var(--as-sky-300); --color-sky-400: var(--as-sky-400); --color-sky-900: var(--as-sky-900); --color-sky-950: var(--as-sky-950);
+  --color-indigo-100: var(--as-indigo-100); --color-indigo-200: var(--as-indigo-200); --color-indigo-300: var(--as-indigo-300); --color-indigo-400: var(--as-indigo-400); --color-indigo-900: var(--as-indigo-900); --color-indigo-950: var(--as-indigo-950);
+  --color-purple-100: var(--as-purple-100); --color-purple-200: var(--as-purple-200); --color-purple-300: var(--as-purple-300); --color-purple-400: var(--as-purple-400); --color-purple-900: var(--as-purple-900); --color-purple-950: var(--as-purple-950);
+  --color-teal-100: var(--as-teal-100); --color-teal-200: var(--as-teal-200); --color-teal-300: var(--as-teal-300); --color-teal-400: var(--as-teal-400); --color-teal-900: var(--as-teal-900); --color-teal-950: var(--as-teal-950);
+  --color-violet-200: var(--as-violet-200); --color-violet-300: var(--as-violet-300); --color-violet-400: var(--as-violet-400); --color-violet-900: var(--as-violet-900); --color-violet-950: var(--as-violet-950);
+  --color-fuchsia-200: var(--as-fuchsia-200); --color-fuchsia-300: var(--as-fuchsia-300); --color-fuchsia-400: var(--as-fuchsia-400); --color-fuchsia-900: var(--as-fuchsia-900); --color-fuchsia-950: var(--as-fuchsia-950);
+  --color-orange-200: var(--as-orange-200); --color-orange-300: var(--as-orange-300); --color-orange-400: var(--as-orange-400); --color-orange-900: var(--as-orange-900); --color-orange-950: var(--as-orange-950);
+  --color-blue-200: var(--as-blue-200); --color-blue-300: var(--as-blue-300); --color-blue-400: var(--as-blue-400); --color-blue-900: var(--as-blue-900); --color-blue-950: var(--as-blue-950);
+  --color-lime-200: var(--as-lime-200); --color-lime-300: var(--as-lime-300); --color-lime-400: var(--as-lime-400); --color-lime-900: var(--as-lime-900); --color-lime-950: var(--as-lime-950);
+  --color-cyan-200: var(--as-cyan-200); --color-cyan-300: var(--as-cyan-300); --color-cyan-400: var(--as-cyan-400); --color-cyan-900: var(--as-cyan-900); --color-cyan-950: var(--as-cyan-950);
+}
+/* The simple view’s open tab is only solid on a bigger screen. */
+@media (min-width: 48rem) {
+  html body .md\:bg-amber-500 {
+    --color-white: var(--as-white);
+    --color-slate-100: var(--as-slate-100); --color-slate-200: var(--as-slate-200); --color-slate-300: var(--as-slate-300); --color-slate-400: var(--as-slate-400); --color-slate-500: var(--as-slate-500); --color-slate-600: var(--as-slate-600); --color-slate-700: var(--as-slate-700); --color-slate-800: var(--as-slate-800); --color-slate-900: var(--as-slate-900); --color-slate-950: var(--as-slate-950);
+    --color-amber-100: var(--as-amber-100); --color-amber-200: var(--as-amber-200); --color-amber-300: var(--as-amber-300); --color-amber-400: var(--as-amber-400); --color-amber-900: var(--as-amber-900); --color-amber-950: var(--as-amber-950);
+    --color-emerald-100: var(--as-emerald-100); --color-emerald-200: var(--as-emerald-200); --color-emerald-300: var(--as-emerald-300); --color-emerald-400: var(--as-emerald-400); --color-emerald-900: var(--as-emerald-900); --color-emerald-950: var(--as-emerald-950);
+    --color-rose-100: var(--as-rose-100); --color-rose-200: var(--as-rose-200); --color-rose-300: var(--as-rose-300); --color-rose-400: var(--as-rose-400); --color-rose-900: var(--as-rose-900); --color-rose-950: var(--as-rose-950);
+    --color-sky-100: var(--as-sky-100); --color-sky-200: var(--as-sky-200); --color-sky-300: var(--as-sky-300); --color-sky-400: var(--as-sky-400); --color-sky-900: var(--as-sky-900); --color-sky-950: var(--as-sky-950);
+    --color-indigo-100: var(--as-indigo-100); --color-indigo-200: var(--as-indigo-200); --color-indigo-300: var(--as-indigo-300); --color-indigo-400: var(--as-indigo-400); --color-indigo-900: var(--as-indigo-900); --color-indigo-950: var(--as-indigo-950);
+    --color-purple-100: var(--as-purple-100); --color-purple-200: var(--as-purple-200); --color-purple-300: var(--as-purple-300); --color-purple-400: var(--as-purple-400); --color-purple-900: var(--as-purple-900); --color-purple-950: var(--as-purple-950);
+    --color-teal-100: var(--as-teal-100); --color-teal-200: var(--as-teal-200); --color-teal-300: var(--as-teal-300); --color-teal-400: var(--as-teal-400); --color-teal-900: var(--as-teal-900); --color-teal-950: var(--as-teal-950);
+    --color-violet-200: var(--as-violet-200); --color-violet-300: var(--as-violet-300); --color-violet-400: var(--as-violet-400); --color-violet-900: var(--as-violet-900); --color-violet-950: var(--as-violet-950);
+    --color-fuchsia-200: var(--as-fuchsia-200); --color-fuchsia-300: var(--as-fuchsia-300); --color-fuchsia-400: var(--as-fuchsia-400); --color-fuchsia-900: var(--as-fuchsia-900); --color-fuchsia-950: var(--as-fuchsia-950);
+    --color-orange-200: var(--as-orange-200); --color-orange-300: var(--as-orange-300); --color-orange-400: var(--as-orange-400); --color-orange-900: var(--as-orange-900); --color-orange-950: var(--as-orange-950);
+    --color-blue-200: var(--as-blue-200); --color-blue-300: var(--as-blue-300); --color-blue-400: var(--as-blue-400); --color-blue-900: var(--as-blue-900); --color-blue-950: var(--as-blue-950);
+    --color-lime-200: var(--as-lime-200); --color-lime-300: var(--as-lime-300); --color-lime-400: var(--as-lime-400); --color-lime-900: var(--as-lime-900); --color-lime-950: var(--as-lime-950);
+    --color-cyan-200: var(--as-cyan-200); --color-cyan-300: var(--as-cyan-300); --color-cyan-400: var(--as-cyan-400); --color-cyan-900: var(--as-cyan-900); --color-cyan-950: var(--as-cyan-950);
+  }
+}
+
+/* Edges of boxes to type in, clear enough to find. */
+html[data-theme='light'] body :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { border-color: var(--color-slate-600); }
+
+/* Text size. Tailwind's sizes follow the page's; the ones written in pixels need telling. */
+html[data-text='115'] { font-size: 115%; }
+html[data-text='130'] { font-size: 130%; }
+html[data-text='150'] { font-size: 150%; }
+html[data-text] :is([class*='text-[9px]'], [class*='text-[10px]'], [class*='text-[11px]']) { font-size: 0.75rem; }
+html[data-text] [class*='text-[13px]'] { font-size: 0.8125rem; }
+
+/* Six tabs have to fit across a phone. */
+@media (max-width: 47.99rem) {
+  html[data-text] nav[aria-label='Main'] button { min-width: 0; padding-inline: 0; font-size: min(0.75rem, 3vw); }
+}
+
+/* The amounts in the web accessibility guidelines (WCAG 1.4.12). */
+html[data-spacing] body * { letter-spacing: 0.05em; word-spacing: 0.12em; line-height: 1.6; }
+
+/* Where the keyboard is. Only shows for the keyboard, not a mouse. */
+html body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-amber-400); outline-offset: 2px; }
+html body :is([role='dialog'], main, #content):focus-visible { outline: none; }
+html body :is(.bg-amber-400, .bg-amber-500, .bg-white):focus-visible { outline-color: var(--color-sky-600); }
+
+/* Icons on the open tab. Their own colours are hard to see on it. */
+[aria-current='page'].bg-amber-500 svg { color: inherit; }
+
+/* Less movement. */
+html[data-still] :is(*, ::before, ::after) {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Windows contrast themes choose every colour and drop backgrounds, so buttons and boxes need an edge. */
+@media (forced-colors: active) {
+  button, [role='dialog'] { border: 1px solid ButtonBorder; }
+  [aria-current='page'], [aria-selected='true'], [aria-pressed='true'] { outline: 2px solid Highlight; }
+}
