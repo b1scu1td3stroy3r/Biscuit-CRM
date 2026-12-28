@@ -16,11 +16,21 @@ If a device is lost, expire the key in Stripe.
 
 ## Links to pay an invoice
 
-On an open invoice in pounds, **Card link** makes a page on Stripe where that invoice can be paid once, for what's still owed. The link goes in the invoice email and reminders from then on. If the amount owed changes, press it again: the old link is switched off and a new one made.
+On an open invoice in the currency you keep your books in, **Card link** makes a page on Stripe where that invoice can be paid once, for what's still owed. The link goes in the invoice email and reminders from then on. If the amount owed changes, press it again: the old link is switched off and a new one made.
 
 The key also needs **Payment Links: Write** and **Checkout Sessions: Read**. If it doesn't have them, Biscuit shows what Stripe asked for.
 
 Biscuit asks Stripe about open links whenever Invoices is opened with Stripe connected, and records what's been paid, once. If an invoice is settled another way, its link is switched off at the next check, so check before chasing. If somebody pays more than is owed, Biscuit says so and records nothing.
+
+## Other currencies
+
+Cards are charged in the currency your company [keeps its books in](home-currency.md). You can use any of them except the Chinese yuan, because Stripe doesn't say what the least it takes in yuan is.
+
+- **Only invoices in that currency.** One in any other has no card link and can't be charged.
+- **Your Stripe account should pay out in the same currency.** If it doesn't, Stripe exchanges the money and charges for that. The payout then won't match what was charged, so you'll have to post it by hand.
+- **The least you can take** is Stripe's: £0.30, 0.50 in euros or any of the dollars but Hong Kong's, and more in some others. They're in `cardCurrencies.ts`.
+- **Banks have their own rules** on charging a saved card or taking one over the phone, and they differ by country. If a bank says no, Biscuit shows Stripe's reason. Send a card link instead.
+- It hasn't been tried with a real Stripe account outside the UK. Take one small payment, check it in Stripe, and refund it there.
 
 ## Tickets for events
 
@@ -73,7 +83,7 @@ It won't charge a card again for an invoice with a payment waiting to be recorde
 
 Card links and **Take card payment** both go to an account called **1210 Stripe Balance**, not the bank, because that's where the money is. Stripe takes its fee and pays out the rest, often several payments at once.
 
-Import your bank statement as usual. On a line that says Stripe, Biscuit lists the card payments not paid out yet and ticks the ones it most likely covers. Check them and press **Record payout**: the bank gets what arrived, and the difference goes to **7901 Bank and Card Charges**. It refuses a fee above 5% plus 50p a payment, because that usually means the wrong payments are ticked. Fees are recorded without VAT; if Stripe sends you a VAT invoice for some other service, log that as a bill.
+Import your bank statement as usual. On a line that says Stripe, Biscuit lists the card payments not paid out yet and ticks the ones it most likely covers. Check them and press **Record payout**: the bank gets what arrived, and the difference goes to **7901 Bank and Card Charges**. It refuses a fee above 5% plus 50p a payment (or the least Stripe takes in your currency, if that's a bigger number), because that usually means the wrong payments are ticked. Fees are recorded without VAT; if Stripe sends you a VAT invoice for some other service, log that as a bill.
 
 A payout that also holds a refund, or card payments Biscuit doesn't know about, won't add up. Post that line by hand. Card payments recorded before this went to the bank account, so match those by hand too.
 
@@ -87,6 +97,7 @@ Never write card numbers down or put them in notes.
 
 - `lib/stripeAccount.ts` keeps the key encrypted (AES-256-GCM) in an HttpOnly cookie that only `/api/stripe` receives. The page can see the publishable key, the mode and the last four characters, nothing more. It is not in backups or team sync.
 - The card is typed into Stripe's own field, so its number goes to Stripe and not to Biscuit.
+- The page says which currency it wants, and the server only accepts ones on its own list. It's left out for pounds. A link or typed card in anything else is only used if the server says the same currency back.
 - Each payment has an attempt number that Stripe uses to recognise repeats, so a double click or a dropped connection can't charge twice.
 
 Why not Stripe Connect? Stripe advises new platforms against its OAuth sign-in, and a platform key on Biscuit's server would reach every connected business. This way there is no such key to steal.

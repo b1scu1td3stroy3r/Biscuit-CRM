@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Card payments in your own currency** (28 December 2026)
+- Card links, cards typed in, and saved cards for repeat invoices now work in the currency your company [keeps its books in](docs/home-currency.md), not only pounds. That's every one you can choose except the Chinese yuan.
+- Only for invoices in that currency. A US company can't take a card for an invoice in euros yet.
+- What someone agrees to when you keep their card says whose dollars they are, such as "$60.00 CAD".
+- If Stripe has already taken money for an invoice in another currency, a saved card isn't charged for it again.
+- Paid tickets, online subscriptions and the customer portal still only work in pounds. An event in another currency now says so before you type a price.
+- Full accounts no longer asks companies outside the UK for a sort code.
+- It hasn't been tried with a real Stripe account outside the UK, so take one small payment first. See [card-payments.md](docs/card-payments.md#other-currencies).
+
 **Your own tax rates, outside the UK** (28 December 2026)
 - **Money → Tax rates:** type in the GST, HST, sales tax or VAT you charge, and Biscuit adds it to sales. A rate can have two taxes in it, such as GST and PST, each shown by name.
 - **It does the sums and nothing else.** It doesn't know what you should charge or on what. No accountant outside the UK has checked it yet.

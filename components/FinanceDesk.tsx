@@ -93,7 +93,7 @@ import { CreditNote, isRefundTo, Refund, REFUND_CATEGORY } from '../packages/sto
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { NO_TAX, home, homeSign, homeUnit, isHome, booksInPounds, ukTax } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
 
 /** What a supplier's bill was for, and what's held back from it. */
 /** Finance's screens that are only about the UK. */
@@ -1052,8 +1052,8 @@ export default function FinanceDesk({
           </div>
         </div>
 
-        {/* Linked Corporate Operating Bank Account */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+        {/* For UK companies: a sort code means nothing elsewhere. The rest give theirs in their business details. */}
+        {ukTax() && <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-emerald-400" />
@@ -1105,7 +1105,7 @@ export default function FinanceDesk({
               />
             </div>
           </div>
-        </div>
+        </div>}
 
         </>}
 
@@ -1540,7 +1540,7 @@ export default function FinanceDesk({
                           <button onClick={() => handleMarkDirectSettled(row)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}>
                             <CheckCircle2 className="w-3.5 h-3.5" /> Paid by bank
                           </button>
-                          {ukTax() && row.currency === 'GBP' && (
+                          {takesCards() && isHome(row.currency) && (
                             <button onClick={() => setCardFor(row)} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>
                               <CreditCard className="w-3.5 h-3.5" /> Take card payment
                             </button>

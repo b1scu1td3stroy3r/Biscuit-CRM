@@ -11,6 +11,7 @@
 // one of it". Those names are older than this file. They mean the home currency,
 // and are kept so that records, backups and colleagues' computers still agree.
 
+import { cardCurrency, leastCents } from './cardCurrencies';
 import { country, countryFor, currencyIs, locale, showCountry, Where } from './country';
 
 export const HOME_KEY = 'biscuit_home_currency';
@@ -54,10 +55,16 @@ export const currencyName = (code: string): string => { let name = code; try { n
  * another country's wrong would be worse than saying so.
  */
 export const ukTax = (): boolean => current === 'GBP' && country() === 'GB';
-/** Only about the currency: the parts that take card payments in pounds, and words such as "in sterling". */
+/** Only about the currency: the parts that only work in pounds, such as tickets, and words such as "in sterling". */
 export const booksInPounds = (): boolean => current === 'GBP';
 export const NO_TAX = 'Biscuit doesn’t know the tax rules outside the UK, so it adds none until you type in your own rates, under Money, then Tax rates. It makes no tax returns.';
 export const YOUR_RATES = 'Tax is worked out from the rates you typed in. Biscuit doesn’t check them, or know what they should be on.';
+/** Whether cards can be taken: in the company's own currency, if Stripe takes it. */
+export const takesCards = (): boolean => cardCurrency(current) !== null;
+/** The least a card can be charged. */
+export const leastCard = (): number => leastCents(cardCurrency(current) ?? 'gbp') / 100;
+/** Goes with everything asked of Stripe. Left out for pounds, which it takes as read. */
+export const cardIn = (): { currency?: string } => (current === 'GBP' ? {} : { currency: current.toLowerCase() });
 /** Stops something that only works in pounds. `what` starts the sentence: "The customer portal". */
 export function needsPounds(what: string) { if (!booksInPounds()) throw new Error(`${what} only works for companies that keep their books in pounds, for now.`); }
 

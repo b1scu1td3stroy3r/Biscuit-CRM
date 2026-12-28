@@ -17,6 +17,7 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { bookTickets, inStripe, sellerNow, setRefunded, ticketMoney, TicketMoney } from '../packages/storage/src/ticketStore';
 import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
 import { esc } from '../packages/storage/src/webForms';
+import { booksInPounds } from '../packages/storage/src/homeCurrency';
 import { useStripeAccount } from './StripeConnection';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-hidden';
@@ -74,7 +75,8 @@ function Editor({ start, onClose }: { start: Happening; onClose: (id?: string) =
           <label className={label}>About it<textarea rows={5} className={input} maxLength={4000} value={h.about} onChange={(e) => set({ about: e.target.value })} /></label>
           <div className="grid gap-3 sm:grid-cols-3">{number('places', 'Places', MAX_PLACES)}{number('most', 'Most for one person', MAX_EACH)}{number('closeHours', 'Stop booking, hours before', 336, 0)}</div>
           <fieldset className="space-y-3 rounded-xl border border-slate-800 p-3"><legend className="px-1 text-xs font-bold text-slate-200">What it costs</legend>
-            <div className="flex flex-wrap gap-4 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="radio" name="cost" checked={h.price === 0 || h.price === undefined} onChange={() => { setCost(''); set({ price: 0 }); }} />Free</label><label className="flex items-center gap-2"><input type="radio" name="cost" checked={!!h.price || Number.isNaN(h.price)} onChange={() => set({ price: h.price || NaN })} />Paid, by card</label></div>
+            <div className="flex flex-wrap gap-4 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="radio" name="cost" checked={h.price === 0 || h.price === undefined} onChange={() => { setCost(''); set({ price: 0 }); }} />Free</label><label className="flex items-center gap-2"><input type="radio" name="cost" disabled={!booksInPounds() && !h.price} checked={!!h.price || Number.isNaN(h.price)} onChange={() => set({ price: h.price || NaN })} />Paid, by card</label></div>
+            {!booksInPounds() && <p className="text-xs text-slate-400">Selling tickets only works for companies that keep their books in pounds, for now.</p>}
             {(!!h.price || Number.isNaN(h.price)) && <>
               <label className={label}>Price for one place, in pounds{details.vat ? ', including VAT' : ''}<input inputMode="decimal" className={input} value={cost} placeholder="10.00" onChange={(e) => { const v = e.target.value; setCost(v); set({ price: /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v) * 100) : NaN }); }} /><span className="block text-slate-400">This has to be everything they’ll pay. You can’t add a booking fee later.</span></label>
               {details.vat && <label className={label}>VAT<select className={input} value={h.vatCode ?? 'standard'} onChange={(e) => set({ vatCode: e.target.value as VatCode })}>{VAT_CODES.filter((c) => ['standard', 'reduced', 'zero', 'exempt'].includes(c.code)).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>}

@@ -9,6 +9,7 @@ import {
   useStripe,
   useElements,
 } from '@stripe/react-stripe-js';
+import { cardIn, home, homeUnit } from '../packages/storage/src/homeCurrency';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
 
 export interface MotoContact {
@@ -88,7 +89,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
         const res = await fetch('/api/stripe/payment-intent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount: amountNumber, contact, attempt: now.id, invoice: now.invoice, paymentMethod: now.paymentMethod }),
+          body: JSON.stringify({ amount: amountNumber, contact, attempt: now.id, invoice: now.invoice, paymentMethod: now.paymentMethod, ...cardIn() }),
         });
         const data = await res.json();
         if (!res.ok || !data.clientSecret) {
@@ -96,6 +97,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
           if (data.code !== 'RETRY' && data.code !== 'CHECK_STRIPE') attempt.current = null;
           throw new Error(data.error || 'Could not start the payment.');
         }
+        if (!moto && home() !== 'GBP' && data.currency !== home().toLowerCase()) { attempt.current = null; throw new Error('Stripe didn’t say which currency this is in, so nothing was charged. Reload Biscuit and try again.'); }
         now.clientSecret = data.clientSecret;
         now.stripeId = data.paymentIntentId;
         status = data.status;
@@ -143,7 +145,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
 
       <div>
         <label className="block text-xs font-semibold text-slate-300 mb-1">
-          Total Charge (£)
+          Total Charge ({homeUnit()})
         </label>
         <input aria-label="Total Charge"
           type="number"
