@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Small things from a first real business** (28 December 2026)
+- On a phone, buttons such as **Choose folder** in Backups no longer come out narrower than their own words. **Making** and **Warehouse** in the full view, and the **Customers** tab on a narrow phone, did the same.
+- Sort codes on invoices and in payment messages have their dashes, as in 12-34-56, however they were typed.
+- The Invoices tab no longer has a dollar sign on it.
+- Invoices says that drafts under **Open** aren't owed yet.
+
 **Somebody in the team could make everyone's books disappear: fixed** (28 December 2026)
 - **This affected any team that shares its accounts, from #284 until this version.** Anyone who can change files in the shared folder could write a note saying the books had moved. Every computer then dropped its copy, the MD's too, with no way back on the screen. The records were still in the shared folder's files.
 - Now nothing's dropped while the books are still there, and an MD's or Finance's copy is only hidden until they agree. Biscuit says who wrote the note, and a director can press one button to put it right.

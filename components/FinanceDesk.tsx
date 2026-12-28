@@ -44,7 +44,7 @@ import { ChevronLeft,
   Truck,
   Ban,
   FileText,
-  Receipt,
+  ReceiptText,
   X,
 } from 'lucide-react';
 import { VAT_SCHEME_EVENT } from '../packages/storage/src/sync/ledgerSync';
@@ -967,7 +967,7 @@ export default function FinanceDesk({
     ] },
     { label: 'Money out', tabs: [
       { id: 'payables', label: 'Bills to pay', icon: ArrowUpRight },
-      { id: 'expenses', label: 'Expenses', icon: Receipt },
+      { id: 'expenses', label: 'Expenses', icon: ReceiptText },
       { id: 'payroll', label: 'Payroll', icon: Users },
       { id: 'cis', label: 'CIS', icon: Users },
     ] },
