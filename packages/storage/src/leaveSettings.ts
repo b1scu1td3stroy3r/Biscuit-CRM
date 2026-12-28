@@ -2,7 +2,9 @@
 // Leave settings and the bank holiday list, kept in the local database so
 // day counts still work offline once they've been fetched.
 
+import { country } from './country';
 import { db } from './db';
+import { holidaysAround } from './publicHolidays';
 import { DEFAULT_LEAVE_SETTINGS, LeaveSettings, parseBankHolidays } from './leave';
 
 const KEY = 'biscuit_leave_settings';
@@ -19,11 +21,12 @@ export async function saveLeaveSettings(s: LeaveSettings) {
 
 /** Bank holidays where this business is, for anything that needs the next working day. Empty if they can't be loaded. */
 export async function ourBankHolidays(): Promise<Set<string>> {
-  try { return (await loadBankHolidays((await loadLeaveSettings()).region)).dates; } catch { return new Set(); }
+  try { return (await loadBankHolidays(await loadLeaveSettings())).dates; } catch { return new Set(); }
 }
 
-/** Bank holidays for the region: fresh from gov.uk when online (at most daily), otherwise the saved copy. */
-export async function loadBankHolidays(region: LeaveSettings['region']): Promise<{ dates: Set<string>; fetchedAt?: string; error?: string }> {
+/** Outside the UK they're worked out here (publicHolidays.ts). In the UK: fresh from gov.uk when online (at most daily), otherwise the saved copy. */
+export async function loadBankHolidays({ region, holidaysWorked = [], closedOn = [] }: Pick<LeaveSettings, 'region' | 'holidaysWorked' | 'closedOn'>): Promise<{ dates: Set<string>; fetchedAt?: string; error?: string }> {
+  if (country() !== 'GB') return { dates: new Set([...holidaysAround(country(), new Date().getFullYear()).filter((h) => !holidaysWorked.includes(h.name)).map((h) => h.date), ...closedOn]) };
   const saved: any = (await db.settings.get(BH_KEY).catch(() => null))?.value;
   const fresh = saved?.fetchedAt && Date.now() - Date.parse(saved.fetchedAt) < 86_400_000;
   if (!fresh && typeof navigator !== 'undefined' && navigator.onLine) {

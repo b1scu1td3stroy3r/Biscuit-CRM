@@ -8,6 +8,7 @@
 // VAT is worked out as HMRC's Point of Sale scheme does: each thing's rate is
 // known when it's sold (VAT Notice 727).
 
+import { locale } from './country';
 import type { InventoryItem, JournalEntry } from './db';
 import { costAccount, onAccount } from './costKinds';
 import type { CompanyDetails } from './invoicing';
@@ -27,7 +28,7 @@ export const TILL_VAT = VAT_CODES.filter((c) => c.code !== 'overseas');
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100 + 1e-7 * Math.sign(Number(n) || 0));
 const pounds = (p: number) => p / 100 || 0;
 const add = (ns: number[]) => pounds(ns.reduce((t, n) => t + pence(n), 0));
-export const gbp = (n: number) => `${n < 0 ? '−' : ''}${homeSign()}${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const gbp = (n: number) => `${n < 0 ? '−' : ''}${homeSign()}${Math.abs(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export type PaidBy = 'cash' | 'card';
 export interface TillLine {
@@ -311,7 +312,7 @@ export function stockNote(i: Pick<InventoryItem, 'name' | 'onHand' | 'reserved'>
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const LETTER: Record<string, string> = { standard: 'A', reduced: 'B', zero: 'Z', exempt: 'E', outside_scope: 'N' };
-const time = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const time = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 /** Above this a business customer needs a full VAT invoice, not a till receipt (VAT Notice 700, section 16.6). */
 export const SIMPLE_LIMIT = 250;
 

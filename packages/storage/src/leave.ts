@@ -21,6 +21,9 @@ export interface LeaveSettings {
   bankHolidaysIncluded: boolean;
   /** gov.uk region for bank holidays. */
   region: 'england-and-wales' | 'scotland' | 'northern-ireland';
+  /** Outside the UK: public holidays this business works, by name, and other days it's closed, as YYYY-MM-DD. */
+  holidaysWorked?: string[];
+  closedOn?: string[];
   /** Working days for full-time staff: 0 = Sunday … 6 = Saturday. */
   workDays: number[];
   /** Most unused days that can be carried into the next year. */

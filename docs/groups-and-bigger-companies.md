@@ -113,7 +113,7 @@ Profit is usually changed at the year's average rate and the balance sheet at th
 | Piece | Now | Needed |
 | :--- | :--- | :--- |
 | Home currency | [Chosen for each company](home-currency.md), before it has any amounts | Card payments and the portal in other currencies |
-| Dates and numbers | British, in about 250 lines | Follow the company's setting |
+| Dates, numbers, phones, public holidays | [Follow the company's country](countries.md): the UK, Ireland, US, Canada, Australia, New Zealand | More countries, and their time zones |
 | Words | English | A translation file for each language, checked by someone who speaks it |
 | Sales tax | UK VAT only | A set of rules for each country, checked by someone qualified there. Until then, Biscuit must say it can't work it out, not guess |
 | Payroll, CIS, Making Tax Digital, bank holidays | UK only | Hidden for companies elsewhere |

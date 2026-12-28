@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, CircleAlert, CircleCheck, Download, Eye, Flag } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import type { EmployeeProfile } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { Health, HEALTH_LABEL, portfolioRows, portfolioTotals, projects } from '../packages/storage/src/portfolio';
@@ -14,7 +15,7 @@ import { home } from '../packages/storage/src/homeCurrency';
 
 const quiet = 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700';
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const uk = (d?: string) => d?.split('-').reverse().join('/') ?? '';
 const TONE: Record<Health, string> = { attention: 'text-rose-300', watch: 'text-amber-300', ok: 'text-emerald-300', done: 'text-slate-400' };
 const ICON: Record<Health, React.ReactNode> = { attention: <CircleAlert className="h-3.5 w-3.5" />, watch: <Eye className="h-3.5 w-3.5" />, ok: <CircleCheck className="h-3.5 w-3.5" />, done: <Flag className="h-3.5 w-3.5" /> };

@@ -13,7 +13,7 @@
 
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
-import { booksInPounds } from './homeCurrency';
+import { ukTax } from './homeCurrency';
 
 export type VatCode = 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
 export type VatBasis = 'invoice' | 'cash';
@@ -31,13 +31,13 @@ const UK_VAT_CODES: { code: VatCode; label: string; rate: number }[] = [
 
 /** Outside the UK there are no rates to choose, only whether it's trade at all. "exempt" books it as a normal sale or cost, with no tax. */
 const NO_TAX_CODES: typeof UK_VAT_CODES = [{ code: 'exempt', label: 'No tax', rate: 0 }, { code: 'outside_scope', label: 'Not a sale or purchase, such as wages or a grant', rate: 0 }];
-export const VAT_CODES = booksInPounds() ? UK_VAT_CODES : NO_TAX_CODES;
+export const VAT_CODES = ukTax() ? UK_VAT_CODES : NO_TAX_CODES;
 
 /** What a cost can be. Services bought from abroad need the reverse charge, which Biscuit doesn't do. */
 export const PURCHASE_VAT_CODES = VAT_CODES.filter((c) => c.code !== 'overseas');
 
 /** Nothing outside the UK, whatever a record says, so no screen can work out UK VAT for a company that isn't here. */
-export const rateFor = (code: VatCode): number => !booksInPounds() ? 0 : UK_VAT_CODES.find((c) => c.code === code)?.rate ?? 0;
+export const rateFor = (code: VatCode): number => !ukTax() ? 0 : UK_VAT_CODES.find((c) => c.code === code)?.rate ?? 0;
 
 export const ACCOUNTS = {
   debtors: '1100 Trade Debtors',
@@ -87,7 +87,7 @@ interface DocPosting {
 }
 
 /** Tax someone typed in is part of the price, for a company Biscuit doesn't work tax out for. */
-const taxIn = (net: number, vat: number) => (booksInPounds() ? { net, vat } : { net: toPounds(toPence(net) + toPence(vat)), vat: 0 });
+const taxIn = (net: number, vat: number) => (ukTax() ? { net, vat } : { net: toPounds(toPence(net) + toPence(vat)), vat: 0 });
 
 function docEntries(d: DocPosting & { gross?: number }, lines: { dr: string; cr: string; amount: number }[]): JournalEntry[] {
   const gross = d.gross ?? splitNet(d.net, d.code).gross;

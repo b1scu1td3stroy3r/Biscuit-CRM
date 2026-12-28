@@ -7,6 +7,7 @@
 // Nothing a customer sends sets a price. It's worked out again here, and what
 // they were shown is only used if the person confirming chooses it.
 
+import { locale } from './country';
 import { loadStructure } from './approvals';
 import { approversFor } from './businessStructure';
 import { advanceCustomer } from './customerStage';
@@ -198,7 +199,7 @@ export async function declineOrder(id: string, why: string, by: string): Promise
   });
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 4 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 /** To say what happened. It goes to the address on their record, so a customer whose page was used by someone else hears about it. */
 export async function orderEmail(id: string): Promise<{ to: string; subject: string; text: string } | null> {
   const r = await db.portalOrders.get(id), contact = r?.contactId != null ? await db.contacts.get(r.contactId) : undefined, to = String(contact?.email || '').trim();

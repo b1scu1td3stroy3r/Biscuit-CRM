@@ -6,6 +6,7 @@
 // Which tiles are on a dashboard is kept in settings on this computer, and in
 // its backups. The figures themselves are never saved.
 
+import { locale } from './country';
 import type { Doc } from './documents';
 import type { SocialPost } from './socialPosts';
 import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, LeaveRequest } from './db';
@@ -53,9 +54,9 @@ export type Group = 'Money' | 'Stock' | 'Delivery' | 'Team' | 'Customers';
 export interface TileKind { id: string; name: string; group: Group; /** Only for people who can see the business's money. */ money?: boolean; show: (r: Records, today: string) => Shown }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-export const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+export const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const addMonth = (m: string, n: number) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
-const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const uk = (d: string) => d.split('-').reverse().join('/');
 /** The last twelve months, this one included. */
 const year = (today: string) => Array.from({ length: 12 }, (_, n) => addMonth(today.slice(0, 7), n - 11));

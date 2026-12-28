@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Copy, Download, FolderOpen, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -17,7 +18,7 @@ import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
-const money = (n: number) => (n === 0 ? '–' : n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const money = (n: number) => (n === 0 ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /** The business's year, up to the end of last month. In its first month, the whole of the year before. */
 export function usualDates(today: string, startMonth: number): { from: string; to: string } {

@@ -8,6 +8,7 @@
 // that isn't finished or one this version doesn't know, means nobody's in it.
 // It must never mean everybody.
 
+import { locale } from './country';
 import type { Contact } from './db';
 import { dayOf, withWorked, workedFields } from './workedOut';
 import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
@@ -102,8 +103,8 @@ export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>, fields?:
   return out;
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString('en-GB')} days`}`);
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString(locale())} days`}`);
 export function sayRule(r: Rule, fields?: OwnField[]): string {
   switch (r.kind) {
     case 'bought': return r.is ? (r.days === null ? 'have bought before' : `bought${within(r.days)}`) : r.days === null ? 'have never bought' : `haven’t bought${within(r.days)}`;
@@ -115,7 +116,7 @@ export function sayRule(r: Rule, fields?: OwnField[]): string {
     case 'stage': return `${r.is ? 'are' : 'aren’t'} in ${r.stage}`;
     case 'source': return `${r.is ? 'came' : 'didn’t come'} from ${r.source}`;
     case 'score': return `are a ${r.band} lead`;
-    case 'added': return r.is ? `were added${within(r.days)}` : `were added more than ${r.days === 1 ? 'a day' : `${r.days.toLocaleString('en-GB')} days`} ago`;
+    case 'added': return r.is ? `were added${within(r.days)}` : `were added more than ${r.days === 1 ? 'a day' : `${r.days.toLocaleString(locale())} days`} ago`;
     case 'place': return `${r.is ? 'have' : 'don’t have'} “${r.text.trim()}” in their address`;
     case 'survey': return r.said === 'happy' ? 'gave you 4 or 5 in their last survey' : 'gave you 1 or 2 in their last survey';
     case 'own': return sayTest(r, fields);

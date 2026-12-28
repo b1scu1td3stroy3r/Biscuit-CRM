@@ -1,12 +1,13 @@
 // packages/storage/src/homeCurrencyStore.ts
 //
-// Choosing a company's home currency, and keeping it with the company's records
-// so that a restored backup or a colleague's computer has the same one.
+// Choosing a company's home currency and country, and keeping them with the
+// company's records so that a restored backup or a colleague's computer has the same.
 //
 // It can't be changed once there's an amount anywhere. Biscuit wouldn't know
 // what rate each one should be changed at, so it would only put a different sign
 // in front of the same number.
 
+import { booksDiffer, chosenCountry, country, COUNTRY_KEY, countryInfo, isCountry, setCountry, Where } from './country';
 import { db } from './db';
 import { home, HOME_CURRENCIES, HOME_KEY, setHome } from './homeCurrency';
 
@@ -26,6 +27,21 @@ async function saved(): Promise<string | null> {
 }
 export const keepHome = (currency: string) => db.settings.put({ key: HOME_KEY, value: { currency }, updatedAt: new Date().toISOString() });
 
+async function savedCountry(): Promise<Where | null> {
+  const c = ((await db.settings.get(COUNTRY_KEY))?.value as { country?: unknown } | undefined)?.country;
+  return isCountry(c) ? c : null;
+}
+export const keepCountry = (c: Where) => db.settings.put({ key: COUNTRY_KEY, value: { country: c }, updatedAt: new Date().toISOString() });
+
+/** Where the company is, and what it keeps its books in. The country can still change once there are amounts, but not if it would change the tax or how old dates are read. */
+export async function chooseCountry(where: Where, currency: string): Promise<void> {
+  if (!isCountry(where)) throw new Error('Biscuit doesn’t know that country.');
+  if (booksDiffer(country(), where) && await hasAmounts()) throw new Error(`This company already has amounts in it, so it can’t move to ${where === 'XX' ? 'another country' : countryInfo(where).name}. Add another company there instead.`);
+  await chooseHome(currency);
+  await keepCountry(where);
+  setCountry(where);
+}
+
 export async function chooseHome(currency: string): Promise<void> {
   if (!(HOME_CURRENCIES as readonly string[]).includes(currency)) throw new Error('Biscuit can’t keep books in that currency.');
   if (currency === home()) return;
@@ -39,6 +55,22 @@ export async function chooseHome(currency: string): Promise<void> {
  * They differ after a backup's restored. True if the page has to load again.
  */
 export async function settleHome(): Promise<boolean> {
+  const currency = await settleCurrency(), where = await settleCountry();
+  return currency || where;
+}
+
+async function settleCountry(): Promise<boolean> {
+  const has = await savedCountry(), here = chosenCountry();
+  if (has === here) return false;
+  // A company that's just been added. Otherwise it's a backup from before there was a country to choose.
+  if (!has && here && !(await hasAmounts())) { await keepCountry(here); return false; }
+  const was = country();
+  setCountry(has);
+  if (country() === was) return false;
+  try { return (globalThis.localStorage?.getItem(COUNTRY_KEY) ?? null) === has; } catch { return false; }
+}
+
+async function settleCurrency(): Promise<boolean> {
   const has = await saved(), here = home();
   if (has === here) return false;
   // A company that's just been added says so in its settings first. Otherwise, with nothing kept, it was always pounds.

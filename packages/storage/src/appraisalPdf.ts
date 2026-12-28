@@ -5,6 +5,7 @@
 // that they wouldn't see.
 
 import { PDFDocument, PDFFont, rgb, StandardFonts } from 'pdf-lib';
+import { paper } from './country';
 import { Appraisal, OVERALL, RESULTS } from './appraisals';
 import { safe, wrap } from './invoicePdf';
 import { ukDate } from './invoicing';
@@ -28,7 +29,7 @@ export async function appraisalPdf(a: Appraisal, business: string): Promise<Uint
   doc.setTitle(safe(title)); doc.setAuthor(safe(a.managerName)); doc.setCreator('Biscuit CRM');
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.38, 0.42, 0.49);
-  const W = 595.28, H = 841.89, M = 56, FOOT = 64;
+  const [W, H] = paper(), M = 56, FOOT = 64;
   let page = doc.addPage([W, H]), y = H - M;
   const room = (need: number) => { if (y - need < FOOT) { page = doc.addPage([W, H]); y = H - M; } };
   const put = (s: string, o: { size?: number; f?: PDFFont; color?: typeof ink; gap?: number; keep?: number } = {}) => {

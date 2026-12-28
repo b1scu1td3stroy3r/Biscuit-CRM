@@ -4,6 +4,7 @@
 // public (help articles are for customers). Pages people have to read keep a
 // note of who's said they've read which version.
 
+import { locale } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { rank } from './progression';
@@ -90,7 +91,7 @@ export async function savePage(me: EmployeeProfile, input: PageInput, o: { id?: 
   await writer(me);
   const title = line(input.title, 200), body = String(input.body ?? '').trim();
   if (!title) throw new Error('Give the page a title.');
-  if (body.length > MAX_PAGE) throw new Error(`Keep a page under ${MAX_PAGE.toLocaleString('en-GB')} characters, or split it into two.`);
+  if (body.length > MAX_PAGE) throw new Error(`Keep a page under ${MAX_PAGE.toLocaleString(locale())} characters, or split it into two.`);
   return db.transaction('rw', db.handbook, async () => {
     const was = o.id ? await db.handbook.get(o.id) : undefined;
     if (o.id && !was) throw new Error('That page isn’t here any more.');

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, Check, Clock, Filter, Flag, GitBranch, ListChecks, PencilLine, Mail, MoveRight, Play, Users, Plus, Power, RotateCcw, Trash2, X, Zap } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   Automation, AutomationRun, automationProblems, allSteps, canStartByHand, canWaitFor, Condition, MAX_DEPTH, describeStep, newAutomation, newStep, STARTERS, Step, STOPS, SURGE, TriggerKind, TRIGGERS, whoStarts,
@@ -20,7 +21,7 @@ import { useGroups } from './useGroups';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
 const STAGES: Contact['stage'][] = ['Prospect', 'Lead', 'Callback', 'Sales', 'Logistics', 'Customer Service', 'Winback'];
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const ICONS: Record<Step['kind'], React.ReactNode> = {
   wait: <Clock className="w-3.5 h-3.5 text-sky-300" />, only_if: <Filter className="w-3.5 h-3.5 text-amber-300" />, email: <Mail className="w-3.5 h-3.5 text-rose-300" />,
   task: <ListChecks className="w-3.5 h-3.5 text-emerald-300" />, move: <MoveRight className="w-3.5 h-3.5 text-indigo-300" />, fill: <PencilLine className="w-3.5 h-3.5 text-teal-300" />,

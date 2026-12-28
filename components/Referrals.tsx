@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Gift } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import type { CreditNote } from '../packages/storage/src/creditNotes';
@@ -16,9 +17,9 @@ import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const nameOf = (c: Contact) => c.company || c.name;
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** On a customer's panel. */

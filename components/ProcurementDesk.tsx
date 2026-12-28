@@ -1,5 +1,6 @@
 'use client';
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
@@ -247,7 +248,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + (Number(q.totalAmount) || 0), 0);
   const costs = useCosts();
   /** A price, or why there isn't one. Never nothing, or £0. */
-  const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `${homeSign()}${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `${homeSign()}${Number(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   /** An order started by someone who couldn't see what it would cost. */
   const addPrice = (po: PurchaseOrder) => {
     const was: any[] = (po as any).lines?.length ? (po as any).lines : [{ sku: (po as any).sku, name: po.item, quantity: po.quantity, receivedQty: 0 }], lines: any[] = [];
@@ -275,7 +276,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       poNumber: po.poNumber, quoteRef: quote?.quoteRef || /^Fulfilled from Quote (.+?): /.exec(po.description || '')?.[1], vendorName: po.vendorName, vendorContact: v?.contact, vendorVatNumber: v?.vatNumber, paymentTerms: po.isPaidUpfront ? 'Paid by card' : v?.paymentTerms,
       item: po.item, quantity: po.quantity, unitPrice: po.unitPrice, lines: (po as any).lines, net: Number(po.amount) || 0, leadTimeDays: quote?.leadTimeDays,
       notes: po.description && po.description !== plain && !po.description.startsWith('Fulfilled from Quote') ? po.description : undefined,
-      date: new Date(`${po.createdAt.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB'), sentBy: currentEmployee?.name,
+      date: new Date(`${po.createdAt.slice(0, 10)}T12:00:00`).toLocaleDateString(locale()), sentBy: currentEmployee?.name,
     };
   };
   const openSend = async (po: PurchaseOrder, quote?: VendorQuote) => {

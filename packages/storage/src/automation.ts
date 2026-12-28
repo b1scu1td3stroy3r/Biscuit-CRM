@@ -8,6 +8,7 @@
 // switched it on, while Biscuit is open there. That also means two people's
 // computers can't both email the same customer.
 
+import { locale } from './country';
 import type { CallLog, Contact, CustomerTicket } from './db';
 import { newRecordId } from './contract/ids';
 import type { CustomerGroup } from './customerGroups';
@@ -381,7 +382,7 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
     case 'source_is': return `their lead source is ${c.source || '…'}`;
     case 'in_group': return `they’re in ${group(c.groupId)}`;
     case 'not_in_group': return `they’re not in ${group(c.groupId)}`;
-    case 'value_at_least': return `their deal is worth ${homeSign()}${c.amount.toLocaleString('en-GB')} or more`;
+    case 'value_at_least': return `their deal is worth ${homeSign()}${c.amount.toLocaleString(locale())} or more`;
     case 'quote_unanswered': return 'they haven’t answered the quote';
     case 'invoice_unpaid': return 'the invoice is still unpaid';
     case 'not_rung_back': return 'nobody has rung them back';

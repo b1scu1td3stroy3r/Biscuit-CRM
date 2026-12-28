@@ -12,11 +12,12 @@
 //   another (homeCurrency.ts). Fields named GBP hold that; differences between the rate at issue and the
 //   amount that actually lands in the bank go to an exchange gains/losses account
 
+import { here, locale } from './country';
 import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from './vat';
 import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
 import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
 import type { JournalEntry } from './db';
-import { booksInPounds, home, isHome } from './homeCurrency';
+import { home, isHome, ukTax } from './homeCurrency';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 export type Currency = string;
@@ -189,7 +190,7 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
  * What a new line starts on. Only a VAT-registered business may charge VAT, so
  * without a VAT number it starts with none.
  */
-export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!booksInPounds() ? 'exempt' : !company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
+export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!ukTax() ? 'exempt' : !company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
 /** What a stock item is sold with. Its own rate only counts for a business that charges VAT. */
 export const stockVat = (item?: { vatCode?: VatCode }, company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => { const usual = startingVat(company); return usual === 'standard' && item?.vatCode ? item.vatCode : usual; };
 /** Says so if VAT is about to be charged with no VAT number saved, or left off by a business that has one. */
@@ -460,7 +461,7 @@ export function reminderDue(inv: Invoice, rules: ReminderRule[], today: string):
 
 function fmt(n: number, currency: string) {
   try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n);
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency }).format(n);
   } catch {
     return `${currency} ${n.toFixed(2)}`;
   }
@@ -473,7 +474,7 @@ export function formatMoney(n: number, currency: string): string {
 /** A price each, which can be a fraction of a penny after a discount. */
 export function formatUnitPrice(n: number, currency: string): string {
   try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 4 }).format(n);
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: 4 }).format(n);
   } catch {
     return `${currency} ${n}`;
   }
@@ -535,9 +536,18 @@ export function reminderEmail(inv: Invoice, stage: ReminderStage, company: Compa
   };
 }
 
+/** "Sort code 12-34-56   Account 12345678", in the words used where the company is. Empty if it's not all there. */
+export function localAccount(c: Pick<CompanyDetails, 'sortCode' | 'accountNumber'>, gap = '   '): string {
+  const { bankCode, ibanOnly } = here();
+  if (!c.accountNumber || ibanOnly || (bankCode && !c.sortCode)) return '';
+  return `${bankCode ? `${bankCode} ${c.sortCode}${gap}` : ''}Account ${c.accountNumber}`;
+}
+
 function payLine(inv: Invoice, c: CompanyDetails): string {
   const bits = [`Please pay by bank transfer quoting ${inv.number}`];
-  if (c.sortCode && c.accountNumber && inv.currency === 'GBP') bits.push(`to sort code ${c.sortCode}, account ${c.accountNumber}${c.bankName ? ` (${c.bankName})` : ''}`);
+  // Another currency usually has to go to the IBAN.
+  const local = inv.currency === here().currency ? localAccount(c, ', ') : '';
+  if (local) bits.push(`to ${/^[A-Z]{2}/.test(local) ? local : local[0].toLowerCase() + local.slice(1)}${c.bankName ? ` (${c.bankName})` : ''}`.replace(', Account', ', account'));
   else if (c.iban) bits.push(`to IBAN ${c.iban}${c.bic ? `, BIC ${c.bic}` : ''}`);
   const card = inv.payLink && !inv.payLink.closed && inv.payLink.amount === invoiceTotals(inv).balance ? `\n\nOr pay by card: ${inv.payLink.url}` : '';
   return `${bits.join(' ')}.${card}`;
@@ -545,7 +555,7 @@ function payLine(inv: Invoice, c: CompanyDetails): string {
 
 export function ukDate(iso?: string): string {
   if (!iso) return '';
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 // ---------------------------------------------------------------- credit holds

@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Pause, Play, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { isDone } from '../packages/storage/src/workBoards';
@@ -13,7 +14,7 @@ import { loadWorkBoards } from '../packages/storage/src/workBoardStore';
 import { onOf, SpentOn, deleteTime, isBilled, parseTime, saveTime, showTime, TimeEntry, Timer, TIMER_KEY, worth } from '../packages/storage/src/timeTracking';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const label = 'block space-y-1 text-xs text-slate-300';

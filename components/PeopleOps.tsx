@@ -57,7 +57,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
     if (!leavers.length) return;
     (async () => {
       const s = await loadLeaveSettings();
-      const { dates } = await loadBankHolidays(s.region);
+      const { dates } = await loadBankHolidays(s);
       const next: Record<string, string> = {};
       for (const l of leavers) {
         const e = staff.find(x => x.id === l.employeeId);

@@ -4,7 +4,7 @@
 
 Each company is completely separate: its own customers, books, VAT number, invoice numbers, stock, team and backups. Nothing is copied from one to another. If you only have one business, nothing changes.
 
-1. Type the new company's name, choose [what it keeps its books in](home-currency.md), and press **Add and open**. It starts empty, with the same passcode if you have one.
+1. Type the new company's name, choose [where it is](countries.md) and [what it keeps its books in](home-currency.md), and press **Add and open**. It starts empty, with the same passcode if you have one.
 2. Set up its backups before you put real records in, and turn on encryption if you use it. Neither carries over.
 3. To move between them, press the company's name at the top. Its name and colour always show, so you can see which one you're in.
 

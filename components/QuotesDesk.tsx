@@ -4,6 +4,7 @@
 // record the customer's answer, and turn an accepted quote into an invoice or
 // a sales order. Replaces the old CPQ pop-up, which only showed an alert.
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2, XCircle } from 'lucide-react';
@@ -43,7 +44,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'text-rose-300 border-rose-500/40' },
 };
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 

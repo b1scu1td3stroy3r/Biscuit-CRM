@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Mail, Minus, Plus, Printer, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, InventoryItem } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { InvoiceSettings, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -73,7 +74,7 @@ export default function TillDesk({ by, seesDays }: { by: string; seesDays: boole
     </section>
   );
 }
-const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- opening
 

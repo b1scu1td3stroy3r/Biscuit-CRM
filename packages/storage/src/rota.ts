@@ -9,6 +9,7 @@
 // week on average. They're warnings, because some jobs and people have
 // different rules, and Biscuit doesn't know anyone's age.
 
+import { locale } from './country';
 import type { LeaveRequest } from './db';
 import { isMine, LeaveEmployee } from './leave';
 import { monday } from './workload';
@@ -64,7 +65,7 @@ const overlap = (a: Shift, b: Shift) => startsAt(a) < endsAt(b) && startsAt(b) <
 /** A shift they already have at the same time. Nobody can be in two places. */
 export const clashWith = (s: Shift, all: Shift[]) => all.find((o) => o.id !== s.id && same(o, s) && overlap(o, s));
 
-const name = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const name = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const span = (s: Shift) => `${s.start} to ${s.end}`;
 
 /** What to look at before asking someone to work this. Empty if there's nothing. */

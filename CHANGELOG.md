@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Say which country a company is in** (28 December 2026)
+- Choose the UK, the Republic of Ireland, the US, Canada, Australia or New Zealand when you [add a company](docs/several-companies.md), or in your business details before there's an amount in it. Nothing changes for a company in the UK.
+- **Dates** are written, and read from files, the way that country does. In the US and Canada, 03/04 is 4 March.
+- **Phone numbers** without a country code are read as that country's.
+- **Invoices** say routing number, BSB or whatever the bank code is called there, and print on Letter paper in the US and Canada.
+- **Public holidays** outside the UK are worked out without the internet. Untick any you work, and add your state's, province's or region's.
+- **There's still no tax outside the UK.** UK tax now goes by the country, not by keeping books in pounds. See [countries.md](docs/countries.md).
+- A bank file with dates such as "Dec 28, 2026" can now be read, wherever you are.
+
 **Keep a company's books in another currency** (28 December 2026)
 - When you [add a company](docs/several-companies.md), choose what it keeps its books in: euros, US dollars or 16 others. Invoices, bills, the ledger, reports and head office files all use it. Yours stays in pounds unless you change it.
 - It can't be changed once there's an amount in the company.

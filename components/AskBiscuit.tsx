@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
 import { isAboutSelling } from '../packages/storage/src/askSales';
@@ -15,7 +16,7 @@ import { forecast } from '../packages/storage/src/cashForecast';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
 import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement', payroll: 'Open Wages and PAYE' };
 const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT', hmrc: 'what you owe HMRC' };
 

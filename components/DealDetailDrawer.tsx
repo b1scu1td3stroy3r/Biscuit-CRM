@@ -1,5 +1,6 @@
 'use client';
 
+import { locale } from '../packages/storage/src/country';
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
@@ -600,7 +601,7 @@ export default function DealDetailDrawer({
                               <p className="text-[11px] text-slate-400">{step.desc}</p>
                               {isDone && (
                                 <p className="text-[10px] text-emerald-400/80 font-mono mt-1">
-                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString('en-GB')}` : ''}
+                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString(locale())}` : ''}
                                 </p>
                               )}
                             </div>

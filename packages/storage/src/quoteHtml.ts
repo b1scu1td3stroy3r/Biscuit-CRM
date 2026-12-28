@@ -3,11 +3,12 @@
 // The printed quote. Every value is escaped, numbers included: a quote can come
 // from a colleague's device, where a "quantity" could be any text at all.
 
+import { locale } from './country';
 import type { Quote, QuoteTotals } from './quoting';
 import { home } from './homeCurrency';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const gbp = (n: unknown) => (Number(n) || 0).toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: unknown) => (Number(n) || 0).toLocaleString(locale(), { style: 'currency', currency: home() });
 
 export function quoteHtml(q: Quote, t: QuoteTotals): string {
   const rows = q.lines.map((l) => `<tr><td>${esc(l.description)}${l.bundle ? `<br><small>${esc((Array.isArray(l.bundle.parts) ? l.bundle.parts : []).map((p) => `${p.quantity} × ${p.name}`).join(', '))}</small>` : ''}</td><td class="n">${esc(l.quantity)}</td><td class="n">${gbp(l.unitPrice)}</td><td class="n">${l.discountPct ? `${esc(l.discountPct)}%` : ''}</td><td class="n">${gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td></tr>`).join('');

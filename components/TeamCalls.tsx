@@ -5,12 +5,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
 import { BUY_WITHIN, CallScore, FEWEST, GOOD_CALL, Outcome, teamCalls } from '../packages/storage/src/callReviewStore';
 
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
-const month = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short' });
+const month = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString(locale(), { month: 'short' });
 
 export default function TeamCalls({ scores, contacts }: { scores: CallScore[]; contacts: Contact[] }) {
   const [days, setDays] = useState(30);

@@ -4,6 +4,7 @@
 // pdf-lib like invoices (invoicePdf.ts), to attach to an email or print.
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
+import { paper } from './country';
 import type { CreditNote } from './creditNotes';
 import { moneyText, safe, wrap } from './invoicePdf';
 import { CompanyDetails, formatUnitPrice, ukDate } from './invoicing';
@@ -32,7 +33,7 @@ async function build(d: Layout): Promise<Uint8Array> {
   doc.setCreator('Biscuit CRM');
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.42, 0.46, 0.53), rule = rgb(0.86, 0.88, 0.91);
-  const W = 595.28, H = 841.89, M = 48;
+  const [W, H] = paper(), M = 48;
   let page: PDFPage = doc.addPage([W, H]), y = H - M;
   const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean } = {}) => {
     const size = o.size ?? 9, f = o.f ?? font, t = safe(s);

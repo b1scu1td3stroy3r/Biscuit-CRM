@@ -4,6 +4,8 @@
 // them (bookingRelay.ts), and by Biscuit. Times are the business's own clock
 // time (UK), so summer time is handled here and nowhere else.
 
+import { locale } from './country';
+
 export const ZONE = 'Europe/London';
 export const LENGTHS = [15, 30, 45, 60, 90] as const;
 const MIN = 60_000, DAY = 86_400_000;
@@ -64,8 +66,8 @@ export function moment(date: string, minutes: number): number {
   return at;
 }
 export const ukDate = (ms: number) => new Date(clock(ms)).toISOString().slice(0, 10);
-export const sayDay = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { timeZone: ZONE, weekday: 'long', day: 'numeric', month: 'long' });
-export const sayTime = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' });
+export const sayDay = (ms: number) => new Date(ms).toLocaleDateString(locale(), { timeZone: ZONE, weekday: 'long', day: 'numeric', month: 'long' });
+export const sayTime = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { timeZone: ZONE, hour: '2-digit', minute: '2-digit' });
 
 /** Every start time still free, in order. `taken` is meetings already booked; `busy` is from the calendar. */
 export function freeTimes(b: Booking, now: number, taken: Span[], busy: Span[]): number[] {

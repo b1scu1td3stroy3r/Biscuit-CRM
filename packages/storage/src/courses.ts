@@ -3,6 +3,7 @@
 // Courses: training made of several lessons, done in order (training.ts has
 // the rest). Rules only; saving is in trainingStore.ts.
 
+import { here, locale } from './country';
 import type { LessonDraft } from './starterCourses';
 import type { QuizQuestion, TrainingAssignment, TrainingModule } from './training';
 
@@ -82,11 +83,11 @@ export const minutesToRead = (lessons: Pick<LessonDraft, 'body'>[]) => Math.max(
 // ------------------------------------------------------------ certificate
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const long = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const long = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export interface Finished { name: string; course: string; business: string; on: string; score?: number; expiresOn?: string }
 /** It says what happened and nothing more, so nobody takes it for a qualification. */
 export function certificateHtml(c: Finished): string {
-  return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>${esc(c.course)}, ${esc(c.name)}</title><style>@page{size:A4 landscape;margin:15mm}body{font-family:Georgia,serif;color:#111;margin:0}main{border:3px double #92400e;min-height:165mm;box-sizing:border-box;padding:18mm;display:flex;flex-direction:column;justify-content:center;text-align:center}h1{font-size:34px;margin:0 0 10mm;font-weight:400}.n{font-size:30px;margin:4mm 0}.c{font-size:24px;margin:4mm 0;font-weight:700}p{font-size:16px;margin:2mm 0}small{display:block;margin-top:12mm;font:12px system-ui;color:#444}</style></head><body><main>
+  return `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>${esc(c.course)}, ${esc(c.name)}</title><style>@page{size:${here().paper} landscape;margin:15mm}body{font-family:Georgia,serif;color:#111;margin:0}main{border:3px double #92400e;min-height:165mm;box-sizing:border-box;padding:18mm;display:flex;flex-direction:column;justify-content:center;text-align:center}h1{font-size:34px;margin:0 0 10mm;font-weight:400}.n{font-size:30px;margin:4mm 0}.c{font-size:24px;margin:4mm 0;font-weight:700}p{font-size:16px;margin:2mm 0}small{display:block;margin-top:12mm;font:12px system-ui;color:#444}</style></head><body><main>
 <h1>Certificate of completion</h1><p>This is to record that</p><p class="n">${esc(c.name)}</p><p>finished the course</p><p class="c">${esc(c.course)}</p><p>${c.business.trim() ? `at ${esc(c.business)} ` : ''}on ${long(c.on)}${c.score !== undefined ? `, with ${c.score}% in the quiz` : ''}.</p>${c.expiresOn ? `<p>To be done again by ${long(c.expiresOn)}.</p>` : ''}
 <small>A record of training given at work. It isn’t a qualification or a licence.</small></main></body></html>`;
 }

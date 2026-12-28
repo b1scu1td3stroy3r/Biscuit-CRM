@@ -4,6 +4,7 @@
 // day start it, add photos, materials and hours, and have the customer sign.
 // Finished jobs are billed from Invoices. Works on a phone, and offline.
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -27,7 +28,7 @@ import { Quote, quoteTotals } from '../packages/storage/src/quoting';
 import { howOften, Unit } from '../packages/storage/src/recurring';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
@@ -258,7 +259,7 @@ function JobView({ job, d, me, seesCosts, onBack, onEdit, onOpen }: { onOpen: (i
           <h3 className="font-bold">Finished {ukDate(job.finishedOn)}, {showTime(job.minutes)}{job.finishedBy ? `, by ${job.finishedBy}` : ''}</h3>
           {job.workDone && <p className="whitespace-pre-line text-slate-300">{job.workDone}</p>}
           {job.materials.length > 0 && <ul className="text-xs text-slate-300">{job.materials.map((m) => <li key={m.id}>{m.quantity} × {m.description}{m.sku ? ' (from stock)' : ''}</li>)}</ul>}
-          {job.signature && receiptKind(job.signature.data) === 'image' && <figure className="text-xs text-slate-400"><img src={job.signature.data} alt={`Signature of ${job.signature.name}`} className="h-24 rounded-lg bg-white" /><figcaption className="mt-1">Signed by {job.signature.name}, {new Date(job.signature.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>}
+          {job.signature && receiptKind(job.signature.data) === 'image' && <figure className="text-xs text-slate-400"><img src={job.signature.data} alt={`Signature of ${job.signature.name}`} className="h-24 rounded-lg bg-white" /><figcaption className="mt-1">Signed by {job.signature.name}, {new Date(job.signature.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</figcaption></figure>}
           {seesCosts && <Costing job={job} />}
           <p className="text-xs text-slate-400">{billed ? (inv?.number ? `On invoice ${inv.number}.` : 'On a draft invoice, in Invoices.') : jobPrice(job) > 0 ? `${gbp(jobPrice(job))} before VAT is ready to bill, from Invoices → Bill a job.` : 'There’s nothing to charge for on this job.'}</p>
           {!billed && <button onClick={() => { if (confirm('Reopen this job? Its stock goes back, and the customer needs to sign again.')) run(() => reopenJob(job.id, me?.name))(); }} className={quiet}>Reopen to correct it</button>}

@@ -7,6 +7,7 @@
 //   balances (a trial balance, or an account list with balances).
 // Pure functions: parsing, detection and mapping. Saving lives in the screen.
 
+import { monthFirst } from './country';
 import { OwnField, OwnValue, readOwn } from './ownFields';
 import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
@@ -114,8 +115,8 @@ export function money(s: string): number {
   return Number.isFinite(n) ? (neg ? -n : n) : 0;
 }
 
-/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. UK day-first unless it can't be. */
-export function isoDate(s: string, preferUS = false): string {
+/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. Day first, or month first in the US and Canada, unless it can't be. */
+export function isoDate(s: string, preferUS = monthFirst()): string {
   const t = String(s || '').trim();
   if (!t) return '';
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
@@ -165,7 +166,7 @@ export interface ImportedContact {
 }
 
 /** Adds the business's own fields to what was read. `bad` counts cells that didn't fit, which are left empty. */
-export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = false): { list: ImportedContact[]; found: string[]; bad: number } {
+export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = monthFirst()): { list: ImportedContact[]; found: string[]; bad: number } {
   const cols = own.filter(f => { const h = norm(f.label); return h && t.headers.includes(h) && !KNOWN.has(h); });
   let bad = 0;
   const list = t.rows.flatMap(r => mapContacts({ headers: t.headers, rows: [r] }, source).map(c => {

@@ -12,6 +12,7 @@
 // rules for two people posting at once, and are only shared when Finance or the
 // MD switches that on for the space (ledgerSync.ts).
 
+import { locale } from '../country';
 import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
@@ -416,7 +417,7 @@ const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
   listeners.forEach((l) => l(status));
 };
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale());
 const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
 /** "Last synced 18:20:30. Sent 1 change at 18:20:14; received 2 changes at 18:19:02." */

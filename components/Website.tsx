@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowLeft, ArrowUp, Download, ImagePlus, Monitor, Plus, Smartphone, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Block, blockProblems, BlockKind, BLOCKS, allNews, byOrder, canPublish, changesSince, checkSite, Details, eventsNow, detailProblems, fileName, gapsIn, isHome, isLink, isNews, jobsNow, Kind, KINDS, Last, Legal, longDay, newBlock, pathOf, Problem, Site, slugOf, target, WebPage, WebPic, World } from '../packages/storage/src/website';
@@ -287,7 +288,7 @@ function Out({ d, me, onEdit, onDetails }: { d: All; me: Me; onEdit: (p: WebPage
       {done && <div role="status" className="space-y-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4 text-sm text-emerald-100"><p className="font-bold">Your website has downloaded as biscuit-website.zip.</p><p>It isn’t on the web yet. Put it on your hosting. With Cloudflare, that’s Workers &amp; Pages → Create application → Drag and drop your files. For most other hosts, unzip it first.</p></div>}
       {r.must.length > 0 && <div className="space-y-2 rounded-2xl border border-rose-500/40 bg-rose-500/5 p-4 text-rose-100"><h3 className="text-sm font-bold">To put right first ({r.must.length})</h3>{problems(r.must)}<button className={quiet} onClick={onDetails}>Open business details</button></div>}
       {r.could.length > 0 && <div className="space-y-2 rounded-2xl border border-slate-700 p-4 text-slate-200"><h3 className="text-sm font-bold">Worth a look</h3>{problems(r.could)}</div>}
-      <div className={`${card} space-y-3`}><h3 className="text-sm font-bold text-white">{r.last ? `Since it was last downloaded, on ${new Date(r.last.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} by ${r.last.by}` : 'What’s going in it'}</h3>
+      <div className={`${card} space-y-3`}><h3 className="text-sm font-bold text-white">{r.last ? `Since it was last downloaded, on ${new Date(r.last.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })} by ${r.last.by}` : 'What’s going in it'}</h3>
         {some ? <>{list(r.last ? 'New' : 'Everything', c.added)}{list('Changed', c.changed)}{list('Taken out', c.gone)}</> : <p className="text-sm text-slate-300">Nothing has changed.</p>}
         {r.last && c.gone.length > 0 && <p className="text-xs text-slate-400">On a host where you upload files one by one, delete the ones taken out. Cloudflare does it for you.</p>}
         {!allowed ? <p className="text-sm text-amber-200">Only the MD, or someone they’ve chosen, can download it to publish.</p> : <>

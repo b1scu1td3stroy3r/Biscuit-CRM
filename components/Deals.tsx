@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, CalendarClock, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { LOST_WHY, LostWhy } from '../packages/storage/src/competitors';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -20,7 +21,7 @@ import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: n % 1 ? 2 : 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: n % 1 ? 2 : 0 });
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const nameOf = (c?: Contact) => (c ? c.company || c.name : 'A customer who isn’t on your list');
 const todayIs = () => new Date().toLocaleDateString('sv-SE');

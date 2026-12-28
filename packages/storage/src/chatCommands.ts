@@ -5,6 +5,7 @@
 // asked sees the answer, unless they choose to share it, and only for records
 // their own screens show.
 
+import { locale } from './country';
 import type { LeaveRequest } from './db';
 import { daysOverdue, formatMoney, invoiceTotals, isOpen } from './invoicing';
 import type { LinkKind } from './messages';
@@ -74,7 +75,7 @@ export function reply(text: string, a: Asked): Reply | null {
     case 'off': {
       // Who, and until when. Never why.
       const list = a.leave.filter((l) => l.status === 'Approved' && l.startDate <= a.today && l.endDate >= a.today);
-      return list.length ? say('Off today', list.map((l) => `${l.employeeName}, back after ${new Date(`${l.endDate}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`)) : say('Nobody’s booked off today.');
+      return list.length ? say('Off today', list.map((l) => `${l.employeeName}, back after ${new Date(`${l.endDate}T12:00:00Z`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}`)) : say('Nobody’s booked off today.');
     }
     case 'task': return say(`Added for you, due in a week: ${q.slice(0, 200)}`, [], { task: q.slice(0, 200) });
   }

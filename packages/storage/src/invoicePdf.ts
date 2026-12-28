@@ -6,9 +6,10 @@
 // invoice is in another currency.
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
-import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate } from './invoicing';
+import { here, paper } from './country';
+import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate, localAccount } from './invoicing';
 import { rateFor } from './vat';
-import { booksInPounds, home, isHome } from './homeCurrency';
+import { home, isHome, ukTax } from './homeCurrency';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
 export function safe(s: string): string {
@@ -16,6 +17,7 @@ export function safe(s: string): string {
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\u2009\u202F]/g, ' ') // the narrow space some countries put in a time
     .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF€£¥]/g, '?');
 }
 
@@ -51,7 +53,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   const grey = rgb(0.42, 0.46, 0.53);
   const line = rgb(0.86, 0.88, 0.91);
 
-  const W = 595.28, H = 841.89, M = 48;
+  const [W, H] = paper(), M = 48;
   let page: PDFPage = doc.addPage([W, H]);
   let y = H - M;
   const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean } = {}) => {
@@ -74,7 +76,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   const contactBits = [company.email, company.phone].filter(Boolean).join('  ·  ');
   if (contactBits) { text(contactBits, M, y, { size: 9, color: grey }); y -= 12; }
   if (company.vatNumber) { text(`VAT number: ${company.vatNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
-  if (company.companyNumber) { text(`Company number: ${company.companyNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
+  if (company.companyNumber) { text(`${here().companyNumber}: ${company.companyNumber}`, M, y, { size: 9, color: grey }); y -= 12; }
 
   // Invoice facts (right column)
   let ry = H - M - 26;
@@ -128,10 +130,10 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   if (t.paid > 0) { total('Paid', `-${moneyText(t.paid, inv.currency)}`); total('Balance due', moneyText(t.balance, inv.currency), true); }
   if (!isHome(inv.currency)) {
     y -= 4;
-    text(booksInPounds() ? `Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.` : `At ${inv.fxRate} ${home()} per ${inv.currency}, the total is ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
+    text(ukTax() ? `Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.` : `At ${inv.fxRate} ${home()} per ${inv.currency}, the total is ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
     y -= 14;
   }
-  const exempt = !booksInPounds() ? [] : t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain
+  const exempt = !ukTax() ? [] : t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain
   if (exempt.length) { text(`Includes lines that are ${exempt.map(g => g.code === 'zero' ? 'zero-rated' : g.code === 'exempt' ? 'exempt from VAT' : g.code === 'overseas' ? 'supplied outside the UK, so no UK VAT is charged' : 'outside the scope of VAT').join(', ')}.`, M, y, { size: 8, color: grey }); y -= 14; }
 
   // Payment details
@@ -140,7 +142,8 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   text('How to pay', M, y, { size: 10, f: bold }); y -= 14;
   const pay: string[] = [];
   if (company.bankName) pay.push(`Bank: ${company.bankName}`);
-  if (company.sortCode && company.accountNumber) pay.push(`Sort code ${company.sortCode}   Account ${company.accountNumber}`);
+  const local = localAccount(company);
+  if (local) pay.push(local);
   if (company.iban) pay.push(`IBAN ${company.iban}${company.bic ? `   BIC ${company.bic}` : ''}`);
   pay.push(`Please quote ${inv.number || 'the invoice number'} as the reference.`);
   for (const p of pay) { text(p, M, y, { size: 9 }); y -= 12; }

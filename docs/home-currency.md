@@ -8,7 +8,7 @@ This is the currency of the ledger and every total. You can still send an invoic
 
 ## Biscuit doesn't work out tax outside the UK
 
-A company in pounds is taken to be in the UK. Any other isn't, so:
+UK tax is for a company [in the UK](countries.md) that keeps its books in pounds. One that hasn't said where it is counts as in the UK if it's in pounds. For any other:
 
 - No tax is added to anything. Invoice lines say **No tax**.
 - VAT returns, CIS, payroll, Income Tax and Gift Aid aren't there.
@@ -22,9 +22,9 @@ Someone in the UK who keeps books in dollars would lose the UK parts too.
 
 Card payments through Stripe, paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why. You can still record a card payment you took another way.
 
-Bank details for payment are the IBAN and BIC, in Invoice settings. Sort codes only go on invoices in pounds.
+A company that hasn't said where it is gives its IBAN and BIC to be paid, in Invoice settings. In a country Biscuit knows, it can give its local account too.
 
-Some screens still say "before VAT". Dates, phone numbers and bank holidays are British everywhere.
+Some screens still say "before VAT". Dates, phone numbers and public holidays follow [the country](countries.md).
 
 ## With a team
 

@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Package, Plus, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { approversFor } from '../packages/storage/src/businessStructure';
@@ -21,7 +22,7 @@ import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 
 export default function SalesOrderForm({ contact, by, me, onClose, onRaised }: { contact: Contact; by: string; me: EmployeeProfile | null; onClose: () => void; onRaised: (r: Raised, net: number, route: string) => Promise<void> }) {
   const book = usePriceBook();

@@ -3,6 +3,7 @@
 // Stock, goods in, and the supplier invoice check (three-way match), all on
 // the stock engine: every count change is a recorded movement.
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { TILL_VAT } from '../packages/storage/src/till';
@@ -24,7 +25,7 @@ import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
-const gbp = (n: number) => (Number(n) || 0).toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => (Number(n) || 0).toLocaleString(locale(), { style: 'currency', currency: home() });
 const MOVE_LABEL: Record<string, string> = { goods_in: 'Goods in', reserve: 'Reserved', release: 'Released', dispatch: 'Dispatched', adjust: 'Count adjustment', return: 'Return', opening: 'Opening stock', transfer: 'Moved', used: 'Used to make something', made: 'Made here' };
 const TRACKS = { '': 'Just how many there are', batch: 'By batch, with expiry dates', serial: 'By serial number' } as const;
 
@@ -288,7 +289,7 @@ function HistoryModal({ item, onClose }: { item: InventoryItem; onClose: () => v
             <thead className="text-slate-500 border-b border-slate-800"><tr><th className="py-1.5">When</th><th>What</th><th className="text-right">On hand</th><th className="text-right">Reserved</th><th>Ref</th><th>By</th></tr></thead>
             <tbody className="divide-y divide-slate-800/60">
               {moves.map(m => (
-                <tr key={m.id}><td className="py-1.5 text-slate-400">{new Date(m.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</td><td>{MOVE_LABEL[m.type] || m.type}{m.note ? <span className="text-slate-500"> · {m.note}</span> : null}</td><td className={`text-right font-mono ${m.onHandDelta < 0 ? 'text-rose-300' : m.onHandDelta > 0 ? 'text-emerald-300' : 'text-slate-600'}`}>{m.onHandDelta ? (m.onHandDelta > 0 ? '+' : '') + m.onHandDelta : '—'}</td><td className="text-right font-mono text-slate-400">{m.reservedDelta ? (m.reservedDelta > 0 ? '+' : '') + m.reservedDelta : '—'}</td><td className="font-mono text-slate-500">{m.ref || ''}</td><td className="text-slate-500">{m.by || ''}</td></tr>
+                <tr key={m.id}><td className="py-1.5 text-slate-400">{new Date(m.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}</td><td>{MOVE_LABEL[m.type] || m.type}{m.note ? <span className="text-slate-500"> · {m.note}</span> : null}</td><td className={`text-right font-mono ${m.onHandDelta < 0 ? 'text-rose-300' : m.onHandDelta > 0 ? 'text-emerald-300' : 'text-slate-600'}`}>{m.onHandDelta ? (m.onHandDelta > 0 ? '+' : '') + m.onHandDelta : '—'}</td><td className="text-right font-mono text-slate-400">{m.reservedDelta ? (m.reservedDelta > 0 ? '+' : '') + m.reservedDelta : '—'}</td><td className="font-mono text-slate-500">{m.ref || ''}</td><td className="text-slate-500">{m.by || ''}</td></tr>
               ))}
             </tbody>
           </table>

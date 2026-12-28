@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Phone, Plus, Search } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { byScore } from '../packages/storage/src/leadScore';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
@@ -14,7 +15,7 @@ import { useGroups } from './useGroups';
 import { CustomerFilter, customerRows } from '../packages/storage/src/simpleView';
 import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const FILTERS: [CustomerFilter, string][] = [['all', 'Everyone'], ['customers', 'Customers'], ['leads', 'Not bought yet'], ['owing', 'Owes you money']];
 
 interface Props {

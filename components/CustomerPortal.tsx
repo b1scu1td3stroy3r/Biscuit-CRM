@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Eye, KeyRound, Laptop, Mail, RefreshCw, Trash2, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { partyFor, Who } from '../packages/storage/src/outsideChat';
@@ -22,7 +23,7 @@ const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-ce
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
 const card = 'p-4 rounded-xl border border-slate-800 bg-slate-900/60';
 const GUIDE = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM/blob/main/workers/customer-portal/README.md';
-const day = (t: number | string) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (t: number | string) => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const nameOf = (c: Contact) => c.company || c.name;
 const ENDED = {
   email: 'Their email address was changed, so their access was removed. Before giving it again, ring them on a number you already had: changing the address is how someone would try to get at another customer’s page.',
@@ -160,7 +161,7 @@ function Answer({ reply: r, name, by, onDone }: { reply: PortalReply; name: stri
   const q = r.quote!, yes = r.kind === 'yes';
   return (
     <div role="status" className={`space-y-2 rounded-lg border p-3 text-xs ${yes ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/60'}`}>
-      <p className="break-words text-slate-100"><b>{name} says {yes ? 'yes' : 'no'}</b> to {q.number}{q.version > 1 ? ` version ${q.version}` : ''}, {homeSign()}{q.total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, on {day(r.at)}{r.name ? `. The name typed was “${r.name}”` : ''}.</p>
+      <p className="break-words text-slate-100"><b>{name} says {yes ? 'yes' : 'no'}</b> to {q.number}{q.version > 1 ? ` version ${q.version}` : ''}, {homeSign()}{q.total.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, on {day(r.at)}{r.name ? `. The name typed was “${r.name}”` : ''}.</p>
       {problem ? <p className="text-amber-200">{problem}</p> : yes && <p className="text-slate-400">A typed name doesn’t prove who agreed. For a big job, ring them first.</p>}
       <NoteBox note={note} />
       <div className="flex flex-wrap gap-1.5">
@@ -238,7 +239,7 @@ export default function CustomerPortal({ contacts, by, me }: { contacts: Contact
       {!on ? <Connect onDone={() => setOn(true)} /> : (
         <>
           <div className={`${card} flex flex-wrap items-center gap-2 text-xs`}>
-            <span className={`mr-auto ${run?.error ? 'text-rose-300' : 'text-slate-300'}`}>{run?.error ? `Pages aren’t being updated. ${run.error}` : run ? `Pages checked at ${new Date(run.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Pages are checked every minute while Biscuit is open.'}</span>
+            <span className={`mr-auto ${run?.error ? 'text-rose-300' : 'text-slate-300'}`}>{run?.error ? `Pages aren’t being updated. ${run.error}` : run ? `Pages checked at ${new Date(run.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}.` : 'Pages are checked every minute while Biscuit is open.'}</span>
             <button disabled={busy} onClick={() => act(async () => { const n = await keepPortal(true); await collectReplies(true); return n ? `Sent ${n} fresh ${n === 1 ? 'copy' : 'copies'}.` : 'Nobody has access yet.'; })} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className={`h-3 w-3 ${busy ? 'animate-spin' : ''}`} /> Update now</button>
             <button disabled={busy} onClick={() => { if (confirm('Disconnect this computer? Customers keep their access, but their pages stop updating from here.')) { disconnectPortal(); setOn(false); } }} className={`${btn} bg-slate-800 text-slate-200`}>Disconnect</button>
             <button disabled={busy} onClick={() => { if (confirm('Switch the portal off for everyone? Every customer is signed out and their page is deleted. You’d have to send new links.')) act(async () => { await switchOffPortal(); setOn(false); return 'It’s off, and every page has been deleted.'; }); }} className={`${btn} text-slate-400 hover:text-rose-300`}>Switch off</button>

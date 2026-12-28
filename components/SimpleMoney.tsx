@@ -6,15 +6,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronRight } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import AskBiscuit from './AskBiscuit';
 import StatementFolder from './StatementFolder';
 import { PayrollDue } from './PayrollPanel';
 import { moneySummary } from '../packages/storage/src/simpleView';
-import { booksInPounds, home } from '../packages/storage/src/homeCurrency';
+import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],
@@ -78,7 +79,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         </div>
       )}
       <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
-        {MORE.filter(([id]) => booksInPounds() || !UK_ONLY.has(id)).map(([id, label, text]) => (
+        {MORE.filter(([id]) => ukTax() || !UK_ONLY.has(id)).map(([id, label, text]) => (
           <li key={id}><button onClick={() => onOpen(id)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-800/60"><span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-400">{text}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button></li>
         ))}
       </ul>

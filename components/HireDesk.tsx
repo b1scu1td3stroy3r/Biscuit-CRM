@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ChevronLeft, Plus, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { billedTo, chargedTo, daysLate, freeBetween, Hire, HIRE_STATUS, HireItem, hireDays, hireLines, hireProblem, HireStatus, hireTotal, overbooked } from '../packages/storage/src/hire';
 import { cancelHire, handOver, invoiceHire, returnDeposit, saveHire, saveHireItem, takeBack, ukToday } from '../packages/storage/src/hireStore';
@@ -17,7 +18,7 @@ const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const nameOf = (c: Contact) => c.company || c.name;
 const what = (h: Hire) => h.lines.map((l) => `${l.quantity > 1 ? `${l.quantity} × ` : ''}${l.name}`).join(', ');

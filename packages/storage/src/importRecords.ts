@@ -2,6 +2,7 @@
 // Imports for suppliers and quotes from CSV, and saving staff with their managers.
 // Customers and staff are read by importUtils.ts.
 
+import { monthFirst } from './country';
 import { db, EmployeeProfile } from './db';
 import { ParseResult, parseCSV } from './importUtils';
 import { addRecord, listRecords } from './recordTables';
@@ -14,12 +15,14 @@ const num = (v: string | undefined) => { const n = parseFloat(String(v ?? '').re
 const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/** DD/MM/YYYY (UK) or YYYY-MM-DD → YYYY-MM-DD. */
+/** YYYY-MM-DD, or DD/MM/YYYY (MM/DD/YYYY in the US and Canada) → YYYY-MM-DD. */
 export function ukDate(v: string): string {
   const s = (v || '').trim();
   if (isDate(s)) return s;
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  if (!m) return '';
+  const [month, day] = monthFirst() ? [m[1], m[2]] : [m[2], m[1]];
+  return `${m[3]}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }
 
 function table(text: string) {

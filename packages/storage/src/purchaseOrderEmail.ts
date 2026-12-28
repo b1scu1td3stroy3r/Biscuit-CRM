@@ -4,6 +4,7 @@
 // buyer comes from the business's own invoice settings; what isn't filled in is
 // left out, never made up.
 
+import { locale } from './country';
 import type { CompanyDetails } from './invoicing';
 import { homeSign } from './homeCurrency';
 
@@ -29,7 +30,7 @@ export interface PurchaseOrderDocument {
 
 const money = (n: number) => `${homeSign()}${n.toFixed(2)}`;
 /** A price each can be a fraction of a penny. */
-const each = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+const each = (n: number) => `${homeSign()}${n.toLocaleString(locale(), { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 
 export const purchaseOrderLines = (po: Pick<PurchaseOrderDocument, 'lines' | 'item' | 'quantity' | 'unitPrice'>) =>
   po.lines?.length ? po.lines : [{ sku: undefined, name: po.item, quantity: po.quantity, unitCost: po.unitPrice }];

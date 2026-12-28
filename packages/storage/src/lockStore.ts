@@ -5,6 +5,7 @@
 // locked detail is kept in a table of its own, never on the record, so search,
 // exports, automations and the rest can't come across it.
 
+import { locale } from './country';
 import { db, EmployeeProfile } from './db';
 import { loadStructure } from './approvals';
 import { newRecordId } from './contract/ids';
@@ -195,7 +196,7 @@ export async function saveLocked(on: OwnOn, id: number | string, detail: Detail,
   let v: LockedValue['v'] = value === undefined || value === false || value === '' ? null : value;
   if (detail === NOTE) {
     if (on !== 'customer' || (v !== null && typeof v !== 'string')) throw new Error('That can’t go in a private note.');
-    if (typeof v === 'string') { v = v.trim() || null; if (v && v.length > MAX_NOTE) throw new Error(`Private notes can be up to ${MAX_NOTE.toLocaleString('en-GB')} characters.`); }
+    if (typeof v === 'string') { v = v.trim() || null; if (v && v.length > MAX_NOTE) throw new Error(`Private notes can be up to ${MAX_NOTE.toLocaleString(locale())} characters.`); }
   } else {
     if (!field) throw new Error('This field has been taken away. Close this and open it again.');
     if (v !== null && ownValue(field, { [field.id]: v }) === undefined) throw new Error(cantRead(field));

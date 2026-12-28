@@ -5,13 +5,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { balanceReport, columnsFor, Layout, profitReport, reportCsv } from '../packages/storage/src/reports';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
-const money = (n: number) => (n === 0 ? '–' : n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const money = (n: number) => (n === 0 ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
 const LAYOUTS: [Layout, string][] = [['compare', 'This year and last year, to today'], ['months', 'Month by month'], ['quarters', 'Every three months'], ['years', 'The last three years']];
 

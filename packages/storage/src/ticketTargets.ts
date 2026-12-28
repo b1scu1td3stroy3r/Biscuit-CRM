@@ -8,6 +8,7 @@
 // targets were switched on are never judged by them. Everything is worked out
 // from the ticket when it's looked at, so changing a target changes the results.
 
+import { locale } from './country';
 import type { CustomerTicket, EmployeeProfile } from './db';
 import { rank, scopeOf } from './progression';
 
@@ -201,7 +202,7 @@ export function results(tickets: CustomerTicket[], t: TicketTargets | undefined,
 
 /** "Today 14:30", "tomorrow 09:15" or "Mon 5 Jan, 10:00". */
 export function showDue(due: number, now = Date.now()): string {
-  const d = new Date(due), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), n = new Date(now);
+  const d = new Date(due), t = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }), n = new Date(now);
   const day = (k: number) => ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() + k));
-  return ymd(d) === day(0) ? `today ${t}` : ymd(d) === day(1) ? `tomorrow ${t}` : ymd(d) === day(-1) ? `yesterday ${t}` : `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`;
+  return ymd(d) === day(0) ? `today ${t}` : ymd(d) === day(1) ? `tomorrow ${t}` : ymd(d) === day(-1) ? `yesterday ${t}` : `${d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`;
 }

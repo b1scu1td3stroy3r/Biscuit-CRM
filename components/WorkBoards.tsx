@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, AtSign, Boxes, ChevronLeft, ClipboardList, Download, MessageSquare, Plus, Settings2, Trash2, X, Zap } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -456,7 +457,7 @@ function Comments({ me, d, board, item, comments, act }: { me: EmployeeProfile; 
       <h3 className="text-sm font-bold">Comments</h3>
       {comments.length > 0 && <ul className="space-y-2">{comments.map((c) => (
         <li key={c.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 text-sm">
-          <p className="flex items-center justify-between gap-2 text-xs text-slate-400"><span><b className="text-slate-200">{isMe(c.by, self) ? 'You' : who(c.by, d)}</b>, {new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+          <p className="flex items-center justify-between gap-2 text-xs text-slate-400"><span><b className="text-slate-200">{isMe(c.by, self) ? 'You' : who(c.by, d)}</b>, {new Date(c.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
             {canRemove(c, self) && <button aria-label="Delete comment" onClick={() => { if (confirm('Delete this comment? This can’t be undone.')) act(() => removeComment(self, c.id)); }} className="p-0.5 hover:text-rose-300"><Trash2 className="h-3 w-3" /></button>}</p>
           <p className="whitespace-pre-wrap break-words">{c.text}</p>
         </li>))}</ul>}
@@ -472,7 +473,7 @@ function Comments({ me, d, board, item, comments, act }: { me: EmployeeProfile; 
 }
 
 const BAR: Record<Tone, string> = { grey: 'bg-slate-500', blue: 'bg-sky-500', amber: 'bg-amber-500', green: 'bg-emerald-500', red: 'bg-rose-500', purple: 'bg-violet-500' };
-const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function RoadmapView({ board, items, onOpen }: { board: WorkBoard; items: WorkItem[]; onOpen: (id: string) => void }) {
   const dates = dateFields(board), groups = groupFields(board);

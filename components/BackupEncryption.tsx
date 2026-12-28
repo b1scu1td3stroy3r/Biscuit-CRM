@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LockKeyhole } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { BACKUP_LOCK_EVENT, BackupLock, checkSecret, newLock, NewLock, passphraseProblem, savedBackupLock, tidyPassphrase, turnOffLock, turnOnLock } from '../packages/storage/src/backupLock';
 import { buildSnapshot } from '../packages/storage/src/driveBackup';
 import { isSample } from '../packages/storage/src/workspace';
@@ -80,7 +81,7 @@ export default function BackupEncryption({ hasGoogle, onBinReadable }: { hasGoog
     setSay({ ok: true, text: `${changing ? 'Changed' : 'Backups are now encrypted'}, and both ways back in were tested. Press Back up now to make the first one.${changing ? ' Older encrypted backups still need the old passphrase or recovery key, so keep those too.' : ' Older backups are still readable: choose Bin the readable backups once there’s an encrypted one.'}` });
   }); };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`Biscuit CRM backup recovery key\r\n\r\n${made!.recovery}\r\n\r\nFor key ${made!.lock.keyId}, made ${new Date().toLocaleDateString('en-GB')}.\r\n\r\nThis opens your encrypted backups if you forget the passphrase. Anyone who has it can open them too, so don't keep it in the same Drive, OneDrive or folder as the backups. Print it, then delete this file.\r\n`], { type: 'text/plain;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([`Biscuit CRM backup recovery key\r\n\r\n${made!.recovery}\r\n\r\nFor key ${made!.lock.keyId}, made ${new Date().toLocaleDateString(locale())}.\r\n\r\nThis opens your encrypted backups if you forget the passphrase. Anyone who has it can open them too, so don't keep it in the same Drive, OneDrive or folder as the backups. Print it, then delete this file.\r\n`], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url; a.download = `biscuit-recovery-key-${made!.lock.keyId}.txt`; a.click();
     URL.revokeObjectURL(url);
@@ -102,7 +103,7 @@ export default function BackupEncryption({ hasGoogle, onBinReadable }: { hasGoog
 
       {step === 'idle' && lock && (
         <>
-          <p>Key <span className="font-mono text-slate-100">{lock.keyId}</span>, on this browser since {new Date(lock.since).toLocaleDateString('en-GB')}. Automatic backups don’t need the passphrase, but restoring does.{hasGoogle && !lock.keepSheet ? ' Customers are no longer copied to a Google Sheet. The old sheets are still in your Drive: delete “Biscuit_CRM_Pipeline_Master” and “Biscuit_CRM_Audit_Ledger” there if you don’t need them.' : ''}</p>
+          <p>Key <span className="font-mono text-slate-100">{lock.keyId}</span>, on this browser since {new Date(lock.since).toLocaleDateString(locale())}. Automatic backups don’t need the passphrase, but restoring does.{hasGoogle && !lock.keepSheet ? ' Customers are no longer copied to a Google Sheet. The old sheets are still in your Drive: delete “Biscuit_CRM_Pipeline_Master” and “Biscuit_CRM_Audit_Ledger” there if you don’t need them.' : ''}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => { setSay(null); reset('check'); }} className={plain}>Check I still know it</button>
             <button type="button" onClick={() => { setSay(null); reset('choose'); }} className={plain}>Change passphrase</button>

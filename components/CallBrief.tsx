@@ -6,13 +6,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ClipboardList } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { BriefRecords, callBrief, Sees } from '../packages/storage/src/callBrief';
 import { myReviews } from '../packages/storage/src/callReviewStore';
 import { listDeals } from '../packages/storage/src/dealStore';
 
-const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (at: string) => new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 function Part({ title, items, tone = 'text-slate-200' }: { title: string; items: string[]; tone?: string }) {
   if (!items.length) return null;
