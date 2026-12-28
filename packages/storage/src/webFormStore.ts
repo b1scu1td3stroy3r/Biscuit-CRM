@@ -48,6 +48,8 @@ export interface Enquiry {
   chat?: ChatLine[];
   /** A meeting they booked. */
   booking?: MeetingBooked;
+  /** A WhatsApp or Messenger chat somebody added (chatApps.ts), not a form. */
+  via?: 'whatsapp' | 'messenger';
   /** The marketing wording they ticked, or empty. */
   marketing: string;
   /** Where they came from (visits.ts). Missing on ones from before December 2026. */

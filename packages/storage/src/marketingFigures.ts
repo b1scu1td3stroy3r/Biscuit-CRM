@@ -54,7 +54,7 @@ export function placeName(from: string, campaigns: Pick<Campaign, 'code' | 'name
 export function marketingFigures(r: FigureRecords, days: number | null, today: string): Figures {
   const start = days === null ? '' : back(today, days - 1);
   const inside = (d: string) => d >= start && d <= today;
-  const visits = r.visits.filter((v) => inside(v.day)), real = r.enquiries.filter((e) => e.status !== 'spam');
+  const visits = r.visits.filter((v) => inside(v.day)), real = r.enquiries.filter((e) => e.status !== 'spam' && !e.via);
   const enquiries = real.filter((e) => inside(e.receivedAt.slice(0, 10)));
   const total = (vs: Visits[]) => vs.reduce((a, v) => a + Object.values(v.from).reduce((x, n) => x + n, 0), 0);
 

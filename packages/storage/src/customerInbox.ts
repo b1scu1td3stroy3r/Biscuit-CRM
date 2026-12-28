@@ -11,6 +11,7 @@
 import { CallLog, Contact, CustomerTicket, db } from './db';
 import { giveTicket, recordReply, recordTheirs } from './customerTickets';
 import { isEmail, sameAddress, sendMail } from './mailer';
+import { ChatApp, typedPhone } from './chatApps';
 import { Mail, mailItems, mailsIn, noteSent, replyingTo } from './mailbox';
 import { Missed, notePerson } from './missedCalls';
 import type { Waiting } from './outsideChat';
@@ -18,6 +19,7 @@ import type { PortalReply } from './portalReplies';
 import type { OrderRequest } from './portalShop';
 import { needsCall, SurveyInvite, SurveyResponse } from './surveyStore';
 import { isWaiting } from './ticketTargets';
+import { toE164 } from './telephony';
 import type { Enquiry } from './webFormStore';
 import { long } from './webForms';
 
@@ -39,6 +41,12 @@ export interface InboxItem {
   answered: boolean;
   /** Where a reply would go. Missing if there's nowhere to email. */
   to?: string;
+  /** A number to message them on, as +44…. */
+  phone?: string;
+  /** They typed that number, and it isn't the one on the customer they match. */
+  unsurePhone?: boolean;
+  /** It's a WhatsApp or Messenger chat somebody added. */
+  via?: ChatApp;
   /** They typed this address themselves, and it isn't the one on the customer they match. */
   unsure?: boolean;
 }
@@ -53,12 +61,13 @@ const address = (v: unknown) => { const a = String(v || '').trim(); return isEma
 export const typedEmail = (e: Enquiry) => address(list(e.answers).find((a) => a.key === 'email')?.value);
 
 function ofEnquiry(e: Enquiry, contacts: Map<number, Contact>): InboxItem {
-  const c = contacts.get(e.contactId ?? -1), typed = typedEmail(e), thread = list(e.said);
+  const c = contacts.get(e.contactId ?? -1), typed = typedEmail(e), thread = list(e.said), number = typedPhone(e), known = toE164(c?.phone ?? '');
   const at = latest(e.receivedAt, e.booking?.cancelledAt, ...thread.filter((s) => s.from === 'them').map((s) => s.at));
   const says = list(e.answers).find((a) => a.key === 'message')?.value || list(e.answers).filter((a) => !['name', 'email', 'phone', 'company'].includes(a.key)).map((a) => a.value).join(' · ');
   return {
     key: `enquiry:${e.id}`, kind: e.chat ? 'chat' : e.booking ? 'meeting' : 'enquiry', id: e.id, name: e.name, contactId: c?.id, at,
-    about: e.booking?.cancelledAt ? 'Cancelled their meeting' : says || list(e.chat).filter((l) => l.from === 'them').at(-1)?.text || e.formName,
+    ...(e.via ? { via: e.via } : {}), phone: number ?? known ?? undefined, unsurePhone: !!number && !!known && number !== known,
+    about: e.via ? thread.filter((s) => s.from === 'them').at(-1)?.text || thread.at(-1)?.text || e.formName : e.booking?.cancelledAt ? 'Cancelled their meeting' : says || list(e.chat).filter((l) => l.from === 'them').at(-1)?.text || e.formName,
     owner: e.assignedTo, to: typed,
     // A live chat where we had the last word was answered there and then.
     answered: latest(...thread.filter((s) => s.from === 'us').map((s) => s.at)) > at || (list(e.chat).at(-1)?.from === 'us' && !thread.some((s) => s.from === 'them')),
@@ -71,7 +80,7 @@ function ofTicket(t: CustomerTicket, contacts: Map<number, Contact>): InboxItem 
   const at = latest(t.openedAt, t.reopenedAt, ...list(t.waits).map((w) => w.to), ...history.filter((h) => THEIRS.test(h.text)).map((h) => h.at));
   return {
     key: `ticket:${t.id}`, kind: 'ticket', id: t.id, name: t.company || t.customerName, contactId: c?.id, at, about: t.description, owner: t.assignedTo,
-    answered: isWaiting(t) || latest(...history.filter((h) => REPLIED.test(h.text)).map((h) => h.at)) > at, to: address(c?.email),
+    answered: isWaiting(t) || latest(...history.filter((h) => REPLIED.test(h.text)).map((h) => h.at)) > at, to: address(c?.email), phone: toE164(c?.phone ?? '') ?? undefined,
   };
 }
 const THEIRS = /^The customer (wrote|got back to us)/;
@@ -109,7 +118,7 @@ export function pastWith(contactId: number, w: InboxWorld & { calls: CallLog[] }
     ...list(w.mails).filter((m) => m.contactId === contactId && !m.put && `email:${m.contactId}|${m.thread}` !== except).map((m) => ({ at: m.at, what: m.from === 'us' ? 'Email to them' : 'Email from them', text: `${m.subject}\n${m.text}`.trim() })),
     ...w.enquiries.filter((e) => e.contactId === contactId && e.status !== 'spam' && `enquiry:${e.id}` !== except).flatMap((e) => {
       const i = ofEnquiry(e, new Map());
-      return [{ at: e.receivedAt, what: { chat: 'Chat', meeting: 'Meeting booked', enquiry: 'Enquiry' }[i.kind as 'chat'], text: i.about }, ...list(e.said).map((s) => ({ at: s.at, what: s.from === 'us' ? `${s.by} replied` : 'They wrote', text: s.text }))];
+      return [...(e.via ? [] : [{ at: e.receivedAt, what: { chat: 'Chat', meeting: 'Meeting booked', enquiry: 'Enquiry' }[i.kind as 'chat'], text: i.about }]), ...list(e.said).map((s) => ({ at: s.at, what: s.from === 'us' ? `${s.by} ${e.via ? `on ${e.formName}` : 'replied'}` : e.via ? `They wrote on ${e.formName}` : 'They wrote', text: s.text }))];
     }),
     ...w.tickets.filter((t) => t.contactId === contactId && `ticket:${t.id}` !== except).map((t) => ({ at: t.openedAt, what: `Ticket ${t.ticketNumber}, ${t.status.toLowerCase()}`, text: t.description })),
     ...w.calls.filter((c) => c.contactId === contactId).map((c) => ({ at: c.timestamp, what: `${c.direction === 'Inbound' ? 'They rang' : `${c.callerName || 'We'} rang`}, ${c.outcome.toLowerCase().replace(' with dm', '')}`, text: c.notes || '' })),

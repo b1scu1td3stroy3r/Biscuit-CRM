@@ -38,7 +38,7 @@ function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
 
 export default function WebForms({ campaigns, business, contacts, onOpenContact }: { campaigns: Campaign[]; business: string; contacts: Contact[]; onOpenContact?: (c: Contact) => void }) {
   const forms = useLive<WebForm>(() => db.webForms.toArray());
-  const enquiries = useLive<Enquiry>(() => db.enquiries.toArray());
+  const enquiries = useLive<Enquiry>(() => db.enquiries.filter((e) => !e.via).toArray());
   const [relay, setRelay] = useState(() => !!loadRelaySettings());
   const [editing, setEditing] = useState<WebForm | null>(null);
   const [show, setShow] = useState<'new' | 'done' | 'spam'>('new');
