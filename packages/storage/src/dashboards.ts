@@ -6,7 +6,7 @@
 // Which tiles are on a dashboard is kept in settings on this computer, and in
 // its backups. The figures themselves are never saved.
 
-import { locale } from './country';
+import { locale, taxWord } from './country';
 import type { Doc } from './documents';
 import type { SocialPost } from './socialPosts';
 import type { CustomerTicket, EmployeeProfile, InventoryItem, JournalEntry, LeaveRequest } from './db';
@@ -70,13 +70,13 @@ const biggest = (by: Map<string, number>, text: (n: number) => string, note?: st
 export const TILES: TileKind[] = [
   { id: 'invoiced', name: 'Invoiced this month', group: 'Money', money: true, show: (r, today) => {
     const m = today.slice(0, 7), last = addMonth(m, -1), total = (x: string) => issued(r).filter((i) => billedOn(i).slice(0, 7) === x).reduce((a, i) => a + invoiceTotals(i).netGBP, 0);
-    return { kind: 'figure', text: gbp(total(m)), note: `Before VAT. All of last month: ${gbp(total(last))}.` };
+    return { kind: 'figure', text: gbp(total(m)), note: `Before ${taxWord()}. All of last month: ${gbp(total(last))}.` };
   } },
   { id: 'profit', name: 'Profit this tax year', group: 'Money', money: true, show: (r, today) => { const s = moneySummary(r.invoices, r.ledger, today); return { kind: 'figure', text: gbp(s.profit), note: `Before tax, since ${uk(s.taxYearFrom)}, from the ledger.`, warn: s.profit < 0 }; } },
   { id: 'owed', name: 'Owed to you', group: 'Money', money: true, show: (r, today) => { const a = agedDebtors(r.invoices, today), late = r2(a.total - a.current); return { kind: 'figure', text: gbp(a.total), note: late ? `${gbp(late)} is overdue.` : 'None of it is overdue.', warn: late > 0 }; } },
   { id: 'bank', name: 'In the bank', group: 'Money', money: true, show: (r, today) => { const b = bankBalance(r.ledger, today); return { kind: 'figure', text: gbp(b), note: 'According to the ledger. Your bank has the final say.', warn: b < 0 }; } },
   { id: 'forecast', name: 'Sales still to come this month', group: 'Money', money: true, show: (r, today) => { const m = salesForecast(r, today).months[0]; return { kind: 'figure', text: gbp(m.agreed), note: `Agreed and not invoiced yet. At most ${gbp(m.most)} if every open quote is accepted.` }; } },
-  { id: 'sales-months', name: 'Invoiced each month', group: 'Money', money: true, show: (r, today) => ({ kind: 'columns', note: 'Before VAT.', rows: year(today).map((m) => { const v = r2(issued(r).filter((i) => billedOn(i).slice(0, 7) === m).reduce((a, i) => a + invoiceTotals(i).netGBP, 0)); return { label: monthName(m), value: v, text: gbp(v) }; }) }) },
+  { id: 'sales-months', name: 'Invoiced each month', group: 'Money', money: true, show: (r, today) => ({ kind: 'columns', note: `Before ${taxWord()}.`, rows: year(today).map((m) => { const v = r2(issued(r).filter((i) => billedOn(i).slice(0, 7) === m).reduce((a, i) => a + invoiceTotals(i).netGBP, 0)); return { label: monthName(m), value: v, text: gbp(v) }; }) }) },
   { id: 'profit-months', name: 'Profit each month', group: 'Money', money: true, show: (r, today) => {
     // Opening balances aren't trading, though they only touch the balance sheet anyway.
     const live = liveEntries(r.ledger).filter((e) => e.entryDate <= today);
@@ -85,7 +85,7 @@ export const TILES: TileKind[] = [
   { id: 'best-customers', name: 'Biggest customers', group: 'Money', money: true, show: (r, today) => {
     const from = `${addMonth(today.slice(0, 7), -11)}-01`, by = new Map<string, number>();
     for (const i of issued(r)) if (billedOn(i) >= from && billedOn(i) <= today) by.set(i.customerName, (by.get(i.customerName) ?? 0) + invoiceTotals(i).netGBP);
-    return biggest(by, gbp, 'Invoiced in the last 12 months, before VAT.');
+    return biggest(by, gbp, `Invoiced in the last 12 months, before ${taxWord()}.`);
   } },
   { id: 'overdue', name: 'Overdue invoices', group: 'Money', money: true, show: (r, today) => list(r.invoices.filter((i) => isOpen(i) && daysOverdue(i, today) > 0).sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today)).map((i) => ({ label: i.customerName, text: `${gbp(invoiceTotals(i).balance * i.fxRate)}, ${plural(daysOverdue(i, today), 'day')} late` })), 'Nobody’s late paying.') },
 

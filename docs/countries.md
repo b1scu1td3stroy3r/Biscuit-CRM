@@ -7,6 +7,7 @@
 | 03/04/2026 is | 3 April | 3 April | 4 March | 4 March | 3 April | 3 April |
 | Phone code | +44 | +353 | +1 | +1 | +61 | +64 |
 | Bank details on invoices | Sort code, account | IBAN | Routing number, account | Institution and transit, account | BSB, account | Account |
+| Tax year starts | 6 April | 1 January | 1 January | 1 January | 1 July | 1 April |
 | Paper | A4 | A4 | Letter | Letter | A4 | A4 |
 | Tax | VAT | [Your own rates](tax-rates.md) | Your own rates | Your own rates | Your own rates | Your own rates |
 
@@ -15,6 +16,8 @@
 ## Tax outside the UK
 
 Biscuit doesn't know another country's rules, so it adds no tax until you [type in your own rates](tax-rates.md). It makes no returns and does no payroll. See [home-currency.md](home-currency.md).
+
+**The tax year** is the one for someone working for themselves. It's what Profit this tax year counts from. Reports and budgets start in the same month until you choose another under Budgets, which a company with its own year end should do.
 
 ## Dates in files
 

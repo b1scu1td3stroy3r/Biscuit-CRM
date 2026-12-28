@@ -2,7 +2,7 @@
 import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
-import { dayHere } from '../packages/storage/src/country';
+import { dayHere, taxWord } from '../packages/storage/src/country';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
@@ -359,7 +359,7 @@ function Dashboard() {
     await moveCustomer(customer.id!, 'Sales', senderName, `Order ${orderNumber}`).then(() => setContacts(prev => prev.map(c => c.id === customer.id ? { ...c, stage: 'Sales' } : c))).catch((err) => console.warn('The customer couldn’t be moved on', err));
     await db.newsFeed.add({
       title: `Sales order ${orderNumber} for ${customer.company || customer.name}`,
-      content: `${homeSign()}${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
+      content: `${homeSign()}${net.toFixed(2)} before ${taxWord()}, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
       category: 'Sales Order', department: 'Sales', actor: senderName || 'Someone', badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10', createdAt: new Date().toISOString()
     }).catch((err) => console.warn(err));
     alert(shortfalls.length
@@ -1228,7 +1228,7 @@ function Dashboard() {
       more('Warehouse', 'warehouse', 'Scan, shelves, batches and expiry dates'),
       more('Making', 'making', 'Recipes, what’s being made and what to order'),
       { label: 'Stock levels', onPick: () => setIsStockHUDOpen(true) },
-      more('Full accounts', 'finance', 'Ledger, bills, bank and VAT'),
+      more('Full accounts', 'finance', `Ledger, bills, bank and ${taxWord()}`),
     ] },
     { title: 'Your business', items: [
       ...(seesDashboards ? [more('Dashboards', 'dashboards', 'Sales, profit, stock and work side by side')] : []),

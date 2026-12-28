@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { forecast } from '../packages/storage/src/cashForecast';
 import { bankBalance, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../packages/storage/src/cashFlow';
@@ -104,7 +104,7 @@ export default function CashFlowPanel() {
       <div className="space-y-3">
         <h4 className="text-sm font-bold">Regular and one-off payments</h4>
         <form onSubmit={add} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={60} placeholder="Rent, wages, VAT" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+          <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={60} placeholder={`Rent, wages, ${taxWord()}`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
           <label className={label}>In or out<select className={input} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as 'in' | 'out' })}><option value="out">Money out</option><option value="in">Money in</option></select></label>
           <label className={label}>Amount ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
           <label className={label}>Next on<input type="date" className={input} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>

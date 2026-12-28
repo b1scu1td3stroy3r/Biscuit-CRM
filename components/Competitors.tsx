@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Swords, Trash2, X } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -124,7 +124,7 @@ export function WonAndLostPanel() {
         <div className="space-y-4 px-4 pb-4 text-xs text-slate-300">
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-slate-400">Quotes answered <select value={year ? 'year' : 'all'} onChange={(e) => setYear(e.target.value === 'year')} className={field}><option value="year">in the last year</option><option value="all">at any time</option></select></label>
-            <p><strong className="text-white">Won {outOf(w.won, w.lost).toLowerCase()}</strong>{w.won + w.lost > 0 && <>: {gbp(w.wonValue)} won and {gbp(w.lostValue)} lost, before VAT.</>}</p>
+            <p><strong className="text-white">Won {outOf(w.won, w.lost).toLowerCase()}</strong>{w.won + w.lost > 0 && <>: {gbp(w.wonValue)} won and {gbp(w.lostValue)} lost, before {taxWord()}.</>}</p>
           </div>
           {w.why.length > 0 && (
             <div><h4 className="mb-1 font-semibold text-slate-100">Why quotes were lost</h4>

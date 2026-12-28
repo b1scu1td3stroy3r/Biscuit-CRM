@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { AFTER_DAYS, ASKED_DAYS, callFigures, missedFigures, through } from '../packages/storage/src/callFigures';
 import { ringBackBy, tookMinutes } from '../packages/storage/src/missedCalls';
@@ -40,7 +40,7 @@ export default function CallFigures({ contacts, phone, me, currentUser }: { cont
     ['Calls taken', String(f.all.taken)],
     ['Time talking', time(f.all.seconds), f.all.spoke ? `${time(f.all.seconds / f.all.spoke)} a call` : undefined],
     ['Missed callers', String(m.callers), m.callers ? `${m.back} got back to, ${m.waiting} waiting` : undefined],
-    ['Invoiced after a call', gbp(f.all.sales), `${f.all.soldTo} ${f.all.soldTo === 1 ? 'customer' : 'customers'}, before VAT`],
+    ['Invoiced after a call', gbp(f.all.sales), `${f.all.soldTo} ${f.all.soldTo === 1 ? 'customer' : 'customers'}, before ${taxWord()}`],
   ];
   return (
     <div className="space-y-4">

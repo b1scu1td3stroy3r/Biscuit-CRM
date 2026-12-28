@@ -5,12 +5,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxYearEnd, taxYearHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { ledgerCsv, trialBalance, trialBalanceCsv } from '../packages/storage/src/accountantPack';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { addDays } from '../packages/storage/src/invoicing';
-import { taxYearStart } from '../packages/storage/src/simpleView';
 import { accountCode } from '../packages/storage/src/vat';
 import HeadOffice from './HeadOffice';
 import MonthEndCheck from './MonthEndCheck';
@@ -29,12 +28,12 @@ export default function AccountantPack() {
 
 export function TrialView({ ledger, title = 'Trial balance' }: { ledger: JournalEntry[] | null; title?: string }) {
   const today = dayHere();
-  const start = taxYearStart(today);
+  const start = taxYearHere(today);
   const [from, setFrom] = useState(start);
-  const [to, setTo] = useState(`${Number(start.slice(0, 4)) + 1}-04-05`);
+  const [to, setTo] = useState(taxYearEnd(start));
   const ok = !!from && !!to && from <= to;
   const t = useMemo(() => (ledger && ok ? trialBalance(ledger, from, to) : null), [ledger, from, to, ok]);
-  const lastYear = () => { const y = addDays(start, -1); setFrom(taxYearStart(y)); setTo(y); };
+  const lastYear = () => { const y = addDays(start, -1); setFrom(taxYearHere(y)); setTo(y); };
   return (
     <section aria-label="Trial balance" className="space-y-4 text-slate-100">
       <div>

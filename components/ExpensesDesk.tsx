@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
-import { dayHere, locale } from '../packages/storage/src/country';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
@@ -84,7 +84,7 @@ export function ClaimDetails({ id }: { id: string }) {
               <span className="block text-slate-100">{l.description}</span>
               <span className="block text-slate-400">
                 {ukDate(l.date)} · {l.kind === 'mileage' ? `${l.miles} miles, ${VEHICLES.find((v) => v.id === l.vehicle)?.label.toLowerCase()}` : EXPENSE_TYPES.find((t) => t.id === l.type)?.label}
-                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} VAT` : ''}
+                {l.kind === 'receipt' && Number(l.vat) > 0 ? ` · includes ${gbp(l.vat!)} ${taxWord()}` : ''}
               </span>
               {repeats.has(l.id) && <span className="block text-amber-300">Looks like one already on {repeats.get(l.id)!.number}. Check it isn’t claimed twice.</span>}
             </span>

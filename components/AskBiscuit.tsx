@@ -14,7 +14,7 @@ import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets
 import { CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
 import { forecast } from '../packages/storage/src/cashForecast';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
-import { home } from '../packages/storage/src/homeCurrency';
+import { home, ukTax } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement', payroll: 'Open Wages and PAYE' };
@@ -79,7 +79,7 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
         {said?.selling && <p className="text-sm">That’s about your sales, not your money. Ask it under <b>Quotes</b>, in <b>Ask about your sales</b>.</p>}
         {said && !a && !said.selling && (
           <div className="space-y-2 text-sm">
-            <p>I can’t answer that one. I can tell you about sales, costs, profit, VAT, who owes you, what you owe, what HMRC is owed, your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
+            <p>I can’t answer that one. I can tell you about sales, costs, profit, who owes you, what you owe, {ukTax() && 'VAT, what HMRC is owed, '}your biggest customers and costs, the bank balance, and whether money might run short. Add a customer’s name or a time, such as “last month”.</p>
             {ai === 'needs_download' && <p className="text-xs text-slate-400"><button onClick={download} disabled={!!busy} className="text-amber-300 underline">Let your browser’s AI help with the wording</button>. It’s free and runs on this computer, but the browser has to download several gigabytes first. It only sees your question, never your figures.</p>}
           </div>
         )}

@@ -4,6 +4,7 @@
 // quotes, invoices, money, tasks) instead of every department's. It's the same
 // records either way, so switching back and forth loses nothing.
 
+import { taxYearHere } from './country';
 import type { BoardTask, Contact, JournalEntry } from './db';
 import { agedDebtors, belongsTo, daysOverdue, Invoice, invoiceTotals, isOpen } from './invoicing';
 import { ledgerStatements } from './ledger';
@@ -71,7 +72,7 @@ export interface MoneySummary {
   taxYearFrom: string;
 }
 
-/** 6 April, the start of the tax year a date falls in. */
+/** 6 April, the start of the UK tax year a date falls in. For HMRC's own rules. Anything every company sees uses taxYearHere (country.ts). */
 export function taxYearStart(today: string): string {
   const year = Number(today.slice(0, 4));
   return today >= `${year}-04-06` ? `${year}-04-06` : `${year - 1}-04-06`;
@@ -79,7 +80,7 @@ export function taxYearStart(today: string): string {
 
 export function moneySummary(invoices: Invoice[], ledger: JournalEntry[], today: string): MoneySummary {
   const aged = agedDebtors(invoices, today);
-  const taxYearFrom = taxYearStart(today);
+  const taxYearFrom = taxYearHere(today);
   const entries = liveEntries(ledger).filter((e) => e.entryDate <= today);
   // Opening balances brought over from another system aren't money that moved.
   const month = entries.filter((e) => e.source !== 'opening' && e.reference !== 'OPENING' && e.entryDate.slice(0, 7) === today.slice(0, 7));

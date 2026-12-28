@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Gift } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import type { CreditNote } from '../packages/storage/src/creditNotes';
@@ -85,7 +85,7 @@ export function ReferralsPanel({ contacts, by, onOpenContact, onChanged }: { con
     <section aria-label="Referrals" className="space-y-4">
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-300">
         <h2 className="flex items-center gap-2 text-sm font-bold text-white"><Gift className="h-4 w-4 text-rose-400" /> Referrals</h2>
-        <p className="mt-1">{count ? <>{count} {count === 1 ? 'customer was' : 'customers were'} sent to you, worth <strong className="text-white">{gbp(total)}</strong> invoiced before VAT.{due > 0 && <> <strong className="text-amber-300">{gbp(due)}</strong> in rewards is due.</>}</> : 'Nobody’s down as having sent you a customer yet. Open a customer and choose Add who sent them.'}</p>
+        <p className="mt-1">{count ? <>{count} {count === 1 ? 'customer was' : 'customers were'} sent to you, worth <strong className="text-white">{gbp(total)}</strong> invoiced before {taxWord()}.{due > 0 && <> <strong className="text-amber-300">{gbp(due)}</strong> in rewards is due.</>}</> : 'Nobody’s down as having sent you a customer yet. Open a customer and choose Add who sent them.'}</p>
         <p className="mt-1 text-slate-400">{data.reward ? <>Reward: {saysReward(data.reward)}, once the new customer has paid an invoice in full.</> : 'No reward is set.'} A director can change it in Management → Business set-up.</p>
       </div>
       {said && <p role="alert" className="text-xs text-rose-300">{said}</p>}

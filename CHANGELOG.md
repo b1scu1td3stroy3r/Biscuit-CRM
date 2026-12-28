@@ -29,6 +29,12 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**The right tax year, and fewer British words, outside the UK** (28 December 2026)
+- **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
+- **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.
+- Asking what you owe HMRC, or how much VAT, now says Biscuit doesn't know your country's returns.
+- Screens say GST, sales tax or tax where they said VAT. Nothing changes in the UK, except that a column in Finance headed 20% VAT now just says VAT, because not everything is at 20%.
+
 **Card payments in your own currency** (28 December 2026)
 - Card links, cards typed in, and saved cards for repeat invoices now work in the currency your company [keeps its books in](docs/home-currency.md), not only pounds. That's every one you can choose except the Chinese yuan.
 - Only for invoices in that currency. A US company can't take a card for an invoice in euros yet.
