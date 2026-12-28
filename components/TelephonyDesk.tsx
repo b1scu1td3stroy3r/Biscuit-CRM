@@ -22,6 +22,12 @@ import { Transcriber, Transcript, transcribe } from '../packages/storage/src/cal
 import { CallRules, dropEchoes, figuresOf, Line, livePrompts, Scorecard } from '../packages/storage/src/callReview';
 import { loadCards, loadRules, saveReview, sideName } from '../packages/storage/src/callReviewStore';
 import { SpeechNote, useSpeech } from './SpeechSetup';
+import { CallCampaign, CampaignPerson, loadNext, recordCampaignCall, setNoCalls } from '../packages/storage/src/callCampaigns';
+import { fillMerge, mergeValues } from '../packages/storage/src/marketing';
+import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
+import RingBack, { usePhone } from './RingBack';
+import CallCampaigns, { sayWhy } from './CallCampaigns';
+import CallFigures from './CallFigures';
 
 interface TelephonyDeskProps {
   contacts: Contact[];
@@ -34,12 +40,21 @@ interface TelephonyDeskProps {
 }
 
 type Outcome = keyof typeof CALL_LOG_OUTCOME;
+type OnList = { campaign: CallCampaign; person: CampaignPerson };
+type Tab = 'ring' | 'back' | 'campaigns' | 'figures';
 
 const PROTOCOL_KEY = 'biscuit_crm_cti_protocol';
 
 export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me, onOpenReview, sees }: TelephonyDeskProps) {
   const [protocol, setProtocol] = useState<DialProtocol>('tel');
-  const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number } | null>(null);
+  const [active, setActive] = useState<{ contact: Contact; direction: 'Outbound' | 'Inbound'; startedAt: number; from?: OnList } | null>(null);
+  const [tab, setTab] = useState<Tab>('ring');
+  const phone = usePhone(contacts);
+  const [noCalls, setNoCallsAsked] = useState(false);
+  /** The next person on a campaign, when Biscuit couldn't ring them straight away. */
+  const [upNext, setUpNext] = useState<{ contact: Contact; from: OnList } | null>(null);
+  const [business, setBusiness] = useState('us');
+  useEffect(() => { loadInvoiceSettings().then((s) => setBusiness(s.company.name || 'us')).catch(() => {}); }, []);
   const [seconds, setSeconds] = useState(0);
   const [outcome, setOutcome] = useState<Outcome>('Connected');
   const [notes, setNotes] = useState('');
@@ -92,8 +107,13 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
   // Don't leave a microphone open if the screen closes mid-call.
   useEffect(() => () => { writer.current?.t.stop(); recording.current?.cancel(); }, []);
 
-  const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound') => {
-    setActive({ contact, direction, startedAt: Date.now() });
+  const startCall = (contact: Contact, direction: 'Outbound' | 'Inbound', from?: OnList) => {
+    setActive({ contact, direction, startedAt: Date.now(), from });
+    setUpNext(null);
+    setNoCallsAsked(false);
+    setNextStep('quote');
+    setNextStepTouched(false);
+    setFollowUpOn('');
     setFeelsOff(false);
     setSeconds(0);
     setNotes('');
@@ -106,13 +126,13 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     written.current = null;
   };
 
-  const dial = (contact: Contact) => {
+  const dial = (contact: Contact, from?: OnList) => {
     const url = contact.phone ? dialUrl(protocol, contact.phone) : null;
     if (!url) {
       setNotice({ kind: 'error', text: `${contact.name}'s number doesn't look valid. Edit it on their record.` });
       return;
     }
-    startCall(contact, 'Outbound');
+    startCall(contact, 'Outbound', from);
     // An anchor click hands tel:/callto:/sip: links to the dialler without leaving Biscuit.
     const a = document.createElement('a');
     a.href = url;
@@ -203,12 +223,13 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     }
   };
 
-  const endCall = async () => {
+  const endCall = async (ringNext = false) => {
     if (!active) return;
     // Before saving the recording, which can take a while.
     const duration = Math.floor((Date.now() - active.startedAt) / 1000);
     const rec = recState === 'recording' ? await stopRecording() : saved;
-    const { contact, direction } = active;
+    const { contact, direction, from } = active;
+    const heldUp = recState === 'recording' || !!written.current;
     setActive(null);
     if (!contact.id) return;
 
@@ -229,6 +250,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       outcome: CALL_LOG_OUTCOME[outcome],
       notes: `${notes}${recNote}`.trim(),
       timestamp: now,
+      ...(from ? { campaignId: from.campaign.id } : {}),
     });
     await db.contacts.update(contact.id, { internalNotes, lastCallDuration: duration, lastCallTimestamp: now, synced: false, updatedAt: now });
     await db.outbox.add({
@@ -237,7 +259,11 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
       payload: { id: contact.id, internalNotes, lastCallDuration: duration, lastCallTimestamp: now, updatedAt: now },
       timestamp: Date.now(),
     });
-    const plan = planFollowUp(contact, nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: await ourBankHolidays() });
+    const holidays = await ourBankHolidays();
+    if (noCalls) { await setNoCalls(contact.id, true, currentUser); window.dispatchEvent(new Event('biscuit-contacts-changed')); }
+    // The campaign brings back anyone who didn't answer, so its place on the list stands in for a task.
+    if (from) await recordCampaignCall(from.person.id, CALL_LOG_OUTCOME[outcome], { notInterested: nextStep === 'not_interested', noCalls }, holidays);
+    const plan = planFollowUp(contact, noCalls ? 'none' : nextStep, { today: now, dueOn: followUpOn || undefined, assignee: currentUser, bankHolidays: holidays });
     const done = await applyFollowUp(contact.id, plan).catch(() => ({} as FollowUpDone));
     const said = written.current;
     written.current = null;
@@ -249,7 +275,15 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
     const extra = [done.taskId ? `task added: ${plan.task!.title}, due ${plan.task!.dueDate}` : '', done.stage ? `moved to ${done.stage}` : '', done.left ? `not moved to ${plan.stage} yet, still to do: ${done.left.join(', ')}` : ''].filter(Boolean).join('; ');
     setNextStepTouched(false);
     setFollowUpOn('');
-    setNotice((n) => n || { kind: 'ok', text: `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.` });
+    const logged = `Call with ${contact.name} logged (${duration}s)${extra ? `; ${extra}` : ''}.`;
+    setNotice((n) => n || { kind: 'ok', text: logged });
+    if (!from || !ringNext) return;
+    const next = await loadNext(from.campaign.id, { id: me?.id, name: currentUser }, holidays);
+    if (next.kind === 'wait') { setNotice((n) => (n?.kind === 'error' ? n : { kind: 'ok', text: `${logged} ${sayWhy(next, from.campaign)}` })); return; }
+    const on = { campaign: from.campaign, person: next.person };
+    // Browsers only open the dialler soon after a click. If saving took a while, or there's something to read first, they press Ring themselves.
+    if (!heldUp && navigator.userActivation?.isActive !== false) dial(next.contact, on);
+    else setUpNext({ contact: next.contact, from: on });
   };
 
   const saveRelay = async () => {
@@ -312,11 +346,12 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
           <div data-quick-customer={active.contact.id} className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="text-[11px] font-semibold text-slate-400">
               Outcome
-              <select value={outcome} onChange={(e) => { const o = e.target.value as Outcome; setOutcome(o); if (!nextStepTouched) setNextStep(suggestedNextStep(CALL_LOG_OUTCOME[o])); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
+              <select value={outcome} onChange={(e) => { const o = e.target.value as Outcome; setOutcome(o); if (!nextStepTouched) setNextStep(active.from && o !== 'Connected' ? 'none' : suggestedNextStep(CALL_LOG_OUTCOME[o])); }} className="block w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200">
                 <option value="Connected">Spoke with the decision maker</option>
                 <option value="Voicemail">Left voicemail</option>
                 <option value="Gatekeeper">Stopped at reception</option>
                 <option value="Busy / No Answer">Busy or no answer</option>
+                <option value="Wrong number">Wrong number</option>
               </select>
             </label>
             <label className="text-[11px] font-semibold text-slate-400">
@@ -336,6 +371,18 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
               </label>
             )}
           </div>
+
+          <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={noCalls} onChange={(e) => setNoCallsAsked(e.target.checked)} className="mt-0.5" /> <span>They asked not to be called again. This takes them off every sales campaign.</span></label>
+          {active.from && (() => {
+            const { campaign: c } = active.from, words = (t: string) => fillMerge(t, mergeValues(active.contact as any, { senderName: currentUser, businessName: business }));
+            const mail = outcome === 'Voicemail';
+            return (
+              <section aria-label="What to say" className="space-y-1 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3">
+                <h4 className="text-xs font-bold text-sky-200">{mail ? 'For their voicemail' : 'What to say'} · {c.name}</h4>
+                <p className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-sm text-slate-100">{words(mail ? c.voicemail : c.script) || 'Nothing written for this campaign.'}</p>
+              </section>
+            );
+          })()}
 
           {recordingSupported() && (
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
@@ -400,19 +447,38 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800">
             <button onClick={() => setFeelsOff(true)} className="inline-flex items-center gap-1.5 border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 font-semibold px-4 py-2 rounded-lg text-xs">
               <ShieldAlert className="w-3.5 h-3.5" /> Something feels off
             </button>
-            <button onClick={endCall} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
+            <button onClick={() => endCall()} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
               <PhoneOff className="w-3.5 h-3.5" /> End call and log it
             </button>
+            {active.from && (
+              <button onClick={() => endCall(true)} disabled={recState === 'starting' || recState === 'saving'} className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg text-xs">
+                <PhoneCall className="w-3.5 h-3.5" /> Log it and ring the next
+              </button>
+            )}
           </div>
         </div>
       )}
 
       {feelsOff && active && <CallScamHelper who={active.direction === 'Inbound' ? active.contact.company || active.contact.name : undefined} numberHeld={isUnproven(active.contact) ? undefined : active.contact.phone} onClose={() => setFeelsOff(false)} />}
 
+      {upNext && !active && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+          <p className="min-w-0 flex-1 text-xs text-emerald-100">Next on {upNext.from.campaign.name}: <b>{upNext.contact.name}</b>{upNext.contact.company ? ` (${upNext.contact.company})` : ''}</p>
+          <button onClick={() => dial(upNext.contact, upNext.from)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">Ring</button>
+          <button onClick={() => setUpNext(null)} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800">Stop here</button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Calls">{([['ring', 'Ring'], ['back', `Ring back${phone.waiting.length ? ` (${phone.waiting.length})` : ''}`], ['campaigns', 'Campaigns'], ['figures', 'Figures']] as const).map(([id, name]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${tab === id ? 'bg-slate-700 text-white' : id === 'back' && phone.waiting.length ? 'text-amber-300 hover:bg-slate-800' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>{name}</button>)}</div>
+      {tab === 'back' && <RingBack phone={phone} currentUser={currentUser} connected={status.configured} busy={!!active} onRing={(c) => dial(c)} onOpenContact={onOpenContact} />}
+      {tab === 'campaigns' && <CallCampaigns contacts={contacts} me={me} currentUser={currentUser} holidays={phone.holidays} busy={!!active} onRing={(c, campaign, person) => dial(c, { campaign, person })} onOpenContact={onOpenContact} />}
+      {tab === 'figures' && <CallFigures contacts={contacts} phone={phone} me={me} currentUser={currentUser} />}
+
+      {tab === 'ring' && <>
       {/* Dialling and phone system */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
@@ -499,6 +565,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
                     </td>
                     <td className="px-5 py-3 font-mono text-xs">
                       {c.phone ? <span className={valid ? 'text-sky-400' : 'text-amber-400'}>{valid ? toE164(c.phone) : `${c.phone} (check number)`}</span> : <span className="text-slate-500">No number</span>}
+                      {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString('en-GB')}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}
                     </td>
                     <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString('en-GB')}` : 'Never'}</td>
                     <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
@@ -516,6 +583,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
           </tbody>
         </table>
       </div>
+      </>}
     </div>
   );
 }

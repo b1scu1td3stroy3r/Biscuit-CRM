@@ -19,6 +19,7 @@ import { fillMerge, mergeValues, MergeContext, renderCampaignEmail, unsubscribeU
 import { countSend, dailyLimit, sentToday } from './campaignSender';
 import { loadRelaySettings } from './relayClient';
 import { groupFinder, groupProblems } from './customerGroups';
+import { missedCallers } from './missedCalls';
 import { fillWith, ownValue } from './ownFields';
 import { ownFields, saveOwn } from './ownFieldStore';
 import {
@@ -39,13 +40,13 @@ export function automationDevice(): string {
 export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
 
 async function world(now: Date): Promise<World> {
-  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses, fields] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray(), ownFields('customer')]);
+  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses, fields, phone] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray(), ownFields('customer'), db.phoneEvents.toArray()]);
   let find: ReturnType<typeof groupFinder> | null = null; // only worked out if something asks
   const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g, fields).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses, fields }, now.getTime()))(g) : null; };
-  return { contacts, quotes, invoices, tickets, calls, enquiries, inGroup };
+  return { contacts, quotes, invoices, tickets, calls, enquiries, inGroup, missed: missedCallers(phone, calls, contacts, now.getTime()).waiting };
 }
 /** Everything `world` reads, for a transaction. */
-const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses, db.settings];
+const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses, db.settings, db.phoneEvents];
 
 /** Switches it on here. Only what happens from now on sets it off. */
 export async function switchOn(id: string, now = new Date()): Promise<void> {
@@ -87,7 +88,7 @@ async function startRuns(a: Automation, list: Match[], at: string): Promise<numb
     const c = await db.contacts.get(m.contactId);
     if (!c || c.isDeleted) continue;
     // Stages and scores go up and down, and one automation can move someone into another's trigger.
-    if (['stage', 'lead_hot', 'joins_group'].includes(a.trigger.kind) && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
+    if (['stage', 'lead_hot', 'call_spoke', 'joins_group'].includes(a.trigger.kind) && await db.automationRuns.where('automationId').equals(a.id).filter(r => r.contactId === m.contactId && r.startedAt > rest).count()) continue;
     await db.automationRuns.add({
       id: newRecordId(), automationId: a.id, automationName: a.name, contactId: m.contactId, contactName: c.name, ref: m.ref,
       steps: a.steps, at: 0, status: 'waiting', dueAt: at, log: [{ at, text: m.key === 'by-hand' ? 'You started it' : 'Started' }], startedAt: at, updatedAt: at,

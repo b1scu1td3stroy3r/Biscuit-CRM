@@ -14,11 +14,12 @@ import type { CustomerGroup } from './customerGroups';
 import { belongsTo, daysOverdue, Invoice, isOpen } from './invoicing';
 import { scoreLeads } from './leadScore';
 import { marketingBlock, unknownMergeFields } from './marketing';
+import type { Missed } from './missedCalls';
 import type { Quote } from './quoting';
 import { fieldsOn, fillWith, OwnField, showOwn } from './ownFields';
 import type { Enquiry } from './webFormStore';
 
-export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved' | 'joins_group' | 'by_hand';
+export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved' | 'call_missed' | 'call_spoke' | 'joins_group' | 'by_hand';
 
 export const TRIGGERS: { kind: TriggerKind; label: string; hint: string }[] = [
   { kind: 'customer_added', label: 'A customer or lead is added', hint: 'Not ones imported from a file.' },
@@ -29,6 +30,8 @@ export const TRIGGERS: { kind: TriggerKind; label: string; hint: string }[] = [
   { kind: 'invoice_paid', label: 'An invoice is paid in full', hint: '' },
   { kind: 'invoice_overdue', label: 'An invoice goes overdue', hint: 'Payment reminders have their own setting in Invoices.' },
   { kind: 'ticket_resolved', label: 'A customer ticket is resolved', hint: '' },
+  { kind: 'call_missed', label: 'You miss a customer’s call', hint: 'Only when your phone system says nobody answered, and the number is on their record. Needs the relay in Calls.' },
+  { kind: 'call_spoke', label: 'Somebody speaks to a customer on the phone', hint: 'When the call’s logged. At most once every 30 days for each customer.' },
   { kind: 'joins_group', label: 'Someone comes into a group', hint: 'At most once every 30 days for each customer. People already in it don’t count: use Start for… for them.' },
   { kind: 'by_hand', label: 'I choose who', hint: 'Nothing starts it by itself. Once it’s on, use Start for… to pick a group or a customer.' },
 ];
@@ -40,6 +43,7 @@ export type Condition =
   | { kind: 'value_at_least'; amount: number }
   | { kind: 'quote_unanswered' }
   | { kind: 'invoice_unpaid' }
+  | { kind: 'not_rung_back' }
   /** What a customer has done. About the quote or invoice that set it off, or else anything since they started. */
   | { kind: 'quote_accepted' | 'quote_declined' | 'invoice_paid' | 'bought' | 'in_touch' };
 
@@ -115,7 +119,7 @@ export interface AutomationRun {
   updatedAt: string;
 }
 
-export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
+export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Callers nobody has got back to (missedCalls.ts). */ missed?: Missed[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
 
 /** More new matches than this in one go is an import or a first sync, not a day's work. */
 export const SURGE = 25;
@@ -186,6 +190,17 @@ STARTERS.push({
     { kind: 'email', subject: 'I’ll leave it there', body: letter('This is my last email about it, so I don’t fill up your inbox. If you need us, just reply and I’ll pick it up from there.'), service: false },
     { kind: 'wait', amount: 3, unit: 'days' },
     { kind: 'task', title: 'Call {{name}} to catch up', dueInDays: 2 },
+  ) }),
+});
+
+STARTERS.push({
+  title: 'Never lose a missed call', about: 'Email them to say sorry, add a task to ring back, and add an urgent one if nobody has after four hours.',
+  make: () => newAutomation(undefined, { name: 'Never lose a missed call', trigger: { kind: 'call_missed' }, steps: steps(
+    { kind: 'email', subject: 'Sorry we missed your call', body: letter('Sorry we missed your call just now. We’ll ring you back as soon as we can. If it’s easier, reply to this email and tell me what you need.'), service: true },
+    { kind: 'task', title: 'Ring back {{name}}', dueInDays: 0 },
+    { kind: 'wait', amount: 4, unit: 'hours' },
+    { kind: 'only_if', condition: { kind: 'not_rung_back' } },
+    { kind: 'task', title: 'URGENT: nobody has rung {{name}} back', dueInDays: 0 },
   ) }),
 });
 
@@ -263,6 +278,7 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
     if (isCheck(s)) {
       if (s.condition.kind === 'quote_unanswered' && a.trigger.kind !== 'quote_sent') out.push(`${at}“no answer to the quote” needs the automation to start when a quote is sent.`);
       if (s.condition.kind === 'invoice_unpaid' && a.trigger.kind !== 'invoice_overdue') out.push(`${at}“invoice still unpaid” needs the automation to start when an invoice goes overdue.`);
+      if (s.condition.kind === 'not_rung_back' && a.trigger.kind !== 'call_missed') out.push(`${at}“nobody has rung them back” needs the automation to start when you miss a call.`);
       if ((s.condition.kind === 'in_group' || s.condition.kind === 'not_in_group') && gone(s.condition.groupId)) out.push(`${at}choose a group.`);
       if (s.condition.kind === 'source_is' && !s.condition.source.trim()) out.push(`${at}choose a lead source.`);
     }
@@ -292,6 +308,9 @@ export function matches(a: Pick<Automation, 'trigger'>, w: World, at: string): M
     case 'quote_accepted': for (const q of w.quotes) if (q.status === 'accepted' || q.status === 'converted') add(`accepted:${q.id}`, known(q.contactId), q.id); break;
     case 'invoice_paid': for (const i of w.invoices) if (i.status === 'paid' && !i.importedFrom) add(`paid:${i.id}`, invoiced(i), i.id); break;
     case 'invoice_overdue': for (const i of w.invoices) if (daysOverdue(i, today) > 0) add(`overdue:${i.id}`, invoiced(i), i.id); break;
+    case 'call_missed': for (const m of w.missed ?? []) if (m.sure) add(`missed:${m.key}`, known(m.contact?.id), m.key); break;
+    // Two days is plenty to notice one in, and keeps the list of what's been seen short.
+    case 'call_spoke': for (const l of w.calls) if (l.outcome === 'Spoke with DM' && Date.parse(l.timestamp) > Date.parse(at) - 2 * 86_400_000) add(`spoke:${l.id}`, known(l.contactId)); break;
     case 'ticket_resolved': for (const t of w.tickets) if (t.status === 'Resolved') add(`ticket:${t.id}`, known(t.contactId), t.id); break;
   }
   return out;
@@ -311,6 +330,7 @@ export function holds(c: Condition, contact: Contact, run: Asked, w: World, trig
     case 'in_group': case 'not_in_group': { const l = w.inGroup?.(c.groupId); return !!l && l.some(x => x.id === contact.id) === (c.kind === 'in_group'); }
     case 'value_at_least': return (Number(contact.dealValue) || 0) >= c.amount;
     case 'quote_unanswered': return w.quotes.some(q => q.id === ref && q.status === 'sent');
+    case 'not_rung_back': return !!w.missed?.some(m => m.key === ref);
     case 'invoice_unpaid': return w.invoices.some(i => i.id === ref && isOpen(i));
     case 'quote_accepted': case 'quote_declined': {
       const is = decided(c.kind === 'quote_accepted' ? 'accepted' : 'declined');
@@ -363,6 +383,7 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
     case 'value_at_least': return `their deal is worth £${c.amount.toLocaleString('en-GB')} or more`;
     case 'quote_unanswered': return 'they haven’t answered the quote';
     case 'invoice_unpaid': return 'the invoice is still unpaid';
+    case 'not_rung_back': return 'nobody has rung them back';
     case 'quote_accepted': return 'they accept a quote';
     case 'quote_declined': return 'they turn a quote down';
     case 'invoice_paid': return 'they pay an invoice';
@@ -408,7 +429,7 @@ export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Ask
 
 const GOING = new Set<RunStatus>(['waiting', 'working', 'review']);
 /** Steps that ask about the quote or invoice that set it off, so it can't be started any other way. */
-export const canStartByHand = (a: Pick<Automation, 'steps'>) => !allSteps(a.steps).some(({ step: s }) => isCheck(s) && (s.condition.kind === 'quote_unanswered' || s.condition.kind === 'invoice_unpaid'));
+export const canStartByHand = (a: Pick<Automation, 'steps'>) => !allSteps(a.steps).some(({ step: s }) => isCheck(s) && (s.condition.kind === 'quote_unanswered' || s.condition.kind === 'invoice_unpaid' || s.condition.kind === 'not_rung_back'));
 
 /** Who'd start if you chose these people, and why the rest wouldn't. */
 export function whoStarts(a: Automation, chosen: Contact[], runs: AutomationRun[], suppressed: Set<string>, o: { busyToo: boolean }, now = Date.now()): { start: Contact[]; left: { contact: Contact; why: string }[]; noEmail: Contact[] } {

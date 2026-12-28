@@ -68,6 +68,8 @@ export interface CallEvent {
   direction: 'inbound' | 'outbound' | 'unknown';
   /** ringing, answered or ended, as best the payload says. */
   status: 'ringing' | 'answered' | 'ended' | 'unknown';
+  /** The phone system said outright that nobody answered. */
+  missed?: boolean;
 }
 
 const FROM_KEYS = ['from', 'caller', 'callerid', 'caller_id', 'callernumber', 'caller_number', 'cli', 'callingnumber', 'calling_number', 'ani', 'from_number', 'fromnumber', 'source', 'phonenumber', 'phone_number', 'number'];
@@ -130,7 +132,8 @@ export function parseCallEvent(body: string, contentType = ''): CallEvent | null
 
   const statusRaw = (pick(flat, STATUS_KEYS) || '').toLowerCase();
   // Endings first: "no-answer" and "missed" mean over, even though they mention answering.
-  const status: CallEvent['status'] = /^(?!.*pending).*(end|complete|hangup|hang_up|disconnect|finish|missed|busy|no-answer|no_answer|failed|cancel)/.test(statusRaw)
+  const missed = /missed|no[-_ ]?answer|un-?answered|not[-_ ]?answered|abandon|voicemail|busy|cancel/.test(statusRaw);
+  const status: CallEvent['status'] = missed || /^(?!.*pending).*(end|complete|hangup|hang_up|disconnect|finish|missed|busy|no-answer|no_answer|failed|cancel)/.test(statusRaw)
     ? 'ended'
     : /answer|connect|progress|bridged|established/.test(statusRaw)
       ? 'answered'
@@ -147,6 +150,7 @@ export function parseCallEvent(body: string, contentType = ''): CallEvent | null
     callerName: pick(flat, NAME_KEYS),
     direction,
     status,
+    ...(missed ? { missed } : {}),
   };
 }
 
@@ -164,4 +168,5 @@ export const CALL_LOG_OUTCOME = {
   Voicemail: 'Left Voicemail',
   Gatekeeper: 'Gatekeeper Block',
   'Busy / No Answer': 'Busy / No Answer',
+  'Wrong number': 'Wrong Number',
 } as const;
