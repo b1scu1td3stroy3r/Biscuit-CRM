@@ -1194,7 +1194,7 @@ export default function FinanceDesk({
             { id: 'year', label: 'Year' },
             { id: 'last_year', label: 'Last Year' }
           ].map(tf => (
-            <button
+            <button aria-pressed={timeframe === tf.id}
               key={tf.id}
               onClick={() => setTimeframe(tf.id as TimeframeFilter)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
@@ -1404,12 +1404,12 @@ export default function FinanceDesk({
 
                   return (
                     <tr key={contact.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-3 align-middle">
+                      <th scope="row" className="py-3 px-3 align-middle">
                         <div className="font-bold text-white">{contact.company || contact.name}</div>
                         <div className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
                           <span className="text-purple-300">{contact.accountNumber}</span>{contact.crn && ` · CRN ${contact.crn}`}
                         </div>
-                      </td>
+                      </th>
                       <td data-label="Companies House" className="py-3 px-3 align-middle">
                         {contact.companyHouseStatus ? (
                           <button onClick={() => setChSelectedContact(contact)} className="block space-y-0.5 text-left">
@@ -1516,7 +1516,7 @@ export default function FinanceDesk({
                   const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition';
                   return (
                     <tr key={row.key} className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:p-4 hover:bg-slate-800/40 transition">
-                      <td className="md:py-3 md:px-4 font-bold text-white">{row.customer}</td>
+                      <th scope="row" className="md:py-3 md:px-4 font-bold text-white">{row.customer}</th>
                       <td className="md:py-3 md:px-4 max-md:order-2 font-mono text-purple-300 whitespace-nowrap">{row.number || '—'}</td>
                       <td className="md:py-3 md:px-4 max-md:order-3 max-md:text-right">
                         <span className={`px-2 py-0.5 rounded text-xs font-bold border whitespace-nowrap ${
@@ -1637,7 +1637,7 @@ export default function FinanceDesk({
                   <tbody className="divide-y divide-slate-800/60 bg-slate-900/60 font-mono">
                     {pendingPayables.map(tx => (
                       <tr key={tx.id} className="hover:bg-slate-800/40 transition">
-                        <td className="py-3 px-4 font-bold text-purple-300">{tx.reference}</td>
+                        <th scope="row" className="py-3 px-4 font-bold text-purple-300">{tx.reference}</th>
                         <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}</td>
                         <td className="py-3 px-4 text-right text-slate-200">{homeSign()}{tx.netAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{tx.vatAmount.toFixed(2)}</td>
@@ -1741,7 +1741,7 @@ export default function FinanceDesk({
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400 font-semibold">Ledger Filter:</span>
               {(['all', 'incomings', 'outgoings'] as LedgerFilter[]).map(f => (
-                <button
+                <button aria-pressed={ledgerFilter === f}
                   key={f}
                   onClick={() => setLedgerFilter(f)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition capitalize ${
@@ -2112,10 +2112,10 @@ export default function FinanceDesk({
                 <tbody className="divide-y divide-slate-800/60 font-mono">
                   {giftAidClaims.map(claim => (
                     <tr key={claim.id || claim.donorName} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3.5 px-4 font-sans">
+                      <th scope="row" className="py-3.5 px-4 font-sans">
                         <span className="font-bold text-slate-200 block">{claim.donorName}</span>
                         <span className="text-[11px] text-slate-500">{claim.donorAddress}</span>
-                      </td>
+                      </th>
                       <td className="py-3.5 px-4 text-slate-300 uppercase">{claim.donorPostcode}</td>
                       <td className="py-3.5 px-4 text-slate-400">{claim.donationDate}</td>
                       <td className="py-3.5 px-4 text-right font-bold text-white">{homeSign()}{claim.donationAmount.toFixed(2)}</td>
@@ -2319,7 +2319,7 @@ export default function FinanceDesk({
 
             {/* Payment Method Selector */}
             <div className="grid grid-cols-2 gap-3">
-              <button
+              <button aria-pressed={payMethod === 'Bank Transfer'}
                 type="button"
                 onClick={() => setPayMethod('Bank Transfer')}
                 className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
@@ -2335,7 +2335,7 @@ export default function FinanceDesk({
                 </div>
               </button>
 
-              <button
+              <button aria-pressed={payMethod === 'Corporate Card'}
                 type="button"
                 onClick={() => setPayMethod('Corporate Card')}
                 className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
@@ -2849,7 +2849,7 @@ export default function FinanceDesk({
             </div>
 
             <div className="p-4 border-b border-slate-800 flex gap-2">
-              <button
+              <button aria-pressed={reportType === 'pnl'}
                 type="button"
                 onClick={() => setReportType('pnl')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
@@ -2858,7 +2858,7 @@ export default function FinanceDesk({
               >
                 Profit & Loss (P&L)
               </button>
-              <button
+              <button aria-pressed={reportType === 'balanceSheet'}
                 type="button"
                 onClick={() => setReportType('balanceSheet')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${

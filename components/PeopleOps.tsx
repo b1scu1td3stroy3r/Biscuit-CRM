@@ -80,13 +80,13 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setView('checklists')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'checklists' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'checklists'} onClick={() => setView('checklists')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'checklists' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <ClipboardList className="w-4 h-4" /> Starters & leavers ({open.length})
         </button>
-        <button onClick={() => setView('compliance')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'compliance' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'compliance'} onClick={() => setView('compliance')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'compliance' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <ShieldCheck className="w-4 h-4" /> Compliance & training ({current.length})
         </button>
-        <button onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+        <button aria-pressed={view === 'vacancies'} onClick={() => setView('vacancies')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${view === 'vacancies' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
           <UserPlus className="w-4 h-4" /> Vacancies
         </button>
       </div>
@@ -257,7 +257,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
                     const left = !activeIds.has(r.employeeId);
                     return (
                       <tr key={r.id} className={left ? 'opacity-50' : ''}>
-                        <td className="p-2.5 text-slate-200">{r.employeeName}{left ? ' (left)' : ''}</td>
+                        <th scope="row" className="p-2.5 text-slate-200">{r.employeeName}{left ? ' (left)' : ''}</th>
                         <td className="p-2.5 text-slate-300">{r.title}<span className="text-slate-500"> · {COMPLIANCE_KINDS.find(k => k.kind === r.kind)?.label}</span></td>
                         <td className="p-2.5 text-slate-400">{r.completedOn ? ukDate(r.completedOn) : '—'}</td>
                         <td className="p-2.5 text-slate-400">{r.expiresOn ? ukDate(r.expiresOn) : 'Never'}</td>

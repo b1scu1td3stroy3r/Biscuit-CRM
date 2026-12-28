@@ -10,6 +10,19 @@
 - A sale goes in the books on the business's own day. A ticket bought in Auckland in the morning used to count the day before.
 - It hasn't been tried with a real Stripe account.
 
+**Team sync can work with two folders** (28 December 2026)
+- Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
+- If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
+
+**Tried with a screen reader** (28 December 2026)
+- Biscuit was used with Orca, a real screen reader, and no mouse: adding a customer, invoices, quotes, tasks, money and the Display settings. These came out of it.
+- About 80 tabs and filters, such as **Overdue** on Invoices, only showed which one was on by its colour. Now it's said too.
+- Buttons in an invoice's row say whose it is: "Resend INV-0004", not "Resend". In other lists the row's name is read out as you reach it.
+- Saving a customer says so. Errors and notices on ten more screens are read out when they appear.
+- The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
+- **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
+- The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
 - **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.
@@ -80,7 +93,7 @@
 - Every kind of record that team sync shares now says which folder it will belong in, and the sync engine refuses to send one to the wrong place. Teams still have one folder, and nothing looks different. See [the plan](docs/folders-plan.md).
 
 **Team sync asks only for what's new** (28 December 2026)
-- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
+- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It works on a real SharePoint site, but hasn't been tried on a real Google account.
 - It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
 - On Google, a file whose contents were changed after Biscuit listed it is refused, so it can't pass as a colleague's.
 - The live check says whether it works on your account. See [how it works](docs/sync-and-access.md#asking-only-for-whats-new).

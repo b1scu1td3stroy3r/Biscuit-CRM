@@ -333,7 +333,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   return (
     <div className="space-y-4">
       {notice && (
-        <div className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${notice.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
+        <div role="status" className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${notice.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
           <span>{notice.text}</span>
           <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
         </div>
@@ -378,7 +378,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
             {dueReminders.slice(0, 8).map(({ inv, stage }) => (
               <div key={inv.id} className="flex items-center justify-between text-[11px] text-slate-300">
                 <span><b className="font-mono">{inv.number}</b> · {inv.customerName} · {formatMoney(invoiceTotals(inv).balance, inv.currency)} · {STAGE_LABELS[stage]}</span>
-                {canEdit && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
+                {canEdit && <button aria-label={`Send ${inv.number} a reminder`} disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Send</button>}
               </div>
             ))}
           </div>
@@ -389,7 +389,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
           {(['open', 'overdue', 'draft', 'paid', 'all'] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)} className={`${btn} ${filter === f ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'}`}>
+            <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)} className={`${btn} ${filter === f ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'}`}>
               {f === 'open' ? 'Open' : f === 'overdue' ? 'Overdue' : f === 'draft' ? 'Drafts' : f === 'paid' ? 'Paid' : 'All'}
             </button>
           ))}
@@ -479,7 +479,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 const hold = c ? canTakeOrder(c as any, all, settings.credit, t) : { ok: true, reasons: [] };
                 return (
                   <tr key={inv.id} className="hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3 font-mono font-bold text-purple-300">{inv.number || '—'}</td>
+                    <th scope="row" className="py-2.5 px-3 font-mono font-bold text-purple-300">{inv.number || <><span aria-hidden="true">—</span><span className="sr-only">Draft</span></>}</th>
                     <td className="py-2.5 px-3">
                       <div className="font-bold text-white flex items-center gap-1.5">
                         {inv.customerName || <span className="text-slate-500">No customer</span>}
@@ -501,17 +501,17 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                     <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
                     <td className="py-2.5 px-3">
                       <div className="flex flex-wrap gap-1 md:justify-end">
-                      {inv.status === 'draft' && canEdit && <button onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
-                      {inv.status === 'draft' && canEdit && <button onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
-                      <button onClick={() => setTalking(inv.id)} title="Messages about this invoice" aria-label={`Messages about ${inv.number || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><MessagesSquare className="w-3.5 h-3.5" /></button>
-                      {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
+                      {inv.status === 'draft' && canEdit && <button aria-label={`Edit ${inv.number || inv.customerName || 'this draft'}`} onClick={() => setEditing(inv)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>Edit</button>}
+                      {inv.status === 'draft' && canEdit && <button aria-label={`Issue ${inv.number || inv.customerName || 'this draft'}`} onClick={() => handleIssue(inv)} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}>Issue</button>}
+                      <button onClick={() => setTalking(inv.id)} title="Messages about this invoice" aria-label={`Messages about ${inv.number || inv.customerName || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><MessagesSquare className="w-3.5 h-3.5" /></button>
+                      {inv.status !== 'void' && <button onClick={() => handlePdf(inv)} title="Download PDF" aria-label={`Download PDF of ${inv.number || inv.customerName || 'this draft'}`} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><Download className="w-3.5 h-3.5" /></button>}
                       {canEdit && (inv.status === 'draft' || isOpen(inv)) && (
-                        <button disabled={busy === inv.id} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
+                        <button disabled={busy === inv.id} aria-label={`${inv.sentAt ? 'Resend' : 'Send'} ${inv.number || inv.customerName || 'this draft'}`} onClick={() => handleSend(inv)} className={`${btn} bg-indigo-600 hover:bg-indigo-500 text-white`}><Mail className="w-3.5 h-3.5" /> {inv.sentAt ? 'Resend' : 'Send'}</button>
                       )}
-                      {canEdit && isOpen(inv) && <button onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
-                      {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
-                      {canEdit && next && <button disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
-                      {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
+                      {canEdit && isOpen(inv) && <button aria-label={`Payment for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => setPaying(inv)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}><Check className="w-3.5 h-3.5" /> Payment</button>}
+                      {canEdit && stripe?.connected && canHaveLink(inv) && <button disabled={busy === inv.id} aria-label={`Card link for ${inv.number || inv.customerName || 'this draft'}`} onClick={() => makeLink(inv)} title="Copy a link to pay this by card" className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Card link</button>}
+                      {canEdit && next && <button aria-label={`${STAGE_LABELS[next]} for ${inv.number || inv.customerName || 'this draft'}`} disabled={busy === inv.id} onClick={() => handleRemind(inv)} className={`${btn} bg-rose-600/80 hover:bg-rose-500 text-white`}><Bell className="w-3.5 h-3.5" /> {STAGE_LABELS[next]}</button>}
+                      {canEdit && inv.status !== 'void' && inv.status !== 'paid' && <button onClick={() => handleVoid(inv)} title={inv.status === 'draft' ? 'Delete draft' : 'Void'} aria-label={inv.status === 'draft' ? `Delete draft ${inv.customerName || ''}`.trim() : `Void ${inv.number}`} className={`${btn} bg-slate-800 hover:bg-rose-900/50 text-slate-400`}><Trash2 className="w-3.5 h-3.5" /></button>}
                       </div>
                     </td>
                   </tr>
@@ -699,7 +699,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
           )}
         </div>
       </div>
-      {rateMsg && <p className="text-[11px] text-slate-400 mt-1">{rateMsg}</p>}
+      {rateMsg && <p role="status" className="text-[11px] text-slate-400 mt-1">{rateMsg}</p>}
 
       <div className="mt-4 space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">

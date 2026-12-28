@@ -350,19 +350,19 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-            <button
+            <button aria-pressed={activeTab === 'kanban'}
               onClick={() => setActiveTab('kanban')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'kanban' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               <LifeBuoy className="w-3.5 h-3.5" /> Technician Pipeline
             </button>
-            <button
+            <button aria-pressed={activeTab === 'audits'}
               onClick={() => setActiveTab('audits')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'audits' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               <BarChart3 className="w-3.5 h-3.5" /> Figures by period
             </button>
-            <button
+            <button aria-pressed={activeTab === 'governance'}
               onClick={() => setActiveTab('governance')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'governance' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
@@ -518,7 +518,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
           <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
             <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
               {(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'ytd'] as AuditHorizon[]).map((hz) => (
-                <button
+                <button aria-pressed={auditHorizon === hz}
                   key={hz}
                   onClick={() => setAuditHorizon(hz)}
                   className={`px-3 py-1.5 rounded-lg capitalize font-semibold transition ${auditHorizon === hz ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
@@ -593,7 +593,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 <tbody className="divide-y divide-slate-800/80 font-mono text-[11px]">
                   {auditedTickets.map((t) => (
                     <tr key={t.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 font-bold text-slate-200">{t.ticketNumber}</td>
+                      <th scope="row" className="py-3 px-4 font-bold text-slate-200">{t.ticketNumber}</th>
                       <td className="py-3 px-4 font-sans text-slate-300">{t.category}</td>
                       <td className="py-3 px-4">{getPriorityBadge(t.priority)}</td>
                       <td className="py-3 px-4 font-sans text-slate-300">

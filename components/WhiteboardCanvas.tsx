@@ -275,7 +275,7 @@ export default function WhiteboardCanvas({ me }: { me: EmployeeProfile }) {
         )}
         <ul className="space-y-1">
           {boards.map((b) => (
-            <li key={b.id}><button onClick={() => open(b)} className={`w-full text-left px-3 py-2 rounded-lg text-xs border ${board?.id === b.id ? 'bg-amber-500/15 border-amber-500/30 text-amber-200' : 'border-transparent text-slate-300 hover:bg-slate-900'}`}>{b.name}<span className="block text-[10px] text-slate-500">{scopeLabel(b.scope, people)} · {b.items.length} items</span></button></li>
+            <li key={b.id}><button aria-pressed={board?.id === b.id} onClick={() => open(b)} className={`w-full text-left px-3 py-2 rounded-lg text-xs border ${board?.id === b.id ? 'bg-amber-500/15 border-amber-500/30 text-amber-200' : 'border-transparent text-slate-300 hover:bg-slate-900'}`}>{b.name}<span className="block text-[10px] text-slate-500">{scopeLabel(b.scope, people)} · {b.items.length} items</span></button></li>
           ))}
         </ul>
         {boards.length === 0 && !newBoard && <p className="text-[11px] text-slate-500">No boards yet. Make one for your team, your department or just you.</p>}
@@ -289,7 +289,7 @@ export default function WhiteboardCanvas({ me }: { me: EmployeeProfile }) {
                 {TOOLS.map((t) => <button key={t.id} title={t.label} aria-label={t.label} aria-pressed={tool === t.id} onClick={() => setTool(t.id)} className={`p-1.5 rounded-md ${tool === t.id ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`}>{t.icon}</button>)}
               </div>
               <div className="flex gap-1" aria-label="Colour">
-                {COLORS.map((c) => <button key={c} aria-label={`Colour ${c}`} onClick={() => { setColor(c); if (selected.length) commit(items.map((i) => (sel.includes(i.id) && i.type !== 'text' ? { ...i, color: c } : i))); }} className={`w-5 h-5 rounded-full border ${color === c ? 'border-white' : 'border-slate-700'}`} style={{ background: c }} />)}
+                {COLORS.map((c) => <button aria-pressed={color === c} key={c} aria-label={`Colour ${c}`} onClick={() => { setColor(c); if (selected.length) commit(items.map((i) => (sel.includes(i.id) && i.type !== 'text' ? { ...i, color: c } : i))); }} className={`w-5 h-5 rounded-full border ${color === c ? 'border-white' : 'border-slate-700'}`} style={{ background: c }} />)}
               </div>
               <div className="flex gap-0.5 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
                 <button title="Undo (Ctrl+Z)" aria-label="Undo" onClick={() => { const prev = undo.current.pop(); if (prev) { redo.current.push(items); commit(prev, false); } }} className="p-1.5 rounded-md text-slate-300 hover:bg-slate-800"><Undo2 className="w-4 h-4" /></button>
