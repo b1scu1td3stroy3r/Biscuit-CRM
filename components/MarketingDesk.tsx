@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, AlertTriangle, BarChart3, Mail, Pause, Play, Plus, Globe, Send, ShieldCheck, Trash2, Users, X, Zap, Star, Gift, BadgePercent, Share2 } from 'lucide-react';
 import { db, Contact } from '../packages/storage/src/db';
 import {
   CONSENT_LABELS, Campaign, Consent, MERGE_FIELDS, Suppression, buildRecipients, campaignCode, campaignResult, newCampaign,
@@ -21,6 +21,7 @@ import { dailyLimit, sendCampaign, sentToday, SendProgress } from '../packages/s
 import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { resubscribe, suppress } from '../packages/storage/src/unsubscribes';
 import { loadIdentity } from '../packages/storage/src/identity';
+import FindCompanies from './FindCompanies';
 import Automations from './Automations';
 import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
@@ -40,7 +41,7 @@ import type { Enquiry } from '../packages/storage/src/webFormStore';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
-export const LEAD_SOURCES = ['Website', 'Referral', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Other'];
+export const LEAD_SOURCES = ['Website', 'Referral', 'Event', 'Cold call', 'Phone call', 'Social media', 'Advert', 'Existing customer', 'Companies House', 'Other'];
 
 function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
   const [rows, setRows] = useState<T[] | undefined>(undefined);
@@ -59,7 +60,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
   const campaigns = useLive<Campaign>(() => db.campaigns.toArray());
   const suppressions = useLive<Suppression>(() => db.marketingSuppressions.toArray());
   const invoices = useLive<Invoice>(() => db.invoices.toArray());
-  const [tab, setTab] = useState<'campaigns' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'find' | 'website' | 'events' | 'social' | 'forms' | 'surveys' | 'automations' | 'groups' | 'referrals' | 'loyalty' | 'audience' | 'results'>('campaigns');
   const [editing, setEditing] = useState<Campaign | null>(null);
   const [mail, setMail] = useState<MailStatus>({ provider: null, canSend: false });
   const [business, setBusiness] = useState({ name: '', address: '' });
@@ -83,7 +84,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           <p className="text-xs text-slate-400 mt-1">Campaigns go out from your own {mail.provider === 'microsoft' ? 'Outlook' : mail.provider === 'google' ? 'Gmail' : 'mailbox'}. Consent and unsubscribes are kept here, and results are traced to paid invoices.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {([['campaigns', 'Campaigns', Send], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
+          {([['campaigns', 'Campaigns', Send], ['find', 'Find companies', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
             <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
@@ -105,6 +106,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
           onOpen={setEditing}
         />
       )}
+      {tab === 'find' && <FindCompanies me={me} onAdded={onDataChanged} onOpenContact={onOpenContact} />}
       {tab === 'website' && <Website me={me} />}
       {tab === 'events' && <Happenings canSend={mail.canSend} money={money} />}
       {tab === 'social' && <SocialPosts by={by} />}

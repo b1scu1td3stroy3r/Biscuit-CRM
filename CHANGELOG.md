@@ -6,6 +6,11 @@
 - Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
 - If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
 
+**Find companies to sell to** (28 December 2026)
+- Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
+- It marks companies that are customers already and won't add one twice.
+- It's free. The register has no phone numbers, emails or websites, and no sole traders.
+
 **Formulas, and your own lead scoring** (28 December 2026)
 - Management → Business set-up: add fields that work themselves out, such as an area, a commission or the days until a renewal. They show on customers, jobs, stock and suppliers, and customers' ones work in groups, automations and downloads. ([guide](docs/your-own-fields.md#fields-that-work-themselves-out))
 - Score leads your way: change Biscuit's points, and add rules about your own fields. It shows who'd move before you save. Hot still only means someone's said they'll order.

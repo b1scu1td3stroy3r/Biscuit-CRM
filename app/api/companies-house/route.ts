@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { companySearchProblem } from '../../../lib/companySearch';
+import { cleanFinds, finderQuery, readFinder } from '../../../packages/storage/src/companyFinder';
 import { cleanProfile, companyNumber } from '../../../packages/storage/src/companyFacts';
 
 export async function GET(request: Request) {
@@ -7,7 +8,8 @@ export async function GET(request: Request) {
   const q = searchParams.get('q');
 
   const asked = searchParams.get('number');
-  if (!q && asked === null) {
+  const read = searchParams.has('find') ? readFinder(searchParams) : null;
+  if (!q && asked === null && !read) {
     return NextResponse.json({ items: [] });
   }
 
@@ -17,6 +19,9 @@ export async function GET(request: Request) {
   // Only ever a company number, so nothing typed can lead the request anywhere else.
   const number = asked === null ? null : companyNumber(asked);
   if (asked !== null && !number) return NextResponse.json({ error: 'That isn’t a company number.' }, { status: 400 });
+
+  if (read && 'problem' in read) return NextResponse.json({ error: read.problem }, { status: 400 });
+  const wanted = read && 'sic' in read ? read : null;
 
   try {
     // Trim and drop stray quotes: keys pasted into a dashboard often pick up a space or line break.
@@ -35,11 +40,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const res = await fetch(`https://api.company-information.service.gov.uk/${number ? `company/${encodeURIComponent(number)}` : `search/companies?q=${encodeURIComponent(q || '')}`}`, {
+    const res = await fetch(`https://api.company-information.service.gov.uk/${wanted ? `advanced-search/companies?${finderQuery(wanted)}` : number ? `company/${encodeURIComponent(number)}` : `search/companies?q=${encodeURIComponent(q || '')}`}`, {
       headers: {
         Authorization: `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}`,
       },
     });
+    if (wanted && res.status === 404) return NextResponse.json({ found: [], total: 0 }); // how it says there are none
     if (number && res.status === 404) return NextResponse.json({ error: 'Companies House has no company with that number.' }, { status: 404 });
     if (res.status === 429) return NextResponse.json({ error: 'Companies House is busy. Try again in a few minutes.' }, { status: 429 });
     if (!res.ok) {
@@ -57,6 +63,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: `Companies House returned an error (${res.status})${message ? `: ${String(message).slice(0, 200)}` : ''}.` }, { status: 502 });
     }
     const data = await res.json();
+    if (wanted) return NextResponse.json(cleanFinds(data));
     if (!number) return NextResponse.json(data);
     const company = cleanProfile(data);
     return company ? NextResponse.json({ company }) : NextResponse.json({ error: 'Companies House sent something Biscuit couldn’t read.' }, { status: 502 });
