@@ -14,10 +14,10 @@ const S = (x: Partial<Site> = {}): Site => ({ id: 'site', name: 'Oak', tagline: 
 const P = (slug: string, x: Partial<WebPage> = {}): WebPage => ({ id: slug || 'home', slug, title: slug || 'Home', heading: '', intro: 'Hello', about: 'About it', menu: true, draft: false, order: 1, blocks: [], updatedAt: 'a', ...x });
 const N = (slug: string, day: string, x: Partial<WebPage> = {}) => P(slug, { kind: 'news', day, menu: false, order: 0, id: `n-${slug}`, ...x });
 const list = (most: number) => ({ id: `l${most}`, kind: 'news' as const, title: 'Latest', most });
-const world = (x: Partial<World> = {}): World => ({ today: '2027-01-10', forms: [{ id: 'f1', name: 'Quote', url: `${R}/f/f1`, booking: true }, { id: 'f2', name: 'Plain', url: `${R}/f/f2`, booking: false }], help: `${R}/help`, jobs: [{ id: 'j1', title: 'Fitter', url: `${R}/f/j1`, about: 'Leeds · Full time', closes: '2027-01-31' }], ...x });
+const world = (x: Partial<World> = {}): World => ({ today: '2027-01-10', forms: [{ id: 'f1', name: 'Quote', url: `${R}/f/f1`, booking: true }, { id: 'f2', name: 'Plain', url: `${R}/f/f2`, booking: false }], help: `${R}/help`, jobs: [{ id: 'j1', title: 'Fitter', url: `${R}/f/j1`, about: 'Leeds · Full time', closes: '2027-01-31' }], events: [], ...x });
 const text = (files: { path: string; data: any }[], path: string) => String(files.find((f) => f.path === path)?.data);
 const says = (l: { text: string }[]) => l.map((x) => x.text).join(' ');
-beforeEach(async () => { for (const k of Object.keys(store)) delete store[k]; await Promise.all([db.website, db.webPages, db.webPics, db.settings, db.webForms, db.vacancies, db.helpArticles, db.socialPosts, db.socialPics].map((t: any) => t.clear())); });
+beforeEach(async () => { for (const k of Object.keys(store)) delete store[k]; await Promise.all([db.website, db.webPages, db.webPics, db.settings, db.webForms, db.vacancies, db.helpArticles, db.socialPosts, db.socialPics, db.happenings, db.guests].map((t: any) => t.clear())); });
 
 describe('news', () => {
   const pages = [P('', { blocks: [list(3)] }), P('news', { title: 'News', blocks: [list(0)] }), N('a', '2027-01-01'), N('b', '2027-01-03'), N('c', '2027-01-02'), N('d', '2027-01-04', { title: '<b>D' }), N('later', '2027-02-01', { title: 'EARLY' }), N('dr', '2027-01-01', { title: 'DRAFTED', draft: true })];
@@ -112,6 +112,17 @@ describe('their pages in Biscuit', () => {
     expect(jobsNow(world({ today: '2027-01-31' }))).toHaveLength(1);
     expect(text(await buildSite(S(), all, [], world({ jobs: [{ id: 'x', title: '<i>T', url: `${R}/f/x`, about: '<i>A', closes: '' }] })), 'index.html')).not.toContain('<i>');
     expect(says(checkSite(S(), all, [], world()).could)).toMatch(/“Fitter” closes on 31 January/);
+  });
+  it('events come off when they’re over', async () => {
+    const e = (id: string, start: number, last: string) => ({ id, title: `<i>${id}`, url: `${R}/e/${id}`, when: 'Saturday', where: 'Leeds', start, last }), w = (today: string) => world({ today, events: [e('late', 2, '2027-02-20'), e('soon', 1, '2027-01-20')] }), all = [P('', { blocks: [{ id: 'e', kind: 'events', title: 'Coming up' }] })];
+    const h = text(await buildSite(S(), all, [], w('2027-01-20')), 'index.html'); expect([...h.matchAll(/\/e\/(\w+)"/g)].map((m) => m[1])).toEqual(['soon', 'late']); expect(h).not.toContain('<i>');
+    expect(text(await buildSite(S(), all, [], w('2027-01-21')), 'index.html')).not.toContain('soon'); expect(text(await buildSite(S(), all, [], w('2027-03-01')), 'index.html')).toContain('nothing coming up');
+    expect(says(checkSite(S(), all, [], w('2027-01-20')).could)).toMatch(/is on 20 January 2027. Download/); expect(target('event:soon', all, w('2027-01-20'))).toEqual({ url: `${R}/e/soon` }); expect(target('event:soon', all, w('2027-01-21'))).toBeUndefined();
+  });
+  it('events: only ones on the web, still to come and not cancelled', async () => {
+    const h = (id: string, x: object = {}) => ({ id, title: id, about: 'MARKABOUT', where: 'Leeds', day: '2099-01-02', from: '10:00', endDay: '', to: '11:00', closeHours: 0, url: `${R}/e/${id}`, ...x });
+    await db.happenings.bulkPut([h('a'), h('b', { url: undefined }), h('c', { cancelled: true }), h('d', { day: '2020-01-02' })] as any); await db.guests.put({ id: 'g', eventId: 'a', name: 'MARKGUEST' } as any);
+    const w = (await readAll()).world; expect(w.events).toMatchObject([{ id: 'a', when: 'Friday 2 January 2099, 10:00 to 11:00', last: '2099-01-02' }]); expect(JSON.stringify(w)).not.toContain('MARK');
   });
   it('are only the ones on the web, and nothing else about them', async () => {
     const f = (id: string, x: object) => ({ id, name: `Form ${id}`, title: 'T', source: 'MARKSOURCE', fields: [], createdAt: '', updatedAt: '', ...x });

@@ -2,7 +2,7 @@
 
 Marketing → **Website**. Make a website in Biscuit, then download it and put it on your own hosting. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
 
-The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. The one-button update, events and tickets aren't yet.
+The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. So are [events](events.md) with free places. The one-button update and paid tickets aren't yet.
 
 ## Make it
 
@@ -32,7 +32,8 @@ There's room for 200 pieces.
 
 Pages you've already put on the web from Biscuit can be part of the menu.
 
-- **Add a link to the menu**, then choose a form, booking page, your help articles, a job, or any other address. A button can go to the same places.
+- **Add a link to the menu**, then choose a form, booking page, event, your help articles, a job, or any other address. A button can go to the same places.
+- **Coming events** lists the [events](events.md) people can book, with a link to each one's page on your relay. Ones that are over come off the next time you download.
 - **Jobs going** lists the jobs you have on the web, with their closing dates. A job that has closed comes off the next time you download.
 - They still run on your own relay. The website only links to them.
 - Marketing → Results counts people who come this way under **website**.
