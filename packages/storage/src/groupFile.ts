@@ -15,6 +15,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { newCode, openFile, sealFile, tidyCode } from './lockedFile';
 import type { ReportRow } from './reports';
 import { accountCode } from './vat';
+import { home } from './homeCurrency';
 
 export const HEAD_OFFICE_KEY = 'biscuit_head_office';
 export const MAX_GROUP_FILE = 5 * 1024 * 1024;
@@ -67,7 +68,7 @@ export async function buildTotals(from: string, to: string): Promise<CompanyTota
   if (!company.name?.trim()) throw new Error('Add the company’s name first, in Finance → Invoices → Invoice settings.');
   const t = trialBalance(await db.journalEntries.toArray(), from, to);
   if (!t.rows.length) throw new Error('There’s nothing in the ledger up to that date.');
-  return { id: s.id, company: company.name.trim(), currency: 'GBP', from, to, madeAt: new Date().toISOString(), rows: t.rows.map((r) => ({ account: r.account, amount: (pence(r.debit) - pence(r.credit)) / 100 })), problems: t.problems };
+  return { id: s.id, company: company.name.trim(), currency: home(), from, to, madeAt: new Date().toISOString(), rows: t.rows.map((r) => ({ account: r.account, amount: (pence(r.debit) - pence(r.credit)) / 100 })), problems: t.problems };
 }
 export const sealTotals = (t: CompanyTotals, code: string) => sealFile(KIND, t, code);
 

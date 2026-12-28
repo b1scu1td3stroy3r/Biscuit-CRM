@@ -32,6 +32,8 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, setLedgerSharing, settleLedger } from './ledgerSync';
+import { checkCurrency, joinCurrency } from './homeCurrencySync';
+import { home } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
 import { followSetup, sharedSetup } from './businessSetupSync';
@@ -307,6 +309,8 @@ export async function resolveSharePointSite(siteUrl: string, fetchImpl: typeof f
 interface Saved {
   engine: SyncState;
   meta: BridgeMeta;
+  /** What the space keeps its books in, once this device has agreed to it (homeCurrencySync.ts). */
+  currency?: string;
   /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
   scheme?: string;
   /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
@@ -526,6 +530,21 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const engine = new SyncEngine(downloads, saved.engine);
       let locks = await loadLocks(), tables = withoutLocked(SYNCED_TABLES, locks);
       engine.clean = (type, d) => stripAll(type, d, locks);
+      const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
+      let joining: SyncReport | null = null;
+      if (!saved.currency) {
+        // Nothing of this computer's is sent, and nothing of theirs lands, until both are in the same currency.
+        joining = await engine.sync(s.spaceId, progress);
+        const problem = joining.errors[s.spaceId];
+        if (problem && !joining.begun?.includes(s.spaceId)) {
+          // Stopped before the space could say. What did arrive is kept, and if the storage said to slow down, wait as long as it asked.
+          await save(s, { ...saved, engine: engine.exportState() });
+          if (problem.kind === 'quota') pause = { key: stateKey(s), until: Date.now() + Math.min(problem.retryAfterMs ?? 0, LONGEST_WAIT_MS) };
+          throw new Error(syncErrorText(problem, s));
+        }
+        await joinCurrency(engine, s.spaceId);
+        saved.currency = home();
+      }
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -547,9 +566,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       }
       // In the same file as the records they go with, so nobody has one without the other.
       await sendLocked(engine, s.spaceId).catch((e) => console.warn('Locked details couldn’t be sent this time:', e));
-      const report = await engine.sync(s.spaceId, (done, total) => {
-        if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } });
-      });
+      // Asking again straight after being told to wait would only make it longer.
+      const report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
+      if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
+      checkCurrency(engine, s.spaceId);
       if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         let missing = 0;
         for (const spec of shareLedger ? [...LEDGER_TABLES, ...tables] : tables) missing += await shareMissing(engine, dexieTable(spec.table), spec, s.spaceId, saved.meta, ix);
@@ -630,7 +650,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
       const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
-      await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+      await save(s, { engine: engine.exportState(), meta: saved.meta, currency: saved.currency, scheme, vatNumber, details });
       await downloads.clear();
       const errors = Object.values(report.errors);
       const slowDown = errors.find((e) => e.kind === 'quota');
@@ -656,7 +676,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (!errors.length && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
         // Everything is saved and on screen by now, so this can't lose anything.
         try {
-          if (await engine.summarise(s.spaceId, storeFor(s))) await save(s, { engine: engine.exportState(), meta: saved.meta, scheme, vatNumber, details });
+          if (await engine.summarise(s.spaceId, storeFor(s))) await save(s, { engine: engine.exportState(), meta: saved.meta, currency: saved.currency, scheme, vatNumber, details });
         } catch (e) { console.warn('Biscuit: summing up this computer’s changes will be tried again later.', e); }
       }
       return { report, recorded, applied, conflicts };

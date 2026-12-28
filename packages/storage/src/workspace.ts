@@ -19,6 +19,7 @@
 // This separates people using the same browser. It isn't encryption: someone
 // with the same computer login and technical knowledge can read browser storage.
 
+import { HOME_KEY } from './homeCurrency';
 import { LOCK_KEY, LOCKED_KEY, loadLock } from '../../../lib/appLock';
 
 export interface Account {
@@ -231,6 +232,8 @@ export interface Company {
   current: boolean;
   /** See Workspace.company. */
   company?: string;
+  /** What it keeps its books in (homeCurrency.ts). */
+  currency: string;
 }
 
 const NAME = 'biscuit_crm_company_name';
@@ -239,7 +242,7 @@ const mine = (w: Workspace, a: Account) => !w.sample && w.owners.some((o) => sam
 /** The companies in this browser that this account may open, oldest first. Nobody else's, not even a count. */
 export function companiesOf(a: Account): Company[] {
   const r = read();
-  return r.list.filter((w) => mine(w, a)).map((w) => ({ id: w.id, name: (workspaceSettings(w.id).getItem(NAME) || '').trim(), current: w.id === r.current, ...(w.company ? { company: w.company } : {}) }));
+  return r.list.filter((w) => mine(w, a)).map((w) => ({ id: w.id, name: (workspaceSettings(w.id).getItem(NAME) || '').trim(), current: w.id === r.current, currency: workspaceSettings(w.id).getItem(HOME_KEY) || 'GBP', ...(w.company ? { company: w.company } : {}) }));
 }
 
 /** Which company's backups this page makes and reads. Undefined for a person's first. */
@@ -252,7 +255,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * its passcode. `from` is the company in a backup it will be restored from.
  * Doesn't open it.
  */
-export function addCompany(a: Account, name: string, from?: string): string {
+export function addCompany(a: Account, name: string, from?: string, currency = 'GBP'): string {
   const r = read(), called = name.trim();
   if (!called) throw new Error('Give the company a name.');
   const here = companiesOf(a);
@@ -262,7 +265,7 @@ export function addCompany(a: Account, name: string, from?: string): string {
   if (here.some((c) => !c.name)) throw new Error('Name the company you have open first, so you can tell them apart.');
   const w = newWorkspace(a);
   const lock = workspaceSettings().getItem(LOCK_KEY);
-  ls()?.setItem(STASH + w.id, JSON.stringify({ [NAME]: called, ...(lock ? { [LOCK_KEY]: lock } : {}) }));
+  ls()?.setItem(STASH + w.id, JSON.stringify({ [NAME]: called, ...(currency !== 'GBP' ? { [HOME_KEY]: currency } : {}), ...(lock ? { [LOCK_KEY]: lock } : {}) }));
   write({ ...r, list: [...r.list, { ...w, company: from || w.id }] });
   return w.id;
 }

@@ -8,7 +8,7 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate } from './invoicing';
 import { rateFor } from './vat';
-import { home } from './homeCurrency';
+import { booksInPounds, home, isHome } from './homeCurrency';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
 export function safe(s: string): string {
@@ -126,12 +126,12 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   for (const g of t.byVat) if (g.rate > 0) total(`VAT at ${g.rate}%`, moneyText(g.vat, inv.currency));
   total('Total', moneyText(t.gross, inv.currency), true);
   if (t.paid > 0) { total('Paid', `-${moneyText(t.paid, inv.currency)}`); total('Balance due', moneyText(t.balance, inv.currency), true); }
-  if (inv.currency !== 'GBP') {
+  if (!isHome(inv.currency)) {
     y -= 4;
-    text(`Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
+    text(booksInPounds() ? `Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.` : `At ${inv.fxRate} ${home()} per ${inv.currency}, the total is ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
     y -= 14;
   }
-  const exempt = t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain
+  const exempt = !booksInPounds() ? [] : t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain
   if (exempt.length) { text(`Includes lines that are ${exempt.map(g => g.code === 'zero' ? 'zero-rated' : g.code === 'exempt' ? 'exempt from VAT' : g.code === 'overseas' ? 'supplied outside the UK, so no UK VAT is charged' : 'outside the scope of VAT').join(', ')}.`, M, y, { size: 8, color: grey }); y -= 14; }
 
   // Payment details

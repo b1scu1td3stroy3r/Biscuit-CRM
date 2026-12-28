@@ -35,6 +35,7 @@ import { loadViewChoice, saveViewChoice, screenFor, startsSimple } from '../pack
 import SampleBanner from '../components/SampleBanner';
 import Companies, { CompanyBadge } from '../components/Companies';
 import { myCompanies } from '../packages/storage/src/companySwitch';
+import { HOME_EVENT } from '../packages/storage/src/homeCurrencyStore';
 import { savedDetails } from '../packages/storage/src/invoiceSettings';
 import { isSample } from '../packages/storage/src/workspace';
 import AccountingImport from '../components/AccountingImport';
@@ -401,6 +402,8 @@ function Dashboard() {
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isStockHUDOpen, setIsStockHUDOpen] = useState(false);
   const [showCompanies, setShowCompanies] = useState(false);
+  // Joined a team that keeps its books in another currency: labels already on the page need it too.
+  useEffect(() => { const again = () => window.setTimeout(() => window.location.reload(), 1500); window.addEventListener(HOME_EVENT, again); return () => window.removeEventListener(HOME_EVENT, again); }, []);
   // After restoring a backup, the name is in the records but not yet in this browser's settings.
   const [, nameKnown] = useState(0);
   useEffect(() => {

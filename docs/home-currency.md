@@ -1,0 +1,48 @@
+# Keeping a company's books in another currency
+
+**More → Your companies → Add a company**, then **Keeps its books in**. There are 18 to choose from. Pounds is the usual one, and nothing changes for a company that stays in pounds.
+
+This is the currency of the ledger and every total. You can still send an invoice, or enter a bill, in any other currency: Biscuit asks for the rate, and records the difference when it's paid.
+
+**It can't be changed once there's an amount in the company**: a price, a quote, a customer's deal value, anything in the ledger. Biscuit wouldn't know what rate to change each one at. If you chose wrongly, add another company. An empty company can still change, under **Your companies**.
+
+## Biscuit doesn't work out tax outside the UK
+
+A company in pounds is taken to be in the UK. Any other isn't, so:
+
+- No tax is added to anything. Invoice lines say **No tax**.
+- VAT returns, CIS, payroll, Income Tax and Gift Aid aren't there.
+- Tax on a supplier's bill or a receipt is part of the cost. It isn't kept apart to reclaim.
+
+**If you have to charge VAT or sales tax, don't send invoices from here yet.** An Irish business registered for VAT, for example, would be sending invoices without it. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them out.
+
+Someone in the UK who keeps books in dollars would lose the UK parts too.
+
+## What only works in pounds for now
+
+Card payments through Stripe, paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why. You can still record a card payment you took another way.
+
+Bank details for payment are the IBAN and BIC, in Invoice settings. Sort codes only go on invoices in pounds.
+
+Some screens still say "before VAT". Dates, phone numbers and bank holidays are British everywhere.
+
+## With a team
+
+Everyone in a shared space has to use the same currency, or one person's 100 pounds is another's 100 euros. So it's settled before a single record goes either way:
+
+- A new space takes the first company's currency.
+- A colleague joining with an empty Biscuit takes the space's, and the page loads again.
+- If a company already has amounts in a different currency, nothing is shared, and Biscuit says so.
+- If someone changes the space's currency later, sharing stops. Nobody's books change.
+
+A space from before 28 December 2026 is in pounds. **Everyone in a space that isn't in pounds needs the latest Biscuit**: an older one would show the same figures with a £.
+
+## Backups
+
+A backup carries its currency, and restoring it brings that back. Files for head office and for an accountant say which currency they're in.
+
+## How it works
+
+`packages/storage/src/homeCurrency.ts` says what the currency is, once, as the page loads. Amounts in the database are still in fields named `GBP`, such as `amountGBP`: they mean the home currency, and changing the names would stop old backups and colleagues' computers from agreeing.
+
+UK VAT rates count as nothing for a company that isn't in pounds, in the one place every screen asks (`vat.ts`). Tests are in `tests/euroCompany.test.ts`. Another, in `tests/homeCurrency.test.ts`, fails if a new screen writes a pound sign itself.

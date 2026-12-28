@@ -130,6 +130,8 @@ export interface SyncReport {
   rejectedBatches: { spaceId: string; deviceId: string; seq: number; reason: string }[];
   errors: Record<string, StorageError>;
   spaces: SpaceInfo[];
+  /** Spaces where at least the first file from everyone has been read. */
+  begun?: string[];
 }
 
 export class SyncEngine {
@@ -403,7 +405,7 @@ export class SyncEngine {
   async pull(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<Omit<SyncReport, 'pushed'>> {
     const pulled: Record<string, number> = {};
     const errors: Record<string, StorageError> = {};
-    const rejectedBatches: SyncReport['rejectedBatches'] = [];
+    const rejectedBatches: SyncReport['rejectedBatches'] = [], begun: string[] = [];
 
     let spaces: SpaceInfo[];
     if (onlySpaceId) {
@@ -438,7 +440,8 @@ export class SyncEngine {
       }
       const todo = [...byKey.values()]
         .filter((b) => b.deviceId !== this.state.deviceId && b.seq > (cursor[b.deviceId] ?? 0))
-        .sort((a, b) => (a.deviceId === b.deviceId ? a.seq - b.seq : a.deviceId.localeCompare(b.deviceId)));
+        // Everyone's first file before anyone's second, because a space's currency is in its founder's (homeCurrencySync.ts).
+        .sort((a, b) => Number(a.seq > 1) - Number(b.seq > 1) || (a.deviceId === b.deviceId ? a.seq - b.seq : a.deviceId.localeCompare(b.deviceId)));
 
       // Our own batches written before a crash: make sure we never reuse their numbers.
       for (const own of listed.value.filter((b) => b.deviceId === this.state.deviceId)) {
@@ -511,8 +514,9 @@ export class SyncEngine {
         // Advance only after the batch was applied (or permanently rejected).
         cursor[ref.deviceId] = ref.seq;
       }
+      if ([...byKey.values()].every((b) => b.deviceId === this.state.deviceId || !!cursor[b.deviceId])) begun.push(space.id);
     }
-    return { pulled, errors, rejectedBatches, spaces };
+    return { pulled, errors, rejectedBatches, spaces, begun };
   }
 
   /**
@@ -596,6 +600,6 @@ export class SyncEngine {
   async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {
     const p = await this.push();
     const q = await this.pull(onlySpaceId, onProgress);
-    return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces };
+    return { pushed: p.pushed, pulled: q.pulled, rejectedBatches: q.rejectedBatches, errors: { ...p.errors, ...q.errors }, spaces: q.spaces, begun: q.begun };
   }
 }

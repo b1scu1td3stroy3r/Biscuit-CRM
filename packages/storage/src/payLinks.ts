@@ -10,6 +10,7 @@ import { db } from './db';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
 import { cardKept, NewCard } from './savedCards';
 import { payInvoice } from './invoiceStore';
+import { booksInPounds } from './homeCurrency';
 
 export interface PayLink { id: string; url: string; amount: number; turn: number; closed?: true; /** Paying it also agrees to these terms for keeping their card (savedCards.ts). */ terms?: string }
 type Asked = { ok: boolean; status: number; data: any };
@@ -21,7 +22,7 @@ export const askLinks: Ask = async (body) => {
 };
 const orThrow = (a: Asked) => { if (!a.ok) throw new Error(a.data?.error || 'Stripe had a problem. Try again in a moment.'); return a.data; };
 export const paymentId = (session: string) => `stripe-${session}`;
-export const canHaveLink = (inv: Invoice) => isOpen(inv) && inv.currency === 'GBP' && invoiceTotals(inv).balance >= 0.3;
+export const canHaveLink = (inv: Invoice) => booksInPounds() && isOpen(inv) && inv.currency === 'GBP' && invoiceTotals(inv).balance >= 0.3;
 
 /** The invoice with a link for exactly what's still owed. A link for a different amount is switched off first. */
 export async function withPayLink(inv: Invoice, call: Ask = askLinks, terms?: string): Promise<Invoice> {

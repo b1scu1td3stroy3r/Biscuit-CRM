@@ -26,6 +26,7 @@ import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from './workspace';
+import { needsPounds } from './homeCurrency';
 
 export type Ended = 'email' | 'gone' | 'over';
 /** One link, and then the device it was used on. */
@@ -72,6 +73,7 @@ export class PortalError extends Error { constructor(message: string, readonly g
 /** `path` is under /api/. */
 export async function askPortal(s: PortalSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the portal from here.');
+  needsPounds('The customer portal');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
   try {

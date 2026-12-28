@@ -16,6 +16,7 @@ import { askTickets, closeLinks, missedPayments, readyLinks, retireLinks, seller
 import { line, long } from './webForms';
 import { askRelay, relayBase } from './webFormStore';
 import { isSample, workspaceIsCurrent } from './workspace';
+import { needsPounds } from './homeCurrency';
 
 const OLD_RELAY = 'Your relay is an older version without events. Deploy it again, then try once more.';
 const stamp = () => new Date().toISOString();
@@ -45,6 +46,7 @@ export async function saveHappening(h: Happening): Promise<Happening> {
 export async function publishHappening(id: string, fetchImpl: typeof fetch = fetch, call: Ask = askTickets): Promise<Happening> {
   let h = await db.happenings.get(id);
   if (!h) throw new Error('That event isn’t here any more.');
+  if (h.price) needsPounds('Selling tickets');
   if (h.price) { h = { ...h, ...(await sellerNow()) }; await db.happenings.put(h); }
   const check = () => { const c = cleanHappening(toPublic(h!), Date.now()); if (c.problems.length) throw new Error(c.problems.join(' ')); return c.happening; };
   let happening = check();

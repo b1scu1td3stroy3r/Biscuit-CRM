@@ -13,7 +13,7 @@ import { deleteAction, deleteList, lastMonths, loadActions, loadLists, myFacts, 
 import { draftTemplate, reword, WAYS } from '../packages/storage/src/quickAi';
 import BrowserAi from './BrowserAi';
 import { Ask } from './QuickType';
-import { homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -102,7 +102,7 @@ function Elsewhere() {
 
 // ---------------------------------------------------------------- writing one
 
-const EXAMPLE: Values = { first_name: 'Sam', full_name: 'Sam Jones', company: 'Jones Joinery', customer: 'Jones Joinery', email: 'sam@example.com', phone: '01632 960123', address: '1 High Street, Exampleton', account_number: 'ACC-10001', stage: 'Sales', deal_value: { money: 2450, currency: 'GBP' }, account_manager: 'Alex Reed', quote_number: 'Q-1042', quote_total: { money: 2450, currency: 'GBP' }, quote_valid_until: { day: '2099-01-31' }, quote_sent: { day: '2026-12-01' }, invoice_number: 'INV-0042', invoice_total: { money: 600, currency: 'GBP' }, invoice_owed: { money: 480, currency: 'GBP' }, invoice_due: { day: '2026-12-01' }, days_overdue: 12 };
+const EXAMPLE: Values = { first_name: 'Sam', full_name: 'Sam Jones', company: 'Jones Joinery', customer: 'Jones Joinery', email: 'sam@example.com', phone: '01632 960123', address: '1 High Street, Exampleton', account_number: 'ACC-10001', stage: 'Sales', deal_value: { money: 2450, currency: home() }, account_manager: 'Alex Reed', quote_number: 'Q-1042', quote_total: { money: 2450, currency: home() }, quote_valid_until: { day: '2099-01-31' }, quote_sent: { day: '2026-12-01' }, invoice_number: 'INV-0042', invoice_total: { money: 600, currency: home() }, invoice_owed: { money: 480, currency: home() }, invoice_due: { day: '2026-12-01' }, days_overdue: 12 };
 
 function ActionForm({ was, d, by, me, onClose }: { was: QuickAction; d: Data; by: { manages: boolean; name: string }; me: EmployeeProfile | null; onClose: () => void }) {
   const [a, setA] = useState(was), [error, setError] = useState(''), [busy, setBusy] = useState(false), [try_, setTry] = useState<Record<string, string>>({}), [mine, setMine] = useState<Values>({}), [about, setAbout] = useState('');

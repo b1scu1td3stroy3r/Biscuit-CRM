@@ -8,6 +8,7 @@ import type { BillCis } from './cis';
 import { onAccount } from './costKinds';
 import { FX_ACCOUNT } from './invoicing';
 import { ACCOUNTS, postingsForPurchaseInvoice, rateFor, splitNet, VatCode } from './vat';
+import { isHome } from './homeCurrency';
 
 export interface SupplierBill {
   id?: string;
@@ -34,7 +35,7 @@ export interface SupplierBill {
   paidGBP?: number;
 }
 
-export const isForeign = (tx: { currency?: string }) => !!tx.currency && tx.currency !== 'GBP';
+export const isForeign = (tx: { currency?: string }) => !isHome(tx.currency);
 
 /** A bill in another currency, in pounds. */
 export function inPounds(net: number, vat: number, rate: number): { net: number; vat: number; gross: number } {

@@ -13,6 +13,7 @@ import { addTotals, buildTotals, CompanyTotals, groupCsv, headOfficeSettings, MA
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 import type { ReportRow } from '../packages/storage/src/reports';
 import { downloadText } from '../lib/downloadText';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
@@ -28,7 +29,7 @@ function Side({ title, rows, open }: { title: string; rows: ReportRow[]; open: C
   return (
     <div className="relative overflow-x-auto rounded-xl border border-slate-800">
       <table aria-label={title} className="w-full text-left text-xs tabular-nums">
-        <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-2.5">{title} ({open[0].currency === 'GBP' ? '£' : open[0].currency})</th>{open.map((c) => <th key={c.id} className="min-w-28 p-2.5 text-right">{c.company}</th>)}<th className="min-w-28 p-2.5 text-right text-slate-200">Simple total</th></tr></thead>
+        <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-2.5">{title} ({homeUnit(open[0].currency)})</th>{open.map((c) => <th key={c.id} className="min-w-28 p-2.5 text-right">{c.company}</th>)}<th className="min-w-28 p-2.5 text-right text-slate-200">Simple total</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i} className={r.kind === 'total' ? 'border-y border-slate-700 font-bold' : ''}>{r.kind === 'heading' ? <th colSpan={open.length + 2} className="px-2.5 pb-1 pt-4 text-slate-300">{r.label}</th> : <><td className="p-2.5">{r.label}</td>{r.values.map((v, j) => <td key={j} className={`p-2.5 text-right ${v < 0 ? 'text-rose-300' : ''} ${j === open.length ? 'bg-slate-950/60 font-semibold' : ''}`}>{money(v)}</td>)}</>}</tr>)}</tbody>
       </table>
     </div>

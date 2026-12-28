@@ -12,7 +12,7 @@ import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
 import { ACCOUNTS, type VatCode } from './vat';
 import { normaliseSku, skuFromName } from './stock';
-import { homeSign } from './homeCurrency';
+import { home, homeSign } from './homeCurrency';
 
 export type ImportKind = 'contacts' | 'invoices' | 'items' | 'balances' | 'unknown';
 export type ImportSource = 'xero' | 'quickbooks' | 'spreadsheet';
@@ -239,7 +239,7 @@ export function mapInvoices(t: Table, source: ImportSource, opts: { preferUS?: b
       number,
       issueDate,
       dueDate,
-      currency: (pick(first, 'currency') || 'GBP').toUpperCase().slice(0, 3),
+      currency: (pick(first, 'currency') || home()).toUpperCase().slice(0, 3),
       status: 'issued',
       notes: `Imported from ${source === 'xero' ? 'Xero' : 'QuickBooks'}${pick(first, 'reference') ? ` · ${pick(first, 'reference')}` : ''}`,
       importedFrom: source,

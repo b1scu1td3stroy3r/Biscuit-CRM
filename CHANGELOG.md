@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Keep a company's books in another currency** (28 December 2026)
+- When you [add a company](docs/several-companies.md), choose what it keeps its books in: euros, US dollars or 16 others. Invoices, bills, the ledger, reports and head office files all use it. Yours stays in pounds unless you change it.
+- It can't be changed once there's an amount in the company.
+- **Biscuit doesn't work out tax outside the UK.** It adds none, says so on every invoice, and hides VAT returns, CIS, payroll and Income Tax.
+- Card payments through Stripe, paid event tickets, online subscriptions and the customer portal only work in pounds for now.
+- A team has to agree: a space in one currency won't share anything with a company in another. See [home-currency.md](docs/home-currency.md).
+
 **Getting ready for companies outside the UK** (28 December 2026)
 - About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
 - Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).

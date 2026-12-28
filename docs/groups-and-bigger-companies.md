@@ -1,6 +1,6 @@
 # Biscuit for groups and bigger companies: design
 
-**Status, 28 December 2026: mostly a proposal.** Summaries (#236), [several companies](several-companies.md) and a [simple total of their figures](head-office.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
+**Status, 28 December 2026: mostly a proposal.** Summaries (#236), [several companies](several-companies.md), a [simple total of their figures](head-office.md) and a [home currency for each](home-currency.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
 
 One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
@@ -112,7 +112,7 @@ Profit is usually changed at the year's average rate and the balance sheet at th
 
 | Piece | Now | Needed |
 | :--- | :--- | :--- |
-| Home currency | Pounds. `GBP` is written in about 130 lines | Set for each company, once, before its first ledger entry |
+| Home currency | [Chosen for each company](home-currency.md), before it has any amounts | Card payments and the portal in other currencies |
 | Dates and numbers | British, in about 250 lines | Follow the company's setting |
 | Words | English | A translation file for each language, checked by someone who speaks it |
 | Sales tax | UK VAT only | A set of rules for each country, checked by someone qualified there. Until then, Biscuit must say it can't work it out, not guess |
@@ -145,7 +145,7 @@ It would be the same Biscuit code, reading the same folders with an account of i
 ## Order of work
 
 1. **Several companies:** add, name and switch. **Built**, with separate backups.
-2. **Home currency** for each company.
+2. **Home currency** for each company. **Built**, without any tax outside the UK.
 3. **Asking only for what's new**, on Google and Microsoft.
 4. **Two folders: Everyone and Money.** The smallest version that keeps something truly private from most staff.
 5. **Customers folders** for branches, links across them, and moving.

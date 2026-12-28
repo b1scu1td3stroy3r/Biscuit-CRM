@@ -12,7 +12,7 @@ import AskBiscuit from './AskBiscuit';
 import StatementFolder from './StatementFolder';
 import { PayrollDue } from './PayrollPanel';
 import { moneySummary } from '../packages/storage/src/simpleView';
-import { home } from '../packages/storage/src/homeCurrency';
+import { booksInPounds, home } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
@@ -32,6 +32,8 @@ const MORE: [MoneyScreen, string, string][] = [
   ['accountant', 'For your accountant', 'Send them the books to look at, and see what they ask.'],
   ['dashboard', 'Full accounts', 'Every figure, the ledger, and profit and loss.'],
 ];
+
+const UK_ONLY = new Set<MoneyScreen>(['payroll', 'cis', 'tax_hmrc', 'income_tax']);
 
 export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => void; onOpen: (s: MoneyScreen) => void }) {
   const [data, setData] = useState<{ invoices: Invoice[]; ledger: JournalEntry[] } | null>(null);
@@ -76,7 +78,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         </div>
       )}
       <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/40">
-        {MORE.map(([id, label, text]) => (
+        {MORE.filter(([id]) => booksInPounds() || !UK_ONLY.has(id)).map(([id, label, text]) => (
           <li key={id}><button onClick={() => onOpen(id)} className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-slate-800/60"><span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-slate-400">{text}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button></li>
         ))}
       </ul>

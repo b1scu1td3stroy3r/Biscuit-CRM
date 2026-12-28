@@ -7,15 +7,16 @@
 // UK VAT rules followed here:
 // - invoice numbers are sequential and unique (a gap-free INV-0001 run)
 // - a VAT invoice in another currency must also show the VAT in sterling,
-//   so every invoice carries a GBP rate fixed when it's issued
-// - the ledger is kept in GBP; differences between the rate at issue and the
+//   so every invoice carries a rate fixed when it's issued
+// - the ledger is kept in the home currency, pounds unless the company chose
+//   another (homeCurrency.ts). Fields named GBP hold that; differences between the rate at issue and the
 //   amount that actually lands in the bank go to an exchange gains/losses account
 
 import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from './vat';
 import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
 import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
 import type { JournalEntry } from './db';
-import { home } from './homeCurrency';
+import { booksInPounds, home, isHome } from './homeCurrency';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 export type Currency = string;
@@ -37,7 +38,7 @@ export interface InvoicePayment {
   date: string;
   /** Amount received, in the invoice currency. */
   amount: number;
-  /** What actually landed in the bank, in GBP (equals amount × rate for GBP invoices). */
+  /** What actually landed in the bank, in the home currency (equals amount × rate for an invoice in it). */
   amountGBP: number;
   method: string;
   reference?: string;
@@ -61,7 +62,7 @@ export interface Invoice {
   supplyDate?: string;
   termsDays: number;
   currency: Currency;
-  /** GBP per one unit of the invoice currency, fixed at issue. 1 for GBP. */
+  /** Home currency for one unit of the invoice currency, fixed at issue. 1 if they're the same. */
   fxRate: number;
   lines: InvoiceLine[];
   status: InvoiceStatus;
@@ -172,7 +173,7 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
     customerEmail: p.customerEmail,
     billingAddress: p.billingAddress,
     termsDays: p.termsDays ?? 30,
-    currency: p.currency || 'GBP',
+    currency: p.currency || home(),
     fxRate: 1,
     lines: p.lines?.length ? p.lines : [{ description: '', quantity: 1, unitPrice: 0, vatCode: p.vatCode ?? 'standard' }],
     status: 'draft',
@@ -188,7 +189,7 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
  * What a new line starts on. Only a VAT-registered business may charge VAT, so
  * without a VAT number it starts with none.
  */
-export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
+export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!booksInPounds() ? 'exempt' : !company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
 /** What a stock item is sold with. Its own rate only counts for a business that charges VAT. */
 export const stockVat = (item?: { vatCode?: VatCode }, company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => { const usual = startingVat(company); return usual === 'standard' && item?.vatCode ? item.vatCode : usual; };
 /** Says so if VAT is about to be charged with no VAT number saved, or left off by a business that has one. */
@@ -208,7 +209,7 @@ export function draftFromDeal(contact: { id?: number; syncId?: string; name: str
     customerName: contact.company || contact.name,
     customerEmail: contact.email,
     billingAddress: contact.billingAddress,
-    currency: contact.currency || 'GBP',
+    currency: contact.currency || home(),
     termsDays,
     source: contact.leadSource || contact.source,
     lines: [{ description: `Services for ${contact.company || contact.name}`, quantity: 1, unitPrice: Number(contact.dealValue) || 0, vatCode }],
@@ -253,7 +254,7 @@ export function amountsDue<C extends { id?: number; syncId?: string; name: strin
     if (net <= 0 || c.invoiceStatus === 'Paid' || invoices.some((i) => i.status !== 'void' && belongsTo(i, c))) continue;
     // Invoiced before invoices had their own records: still owed, but there's nothing to issue.
     const old = isAlreadyInvoiced(c, invoices);
-    rows.push({ key: `deal-${c.id}`, contact: c, customer: c.company || c.name, number: (old && c.invoiceNumber) || '', currency: (c.currency || 'GBP') as Currency, owed: splitNet(net, old ? 'standard' : dealVat).gross, status: old ? 'issued' : 'not_invoiced' });
+    rows.push({ key: `deal-${c.id}`, contact: c, customer: c.company || c.name, number: (old && c.invoiceNumber) || '', currency: (c.currency || home()) as Currency, owed: splitNet(net, old ? 'standard' : dealVat).gross, status: old ? 'issued' : 'not_invoiced' });
   }
   return rows;
 }
@@ -293,7 +294,7 @@ export function invoiceProblems(inv: Invoice, opts: { emailOptional?: boolean } 
   if (!(opts.emailOptional && !inv.customerEmail) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inv.customerEmail || '')) out.push('Add a valid customer email.');
   if (!inv.lines.length || inv.lines.some(l => !l.description.trim())) out.push('Every line needs a description.');
   if (invoiceTotals(inv).gross <= 0) out.push('The invoice total must be more than zero.');
-  if (inv.currency !== 'GBP' && !(inv.fxRate > 0)) out.push(`Enter the ${inv.currency} to GBP rate.`);
+  if (!isHome(inv.currency) && !(inv.fxRate > 0)) out.push(`Enter the ${inv.currency} to ${home()} rate.`);
   return out;
 }
 
@@ -328,7 +329,7 @@ export function issue(inv: Invoice, all: Pick<Invoice, 'number' | 'status'>[], t
     issueDate: today,
     dueDate: addDays(today, inv.termsDays),
     supplyDate: inv.supplyDate || today,
-    fxRate: inv.currency === 'GBP' ? 1 : inv.fxRate,
+    fxRate: isHome(inv.currency) ? 1 : inv.fxRate,
     status: 'issued',
     updatedAt: new Date().toISOString(),
   };
@@ -337,7 +338,7 @@ export function issue(inv: Invoice, all: Pick<Invoice, 'number' | 'status'>[], t
 /** Ledger entries for issuing (invoice basis), in GBP. They add up to the invoice's own sterling totals. */
 export function postingsForIssue(inv: Invoice): Omit<JournalEntry, 'id'>[] {
   return invoiceTotals(inv).byVat.flatMap(g =>
-    postingsForSale({ date: inv.issueDate!, reference: inv.number, memo: `Invoice ${inv.number} to ${inv.customerName}${inv.currency !== 'GBP' ? ` (${inv.currency})` : ''}`, net: money(pence(g.net * inv.fxRate)), vat: money(pence(g.vat * inv.fxRate)), code: g.code })
+    postingsForSale({ date: inv.issueDate!, reference: inv.number, memo: `Invoice ${inv.number} to ${inv.customerName}${!isHome(inv.currency) ? ` (${inv.currency})` : ''}`, net: money(pence(g.net * inv.fxRate)), vat: money(pence(g.vat * inv.fxRate)), code: g.code })
   );
 }
 
@@ -363,7 +364,7 @@ export function postingsForPayment(inv: Invoice, p: InvoicePayment, basis: VatBa
 
   const groups = t.byVat.map(g => ({ code: g.code, net: pence(g.net * inv.fxRate), vat: pence(g.vat * inv.fxRate) }));
   const cleared = share(groups.reduce((a, g) => a + g.net + g.vat, 0));
-  const received = inv.currency === 'GBP' ? cleared : pence(p.amountGBP);
+  const received = isHome(inv.currency) ? cleared : pence(p.amountGBP);
   const createdAt = new Date().toISOString();
   const base = { entryDate: p.date, reference: inv.number, reconciled: false, createdAt };
   const out: Omit<JournalEntry, 'id'>[] = [];

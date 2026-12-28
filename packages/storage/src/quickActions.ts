@@ -11,7 +11,7 @@
 // It's read by the small parser below and never run as code, because a
 // colleague's computer can send one through team sync.
 
-import { homeUnit } from './homeCurrency';
+import { home, homeUnit } from './homeCurrency';
 
 export interface Money { money: number; currency: string }
 export interface Day { day: string }
@@ -212,7 +212,7 @@ function call(fn: string, a: Value[]): Value {
   if (fn === 'upper' || fn === 'lower') return fn === 'upper' ? show(a[0]).toUpperCase() : show(a[0]).toLowerCase();
   if (fn === 'days') return isDay(a[0]) && isDay(a[1]) ? Math.round((Date.parse(a[1].day) - Date.parse(a[0].day)) / 86_400_000) : bad('days(…) needs two dates.');
   const ns = a.map((v) => num(v) ?? bad(`“${show(v)}” isn’t a number.`));
-  if (fn === 'money') return isMoney(a[0]) ? a[0] : { money: ns[0], currency: 'GBP' };
+  if (fn === 'money') return isMoney(a[0]) ? a[0] : { money: ns[0], currency: home() };
   if (fn === 'round') { const p = 10 ** Math.max(0, Math.min(6, Math.round(ns[1] ?? 0))), n = Math.round((ns[0] + (ns[0] < 0 ? -1e-9 : 1e-9)) * p) / p; return isMoney(a[0]) ? { ...a[0], money: n } : n; }
   const best = fn === 'min' ? Math.min(...ns) : Math.max(...ns);
   return a[ns.indexOf(best)];
@@ -319,7 +319,7 @@ export const STOCK_LIST = 'stock';
 function cell(s: string): Value {
   const t = String(s ?? '').trim(), n = readNumber(t);
   if (n === null || /^0\d/.test(t)) return t || undefined; // 01632… is a phone number
-  return t.startsWith('£') ? { money: n, currency: 'GBP' } : n;
+  return t.startsWith('£') || t.startsWith(homeUnit()) ? { money: n, currency: home() } : n;
 }
 export const rowValue = (l: QuickList, r: QuickList['rows'][number]): Row => ({ row: Object.fromEntries(l.columns.map((c, i) => [nameKey(c), cell(r.cells[i])])), first: String(r.cells[0] ?? '') });
 
@@ -332,7 +332,7 @@ export function answer(q: Question, raw: string, lists: QuickList[]): Value {
     const n = readNumber(s) ?? bad(`${q.label}: that isn’t a number.`);
     if (q.min !== undefined && n < q.min) bad(`${q.label}: it can’t be less than ${q.min.toLocaleString('en-GB')}.`);
     if (q.max !== undefined && n > q.max) bad(`${q.label}: it can’t be more than ${q.max.toLocaleString('en-GB')}.`);
-    return q.type === 'money' ? { money: n, currency: 'GBP' } : n;
+    return q.type === 'money' ? { money: n, currency: home() } : n;
   }
   if (q.type === 'date') return isDate(s) ? { day: s } : bad(`${q.label}: that isn’t a date.`);
   if (q.type === 'choice') return q.options?.includes(s) ? s : bad(`${q.label}: choose one of the answers.`);
@@ -343,7 +343,7 @@ export function answer(q: Question, raw: string, lists: QuickList[]): Value {
 export function typedFact(key: string, raw: string): Value {
   const s = raw.trim(), kind = own(FACT_KINDS, key), n = readNumber(s);
   if (!s) return undefined;
-  return kind === 'date' && isDate(s) ? { day: s } : kind === 'money' && n !== null ? { money: n, currency: 'GBP' } : kind === 'number' && n !== null ? n : s;
+  return kind === 'date' && isDate(s) ? { day: s } : kind === 'money' && n !== null ? { money: n, currency: home() } : kind === 'number' && n !== null ? n : s;
 }
 export const startAnswers = (a: QuickAction): Record<string, string> => Object.fromEntries(a.questions.map((q) => [q.id, q.start ?? (q.type === 'yesno' ? 'no' : '')]));
 

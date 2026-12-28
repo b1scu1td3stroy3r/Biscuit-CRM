@@ -38,3 +38,22 @@ export function setHome(currency: string) {
   current = currency;
   try { globalThis.localStorage?.setItem(HOME_KEY, currency); } catch { /* storage blocked: it's pounds next time */ }
 }
+
+/** What a company can choose. Only ones with hundredths, because amounts are worked out in them: the yen has none. */
+export const HOME_CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
+/** "Euro (€)" */
+export const currencyName = (code: string): string => { let name = code; try { name = new Intl.DisplayNames('en-GB', { type: 'currency' }).of(code) || code; } catch { /* an old browser: the code will do */ } const u = homeUnit(code); return `${name} (${u === code ? code : `${u}, ${code}`})`; };
+
+/**
+ * Biscuit takes a company that keeps its books in pounds to be in the UK, and any
+ * other not to be. UK tax and payroll, and the parts that take card payments in
+ * pounds, are only for the first. For the rest no tax is worked out at all:
+ * getting another country's wrong would be worse than saying so.
+ */
+export const booksInPounds = (): boolean => current === 'GBP';
+export const NO_TAX = 'Biscuit can’t work out tax outside the UK yet, so it adds none to invoices and makes no returns. If you have to charge sales tax or VAT, don’t send invoices from here yet.';
+/** Stops something that only works in pounds. `what` starts the sentence: "The customer portal". */
+export function needsPounds(what: string) { if (!booksInPounds()) throw new Error(`${what} only works for companies that keep their books in pounds, for now.`); }
+
+/** For reading somebody else's books in this tab, such as an accountant does. Nothing is kept. */
+export function showBooksIn(currency: string) { if (CODE.test(currency)) current = currency; }

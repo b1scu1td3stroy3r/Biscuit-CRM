@@ -8,6 +8,7 @@ import type { JournalEntry } from './db';
 import { ACCOUNTS, rateFor, splitNet, VatCode } from './vat';
 import { taxYearStart } from './simpleView';
 import { validDate } from './leave';
+import { booksInPounds } from './homeCurrency';
 
 export const EXPENSE_CATEGORY = 'Expense Claim';
 
@@ -176,7 +177,7 @@ export function expensePostings(lines: PostedLine[], reference: string, date: st
   return lines.flatMap((l) => {
     const back = vatRegistered && !l.noVatBack && !l.mileage ? pence(l.vat) : 0;
     const net = pence(l.gross) - back;
-    const code: VatCode = !vatRegistered || l.mileage ? 'outside_scope' : l.noVatBack ? 'exempt' : !back ? 'zero' : Math.abs(back / 100 - splitNet(net / 100, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+    const code: VatCode = !booksInPounds() ? 'exempt' : !vatRegistered || l.mileage ? 'outside_scope' : l.noVatBack ? 'exempt' : !back ? 'zero' : Math.abs(back / 100 - splitNet(net / 100, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
     const base = { entryDate: date, reference, memo: l.memo, reconciled: false, createdAt, vatCode: code, vatRate: rateFor(code), grossAmount: l.gross };
     const out: JournalEntry[] = [{ ...base, debitAccount: l.account, creditAccount: ACCOUNTS.creditors, amount: net / 100 }];
     if (back) out.push({ ...base, debitAccount: ACCOUNTS.inputVat, creditAccount: ACCOUNTS.creditors, amount: back / 100 });

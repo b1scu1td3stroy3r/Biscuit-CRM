@@ -9,7 +9,7 @@ import { belongsTo, invoiceTotals, isOpen } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { quoteTotals } from './quoting';
 import { actionProblem, cleanList, listProblem, QuickAction, QuickList, STOCK_LIST, STARTERS, Then, Values, withStarters } from './quickActions';
-import { homeSign } from './homeCurrency';
+import { home, homeSign } from './homeCurrency';
 
 const now = () => new Date().toISOString();
 const day = () => new Date().toLocaleDateString('sv-SE');
@@ -60,7 +60,7 @@ export async function deleteList(id: string): Promise<string | null> {
 }
 
 const first = (name = '') => name.trim().split(/\s+/)[0] || undefined;
-const pounds = (n: number | undefined, currency = 'GBP') => (n ? { money: n, currency } : undefined);
+const pounds = (n: number | undefined, currency = home()) => (n ? { money: n, currency } : undefined);
 const date = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? { day: d.slice(0, 10) } : undefined);
 
 /** You, your business and today. */

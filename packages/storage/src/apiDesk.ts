@@ -17,6 +17,7 @@ import { loadRelaySettings } from './relayClient';
 import { toE164 } from './telephony';
 import { safeLink } from './workBoards';
 import { isSample, workspaceIsCurrent } from './workspace';
+import { home } from './homeCurrency';
 
 /** On this computer only: never in a backup or team sync. The keys themselves aren't in it. */
 export const API_SETTING = 'biscuit_api', API_DONE = 'biscuit_api_done';
@@ -67,7 +68,7 @@ const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v
 
 const customer = (c: Contact, all: boolean) => ({ id: shared(c), account_number: c.accountNumber, name: c.name, company: c.company || null, company_number: c.crn || null, stage: c.stage, source: c.leadSource || null, deal_value: Number(c.dealValue) || null, account_manager: c.accountManager || null, created_at: iso(c.createdAt), updated_at: iso(c.updatedAt), ...(all ? { email: c.email || null, phone: c.phone || null, website: c.website || null, address: c.billingAddress || null, marketing: c.marketingConsent || 'unknown' } : {}) });
 const lines = (l: any[]) => (Array.isArray(l) ? l : []).map((x) => ({ description: x.description, quantity: x.quantity, unit_price: x.unitPrice, discount_percent: x.discountPct || 0, vat_code: x.vatCode }));
-const quote = (q: Quote, who: string | null, one: boolean) => { const t = quoteTotals(q); return { id: q.id, number: q.number, version: q.version, status: q.status, customer_id: who, customer_name: q.customerName, currency: 'GBP', total: t.total, vat: t.vat, valid_until: q.validUntil || null, sent_at: iso(q.sentAt), updated_at: iso(q.updatedAt), ...(one ? { lines: lines(q.lines) } : {}) }; };
+const quote = (q: Quote, who: string | null, one: boolean) => { const t = quoteTotals(q); return { id: q.id, number: q.number, version: q.version, status: q.status, customer_id: who, customer_name: q.customerName, currency: home(), total: t.total, vat: t.vat, valid_until: q.validUntil || null, sent_at: iso(q.sentAt), updated_at: iso(q.updatedAt), ...(one ? { lines: lines(q.lines) } : {}) }; };
 const invoice = (i: Invoice, who: string | null, one: boolean) => { const t = invoiceTotals(i); return { id: i.id, number: i.number, status: i.status, customer_id: who, customer_name: i.customerName, currency: i.currency, total: t.gross, vat: t.vat, owed: t.balance, issue_date: i.issueDate || null, due_date: i.dueDate || null, updated_at: iso(i.updatedAt), ...(one ? { lines: lines(i.lines), payments: i.payments.map((p) => ({ date: p.date, amount: p.amount, method: p.method })) } : {}) }; };
 const item = (s: any) => ({ id: shared(s), sku: s.sku, name: s.name, category: s.category || null, barcode: s.barcode || null, price: s.unitPrice ?? null, on_hand: s.onHand, available: s.availableToSell, updated_at: iso(s.updatedAt) });
 

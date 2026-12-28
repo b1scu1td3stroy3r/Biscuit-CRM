@@ -20,6 +20,7 @@ import { Ask, askLinks, paymentId, withPayLink } from './payLinks';
 import { addDays } from './invoicing';
 import { dueDates, howOften, makeDueInvoices, RecurringInvoice, setRecurringStatus } from './recurring';
 import { isSample, workspaceIsCurrent } from './workspace';
+import { booksInPounds } from './homeCurrency';
 
 export interface NewCard { customer: string; method: string; brand: string; last4: string; /** The last month it works, such as 2028-04. */ exp: string }
 export interface SavedCard extends NewCard {
@@ -76,7 +77,7 @@ export function cantCharge(r: RecurringInvoice | undefined, inv: Invoice, today:
   if (!r || !c || repeatIdOf(inv.id) !== r.id) return 'There’s no card for this.';
   if (r.status !== 'active') return 'This repeat isn’t running.';
   if (!mayKeep(r)) return 'Cards can only be charged for businesses, and for people who’ve subscribed on their own page.';
-  if (inv.currency !== 'GBP') return 'Only invoices in pounds can be charged.';
+  if (!booksInPounds() || inv.currency !== 'GBP') return 'Only invoices in pounds can be charged.';
   if (inv.status !== 'draft' && !isOpen(inv)) return 'There’s nothing to pay on it.';
   const owed = invoiceTotals(inv).balance;
   if (owed < 0.3) return 'There’s nothing to pay on it.';

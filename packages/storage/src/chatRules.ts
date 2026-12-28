@@ -22,6 +22,7 @@ import { happened, Happenings } from './webhooks';
 import { findRef } from './workBoardStore';
 import type { Ref } from './workBoards';
 import { workspaceIsCurrent } from './workspace';
+import { home } from './homeCurrency';
 
 export const CHAT_RULES = 'biscuit_chat_rules';
 /** More at once than this is an import, not a day's work, so it's one message, not a flood. */
@@ -91,7 +92,7 @@ export function hits(event: HappenId, w: World, today: string): Hit[] {
   const kind: LinkKind = event.startsWith('customer') ? 'customer' : event.startsWith('quote') ? 'quote' : event.startsWith('invoice') ? 'invoice' : 'ticket';
   return happened([event], w, today, false).map((h) => {
     const d = h.data as Record<string, any>, id = h.key.slice(event.length + 1);
-    return { key: id, fill: { number: String(d.number ?? ''), customer: String(d.customer_name ?? ''), name: String(d.company || d.name || ''), total: typeof d.total === 'number' ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency || 'GBP' }).format(d.total) : '' }, link: { kind, id: kind === 'customer' ? Number(id) : kind === 'ticket' ? d.ticket_id : id } };
+    return { key: id, fill: { number: String(d.number ?? ''), customer: String(d.customer_name ?? ''), name: String(d.company || d.name || ''), total: typeof d.total === 'number' ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency || home() }).format(d.total) : '' }, link: { kind, id: kind === 'customer' ? Number(id) : kind === 'ticket' ? d.ticket_id : id } };
   });
 }
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();

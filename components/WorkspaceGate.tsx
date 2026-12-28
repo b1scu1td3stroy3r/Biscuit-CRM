@@ -17,6 +17,7 @@ import { buildSnapshot, businessRecords } from '../packages/storage/src/driveBac
 import { connectGoogle, ensureGoogleSession, GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { accountOf as savedAccount, Identity, loadIdentity, localIdentity, saveIdentity, serverAccountId, serverFromAccountId, serverIdentity } from '../packages/storage/src/identity';
 import { db } from '../packages/storage/src/db';
+import { settleHome } from '../packages/storage/src/homeCurrencyStore';
 import { SAMPLE_OWNER, seedSampleBusiness } from '../packages/storage/src/sampleBusiness';
 import { connectMicrosoft, ensureMicrosoftSession } from '../packages/storage/src/microsoftSync';
 import {
@@ -103,6 +104,7 @@ export default function WorkspaceGate({ front, children }: { front?: React.React
   const enter = useCallback(async (account: Account, fresh: boolean) => {
     if (account.provider === 'server' && (!proven.current || serverAccountId(proven.current) !== account.id)) throw new Error('Sign in to your server first.');
     if (currentWorkspace().sample) await seedSampleBusiness();
+    if (await settleHome()) return window.location.reload();
     const records = businessRecords(await buildSnapshot());
     hasRecords.current = records > 0;
     const access = accessFor(account, records);

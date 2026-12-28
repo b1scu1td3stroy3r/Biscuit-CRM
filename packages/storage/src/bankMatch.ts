@@ -10,6 +10,7 @@
 import { parseCsv, findHeader, norm, money, isoDate } from './accountingImport';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
 import { mentions } from './ledger';
+import { booksInPounds, home, isHome } from './homeCurrency';
 
 export interface BankLine {
   date: string;
@@ -168,9 +169,9 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       let score = 0;
       const hasRef = refInText(inv.number, line.description);
       if (hasRef) { score += 45; reasons.push(`mentions ${inv.number}`); }
-      const exact = inv.currency === 'GBP' ? near(line.amount, t.balance) : Math.abs(line.amount - balGBP) <= Math.max(1, balGBP * 0.03);
-      if (exact) { score += 40; reasons.push(inv.currency === 'GBP' ? 'exact amount owed' : `about the ${inv.currency} amount in pounds`); }
-      const partial = !exact && inv.currency === 'GBP' && line.amount < t.balance;
+      const exact = isHome(inv.currency) ? near(line.amount, t.balance) : Math.abs(line.amount - balGBP) <= Math.max(1, balGBP * 0.03);
+      if (exact) { score += 40; reasons.push(isHome(inv.currency) ? 'exact amount owed' : `about the ${inv.currency} amount in ${booksInPounds() ? 'pounds' : home()}`); }
+      const partial = !exact && isHome(inv.currency) && line.amount < t.balance;
       const ns = nameScore(inv.customerName, line.description);
       if (ns >= 0.5) { score += Math.round(20 * ns); reasons.push(`names ${inv.customerName}`); }
       // Part payments are only ever suggested, and only with a reference or the customer's name.
@@ -187,7 +188,7 @@ export function candidatesFor(line: Pick<BankLine, 'date' | 'description' | 'amo
       let score = 0;
       const due = Number(p.grossAmount) || 0;
       if (p.currency ? Math.abs(line.amount - due) > Math.max(2, due * 0.08) : !near(line.amount, due, 0.01)) continue;
-      score += p.currency ? 35 : 45; reasons.push(p.currency ? `about the ${p.currency} amount in pounds` : 'exact amount due');
+      score += p.currency ? 35 : 45; reasons.push(p.currency ? `about the ${p.currency} amount in ${booksInPounds() ? 'pounds' : home()}` : 'exact amount due');
       const ref = String(p.reference || '').split(/[\s[]/)[0];
       if (ref && refInText(ref, line.description)) { score += 40; reasons.push(`mentions ${ref}`); }
       const ns = nameScore(p.counterparty, line.description);

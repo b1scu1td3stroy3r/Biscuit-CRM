@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CreditCard, ExternalLink, Unplug } from 'lucide-react';
+import { booksInPounds } from '../packages/storage/src/homeCurrency';
 
 export type StripeStatus = { connected: false } | { connected: true; mode: 'live' | 'test'; publishableKey: string; keyEnding: string; moto: boolean };
 
@@ -15,7 +16,7 @@ const CHANGED = 'biscuit-stripe-changed';
 export function useStripeAccount(): [StripeStatus | null, () => void] {
   const [status, setStatus] = useState<StripeStatus | null>(null);
   const refresh = useCallback(() => {
-    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected ? s : { connected: false }), () => setStatus({ connected: false }));
+    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected && booksInPounds() ? s : { connected: false }), () => setStatus({ connected: false }));
   }, []);
   useEffect(() => {
     refresh();
@@ -50,6 +51,7 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
     }
   };
 
+  if (!booksInPounds()) return <p className="text-xs text-slate-300">Card payments through Stripe only work for companies that keep their books in pounds, for now. You can still record a card payment you took another way.</p>;
   if (!status) return <p className="text-xs text-slate-400">Checking Stripe…</p>;
 
   if (status.connected) {

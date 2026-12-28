@@ -18,7 +18,7 @@ import {
   invoiceGaps, lateInvoiceNote, reminderDue, reminderEmail, startingVat, ukDate, vatProblem,
 } from '../packages/storage/src/invoicing';
 import { invoiceFileName, invoicePdf } from '../packages/storage/src/invoicePdf';
-import { InvoiceSettings, fetchGbpRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
+import { InvoiceSettings, fetchHomeRate, loadInvoiceSettings, saveSettingsForm, BUSINESS_DETAILS_EVENT } from '../packages/storage/src/invoiceSettings';
 import { downloadPdf } from '../packages/storage/src/sendDocument';
 import { MailStatus, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { connectGoogleMail } from '../packages/storage/src/googleSession';
@@ -34,7 +34,7 @@ import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, booksInPounds, home, homeUnit, isHome } from '../packages/storage/src/homeCurrency';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -435,7 +435,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200"
               >
                 <option value="">Invoice a deal…</option>
-                {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || 'GBP')}</option>)}
+                {wonDeals.map(c => <option key={c.id} value={c.id}>{c.company || c.name} · {formatMoney(Number(c.dealValue) || 0, (c as any).currency || home())}</option>)}
               </select>
             )}
             <button onClick={() => setEditing(blank(settings))} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}><Plus className="w-3.5 h-3.5" /> New invoice</button>
@@ -494,7 +494,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                     </td>
                     <td data-label="Total" className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(tot.gross, inv.currency)}
-                      {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, home())}</div>}
+                      {!isHome(inv.currency) && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, home())}</div>}
                     </td>
                     <td data-label="Balance" className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
                     <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
@@ -647,9 +647,9 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
   const getRate = async () => {
     setRateMsg('Getting today’s rate…');
     try {
-      const r = await fetchGbpRate(inv.currency);
+      const r = await fetchHomeRate(inv.currency);
       set({ fxRate: r });
-      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} GBP. You can change it.`);
+      setRateMsg(`Today’s reference rate: 1 ${inv.currency} = ${r} ${home()}. You can change it.`);
     } catch (e: any) {
       setRateMsg(e.message);
     }
@@ -682,12 +682,12 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-[11px] text-slate-400">Currency
-            <select className={input} value={inv.currency} onChange={e => { set({ currency: e.target.value, fxRate: e.target.value === 'GBP' ? 1 : 0 }); setRateMsg(null); }}>
+            <select className={input} value={inv.currency} onChange={e => { set({ currency: e.target.value, fxRate: isHome(e.target.value) ? 1 : 0 }); setRateMsg(null); }}>
               {CURRENCIES.map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
-          {inv.currency !== 'GBP' && (
-            <label className="space-y-1 text-[11px] text-slate-400">GBP per {inv.currency}
+          {!isHome(inv.currency) && (
+            <label className="space-y-1 text-[11px] text-slate-400">{home()} per {inv.currency}
               <div className="flex gap-1">
                 <input className={input} type="number" step="0.0001" min={0} value={inv.fxRate || ''} onChange={e => set({ fxRate: Number(e.target.value) || 0 })} />
                 <button type="button" onClick={getRate} className={`${btn} bg-slate-800 text-slate-200 whitespace-nowrap`}>Today</button>
@@ -700,7 +700,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
 
       <div className="mt-4 space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 text-[10px] text-slate-500 uppercase tracking-wider">
-          <span>Description</span><span>Qty</span><span>Unit price</span><span>VAT</span><span className="text-right">Amount</span><span />
+          <span>Description</span><span>Qty</span><span>Unit price</span><span>{booksInPounds() ? 'VAT' : 'Tax'}</span><span className="text-right">Amount</span><span />
         </div>
         {inv.lines.map((l, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_24px] sm:grid-cols-[1fr_70px_100px_130px_90px_24px] gap-2 items-center rounded-lg border border-slate-800 p-2 sm:border-0 sm:p-0">
@@ -725,13 +725,14 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
           <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{formatMoney(tot.net, inv.currency)}</span></div>
           {tot.byVat.filter(g => g.rate > 0).map(g => <div key={g.code} className="flex justify-between"><span className="text-slate-400">VAT at {g.rate}%</span><span>{formatMoney(g.vat, inv.currency)}</span></div>)}
           <div className="flex justify-between font-bold text-white text-sm"><span>Total</span><span>{formatMoney(tot.gross, inv.currency)}</span></div>
-          {inv.currency !== 'GBP' && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In sterling</span><span>{formatMoney(tot.grossGBP, home())} (VAT {formatMoney(tot.vatGBP, home())})</span></div>}
+          {!isHome(inv.currency) && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In {booksInPounds() ? 'sterling' : home()}</span><span>{formatMoney(tot.grossGBP, home())}{booksInPounds() && ` (VAT ${formatMoney(tot.vatGBP, home())})`}</span></div>}
         </div>
       </div>
 
+      {!booksInPounds() && <p role="note" className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
       {vatProblem(inv.lines, company) && <p role="alert" className="mt-3 text-xs text-rose-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {vatProblem(inv.lines, company)}</p>}
       {lateInvoiceNote(inv, company, today()) && <p className="mt-3 text-xs text-amber-300">{lateInvoiceNote(inv, company, today())}</p>}
-      {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">UK invoices must also show {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
+      {invoiceGaps(inv, company).length > 0 && <p className="mt-3 text-xs text-amber-300">{booksInPounds() ? 'UK invoices must also show' : 'Invoices usually show'} {invoiceGaps(inv, company).join(', ').replace(/, ([^,]*)$/, ' and $1')}.{invoiceGaps(inv, company).some(g => g.startsWith('your')) ? ' Your details are in Invoice settings.' : ''}</p>}
       {problems.length > 0 && <p className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Before issuing: {problems.join(' ')}</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
@@ -747,7 +748,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
   const bal = invoiceTotals(invoice).balance;
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState(bal);
-  const [gbp, setGbp] = useState<number | ''>(invoice.currency === 'GBP' ? '' : Math.round(bal * invoice.fxRate * 100) / 100);
+  const [gbp, setGbp] = useState<number | ''>(isHome(invoice.currency) ? '' : Math.round(bal * invoice.fxRate * 100) / 100);
   const [method, setMethod] = useState('Bank transfer');
   const [reference, setReference] = useState('');
   const [cis, setCis] = useState('');
@@ -757,13 +758,13 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
         <p className="text-xs text-slate-400">Still owed: <b className="text-white font-mono">{formatMoney(bal, invoice.currency)}</b></p>
         <label className="block space-y-1 text-[11px] text-slate-400">Date received<input className={input} type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} /></label>
         <label className="block space-y-1 text-[11px] text-slate-400">Amount ({invoice.currency})<input className={input} type="number" step="0.01" min={0} max={bal} value={amount} onChange={e => setAmount(Number(e.target.value))} /></label>
-        {invoice.currency !== 'GBP' && (
-          <label className="block space-y-1 text-[11px] text-slate-400">What landed in your bank (GBP)
+        {!isHome(invoice.currency) && (
+          <label className="block space-y-1 text-[11px] text-slate-400">What landed in your bank ({home()})
             <input className={input} type="number" step="0.01" min={0} value={gbp} onChange={e => setGbp(e.target.value === '' ? '' : Number(e.target.value))} />
             <span className="block text-[10px] text-slate-500">Any difference from the invoice rate ({invoice.fxRate}) is recorded as an exchange gain or loss.</span>
           </label>
         )}
-        {invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back ({homeUnit()}), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
+        {booksInPounds() && invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back ({homeUnit()}), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
         <label className="block space-y-1 text-[11px] text-slate-400">How
           <select className={input} value={method} onChange={e => setMethod(e.target.value)}>
             {['Bank transfer', 'Card', 'Direct Debit', 'Cash', 'Cheque', 'Other'].map(m => <option key={m}>{m}</option>)}
@@ -774,7 +775,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} className={`${btn} bg-slate-800 text-slate-300`}>Cancel</button>
           <button
-            onClick={() => onSave({ date, amount, amountGBP: invoice.currency === 'GBP' ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined, cis: Number(cis) > 0 ? Math.round(Number(cis) * 100) / 100 : undefined })}
+            onClick={() => onSave({ date, amount, amountGBP: isHome(invoice.currency) ? amount : Number(gbp) || Math.round(amount * invoice.fxRate * 100) / 100, method, reference: reference || undefined, cis: Number(cis) > 0 ? Math.round(Number(cis) * 100) / 100 : undefined })}
             className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
           >
             Record payment
@@ -803,7 +804,7 @@ function SettingsModal({ settings, mail, onCancel, onSave }: { settings: Invoice
         {field('Email', 'email', 'email')}
         {field('Phone', 'phone')}
         <label className="space-y-1 text-[11px] text-slate-400 md:col-span-3">Address<textarea className={input} rows={2} value={co.address || ''} onChange={e => setCo({ address: e.target.value })} /></label>
-        {field('VAT number', 'vatNumber')}
+        {booksInPounds() && field('VAT number', 'vatNumber')}
         {field('Company number', 'companyNumber')}
         {field('Bank name', 'bankName')}
         {field('Sort code', 'sortCode')}

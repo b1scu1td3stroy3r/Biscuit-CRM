@@ -15,7 +15,7 @@ import { randomRef } from './refs';
 import { OrderLine } from './stock';
 import { fillBackorders, findItem, moveStock } from './stockStore';
 import { ACCOUNTS, postingsForCreditNote, rateFor, splitNet, VatCode } from './vat';
-import { home } from './homeCurrency';
+import { home, isHome } from './homeCurrency';
 
 export const REFUND_CATEGORY = 'Customer Refund';
 
@@ -87,7 +87,7 @@ export const isRefundTo = (r: Pick<Refund, 'contactSyncId' | 'counterparty'>, c:
 /** What a credit would do: how much comes off their invoices, how much is owed back, and whether that's more than they've paid. */
 export function creditEffect(contact: { id?: number; syncId?: string; company?: string; name?: string }, invoices: Invoice[], refunds: Pick<Refund, 'contactSyncId' | 'counterparty' | 'grossAmount'>[], gross: number) {
   const mine = invoices.filter((i) => belongsTo(i, contact) && i.status !== 'void');
-  const owed = mine.filter((i) => i.currency === 'GBP' && isOpen(i)).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
+  const owed = mine.filter((i) => isHome(i.currency) && isOpen(i)).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
   const received = mine.flatMap((i) => i.payments || []).filter((x) => x.method !== CREDIT_METHOD).reduce((a, x) => a + p(x.amountGBP ?? x.amount), 0);
   const refunded = refunds.filter((r) => isRefundTo(r, contact)).reduce((a, r) => a + p(r.grossAmount), 0);
   const applied = Math.min(p(gross), owed);

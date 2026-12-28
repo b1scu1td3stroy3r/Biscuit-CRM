@@ -12,7 +12,7 @@ import { bankBalance, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../p
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
-import { home, homeUnit } from '../packages/storage/src/homeCurrency';
+import { booksInPounds, home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -65,7 +65,7 @@ export default function CashFlowPanel() {
     <section aria-label="Cash flow" className="space-y-5 text-slate-100">
       <div>
         <h3 className="text-base font-bold">Cash flow: the next 13 weeks</h3>
-        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid, wages and PAYE recorded in Payroll, CIS tax you’ve held back, and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
+        <p className="max-w-2xl text-xs text-slate-400">Worked out from unpaid invoices, bills waiting to be paid{booksInPounds() && ', wages and PAYE recorded in Payroll, CIS tax you’ve held back,'} and the regular payments you add below. It’s an estimate, and only as complete as what’s in Biscuit.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -98,7 +98,7 @@ export default function CashFlowPanel() {
           </details>
         ))}
       </div>
-      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. Wages, PAYE and pensions are there once a payday is in Payroll. CIS tax you hold back from subcontractors goes out by the 22nd after the tax month they’re paid in. VAT, other tax and future wages aren’t included unless you add them.</p>
+      <p className="max-w-3xl text-xs text-slate-400">Invoices are expected on their due date, plus however late that customer usually pays once two or more are paid. Anything already later than that is expected in two weeks. Supplier bills are paid 30 days after their date. {booksInPounds() ? 'Wages, PAYE and pensions are there once a payday is in Payroll. CIS tax you hold back from subcontractors goes out by the 22nd after the tax month they’re paid in. VAT, other tax and future wages aren’t included unless you add them.' : 'Tax and wages aren’t included unless you add them.'}</p>
 
       <div className="space-y-3">
         <h4 className="text-sm font-bold">Regular and one-off payments</h4>

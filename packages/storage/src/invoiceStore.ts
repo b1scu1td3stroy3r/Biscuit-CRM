@@ -19,6 +19,7 @@ import {
 } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
+import { isHome } from './homeCurrency';
 
 const isoToday = () => new Date().toISOString().slice(0, 10);
 const nowIso = () => new Date().toISOString();
@@ -191,7 +192,7 @@ export async function creditInvoices(contact: Contact, grossGBP: number, referen
     let left = Math.round(grossGBP * 100);
     const changed: Invoice[] = [];
     const open = (await db.invoices.toArray())
-      .filter((i) => belongsTo(i, contact as any) && isOpen(i) && i.currency === 'GBP')
+      .filter((i) => belongsTo(i, contact as any) && isOpen(i) && isHome(i.currency))
       .sort((a, b) => (a.issueDate || '').localeCompare(b.issueDate || ''));
     for (const inv of open) {
       if (left <= 0) break;
