@@ -87,7 +87,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
         </div>
         <div className="flex flex-wrap gap-1">
           {([['campaigns', 'Campaigns', Send], ['find', 'Find businesses', Building2], ['website', 'Website', Globe], ['events', 'Events', CalendarDays], ['social', due ? `Social posts (${due} due)` : 'Social posts', Share2], ['forms', waiting ? `Website forms (${waiting} new)` : 'Website forms', ClipboardList], ['surveys', calls ? `Surveys (${calls} to call)` : 'Surveys', Star], ['automations', 'Automations', Zap], ['groups', 'Groups', Users], ['referrals', 'Referrals', Gift], ['loyalty', 'Loyalty', BadgePercent], ['audience', 'Audience & consent', ShieldCheck], ['results', 'Results', BarChart3]] as const).map(([id, label, Icon]) => (
-            <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
+            <button aria-pressed={tab === id} key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'}`}><Icon className="w-3.5 h-3.5" /> {label}</button>
           ))}
         </div>
       </div>
@@ -157,7 +157,7 @@ function CampaignList({ campaigns, contacts, invoices, onNew, onOpen }: { campai
                 const r = campaignResult(c, contacts as any, invoices);
                 return (
                   <tr key={c.id} className="hover:bg-slate-800/40">
-                    <td className="py-2.5 px-3"><div className="font-bold text-white">{c.name || 'Untitled'}</div><div className="text-[10px] text-slate-500 font-mono">{c.code}</div></td>
+                    <th scope="row" className="py-2.5 px-3"><div className="font-bold text-white">{c.name || 'Untitled'}</div><div className="text-[10px] text-slate-500 font-mono">{c.code}</div></th>
                     <td className="py-2.5 px-3 capitalize">{c.status}{r.queued > 0 && c.status !== 'draft' ? ` · ${r.queued} to go` : ''}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.sent}{r.failed ? <span className="text-rose-400"> ({r.failed} failed)</span> : null}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.leads}</td>
@@ -274,7 +274,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
           <h2 className="text-sm font-bold text-white">{c.name || 'New campaign'} <span className="ml-2 text-[10px] font-normal text-slate-400 capitalize">{c.status}</span></h2>
           <button onClick={() => { if (!sending) onClose(); }} aria-label="Close" className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
         </div>
-        {msg && <div className={`mb-3 p-2.5 rounded-lg text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border border-rose-500/30'}`}>{msg.text}</div>}
+        {msg && <div role="status" className={`mb-3 p-2.5 rounded-lg text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'bg-rose-500/10 text-rose-200 border border-rose-500/30'}`}>{msg.text}</div>}
 
         <div className="grid lg:grid-cols-2 gap-5">
           <div className="space-y-3">
@@ -403,7 +403,7 @@ function Audience({ contacts, suppressions, campaigns, onChanged }: { contacts: 
                 const isOut = suppressed.has(String(c.email).toLowerCase());
                 return (
                   <tr key={c.id}>
-                    <td className="py-2 px-3"><div className="font-bold text-white">{c.company || c.name}</div><div className="text-[10px] text-slate-500">{c.name} · {c.email || 'no email'}</div></td>
+                    <th scope="row" className="py-2 px-3"><div className="font-bold text-white">{c.company || c.name}</div><div className="text-[10px] text-slate-500">{c.name} · {c.email || 'no email'}</div></th>
                     <td className="py-2 px-3">
                       <select aria-label={`Consent for ${c.name}`} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px]" value={isOut ? 'opted_out' : c.marketingConsent || 'unknown'} onChange={e => setConsent(c, e.target.value as Consent)}>
                         {(Object.keys(CONSENT_LABELS) as Consent[]).map(k => <option key={k} value={k}>{CONSENT_LABELS[k]}</option>)}

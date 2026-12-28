@@ -75,7 +75,7 @@ export default function DepartmentToolsModal({ departments, extras, onClose, onS
         <div className="flex gap-4">
           <div className="w-40 shrink-0 space-y-1">
             {departments.map((d) => (
-              <button
+              <button aria-pressed={selected === d.role}
                 key={d.role}
                 onClick={() => setSelected(d.role)}
                 className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition ${

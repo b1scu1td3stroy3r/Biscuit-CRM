@@ -122,7 +122,7 @@ export default function FixedAssets() {
                 const problem = assetProblem(a) ?? (a.onBalanceSheet ? null : 'Not on the balance sheet yet.');
                 return (
                   <tr key={a.id}>
-                    <td className="p-3"><span className="block font-semibold">{a.name}</span><span className="block text-slate-400">{a.category} · {a.method === 'Straight Line' ? `${a.usefulLifeYears} ${a.usefulLifeYears === 1 ? 'year' : 'years'}` : `${a.yearlyRatePct || '?'}% a year`}{a.chargedTo ? ` · charged to ${monthName(a.chargedTo)}` : ''}</span>{problem && <span className="block text-amber-300">{problem}</span>}</td>
+                    <th scope="row" className="p-3"><span className="block font-semibold">{a.name}</span><span className="block text-slate-400">{a.category} · {a.method === 'Straight Line' ? `${a.usefulLifeYears} ${a.usefulLifeYears === 1 ? 'year' : 'years'}` : `${a.yearlyRatePct || '?'}% a year`}{a.chargedTo ? ` · charged to ${monthName(a.chargedTo)}` : ''}</span>{problem && <span className="block text-amber-300">{problem}</span>}</th>
                     <td className="whitespace-nowrap p-3">{ukDate(a.purchaseDate)}</td>
                     <td className="p-3 text-right tabular-nums">{gbp(a.costBasis)}</td>
                     <td className="p-3 text-right tabular-nums">{gbp(a.accumulatedDepreciation)}</td>

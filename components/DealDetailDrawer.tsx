@@ -249,7 +249,7 @@ export default function DealDetailDrawer({
             </div>
 
             <div className="flex border-b border-slate-800 bg-slate-900/50 px-6">
-              <button
+              <button aria-pressed={activeTab === 'overview'}
                 onClick={() => setActiveTab('overview')}
                 className={`py-3 text-xs font-semibold border-b-2 mr-6 transition ${
                   activeTab === 'overview'
@@ -259,7 +259,7 @@ export default function DealDetailDrawer({
               >
                 Overview
               </button>
-              <button
+              <button aria-pressed={activeTab === 'notes'}
                 onClick={() => setActiveTab('notes')}
                 className={`py-3 text-xs font-semibold border-b-2 mr-6 transition ${
                   activeTab === 'notes'
@@ -270,7 +270,7 @@ export default function DealDetailDrawer({
                 Notes & Timeline
               </button>
               {enableCreativeSignoffs && (
-                <button
+                <button aria-pressed={activeTab === 'milestones'}
                   onClick={() => setActiveTab('milestones')}
                   className={`py-3 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition ${
                     activeTab === 'milestones'

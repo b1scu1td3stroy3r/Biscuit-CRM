@@ -221,7 +221,7 @@ export default function CustomerServicesDesk({
         </div>
 
         <div className="flex flex-wrap self-start bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-          <button
+          <button aria-pressed={activeSubTab === "inbox"}
             onClick={() => setActiveSubTab("inbox")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "inbox" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -229,7 +229,7 @@ export default function CustomerServicesDesk({
           >
             <Inbox className="w-3.5 h-3.5" /> Inbox<InboxCount contacts={contacts} />
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "calls"}
             onClick={() => setActiveSubTab("calls")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "calls" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -237,7 +237,7 @@ export default function CustomerServicesDesk({
           >
             <PhoneCall className="w-3.5 h-3.5" /> Call Pop & Telephony
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "tickets"}
             onClick={() => setActiveSubTab("tickets")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "tickets" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -245,7 +245,7 @@ export default function CustomerServicesDesk({
           >
             <AlertCircle className="w-3.5 h-3.5" /> Support Tickets ({tickets.filter(t => t.status !== "Resolved").length})
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "orders"}
             onClick={() => setActiveSubTab("orders")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "orders" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -253,7 +253,7 @@ export default function CustomerServicesDesk({
           >
             <Truck className="w-3.5 h-3.5" /> Order & Dispatch Tracker
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "help"}
             onClick={() => setActiveSubTab("help")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "help" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"
@@ -261,7 +261,7 @@ export default function CustomerServicesDesk({
           >
             <BookOpen className="w-3.5 h-3.5" /> Help articles
           </button>
-          <button
+          <button aria-pressed={activeSubTab === "portal"}
             onClick={() => setActiveSubTab("portal")}
             className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition ${
               activeSubTab === "portal" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-400 hover:text-white"

@@ -38,6 +38,8 @@ export interface Spoken { text: string; el?: Element }
 /** A customer's name you can press is words to read. Save and Cancel, with an edge or a colour, aren't. */
 function isAction(el: Element): boolean {
   if (!el.matches('button,[role="button"]')) return false;
+  // A filter or a tab, on or off.
+  if (el.hasAttribute('aria-pressed')) return true;
   const s = getComputedStyle(el);
   return parseFloat(s.borderTopWidth) > 0 || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || s.textDecorationLine.includes('underline');
 }

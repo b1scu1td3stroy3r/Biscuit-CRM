@@ -44,7 +44,7 @@ Tools find only some problems, so this isn't a claim that Biscuit meets the stan
 
 Not done yet:
 
-- Nobody who uses a screen reader has tried it. NVDA, VoiceOver and TalkBack are untested.
+- Nobody who relies on a screen reader has tried it. The main screens have been used with Orca 46 in Chrome on Linux, by keyboard only. NVDA, JAWS, VoiceOver and TalkBack are untested.
 - More than half the pop-ups need records or accounts the sample business hasn't got, so the browser check doesn't open them.
 - The whiteboard is drawn with a mouse or finger, stays dark, and can't be used with a keyboard.
 - Customers' own pages (the portal, forms and the website builder) don't have a Display button. They follow the visitor's own browser. A form, a survey, a help page, the chat and a portal page passed the checker on 28 December 2026.
