@@ -28,6 +28,8 @@ import { LoyaltyForm } from './LoyaltyPanel';
 import { TerritoriesForm } from './Territories';
 import { LeadSharingForm } from './LeadSharing';
 import { OwnFieldsForm } from './OwnFields';
+import { WorkedOutForm } from './WorkedOutForm';
+import { LeadScoringForm } from './LeadScoringForm';
 import { WhoCanSee } from './LockedDetails';
 import { loadLocks, ownDetail, type Locks } from '../packages/storage/src/locks';
 import { Agree } from './TeamForms';
@@ -402,6 +404,10 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       </section>
 
       <OwnFieldsForm value={s.ownFields} onChange={(ownFields) => setS({ ...s, ownFields })} />
+
+      <WorkedOutForm value={s.workedOut} own={(s.ownFields ?? []).filter((f) => !locks?.has(ownDetail(f.id)))} onChange={(workedOut) => setS({ ...s, workedOut })} />
+
+      <LeadScoringForm value={s.leadScoring} book={{ own: (s.ownFields ?? []).filter((f) => !locks?.has(ownDetail(f.id))), worked: s.workedOut ?? [] }} onChange={(leadScoring) => setS({ ...s, leadScoring })} />
 
       <SalesStepsForm value={s.salesSteps} fields={fieldsOn(s.ownFields, 'customer').filter((f) => !locks?.has(ownDetail(f.id)))} onChange={(salesSteps) => setS({ ...s, salesSteps })} />
 

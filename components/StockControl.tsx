@@ -14,7 +14,7 @@ import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, 
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
-import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields } from './OwnFields';
+import { Drafts, draftsOf, OwnInputs, readDrafts, useOwnFields, useWorked, WorkedList } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
 import { saveOwn } from '../packages/storage/src/ownFieldStore';
 import DeliveryChecks from './DeliveryChecks';
@@ -206,7 +206,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
   const [err, setErr] = useState<string | null>(null);
   const isNew = !item.id, costs = useCosts();
   const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
-  const drafts = typed ?? draftsOf(own ?? [], item.customFields);
+  const drafts = typed ?? draftsOf(own ?? [], item.customFields), worked = useWorked('stock', item.id ?? 0);
   const save = async () => {
     const sku = normaliseSku(f.sku || '');
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
@@ -250,6 +250,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         {isNew && num('opening' as any, 'Opening stock (counted now)')}
       </div>
       {!!own?.length && <OwnInputs fields={own} drafts={drafts} onChange={setTyped} />}
+      {!isNew && worked.length > 0 && <div className="space-y-1"><WorkedList list={worked} /><p className="text-[10px] text-slate-500">From what’s saved, so save your changes to see these move.</p></div>}
       {!isNew && <LockedDetails on="stock" id={item.id!} />}
       {!isNew && <p className="text-[10px] text-slate-500">To change how many you have, use Count (it records the adjustment and why).</p>}
       {err && <p className="text-xs text-rose-300">{err}</p>}

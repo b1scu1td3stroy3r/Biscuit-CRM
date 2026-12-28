@@ -14,6 +14,7 @@ import { approveEmail, deleteAutomation, draftEmail, retryRun, runAutomations, r
 import { CustomerGroup, groupProblems } from '../packages/storage/src/customerGroups';
 import { MERGE_FIELDS } from '../packages/storage/src/marketing';
 import type { OwnField } from '../packages/storage/src/ownFields';
+import { WORKED_ID } from '../packages/storage/src/workedOut';
 import { useGroups } from './useGroups';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -304,10 +305,12 @@ function StepChips({ steps, group, fields, before = '' }: { steps: readonly Step
   );
 }
 
-function Editor({ initial, sources, groups, fields, onClose }: { initial: Automation; sources: string[]; groups: CustomerGroup[]; fields: OwnField[]; onClose: () => void }) {
+function Editor({ initial, sources, groups, fields: every, onClose }: { initial: Automation; sources: string[]; groups: CustomerGroup[]; fields: OwnField[]; onClose: () => void }) {
   const [a, setA] = useState(initial);
   const [error, setError] = useState('');
-  const problems = useMemo(() => automationProblems(a, groups.filter(g => !groupProblems(g, fields).length), fields), [a, groups, fields]);
+  // A group can ask about a field that works itself out, but nothing can be put in one.
+  const fields = useMemo(() => every.filter(f => !WORKED_ID.test(f.id)), [every]);
+  const problems = useMemo(() => automationProblems(a, groups.filter(g => !groupProblems(g, every).length), fields), [a, groups, every, fields]);
   const set = (p: Partial<Automation>) => setA(x => ({ ...x, ...p }));
   const save = async (on: boolean) => {
     setError('');

@@ -21,7 +21,8 @@ import { loadRelaySettings } from './relayClient';
 import { groupFinder, groupProblems } from './customerGroups';
 import { missedCallers } from './missedCalls';
 import { fillWith, ownValue } from './ownFields';
-import { ownFields, saveOwn } from './ownFieldStore';
+import { ownFields, saveOwn, scoreBook } from './ownFieldStore';
+import { scoreFields } from './leadScoring';
 import {
   Automation, AutomationRun, automationProblems, cantTell, describeCondition, emailBlock, holds, Match, matches, STAGE_REST_DAYS, Step, stopReason, SURGE, waitMs, whoStarts, World,
 } from './automation';
@@ -40,10 +41,11 @@ export function automationDevice(): string {
 export const runsHere = (a: Automation) => a.enabled && a.deviceId === automationDevice();
 
 async function world(now: Date): Promise<World> {
-  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses, fields, phone] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray(), ownFields('customer'), db.phoneEvents.toArray()]);
+  const [contacts, quotes, invoices, tickets, calls, enquiries, groups, invites, responses, scoring, phone] = await Promise.all([db.contacts.toArray(), db.quotes.toArray(), db.invoices.toArray(), db.customerTickets.toArray(), db.callLogs.toArray(), db.enquiries.toArray(), db.customerGroups.toArray(), db.surveyInvites.toArray(), db.surveyResponses.toArray(), scoreBook(), db.phoneEvents.toArray()]);
+  const fields = scoreFields(scoring);
   let find: ReturnType<typeof groupFinder> | null = null; // only worked out if something asks
-  const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g, fields).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses, fields }, now.getTime()))(g) : null; };
-  return { contacts, quotes, invoices, tickets, calls, enquiries, inGroup, missed: missedCallers(phone, calls, contacts, now.getTime()).waiting };
+  const inGroup = (id: string) => { const g = groups.find(x => x.id === id); return g && !groupProblems(g, fields).length ? (find ??= groupFinder(contacts, { calls, quotes, invoices, invites, responses, fields, scoring }, now.getTime()))(g) : null; };
+  return { contacts, quotes, invoices, tickets, calls, enquiries, scoring, inGroup, missed: missedCallers(phone, calls, contacts, now.getTime()).waiting };
 }
 /** Everything `world` reads, for a transaction. */
 const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db.callLogs, db.enquiries, db.customerGroups, db.surveyInvites, db.surveyResponses, db.settings, db.phoneEvents];
@@ -52,7 +54,7 @@ const WORLD = () => [db.contacts, db.quotes, db.invoices, db.customerTickets, db
 export async function switchOn(id: string, now = new Date()): Promise<void> {
   const a = await db.automations.get(id);
   if (!a) throw new Error('That automation no longer exists.');
-  const fields = await ownFields('customer'), groups = (await db.customerGroups.toArray()).filter(g => !groupProblems(g, fields).length);
+  const fields = await ownFields('customer'), all = scoreFields(await scoreBook()), groups = (await db.customerGroups.toArray()).filter(g => !groupProblems(g, all).length);
   const problems = automationProblems(a, groups, fields);
   if (problems.length) throw new Error(problems.join(' '));
   const at = now.toISOString();

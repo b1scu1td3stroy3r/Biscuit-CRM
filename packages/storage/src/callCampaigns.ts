@@ -10,6 +10,7 @@
 // The registers aren't free to search in bulk, so a person has to say it's been done,
 // and again every 28 days.
 
+import { scoreBook } from './ownFieldStore';
 import { CallLog, Contact, db } from './db';
 import { newRecordId } from './contract/ids';
 import { scoreLeads } from './leadScore';
@@ -188,8 +189,8 @@ export function progressOf(id: string, people: CampaignPerson[]): Progress {
 
 /** The next person, from what's saved right now. */
 export async function loadNext(id: string, me: Agent, holidays: Set<string>, now = new Date()): Promise<Next> {
-  const [c, people, contacts, calls, quotes, invoices] = await Promise.all([db.callCampaigns.get(id), db.callCampaignPeople.where('campaignId').equals(id).toArray(), db.contacts.toArray(), db.callLogs.toArray(), db.quotes.toArray(), db.invoices.toArray()]);
+  const [c, people, contacts, calls, quotes, invoices, scoring] = await Promise.all([db.callCampaigns.get(id), db.callCampaignPeople.where('campaignId').equals(id).toArray(), db.contacts.toArray(), db.callLogs.toArray(), db.quotes.toArray(), db.invoices.toArray(), scoreBook()]);
   if (!c) return { kind: 'wait', why: 'finished' };
-  const scores = scoreLeads(contacts, { calls, quotes, invoices }, now.getTime());
+  const scores = scoreLeads(contacts, { calls, quotes, invoices, scoring }, now.getTime());
   return nextToRing(c, people, new Map(contacts.map((x) => [x.id!, x])), (n) => scores.get(n)?.score ?? 0, me, holidays, now);
 }

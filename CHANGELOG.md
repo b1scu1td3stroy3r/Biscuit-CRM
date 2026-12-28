@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Formulas, and your own lead scoring** (28 December 2026)
+- Management → Business set-up: add fields that work themselves out, such as an area, a commission or the days until a renewal. They show on customers, jobs, stock and suppliers, and customers' ones work in groups, automations and downloads. ([guide](docs/your-own-fields.md#fields-that-work-themselves-out))
+- Score leads your way: change Biscuit's points, and add rules about your own fields. It shows who'd move before you save. Hot still only means someone's said they'll order.
+- A formula can't use a locked field, and gives no answer to anyone who can't see a cost it needs.
+- Get everyone onto this version first: saving the set-up from an older one would remove formulas and scoring.
+
 **Ask about your sales** (28 December 2026)
 - In Quotes, ask why quotes are lost, who's winning the most, what's holding things up, who might buy again, or what to do first. The answer and its figures are worked out from your records, not written by AI. ([guide](docs/ask.md#ask-about-your-sales))
 - It says when there's too little to go on, and when a difference between two people could be luck.

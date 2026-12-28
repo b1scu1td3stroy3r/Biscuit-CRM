@@ -20,6 +20,8 @@ export interface SalesQuestion { topic: SalesTopic; period: Period; /** Colleagu
 export interface SalesRecords extends ForecastRecords {
   today: string;
   startMonth: number;
+  /** The business's own way of scoring leads. */
+  scoring?: import('./leadScoring').ScoreBook;
   calls: CallLog[];
   deals: Deal[];
   competitors: Competitor[];
