@@ -61,7 +61,7 @@ export default function FrontPage() {
 
       <section id="data" className="scroll-mt-0 bg-amber-500 text-slate-950">
         <div className={`${wide} py-16 sm:py-24`}>
-          <h2 className="slab text-3xl sm:text-5xl lg:text-6xl sm:leading-[1.1] font-extrabold max-w-4xl">Your biscuits, your tin</h2>
+          <h2 className="slab text-3xl sm:text-5xl lg:text-6xl sm:leading-[1.1] font-extrabold max-w-4xl">Your records, your storage</h2>
           <p className="mt-5 text-lg leading-relaxed max-w-2xl">Most business software keeps your records on its own servers, and you pay for as long as you need them. Biscuit has no database of your records. You keep it, and you can leave whenever you like.</p>
           <dl className="mt-12 grid md:grid-cols-3 border-t-2 border-slate-950 md:divide-x-2 divide-slate-950">
             <div className="py-6 md:pr-8 border-b-2 md:border-b-0 border-slate-950"><dt className="slab text-xl font-bold">In your browser</dt><dd className="mt-2 leading-relaxed">Everything you type, on the computer you typed it on.</dd></div>
@@ -72,7 +72,7 @@ export default function FrontPage() {
       </section>
 
       <section id="what" className={`${wide} scroll-mt-6 py-20 sm:py-28`}>
-        <h2 className={heading}>What else is in the tin</h2>
+        <h2 className={heading}>What else it does</h2>
         <dl className="mt-10 grid md:grid-cols-2 gap-x-16">
           {DOES.map(([title, text]) => (
             <div key={title} className="py-5 border-t border-slate-700">
