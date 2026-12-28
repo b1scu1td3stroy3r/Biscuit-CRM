@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Help answering customers** (27 December 2026)
+- The Customer inbox lists what someone asked since you last answered, and ticks each one as your reply mentions it. What they'd like you to do can become a task. This works in any browser. ([guide](docs/customer-inbox.md#help-with-answering))
+- If your browser has its own AI, it can sum up the conversation, suggest a reply, and reword yours. It never sends anything, and prices, dates and links it wasn't given become gaps for you to fill in.
+- Biscuit asks before sending a reply with a gap such as [the price] still in it.
+
 **Updating a record after a call** (27 December 2026)
 - When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
 - Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
