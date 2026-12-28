@@ -1,6 +1,6 @@
 # Folders: who receives what
 
-**Status, 28 December 2026: steps 1 to 6 are built, and marked experimental.** A director can move the books in **Team sync → Keep the books in a folder only some people can open**. It hasn't been tried on real Google Drive or SharePoint. Removing records from someone who's taken out of Money (step 7) isn't built, so don't rely on it yet. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
+**Status, 28 December 2026: steps 1 to 7 are built, and marked experimental.** A director can move the books in **Team sync → Keep the books in a folder only some people can open**. It hasn't been tried on real Google Drive or SharePoint. So try it with a made-up team before relying on it. It's the detail behind parts 2 to 4 of [Biscuit for groups and bigger companies](groups-and-bigger-companies.md), checked against the code as it is today.
 
 Today a team shares one folder, and everyone in it receives everything. This splits it, so the ledger, bank lines and bills only reach the people who should have them. Later it splits customers by branch too, which is what makes a very large company possible.
 
@@ -97,6 +97,14 @@ This is useful even without folders, so it's built early and by itself.
 - **A dropped connection isn't being taken out.** Only a clear "no", while Everyone still answers, counts.
 - **Removing records is tidying, not protection.** A computer that never goes online again keeps what it had, and so do its backups.
 
+**Built** (`sync/moneyFolder.ts` and `runTeamSyncNow` in `sync/teamSync.ts`), and where it differs:
+
+- **A deleted folder looks the same as being taken out.** So nothing's removed until a colleague's computer has opened Money since. If the folder's gone, nobody can, and everyone keeps their copy, hidden.
+- **Anything that never reached the team is listed**, and the books are then kept for eight days instead of one.
+- **What's gone is written down before it's removed.** Otherwise, someone let back in after Biscuit closed half way would delete the books for everyone.
+- **Someone joining sees "The books are on their way"** until all of them are here, not half a ledger.
+- **It's a tidy-up, not a lock.** A computer that never syncs again keeps what it had, and so do backups. Someone who means to keep a copy can.
+
 **Biscuit never opens a folder because a shared record says to.** Anyone who can write to Everyone could write "Money is over here", and Finance's computers would send the books there. So Everyone only says that Money exists and who to ask. The person picks it from what the storage shows them, and Biscuit names its owner first.
 
 ## Switching over
@@ -160,7 +168,7 @@ Each is a pull request of its own, and changes nothing you'd notice until step 6
 | 4 | "Not here" and "deleted" are told apart everywhere. **Built** (`keepLinks` and `letGo` in `sync/tableBridge.ts`) | A safety net, and it fixes three faults in one folder |
 | 5 | The screens that need the books say "In Money. Ask Jo", and nothing done without them writes to them. **Built** (`inMoney.ts`, `addToBooks.ts` and `components/InMoney.tsx`) | No |
 | 6 | Make Money, switch over, and clean the old files. **Built** (`sync/moneyFolder.ts`, `moveBooks` in `sync/teamSync.ts` and `cleanFiles` in `sync/engine.ts`) | **This is where it goes live**, marked experimental |
-| 7 | Joining, leaving, and removing records from a computer | Needed before anyone relies on it |
+| 7 | Joining, leaving, and removing records from a computer. **Built** (`sync/moneyFolder.ts`) | Needed before anyone relies on it |
 | 8 | Branches | A plan of its own first |
 
 ## Proving it

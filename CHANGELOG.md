@@ -2,12 +2,20 @@
 
 ## Unreleased
 
+**Taking someone out of the Money folder** (28 December 2026)
+- Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.
+- Nothing's removed if the folder was deleted by mistake, or if they've only lost their connection. Anything they'd done that never reached the team is listed for them, and kept for eight days.
+- **A computer that never goes online again keeps what it had, and so do backups.** Biscuit can't reach those.
+- Someone joining the Money folder could see £0 or part of the figures while the books were still arriving. Now it says they're on their way.
+- Biscuit warns when only one person has opened the folder in the last 30 days, because nobody else's backups have the books in.
+- Team sync no longer says "Switch sync on to start" once it's on.
+
 **Keep the books in a folder only some people can open: experimental** (28 December 2026)
 - A director can move the ledger, bank lines, bills, Gift Aid claims and suppliers' bank checks into a second folder, in **Team sync**. Everyone else keeps customers, quotes, jobs and invoices, and sees "In Money. Ask Jo" where the figures were.
 - Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.
 - Everyone needs to have opened this version, the accounts have to be shared, and you need a backup from the last hour. If it's stopped part way, press the button again.
 - Each computer cleans the books out of its own old files. Google and Microsoft keep deleted files for a while, and a computer that's never opened again keeps its old ones there. Biscuit lists whose are left.
-- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint, and it doesn't yet remove the books from someone who's later taken out of the folder. See [the plan](docs/folders-plan.md).
+- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint. See [the plan](docs/folders-plan.md).
 - Turning team sync off and on could undo a change made to its settings since you opened the window. It can't now.
 
 **Ready for people who can't open the books** (28 December 2026)

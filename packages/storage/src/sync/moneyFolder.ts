@@ -13,7 +13,7 @@
 // A computer that was away can still send something to Everyone that belongs in
 // Money. Any computer with both folders moves it across (carryOver).
 
-import { SyncEngine } from './engine';
+import { SyncEngine, type SyncReport } from './engine';
 import { FOLDER_OF } from './folders';
 import { LEDGER_SWITCH } from './ledgerSync';
 import { DEVICE_CAN } from './lockedDetails';
@@ -84,6 +84,32 @@ export function takeOut(everyone: SyncEngine, from: string): number {
   const all = strays(everyone, from);
   for (const r of all) everyone.takeOut(r.id);
   return all.length;
+}
+
+/** Since when the storage has said this computer can't open Money, who to ask, and when each colleague had last said they could. */
+export interface Lost { since: string; ask: string; saw: Record<string, string> }
+export const REMOVE_AFTER_MS = 24 * 60 * 60_000;
+/** Longer if something never reached the team, so there's time to write it down. */
+export const UNSENT_AFTER_MS = 8 * REMOVE_AFTER_MS;
+
+/**
+ * Whether the storage has clearly said no, rather than not answered. A dropped
+ * connection isn't being taken out, and nor is being able to look but not write.
+ */
+export const refused = (report: SyncReport, spaceId: string): boolean => {
+  const e = report.errors[spaceId];
+  return !!e && (e.kind === 'not_found' || (e.kind === 'permission_denied' && !/\(401\)$/.test(e.message))) && !report.begun?.includes(spaceId);
+};
+
+/**
+ * Whether to take the books off this computer. The storage says the same thing
+ * for a folder that's been deleted by mistake, and then these could be the last
+ * copies. So it waits until a colleague's computer has opened Money since.
+ */
+export function timeToRemove(lost: Lost, open: { deviceId: string; at: string }[], me: string, unsent: number, now = Date.now()): boolean {
+  const since = Date.parse(lost.since);
+  if (!(now - since >= (unsent ? UNSENT_AFTER_MS : REMOVE_AFTER_MS))) return false;
+  return open.some((o) => o.deviceId !== me && o.at !== lost.saw[o.deviceId] && Date.parse(o.at) > since);
 }
 
 /** Computers that once wrote something about money here, and haven't said their old files are clean. */

@@ -1098,6 +1098,6 @@ let guarded = false;
 export function guardBooks() {
   if (guarded) return;
   guarded = true;
-  for (const t of MONEY_TABLES) db.table(t).hook('creating', () => needBooks('This goes in the books'));
+  for (const t of MONEY_TABLES) db.table(t).hook('creating', () => { if (!inMoney()?.arriving) needBooks('This goes in the books'); }) /* arriving: it's sync putting them here */;
 }
 if (inMoney()) guardBooks();

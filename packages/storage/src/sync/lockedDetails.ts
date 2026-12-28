@@ -38,13 +38,18 @@ const KNOWS = 2;
 /** This version knows the books can be in a folder of their own (moneyFolder.ts). */
 const KNOWS_FOLDERS = 1;
 const canId = (deviceId: string) => `can-${deviceId}`;
-/** Says this computer keeps locked details locked, and knows about folders. True if it had to. `clean`: its old files have nothing in them from Money. */
-export function sayReady(engine: SyncEngine, spaceId: string, clean = false): boolean {
+/** Says this computer keeps locked details locked, and knows about folders. True if it had to. `clean`: its old files have nothing in them from Money. `open`: it has just opened Money. */
+export function sayReady(engine: SyncEngine, spaceId: string, also: { clean?: true; open?: string } = {}): boolean {
   const id = canId(engine.deviceId), r = engine.get(id), said = r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) ? (r.data as any) : null;
-  if (said?.locks === KNOWS && said.folders === KNOWS_FOLDERS && (!clean || said.clean)) return false;
-  engine.put(spaceId, DEVICE_CAN, id, { locks: KNOWS, folders: KNOWS_FOLDERS, ...(clean || said?.clean ? { clean: true } : {}) });
+  if (said?.locks === KNOWS && said.folders === KNOWS_FOLDERS && (!also.clean || said.clean) && (!also.open || Date.parse(also.open) - Date.parse(said.open) < OPEN_EVERY_MS)) return false;
+  engine.put(spaceId, DEVICE_CAN, id, { ...(said?.clean ? { clean: true } : {}), ...(said?.open ? { open: said.open } : {}), ...also, locks: KNOWS, folders: KNOWS_FOLDERS });
   return true;
 }
+/** Once a day is enough. */
+const OPEN_EVERY_MS = 20 * 60 * 60_000;
+/** The computers that have opened Money, and when each last said so. */
+export const openers = (engine: SyncEngine, spaceId: string): { deviceId: string; who: string; at: string }[] =>
+  heads(engine, spaceId, DEVICE_CAN).filter((v) => typeof v.d.open === 'string' && v.id === canId(v.version.slice(23))).map((v) => ({ deviceId: v.version.slice(23), who: v.author, at: v.d.open }));
 /** Computers used lately whose version of Biscuit would still share a locked detail, or doesn't know about folders. */
 export function notReady(engine: SyncEngine, spaceId: string, now = Date.now(), forFolders = false): { who: string; at: string }[] {
   const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && (!forFolders || v.d.folders >= KNOWS_FOLDERS) && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
