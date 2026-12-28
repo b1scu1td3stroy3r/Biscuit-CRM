@@ -165,15 +165,20 @@ describe.skipIf(!sqlite)('in Biscuit', () => {
   });
   it('writes to each person once, with their own link', async () => {
     const h = await make({ places: 5, most: 2 }); await book(h.id, 2); await book(h.id); await addGuest(h.id, { name: 'No Email', email: '', phone: '', note: '', n: 1 }, via);
-    const all = await guests(h.id), ids = all.map((g) => g.id), send = (b = 'b1') => writeToGuests(h.id, ids, 'Hi {name}', '{places} {link}', b, undefined, via);
-    mail.fail.add('p2@example.com'); expect(await send()).toEqual({ sent: 1, failed: ['Pat 2'] }); mail.fail.clear();
+    const all = await guests(h.id), ids = all.map((g) => g.id), send = (more = '') => writeToGuests(h.id, ids, 'Hi {name}', `{places} {link}${more}`, undefined, via);
+    mail.fail.add('p2@example.com'); expect(await send()).toEqual({ sent: 1, already: 0, failed: ['Pat 2'] }); mail.fail.clear();
     const two = await Promise.all([send(), send()]); expect(two[0].sent + two[1].sent).toBe(1); expect(mail.sent.map((m) => m.to)).toEqual([['p1@example.com'], ['p2@example.com']]);
     expect(mail.sent[0]).toMatchObject({ subject: 'Hi Pat', text: `2 places ${await guestLink(h, all[0].id, KEY)}` }); expect((await call(mail.sent[0].text.split(' ')[2])).status).toBe(200);
-    expect((await send('b2')).sent).toBe(2);
-    await removeGuest(all[0], via); expect((await send('b3')).sent).toBe(1);
-    await expect(writeToGuests(h.id, ids, ' ', 'x', 'b')).rejects.toThrow(/subject/); store.delete('biscuit_relay_settings'); await expect(send('b4')).rejects.toThrow(/links/);
+    // Opened again another day, with the same words: nobody gets it twice.
+    expect(await send()).toEqual({ sent: 0, already: 2, failed: [] });
+    // The day changed, so the same message says something new.
+    const say = () => writeToGuests(h.id, ids, 'A change', 'It’s now {when}', undefined, via);
+    expect((await say()).sent).toBe(2); await db.happenings.update(h.id, { from: '11:30' }); expect((await say()).sent).toBe(2); expect((await say()).sent).toBe(0);
+    expect((await send('!')).sent).toBe(2);
+    await removeGuest(all[0], via); expect((await send('?')).sent).toBe(1);
+    await expect(writeToGuests(h.id, ids, ' ', 'x')).rejects.toThrow(/subject/); store.delete('biscuit_relay_settings'); await expect(send('.')).rejects.toThrow(/links/);
   });
-  it('stops if the mailbox does', async () => { const h = await make(); for (let i = 0; i < 5; i++) await book(h.id); await syncGuests(h.id, via); mail.fail.add('*'); const r = await writeToGuests(h.id, (await guests(h.id)).map((g) => g.id), 'a', 'b', 'c'); expect(r).toMatchObject({ sent: 0, stopped: 'Mailbox full.' }); expect(r.failed).toHaveLength(3); });
+  it('stops if the mailbox does', async () => { const h = await make(); for (let i = 0; i < 5; i++) await book(h.id); await syncGuests(h.id, via); mail.fail.add('*'); const r = await writeToGuests(h.id, (await guests(h.id)).map((g) => g.id), 'a', 'b'); expect(r).toMatchObject({ sent: 0, stopped: 'Mailbox full.' }); expect(r.failed).toHaveLength(3); });
   it('cancelling tells every page, and keeps the list', async () => {
     const h = await make(), mine = (await book(h.id)).headers.get('location')!; await syncGuests(h.id, via);
     await expect(deleteHappening(h.id, via)).rejects.toThrow(/Cancel the event first/);

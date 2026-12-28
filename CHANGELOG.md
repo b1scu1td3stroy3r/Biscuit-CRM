@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Changes made with no internet are no longer lost** (28 December 2026)
+- **On team sync through SharePoint,** if Biscuit tried to sync while you were offline, a change you'd made could go back to how it was once you were online again, with nothing said. If a colleague had changed the same record, theirs replaced yours without asking. Google Drive had the same fault. **Load Biscuit again on every computer to get the fix.** It can't bring back a change that's already gone, so check anything you changed while offline.
+- Closing Biscuit in the middle of a sync could do the same. A change caught that way is now sent the next time.
+- With no internet, Team sync says so in plain words.
+- **Change** in Team sync asks before it stops sharing.
+- **Events:** nobody is sent the same message twice, even if you open Write to people again. If the day, time or place has changed since, it counts as a new message.
+- **Large text on a phone:** the customer panel, invoices and a new quote fit the screen at 150%.
+
 **Accessibility, checked every time** (28 December 2026)
 - Every change to Biscuit is now checked in a real browser, on the main screens and 26 pop-ups, before it can go live. It found 19 things, now fixed.
 - **Esc closes pop-ups** that used to need a mouse or a lot of Tab. If you've typed something, the first Esc moves to Close, so you don't lose it by accident.
