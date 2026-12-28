@@ -25,7 +25,7 @@ const MAX_BATCH_CHANGES = 5_000;
 /** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
 const CHANGES_PER_FILE = 1_000;
 /** Kinds of record whose last few versions are kept, so two people's changes can be put together (customerMerge.ts). */
-const KEEPS_BEFORE = new Set(['contact']);
+const KEEPS_BEFORE = new Set(['contact', 'taxRates']);
 const VERSIONS_KEPT = 20;
 /** Files fetched at the same time. They're still applied one by one, in order. */
 export const READ_AT_ONCE = 6;
@@ -156,6 +156,11 @@ export class SyncEngine {
   /** Changes to records that aren't this space's stop here, before they're recorded anywhere. */
   private check(spaceId: string, entityType: string): void {
     if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit stopped a record going to the wrong shared folder (${entityType}).`);
+  }
+
+  /** False only for a kind that's known to belong in another space. One from a newer Biscuit is left where it arrived. */
+  belongs(spaceId: string, entityType: string): boolean {
+    try { return !this.holds || this.holds(spaceId, entityType); } catch { return true; }
   }
 
   /** The files last listed in each space, and how many of its own this device had written by then. */
@@ -686,7 +691,8 @@ export class SyncEngine {
   private saidBetween(spaceId: string, lo: string, hi: string): RecordChange[] {
     const mine = `-${this.state.deviceId}`, out: RecordChange[] = [], before = (v: string) => !hi || v < hi, here = (v: string) => v.endsWith(mine) && v > lo && before(v);
     for (const r of Object.values(this.state.records)) {
-      if (r.spaceId !== spaceId) continue;
+      // Never writes down again what belongs in another folder.
+      if (r.spaceId !== spaceId || !this.belongs(spaceId, r.entityType)) continue;
       const replaced = Object.keys(this.state.superseded[r.id] ?? {}).filter(before), heads = [r, ...r.conflicts].filter((h) => here(h.version));
       if (!heads.length && !replaced.some(here)) continue;
       const change = (c: Pick<RecordChange, 'op' | 'version'> & Partial<RecordChange>): RecordChange => ({ mutationId: newRecordId(), entityType: r.entityType, id: r.id, baseVersion: null, ...c });
@@ -729,7 +735,9 @@ export class SyncEngine {
       }
     }
     const there = new Set(summaries.value.filter((s) => s.deviceId === me && s.upTo === upTo && s.author === author).map((s) => `${s.part}/${s.parts}`));
-    for (const part of inParts(me, upTo, sumUp(me, changes))) {
+    // An old file may have things in it that belong in another folder now.
+    const ours = changes.filter((c) => this.belongs(spaceId, c.entityType));
+    for (const part of inParts(me, upTo, sumUp(me, ours))) {
       if (there.has(`${part.part}/${part.parts}`)) continue; // written before a crash, from the same files
       const res = await store.writeSummary(spaceId, part);
       if (!res.ok && res.error.kind !== 'conflict') return false;

@@ -502,7 +502,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
 }
 
 export function conflictsFor(engine: SyncEngine, spaceId: string, entityTypes?: string[]): SyncedRecord[] {
-  return engine.conflicts().filter((c) => c.spaceId === spaceId && (!entityTypes || entityTypes.includes(c.entityType)));
+  return engine.conflicts().filter((c) => c.spaceId === spaceId && engine.belongs(spaceId, c.entityType) && (!entityTypes || entityTypes.includes(c.entityType)));
 }
 
 /**

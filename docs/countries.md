@@ -21,9 +21,11 @@ Biscuit doesn't know another country's rules, so it adds no tax until you [type 
 
 ## Dates in files
 
-Bank statements, imports and your own date fields are read the way your country writes them. One that can't be right that way, such as 25/12/2026 in the US, is refused in the ledger, not turned round.
+Bank statements, imports and your own date fields are read the way your country writes them. A date you type that can't be right that way, such as 25/12/2026 in the US, is refused, not turned round.
 
-**Canada uses both orders.** Biscuit reads month first, as most bank files there do. Check the first few lines before you import, especially if yours is day first.
+**A bank statement, or invoices from Xero or QuickBooks, is read the same way all through.** One day after the 12th, such as 25/12/2026, shows the whole file is day first, so that's how all of it is read, and Biscuit says so when you import a statement yourself. A file with some dates each way is refused.
+
+**Canada uses both orders.** Biscuit reads month first, as most bank files there do. If yours is day first and has no day after the 12th in it, Biscuit can't tell, so check the first few lines after you import.
 
 ## Public holidays
 

@@ -157,6 +157,43 @@ describe('the list', () => {
     const two = await (await S()).addRate('BC', [{ name: 'GST', pct: 5, back: true }]); expect(await sync()).toBeNull();
     await fresh('CA'); as('ann'); expect(await sync()).toBeNull(); expect((await R()).liveRates().sort()).toEqual([code, two].sort());
   });
+  it('two lists are joined the same way whichever comes first, even without knowing how they were', async () => {
+    await fresh(); const { mergeRates } = await import('../packages/storage/src/sync/taxRateSync');
+    const a = { list: [{ code: HST }, { code: QC }], usual: HST }, b = { list: [{ code: HST, off: true }, { code: NYC }], usual: NYC };
+    for (const was of [null, { list: [{ code: HST }], usual: HST }]) {
+      const m = mergeRates(was, [a, b]) as any;
+      expect(m).toEqual(mergeRates(was, [b, a])); expect(m.usual).toBe(NYC);
+      expect(m.list.map((r: any) => r.code).sort()).toEqual([HST, NYC, QC].sort()); expect(m.list.find((r: any) => r.code === HST).off).toBe(true);
+    }
+    // Put back by one of them, and left alone by the other.
+    expect((mergeRates({ list: [{ code: HST, off: true }], usual: null }, [{ list: [{ code: HST }], usual: HST }, { list: [{ code: HST, off: true }, { code: QC }], usual: null }]) as any).list).toEqual([{ code: HST }, { code: QC }]);
+  });
+  it('two people changing the list while apart both count', async () => {
+    const cloud = new MemoryCloud(); cloud.createSpace('co', 'Company', { ann: 'write', bob: 'write' });
+    // Each has a browser of their own, kept between turns.
+    const kept: Record<string, { ls: [string, string][]; idb: any }> = {};
+    const turn = async (u: string) => {
+      const k = kept[u] ??= { ls: [['biscuit_home_currency', 'CAD'], ['biscuit_home_country', 'CA'], ['biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'google', spaceId: 'co', spaceName: 'Company', actor: u })]], idb: new IDBFactory() };
+      saved.clear(); for (const [a, b] of k.ls) saved.set(a, b);
+      vi.stubGlobal('indexedDB', Dexie.dependencies.indexedDB = k.idb); await page(); shared.store = new MemoryLogStore(cloud, u);
+      return { ...(await S()), rates: async () => (await R()).taxRates() };
+    };
+    const end = (u: string) => { kept[u].ls = [...saved]; };
+    const sync = async (u: string) => { await turn(u); const t = await import('../packages/storage/src/sync/teamSync'); await t.runTeamSyncNow(); const s = t.teamSyncStatus(); end(u); expect(s.error).toBeNull(); return s.conflicts; };
+    const add = async (u: string, name: string, usual = false) => { const s = await turn(u), c = await s.addRate(name, [{ name: 'GST', pct: 5, back: true }], usual); end(u); return c; };
+    const rates = async (u: string) => (await turn(u)).rates();
+    const one = await add('ann', 'One'), two = await add('ann', 'Two'); await sync('ann'); await sync('bob');
+    // Ann adds one and stops another. Bob, who hasn't heard, adds his own and makes it the usual one.
+    const hers = await add('ann', 'Hers'); { const s = await turn('ann'); await s.stopRate(two, one); end('ann'); }
+    const his = await add('bob', 'His', true);
+    await sync('ann'); for (const u of ['bob', 'ann', 'bob']) expect(await sync(u)).toEqual([]);
+    const a = await rates('ann'), b = await rates('bob');
+    expect(a).toEqual(b); expect(a.usual).toBe(his);
+    expect(Object.fromEntries(a.list.map((r) => [r.code, !!r.off]))).toEqual({ [one]: false, [two]: true, [hers]: false, [his]: false });
+    // One that's put back later stays back.
+    { const s = await turn('bob'); await s.addRate('Two', [{ name: 'GST', pct: 5, back: true }]); end('bob'); }
+    await sync('bob'); await sync('ann'); expect((await rates('ann')).list.find((r) => r.code === two)!.off).toBeUndefined();
+  }, 90_000);
 });
 
 it('imports keep the tax that was charged', async () => {

@@ -2,11 +2,15 @@
 // settings, sharing a space through team sync exactly as the app runs it.
 import Dexie from 'dexie';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderOf } from '../packages/storage/src/sync/folders';
 import { MemoryCloud, MemoryLogStore } from '../packages/storage/src/sync/memoryStore';
 
 const shared = vi.hoisted(() => ({ cloud: null as any, user: '' }));
 vi.mock('../packages/storage/src/sync/googleDriveStore', () => ({ GoogleDriveStore: class { constructor() { return new MemoryLogStore(shared.cloud, shared.user) as any; } } }));
+
+/** All of this again with the books in a folder of their own: see twoFoldersLedger.test.ts. */
+const TWO = process.env.TWO_FOLDERS === '1';
 
 class Store {
   m = new Map<string, string>();
@@ -36,7 +40,7 @@ async function device(user: string) {
     docs: (await import('../packages/storage/src/localDocs')).localDocs,
     wait: await import('../packages/storage/src/booksWaiting'),
   };
-  localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'google', spaceId: 'co', spaceName: 'Company', actor: user }));
+  localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'google', spaceId: 'co', spaceName: 'Company', actor: user, ...(TWO ? { money: { spaceId: 'money', spaceName: 'Money' } } : {}) }));
   await m.db.open();
   const on = <A extends any[], T>(f: (...a: A) => Promise<T>) => async (...a: A) => { enter(); return f(...a); };
   return {
@@ -61,9 +65,16 @@ const LINE = { date: '2026-12-06', description: 'BGC JUNIPER INV', amount: 120, 
 let ann: Device, bob: Device;
 beforeEach(async () => {
   shared.cloud = new MemoryCloud();
-  shared.cloud.createSpace('co', 'Company', { ann: 'write', bob: 'write', cat: 'write', eve: 'read' });
+  for (const [id, name] of [['co', 'Company'], ...(TWO ? [['money', 'Money']] : [])]) shared.cloud.createSpace(id, name, { ann: 'write', bob: 'write', cat: 'write', eve: 'read' });
   ann = await device('ann');
   bob = await device('bob');
+});
+
+if (TWO) afterEach(() => {
+  // Whatever happened, each folder only ever has its own.
+  const kinds = (id: string) => [...shared.cloud.spaces.get(id).files.values(), ...(shared.cloud.summaries.get(id)?.values() ?? [])].flatMap((f: any) => [...f.body.matchAll(/"entityType":"(\w+)"/g)].map((m) => m[1]));
+  expect(kinds('co').filter((k) => folderOf(k) !== 'everyone')).toEqual([]);
+  expect(kinds('money').filter((k) => folderOf(k) !== 'money')).toEqual([]);
 });
 
 /** Everyone has the same books, they balance, and nothing more changes however often they sync. */
