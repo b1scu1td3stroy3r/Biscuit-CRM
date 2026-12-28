@@ -3,6 +3,7 @@
 // The next 13 weeks of money in and out, and the lowest the bank balance is
 // likely to get (cashFlow.ts). Open a week to see what it's made of.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Trash2 } from 'lucide-react';
@@ -24,7 +25,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const EVERY: Record<PlannedMoney['every'], string> = { once: 'Just once', week: 'Every week', month: 'Every month', quarter: 'Every 3 months', year: 'Every year' };
 const blank = () => ({ label: '', direction: 'out' as PlannedMoney['direction'], amount: '', from: today(), every: 'month' as PlannedMoney['every'] });
 
-export default function CashFlowPanel() {
+function CashFlowPanel() {
   const [data, setData] = useState<{ invoices: Invoice[]; bills: WaitingBill[]; ledger: JournalEntry[]; plan: CashPlan; quarterly: boolean } | null>(null);
   const [form, setForm] = useState(blank());
   const [balance, setBalance] = useState('');
@@ -119,3 +120,5 @@ export default function CashFlowPanel() {
     </section>
   );
 }
+
+export default needsBooks(CashFlowPanel, 'Looking ahead starts from the bank balance and the bills.');

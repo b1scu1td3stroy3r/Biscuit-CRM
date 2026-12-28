@@ -9,7 +9,12 @@ import { dayHere, TaxWord } from './country';
 import { cardIn, home, ukTax } from './homeCurrency';
 import { STRIPE_BALANCE } from './cardPayouts';
 import { db, JournalEntry } from './db';
+<<<<<<< HEAD
 import { Guest, Happening, owedBack, refundWords, ticketCode, ticketVat, toPublic } from './happenings';
+=======
+import { needBooks } from './inMoney';
+import { Guest, Happening, owedBack, refundWords, ticketVat, toPublic } from './happenings';
+>>>>>>> origin/main
 import { loadInvoiceSettings } from './invoiceSettings';
 import type { Ask } from './payLinks';
 import { liveEntries, posting, SOURCE } from './postings';
@@ -88,6 +93,7 @@ export async function ticketMoney(h: Happening, guests: Guest[]): Promise<Ticket
 
 /** One sale for each booking, on the day it was paid, into the account that waits for Stripe's payouts. No names go in the books. */
 export async function bookTickets(id: string): Promise<{ sales: number; backs: number; total: number }> {
+  needBooks('Ticket sales go in the books');
   const { vat } = await sellerNow();
   return db.transaction('rw', db.happenings, db.guests, db.journalEntries, async () => {
     const h = await db.happenings.get(id);

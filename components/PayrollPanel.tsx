@@ -3,6 +3,7 @@
 // Paydays: the totals from whatever software ran the payroll, what's still
 // owed to staff, HMRC and the pension provider, and when (payroll.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check } from 'lucide-react';
@@ -35,7 +36,7 @@ const soon = (o: Owed) => !!o.due && Date.parse(o.due) - Date.parse(today()) <= 
 const when = (o: Owed) => (!o.due ? 'when you’ve been told to pay it' : o.due < today() ? `was due by ${ukDate(o.due)}` : `due by ${ukDate(o.due)}`);
 
 /** Says when wages, PAYE or a pension payment is late or due within a week. Nothing otherwise. */
-export function PayrollDue({ onOpen }: { onOpen?: () => void }) {
+function Due({ onOpen }: { onOpen?: () => void }) {
   const list = useLedger().owed.filter(soon);
   if (!list.length) return null;
   return (
@@ -48,7 +49,7 @@ export function PayrollDue({ onOpen }: { onOpen?: () => void }) {
 }
 
 /** What's owed to HMRC for PAYE, from the paydays recorded. */
-export function PayeOwed({ onOpen }: { onOpen: () => void }) {
+function Paye({ onOpen }: { onOpen: () => void }) {
   const list = useLedger().owed.filter((o) => o.to === 'hmrc');
   return (
     <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -59,7 +60,7 @@ export function PayeOwed({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export default function PayrollPanel() {
+function PayrollPanel() {
   const { data, owed, failed } = useLedger();
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
   const [paying, setPaying] = useState<{ to: OwedTo; amount: string; date: string } | null>(null);
@@ -128,3 +129,7 @@ export default function PayrollPanel() {
     </section>
   );
 }
+
+export const PayrollDue = needsBooks(Due, null);
+export const PayeOwed = needsBooks(Paye, null);
+export default needsBooks(PayrollPanel, 'What each payday cost, and what’s still owed, is in the books.');

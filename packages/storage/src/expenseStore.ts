@@ -6,6 +6,7 @@
 
 import { dayHere } from './country';
 import { db, EmployeeProfile } from './db';
+import { inMoney } from './inMoney';
 import { newRecordId } from './contract/ids';
 import { randomRef } from './refs';
 import { rank } from './progression';
@@ -122,7 +123,7 @@ export async function approveClaim(id: string, by: string, note?: string): Promi
     if (c.status !== 'submitted') throw new Error('This claim isn’t waiting for approval any more.');
     const done: ExpenseClaim = { ...priceClaim(c, approvedFor(c, await db.expenseClaims.toArray())), status: 'approved', decidedBy: by, decidedAt: now(), decisionNote: note, updatedAt: now() };
     await db.expenseClaims.put(done);
-    await payments.put(paymentForClaim(done));
+    if (!inMoney()) await payments.put(paymentForClaim(done)); // or somebody with the books adds it (booksWaiting.ts)
     return done;
   });
 }

@@ -2,6 +2,7 @@
 
 // Profit and loss, or the balance sheet, with periods side by side (reports.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
@@ -17,7 +18,7 @@ const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-
 const LAYOUTS: [Layout, string][] = [['compare', 'This year and last year, to today'], ['months', 'Month by month'], ['quarters', 'Every three months'], ['years', 'The last three years']];
 
 /** The business's own ledger, or the books an accountant has open. */
-export default function ReportsPanel({ books }: { books?: { entries: JournalEntry[]; startMonth: number } } = {}) {
+function ReportsPanel({ books }: { books?: { entries: JournalEntry[]; startMonth: number } } = {}) {
   const [ledger, setLedger] = useState<JournalEntry[] | null>(null);
   const [startMonth, setStartMonth] = useState(NO_BUDGETS.startMonth);
   const [report, setReport] = useState<'profit' | 'balance'>('profit');
@@ -50,3 +51,5 @@ export default function ReportsPanel({ books }: { books?: { entries: JournalEntr
     </section>
   );
 }
+
+export default needsBooks(ReportsPanel, 'Profit and loss and the balance sheet come from the books.', (p: { books?: unknown }) => !!p.books);
