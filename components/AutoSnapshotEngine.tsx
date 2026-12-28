@@ -427,7 +427,7 @@ export default function AutoSnapshotEngine() {
                     if (provider === 'folder' && !folderName) {
                       return (
                         <div key={provider} className="flex justify-between items-center gap-2">
-                          <span className="text-slate-400">Also back up to a folder on this computer or a network drive (no account needed)</span>
+                          <span className="text-slate-400">Also back up to a folder on this device or a network drive (no account needed)</span>
                           <button type="button" disabled={driveBusy !== null} onClick={handleChooseFolder}
                             className="px-3 py-1.5 border border-slate-700 rounded-xl text-slate-200 hover:text-white font-semibold whitespace-nowrap">Choose folder</button>
                         </div>

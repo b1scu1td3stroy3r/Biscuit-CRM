@@ -12,7 +12,7 @@ import { CalendarClock,
   StickyNote, Plus, Trash2, CheckCircle2, Clock, ShieldCheck, 
   Sparkles, Check, AlertCircle, Send, CalendarCheck2, Mail, ExternalLink,
   XCircle, Crown, X, Users,
-  ClipboardCheck, Target, Receipt, Timer } from 'lucide-react';
+  ClipboardCheck, Target, ReceiptText, Timer } from 'lucide-react';
 import { progressFor } from '../packages/storage/src/progression';
 import TrainingCentre from './TrainingCentre';
 import XpPanel from './XpPanel';
@@ -531,7 +531,7 @@ export default function EmployeeHub({
             activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Receipt className="w-4 h-4" /> Expenses
+          <ReceiptText className="w-4 h-4" /> Expenses
         </button>
         <button aria-pressed={activeTab === 'time'}
           onClick={() => setActiveTab('time')}
