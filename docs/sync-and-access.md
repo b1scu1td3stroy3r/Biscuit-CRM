@@ -98,7 +98,32 @@ A local or network folder, and a business's own WebDAV server, work the same way
 | List spaces the user can open | Folders shared with the user that hold a Biscuit marker file | Libraries on the Biscuit site the user can open |
 | Write a new file, never overwrite | Drive allows duplicate names, so the adapter checks first; safe because only one device writes its own numbers. If a colleague plants a duplicate, the engine prefers the file from the device's known author | `PUT` with `@microsoft.graph.conflictBehavior=fail` |
 | Who wrote a file | `lastModifyingUser` | `lastModifiedBy` |
-| Find new files quickly | Changes API | Delta query |
+| Find new files quickly | The folder's files changed since a little before the newest one seen. Not the Changes API: that covers the person's whole Drive, their own files included | Delta query on the site's library, keeping only this folder's files. See [below](#asking-only-for-whats-new) |
+
+## Asking only for what's new
+
+Every sync used to list the whole folder. Now most ask Google or Microsoft only for what's changed since last time (`sync/whatsNew.ts`). Folders and WebDAV servers still list everything, because neither can answer that.
+
+It's a shortcut, never the last word:
+
+- **It has to earn it.** Microsoft only documents its delta query for a whole library, and its options suggest it can skip folders someone was given on their own, which is how spaces are often shared. So the whole folder is read each time until the shortcut has mentioned a file that's really there.
+- **It's checked.** The whole folder is still read every 10 minutes, and before a computer puts back any of its own files. If the shortcut hasn't mentioned a file two minutes after that, it isn't used for that folder for six hours.
+- **If it can't answer**, the whole folder is read. Only "slow down" is treated as an error.
+- **Nothing is saved.** What's in each folder is remembered while the tab is open, so a reload starts with the whole list.
+- **Google's list doesn't mention deletions**, so a file deleted from Drive can take 10 minutes to be noticed, and a couple more to be put back.
+- **Contents are checked against the list on Google.** Remembering who wrote a file for longer would give someone longer to swap its contents under a colleague's name. Drive gives each file's SHA-256, so a file that doesn't match what was listed is refused and looked at again.
+
+Requests for one person doing nothing for 10 minutes, at one sync a minute and about 1,000 files a page (worked out, not measured):
+
+| Change files in the folder | Before | Now |
+| :--- | :--- | :--- |
+| Up to about 1,000 | 20 | 21 |
+| 5,404 (the simulated team of 10) | 70 | 26 |
+| 27,433 (the simulated team of 50) | 290 | 48 |
+
+So a small team saves data rather than requests. Half of what's left for a big one is checking each time that the person can still open the space, which is kept on purpose: otherwise losing access would look like nothing new.
+
+**It hasn't been tried on a real account.** The live check in Team sync's settings has a step that says whether the shortcut works on yours.
 
 ## Permissions: what we found (December 2026)
 

@@ -14,8 +14,11 @@
 import { fail, ok, Result } from '../contract/types';
 import { batchFileName, httpError, parseBatchFileName, plainFetch, safeDeviceId, parseSummaryFileName, summaryFileName } from './http';
 import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
+import { listingOf, look, type Listing, type Listings, type Seen } from './whatsNew';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
+/** Of what's new, before giving up and listing the folder. */
+const MOST_PAGES = 5;
 
 export class SharePointStore implements ChangeLogStore, SpaceFiles {
   private fileIds = new Map<string, string>();
@@ -24,7 +27,9 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
     private readonly siteId: string,
     private readonly getToken: () => Promise<string>,
     private readonly f: typeof fetch = plainFetch,
-    private readonly rootFolder = 'Biscuit'
+    private readonly rootFolder = 'Biscuit',
+    /** What's remembered between syncs. One for each account and site (teamSync.ts, storeFor). */
+    private readonly kept: Listings = new Map()
   ) {}
 
   private drive() {
@@ -162,20 +167,65 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
     return res.ok || res.status === 404 ? ok(undefined) : httpError(res, 'Deleting a file');
   }
 
-  async listBatches(spaceId: string): Promise<Result<BatchRef[]>> {
-    const r = await this.children(
-      `${this.drive()}/items/${encodeURIComponent(spaceId)}/children?$select=id,name,file,lastModifiedBy&$top=999`,
-      'Listing batches'
-    );
-    if (!r.ok) return r;
+  private at(spaceId: string): Listing { return listingOf(this.kept, spaceId); }
+  /** Whether the storage is being asked only for what's new here, for the live check. */
+  shortcut(spaceId: string): boolean { return this.at(spaceId).proven; }
+
+  private seen(x: any): Seen | null {
+    const parsed = x.file ? parseBatchFileName(x.name ?? '') : null, u = x.lastModifiedBy?.user, author = u?.email || u?.id;
+    return parsed && author ? { ...parsed, author } : null;
+  }
+
+  /**
+   * One run of Microsoft's list of what's changed, to its end. It's only
+   * documented for a whole library, so it can mention files outside this space:
+   * those are passed over. null: it won't or can't say.
+   */
+  private async delta(url: string): Promise<Result<{ items: any[]; next: string } | null>> {
+    const items: any[] = [];
+    for (let page = 0; page < MOST_PAGES; page++) {
+      if (!url.startsWith(`${GRAPH}/`)) return ok(null); // it carries the person's sign-in, so it goes nowhere else
+      const res = await this.get(url);
+      if (!res.ok) {
+        const e = await httpError(res, 'Asking what’s new');
+        return !e.ok && e.error.kind === 'quota' ? e : ok(null); // anything but "slow down": do it the other way
+      }
+      const data: any = await res.json();
+      items.push(...(data.value ?? []));
+      if (data['@odata.deltaLink']) return ok({ items, next: data['@odata.deltaLink'] });
+      url = data['@odata.nextLink'] ?? '';
+    }
+    return ok(null); // so much has changed that the folder's own list is quicker
+  }
+
+  async listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>> {
+    const listed = await look(this.at(spaceId), {
+      begin: async () => { const r = await this.delta(`${this.drive()}/root/delta?token=latest&$select=id,name,file,deleted,parentReference,lastModifiedBy`); return r.ok ? ok(r.value?.next ?? null) : (r as Result<never>); },
+      all: async () => {
+        const r = await this.children(`${this.drive()}/items/${encodeURIComponent(spaceId)}/children?$select=id,name,file,lastModifiedBy&$top=999`, 'Listing batches');
+        return r.ok ? ok({ files: new Map(r.value.map((x) => [x.id, this.seen(x)] as const).filter((x): x is [string, Seen] => !!x[1])) }) : (r as Result<never>);
+      },
+      since: async (mark, files) => {
+        const r = await this.delta(mark);
+        if (!r.ok) return r as Result<never>;
+        if (!r.value) return ok(null);
+        const changed: [string, Seen | null][] = [];
+        for (const x of r.value.items) {
+          const here = !x.deleted && x.parentReference?.id === spaceId;
+          if (!here && !files.has(x.id)) continue;
+          const file = here ? this.seen(x) : null;
+          // A change file that doesn't say who wrote it. The folder's own list will.
+          if (here && !file && x.file && parseBatchFileName(x.name ?? '')) return ok(null);
+          changed.push([x.id, file]);
+        }
+        return ok({ changed, mark: r.value.next });
+      },
+    }, opts);
+    if (!listed.ok) return listed as Result<never>;
     const refs: BatchRef[] = [];
-    for (const x of r.value) {
-      const parsed = x.file ? parseBatchFileName(x.name ?? '') : null;
-      const u = x.lastModifiedBy?.user;
-      const author = u?.email || u?.id;
-      if (!parsed || !author) continue;
-      this.fileIds.set(`${spaceId}/${parsed.deviceId}/${parsed.seq}`, x.id);
-      refs.push({ ...parsed, author });
+    for (const [id, { deviceId, seq, author }] of listed.value) {
+      this.fileIds.set(`${spaceId}/${deviceId}/${seq}`, id);
+      refs.push({ deviceId, seq, author });
     }
     return ok(refs);
   }
@@ -184,7 +234,10 @@ export class SharePointStore implements ChangeLogStore, SpaceFiles {
     const id = this.fileIds.get(`${spaceId}/${deviceId}/${seq}`);
     if (!id) return fail('not_found', 'Batch not listed yet.');
     const res = await this.get(`${this.drive()}/items/${encodeURIComponent(id)}/content`);
-    if (!res.ok) return httpError(res, 'Reading a batch');
+    if (!res.ok) {
+      if (res.status === 404) this.at(spaceId).wholeAt = 0; // it's been deleted since, so don't rely on what's remembered
+      return httpError(res, 'Reading a batch');
+    }
     try {
       return ok(JSON.parse(await res.text()));
     } catch {

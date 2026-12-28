@@ -81,8 +81,12 @@ export interface ChangeLogStore {
   getSpace(spaceId: string): Promise<Result<SpaceInfo>>;
   /** Write a new batch file. Fails with conflict if that device and seq already exist; never overwrites. */
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>>;
-  /** All batch files in a space. Cheap enough to call on every sync; providers may use change cursors to speed it up. */
-  listBatches(spaceId: string): Promise<Result<BatchRef[]>>;
+  /**
+   * All batch files in a space. Cheap enough to call on every sync: Google and
+   * Microsoft are mostly asked only for what's new (whatsNew.ts). `whole` reads
+   * the full list, for when something being missing matters.
+   */
+  listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>>;
   /** Read the batch a listed reference points at (author included, since some providers allow duplicate names). Untrusted; the engine validates it. */
   readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
   /** Summaries are optional: without all three, every file is read. */

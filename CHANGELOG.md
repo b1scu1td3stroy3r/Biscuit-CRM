@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Team sync asks only for what's new** (28 December 2026)
+- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
+- It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
+- On Google, a file whose contents were changed after Biscuit listed it is refused, so it can't pass as a colleague's.
+- The live check says whether it works on your account. See [how it works](docs/sync-and-access.md#asking-only-for-whats-new).
+
 **Keep a company's books in another currency** (28 December 2026)
 - When you [add a company](docs/several-companies.md), choose what it keeps its books in: euros, US dollars or 16 others. Invoices, bills, the ledger, reports and head office files all use it. Yours stays in pounds unless you change it.
 - It can't be changed once there's an amount in the company.

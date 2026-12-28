@@ -13,6 +13,8 @@ import type { ChangeBatch, ChangeLogStore, SpaceInfo } from './types';
 export type LiveCheckStore = ChangeLogStore & {
   createSpace(name: string): Promise<Result<SpaceInfo>>;
   removeSpace(spaceId: string): Promise<Result<void>>;
+  /** Google and Microsoft: whether it's asking only for what's new (whatsNew.ts). */
+  shortcut?(spaceId: string): boolean;
 };
 
 export interface CheckStep {
@@ -49,7 +51,7 @@ function batch(seq: number, n = 1): ChangeBatch {
   };
 }
 
-export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: number; now?: () => number; onStep?: (s: CheckStep) => void } = {}): Promise<LiveCheckReport> {
+export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: number; waitMs?: number; now?: () => number; onStep?: (s: CheckStep) => void } = {}): Promise<LiveCheckReport> {
   const now = opts.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
   const steps: CheckStep[] = [];
   const step = async (name: string, fn: () => Promise<string>): Promise<boolean> => {
@@ -103,10 +105,24 @@ export async function runLiveCheck(store: LiveCheckStore, opts: { batches?: numb
     for (let i = 2; i <= count + 1; i++) must(await store.appendBatch(space!.id, batch(i, 5)));
     const writeMs = now() - t0;
     const t1 = now();
-    const refs = must(await store.listBatches(space!.id));
+    const refs = must(await store.listBatches(space!.id, { whole: true }));
     const listMs = now() - t1;
     if (refs.length < count + 1) throw new Error(`Only ${refs.length} of ${count + 1} files listed.`);
     return `About ${Math.round(writeMs / count)} ms per write; listing ${refs.length} files took ${Math.round(listMs)} ms.`;
+  });
+
+  // Says which it is, and never fails: either way, nothing's missed.
+  if (go && store.shortcut) await step('Ask only for what’s new', async () => {
+    // The storage can be a few seconds behind.
+    for (let i = 0; i < 6 && !store.shortcut!(space!.id); i++) {
+      if (i) await new Promise((r) => setTimeout(r, opts.waitMs ?? 5000));
+      must(await store.listBatches(space!.id, { whole: true }));
+    }
+    if (!store.shortcut!(space!.id)) return 'Not here, so Biscuit will read the whole list each time. That’s slower with a lot of people, but nothing is missed.';
+    must(await store.appendBatch(space!.id, batch(count + 2)));
+    const t = now();
+    const got = must(await store.listBatches(space!.id)).length;
+    return `Works: ${Math.round(now() - t)} ms, and it ${got === count + 2 ? 'had the file just written' : 'was a moment behind with the file just written'}.`;
   });
 
   let leftover: string | undefined;
