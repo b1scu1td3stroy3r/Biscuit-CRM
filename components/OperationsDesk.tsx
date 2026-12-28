@@ -4,6 +4,7 @@
 // when the sales order is raised; dispatch takes the stock off the shelf
 // (on-hand and reserved both go down) and records the courier and cost once.
 
+import { dayHere } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { printHtml } from "../lib/printWindow";
 import React, { useEffect, useState } from "react";
@@ -138,7 +139,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
 
   if (!orders) return <div className="p-6 text-xs text-slate-400">Loading orders…</div>;
   const open = orders.filter(o => o.status !== "Dispatched" && o.status !== "Cancelled");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const shown = filter === "open" ? open : filter === "dispatched" ? orders.filter(o => o.status === "Dispatched") : orders;
   const backordered = open.filter(o => o.items.some(i => i.status === "Backordered")).length;
 

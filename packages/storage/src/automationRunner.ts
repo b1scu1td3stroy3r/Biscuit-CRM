@@ -8,6 +8,7 @@
 // through a send, nobody can tell whether it went, so that run stops and asks
 // a person to look in their Sent folder instead of trying again.
 
+import { dayHere } from './country';
 import { moveCustomer } from './salesStepStore';
 import { db, BoardTask, Contact } from './db';
 import { newRecordId } from './contract/ids';
@@ -265,7 +266,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
     }
     case 'finish': return ended(run, 'done', 'Finished', at);
     case 'task': {
-      const today = at.slice(0, 10);
+      const today = dayHere(at);
       const task: BoardTask = {
         // Same ID if this step is ever done again, so there's only one task.
         id: `${run.id}-${step.id}`, projectId: 'sales', title: fillMerge(step.title, mergeValues(contact as any, await mergeContext())), assignee: contact.accountManager || loadIdentity()?.name || '',
@@ -301,7 +302,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
       if (a.review && (!run.approved || moved)) return { ...note(run, moved ? 'Their email address changed, so check this again' : 'Email ready for you to check', at), status: 'review', claimedAt: undefined, approved: undefined, approvedTo: undefined };
       const status = await mailStatus();
       if (!status.canSend) return later('Waiting: allow Biscuit to send email first');
-      if (sentToday(at.slice(0, 10)) >= dailyLimit(status.provider, status.from)) return later('Waiting: today’s sending limit for your mailbox is used up');
+      if (sentToday(dayHere(at)) >= dailyLimit(status.provider, status.from)) return later('Waiting: today’s sending limit for your mailbox is used up');
       const mail = await draftEmail(a, step, contact, status.from);
       if (!workspaceIsCurrent()) return { ...run, status: 'waiting', claimedAt: undefined };
       try {
@@ -311,7 +312,7 @@ async function doStep(run: AutomationRun, a: Automation, now: Date): Promise<Aut
         if (/\(429\)|\(403\)|\brate\b|quota|\blimit/i.test(why)) return later('Waiting: your mailbox asked Biscuit to slow down');
         return ended(run, 'failed', `Email not sent: ${why}`, at);
       }
-      countSend(at.slice(0, 10));
+      countSend(dayHere(at));
       return on(`Emailed ${contact.email.trim()}: ${mail.subject}`);
     }
   }

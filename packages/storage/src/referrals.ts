@@ -5,6 +5,7 @@
 // business makes: Biscuit says when it's due and keeps a note once it's given,
 // but it doesn't move any money or post anything to the books.
 
+import { locale } from './country';
 import type { Contact } from './db';
 import type { CreditNote } from './creditNotes';
 import { belongsTo, CREDIT_METHOD, Invoice, invoiceTotals } from './invoicing';
@@ -26,7 +27,7 @@ export function rewardProblem(r: ReferralReward): string | null {
   if (!(r.value > 0)) return 'Referrals: the reward must be more than nothing.';
   return r.kind === 'percent' && r.value > 100 ? 'Referrals: the reward can’t be over 100%.' : null;
 }
-export const saysReward = (r: ReferralReward) => (r.kind === 'amount' ? `${homeSign()}${r.value.toLocaleString('en-GB', { minimumFractionDigits: r.value % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : `${r.value}% of their first invoice, before VAT`);
+export const saysReward = (r: ReferralReward) => (r.kind === 'amount' ? `${homeSign()}${r.value.toLocaleString(locale(), { minimumFractionDigits: r.value % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : `${r.value}% of their first invoice, before VAT`);
 
 export const isReferred = (c: Pick<Contact, 'referredById' | 'referredBy'>) => typeof c.referredById === 'number' || !!tidy(c.referredBy);
 export const given = (c: Pick<Contact, 'referralReward'>): RewardGiven | null => {

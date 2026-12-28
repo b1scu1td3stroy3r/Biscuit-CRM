@@ -11,7 +11,8 @@
 // A booking joins the enquiries for Biscuit to collect. All that stays here is
 // its time, so it can't be booked twice.
 
-import { cleanBooking, calendarFile, Booking, freeTimes, sayDay, sayTime, Span, ukDate } from './booking';
+import { cleanBooking, calendarFile, Booking, dayAt, freeTimes, sayDay, sayTime, Span } from './booking';
+import { cleanClock, Clock, sayZone, zoneOf } from './country';
 import { EVENT_TTL_SECONDS, hasPullToken, hmacHex, json, newEventId, openEvent, sealEvent, timingSafeEqualStr } from './edgeWorkerRelay';
 import { addressKey, DAY, FormEnv, html, newToken, PER_ADDRESS, PER_ADDRESS_SECONDS, PER_FORM_DAY, tokenState } from './formRelay';
 import { checkAnswers, esc, FORM_ID, FormField, line, PublicForm, renderForm, renderMessage, shell, STANDARD_FIELDS, Submission } from './webForms';
@@ -23,7 +24,7 @@ const REF = /^([0-9a-z]{13}-[0-9a-f-]{36})\.([0-9a-f]{64})$/;
 /** What a visitor is asked. Not the form's own questions, which may not suit a meeting. */
 const FIELDS: FormField[] = [...STANDARD_FIELDS.filter((f) => ['name', 'email', 'phone', 'company'].includes(f.key)), { key: 'message', label: 'What would you like to talk about?', type: 'long', required: false }];
 
-interface Kept { form: string; start: number; end: number }
+interface Kept extends Clock { form: string; start: number; end: number }
 
 async function spans(env: FormEnv, form: string): Promise<Span[]> {
   const { keys } = await env.RELAY_KV.list({ prefix: `bk:${form}:`, limit: 1000 });
@@ -60,6 +61,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
   const saved = FORM_ID.test(id) ? await kv.get(`form:${id}`) : null;
   const form = saved ? (JSON.parse(saved) as PublicForm) : null;
   const booking = form && cleanBooking(form.booking, line).booking;
+  const c: Clock = booking ?? {}, zoneName = sayZone(zoneOf(c));
   const say = (title: string, text: string, status: number, more = '') => html(renderMessage(title, text, form?.colour, embed, more), status, embed);
 
   // Somebody's own booking still opens if the page it came from has gone.
@@ -69,7 +71,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
     const text = await kv.get(`br:${m[1]}`), kept = text ? (JSON.parse(text) as Kept) : null;
     if (!kept || kept.form !== id) return say('This booking has gone', 'It was cancelled, or it’s in the past.', 404);
     const who = form?.business || 'Meeting', where = booking?.where || '';
-    const when = `${sayDay(kept.start)}, ${sayTime(kept.start)} to ${sayTime(kept.end)} (UK time)`;
+    const when = `${sayDay(kept.start, kept)}, ${sayTime(kept.start, kept)} to ${sayTime(kept.end, kept)} (${sayZone(zoneOf(kept))})`;
     if (url.searchParams.get('file') === '1') return new Response(calendarFile({ id: m[1], ...kept, title: `Meeting with ${who}`, where, now, link: `${url.origin}/b/${id}/${what}` }), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="meeting.ics"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
     if (request.method === 'POST') {
       const event = { id: newEventId(now), source: 'booking', receivedAt: new Date(now).toISOString(), body: JSON.stringify({ form: id, cancel: m[1] }) };
@@ -100,7 +102,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
   // Only times that are really offered: anything else goes back to the list.
   const gone = () => Response.redirect(`${url.origin}/b/${id}?gone=1${q}${w}`, 303);
   if (!(await free()).includes(at)) return gone();
-  const page: PublicForm = { ...form, title: `${sayDay(at)}, ${sayTime(at)}`, intro: `${booking.minutes} minutes, UK time. ${booking.where}`, points: [], fields: FIELDS, button: 'Book this time', marketing: '' };
+  const page: PublicForm = { ...form, title: `${sayDay(at, c)}, ${sayTime(at, c)}`, intro: `${booking.minutes} minutes, ${zoneName}. ${booking.where}`, points: [], fields: FIELDS, button: 'Book this time', marketing: '' };
   const scope = `book|${id}|${at}`, back = `<p><a href="/b/${id}?${(q + w).slice(1)}">Choose a different time</a></p>`;
   if (request.method === 'GET' || request.method === 'HEAD') return html(renderForm(page, { embed, from, heading: true, after: back, token: await newToken(key, scope, secs) }), 200, embed);
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -127,7 +129,7 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
   // The slow part is done, so nothing can come between taking the time and keeping it. A second person, or a second press, is told it's gone.
   if ((await kv.bump(`bt:${id}:${start}`, 30)) > 1 || !(await free()).includes(at)) return gone();
   await kv.put(`bk:${id}:${start}:${end}`, '1', { expirationTtl: ttl });
-  await kv.put(`br:${event.id}`, JSON.stringify({ form: id, start, end } satisfies Kept), { expirationTtl: ttl });
+  await kv.put(`br:${event.id}`, JSON.stringify({ form: id, start, end, ...cleanClock(booking) } satisfies Kept), { expirationTtl: ttl });
   await kv.put(`fm:${event.id}`, sealed, { expirationTtl: EVENT_TTL_SECONDS });
   return Response.redirect(`${url.origin}/b/${id}/${ref}?new=1${q}`, 303);
 }
@@ -135,8 +137,8 @@ export async function handleBookingRequest(request: Request, env: FormEnv, now =
 /** Every free time as a link, a day at a time. */
 export function renderTimes(form: PublicForm, b: Booking, id: string, free: number[], o: { embed: boolean; gone?: boolean; from?: string }): string {
   const days = new Map<string, number[]>();
-  for (const t of free) days.set(ukDate(t), [...(days.get(ukDate(t)) || []), t]);
+  for (const t of free) { const day = dayAt(t, zoneOf(b)); days.set(day, [...(days.get(day) || []), t]); }
   const q = `${o.embed ? '&amp;embed=1' : ''}&amp;w=${encodeURIComponent(o.from || 'direct')}`;
-  const list = [...days].map(([, times], i) => `<details${i === 0 ? ' open' : ''}><summary>${sayDay(times[0])}<span class="o"> · ${times.length} free</span></summary><p class="ts">${times.map((t) => `<a class="ti" href="/b/${id}?at=${t}${q}" aria-label="${sayDay(t)}, ${sayTime(t)}">${sayTime(t)}</a>`).join('')}</p></details>`).join('');
-  return shell(`Book a time | ${form.business}`, form.colour, o.embed, `<div class="card"><h1>Book a time with ${esc(form.business)}</h1><p>${b.minutes} minutes. ${esc(b.where)}. Times are UK time.</p>${o.gone ? '<p class="n" role="alert">That time has just gone. Please choose another.</p>' : ''}${list || `<p>There are no free times in the next ${b.aheadDays} days. <a href="/f/${id}?${q.slice(5)}">Send us a message</a> and we’ll find one.</p>`}</div>`);
+  const list = [...days].map(([, times], i) => `<details${i === 0 ? ' open' : ''}><summary>${sayDay(times[0], b)}<span class="o"> · ${times.length} free</span></summary><p class="ts">${times.map((t) => `<a class="ti" href="/b/${id}?at=${t}${q}" aria-label="${sayDay(t, b)}, ${sayTime(t, b)}">${sayTime(t, b)}</a>`).join('')}</p></details>`).join('');
+  return shell(`Book a time | ${form.business}`, form.colour, o.embed, `<div class="card"><h1>Book a time with ${esc(form.business)}</h1><p>${b.minutes} minutes. ${esc(b.where)}. Times are ${esc(sayZone(zoneOf(b)))}.</p>${o.gone ? '<p class="n" role="alert">That time has just gone. Please choose another.</p>' : ''}${list || `<p>There are no free times in the next ${b.aheadDays} days. <a href="/f/${id}?${q.slice(5)}">Send us a message</a> and we’ll find one.</p>`}</div>`);
 }

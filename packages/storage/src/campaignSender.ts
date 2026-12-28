@@ -4,6 +4,7 @@
 // each recipient's result as it goes, so a campaign can be paused, survive a
 // closed tab, and carry on later without sending anyone a second copy.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { workspaceIsCurrent } from './workspace';
 import { Campaign, MergeContext, Recipient, renderCampaignEmail, unsubscribeUrl } from './marketing';
@@ -20,7 +21,7 @@ export function dailyLimit(provider: 'google' | 'microsoft' | null, from = ''): 
   return 0;
 }
 
-export function sentToday(today = new Date().toISOString().slice(0, 10)): number {
+export function sentToday(today = dayHere()): number {
   try {
     const v = JSON.parse(localStorage.getItem(DAY_KEY) || '{}');
     return v.day === today ? Number(v.count) || 0 : 0;
@@ -29,7 +30,7 @@ export function sentToday(today = new Date().toISOString().slice(0, 10)): number
   }
 }
 
-export function countSend(today = new Date().toISOString().slice(0, 10)) {
+export function countSend(today = dayHere()) {
   localStorage.setItem(DAY_KEY, JSON.stringify({ day: today, count: sentToday(today) + 1 }));
 }
 

@@ -177,7 +177,7 @@ export interface JournalEntry {
   reconciled: boolean;
   createdAt: string;
   /** VAT treatment of the bank line this entry came from (see vat.ts). */
-  vatCode?: 'standard' | 'reduced' | 'zero' | 'exempt' | 'overseas' | 'outside_scope';
+  vatCode?: import('./vat').VatCode;
   vatRate?: number;
   /** The VAT-inclusive amount of the whole bank line. */
   grossAmount?: number;
@@ -456,6 +456,8 @@ export interface Contact {
   ownerId?: number;                  // Direct linkage to EmployeeProfile.id
   secondaryAssigneeIds?: number[];   // Matrix co-management
   billingAddress?: string;
+  /** The tax rate this customer's lines start on, if it isn't the usual one (taxRates.ts). */
+  taxCode?: string;
   shippingAddress?: string;
   /** The day that last changed. Kept by every way of changing it: see addressNote.ts. */
   addressChangedOn?: string;

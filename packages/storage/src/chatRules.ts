@@ -9,6 +9,7 @@
 // same thing again, after a crash or in a second tab, changes nothing. They
 // never react to bots or to each other, so they can't go round in circles.
 
+import { locale } from './country';
 import { BoardTask, db, EmployeeProfile, InventoryItem } from './db';
 import { automationDevice } from './automationRunner';
 import { newRecordId } from './contract/ids';
@@ -82,7 +83,7 @@ export function ruleProblem(r: Pick<ChatRule, 'when' | 'then'>, rooms: { id: str
 
 export interface World extends Happenings { jobs: Job[]; stock: InventoryItem[] }
 export interface Hit { key: string; fill: Record<string, string>; link?: { kind: LinkKind; id: number | string }; by?: string; replyTo?: string; links?: RecordLink[] }
-const uk = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const uk = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Everything that counts as this event right now. What's new is worked out from what's been seen. */
 export function hits(event: HappenId, w: World, today: string): Hit[] {
@@ -92,7 +93,7 @@ export function hits(event: HappenId, w: World, today: string): Hit[] {
   const kind: LinkKind = event.startsWith('customer') ? 'customer' : event.startsWith('quote') ? 'quote' : event.startsWith('invoice') ? 'invoice' : 'ticket';
   return happened([event], w, today, false).map((h) => {
     const d = h.data as Record<string, any>, id = h.key.slice(event.length + 1);
-    return { key: id, fill: { number: String(d.number ?? ''), customer: String(d.customer_name ?? ''), name: String(d.company || d.name || ''), total: typeof d.total === 'number' ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: d.currency || home() }).format(d.total) : '' }, link: { kind, id: kind === 'customer' ? Number(id) : kind === 'ticket' ? d.ticket_id : id } };
+    return { key: id, fill: { number: String(d.number ?? ''), customer: String(d.customer_name ?? ''), name: String(d.company || d.name || ''), total: typeof d.total === 'number' ? new Intl.NumberFormat(locale(), { style: 'currency', currency: d.currency || home() }).format(d.total) : '' }, link: { kind, id: kind === 'customer' ? Number(id) : kind === 'ticket' ? d.ticket_id : id } };
   });
 }
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();

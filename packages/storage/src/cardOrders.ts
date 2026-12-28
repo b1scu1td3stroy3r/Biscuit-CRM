@@ -9,7 +9,8 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { posting, SOURCE } from './postings';
 import { addRecord } from './recordTables';
 import { randomRef } from './refs';
-import { postingsForBankLine } from './vat';
+import { dayHere } from './country';
+import { buyCode, chargesTax, postingsForBankLine } from './vat';
 
 const MARK = ' (Corporate Card Upfront)';
 export interface CardPayment { id: string; type: 'outgoing'; category: 'Supplier Payable'; reference: string; counterparty: string; grossAmount: number; vatAmount: number; netAmount: number; status: 'Settled'; paymentMethod: 'Corporate Card'; timestamp: string }
@@ -17,15 +18,15 @@ export interface CardPayment { id: string; type: 'outgoing'; category: 'Supplier
 export const isCardOrder = (t: { type?: string; reference?: string; status?: string }) => t.type === 'outgoing' && t.status === 'Settled' && !!t.reference?.endsWith(MARK);
 
 /** The cost, and the VAT if this business can claim it back, straight out of the bank. Left to be ticked off against the statement. */
-export function cardOrderPostings(t: Pick<CardPayment, 'reference' | 'counterparty' | 'grossAmount' | 'vatAmount' | 'timestamp'>, registered: boolean): JournalEntry[] {
-  return postingsForBankLine({ date: t.timestamp.slice(0, 10), description: `Paid ${t.counterparty} by card for ${t.reference.replace(MARK, '')}`, amount: t.grossAmount, type: 'DEBIT' }, registered && t.vatAmount > 0 ? 'standard' : 'zero', t.reference)
+export function cardOrderPostings(t: Pick<CardPayment, 'reference' | 'counterparty' | 'grossAmount' | 'netAmount' | 'vatAmount' | 'timestamp'>, registered: boolean): JournalEntry[] {
+  return postingsForBankLine({ date: dayHere(t.timestamp), description: `Paid ${t.counterparty} by card for ${t.reference.replace(MARK, '')}`, amount: t.grossAmount, type: 'DEBIT' }, registered ? buyCode(t.netAmount, t.vatAmount) : buyCode(t.grossAmount, 0), t.reference)
     .map((e) => ({ ...e, reconciled: false }));
 }
 
 export async function payOrderByCard(o: { poNumber: string; vendorName: string; net: number; vat: number }, at = new Date().toISOString()): Promise<CardPayment> {
   const gross = Math.round((o.net + o.vat) * 100) / 100;
   const paid: CardPayment = { id: randomRef('TX', 10), type: 'outgoing', category: 'Supplier Payable', reference: `${o.poNumber}${MARK}`, counterparty: o.vendorName, grossAmount: gross, vatAmount: o.vat, netAmount: o.net, status: 'Settled', paymentMethod: 'Corporate Card', timestamp: at };
-  const registered = !!(await loadInvoiceSettings()).company.vatNumber;
+  const registered = chargesTax((await loadInvoiceSettings()).company);
   await db.transaction('rw', db.table('financialTransactions'), db.journalEntries, async () => {
     await addRecord('financialTransactions', paid as any);
     await db.journalEntries.bulkAdd(posting(cardOrderPostings(paid, registered), SOURCE.billPayment(paid.id)) as JournalEntry[]);

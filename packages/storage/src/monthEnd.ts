@@ -16,7 +16,8 @@ import { isCardOrder } from './cardOrders';
 import { CreditNote, REFUND_CATEGORY } from './creditNotes';
 import { toIsoDate } from './dates';
 import { BankStatementLine, db, JournalEntry } from './db';
-import { homeUnit } from './homeCurrency';
+import { homeUnit, ukTax } from './homeCurrency';
+import { dayHere } from './country';
 import { duplicateNumbers, Invoice, invoiceTotals, CREDIT_METHOD } from './invoicing';
 import { currentVatBasis, issueEntriesIn } from './invoiceStore';
 import { ledgerStatements } from './ledger';
@@ -159,7 +160,7 @@ function creditors(d: MonthEndData, live: JournalEntry[], ever: JournalEntry[], 
   return { records: pounds(records), ledger: pounds(ledger), explained, difference: pounds(ledger - records - opening - hand), look: biggest([...odd, ...byHand]) };
 }
 
-export function monthEnd(d: MonthEndData, from: string, to: string, today = new Date().toISOString().slice(0, 10)): MonthEnd {
+export function monthEnd(d: MonthEndData, from: string, to: string, today = dayHere()): MonthEnd {
   const dated = d.entries.filter((e) => { const day = toIsoDate(e.entryDate); return day && day <= to && e.debitAccount && e.creditAccount; });
   // Cancelled entries and what cancelled them come to nothing, but would each look like something on their own.
   const live = liveEntries(dated);
@@ -183,7 +184,7 @@ export function monthEnd(d: MonthEndData, from: string, to: string, today = new 
   const same = duplicateNumbers(d.invoices);
   add(same.length, 'No two invoices share a number', `${many(same.length, 'invoice number is', 'invoice numbers are')} used more than once.`, same);
   const vat = computeVatReturn(d.entries, { from, to });
-  add(vat.warnings.length, 'Every sale and cost says how it’s taxed', vat.warnings.join(' '));
+  if (ukTax()) add(vat.warnings.length, 'Every sale and cost says how it’s taxed', vat.warnings.join(' '));
   const ahead = d.entries.filter((e) => toIsoDate(e.entryDate) > today);
   add(ahead.length, 'Nothing is dated in the future', `${many(ahead.length, 'ledger entry is', 'ledger entries are')} dated after today.`, ahead.map((e) => `${toIsoDate(e.entryDate)} ${e.reference}: ${e.memo}`));
   add(open.length, 'Every imported bank line has been dealt with', `${many(open.length, 'bank line')} still to match in Bank reconciliation.`);
@@ -200,8 +201,7 @@ export function monthEnd(d: MonthEndData, from: string, to: string, today = new 
       { key: 'bank', label: 'In the bank at the end', value: pounds(bankAll) },
       { key: 'debtors', label: 'Customers owed you at the end', value: deb.ledger },
       { key: 'creditors', label: 'You owed suppliers at the end', value: cre.ledger },
-      { key: 'box1', label: 'VAT on sales (box 1)', value: vat.box1 },
-      { key: 'box4', label: 'VAT on costs (box 4)', value: vat.box4 },
+      ...(ukTax() ? [{ key: 'box1', label: 'VAT on sales (box 1)', value: vat.box1 }, { key: 'box4', label: 'VAT on costs (box 4)', value: vat.box4 }] : []),
     ],
   };
 }

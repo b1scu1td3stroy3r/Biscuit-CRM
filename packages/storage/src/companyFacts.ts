@@ -3,6 +3,8 @@
 // What Companies House says about a company, and what's worth knowing before
 // you give it credit. Facts from the register only: no scores and no guesses.
 
+import { locale } from './country';
+
 export interface CompanyFacts {
   number: string;
   name: string;
@@ -63,7 +65,7 @@ export const sayStatus = (status: unknown) => { const s = String(status || '').t
 /** Not trading normally. A word Biscuit doesn't know counts, so a new kind of trouble is never shown as fine. */
 export const inTrouble = (status: unknown) => !FINE.includes(String(status || '').toLowerCase());
 
-const say = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const say = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const plain = (s: unknown) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/\b(limited|ltd|plc|llp|the|co|company)\b/g, '').replace(/[^a-z0-9]/g, '');
 
 export interface Notice { bad: boolean; text: string }

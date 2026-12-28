@@ -4,6 +4,7 @@
 // figure and sentence is worked out here, so an answer can't be made up. It
 // says what it counted, and when there's too little to go on. Nothing is saved.
 
+import { locale } from './country';
 import { readPeriod, Period } from './ask';
 import { Competitor, LOST_WHY } from './competitors';
 import type { CallLog } from './db';
@@ -42,7 +43,7 @@ export const QUIET_DAYS = 14;
 export const LAPSED_DAYS = 180;
 const SOON = 7;
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = (s: unknown) => { const d = String(s ?? '').slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : ''; };
@@ -264,7 +265,7 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
       return { text: all.length ? `${some(all.length, 'quote is', 'quotes are')} waiting for an answer, worth ${gbp(all.reduce((t, x) => t + x.net, 0))}. The biggest is ${all[0].x.customerName}’s, at ${gbp(all[0].net)}.` : 'No quotes are waiting for an answer.', rows: all.map(({ x, net }) => ({ name: `${x.customerName}, ${x.number}`, says: gbp(net), size: net, contactId: x.contactId })), note: 'Sent and still in date, before VAT.' };
     }
     case 'forecast': {
-      const m = (r.money ? salesForecast : withoutMoney)(r, r.today).months[q.ahead ?? 0], name = new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+      const m = (r.money ? salesForecast : withoutMoney)(r, r.today).months[q.ahead ?? 0], name = new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' });
       if (!m.most && !m.invoiced) return { text: `Nothing’s recorded for ${name} yet: no agreed work, and no open quotes expected then.`, rows: [], note: 'On the same terms as the Sales forecast.' };
       return { text: m.likely === null ? `${gbp(m.agreed)} is agreed for ${name}, and at most ${gbp(m.most)} if every open quote is accepted. Fewer than ${ENOUGH_ANSWERS} quotes have been answered in the last year, so there’s no likely figure yet.` : `About ${gbp(m.likely)} is likely still to come in ${name}. ${gbp(m.agreed)} of it is agreed.`, rows: [...(m.invoiced ? [{ name: 'Already invoiced', says: gbp(m.invoiced), size: m.invoiced }] : []), { name: 'Agreed', says: gbp(m.agreed), size: m.agreed }, ...(m.likely === null ? [] : [{ name: 'Likely', says: gbp(m.likely), size: m.likely }]), { name: 'At most', says: gbp(m.most), size: m.most }], note: `Before VAT, on the same terms as the Sales forecast.${r.money ? '' : ' It only counts quotes and people who’ve said they’ll order.'}` };
     }

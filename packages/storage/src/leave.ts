@@ -7,6 +7,7 @@
 // five-day week, which can include the 8 bank holidays). Part-time workers
 // get the same 5.6 weeks pro rata. The business sets its own leave year.
 
+import { dayHere } from './country';
 import type { EmployeeProfile, LeaveRequest } from './db';
 import { DEFAULT_STRUCTURE, LeaveApproval } from './businessStructure';
 import { rank } from './progression';
@@ -21,6 +22,9 @@ export interface LeaveSettings {
   bankHolidaysIncluded: boolean;
   /** gov.uk region for bank holidays. */
   region: 'england-and-wales' | 'scotland' | 'northern-ireland';
+  /** Outside the UK: public holidays this business works, by name, and other days it's closed, as YYYY-MM-DD. */
+  holidaysWorked?: string[];
+  closedOn?: string[];
   /** Working days for full-time staff: 0 = Sunday … 6 = Saturday. */
   workDays: number[];
   /** Most unused days that can be carried into the next year. */
@@ -80,7 +84,7 @@ export function workingDays(start: string, end: string, opts: { workDays: number
 
 /** The leave year containing a date. */
 export function leaveYear(date: string, s: Pick<LeaveSettings, 'yearStartMonth' | 'yearStartDay'>): { from: string; to: string } {
-  if (!validDate(date)) date = new Date().toISOString().slice(0, 10);
+  if (!validDate(date)) date = dayHere();
   const d = parse(date);
   let y = d.getUTCFullYear();
   const startThisYear = `${y}-${String(s.yearStartMonth).padStart(2, '0')}-${String(s.yearStartDay).padStart(2, '0')}`;

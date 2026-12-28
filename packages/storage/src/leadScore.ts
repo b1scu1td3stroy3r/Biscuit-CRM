@@ -8,6 +8,7 @@
 // Worked out when shown and never saved, so it can't go stale and
 // everyone on the team sees the same score from the same records.
 
+import { dayHere } from './country';
 import type { CallLog, Contact } from './db';
 import { belongsTo, Invoice } from './invoicing';
 import type { Quote } from './quoting';
@@ -55,7 +56,7 @@ export function scoreLead(c: Contact, own: LeadRecords, now = Date.now()): LeadS
   if (sinceSpoke.length >= 3) add(worth('noAnswer'), `${times(sinceSpoke.length, 'call')} without getting through`);
 
   // Their latest quote. Earlier versions don't count against them.
-  const today = new Date(now).toISOString().slice(0, 10);
+  const today = dayHere(now);
   const quote = own.quotes.filter(q => ['sent', 'accepted', 'declined'].includes(q.status)).sort((a, b) => String(b.sentAt || b.updatedAt || '').localeCompare(String(a.sentAt || a.updatedAt || '')))[0];
   if (quote?.status === 'accepted') add(35, `Accepted quote ${quote.number}`);
   else if (quote?.status === 'declined') add(worth('declined'), `Turned down quote ${quote.number}`);

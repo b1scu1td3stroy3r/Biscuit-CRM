@@ -1,6 +1,7 @@
 // packages/storage/src/quoteStore.ts
 // Saves quotes and moves them through draft → (approval) → sent → accepted → invoice or order.
 
+import { dayHere } from './country';
 import { advanceCustomer } from './customerStage';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
@@ -18,7 +19,7 @@ import { checkCode } from './promos';
 import { rivalsNow, setRivals } from './competitorStore';
 
 const now = () => new Date().toISOString();
-const today = () => now().slice(0, 10);
+const today = () => dayHere();
 
 export async function newQuote(by: EmployeeProfile, customer: { contactId?: number; name: string; email: string }): Promise<Quote> {
   const s = await loadStructure();

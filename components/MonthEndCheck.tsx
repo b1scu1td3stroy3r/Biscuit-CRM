@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download } from 'lucide-react';
 import { downloadCsv } from '../packages/storage/src/csv';
-import { booksInPounds, home } from '../packages/storage/src/homeCurrency';
+import { home, ukTax } from '../packages/storage/src/homeCurrency';
 import { formatMoney, ukDate } from '../packages/storage/src/invoicing';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { Control, loadMonthEnd, MonthEnd, monthEndCsv } from '../packages/storage/src/monthEnd';
@@ -86,9 +86,9 @@ export default function MonthEndCheck() {
         <ul aria-label="Checks" className="space-y-2 text-sm">{m.findings.map((f) => <li key={f.what}><Tick ok={f.ok}>{f.what}{f.detail?.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{f.detail.map((x, i) => <li key={i}>{x}</li>)}</ul> : null}</Tick></li>)}</ul>
         <details className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
           <summary className="cursor-pointer text-sm font-bold">Still using another system? Compare its figures</summary>
-          <p className="mt-2 text-xs text-slate-400">Type what it says for the same dates. {booksInPounds() ? 'Use the same VAT scheme in both, or sales and VAT will differ for good reason.' : ''}</p>
+          <p className="mt-2 text-xs text-slate-400">Type what it says for the same dates. {ukTax() ? 'Use the same VAT scheme in both, or sales and VAT will differ for good reason.' : ''}</p>
           <div className="mt-3 overflow-x-auto"><table className="stack-on-phone w-full text-left text-sm tabular-nums"><thead className="text-xs text-slate-400"><tr><th className="py-1.5 pr-3">Figure</th><th className="px-3 text-right">Biscuit</th><th className="px-3 text-right">The other system</th><th className="pl-3 text-right">Difference</th></tr></thead>
-            <tbody className="divide-y divide-slate-800">{m.figures.filter((f) => booksInPounds() || !f.key.startsWith('box')).map((f) => { const t = typed(theirs[f.key]), d = t === undefined ? undefined : (pence(f.value) - pence(t)) / 100; return (
+            <tbody className="divide-y divide-slate-800">{m.figures.map((f) => { const t = typed(theirs[f.key]), d = t === undefined ? undefined : (pence(f.value) - pence(t)) / 100; return (
               <tr key={f.key}><td className="py-2 pr-3">{f.label}</td><td data-label="Biscuit" className="px-3 text-right">{money(f.value)}</td><td data-label="The other system" className="px-3 py-1.5 text-right"><input inputMode="decimal" aria-label={`${f.label} in the other system`} className={`${input} w-32 text-right`} value={theirs[f.key] ?? ''} onChange={(e) => setTheirs({ ...theirs, [f.key]: e.target.value })} /></td><td data-label="Difference" className={`pl-3 text-right font-semibold ${d ? 'text-amber-200' : 'text-emerald-300'}`}>{d === undefined ? '' : d ? money(d) : 'Same'}</td></tr>); })}</tbody></table></div>
         </details>
       </>}

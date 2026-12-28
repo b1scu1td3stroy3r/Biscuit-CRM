@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Eye, Mail, Phone } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import type { Contract } from '../packages/storage/src/contracts';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
@@ -21,7 +22,7 @@ const main = `${btn} bg-amber-500 text-slate-950 hover:bg-amber-400`;
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/London' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/London' });
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3, 5)} ${code.slice(5)}`;
 
 export function AskToSign({ c, by, onDone }: { c: Contract; by: string; onDone: () => void }) {

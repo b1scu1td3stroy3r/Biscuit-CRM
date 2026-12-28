@@ -3,9 +3,10 @@
 // What an accountant asks for at the year end: a trial balance, what's behind
 // each figure, and every ledger entry, in files any accounts package can read.
 
+import { ownTax } from './taxRates';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
-import { accountCode } from './vat';
+import { taxLabel, accountCode } from './vat';
 
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 /** Money earned and spent starts from nothing each year; what's owned and owed carries on. */
@@ -59,7 +60,7 @@ export function ledgerCsv(entries: Partial<JournalEntry>[], from: string, to: st
     .filter(({ e, date }) => date && date >= from && date <= to && e.debitAccount && e.creditAccount)
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.e.createdAt).localeCompare(String(b.e.createdAt)));
   const side = (e: Partial<JournalEntry>, date: string, account: string, debit: boolean) =>
-    [date, e.reference, e.memo, accountCode(account), account.replace(/^\s*\d+\s*/, ''), debit ? pence(e.amount) / 100 : '', debit ? '' : pence(e.amount) / 100, e.vatCode ?? '', e.vatRate ?? '', e.reconciled ? 'Yes' : 'No'];
+    [date, e.reference, e.memo, accountCode(account), account.replace(/^\s*\d+\s*/, ''), debit ? pence(e.amount) / 100 : '', debit ? '' : pence(e.amount) / 100, ownTax(e.vatCode) ? taxLabel(e.vatCode) : e.vatCode ?? '', e.vatRate ?? '', e.reconciled ? 'Yes' : 'No'];
   return [['Date', 'Reference', 'Details', 'Code', 'Account', 'Debit', 'Credit', 'VAT treatment', 'VAT rate %', 'Checked against bank'],
     ...rows.flatMap(({ e, date }) => [side(e, date, e.debitAccount!, true), side(e, date, e.creditAccount!, false)])];
 }

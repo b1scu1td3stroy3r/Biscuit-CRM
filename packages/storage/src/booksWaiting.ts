@@ -20,11 +20,12 @@ import { currentVatBasis, issueEntriesIn, voidPostings } from './invoiceStore';
 import { liveEntries, posting, SOURCE } from './postings';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { closingPostings } from './till';
+import { dayHere } from './country';
 import { CardPayment, cardOrderPostings, isCardOrder } from './cardOrders';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { addRecord } from './recordTables';
 import { claimTotal, ExpenseClaim } from './expenses';
-import { accountCode } from './vat';
+import { accountCode, chargesTax } from './vat';
 
 export type WaitingKind = 'sale' | 'payment' | 'void' | 'credit' | 'refund' | 'claim' | 'till' | 'card';
 export interface Waiting {
@@ -122,11 +123,11 @@ async function find(now: number): Promise<Found[]> {
   // two weeks, somebody may have put it in from the statement, so it's left alone.
   const cards = (money as CardPayment[]).filter((t) => isCardOrder(t) && !known.has(SOURCE.billPayment(t.id)) && !byRef.has(t.reference) && !wait(t, t.timestamp));
   if (cards.length) {
-    const registered = !!(await loadInvoiceSettings()).company.vatNumber, days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+    const registered = chargesTax((await loadInvoiceSettings()).company), days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
     const left = new Map<string, { date: string; pence: number }>();
     for (const e of liveEntries(all)) if (accountCode(e.creditAccount) === '1200') { const k = e.posting || `${e.reference}|${e.createdAt}`, was = left.get(k); left.set(k, { date: e.entryDate, pence: (was?.pence ?? 0) + Math.round(e.amount * 100) }); }
     for (const t of cards) {
-      const day = t.timestamp.slice(0, 10), size = Math.round(t.grossAmount * 100);
+      const day = dayHere(t.timestamp), size = Math.round(t.grossAmount * 100);
       if ([...left.values()].some((l) => l.pence === size && days(l.date, day) <= 14)) continue;
       out.push({ key: SOURCE.billPayment(t.id), kind: 'card', what: `${t.reference.replace(/ \(.*/, '')}, ${t.counterparty}: paid by card`, date: day, amount: t.grossAmount, entries: cardOrderPostings(t, registered) });
     }

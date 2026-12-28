@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ArrowLeft, Check, Globe, Inbox, KeyRound, LifeBuoy, MessageCircle, CalendarClock, Star, Send, ShoppingCart, MessagesSquare, PhoneMissed, Mail as MailIcon } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { addTheirs, AnsweredAlready, giveItem, InboxItem, inboxItems, InboxKind, InboxWorld, Past, pastWith, recordSent, saidSoFar, sendReply } from '../packages/storage/src/customerInbox';
 import { missedCallers, notePerson, PhoneEvent } from '../packages/storage/src/missedCalls';
@@ -28,7 +29,7 @@ import { conversation, gapIn, Said } from '../packages/storage/src/emailHelp';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
 const KIND: Record<InboxKind, [string, typeof Inbox]> = { enquiry: ['Enquiry', Globe], chat: ['Chat', MessageCircle], meeting: ['Meeting', CalendarClock], ticket: ['Ticket', LifeBuoy], survey: ['Survey', Star], portal: ['Portal', KeyRound], order: ['Order', ShoppingCart], talk: ['Shared channel', MessagesSquare], call: ['Missed call', PhoneMissed], email: ['Email', MailIcon] };
-const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (at: string) => new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const waited = (at: string, now: number) => { const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} hr` : `${Math.floor(m / 1440)} day${m < 2880 ? '' : 's'}`; };
 type World = InboxWorld & { calls: CallLog[] };
 

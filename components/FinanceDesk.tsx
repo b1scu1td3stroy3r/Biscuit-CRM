@@ -1,12 +1,14 @@
 'use client';
 
+import TaxRates from './TaxRates';
+import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MotoPaymentForm } from './MotoPaymentForm';
 import StripeConnection, { useStripeAccount } from './StripeConnection';
-import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { computeVatReturn, defaultVatBasis, postingsForBankLine, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatBasis, VatCode, buyCode, chargesTax, usualBuy, usualCode } from '../packages/storage/src/vat';
 import { ChevronLeft,
   PoundSterling,
   FileSpreadsheet,
@@ -92,7 +94,7 @@ import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKn
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
 import { fetchHomeRate, loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
-import { NO_TAX, booksInPounds, home, homeSign, homeUnit, isHome } from '../packages/storage/src/homeCurrency';
+import { NO_TAX, home, homeSign, homeUnit, isHome, booksInPounds, ukTax, takesCards } from '../packages/storage/src/homeCurrency';
 
 /** What a supplier's bill was for, and what's held back from it. */
 /** Finance's screens that are only about the UK. */
@@ -109,7 +111,7 @@ interface FinanceDeskProps {
   currentProfile?: EmployeeProfile | null;
   employees?: EmployeeProfile[];
   /** The tab to start on. */
-  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
+  startOn?: 'dashboard' | 'credit_control' | 'payables' | 'reconciliation' | 'tax_hmrc' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates' | 'payroll';
   /** Back to the simple view's Money screen. */
   onBack?: () => void;
   /** Go to Invoices and open a new one. Told when it has. */
@@ -219,7 +221,7 @@ export default function FinanceDesk({
         <body>
           <div class="header">
             <h1 style="margin: 0; font-size: 22px;">${title}</h1>
-            <div class="meta">From Biscuit's ledger, for management use. Not reviewed by an accountant. Generated ${new Date().toLocaleDateString('en-GB')}</div>
+            <div class="meta">From Biscuit's ledger, for management use. Not reviewed by an accountant. Generated ${new Date().toLocaleDateString(locale())}</div>
           </div>
           ${
             isPnl
@@ -231,10 +233,10 @@ export default function FinanceDesk({
                     <tr class="section-row"><td colspan="2">Trading Revenue</td></tr>
                     <tr><td>Gross Turnover / Sales Invoiced</td><td style="text-align: right;">${formatMoney(statutoryMetrics.revenue, home())}</td></tr>
                     <tr class="section-row"><td colspan="2">Direct Cost of Sales</td></tr>
-                    <tr><td>Direct Labor & Procurement COGS</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.cogs.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
+                    <tr><td>Direct Labor & Procurement COGS</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.cogs.toLocaleString(locale(), { minimumFractionDigits: 2 })})</td></tr>
                     <tr class="total-row"><td>Gross Profit</td><td style="text-align: right;">${formatMoney(statutoryMetrics.grossProfit, home())}</td></tr>
                     <tr class="section-row"><td colspan="2">Operating Overheads</td></tr>
-                    <tr><td>Administrative & Operational Expenses</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.expenses.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
+                    <tr><td>Administrative & Operational Expenses</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.expenses.toLocaleString(locale(), { minimumFractionDigits: 2 })})</td></tr>
                     <tr class="total-row"><td>Net Operating Profit / (Loss)</td><td style="text-align: right; color: ${statutoryMetrics.netProfit >= 0 ? '#0284c7' : '#dc2626'};">${formatMoney(statutoryMetrics.netProfit, home())}</td></tr>
                   </tbody>
                 </table>`
@@ -246,7 +248,7 @@ export default function FinanceDesk({
                     <tr class="section-row"><td colspan="2">Assets</td></tr>
                     <tr><td>Current & Fixed Tangible Assets (Bank + Stock + AR)</td><td style="text-align: right;">${formatMoney(statutoryMetrics.assets, home())}</td></tr>
                     <tr class="section-row"><td colspan="2">Liabilities</td></tr>
-                    <tr><td>Current Liabilities & Trade Creditors</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.liabilities.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
+                    <tr><td>Current Liabilities & Trade Creditors</td><td style="text-align: right;">(${homeSign()}${statutoryMetrics.liabilities.toLocaleString(locale(), { minimumFractionDigits: 2 })})</td></tr>
                     <tr class="total-row"><td>Net Assets</td><td style="text-align: right;">${formatMoney(statutoryMetrics.netAssets, home())}</td></tr>
                     <tr class="section-row"><td colspan="2">Capital & Reserves</td></tr>
                     <tr><td>Retained Earnings / Current Period Net Earnings</td><td style="text-align: right;">${formatMoney(statutoryMetrics.netProfit, home())}</td></tr>
@@ -266,7 +268,7 @@ export default function FinanceDesk({
   // Real invoices, for credit control balances and holds.
   const [salesInvoices, setSalesInvoices] = useState<Invoice[]>([]);
   const [holdAfterDays, setHoldAfterDays] = useState(30);
-  const [dealVat, setDealVat] = useState<VatCode>('standard');
+  const [dealVat, setDealVat] = useState<VatCode>(usualCode);
   useEffect(() => {
     const sub = liveQuery(() => db.invoices.toArray()).subscribe({ next: setSalesInvoices, error: () => {} });
     loadInvoiceSettings().then(s => { setHoldAfterDays(s.credit.holdAfterDaysOverdue); setDealVat(startingVat(s.company)); }).catch(() => {});
@@ -274,7 +276,7 @@ export default function FinanceDesk({
   }, []);
   // Aged debtors from real sales invoices (GBP), bucketed by days past due.
   const arAgingSummary = useMemo(() => {
-    const a = agedDebtors(salesInvoices, new Date().toISOString().slice(0, 10));
+    const a = agedDebtors(salesInvoices, dayHere());
     return { current: a.current + a.d1_30, days30: a.d31_60, days60: a.d61_90, days90Plus: a.d90plus, totalReceivables: a.total };
   }, [salesInvoices]);
 
@@ -298,10 +300,10 @@ export default function FinanceDesk({
     await db.journalEntries.bulkAdd(entries);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax'>(() => {
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'invoices' | 'credit_control' | 'payments' | 'payables' | 'payroll' | 'reconciliation' | 'ledger' | 'tax_hmrc' | 'gift_aid' | 'expenses' | 'assets' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'tax_rates'>(() => {
     // Back from HMRC sign-in: open the Tax & HMRC tab.
     try { if (typeof window !== 'undefined' && sessionStorage.getItem('biscuit_hmrc_result')) return 'tax_hmrc'; } catch {}
-    return startOn && (booksInPounds() || !UK_ONLY.has(startOn)) ? startOn : 'dashboard';
+    return startOn && (ukTax() || !UK_ONLY.has(startOn)) ? startOn : 'dashboard';
   });
   useEffect(() => { if (newInvoice) setActiveTab('invoices'); }, [newInvoice]);
   useWanted('invoice', () => setActiveTab('invoices'));
@@ -313,7 +315,7 @@ export default function FinanceDesk({
     donorAddress: '',
     donorPostcode: '',
     donationAmount: 0,
-    donationDate: new Date().toISOString().slice(0, 10),
+    donationDate: dayHere(),
     declarationConfirmed: false
   });
   const [giftError, setGiftError] = useState<string | null>(null);
@@ -434,7 +436,7 @@ export default function FinanceDesk({
     amount: '',
     reference: '',
     method: 'Bank Transfer' as 'Bank Transfer' | 'BACS / Direct Debit',
-    vatCode: 'zero' as VatCode,
+    vatCode: (ukTax() ? 'zero' : 'exempt') as VatCode,
     costAccount: '',
   });
 
@@ -453,9 +455,9 @@ export default function FinanceDesk({
     invoiceNumber: '',
     poReference: '',
     netAmount: '',
-    vatCode: 'standard' as VatCode,
+    vatCode: usualBuy(),
     vatAmount: '', // blank = worked out from the rate
-    invoiceDate: new Date().toISOString().slice(0, 10),
+    invoiceDate: dayHere(),
     paymentTerms: 'Net 30',
     ...NO_EXTRAS,
   });
@@ -474,7 +476,7 @@ export default function FinanceDesk({
     for (const item of shippingDeductions) {
       const ref = `SHIP-${item.orderNumber}`;
       if (existingRefs.has(ref)) continue;
-      const split = splitGross(Number(item.amount) || 0, 'standard');
+      const split = splitGross(Number(item.amount) || 0, ukTax() ? 'standard' : 'exempt');
       newEntries.push({
         id: randomRef('TX', 10),
         type: 'outgoing',
@@ -613,7 +615,7 @@ export default function FinanceDesk({
     });
     setCreditNoteContact(null);
     onContactUpdated();
-    alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, home())} with VAT.${note.refundDue ? ` ${formatMoney(note.refundDue, home())} is waiting under Refunds to pay.` : ''}`);
+    alert(`✅ Credit note ${note.creditNoteNumber} issued for ${formatMoney(note.grossAmount ?? note.amount, home())} with ${taxWord()}.${note.refundDue ? ` ${formatMoney(note.refundDue, home())} is waiting under Refunds to pay.` : ''}`);
   };
 
   // Record Manual Outgoing (Supplier bill / expense)
@@ -626,7 +628,7 @@ export default function FinanceDesk({
     }
 
     const reference = outgoingForm.reference || randomRef('OUT'), split = splitGross(amt, outgoingForm.vatCode);
-    postToLedger(onAccount(postingsForBankLine({ date: new Date().toISOString().slice(0, 10), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
+    postToLedger(onAccount(postingsForBankLine({ date: dayHere(), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
     recordTransaction({
       type: 'outgoing',
       category: outgoingForm.category,
@@ -648,7 +650,7 @@ export default function FinanceDesk({
       category: 'Supplier Payable',
       amount: '',
       reference: '',
-      vatCode: 'zero',
+      vatCode: ukTax() ? 'zero' : 'exempt',
       costAccount: '',
       method: 'Bank Transfer'
     });
@@ -776,9 +778,9 @@ export default function FinanceDesk({
       invoiceNumber: '',
       poReference: '',
       netAmount: '',
-      vatCode: 'standard',
+      vatCode: usualBuy(),
       vatAmount: '',
-      invoiceDate: new Date().toISOString().slice(0, 10),
+      invoiceDate: dayHere(),
       paymentTerms: 'Net 30',
       ...NO_EXTRAS,
     });
@@ -803,7 +805,7 @@ export default function FinanceDesk({
       // The payment needs an invoice to point at, so a deal gets its draft now. It's issued when the card goes through.
       const mine = (await db.invoices.toArray()).find((i) => i.status !== 'void' && belongsTo(i, due.contact as any));
       const { termsDays, company } = await loadInvoiceSettings();
-      const draft = mine ?? draftFromDeal(due.contact as any, termsDays, startingVat(company));
+      const draft = mine ?? draftFromDeal(due.contact as any, termsDays, startingVat(company, due.contact as any));
       if (!mine) await db.invoices.put(draft);
       id = draft.id;
     }
@@ -827,7 +829,7 @@ export default function FinanceDesk({
     if (!confirm(`Record ${formatMoney(due.owed, due.currency)} from ${due.customer} as paid by bank transfer?`)) return;
     // Paying an invoice that was never issued makes the payment the tax point,
     // so issue it first. Reconciling the bank line later ticks this payment off.
-    let split = splitGross(due.owed, 'standard');
+    let split = splitGross(due.owed, usualCode());
     let reference = due.number || `INV-${due.contact?.accountNumber ?? ''}`;
     try {
       const inv = await issueDue(due);
@@ -837,7 +839,7 @@ export default function FinanceDesk({
         const owed = invoiceTotals(inv).balance;
         split = paymentSplit(inv, owed);
         reference = inv.number;
-        const paid = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
+        const paid = await payInvoice(inv.id, { date: dayHere(), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
         await mirrorToContact(paid);
       }
     } catch (err) {
@@ -976,15 +978,16 @@ export default function FinanceDesk({
       { id: 'assets', label: 'Assets', icon: Building2 },
       { id: 'accountant', label: 'For Your Accountant', icon: Download },
       { id: 'tax_hmrc', label: 'Tax & HMRC', icon: Building2 },
+      ...(ukTax() ? [] : [{ id: 'tax_rates' as const, label: 'Tax rates', icon: FileText }]),
       { id: 'income_tax', label: 'Income Tax', icon: FileText },
       ...(isGiftAidEnabled ? [{ id: 'gift_aid' as const, label: 'Gift Aid', icon: HeartHandshake }] : []),
     ] },
   ];
   // UK tax and payroll mean nothing to a company that isn't here.
-  if (!booksInPounds()) for (const g of financeGroups) g.tabs = g.tabs.filter((t) => !UK_ONLY.has(t.id));
+  if (!ukTax()) for (const g of financeGroups) g.tabs = g.tabs.filter((t) => !UK_ONLY.has(t.id));
   const openGroup = financeGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) ?? financeGroups[0];
 
-  const due = useMemo(() => amountsDue(contacts, salesInvoices, new Date().toISOString().slice(0, 10), dealVat), [contacts, salesInvoices, dealVat]);
+  const due = useMemo(() => amountsDue(contacts, salesInvoices, dayHere(), dealVat), [contacts, salesInvoices, dealVat]);
 
   const displayTransactions = transactions.filter(t => {
     if (!isWithinTimeframe(t.timestamp, timeframe)) return false;
@@ -995,7 +998,8 @@ export default function FinanceDesk({
 
   return (
     <div className="space-y-6">
-      {!booksInPounds() && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
+      {!ukTax() && activeTab !== 'tax_rates' && !chargesTax() && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX}</p>}
+      {activeTab === 'tax_rates' && !ukTax() && <TaxRates onChanged={() => { setDealVat(usualCode()); setNewInvoiceForm((f) => ({ ...f, vatCode: usualBuy() })); }} />}
       {/* Opened from the simple view for one job: show that job and nothing above it. */}
       {oneJob && onBack && <button onClick={onBack} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"><ChevronLeft className="h-4 w-4" /> Back to Money</button>}
       {!oneJob && <>
@@ -1013,7 +1017,7 @@ export default function FinanceDesk({
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">Total Receivables:</span>
               <span className="text-sm font-bold text-emerald-400 font-mono">
-                {homeSign()}{arAgingSummary.totalReceivables.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {homeSign()}{arAgingSummary.totalReceivables.toLocaleString(locale(), { minimumFractionDigits: 2 })}
               </span>
             </div>
           </div>
@@ -1021,36 +1025,36 @@ export default function FinanceDesk({
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
               <span className="text-[10px] text-slate-400 uppercase font-mono">Not due, or up to 30 days late</span>
               <p className="text-base font-bold text-slate-200 font-mono mt-1">
-                {homeSign()}{arAgingSummary.current.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {homeSign()}{arAgingSummary.current.toLocaleString(locale(), { minimumFractionDigits: 2 })}
               </p>
               <span className="text-[10px] text-emerald-400">From sales invoices</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
               <span className="text-[10px] text-slate-400 uppercase font-mono">31–60 days late</span>
               <p className="text-base font-bold text-amber-300 font-mono mt-1">
-                {homeSign()}{arAgingSummary.days30.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {homeSign()}{arAgingSummary.days30.toLocaleString(locale(), { minimumFractionDigits: 2 })}
               </p>
               <span className="text-[10px] text-amber-400">Reminders due</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
               <span className="text-[10px] text-slate-400 uppercase font-mono">61–90 days late</span>
               <p className="text-base font-bold text-orange-400 font-mono mt-1">
-                {homeSign()}{arAgingSummary.days60.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {homeSign()}{arAgingSummary.days60.toLocaleString(locale(), { minimumFractionDigits: 2 })}
               </p>
               <span className="text-[10px] text-orange-400">Check credit holds</span>
             </div>
             <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg">
               <span className="text-[10px] text-slate-400 uppercase font-mono">Over 90 days late</span>
               <p className="text-base font-bold text-rose-400 font-mono mt-1">
-                {homeSign()}{arAgingSummary.days90Plus.toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {homeSign()}{arAgingSummary.days90Plus.toLocaleString(locale(), { minimumFractionDigits: 2 })}
               </p>
               <span className="text-[10px] text-rose-400">Bad debt risk</span>
             </div>
           </div>
         </div>
 
-        {/* Linked Corporate Operating Bank Account */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
+        {/* For UK companies: a sort code means nothing elsewhere. The rest give theirs in their business details. */}
+        {ukTax() && <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-emerald-400" />
@@ -1102,7 +1106,7 @@ export default function FinanceDesk({
               />
             </div>
           </div>
-        </div>
+        </div>}
 
         </>}
 
@@ -1392,7 +1396,7 @@ export default function FinanceDesk({
               </thead>
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
                 {filteredContacts.map(contact => {
-                  const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, new Date().toISOString().slice(0, 10));
+                  const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, dayHere());
                   const owed = credit.outstandingGBP;
                   const limit = Number(contact.creditLimit) || 0;
                   const owedBack = refunds.filter((r) => r.status === 'Pending' && isRefundTo(r, contact as any)).reduce((a, r) => a + r.grossAmount, 0);
@@ -1538,7 +1542,7 @@ export default function FinanceDesk({
                           <button onClick={() => handleMarkDirectSettled(row)} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}>
                             <CheckCircle2 className="w-3.5 h-3.5" /> Paid by bank
                           </button>
-                          {booksInPounds() && row.currency === 'GBP' && (
+                          {takesCards() && isHome(row.currency) && (
                             <button onClick={() => setCardFor(row)} className={`${btn} bg-purple-600 hover:bg-purple-500 text-white`}>
                               <CreditCard className="w-3.5 h-3.5" /> Take card payment
                             </button>
@@ -1601,7 +1605,7 @@ export default function FinanceDesk({
                 </p>
               </div>
 
-              {booksInPounds() && <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
+              {ukTax() && <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
                 <span className="text-slate-400 text-xs">Reclaimable Input VAT</span>
                 <div className="text-2xl font-black text-indigo-400 font-mono">
                   {homeSign()}{supplierPayables.reduce((s, p) => s + p.vatAmount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1623,7 +1627,7 @@ export default function FinanceDesk({
                       <th className="py-3 px-4">Invoice / PO Ref</th>
                       <th className="py-3 px-4">Supplier / Payee</th>
                       <th className="py-3 px-4 text-right">Net ({homeUnit()})</th>
-                      <th className="py-3 px-4 text-right">{booksInPounds() ? 'VAT' : 'Tax'} ({homeUnit()})</th>
+                      <th className="py-3 px-4 text-right">{TaxWord()} ({homeUnit()})</th>
                       <th className="py-3 px-4 text-right">Gross Due ({homeUnit()})</th>
                       <th className="py-3 px-4 text-center">Status</th>
                       <th className="py-3 px-4">Received Date</th>
@@ -1673,7 +1677,7 @@ export default function FinanceDesk({
               </div>
             </div>
 
-            {booksInPounds() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY)} currentUser={currentUser} />}
+            {ukTax() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY)} currentUser={currentUser} />}
 
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">
@@ -2030,7 +2034,7 @@ export default function FinanceDesk({
             c.status,
             c.declarationConfirmed ? 'YES' : 'NO'
           ]);
-          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${new Date().toISOString().slice(0, 10)}.csv`);
+          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${dayHere()}.csv`);
         };
 
         return (
@@ -2280,7 +2284,7 @@ export default function FinanceDesk({
                         await db.giftAidClaims.add(claimRecord as any);
                         const updated = await db.giftAidClaims.toArray();
                         setGiftAidClaims(updated);
-                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: new Date().toISOString().slice(0, 10), declarationConfirmed: false });
+                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: dayHere(), declarationConfirmed: false });
                         setIsNewGiftAidModalOpen(false);
                       }}
                       className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
@@ -2355,7 +2359,7 @@ export default function FinanceDesk({
                   <span className="font-mono text-white">{homeSign()}{payingTransaction.netAmount.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-slate-400">
-                  <span>{booksInPounds() ? 'VAT' : 'Tax'}:</span>
+                  <span>{TaxWord()}:</span>
                   <span className="font-mono text-slate-300">{homeSign()}{payingTransaction.vatAmount.toFixed(2)}</span>
                 </div>
                 {!!payingTransaction.cis?.deducted && <div className="flex justify-between text-slate-400"><span>CIS tax held back:</span><span className="font-mono text-amber-300">−{homeSign()}{payingTransaction.cis.deducted.toFixed(2)}</span></div>}
@@ -2449,8 +2453,10 @@ export default function FinanceDesk({
                     const vat = f.vat ?? 0;
                     p.netAmount = (Math.round((f.total - vat) * 100) / 100).toFixed(2);
                     p.vatAmount = vat.toFixed(2);
-                    p.vatCode = !vat ? 'zero' : Math.abs(vat - f.total / 21) < 0.05 ? 'reduced' : 'standard';
-                    said.push(vat ? 'the amounts' : 'the total, with no VAT found');
+                    p.vatCode = buyCode(Math.round((f.total - vat) * 100) / 100, vat);
+                    // Tax that can't be claimed back is part of the cost.
+                    if (!ukTax() && rateFor(p.vatCode) === 0) { p.netAmount = f.total.toFixed(2); p.vatAmount = ''; }
+                    said.push(vat ? 'the amounts' : `the total, with no ${taxWord()} found`);
                   }
                   setNewInvoiceForm({ ...newInvoiceForm, ...p });
                   return said.join(', ');
@@ -2521,7 +2527,7 @@ export default function FinanceDesk({
                   />
                 </div>
                 <div>
-                  <label htmlFor="bill-vat-code" className="block text-xs font-semibold text-slate-300 mb-1">VAT rate</label>
+                  <label htmlFor="bill-vat-code" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} rate</label>
                   <select
                     id="bill-vat-code"
                     value={newInvoiceForm.vatCode}
@@ -2537,7 +2543,7 @@ export default function FinanceDesk({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="bill-currency" className="block text-xs font-semibold text-slate-300 mb-1">Currency</label>
-                    <select id="bill-currency" value={newInvoiceForm.currency} onChange={(e) => { const currency = e.target.value; setRateMsg(''); setNewInvoiceForm({ ...newInvoiceForm, currency, fxRate: '', vatAmount: '', ...(!isHome(currency) ? { cis: false, vatCode: (booksInPounds() ? 'zero' : 'exempt') as VatCode, reverseCharge: false } : {}) }); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+                    <select id="bill-currency" value={newInvoiceForm.currency} onChange={(e) => { const currency = e.target.value; setRateMsg(''); setNewInvoiceForm({ ...newInvoiceForm, currency, fxRate: '', vatAmount: '', ...(!isHome(currency) ? { cis: false, vatCode: (ukTax() ? 'zero' : 'exempt') as VatCode, reverseCharge: false } : {}) }); }} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
                   </div>
                   {!isHome(newInvoiceForm.currency) && <div>
                     <label htmlFor="bill-rate" className="block text-xs font-semibold text-slate-300 mb-1">{booksInPounds() ? 'Pounds' : home()} for 1 {newInvoiceForm.currency}</label>
@@ -2545,8 +2551,8 @@ export default function FinanceDesk({
                   </div>}
                 </div>
                 {rateMsg && <p role="status" className="text-xs text-slate-400">{rateMsg}</p>}
-                {booksInPounds() && !isHome(newInvoiceForm.currency) && <p className="text-xs text-slate-400">Suppliers abroad don’t usually charge UK VAT, so it’s set to zero. If you’re VAT registered and this is for a service, tick below. For goods, import VAT is separate and isn’t worked out here.</p>}
-                {booksInPounds() && !isHome(newInvoiceForm.currency) && <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" className="mt-0.5" checked={newInvoiceForm.reverseCharge === 'abroad'} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.checked ? 'abroad' : false, vatCode: e.target.checked ? 'standard' : 'zero', vatAmount: '' })} /> <span>A service from abroad, and I’m VAT registered: I account for the VAT (reverse charge).</span></label>}
+                {ukTax() && !isHome(newInvoiceForm.currency) && <p className="text-xs text-slate-400">Suppliers abroad don’t usually charge UK VAT, so it’s set to zero. If you’re VAT registered and this is for a service, tick below. For goods, import VAT is separate and isn’t worked out here.</p>}
+                {ukTax() && !isHome(newInvoiceForm.currency) && <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" className="mt-0.5" checked={newInvoiceForm.reverseCharge === 'abroad'} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.checked ? 'abroad' : false, vatCode: e.target.checked ? 'standard' : 'zero', vatAmount: '' })} /> <span>A service from abroad, and I’m VAT registered: I account for the VAT (reverse charge).</span></label>}
               </div>
 
               <div>
@@ -2557,7 +2563,7 @@ export default function FinanceDesk({
                 </select>
               </div>
               <div className="space-y-2 text-xs text-slate-300">
-                {booksInPounds() && isHome(newInvoiceForm.currency) && <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>}
+                {ukTax() && isHome(newInvoiceForm.currency) && <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>}
                 {newInvoiceForm.cis && (
                   <div className="space-y-2 rounded-xl border border-slate-800 p-3">
                     <label className="block space-y-1">Hold back<select value={newInvoiceForm.cisRate} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cisRate: Number(e.target.value) as CisRate })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{CIS_RATES.map((r) => <option key={r.rate} value={r.rate}>{r.label}</option>)}</select></label>
@@ -2565,12 +2571,12 @@ export default function FinanceDesk({
                     {billToPay.problem ? <p role="alert" className="text-rose-300">{billToPay.problem}</p> : <p className="text-slate-400">Held back for HMRC: {homeSign()}{billToPay.held.toFixed(2)}</p>}
                   </div>
                 )}
-                {isHome(newInvoiceForm.currency) && rateFor(newInvoiceForm.vatCode) > 0 && <label className="block space-y-1">Who accounts for the VAT<select value={newInvoiceForm.reverseCharge === 'abroad' ? 'abroad' : newInvoiceForm.reverseCharge ? 'uk' : ''} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.value === 'abroad' ? 'abroad' : e.target.value === 'uk', vatAmount: '' })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">The supplier charged it</option><option value="uk">I do: reverse charge from a UK supplier, such as building work</option><option value="abroad">I do: a service from abroad</option></select></label>}
+                {ukTax() && isHome(newInvoiceForm.currency) && rateFor(newInvoiceForm.vatCode) > 0 && <label className="block space-y-1">Who accounts for the VAT<select value={newInvoiceForm.reverseCharge === 'abroad' ? 'abroad' : newInvoiceForm.reverseCharge ? 'uk' : ''} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, reverseCharge: e.target.value === 'abroad' ? 'abroad' : e.target.value === 'uk', vatAmount: '' })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">The supplier charged it</option><option value="uk">I do: reverse charge from a UK supplier, such as building work</option><option value="abroad">I do: a service from abroad</option></select></label>}
               </div>
 
               {rateFor(newInvoiceForm.vatCode) > 0 && !newInvoiceForm.reverseCharge && (
                 <div>
-                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT on the invoice ({isHome(newInvoiceForm.currency) ? homeUnit() : newInvoiceForm.currency})</label>
+                  <label htmlFor="bill-vat" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} on the invoice ({isHome(newInvoiceForm.currency) ? homeUnit() : newInvoiceForm.currency})</label>
                   <input
                     id="bill-vat"
                     type="number"
@@ -2693,7 +2699,7 @@ export default function FinanceDesk({
                 <select id="out-kind" value={outgoingForm.costAccount} onChange={(e) => setOutgoingForm({ ...outgoingForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">Not sure</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select>
               </div>
               <div>
-                <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">VAT in that amount</label>
+                <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} in that amount</label>
                 <select id="out-vat" value={outgoingForm.vatCode} onChange={(e) => setOutgoingForm({ ...outgoingForm, vatCode: e.target.value as VatCode })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
               </div>
               <div>
@@ -2768,7 +2774,7 @@ export default function FinanceDesk({
                 // Invoice basis: a card payment for an invoice never issued makes the payment the tax point.
                 // The card has been charged by now, so a problem here must not hide the payment.
                 let settled = true;
-                let split = splitGross(amount, 'standard');
+                let split = splitGross(amount, usualCode());
                 let reference = cardFor.number || `CARD-${cardFor.contact?.accountNumber ?? ''}`;
                 try {
                   const inv = await issueDue(cardFor);
@@ -2777,7 +2783,7 @@ export default function FinanceDesk({
                     reference = inv.number;
                     const take = isOpen(inv) ? Math.min(amount, invoiceTotals(inv).balance) : 0;
                     if (take > 0) {
-                      const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)', ...(stripeId ? { id: paymentId(stripeId), reference: stripeId.slice(-12) } : {}) });
+                      const after = await payInvoice(inv.id, { date: dayHere(), amount: take, amountGBP: take, method: 'Card (Stripe)', ...(stripeId ? { id: paymentId(stripeId), reference: stripeId.slice(-12) } : {}) });
                       await mirrorToContact(after);
                       settled = !isOpen(after);
                     }
@@ -2868,42 +2874,42 @@ export default function FinanceDesk({
                 <div>
                   <div className="flex justify-between py-2 border-b border-slate-800 font-bold text-slate-100">
                     <span>1. TURNOVER / REVENUE</span>
-                    <span>{homeSign()}{statutoryMetrics.revenue.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.revenue.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400">
                     <span>2. COST OF SALES (COGS)</span>
-                    <span>({homeSign()}{statutoryMetrics.cogs.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</span>
+                    <span>({homeSign()}{statutoryMetrics.cogs.toLocaleString(locale(), { minimumFractionDigits: 2 })})</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-700 font-bold text-emerald-400">
                     <span>GROSS PROFIT</span>
-                    <span>{homeSign()}{statutoryMetrics.grossProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.grossProfit.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400 mt-2">
                     <span>3. ADMINISTRATIVE OVERHEADS</span>
-                    <span>({homeSign()}{statutoryMetrics.expenses.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</span>
+                    <span>({homeSign()}{statutoryMetrics.expenses.toLocaleString(locale(), { minimumFractionDigits: 2 })})</span>
                   </div>
                   <div className="flex justify-between py-3 border-t-2 border-slate-600 font-bold text-sm text-sky-400 mt-4">
                     <span>NET OPERATING SURPLUS / (DEFICIT)</span>
-                    <span>{homeSign()}{statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.netProfit.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               ) : (
                 <div>
                   <div className="flex justify-between py-2 border-b border-slate-800 font-bold text-slate-100">
                     <span>CURRENT & FIXED ASSETS</span>
-                    <span>{homeSign()}{statutoryMetrics.assets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.assets.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-800 text-slate-400">
                     <span>CURRENT LIABILITIES & CREDITORS</span>
-                    <span>({homeSign()}{statutoryMetrics.liabilities.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</span>
+                    <span>({homeSign()}{statutoryMetrics.liabilities.toLocaleString(locale(), { minimumFractionDigits: 2 })})</span>
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-700 font-bold text-emerald-400">
                     <span>TOTAL NET ASSETS</span>
-                    <span>{homeSign()}{statutoryMetrics.netAssets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.netAssets.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between py-3 border-t-2 border-slate-600 font-bold text-sm text-sky-400 mt-4">
                     <span>SHAREHOLDERS' FUNDS & RESERVES</span>
-                    <span>{homeSign()}{statutoryMetrics.shareholdersFunds.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                    <span>{homeSign()}{statutoryMetrics.shareholdersFunds.toLocaleString(locale(), { minimumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               )}

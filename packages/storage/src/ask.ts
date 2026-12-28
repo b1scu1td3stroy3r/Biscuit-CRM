@@ -5,6 +5,7 @@
 // words aren't recognised, the browser's own AI may be asked which question it
 // is (askAi.ts), but it never sees a figure or writes an answer.
 
+import { locale } from './country';
 import type { JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { bankBalance, CashFlow } from './cashFlow';
@@ -26,7 +27,7 @@ export interface AskBill { counterparty?: string; category?: string; type?: stri
 export interface Records { today: string; startMonth: number; invoices: Invoice[]; ledger: JournalEntry[]; bills: AskBill[]; flow: CashFlow | null; /** Pays HMRC every three months. */ quarterly?: boolean }
 export interface Answer { text: string; rows: [string, number][]; note?: string; open?: 'invoices' | 'payables' | 'reports' | 'cash_flow' | 'tax_hmrc' | 'reconciliation' | 'payroll' }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9£%]+/g, ' ').trim();
 

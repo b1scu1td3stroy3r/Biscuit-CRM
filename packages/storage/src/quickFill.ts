@@ -4,6 +4,8 @@
 // extension. It only ever types and chooses: it never presses a button, so
 // nothing is saved or sent until a person does it.
 
+import { locale } from './country';
+
 export type TextBox = HTMLTextAreaElement | HTMLInputElement;
 type Control = TextBox | HTMLSelectElement;
 const SECRET = /pass|cc-|card|cvc|cvv|security.?code|one-time|otp|pin\b|sort.?code|account.?n/i;
@@ -20,7 +22,7 @@ export function isTextBox(e: unknown): e is TextBox {
 export function typeInto(el: TextBox, text: string, from: number, to: number): void {
   const said = el.tagName === 'INPUT' ? text.replace(/\s*\n\s*/g, ' ') : text;
   const next = el.value.slice(0, from) + said + el.value.slice(to);
-  if (el.maxLength > 0 && next.length > el.maxLength) throw new Error(`That’s too long for this box, which holds ${el.maxLength.toLocaleString('en-GB')} characters.`);
+  if (el.maxLength > 0 && next.length > el.maxLength) throw new Error(`That’s too long for this box, which holds ${el.maxLength.toLocaleString(locale())} characters.`);
   el.focus();
   el.setSelectionRange(from, to);
   let typed = false;

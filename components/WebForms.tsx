@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Globe, Inbox, Plus, RefreshCw, Trash2, UserCheck, X } from 'lucide-react';
+import { country, dayHere, locale } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
@@ -23,7 +24,7 @@ const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-
 const card = 'p-4 rounded-xl border border-slate-800 bg-slate-900/60';
 const SOURCES = ['Website', 'Event', 'Social media', 'Advert', 'Other'];
 const TYPES: [FieldType, string][] = [['text', 'Short answer'], ['long', 'Long answer'], ['choice', 'Choice']];
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const GUIDE = 'https://github.com/b1scu1td3stroy3r/Biscuit-CRM/tree/main/workers/webhook-relay#deploy';
 
 function useLive<T>(query: () => Promise<T[]>): T[] | undefined {
@@ -90,7 +91,7 @@ export default function WebForms({ campaigns, business, contacts, onOpenContact 
                 </div>
               ) : <button onClick={() => { if (confirm(`Delete “${f.name}”? Enquiries you already have are kept.`)) db.webForms.delete(f.id); }} className={`${btn} text-slate-400 hover:text-rose-300`}><Trash2 className="w-3.5 h-3.5" /> Delete</button>}
               {f.url && f.test?.id && <TestCard f={f} enquiries={enquiries} openings={openings} busy={busy} onUpdate={fetchOpenings} onKeep={side => act(async () => { await endTest(f.id, side, openings.list || []); return `Everyone now gets version ${side.toUpperCase()}.`; })} />}
-              {!!f.pastTests?.length && <details className="text-[11px] text-slate-400"><summary className="cursor-pointer">Finished tests ({f.pastTests.length})</summary><ul className="mt-1.5 space-y-1.5">{f.pastTests.map(t => <li key={t.endedAt}><b className="text-slate-300">{when(t.endedAt)}: kept version {t.kept.toUpperCase()}</b><br />A, “{t.was.a}”: {t.a.enquiries} from {t.a.opened.toLocaleString('en-GB')} openings. B, “{t.was.b}”: {t.b.enquiries} from {t.b.opened.toLocaleString('en-GB')}.</li>)}</ul></details>}
+              {!!f.pastTests?.length && <details className="text-[11px] text-slate-400"><summary className="cursor-pointer">Finished tests ({f.pastTests.length})</summary><ul className="mt-1.5 space-y-1.5">{f.pastTests.map(t => <li key={t.endedAt}><b className="text-slate-300">{when(t.endedAt)}: kept version {t.kept.toUpperCase()}</b><br />A, “{t.was.a}”: {t.a.enquiries} from {t.a.opened.toLocaleString(locale())} openings. B, “{t.was.b}”: {t.b.enquiries} from {t.b.opened.toLocaleString(locale())}.</li>)}</ul></details>}
             </article>
           ))}
         </div>
@@ -143,8 +144,8 @@ function TestCard({ f, enquiries, openings, busy, onUpdate, onKeep }: { f: WebFo
   const says = r.verdict === 'early' ? 'Too early to say. It needs at least 100 openings of each, and 20 enquiries between them.'
     : better ? `Version ${better.toUpperCase()} is bringing in more enquiries, by more than chance is likely to explain.`
     : r.verdict === 'same' ? 'After this many openings, they’re doing about the same. Keep whichever you like.'
-    : `No clear winner yet: a gap this size could easily be chance.${r.more ? ` If it stays like this, about ${r.more.toLocaleString('en-GB')} more openings would settle it.` : ''}`;
-  const row = (side: Side, title: string, x: SideResult) => <tr key={side}><th scope="row" className="py-1.5 pr-2 text-left font-semibold text-slate-200 break-words">{side.toUpperCase()}: {title}</th><td className="py-1.5 px-2 text-right tabular-nums">{x.opened.toLocaleString('en-GB')}</td><td className="py-1.5 px-2 text-right tabular-nums">{x.enquiries}</td><td className="py-1.5 pl-2 text-right tabular-nums">{x.opened ? `${x.rate}%` : '–'}</td></tr>;
+    : `No clear winner yet: a gap this size could easily be chance.${r.more ? ` If it stays like this, about ${r.more.toLocaleString(locale())} more openings would settle it.` : ''}`;
+  const row = (side: Side, title: string, x: SideResult) => <tr key={side}><th scope="row" className="py-1.5 pr-2 text-left font-semibold text-slate-200 break-words">{side.toUpperCase()}: {title}</th><td className="py-1.5 px-2 text-right tabular-nums">{x.opened.toLocaleString(locale())}</td><td className="py-1.5 px-2 text-right tabular-nums">{x.enquiries}</td><td className="py-1.5 pl-2 text-right tabular-nums">{x.opened ? `${x.rate}%` : '–'}</td></tr>;
   return (
     <section aria-label={`Two versions of ${f.name}`} className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-[11px] text-slate-300">
       <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-bold text-white">Trying two versions</h4><button onClick={onUpdate} className={`${btn} bg-slate-800 text-slate-200`}><RefreshCw className="w-3 h-3" /> Update</button></div>
@@ -237,9 +238,9 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
     setBusy(true); setError('');
     try {
       chooseCalendar(f.id, f.booking?.calendar && cal ? cal : null);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = dayHere();
       const holidays = f.booking?.skipHolidays ? [...await ourBankHolidays()].filter(d => d >= today) : [];
-      if (f.booking?.skipHolidays && !holidays.length) throw new Error('The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.');
+      if (f.booking?.skipHolidays && !holidays.length) throw new Error(country() === 'GB' ? 'The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.' : 'Biscuit has no public holidays for this company. Add them in Leave settings, or untick “Not on public holidays”.');
       const saved = await publishForm(f.booking ? { ...f, booking: { ...f.booking, holidays, daysOff: f.booking.daysOff.filter(d => d >= today) } } : f);
       onLive(`“${f.name}” is live.`);
       if (saved.booking?.calendar) await sendBusyNow(saved).catch((e: any) => { onLive(`“${f.name}” is live, but the booking page isn’t offering times yet. ${e?.message || 'Your calendar couldn’t be read.'}`); });
@@ -332,8 +333,8 @@ function BookingEditor({ f, set, cal, setCal }: { f: WebForm; set: (p: Partial<W
         </div>
         <label className="block space-y-1">Where or how you’ll meet<input className={input} value={b.where} onChange={e => put({ where: e.target.value })} /></label>
         <div className="space-y-1">{DAYS.map((d, i) => <div key={d} className="flex items-center gap-2"><label className="flex items-center gap-2 w-28"><input type="checkbox" checked={!!b.week[i]} onChange={e => put({ week: b.week.map((x, j) => (j === i ? (e.target.checked ? [540, 1020] : null) : x)) })} /> {d}</label>{b.week[i] && <><input aria-label={`${d} from`} type="time" className={`${input} w-28!`} value={hm(b.week[i]![0])} onChange={e => put({ week: b.week.map((x, j) => (j === i ? [mins(e.target.value), x![1]] : x)) })} /> to <input aria-label={`${d} until`} type="time" className={`${input} w-28!`} value={hm(b.week[i]![1])} onChange={e => put({ week: b.week.map((x, j) => (j === i ? [x![0], mins(e.target.value)] : x)) })} /></>}</div>)}</div>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={b.skipHolidays} onChange={e => put({ skipHolidays: e.target.checked })} /> Not on bank holidays</label>
-        <div className="flex flex-wrap items-center gap-1.5"><label className="flex items-center gap-2">Add a day off<input type="date" className={`${input} w-36!`} value={off} onChange={e => setOff(e.target.value)} /></label><button type="button" disabled={!off} onClick={() => { put({ daysOff: [...new Set([...b.daysOff, off])].sort() }); setOff(''); }} className={`${btn} bg-slate-800 text-slate-200`}>Add</button>{b.daysOff.map(d => <button key={d} type="button" aria-label={`Remove ${d}`} onClick={() => put({ daysOff: b.daysOff.filter(x => x !== d) })} className={`${btn} bg-slate-800 text-slate-300`}>{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} <X className="w-3 h-3" /></button>)}</div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={b.skipHolidays} onChange={e => put({ skipHolidays: e.target.checked })} /> Not on {country() === 'GB' ? 'bank' : 'public'} holidays</label>
+        <div className="flex flex-wrap items-center gap-1.5"><label className="flex items-center gap-2">Add a day off<input type="date" className={`${input} w-36!`} value={off} onChange={e => setOff(e.target.value)} /></label><button type="button" disabled={!off} onClick={() => { put({ daysOff: [...new Set([...b.daysOff, off])].sort() }); setOff(''); }} className={`${btn} bg-slate-800 text-slate-200`}>Add</button>{b.daysOff.map(d => <button key={d} type="button" aria-label={`Remove ${d}`} onClick={() => put({ daysOff: b.daysOff.filter(x => x !== d) })} className={`${btn} bg-slate-800 text-slate-300`}>{new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} <X className="w-3 h-3" /></button>)}</div>
         {here || b.calendar ? <>
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={b.calendar} disabled={!here} onChange={e => { put({ calendar: e.target.checked }); setCal(e.target.checked && here ? { provider: here, invite: false } : null); }} /><span>Use my {here === 'microsoft' ? 'Outlook' : 'Google'} calendar<span className="block text-[10px] text-slate-500">Busy times aren’t offered, and bookings are added to it. Only when you’re busy goes to your relay, never what you’re doing. It’s kept up to date while Biscuit is open on this computer. After 7 days without it, the page stops offering times.</span></span></label>
           {b.calendar && cal && <label className="flex items-start gap-2 pl-5"><input type="checkbox" className="mt-0.5" checked={cal.invite} onChange={e => setCal({ ...cal, invite: e.target.checked })} /><span>Send them a calendar invitation<span className="block text-[10px] text-slate-500">It comes from your account to whatever email they typed, once Biscuit has collected the booking.</span></span></label>}

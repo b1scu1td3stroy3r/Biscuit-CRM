@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CreditCard, ExternalLink, Unplug } from 'lucide-react';
-import { booksInPounds } from '../packages/storage/src/homeCurrency';
+import { home, takesCards } from '../packages/storage/src/homeCurrency';
 
 export type StripeStatus = { connected: false } | { connected: true; mode: 'live' | 'test'; publishableKey: string; keyEnding: string; moto: boolean };
 
@@ -16,7 +16,7 @@ const CHANGED = 'biscuit-stripe-changed';
 export function useStripeAccount(): [StripeStatus | null, () => void] {
   const [status, setStatus] = useState<StripeStatus | null>(null);
   const refresh = useCallback(() => {
-    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected && booksInPounds() ? s : { connected: false }), () => setStatus({ connected: false }));
+    fetch('/api/stripe/connection').then((r) => r.json()).then((s) => setStatus(s?.connected && takesCards() ? s : { connected: false }), () => setStatus({ connected: false }));
   }, []);
   useEffect(() => {
     refresh();
@@ -51,14 +51,14 @@ export default function StripeConnection({ status, canManage }: { status: Stripe
     }
   };
 
-  if (!booksInPounds()) return <p className="text-xs text-slate-300">Card payments through Stripe only work for companies that keep their books in pounds, for now. You can still record a card payment you took another way.</p>;
+  if (!takesCards()) return <p className="text-xs text-slate-300">Biscuit can’t take card payments in {home()} yet. You can still record a card payment you took another way.</p>;
   if (!status) return <p className="text-xs text-slate-400">Checking Stripe…</p>;
 
   if (status.connected) {
     return (
       <div className="space-y-3 text-xs text-slate-300">
         <p>
-          <b className="text-white">Your Stripe account is connected</b> in this browser, with the {status.mode} key ending <span className="font-mono">{status.keyEnding}</span>. Payments go straight to your Stripe account.
+          <b className="text-white">Your Stripe account is connected</b> in this browser, with the {status.mode} key ending <span className="font-mono">{status.keyEnding}</span>. Payments go straight to your Stripe account{home() !== 'GBP' && `, in ${home()}`}.
         </p>
         {status.mode === 'test' && <p className="text-amber-300">Test mode: no real money moves.</p>}
         {canManage && (

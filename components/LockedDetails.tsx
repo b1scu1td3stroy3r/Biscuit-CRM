@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { EyeOff, Lock as LockIcon, Plus, Users } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { acceptClaim, addToGroup, detailName, groupStanding, ignoreClaim, loadLockView, lockDetail, lockedOn, LockView, makeGroup, membersOf, ownerName, saveLocked, Seen, takeOutOfGroup, unlockDetail } from '../packages/storage/src/lockStore';
 import { COST, Detail, fieldOf, Lock, MAX_NOTE, NOTE, ownDetail } from '../packages/storage/src/locks';
 import { confirmComputer } from '../packages/storage/src/messageStore';
@@ -116,7 +117,7 @@ export function WhoCanSee() {
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
       {!!v.behind?.list.length && <section className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">
         <p>You can’t lock anything yet. These computers were used in the last 30 days and aren’t up to date. An older version could share a locked detail again, so open Biscuit on each one and let it sync.</p>
-        <ul className="list-disc pl-4">{v.behind.list.map((b, n) => <li key={n}>{b.who.includes('@') ? b.who : b.who ? 'A computer on your folder or server' : 'Someone’s computer'}, last used {new Date(b.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ul>
+        <ul className="list-disc pl-4">{v.behind.list.map((b, n) => <li key={n}>{b.who.includes('@') ? b.who : b.who ? 'A computer on your folder or server' : 'Someone’s computer'}, last used {new Date(b.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</li>)}</ul>
       </section>}
       {v.claims.map((c) => <Claim key={`${c.owner}${c.cid}${c.detail}`} c={c} name={detailName(c.detail, v.fields)} now={ownerName(v.locks.find((l) => l.detail === c.detail)!, v.people)} />)}
       {groups.map((g) => <Group key={g.id} g={g} v={v} busy={busy} act={act} />)}

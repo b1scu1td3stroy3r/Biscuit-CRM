@@ -11,6 +11,7 @@
 // It's read by the small parser below and never run as code, because a
 // colleague's computer can send one through team sync.
 
+import { locale } from './country';
 import { home, homeUnit } from './homeCurrency';
 
 export interface Money { money: number; currency: string }
@@ -186,10 +187,10 @@ export function show(v: Value): string {
   if (p === undefined) return '';
   if (typeof p === 'string') return p;
   if (typeof p === 'boolean') return p ? 'Yes' : 'No';
-  if (typeof p === 'number') return p.toLocaleString('en-GB', { maximumFractionDigits: 2 });
-  if (isDay(p)) return new Date(`${p.day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  if (typeof p === 'number') return p.toLocaleString(locale(), { maximumFractionDigits: 2 });
+  if (isDay(p)) return new Date(`${p.day}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   if (!isMoney(p)) return '';
-  try { return cents(p.money).toLocaleString('en-GB', { style: 'currency', currency: p.currency }); } catch { return `${p.currency} ${cents(p.money).toFixed(2)}`; }
+  try { return cents(p.money).toLocaleString(locale(), { style: 'currency', currency: p.currency }); } catch { return `${p.currency} ${cents(p.money).toFixed(2)}`; }
 }
 
 type Look = (name: string) => Value;
@@ -244,7 +245,7 @@ type Node = { k: 'text'; v: string } | { k: 'show'; e: Expr; or?: string; src: s
 
 /** Reads a template, or throws a QuickError that says what to put right. */
 export function parse(text: string): Node[] {
-  if (text.length > MAX_TEXT) bad(`That’s longer than ${MAX_TEXT.toLocaleString('en-GB')} characters.`);
+  if (text.length > MAX_TEXT) bad(`That’s longer than ${MAX_TEXT.toLocaleString(locale())} characters.`);
   const parts = text.split(/(\{\{[^{}]*\}\})/);
   const isTag = (i: number) => i % 2 === 1;
   const block = (s: string) => /^\{\{\s*(if\b|else\b|end\b|stop\s+if\b)/i.test(s);
@@ -330,8 +331,8 @@ export function answer(q: Question, raw: string, lists: QuickList[]): Value {
   if (!s) return q.optional ? undefined : bad(`${q.label}: this needs an answer.`);
   if (q.type === 'number' || q.type === 'money') {
     const n = readNumber(s) ?? bad(`${q.label}: that isn’t a number.`);
-    if (q.min !== undefined && n < q.min) bad(`${q.label}: it can’t be less than ${q.min.toLocaleString('en-GB')}.`);
-    if (q.max !== undefined && n > q.max) bad(`${q.label}: it can’t be more than ${q.max.toLocaleString('en-GB')}.`);
+    if (q.min !== undefined && n < q.min) bad(`${q.label}: it can’t be less than ${q.min.toLocaleString(locale())}.`);
+    if (q.max !== undefined && n > q.max) bad(`${q.label}: it can’t be more than ${q.max.toLocaleString(locale())}.`);
     return q.type === 'money' ? { money: n, currency: home() } : n;
   }
   if (q.type === 'date') return isDate(s) ? { day: s } : bad(`${q.label}: that isn’t a date.`);
@@ -417,7 +418,7 @@ export function listProblem(l: QuickList, others: QuickList[] = []): string | nu
   if (!keys.length || keys.some((k) => !k)) return 'Every column needs a name.';
   if (new Set(keys).size !== keys.length) return 'Two columns have the same name.';
   if (l.columns.length > MAX_COLUMNS) return `A list can have up to ${MAX_COLUMNS} columns.`;
-  if (l.rows.length > MAX_ROWS) return `A list can have up to ${MAX_ROWS.toLocaleString('en-GB')} rows.`;
+  if (l.rows.length > MAX_ROWS) return `A list can have up to ${MAX_ROWS.toLocaleString(locale())} rows.`;
   return null;
 }
 

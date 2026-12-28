@@ -55,7 +55,7 @@ It needs your relay to be the latest version: [deploy it again](../workers/webho
 
 Tick **Let people book a meeting** on a website form, choose your hours and publish it. **Copy the booking link** gives you a page to link to from your website, emails or social media.
 
-- **What they see:** the days and times still free, in UK time. They choose one and leave their name and email. Then they get a page with the details, a file for their own calendar, and a button to cancel.
+- **What they see:** the days and times still free, on [your business's clock](countries.md#time-zones). They choose one and leave their name and email. Then they get a page with the details, a file for their own calendar, and a button to cancel.
 - **What you get:** an enquiry with the time on it, and someone new becomes a lead. If they cancel, it comes back as new so you notice. To cancel it yourself, use **change or cancel** on the enquiry.
 - **Your calendar:** if you're signed in with Google or Microsoft, Biscuit can leave out times you're busy and add bookings for you. Only the times go to your relay, never what you're doing. It keeps up while Biscuit is open on the computer you set it up on: every 10 minutes for busy times, every minute for new bookings. Something you've just added to your calendar can still be booked over until then. After 7 days without an update the page stops offering times.
 - **Invitations:** you can have your calendar invite them too. It goes to whatever email they typed, so it's off unless you choose it. Without it, Biscuit doesn't email them.

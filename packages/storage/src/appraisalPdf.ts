@@ -5,6 +5,7 @@
 // that they wouldn't see.
 
 import { PDFDocument, PDFFont, rgb, StandardFonts } from 'pdf-lib';
+import { dayHere, paper } from './country';
 import { Appraisal, OVERALL, RESULTS } from './appraisals';
 import { safe, wrap } from './invoicePdf';
 import { ukDate } from './invoicing';
@@ -20,7 +21,7 @@ export function parts(a: Appraisal): { heading: string; body: string[] }[] {
     say('Summary', a.summary),
     ...(a.overall ? [{ heading: 'Overall', body: [OVERALL[a.overall]] }] : []),
     say(`${a.employeeName}’s comments`, a.theirs),
-    { heading: 'Added later', body: a.added.map((n) => `${ukDate(new Date(n.at).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }))}, ${n.by}: ${n.text}`) },
+    { heading: 'Added later', body: a.added.map((n) => `${ukDate(dayHere(n.at))}, ${n.by}: ${n.text}`) },
   ].filter((p) => p.body.length);
 }
 
@@ -30,7 +31,7 @@ export async function appraisalPdf(a: Appraisal, business: string): Promise<Uint
   const tags = new PdfTags(doc);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.38, 0.42, 0.49);
-  const W = 595.28, H = 841.89, M = 56, FOOT = 64;
+  const [W, H] = paper(), M = 56, FOOT = 64;
   let page = doc.addPage([W, H]), y = H - M;
   const room = (need: number) => { if (y - need < FOOT) { page = doc.addPage([W, H]); y = H - M; } };
   const put = (s: string, o: { size?: number; f?: PDFFont; color?: typeof ink; gap?: number; keep?: number; tag?: Tag } = {}) => {

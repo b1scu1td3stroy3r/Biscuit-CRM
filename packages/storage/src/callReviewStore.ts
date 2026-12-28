@@ -7,6 +7,7 @@
 //
 // Words are deleted after a set number of days, and results after a year.
 
+import { dayHere } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { reviewWithAi } from './callAi';
@@ -83,7 +84,7 @@ export interface CallExample { id: string; title: string; topic: string; why: st
 
 const now = () => new Date().toISOString();
 const DAY = 86_400_000;
-const ukDay = (t = Date.now()) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+const ukDay = (t = Date.now()) => dayHere(t);
 const later = (was: string) => { const n = now(); return n > was ? n : new Date(Date.parse(was) + 1).toISOString(); };
 
 // ---- scorecards and rules ----

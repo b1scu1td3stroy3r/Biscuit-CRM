@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Copy, KeyRound, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { ApiSetup, loadApi, makeKey, removeKey, SCOPE_LABEL } from '../packages/storage/src/apiDesk';
 import { API_SCOPES, ApiScope } from '../packages/storage/src/apiRelay';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -12,7 +13,7 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 
 const btn = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function ApiKeys() {
   const [data, setData] = useState<ApiSetup | null>(null), [relay, setRelay] = useState(() => loadRelaySettings()), [draft, setDraft] = useState<{ name: string; scopes: ApiScope[]; contactDetails: boolean } | null>(null);

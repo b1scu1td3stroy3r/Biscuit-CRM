@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Trash2, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { nth, WEEKDAYS, BoardRule, cleanRules, newRule, removeRule, ruleProblem, ruleRunsHere, RULES_KEY, runBoardRules, saveRule, sayThen, sayWhen, settleRule, starters, switchRule, Then, When, Who } from '../packages/storage/src/boardRules';
@@ -42,7 +43,7 @@ export default function BoardRules({ me, board, boards, people }: { me: Employee
                 <button aria-label="Delete automation" onClick={() => { if (confirm('Delete this automation? What it’s already done stays.')) act(() => removeRule(r.id)); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button></span>
             </div>
             {here && r.held.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-100">{r.held.length} set this off at once, so nothing’s been done yet. <button onClick={() => act(() => settleRule(me, r.id, true))} className={`${btn} bg-amber-500 text-slate-950`}>Do all {r.held.length}</button><button onClick={() => act(() => settleRule(me, r.id, false))} className={quiet}>Leave them</button></div>}
-            {r.log.length > 0 && <details open={!!r.log[0].bad} className="text-xs text-slate-400"><summary className="cursor-pointer">What it’s done</summary><ul className="mt-1 max-h-48 space-y-1 overflow-y-auto">{r.log.map((l, n) => <li key={n} className={l.bad ? 'text-rose-300' : ''}>{new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: {l.text}</li>)}</ul></details>}
+            {r.log.length > 0 && <details open={!!r.log[0].bad} className="text-xs text-slate-400"><summary className="cursor-pointer">What it’s done</summary><ul className="mt-1 max-h-48 space-y-1 overflow-y-auto">{r.log.map((l, n) => <li key={n} className={l.bad ? 'text-rose-300' : ''}>{new Date(l.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: {l.text}</li>)}</ul></details>}
           </li>); })}
       </ul>
     </section>

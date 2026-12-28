@@ -3,12 +3,13 @@
 
 import React from 'react';
 import { TrendingUp } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import type { KPIMetric, TeamKPI } from '../packages/storage/src/db';
 import { achieved, dayOf, paceOf, period, progress, targetFor } from '../packages/storage/src/targets';
 import { useTargets } from './useTargets';
 import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const few = (n: number) => (n >= 10 ? String(Math.ceil(n)) : String(Math.ceil(n * 10) / 10));
 
 export function SalesPacingHUD({ currentUser }: { currentUser: string }) {

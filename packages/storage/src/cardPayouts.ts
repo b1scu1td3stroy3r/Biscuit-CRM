@@ -9,7 +9,8 @@ import { db, BankStatementLine, JournalEntry } from './db';
 import { toIsoDate } from './dates';
 import { bankLineKey, liveEntries, posting, SOURCE } from './postings';
 import { ACCOUNTS } from './vat';
-import { homeSign } from './homeCurrency';
+import { mostFixedFee } from './cardCurrencies';
+import { home, homeSign } from './homeCurrency';
 
 export const STRIPE_BALANCE = '1210 Stripe Balance';
 export const CARD_FEES = '7901 Bank and Card Charges';
@@ -32,10 +33,10 @@ export function waitingPayouts(ledger: JournalEntry[], account: string = STRIPE_
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** The most a fee could reasonably be: 5% and 50p a payment covers non-UK cards. */
+/** The most a fee could reasonably be: 5% and 50p a payment covers foreign cards. */
 const believable = (picked: Waiting[], paidOut: number) => {
   const total = picked.reduce((t, w) => t + pence(w.amount), 0), fee = total - pence(paidOut);
-  return picked.length > 0 && fee >= 0 && fee <= total * 0.05 + picked.length * 50;
+  return picked.length > 0 && fee >= 0 && fee <= total * 0.05 + picked.length * mostFixedFee(home());
 };
 export const feeFor = (picked: Waiting[], paidOut: number) => (picked.reduce((t, w) => t + pence(w.amount), 0) - pence(paidOut)) / 100;
 
