@@ -10,5 +10,5 @@ export const eachPrice = (n: number) => esc(n.toLocaleString('en-GB', { style: '
 export const date = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
 export const londonDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 export const clock = (ms: number) => esc(new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short' }));
-export const row = (a: string, b: string) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`;
+export const row = (a: string, b: string) => `<tr><th scope="row">${a}</th><td class="n">${b}</td></tr>`;
 export const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${esc(value)}">`;

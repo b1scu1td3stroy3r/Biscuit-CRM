@@ -343,7 +343,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             IT Operations & Incident Helpdesk
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Enterprise incident triage, technician Kanban pipeline, and compliance SLA audit reporting.
+            Problems with computers and systems: who’s on it, and how long it took.
           </p>
         </div>
 
@@ -359,13 +359,13 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               onClick={() => setActiveTab('audits')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'audits' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
-              <BarChart3 className="w-3.5 h-3.5" /> Multi-Horizon Audits
+              <BarChart3 className="w-3.5 h-3.5" /> Figures by period
             </button>
             <button
               onClick={() => setActiveTab('governance')}
               className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${activeTab === 'governance' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" /> Statutory Governance
+              <ShieldCheck className="w-3.5 h-3.5" /> Rules for your trade
             </button>
           </div>
 
@@ -403,7 +403,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
               <option value="Hardware">Hardware</option>
               <option value="Software">Software</option>
               <option value="Network">Network</option>
-              <option value="Access/RBAC">Access / RBAC</option>
+              <option value="Access/RBAC">Access and permissions</option>
               <option value="Workstation">Workstation</option>
               <option value="Security">Security</option>
             </select>
@@ -571,7 +571,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 Statutory & Compliance Ticket Audit Trail ({auditedTickets.length})
               </h3>
-              <span className="text-xs text-slate-400 font-mono">Horizon: {auditHorizon.toUpperCase()}</span>
+              <span className="text-xs text-slate-400 font-mono">Period: {auditHorizon.toUpperCase()}</span>
             </div>
 
             <div className="overflow-x-auto">
@@ -685,8 +685,8 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
             {/* Vertical Selector */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
-                <label className="text-xs font-bold text-slate-200 block">Primary Enterprise Vertical</label>
-                <select aria-label="Primary Enterprise Vertical"
+                <label className="text-xs font-bold text-slate-200 block">What kind of business?</label>
+                <select aria-label="What kind of business?"
                   value={industryConfig.industry}
                   onChange={(e) => setIndustryConfig({ ...industryConfig, industry: e.target.value as any })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-hidden focus:border-indigo-500"
@@ -1041,7 +1041,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
                     <option value="Hardware">Hardware</option>
                     <option value="Software">Software</option>
                     <option value="Network">Network</option>
-                    <option value="Access/RBAC">Access / RBAC</option>
+                    <option value="Access/RBAC">Access and permissions</option>
                     <option value="Workstation">Workstation</option>
                     <option value="Security">Security</option>
                   </select>

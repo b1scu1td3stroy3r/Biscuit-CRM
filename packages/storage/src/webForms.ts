@@ -193,7 +193,7 @@ export interface PageOptions {
 }
 
 export const shell = (title: string, colour: string, embed: boolean, body: string) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${embed ? '<meta name="robots" content="noindex">' : ''}<title>${esc(title)}</title><style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:${embed ? 'transparent' : '#f3f4f6'}}
+*{box-sizing:border-box}body{margin:0;font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:${embed ? 'transparent' : '#f3f4f6'}}
 main{max-width:36rem;margin:0 auto;padding:${embed ? '.25rem' : '2.5rem 1.25rem'}}${embed ? '' : '.card{background:#fff;border-radius:.75rem;padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.12)}'}
 h1{font-size:1.75rem;line-height:1.2;margin:0 0 .75rem}ul{padding-left:1.25rem}label,.l{display:block;font-weight:600;margin:1rem 0 .25rem}.o{font-weight:400;color:#4b5563}
 input,textarea,select{width:100%;font:inherit;padding:.6rem .7rem;border:1px solid #6b7280;border-radius:.5rem;background:#fff;color:#111827}[aria-invalid=true]{border:2px solid #b91c1c}

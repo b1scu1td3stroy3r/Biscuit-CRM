@@ -64,7 +64,7 @@ export function renderChat(form: PublicForm, o: { id: string; open: boolean; tok
   const formLink = `/f/${o.id}?away=1${o.embed ? '&embed=1' : ''}`;
   const c = form.colour, on = textOn(c);
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(`Chat | ${form.business}`)}</title><style>
-*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%}body{margin:0;font:1rem/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2937;background:#fff}
 main{height:100%;max-width:40rem;margin:0 auto;display:flex;flex-direction:column}header{background:${c};color:${on};padding:.85rem 1rem}h1{font-size:1.05rem;margin:0}
 form,#done{padding:1rem;display:flex;flex-direction:column}#start,#done{overflow:auto}#talk{flex:1;min-height:0;padding:0}
 label{font-weight:600;margin:.6rem 0 .2rem}input,textarea{width:100%;font:inherit;padding:.55rem .65rem;border:1px solid #6b7280;border-radius:.5rem;background:#fff;color:#111827}
