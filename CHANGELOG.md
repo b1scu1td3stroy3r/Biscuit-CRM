@@ -48,6 +48,12 @@
 - Problems come first, such as an open complaint, so nobody's sold to while something's wrong.
 - It's worked out from your records on your computer. Invoices, quotes and jobs only show to people who have those screens.
 
+**About Biscuit, and clearer privacy and terms** (27 December 2026)
+- A new page says why Biscuit exists, who makes it, how it stays free and how far it's been tested.
+- The privacy notice now names who is responsible, lists every Google and Microsoft permission and what it's for, covers cookies, and says how to complain and get an answer.
+- The terms now cover card and lookup requests Biscuit handles for your business (data processing terms), what happens if the site closes, and checking anything written automatically.
+- All three are linked from the sign-in page or front page, and from Help and support inside Biscuit.
+
 **Sharing out new leads** (27 December 2026)
 - Send leads to people by what they asked about, what they're worth or who has the skill, before territories are looked at. Choose who gets everyone else. ([guide](docs/lead-sharing.md))
 - Share them by who has the fewest open leads, or strictly in turn.
