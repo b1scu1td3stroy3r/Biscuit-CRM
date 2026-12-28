@@ -156,7 +156,7 @@ Anyone in the group can make a new one and move the details to it, because they 
 
 Every quote, invoice, job and call carries the customer's name, and more than 20 kinds of record point to a customer. Locking the customer would mean locking all of them.
 
-The better answer is the one team sync was designed around: **a separate shared folder for each part of the business**, with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
+The better answer is the one team sync was designed around: **a separate shared folder for each part of the business** ([the plan](folders-plan.md)), with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
 
 ## Proving it
 
