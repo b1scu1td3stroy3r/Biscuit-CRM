@@ -3,6 +3,7 @@
 // The one place stock counts change. Each change updates the item and writes
 // a movement in the same transaction, so counts and history always agree.
 
+import { dayHere } from './country';
 import { costsHidden } from './costs';
 import { posting, SOURCE } from './postings';
 import { db, InventoryItem } from './db';
@@ -15,7 +16,7 @@ import {
   poLines, poReceiptStatus, receive, skuFromName, stockStatus, threeWayMatch,
 } from './stock';
 import { newCheck } from './qualityChecks';
-import { postingsForPurchaseInvoice, splitNet } from './vat';
+import { buyCode, postingsForPurchaseInvoice } from './vat';
 import { batchKey, holdings, loose, movesOf, partsProblem, StockPart, suggest } from './warehouse';
 
 const now = () => new Date().toISOString();
@@ -56,7 +57,7 @@ export async function moveStock(p: { /** For a movement that must only happen on
       const held = holdings(movesOf(item!, mine));
       const problem = parts && partsProblem(parts, p.onHandDelta, item!, held);
       if (problem) throw new Error(problem);
-      if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, now().slice(0, 10)).parts.map((x) => ({ ...x, qty: -x.qty }));
+      if (!parts && held.length) parts = suggest(held, loose(Number(item!.onHand) || 0, held), -p.onHandDelta, dayHere()).parts.map((x) => ({ ...x, qty: -x.qty }));
     }
     await db.inventory.update(item!.id!, { ...next });
     await db.stockMovements.add({ id: p.id ?? newRecordId(), sku, itemSyncId: item!.syncId, type: p.type, onHandDelta: p.onHandDelta,
@@ -207,8 +208,8 @@ export async function approveSupplierInvoice(poId: string, by: string, overrideN
   const ref = `${inv.number} [PO: ${po.poNumber}]`;
   if (vatBasis === 'invoice') {
     // The label follows the VAT charged; the amount reclaimed is exactly what's on the invoice, whatever mix of rates it has.
-    const code = vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
-    await db.journalEntries.bulkAdd(posting(postingsForPurchaseInvoice({ date: inv.date || now().slice(0, 10), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }), SOURCE.bill(`po-${poId}`)) as any);
+    const code = buyCode(net, vat);
+    await db.journalEntries.bulkAdd(posting(postingsForPurchaseInvoice({ date: inv.date || dayHere(), reference: inv.number, memo: `Supplier invoice from ${po.vendorName} for ${po.poNumber}`, net, vat, code }), SOURCE.bill(`po-${poId}`)) as any);
   }
   // Orders sent by older versions left an estimated bill behind. The real invoice replaces it, or it would be paid twice.
   const estimates = (await db.table('financialTransactions').toArray()).filter((t: any) => t.type === 'outgoing' && t.status === 'Pending' && t.reference === po.poNumber && t.counterparty === po.vendorName);

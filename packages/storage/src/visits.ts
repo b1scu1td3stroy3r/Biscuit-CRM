@@ -8,7 +8,7 @@
 // no address, no ID, so nobody can be followed from one visit to the next. That
 // also means it counts openings, not people.
 
-import { ukDate } from './booking';
+import { dayAt } from './booking';
 import type { RelayKV } from './edgeWorkerRelay';
 
 export interface Visits { form: string; day: string; from: Record<string, number> }
@@ -43,7 +43,7 @@ export const isOpening = (request: Request) => request.method === 'GET' && ['doc
 export async function countOpening(kv: RelayKV, request: Request, form: string, from: string, now: number): Promise<boolean> {
   if (!isOpening(request)) return false;
   try {
-    const key = `seen:${ukDate(now)}:${form}`, had: Record<string, number> = JSON.parse((await kv.get(key)) || '{}');
+    const key = `seen:${dayAt(now, 'Europe/London')}:${form}`, had: Record<string, number> = JSON.parse((await kv.get(key)) || '{}');
     if (Object.values(had).reduce((a, n) => a + n, 0) >= MOST_A_DAY) return false;
     const place = Object.hasOwn(had, from) || Object.keys(had).length < MOST_PLACES ? from : 'other';
     await kv.put(key, JSON.stringify({ ...had, [place]: (had[place] || 0) + 1 }), { expirationTtl: VISIT_DAYS * 86_400 });

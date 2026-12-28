@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { Plus, Target, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, DepartmentRole, EmployeeProfile, KPIHorizon, KPIMetric, TeamKPI } from '../packages/storage/src/db';
 import { rank } from '../packages/storage/src/progression';
 import { METRICS, Progress, progress, targetsOn, WHOLE_BUSINESS } from '../packages/storage/src/targets';
@@ -15,8 +16,8 @@ const DEPARTMENTS: DepartmentRole[] = ['Sales', 'Marketing', 'Customer Services'
 const EVERY: Record<KPIHorizon, string> = { Daily: 'day', Weekly: 'week', Monthly: 'month' };
 const field = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const label = 'block space-y-1 text-xs text-slate-300';
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const says = (k: TeamKPI, n: number) => (METRICS[k.metric]?.money ? n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 }) : `${n.toLocaleString('en-GB')} ${METRICS[k.metric]?.unit ?? k.unit}`.trim());
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const says = (k: TeamKPI, n: number) => (METRICS[k.metric]?.money ? n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 }) : `${n.toLocaleString(locale())} ${METRICS[k.metric]?.unit ?? k.unit}`.trim());
 const whose = (k: TeamKPI, d: TargetData) => (k.targetScope === 'Individual' ? d.records.people.find((p) => p.id === k.targetEmployeeId)?.name || k.targetEmployeeName || 'Someone who’s left' : k.department === WHOLE_BUSINESS ? 'Whole business' : k.department);
 const STATE: Record<Progress['state'], [string, string]> = { met: ['Reached', 'text-emerald-300'], on_track: ['On track', 'text-emerald-300'], behind: ['Behind', 'text-rose-300'], unknown: ['', ''] };
 

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, CheckCircle2, Circle, ClipboardList, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
   COMPLIANCE_KINDS, ComplianceKind, ComplianceRecord, PeopleChecklist, complianceState, currentRecords, itemState, leaverHoliday, leaverPrivateDays, progress, reminders,
@@ -15,7 +16,7 @@ import { loadBankHolidays, loadLeaveSettings } from '../packages/storage/src/lea
 import Recruitment from './Recruitment';
 import { addDays, ukDate } from '../packages/storage/src/invoicing';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const stateStyle: Record<string, string> = {
   overdue: 'text-rose-300', due_soon: 'text-amber-300', later: 'text-slate-400', done: 'text-emerald-400',
   expired: 'bg-rose-500/15 text-rose-300 border-rose-500/30', expiring: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
@@ -57,7 +58,7 @@ export default function PeopleOps({ me, canHire, canContract }: { me: { name: st
     if (!leavers.length) return;
     (async () => {
       const s = await loadLeaveSettings();
-      const { dates } = await loadBankHolidays(s.region);
+      const { dates } = await loadBankHolidays(s);
       const next: Record<string, string> = {};
       for (const l of leavers) {
         const e = staff.find(x => x.id === l.employeeId);

@@ -8,6 +8,7 @@
 // and stock add up. Names are invented; addresses use example.com and phone
 // numbers come from Ofcom's ranges for drama, so nothing reaches a real person.
 
+import { dayHere } from './country';
 import { Contact, db, InventoryItem } from './db';
 import { newRecordId } from './contract/ids';
 import { randomRef } from './refs';
@@ -39,7 +40,7 @@ const STOCK: Array<Pick<InventoryItem, 'sku' | 'name' | 'category' | 'onHand' | 
 const line = (description: string, quantity: number, unitPrice: number): InvoiceLine => ({ description, quantity, unitPrice, vatCode: 'standard' });
 
 /** Fills an empty sample workspace. Safe to call every time it opens; one left half-made is started again. */
-export async function seedSampleBusiness(today = new Date().toISOString().slice(0, 10)): Promise<void> {
+export async function seedSampleBusiness(today = dayHere()): Promise<void> {
   if (await db.settings.get(READY)) return;
   for (const t of db.tables) await t.clear();
   const at = `${today}T09:00:00.000Z`;

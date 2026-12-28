@@ -12,6 +12,7 @@
 // rules for two people posting at once, and are only shared when Finance or the
 // MD switches that on for the space (ledgerSync.ts).
 
+import { locale } from '../country';
 import { db } from '../db';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
@@ -32,7 +33,8 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
-import { checkCurrency, joinCurrency } from './homeCurrencySync';
+import { joinRates, sendRates, takeRates } from './taxRateSync';
+import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
 import { home } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
 import { BANK_RULE, BANK_VOTE, Cast, castBankVote, followBankVotes, setBankRule } from './bankVoteSync';
@@ -474,7 +476,7 @@ const emit = (patch: Partial<TeamSyncStatus>) => {
   status = { ...status, ...patch };
   listeners.forEach((l) => l(status));
 };
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale());
 const changeCount = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
 
 /** "Last synced 18:20:30. Sent 1 change at 18:20:14; received 2 changes at 18:19:02." */
@@ -616,8 +618,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           throw new Error(syncErrorText(problem, s));
         }
         await joinCurrency(engine, s.spaceId);
+        joinRates(engine, s.spaceId);
         saved.currency = home();
       }
+      sendZone(engine, s.spaceId);
+      sendRates(engine, s.spaceId);
       const notSynced = (e: StorageError): SyncReport => ({ ...nothingYet(), errors: { [money.place.spaceId]: e } });
       /** The second folder, once the first has gone. If the storage has said to slow down, or can't be reached, it isn't asked. */
       const syncMoney = async (asked: SyncReport) => {
@@ -663,6 +668,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const report = everyone.report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
       checkCurrency(engine, s.spaceId);
+      await takeZone(engine, s.spaceId);
+      await takeRates(engine, s.spaceId);
       // Money second, so the invoices and people its records point at are here first. If the
       // storage has said to slow down, it means this folder too.
       if (money !== everyone) {

@@ -5,6 +5,8 @@
 // it's marked as paid or matched to the bank line, so nobody forgets it and its
 // VAT is counted once. Returned goods can go back into stock with it.
 
+import { here, taxWord, TaxWord } from './country';
+import { dayHere } from './country';
 import { liveEntries } from './postings';
 import { Contact, db, JournalEntry } from './db';
 import { newRecordId } from './contract/ids';
@@ -15,8 +17,8 @@ import { posting, SOURCE } from './postings';
 import { randomRef } from './refs';
 import { OrderLine } from './stock';
 import { fillBackorders, findItem, moveStock } from './stockStore';
-import { ACCOUNTS, postingsForCreditNote, rateFor, splitNet, VatCode } from './vat';
-import { home, isHome } from './homeCurrency';
+import { ACCOUNTS, postingsForCreditNote, rateFor, splitNet, VatCode, splitGross, taxLabel, usualCode } from './vat';
+import { home, isHome, ukTax } from './homeCurrency';
 
 export const REFUND_CATEGORY = 'Customer Refund';
 
@@ -82,7 +84,7 @@ export function shareOf(parts: CreditPart[], gross: number): CreditPart[] {
   return parts.map((x, i) => {
     const g = i === parts.length - 1 ? left : Math.min(left, Math.round(((p(x.net) + p(x.vat)) * want) / total));
     left -= g;
-    const vat = Math.round((g * rateFor(x.code)) / (100 + rateFor(x.code)));
+    const vat = Math.round(splitGross(g / 100, x.code).vat * 100);
     return { net: (g - vat) / 100, vat: vat / 100, code: x.code };
   });
 }
@@ -119,8 +121,8 @@ export function returnable(contactId: number | undefined, orders: any[]): (Omit<
       const max = (Number(l.quantity) || 0) - (Number(l.returnedQty) || 0);
       const v = o.lineValues?.length === o.items.length ? o.lineValues[i] : o.lineValues?.find((x: any) => x.name === l.name);
       // Part of a bundle: its own share of what the bundle cost, never the bundle's price.
-      if (max > 0 && Number.isFinite(l.paidEach)) return [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.bundle ? `${l.name}, from ${l.bundle}` : l.name, max, unitPrice: l.paidEach!, code: l.vatCode ?? 'standard' }];
-      return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? 'standard') as VatCode }] : [];
+      if (max > 0 && Number.isFinite(l.paidEach)) return [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.bundle ? `${l.name}, from ${l.bundle}` : l.name, max, unitPrice: l.paidEach!, code: l.vatCode ?? usualCode() }];
+      return max > 0 && v ? [{ orderId: o.id, orderNumber: o.orderNumber, invoiceId: o.invoiceId, lineId: l.id, sku: l.sku, name: l.name, max, unitPrice: Number(v.unitPrice) || 0, code: (v.vatCode ?? usualCode()) as VatCode }] : [];
     }));
 }
 
@@ -162,7 +164,7 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
   const basis = await currentVatBasis();
   const contact = d.contact as Contact & { syncId?: string };
   const customer = contact.company || contact.name;
-  const at = new Date().toISOString(), date = d.date || at.slice(0, 10);
+  const at = new Date().toISOString(), date = d.date || dayHere(at);
   const creditNoteNumber = randomRef('CRN');
   const orders = db.table('dispatchOrders'), notes = db.table('creditNotes'), money = db.table('financialTransactions');
   return db.transaction('rw', [notes, money, orders, db.invoices, db.journalEntries, db.inventory, db.stockMovements], async () => {
@@ -213,11 +215,11 @@ export function creditNoteHtml(n: CreditNote, company: CompanyDetails, address?:
   const lines = (s?: string) => esc(s || '').replace(/\r?\n/g, '<br>');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Credit note ${esc(n.creditNoteNumber)}</title><style>body{font-family:system-ui;padding:32px;color:#111}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.n{text-align:right}</style></head><body>
     <h1>Credit note ${esc(n.creditNoteNumber)}</h1>
-    <p><strong>${esc(company.name || 'Your business')}</strong><br>${lines(company.address)}${company.vatNumber ? `<br>VAT number: ${esc(company.vatNumber)}` : ''}</p>
+    <p><strong>${esc(company.name || 'Your business')}</strong><br>${lines(company.address)}${company.vatNumber ? `<br>${esc(here().taxNumber ?? 'Tax number')}: ${esc(company.vatNumber)}` : ''}</p>
     <p>To: <strong>${esc(n.customerName)}</strong><br>${lines(address)}</p>
     <p>Date: ${esc(ukDate(n.issuedAt.slice(0, 10)))}${n.invoiceNumber ? `<br>For invoice: ${esc(n.invoiceNumber)}` : ''}<br>Reason: ${esc(about)}</p>
-    <table><thead><tr><th>VAT rate</th><th class="n">Credit before VAT</th><th class="n">VAT</th></tr></thead><tbody>${parts.map((x) => `<tr><td>${x.code === 'exempt' ? 'Exempt' : `${rateFor(x.code)}%`}</td><td class="n">${gbp(x.net)}</td><td class="n">${gbp(x.vat)}</td></tr>`).join('')}</tbody></table>
-    <p class="n">Before VAT ${gbp(n.amount)}<br>VAT ${gbp(vat)}<br><strong>Total credit ${gbp(n.grossAmount ?? n.amount + vat)}</strong>${n.refundDue ? `<br>To be refunded ${gbp(n.refundDue)}` : ''}</p></body></html>`;
+    <table><thead><tr><th>${TaxWord()} rate</th><th class="n">Credit before ${taxWord()}</th><th class="n">${TaxWord()}</th></tr></thead><tbody>${parts.map((x) => `<tr><td>${!ukTax() ? esc(taxLabel(x.code)) : x.code === 'exempt' ? 'Exempt' : `${rateFor(x.code)}%`}</td><td class="n">${gbp(x.net)}</td><td class="n">${gbp(x.vat)}</td></tr>`).join('')}</tbody></table>
+    <p class="n">Before ${taxWord()} ${gbp(n.amount)}<br>${TaxWord()} ${gbp(vat)}<br><strong>Total credit ${gbp(n.grossAmount ?? n.amount + vat)}</strong>${n.refundDue ? `<br>To be refunded ${gbp(n.refundDue)}` : ''}</p></body></html>`;
 }
 
 /** The email a credit note goes out with. */

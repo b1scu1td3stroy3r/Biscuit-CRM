@@ -5,6 +5,7 @@
 // webhook, a key belongs to the computer it was made on, and works while
 // Biscuit is open there. Costs, notes and locked fields are never sent.
 
+import { dayHere } from './country';
 import { API_SCOPES, ApiAnswer, ApiAsk, apiRoute, ApiScope, sha256Hex } from './apiRelay';
 import { newRecordId } from './contract/ids';
 import { BoardTask, Contact, db } from './db';
@@ -126,12 +127,12 @@ export async function answer(a: ApiAsk, k: ApiKey, now = new Date()): Promise<Ap
       let out: ApiAnswer;
       if (what === 'tasks') {
         for (const f of Object.keys(b)) if (!['title', 'due_date', 'customer_id', 'priority'].includes(f)) throw new No(422, 'bad_field', `"${f}" can’t be set. You can send: title, due_date, customer_id, priority.`);
-        const title = line(b.title, 200, 'title'), due = b.due_date === undefined ? at.slice(0, 10) : String(b.due_date), priority = b.priority === undefined ? 'Medium' : b.priority;
+        const title = line(b.title, 200, 'title'), due = b.due_date === undefined ? dayHere(at) : String(b.due_date), priority = b.priority === undefined ? 'Medium' : b.priority;
         if (!title) throw new No(422, 'bad_value', '"title" is needed.');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || iso(due)?.slice(0, 10) !== due) throw new No(422, 'bad_value', '"due_date" is a day, such as 2027-01-31.');
         if (!['Low', 'Medium', 'High', 'Critical'].includes(String(priority))) throw new No(422, 'bad_value', '"priority" is Low, Medium, High or Critical.');
         const c = b.customer_id === undefined ? null : await findCustomer(String(b.customer_id));
-        const t: BoardTask = { id: `api-${a.id}`, projectId: 'sales', title: c ? `${title} (${c.company || c.name})` : title, assignee: c?.accountManager || '', status: 'Backlog', startDate: at.slice(0, 10) < due ? at.slice(0, 10) : due, dueDate: due, priority: priority as BoardTask['priority'], progress: 0, dependencies: [], durationDays: 1 };
+        const t: BoardTask = { id: `api-${a.id}`, projectId: 'sales', title: c ? `${title} (${c.company || c.name})` : title, assignee: c?.accountManager || '', status: 'Backlog', startDate: at.slice(0, 10) < due ? dayHere(at) : due, dueDate: due, priority: priority as BoardTask['priority'], progress: 0, dependencies: [], durationDays: 1 };
         await db.tasks.add(t);
         out = { status: 201, body: { id: t.id, title: t.title, due_date: due, priority: t.priority } };
       } else if (sub === 'notes') {

@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Landmark, Sparkles, Check, EyeOff } from 'lucide-react';
+import { TaxWord, taxWord } from '../packages/storage/src/country';
 import { db, BankStatementLine, JournalEntry } from '../packages/storage/src/db';
 import { MatchCandidate, parseBankFile, planMatches, Payable } from '../packages/storage/src/bankMatch';
 import { applyMatch, autoMatch, ignoreLine, importBankLines, loadPayables, postUnmatched, tickOffRecorded } from '../packages/storage/src/bankMatchStore';
@@ -16,7 +17,7 @@ import { CARD_MACHINE } from '../packages/storage/src/till';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { OWED, OWED_KINDS, owedIn, owedTo, stillOwed } from '../packages/storage/src/payroll';
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
-import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
+import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode, usualBuy, usualCode } from '../packages/storage/src/vat';
 import StatementFolder from './StatementFolder';
 import { homeSign } from '../packages/storage/src/homeCurrency';
 
@@ -109,7 +110,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
             {pending.map(l => {
               const sugg = suggestionsFor(l.id!);
               const already = recorded.get(l.id!);
-              const code = codes[l.id!] ?? 'standard';
+              const code = codes[l.id!] ?? (l.type === 'CREDIT' ? usualCode() : usualBuy());
               return (
                 <li key={l.id} className="p-4 text-xs space-y-3" data-testid="bank-line">
                   <div className="flex items-start justify-between gap-4">
@@ -167,7 +168,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                     );
                   })() : null}
                   {l.type === 'DEBIT' && !already && !sugg.length && /\brefund/i.test(l.description) && (
-                    <p className="text-[11px] text-amber-300">Paying a customer back? Raise the credit note first in Credit Control, then match this line to it. Posting it here would count it as a purchase and reclaim its VAT.</p>
+                    <p className="text-[11px] text-amber-300">Paying a customer back? Raise the credit note first in Credit Control, then match this line to it. Posting it here would count it as a purchase and reclaim its {taxWord()}.</p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-slate-500">{already ? 'Or it’s different money:' : sugg.length ? 'Or no document:' : 'No matching document:'}</span>
@@ -179,7 +180,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       {payOwed.length > 0 && <optgroup label="Already recorded in Payroll">{payOwed.map(k => <option key={k} value={OWED[k].account}>{OWED[k].label}</option>)}</optgroup>}
                       {COST_KINDS.map(k => <option key={k.account} value={k.account}>{k.label}</option>)}
                     </select>}
-                    {!owedTo(kinds[l.id!]) && <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label="VAT treatment"
+                    {!owedTo(kinds[l.id!]) && <select value={code} onChange={e => setCodes(c => ({ ...c, [l.id!]: e.target.value as VatCode }))} aria-label={`${TaxWord()} treatment`}
                       className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-200">
                       {(l.type === 'CREDIT' ? VAT_CODES : PURCHASE_VAT_CODES).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                     </select>}

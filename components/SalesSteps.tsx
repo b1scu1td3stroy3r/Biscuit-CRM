@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Plus, SkipForward, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import type { Contact } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -17,7 +18,7 @@ import { loadStageOverrides, StageOverrides } from '../lib/workspaceConfig';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
-const day = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const day = (at?: string) => (at ? new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : '');
 
 function useStageNames() {
   const [names, setNames] = useState<StageOverrides>({});

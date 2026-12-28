@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, ExternalLink, Plus, Search, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { addPlaces } from '../packages/storage/src/companyFinderStore';
@@ -14,7 +15,7 @@ import { findNear, findSpots, KINDS, knownPlaces, MILES, MOST_KINDS, Place, sear
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40';
 const box = 'w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2 text-xs text-slate-200 focus:border-rose-400 focus:outline-hidden';
-const n = (x: number) => `${x.toLocaleString('en-GB')} ${x === 1 ? 'business' : 'businesses'}`;
+const n = (x: number) => `${x.toLocaleString(locale())} ${x === 1 ? 'business' : 'businesses'}`;
 const link = 'inline-flex items-center gap-1 text-slate-300 underline';
 
 export default function FindPlaces({ me, onAdded, onOpenContact }: { me: { id?: number; name: string }; onAdded: () => void; onOpenContact?: (c: Contact) => void }) {

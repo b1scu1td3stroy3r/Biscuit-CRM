@@ -6,6 +6,7 @@
 // preview and for suggesting answers to tickets, so it's kept free of the
 // database.
 
+import { locale } from './country';
 import { esc, FORM_ID, line, long, shell } from './webForms';
 
 export interface PublicArticle { title: string; topic: string; body: string; updated: string }
@@ -35,7 +36,7 @@ export function cleanArticle(raw: unknown): { article: PublicArticle; problems: 
   const problems: string[] = [];
   if (!article.title) problems.push('Give the article a title. The question a customer would ask works well.');
   if (!article.body) problems.push('Write the answer.');
-  if (typeof r.body === 'string' && r.body.trim().length > MAX_BODY) problems.push(`The answer is too long. Keep it under ${MAX_BODY.toLocaleString('en-GB')} characters, or make two articles.`);
+  if (typeof r.body === 'string' && r.body.trim().length > MAX_BODY) problems.push(`The answer is too long. Keep it under ${MAX_BODY.toLocaleString(locale())} characters, or make two articles.`);
   return { article, problems };
 }
 export function cleanSite(raw: unknown): { site: PublicSite; problems: string[] } {
@@ -115,7 +116,7 @@ export function renderFound(s: PublicSite, all: Listed[], q: string): string {
 }
 /** `said` is after they've pressed Yes or No. */
 export function renderArticle(s: PublicSite, a: Listed, o: { said?: 'yes' | 'no'; preview?: boolean } = {}): string {
-  const when = a.updated ? `<small>Updated ${new Date(`${a.updated}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</small>` : '';
+  const when = a.updated ? `<small>Updated ${new Date(`${a.updated}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</small>` : '';
   const vote = o.said ? `<div class="v" role="status">${o.said === 'yes' ? 'Good to hear. Thanks for telling us.' : 'Sorry about that. Thanks for telling us.'}</div>` : `<form class="v" method="post"><span>Did this help?</span><button name="help" value="yes"${o.preview ? ' type="button"' : ''}>Yes</button><button name="help" value="no"${o.preview ? ' type="button"' : ''}>No</button></form>`;
   return page(s, a.title, `<p><a href="/help">${esc(s.business)} help</a></p><div class="card"><h1>${esc(a.title)}</h1>${renderBody(a.body)}${when}${vote}${stuck(s)}</div>`);
 }

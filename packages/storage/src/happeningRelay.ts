@@ -22,7 +22,7 @@
 import { calendarFile } from './booking';
 import { CORS, hasPullToken, hmacHex, json, newEventId, sealEvent, SealedEvent, timingSafeEqualStr, verifySignature } from './edgeWorkerRelay';
 import { addressKey, DAY, FormEnv, FormStorage, html, newToken, PER_ADDRESS, PER_ADDRESS_SECONDS, PER_FORM_DAY, TOKEN_MAX_SECONDS, tokenState } from './formRelay';
-import { bookingForm, cleanHappening, goodId, Held, HOLD_MS, howFull, howMany, keeps, MAX_EACH, MAX_HAPPENINGS, money, OFFER_MS, placeFor, placesOf, PublicHappening, refundDue, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken } from './happenings';
+import { clockName, bookingForm, cleanHappening, goodId, Held, HOLD_MS, howFull, howMany, keeps, MAX_EACH, MAX_HAPPENINGS, money, OFFER_MS, placeFor, placesOf, PublicHappening, refundDue, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken } from './happenings';
 import { checkAnswers, esc, renderMessage } from './webForms';
 
 export interface Row { key: string; value: string }
@@ -74,7 +74,7 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
 
   const say = (title: string, text: string, status: number, more = '') => html(renderMessage(title, text, e?.colour, false, more), status, false);
   if (extra !== undefined || !e) return say('This event isn’t here any more', 'Please get in touch another way.', 404);
-  const when = `${sayWhen(e.start, e.end)} (UK time)`;
+  const when = `${sayWhen(e.start, e.end, e)} (${clockName(e)})`;
 
   if (what === 'paid') {
     const s = url.searchParams.get('s') || '', to = SESSION.test(s) ? (await kv.get(`hs:${s}`))?.split('/') : undefined;
@@ -105,8 +105,8 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
     if (mine.s === 'over') return say('Sorry, it filled up', `${e.title}\n${when}\n\nYour ${sum} arrived after the time your place was kept for, and by then it was full. You don’t have a place, and ${e.business} will refund you.\n\n${sellerWords(e)}`, 200);
     if (mine.s === 'pay') {
       const live = keeps(mine, now), drop = `<form method="post"><button type="submit" class="q">I don’t want ${mine.n === 1 ? 'it' : 'them'}</button></form>`;
-      if (!live) return say('Your place has gone back', `${e.title}\n${when}\n\nIt was only kept until ${sayUntil(mine.until ?? now, now)}. If you’ve just paid, look at this page again in a minute.`, 200, now > e.closes ? '' : `<p><a href="/e/${id}">Book again</a></p>`);
-      return say('Check it, then pay', `${e.title}\n${when}\n${e.where}\n\n${placesOf(mine.n)}: ${money(mine.due ?? 0)} in total${e.vat ? ', including VAT' : ''}. There’s nothing more to add.\n\nKept for you until ${sayUntil(mine.until ?? now, now)}. After that somebody else can have ${mine.n === 1 ? 'it' : 'them'}.\n\n${refundWords(e)}\n\n${sellerWords(e)}`, 200,
+      if (!live) return say('Your place has gone back', `${e.title}\n${when}\n\nIt was only kept until ${sayUntil(mine.until ?? now, now, e)}. If you’ve just paid, look at this page again in a minute.`, 200, now > e.closes ? '' : `<p><a href="/e/${id}">Book again</a></p>`);
+      return say('Check it, then pay', `${e.title}\n${when}\n${e.where}\n\n${placesOf(mine.n)}: ${money(mine.due ?? 0)} in total${e.vat ? ', including VAT' : ''}. There’s nothing more to add.\n\nKept for you until ${sayUntil(mine.until ?? now, now, e)}. After that somebody else can have ${mine.n === 1 ? 'it' : 'them'}.\n\n${refundWords(e)}\n\n${sellerWords(e)}`, 200,
         `<p><a href="${esc(`${mine.url}?client_reference_id=${m[1]}`)}" style="display:inline-block;padding:.8rem 1.4rem;border-radius:.5rem;background:#111827;color:#fff;font-weight:600;text-decoration:none">Pay ${money(mine.due ?? 0)} by card</a></p><p>You’ll pay on Stripe’s page. Keep this page’s address: it’s your booking.</p>${drop}`);
     }
     if (url.searchParams.get('file') === '1' && mine.s === 'in') return new Response(calendarFile({ id: m[1], start: e.start, end: e.end, title: e.title, where: e.where, now, link: `${url.origin}/e/${id}/${what}` }), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="event.ics"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -180,7 +180,7 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
         // A new date changes how long the bookings are kept, too.
         return n > happening.places ? { out: n } : { set: [[`hp:${id}`, JSON.stringify(happening), ttl(happening)], ...now_.map((r): [string, string, number] => [r.key, JSON.stringify(r.g), ttlOf(happening, r.g, now)])], out: 0 };
       });
-      return over ? json({ error: `${placesOf(over)} ${over === 1 ? 'is' : 'are'} booked already, so there can’t be fewer than that.` }, 409) : json({ published: true });
+      return over ? json({ error: `${placesOf(over)} ${over === 1 ? 'is' : 'are'} booked already, so there can’t be fewer than that.` }, 409) : json({ published: true, zone: happening.zone });
     }
     // Not 404: that would look like a relay from before events.
     if (!e) return json({ error: 'That event isn’t on the web any more.' }, 410);

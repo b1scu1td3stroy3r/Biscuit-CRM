@@ -4,6 +4,7 @@
 // live call console (timer, outcome, notes, recording), and the connection to
 // the business's own phone system for incoming-call screen pops.
 
+import { locale } from '../packages/storage/src/country';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { FollowUpDone, NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
 import React, { useEffect, useRef, useState } from 'react';
@@ -530,7 +531,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
             {status.configured
               ? status.error
                 ? <span className="text-amber-400">Relay problem: {status.error}</span>
-                : `Connected. Last checked ${status.lastPollAt ? new Date(status.lastPollAt).toLocaleTimeString('en-GB') : 'just now'}${status.lastEventAt ? `; last call event ${new Date(status.lastEventAt).toLocaleString('en-GB')}` : ''}.`
+                : `Connected. Last checked ${status.lastPollAt ? new Date(status.lastPollAt).toLocaleTimeString(locale()) : 'just now'}${status.lastEventAt ? `; last call event ${new Date(status.lastEventAt).toLocaleString(locale())}` : ''}.`
               : 'Not connected yet.'}
           </p>
         </div>
@@ -565,9 +566,9 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
                     </td>
                     <td className="px-5 py-3 font-mono text-xs">
                       {c.phone ? <span className={valid ? 'text-sky-400' : 'text-amber-400'}>{valid ? toE164(c.phone) : `${c.phone} (check number)`}</span> : <span className="text-slate-500">No number</span>}
-                      {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString('en-GB')}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}
+                      {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString(locale())}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}
                     </td>
-                    <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString('en-GB')}` : 'Never'}</td>
+                    <td className="px-5 py-3 text-xs text-slate-400 font-mono">{c.lastCallTimestamp ? `${c.lastCallDuration || 0}s, ${new Date(c.lastCallTimestamp).toLocaleDateString(locale())}` : 'Never'}</td>
                     <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
                       <button onClick={() => startCall(c, 'Inbound')} disabled={!!active} className="px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-40 text-xs" title="Log an incoming call from this contact">
                         Log incoming

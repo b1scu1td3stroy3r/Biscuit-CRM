@@ -8,23 +8,25 @@ This is the currency of the ledger and every total. You can still send an invoic
 
 ## Biscuit doesn't work out tax outside the UK
 
-A company in pounds is taken to be in the UK. Any other isn't, so:
+UK tax is for a company [in the UK](countries.md) that keeps its books in pounds. One that hasn't said where it is counts as in the UK if it's in pounds. For any other:
 
-- No tax is added to anything. Invoice lines say **No tax**.
+- No tax is added until you [type in your own rates](tax-rates.md). Until then, invoice lines say **No tax**.
 - VAT returns, CIS, payroll, Income Tax and Gift Aid aren't there.
-- Tax on a supplier's bill or a receipt is part of the cost. It isn't kept apart to reclaim.
+- Tax on a supplier's bill or a receipt is part of the cost, unless one of your rates says you can claim it back.
 
-**If you have to charge VAT or sales tax, don't send invoices from here yet.** An Irish business registered for VAT, for example, would be sending invoices without it. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them out.
+**If you have to charge VAT or sales tax, add your rates before you send an invoice.** Biscuit can't tell you what they are. Each country's rules need someone qualified there to check them, and getting them wrong would be worse than leaving them to you.
 
 Someone in the UK who keeps books in dollars would lose the UK parts too.
 
 ## What only works in pounds for now
 
-Card payments through Stripe, paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why. You can still record a card payment you took another way.
+Paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why.
 
-Bank details for payment are the IBAN and BIC, in Invoice settings. Sort codes only go on invoices in pounds.
+[Card payments](card-payments.md#other-currencies) work in the currency you keep your books in, except the Chinese yuan.
 
-Some screens still say "before VAT". Dates, phone numbers and bank holidays are British everywhere.
+A company that hasn't said where it is gives its IBAN and BIC to be paid, in Invoice settings. In a country Biscuit knows, it can give its local account too.
+
+Some screens still say "before VAT". Dates, phone numbers and public holidays follow [the country](countries.md).
 
 ## With a team
 

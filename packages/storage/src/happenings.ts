@@ -5,7 +5,8 @@
 // which counts the places, and by Biscuit. No database here.
 // ("Events" on the relay already means webhooks, so these are happenings.)
 
-import { moment, sayTime, ukDate, ZONE } from './booking';
+import { dayAt, moment, sayTime } from './booking';
+import { cleanClock, Clock, clockHere, localeOf, sayZone, zone, zoneOf } from './country';
 import { splitGross, VatCode } from './vat';
 import { FORM_ID, FormField, line, long, PublicForm, renderForm, STANDARD_FIELDS } from './webForms';
 
@@ -19,13 +20,13 @@ export interface Seller { address: string; email: string; phone: string }
 /** When somebody who has paid can change their mind. `days` before it starts, or null for not at all; `cooling` for the 14 days the law gives when it isn't a leisure event. */
 export interface Refunds { days: number | null; cooling: boolean }
 
-/** What the relay is told. Times are moments, so it never has to think about the clocks changing. */
-export interface PublicHappening { title: string; about: string; where: string; start: number; end: number; /** No booking after this. */ closes: number; places: number; /** The most one person can book. */ most: number; waiting: boolean; cancelled: boolean; business: string; colour: string; privacyUrl: string;
+/** What the relay is told. Times are moments, so it only needs the clock to say them. */
+export interface PublicHappening extends Clock { title: string; about: string; where: string; start: number; end: number; /** No booking after this. */ closes: number; places: number; /** The most one person can book. */ most: number; waiting: boolean; cancelled: boolean; business: string; colour: string; privacyUrl: string;
   /** Pence for one place. 0 is free, and then none of the rest matters. */
   price: number; vat: boolean; seller: Seller; refunds: Refunds; /** Stripe's page for each number of places. */ pay: Record<string, string> }
 export interface Happening {
   id: string; title: string; about: string; where: string;
-  /** UK dates and times, as typed. */
+  /** Dates and times on the business's own clock, as typed. */
   day: string; from: string; endDay: string; to: string;
   closeHours: number; places: number; most: number; waiting: boolean; cancelled: boolean;
   business: string; colour: string; privacyUrl: string;
@@ -54,13 +55,13 @@ export const at = (d: string, t: string) => (day.test(d) && time.test(t) && !Num
 
 export function toPublic(h: Happening): PublicHappening {
   const start = at(h.day, h.from), end = at(h.endDay || h.day, h.to);
-  return { title: h.title, about: h.about, where: h.where, start, end, closes: start - h.closeHours * HOUR, places: h.places, most: h.most, waiting: h.waiting, cancelled: h.cancelled, business: h.business, colour: h.colour, privacyUrl: h.privacyUrl,
+  return { ...clockHere(), title: h.title, about: h.about, where: h.where, start, end, closes: start - h.closeHours * HOUR, places: h.places, most: h.most, waiting: h.waiting, cancelled: h.cancelled, business: h.business, colour: h.colour, privacyUrl: h.privacyUrl,
     price: h.price ?? 0, vat: !!h.vat && !['outside_scope', 'exempt'].includes(h.vatCode ?? 'standard'), seller: h.seller ?? { address: '', email: '', phone: '' }, refunds: { days: h.refundDays ?? null, cooling: h.leisure === false }, pay: Object.fromEntries(Object.entries(h.links ?? {}).map(([n, l]) => [n, l.url])) };
 }
 /** Fit to publish. The relay checks again, because anything could be sent to it. */
 export function cleanHappening(raw: unknown, now: number, live = false): { happening: PublicHappening; problems: string[] } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, url = line(r.privacyUrl, 500);
-  const h: PublicHappening = { title: line(r.title, 120), about: long(r.about, 4000), where: line(r.where, 200), start: whole(r.start, 0, 9e15), end: whole(r.end, 0, 9e15), closes: whole(r.closes, 0, 9e15), places: whole(r.places, 1, MAX_PLACES), most: whole(r.most, 1, MAX_EACH), waiting: r.waiting === true, cancelled: r.cancelled === true, business: line(r.business, 120), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937', privacyUrl: /^https:\/\/[^\s"<>]+$/.test(url) ? url : '',
+  const h: PublicHappening = { ...cleanClock(r), title: line(r.title, 120), about: long(r.about, 4000), where: line(r.where, 200), start: whole(r.start, 0, 9e15), end: whole(r.end, 0, 9e15), closes: whole(r.closes, 0, 9e15), places: whole(r.places, 1, MAX_PLACES), most: whole(r.most, 1, MAX_EACH), waiting: r.waiting === true, cancelled: r.cancelled === true, business: line(r.business, 120), colour: /^#[0-9a-f]{6}$/i.test(String(r.colour)) ? String(r.colour) : '#1f2937', privacyUrl: /^https:\/\/[^\s"<>]+$/.test(url) ? url : '',
     price: r.price === undefined ? 0 : r.price === 0 ? 0 : whole(r.price, MIN_PRICE, MAX_PRICE), vat: r.vat === true, seller: { address: long((r.seller as any)?.address, 400), email: line((r.seller as any)?.email, 200), phone: line((r.seller as any)?.phone, 60) }, refunds: { days: (r.refunds as any)?.days == null ? null : whole((r.refunds as any).days, 0, 365), cooling: (r.refunds as any)?.cooling === true }, pay: {} };
   const problems: string[] = [];
   if (Number.isNaN(h.price)) problems.push(`A place can cost from ${money(MIN_PRICE)} to ${money(MAX_PRICE)}, or be free.`);
@@ -86,8 +87,9 @@ export function cleanHappening(raw: unknown, now: number, live = false): { happe
   return { happening: h, problems };
 }
 
-const sayDate = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { timeZone: ZONE, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+),/, '$1'); // some browsers add a comma
-export const sayWhen = (start: number, end: number) => (ukDate(start) === ukDate(end) ? `${sayDate(start)}, ${sayTime(start)} to ${sayTime(end)}` : `${sayDate(start)}, ${sayTime(start)}, to ${sayDate(end)}, ${sayTime(end)}`);
+const sayDate = (ms: number, c: Clock) => new Date(ms).toLocaleDateString(localeOf(c), { timeZone: zoneOf(c), weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+), (?=\d)/, '$1 '); // some browsers add a comma
+export const sayWhen = (start: number, end: number, c: Clock = clockHere()) => (dayAt(start, zoneOf(c)) === dayAt(end, zoneOf(c)) ? `${sayDate(start, c)}, ${sayTime(start, c)} to ${sayTime(end, c)}` : `${sayDate(start, c)}, ${sayTime(start, c)}, to ${sayDate(end, c)}, ${sayTime(end, c)}`);
+export const clockName = (c: Clock) => sayZone(zoneOf(c));
 /** £10, or £10.50. */
 export const money = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: pence % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const priceOf = (h: Pick<PublicHappening, 'price' | 'vat'>) => (h.price ? `${money(h.price)} a place${h.vat ? ', including VAT' : ''}` : 'Free');
@@ -133,7 +135,7 @@ export function refundWords({ refunds: { days, cooling }, price }: Pick<PublicHa
   return `${mind} If we cancel it, or change the day or time, you can have all your money back.`;
 }
 export const sellerWords = (e: Pick<PublicHappening, 'business' | 'seller'>) => `Sold by ${e.business}, ${e.seller.address.split('\n').map((x) => x.trim().replace(/,$/, '')).filter(Boolean).join(', ')}. ${[e.seller.email, e.seller.phone].filter(Boolean).join(', ')}`;
-export const sayUntil = (ms: number, now: number) => (ukDate(ms) === ukDate(now) ? `${sayTime(ms)} today` : `${sayTime(ms)} on ${sayDate(ms)}`);
+export const sayUntil = (ms: number, now: number, c: Clock = clockHere()) => (dayAt(ms, zoneOf(c)) === dayAt(now, zoneOf(c)) ? `${sayTime(ms, c)} today` : `${sayTime(ms, c)} on ${sayDate(ms, c)}`);
 /** They paid, and should have it back. */
 export const owedBack = (h: Pick<Happening, 'cancelled'>, g: Guest) => !!g.pay?.id && !g.refunded && (!!g.pay.refund || h.cancelled);
 /** The price without VAT, and the VAT in it, in pounds. */
@@ -148,7 +150,7 @@ export const howMany = (v: string) => parseInt(v, 10);
 export function bookingForm(e: PublicHappening, all: Held[], now = Date.now()): PublicForm {
   const wait = placeFor(e, all, 1, now) !== 'in';
   const fields: FormField[] = [pick('name'), pick('email'), pick('phone'), ...(e.most > 1 ? [{ key: 'many', label: 'How many places?', type: 'choice' as const, options: Array.from({ length: e.most }, (_, i) => choice(e, i + 1)), required: true }] : []), { key: 'message', label: 'Anything we should know?', type: 'long', required: false }];
-  return { title: e.title, intro: `${sayWhen(e.start, e.end)} (UK time)\n${e.where}\n\n${e.about ? `${e.about}\n\n` : ''}${e.price ? `${priceOf(e)}.` : 'It’s free.'} ${howFull(e, all, now)}${e.price ? `\n\n${refundWords(e)}\n\n${sellerWords(e)}` : ''}`, points: [], fields, button: wait ? 'Join the waiting list' : e.price ? 'Next: check it and pay' : e.most > 1 ? 'Book' : 'Book my place', thanks: '', marketing: '', business: e.business, colour: e.colour, privacyUrl: e.privacyUrl } as PublicForm;
+  return { title: e.title, intro: `${sayWhen(e.start, e.end, e)} (${clockName(e)})\n${e.where}\n\n${e.about ? `${e.about}\n\n` : ''}${e.price ? `${priceOf(e)}.` : 'It’s free.'} ${howFull(e, all, now)}${e.price ? `\n\n${refundWords(e)}\n\n${sellerWords(e)}` : ''}`, points: [], fields, button: wait ? 'Join the waiting list' : e.price ? 'Next: check it and pay' : e.most > 1 ? 'Book' : 'Book my place', thanks: '', marketing: '', business: e.business, colour: e.colour, privacyUrl: e.privacyUrl } as PublicForm;
 }
 export const renderBooking = (e: PublicHappening, all: Held[], o: Parameters<typeof renderForm>[1], now = Date.now()) => renderForm(bookingForm(e, all, now), o);
 
@@ -164,10 +166,10 @@ export const MAILS: Record<MailKind, { name: string; subject: string; text: stri
 };
 /** With a price, they also say what was paid, or how to. The law wants the terms sent to anyone who's bought, before the day. */
 export function mailFor(h: Pick<Happening, 'price'>, kind: MailKind): { name: string; subject: string; text: string } {
-  const m = MAILS[kind];
+  const m = { ...MAILS[kind], text: MAILS[kind].text.replace('UK time', sayZone(zone())) };
   if (!h.price) return m;
   const text = kind === 'booked' ? m.text.replace('{where}\n\n', '{where}\n\n{paid}\n\n').replace('See you there,', '{terms}\n\nSee you there,')
-    : kind === 'place' ? 'Hello {name},\n\nGood news: you were on the waiting list, and now you can have {places} at {event}.\n\n{when} (UK time)\n{where}\n\n{paid}\n\n{link}\n\nIf you don’t want it any more, you can say so on that page.\n\n{terms}\n\n{business}'
+    : kind === 'place' ? 'Hello {name},\n\nGood news: you were on the waiting list, and now you can have {places} at {event}.\n\n{when} (UK time)\n{where}\n\n{paid}\n\n{link}\n\nIf you don’t want it any more, you can say so on that page.\n\n{terms}\n\n{business}'.replace('UK time', sayZone(zone()))
     : kind === 'changed' ? m.text.replace('If you can’t come now, please cancel here:', 'If you can’t come now, cancel here. If the day or time has changed, you’ll get your money back:')
     : kind === 'cancelled' ? m.text.replace('You don’t need to do anything.', '{paid}') : m.text;
   return { ...m, text };

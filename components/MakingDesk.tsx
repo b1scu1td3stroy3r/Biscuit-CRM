@@ -3,6 +3,7 @@
 // Making things: recipes, what's being made, what to order or make next, and
 // when it could be ready.
 
+import { locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -30,7 +31,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const long = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} hr${Math.floor(m / 60) === 1 ? '' : 's'}${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ''}`);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const amount = (qty: number, unit?: string) => `${qty}${unit ? ` ${unit}` : ''}`;

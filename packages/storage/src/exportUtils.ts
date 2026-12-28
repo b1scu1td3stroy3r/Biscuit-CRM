@@ -1,3 +1,4 @@
+import { dayHere } from './country';
 import { Contact, AuditRecord } from './db';
 import { downloadCsv } from './csv';
 
@@ -32,7 +33,7 @@ export function exportPipelineToCSV(contacts: Contact[]) {
     c.updatedAt
   ]);
 
-  downloadCsv([headers, ...rows], `biscuit_crm_pipeline_${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadCsv([headers, ...rows], `biscuit_crm_pipeline_${dayHere()}.csv`);
 }
 
 export function exportAuditLogsToCSV(logs: AuditRecord[]) {
@@ -52,5 +53,5 @@ export function exportAuditLogsToCSV(logs: AuditRecord[]) {
     l.details
   ]);
 
-  downloadCsv([headers, ...rows], `biscuit_crm_audit_trail_${new Date().toISOString().slice(0, 10)}.csv`);
+  downloadCsv([headers, ...rows], `biscuit_crm_audit_trail_${dayHere()}.csv`);
 }

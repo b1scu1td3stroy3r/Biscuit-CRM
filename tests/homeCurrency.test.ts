@@ -29,8 +29,10 @@ describe('the currency a company keeps its books in', () => {
 const BRITISH = new Set([
   // Tax and payroll, which are only ever UK
   'payroll.ts', 'cis.ts', 'incomeTax.ts', 'corporationTax.ts', 'giftAid.ts', 'bacs.ts', 'PayrollPanel.tsx', 'CisPanel.tsx', 'IncomeTaxPanel.tsx', 'CorporationTaxEstimate.tsx', 'HmrcVatPanel.tsx',
-  // Card payments, events, subscriptions and the portal, which only work in pounds
-  'cardCheck.ts', 'savedCards.ts', 'payLinks.ts', 'subscriptions.ts', 'subscriptionStore.ts', 'MotoPaymentForm.tsx', 'happenings.ts', 'happeningStore.ts', 'happeningPage.ts', 'happeningRelay.ts', 'portalHtml.ts', 'portalPage.ts',
+  // The least Stripe takes in each currency, pounds included
+  'cardCurrencies.ts',
+  // Events, subscriptions and the portal, which only work in pounds
+  'subscriptions.ts', 'subscriptionStore.ts', 'happenings.ts', 'happeningStore.ts', 'happeningPage.ts', 'happeningRelay.ts', 'portalHtml.ts', 'portalPage.ts',
   // Words about the UK, or reading what someone typed
   'Questions.tsx', 'starterCourses.ts', 'emailCheck.ts', 'emailHelp.ts', 'quickActions.ts', 'workedOut.ts',
   'homeCurrency.ts', 'HeadOffice.tsx',

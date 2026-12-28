@@ -1,3 +1,6 @@
+import { moment } from './booking';
+import { zone } from './country';
+
 export interface CalendarSyncPayload {
   title: string;
   companyName: string;
@@ -118,6 +121,12 @@ export async function deleteCalendarEvent(accessToken: string, eventId: string):
 // Microsoft 365 / Microsoft Graph Calendar Sync
 // ==========================================
 
+/** An hour on the business's clock. Outlook doesn't know every clock by name, so any but London's goes in UTC. */
+function outlookTime(day: string, hour: number): { dateTime: string; timeZone: string } {
+  if (zone() !== 'Europe/London') return { dateTime: new Date(moment(day, hour * 60)).toISOString().slice(0, 19), timeZone: 'UTC' };
+  return { dateTime: `${day}T${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}:00`, timeZone: 'Europe/London' };
+}
+
 export async function syncLeaveToMicrosoftCalendar(accessToken: string, leave: LeaveCalendarPayload): Promise<string> {
   const event = {
     subject: `Out of office: ${leave.employeeName}`,
@@ -126,12 +135,10 @@ export async function syncLeaveToMicrosoftCalendar(accessToken: string, leave: L
       content: LEAVE_TEXT,
     },
     start: {
-      dateTime: `${leave.startDate}T09:00:00`,
-      timeZone: 'Europe/London',
+      ...outlookTime(leave.startDate, 9),
     },
     end: {
-      dateTime: `${leave.endDate}T17:30:00`,
-      timeZone: 'Europe/London',
+      ...outlookTime(leave.endDate, 17.5),
     },
     showAs: 'oof',
   };

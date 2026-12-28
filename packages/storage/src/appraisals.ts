@@ -6,6 +6,7 @@
 // SYNCED_TABLES (tests/appraisals.test.ts checks). To pass them to a new manager,
 // there's a locked file.
 
+import { dayHere } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { validDate } from './leave';
@@ -48,7 +49,7 @@ export interface Appraisal extends Words {
 export type Draft = Words & Pick<Appraisal, 'from' | 'to' | 'metOn' | 'nextDue' | 'past' | 'next' | 'overall'>;
 
 const now = () => new Date().toISOString();
-export const ukToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+export const ukToday = () => dayHere();
 /** The same day some months on, or the last day of that month if it's shorter. */
 export function monthsOn(day: string, months: number): string {
   const [y, m, d] = day.split('-').map(Number);

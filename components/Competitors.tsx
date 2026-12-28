@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Swords, Trash2, X } from 'lucide-react';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -19,7 +20,7 @@ import { home } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Book { list: Competitor[]; contacts: Contact[]; quotes: Quote[] }
@@ -112,7 +113,7 @@ export function WonAndLostPanel() {
   const book = useBook(open);
   const w = useMemo(() => {
     if (!book) return null;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayHere();
     return wonAndLost(book.quotes, book.contacts, book.list, today, year ? new Date(Date.parse(today) - 365 * 86_400_000).toISOString().slice(0, 10) : '');
   }, [book, year]);
   return (

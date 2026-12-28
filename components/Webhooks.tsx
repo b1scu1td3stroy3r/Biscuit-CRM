@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Copy, Plus, Power, RotateCcw, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { loadRelaySettings } from '../packages/storage/src/relayClient';
@@ -14,7 +15,7 @@ import { ConnectRelay } from './WebForms';
 
 const btn = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const name = (e: EventId) => EVENTS.find((x) => x.id === e)?.label ?? e;
 const STATUS: Record<WebhookSend['status'], string> = { held: 'Held back', waiting: 'Waiting', sending: 'Sending', sent: 'Delivered', failed: 'Not delivered' };
 interface Draft { id?: string; name: string; url: string; events: EventId[]; contactDetails: boolean }

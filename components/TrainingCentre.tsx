@@ -5,6 +5,7 @@
 // Team leaders and above: assign modules to their team and see progress.
 // Managers, directors and HR: write modules (text or a link, XP, renewal, audience, quiz).
 
+import { dayHere } from '../packages/storage/src/country';
 import { webLink } from '../lib/webLink';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, GraduationCap, Plus, Trash2, Users } from 'lucide-react';
@@ -44,7 +45,7 @@ export default function TrainingCentre({ me, roster, onChanged }: { me: Employee
   const [starting, setStarting] = useState(false);
   const [assigning, setAssigning] = useState<{ moduleId: string; people: number[]; dueOn: string } | null>(null);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const writer = canWriteModules(me);
   const assigner = canAssign(me);
   const team = useMemo(() => (me.department === 'HR' && !scopeOf(me, roster).length ? roster.filter((p) => p.id !== me.id) : scopeOf(me, roster)), [me, roster]);

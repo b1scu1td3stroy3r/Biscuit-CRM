@@ -4,6 +4,7 @@
 // and a change is made to the latest copy inside a transaction, so two windows
 // changing different columns of one item don't undo each other.
 
+import { locale } from './country';
 import { Contact, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { BoardApp, planApp } from './boardApps';
@@ -104,7 +105,7 @@ export async function addItem(me: EmployeeProfile, boardId: string, name: string
   if (!name.trim()) throw new Error('Give it a name.');
   return db.transaction('rw', db.workBoards, db.workItems, db.workComments, db.employees, async () => {
     const b = await open(boardId, me);
-    if (await db.workItems.where('boardId').equals(boardId).count() >= MAX_ITEMS) throw new Error(`A board holds up to ${MAX_ITEMS.toLocaleString('en-GB')} items. Start another, or delete some.`);
+    if (await db.workItems.where('boardId').equals(boardId).count() >= MAX_ITEMS) throw new Error(`A board holds up to ${MAX_ITEMS.toLocaleString(locale())} items. Start another, or delete some.`);
     const first = b.fields.find((f) => f.type === 'status'), start = first?.options?.find((o) => !o.manager);
     for (const f of b.fields) needsManager(f, values[f.id], me);
     const item = cleanItem({ id: newRecordId(), boardId, name: name.trim(), values: { ...(start ? { [first!.id]: start.id } : {}), ...values }, createdBy: me.name, createdAt: now(), updatedAt: now() }, b.fields)!;

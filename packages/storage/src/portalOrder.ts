@@ -7,6 +7,7 @@
 // the price comes from the customer's own locked copy. Biscuit works it out
 // again before anyone agrees to it.
 
+import { locale } from './country';
 import { HIDDEN } from './contractWords';
 import { clock, date, eachPrice, esc, hidden, money, row } from './portalHtml';
 import { orderTotals, rateFor, VAT_CODES, type VatCode } from './vat';
@@ -82,7 +83,7 @@ export interface Chosen { item: PortalItem; qty: number }
 export const chosenTotals = (chosen: Chosen[]) => { const t = orderTotals(chosen.map((c) => ({ quantity: c.qty, unitPrice: eachFor(c.item, c.qty), vatCode: c.item.vat }))); return { ...t, vat: Math.round((t.total - t.net) * 100) / 100 }; };
 
 export interface Read { chosen: Chosen[]; /** Something they chose can't be ordered now. */ gone: boolean; /** Something isn't what they were shown when they checked. */ moved: boolean; /** They changed how many after checking. */ edited?: boolean }
-const HOW_MANY = `How many has to be a whole number from 1 to ${MAX_EACH.toLocaleString('en-GB')}.`;
+const HOW_MANY = `How many has to be a whole number from 1 to ${MAX_EACH.toLocaleString(locale())}.`;
 const boxes = (form: URLSearchParams) => [...form].filter(([name, v]) => name.startsWith('n.') && !/^0*$/.test(v.trim())).map(([name, v]) => ({ id: name.slice(2), n: v.trim() }));
 /** One box for each item, named `n.<item>`. Empty ones aren't wanted. */
 export function readList(form: URLSearchParams, shop: PortalShop): Read | { problem: string } {
@@ -124,7 +125,7 @@ export function orderReference(id: string): string {
 // ---- pages ----
 
 const STOCK: Record<StockWord, string> = { in: 'In stock', few: 'Only a few left', none: 'Not in stock, ask us' };
-const priceWords = (i: PortalItem) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${from.toLocaleString('en-GB')} or more`)).join('<br>');
+const priceWords = (i: PortalItem) => i.prices.map(([from, each]) => (from === 1 ? `${eachPrice(each)} each` : `${eachPrice(each)} each for ${from.toLocaleString(locale())} or more`)).join('<br>');
 const vatWords = (i: PortalItem) => { const r = rateFor(i.vat); return r ? `plus ${r}% VAT` : i.vat === 'outside_scope' ? '' : 'no VAT to add'; };
 
 function listTable(shop: PortalShop, boxed: boolean, had = new Map<string, number>()): string {

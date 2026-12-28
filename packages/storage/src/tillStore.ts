@@ -3,6 +3,7 @@
 // Saves till sales, refunds and closings. A sale, its stock and its receipt
 // number are saved together or not at all. The rules are in till.ts.
 
+import { chargesTax } from './vat';
 import { db, InventoryItem } from './db';
 import { newRecordId } from './contract/ids';
 import { loadInvoiceSettings } from './invoiceSettings';
@@ -23,7 +24,7 @@ let spare = '';
 export function thisDevice(): string {
   try { let d = localStorage.getItem(DEVICE); if (!d) localStorage.setItem(DEVICE, d = newRecordId()); return d; } catch { return (spare ||= newRecordId()); }
 }
-export const chargesVat = async () => !!(await loadInvoiceSettings()).company.vatNumber?.trim();
+export const chargesVat = async () => chargesTax((await loadInvoiceSettings()).company);
 export const salesIn = (shiftId: string) => db.tillSales.where('shiftId').equals(shiftId).toArray();
 
 /** Cash left in this till when it was last closed. */

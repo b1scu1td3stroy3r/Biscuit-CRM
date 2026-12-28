@@ -7,12 +7,14 @@
 //   balances (a trial balance, or an account list with balances).
 // Pure functions: parsing, detection and mapping. Saving lives in the screen.
 
+import { monthFirst, taxWord } from './country';
 import { OwnField, OwnValue, readOwn } from './ownFields';
 import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
 import { ACCOUNTS, type VatCode } from './vat';
 import { normaliseSku, skuFromName } from './stock';
-import { home, homeSign } from './homeCurrency';
+import { home, homeSign, ukTax } from './homeCurrency';
+import { codeForPercent } from './taxRates';
 
 export type ImportKind = 'contacts' | 'invoices' | 'items' | 'balances' | 'unknown';
 export type ImportSource = 'xero' | 'quickbooks' | 'spreadsheet';
@@ -114,8 +116,8 @@ export function money(s: string): number {
   return Number.isFinite(n) ? (neg ? -n : n) : 0;
 }
 
-/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. UK day-first unless it can't be. */
-export function isoDate(s: string, preferUS = false): string {
+/** Dates as Xero and QuickBooks UK/US export them → YYYY-MM-DD. Day first, or month first in the US and Canada, unless it can't be. */
+export function isoDate(s: string, preferUS = monthFirst()): string {
   const t = String(s || '').trim();
   if (!t) return '';
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
@@ -136,6 +138,12 @@ export function isoDate(s: string, preferUS = false): string {
 /** Xero/QuickBooks tax names → Biscuit VAT codes. */
 export function vatCodeFrom(taxType: string, net?: number, tax?: number): VatCode {
   const t = String(taxType || '').toLowerCase();
+  if (!ukTax()) {
+    if (/no tax|outside|not reportable|out of scope/.test(t)) return 'exempt';
+    const said = /(\d{1,2}(?:\.\d{1,4})?)\s*%/.exec(t);
+    // What was charged counts for more than what it's called.
+    return codeForPercent(net && tax != null ? Math.round((tax / net) * 10_000) / 100 : said ? Number(said[1]) : 0, taxType.replace(/\s*\(?\d+(\.\d+)?\s*%\)?/g, '') || 'Imported');
+  }
   if (/exempt/.test(t)) return 'exempt';
   if (/no vat|outside|not reportable|out of scope/.test(t)) return 'outside_scope';
   if (/(^|[^0-9.])20(\.0+)?%|standard/.test(t)) return 'standard';
@@ -165,7 +173,7 @@ export interface ImportedContact {
 }
 
 /** Adds the business's own fields to what was read. `bad` counts cells that didn't fit, which are left empty. */
-export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = false): { list: ImportedContact[]; found: string[]; bad: number } {
+export function withOwnFields(t: Table, source: ImportSource, own: OwnField[], preferUS = monthFirst()): { list: ImportedContact[]; found: string[]; bad: number } {
   const cols = own.filter(f => { const h = norm(f.label); return h && t.headers.includes(h) && !KNOWN.has(h); });
   let bad = 0;
   const list = t.rows.flatMap(r => mapContacts({ headers: t.headers, rows: [r] }, source).map(c => {
@@ -231,7 +239,7 @@ export function mapInvoices(t: Table, source: ImportSource, opts: { preferUS?: b
       total = money(pick(first, 'amount', 'total'));
       const open = pick(first, 'openbalance', 'balance');
       paid = open !== '' ? Math.max(0, total - money(open)) : 0;
-      lines = [{ description: `Imported invoice ${number} (the export has no VAT breakdown)`, quantity: 1, unitPrice: total, vatCode: 'outside_scope' }];
+      lines = [{ description: `Imported invoice ${number} (the export has no ${taxWord()} breakdown)`, quantity: 1, unitPrice: total, vatCode: 'outside_scope' }];
     }
     const contactName = pick(first, 'contactname', 'customer', 'name');
     const inv: Invoice = {

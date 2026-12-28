@@ -6,6 +6,7 @@
 // a screen's copy may be out of date, and writing it back would undo whatever
 // happened in between (such as a payment recorded while an email was sending).
 
+import { dayHere } from './country';
 import { randomRef } from './refs';
 import { recordWork } from './progressionStore';
 import { supplierBillPostings } from './supplierBills';
@@ -21,7 +22,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
 import { isHome } from './homeCurrency';
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
+const isoToday = () => dayHere();
 const nowIso = () => new Date().toISOString();
 
 /** The VAT scheme in use: the saved choice, or worked out from the ledger if none has been made. */
@@ -275,7 +276,7 @@ export async function invoiceForContact(contact: Contact, opts: { prefix?: strin
   const mine = (await db.invoices.toArray()).filter((i) => belongsTo(i, fresh as any) && i.status !== 'void').sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || (a.number || '').localeCompare(b.number || ''));
   const existing = mine.find((i) => isOpen(i)) ?? mine.find((i) => i.status === 'draft') ?? mine[0];
   if (!existing && isAlreadyInvoiced(fresh, [])) return null;
-  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company)), { prefix: opts.prefix, emailOptional: true });
+  const inv = await issueInvoice(existing ?? draftFromDeal(fresh as any, opts.termsDays ?? 30, startingVat((await loadInvoiceSettings()).company, fresh as any)), { prefix: opts.prefix, emailOptional: true });
   await mirrorToContact(inv, [fresh]);
   return inv;
 }

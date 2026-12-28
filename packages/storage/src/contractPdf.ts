@@ -3,6 +3,7 @@
 // A locked contract as a PDF, made in the browser, to email, print or keep.
 
 import { PDFDocument, PDFFont, rgb, StandardFonts } from 'pdf-lib';
+import { locale, paper, zone } from './country';
 import { blocks, Contract, contractPrint, facts, pdfText, shortPrint } from './contracts';
 import { safe, wrap } from './invoicePdf';
 import { ukDate } from './invoicing';
@@ -21,7 +22,7 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
   const tags = new PdfTags(doc);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.38, 0.42, 0.49), rule = rgb(0.8, 0.83, 0.87);
-  const W = 595.28, H = 841.89, M = 56, FOOT = 64;
+  const [W, H] = paper(), M = 56, FOOT = 64;
   let page = doc.addPage([W, H]), y = H - M;
   const room = (need: number) => { if (y - need < FOOT) { page = doc.addPage([W, H]); y = H - M; } };
   const put = (s: string, o: { size?: number; f?: PDFFont; color?: typeof ink; x?: number; width?: number; gap?: number; keep?: number; tag?: Tag; in?: Part } = {}) => {
@@ -38,7 +39,7 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
     else if (!b.body!.trim()) y -= 7;
     else put(b.body!, { gap: 2 });
   }
-  const typed = !!(c.ours?.portal || c.theirs?.portal), when = (at: string) => new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+  const typed = !!(c.ours?.portal || c.theirs?.portal), when = (at: string) => new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: zone() });
   room(typed ? 260 : 150);
   y -= 24;
   const top = y, half = (W - 2 * M - 24) / 2;
@@ -58,7 +59,7 @@ export async function contractPdf(c: Contract): Promise<Uint8Array> {
     tags.decor(page, () => page.drawLine({ start: { x, y: line }, end: { x: x + half, y: line }, thickness: 0.8, color: rule }));
     y = line - 6;
     put(s ? `Name: ${s.name}` : 'Name:', { x, width: half, size: 10 });
-    put(s ? `Date: ${new Date(s.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' })}` : 'Date:', { x, width: half, size: 10 });
+    put(s ? `Date: ${new Date(s.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: zone() })}` : 'Date:', { x, width: half, size: 10 });
     if (s?.portal) {
       const p = s.portal;
       for (const l of [`Signed in with a link sent to ${p.sentTo}`, p.code === 'matched' ? 'Gave the right code, passed on another way' : 'No code was asked for', `Checked by ${p.confirmedBy}, ${when(p.confirmedAt)}`, `Reference ${shortPrint(await contractPrint(c))}`]) put(l, { x, width: half, size: 9, color: grey });

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronLeft, Download, Plus, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { actionProblem, blank, factLabel, FACTS, MAX_BOXES, MAX_COLUMNS, MAX_QUESTIONS, MAX_ROWS, MAX_THEN, nameKey, prepare, QuickAction, QuickList, Question, QUESTION_TYPES, QuestionType, startAnswers, STOCK_LIST, unknownNames, Values } from '../packages/storage/src/quickActions';
@@ -213,7 +214,7 @@ function ListForm({ was, onClose }: { was: QuickList; onClose: () => void }) {
     if (!got.length) return;
     const blankSoFar = l.rows.every((r) => r.cells.every((c) => !c.trim())), head = blankSoFar ? got.shift()! : l.columns;
     if (head.length > MAX_COLUMNS) return setError(`That has ${head.length} columns, and a list can have up to ${MAX_COLUMNS}.`);
-    if (got.length + (blankSoFar ? 0 : l.rows.length) > MAX_ROWS) return setError(`A list can have up to ${MAX_ROWS.toLocaleString('en-GB')} rows.`);
+    if (got.length + (blankSoFar ? 0 : l.rows.length) > MAX_ROWS) return setError(`A list can have up to ${MAX_ROWS.toLocaleString(locale())} rows.`);
     setL({ ...l, columns: head, rows: [...(blankSoFar ? [] : l.rows), ...got.map((cells) => ({ id: newRecordId(), cells: head.map((_, i) => cells[i] ?? '') }))] }); setPaste(''); setError('');
   };
   return (

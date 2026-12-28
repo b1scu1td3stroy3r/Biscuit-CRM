@@ -2,6 +2,7 @@
 import { MessagesSquare, MoreHorizontal, ChevronDown, Send, ShieldAlert,
   TrendingUp
 } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import ProcurementDesk from '../components/ProcurementDesk';
 import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
@@ -444,7 +445,7 @@ function Dashboard() {
   const [newTask, setNewTask] = useState({
     title: '',
     companyName: '',
-    startDate: new Date().toISOString().slice(0, 10),
+    startDate: dayHere(),
     endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     progress: 25,
   });
@@ -1050,7 +1051,7 @@ function Dashboard() {
 
       const previousStage = PIPELINE_STAGES[currentIndex - 1].key;
       const now = new Date().toISOString();
-      const dateStr = now.slice(0, 10);
+      const dateStr = dayHere(now);
 
       const regressionEntry = `\n[DEAL REGRESSION ${dateStr}]: Reverted from ${regressingContact.stage} back to ${previousStage} by ${senderName}.\nReason: ${regressionReasonCategory}\nExplanation: ${regressionNotes}`;
       const updatedInternalNotes = `${regressingContact.internalNotes || ''}${regressionEntry}`;

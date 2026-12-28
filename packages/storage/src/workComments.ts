@@ -4,6 +4,7 @@
 // is never edited, so two people talking at once can't clash. Writing @ and a
 // name points someone out, and it waits for them on their Boards screen.
 
+import { locale } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { rank } from './progression';
@@ -63,7 +64,7 @@ async function boardOf(id: string, me: EmployeeProfile, people: EmployeeProfile[
 export async function addComment(me: EmployeeProfile, itemId: string, raw: string): Promise<WorkComment> {
   const text = raw.trim();
   if (!text) throw new Error('Write something first.');
-  if (text.length > MAX_COMMENT) throw new Error(`Comments can be up to ${MAX_COMMENT.toLocaleString('en-GB')} characters.`);
+  if (text.length > MAX_COMMENT) throw new Error(`Comments can be up to ${MAX_COMMENT.toLocaleString(locale())} characters.`);
   if (me.id == null) throw new Error('Add yourself to the team list first.');
   const people = await db.employees.toArray();
   const item = await db.workItems.get(itemId);

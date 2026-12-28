@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, MapPin, Plus, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { loadStructure } from '../packages/storage/src/approvals';
 import { loadIdentity } from '../packages/storage/src/identity';
@@ -15,7 +16,7 @@ import { givenTo, loadPicker, Move, planShareOut, shareOut, Who } from '../packa
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const field = 'w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
-const people = (n: number) => `${n.toLocaleString('en-GB')} customer${n === 1 ? '' : 's'}`;
+const people = (n: number) => `${n.toLocaleString(locale())} customer${n === 1 ? '' : 's'}`;
 
 function Row({ t, i, last, staff, onChange, onMove, onDelete }: { t: Territory; i: number; last: boolean; staff: string[]; onChange: (p: Partial<Territory>) => void; onMove: (by: number) => void; onDelete: () => void }) {
   // Kept as typed, so a comma or a space isn't tidied away mid-word.
@@ -85,7 +86,7 @@ function ShareOut({ list }: { list: Territory[] }) {
       {plan && (
         <div className="space-y-2">
           {plan.moves.length === 0 ? <p>Nobody would move.</p> : <>
-            <p>{people(plan.moves.length)} would move: {each.map(([n, k]) => `${n} ${k.toLocaleString('en-GB')}`).join(', ')}.</p>
+            <p>{people(plan.moves.length)} would move: {each.map(([n, k]) => `${n} ${k.toLocaleString(locale())}`).join(', ')}.</p>
             <ul className="max-h-48 overflow-y-auto rounded-lg border border-slate-800 divide-y divide-slate-800">{plan.moves.slice(0, 200).map((m) => <li key={m.id} className="px-2 py-1">{m.name} <span className="text-slate-500">· {m.territory} · {m.from ? `${m.from} to ` : ''}{m.to}</span></li>)}</ul>
             {plan.moves.length > 200 && <p className="text-slate-500">The first 200 are shown.</p>}
           </>}

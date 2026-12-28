@@ -4,6 +4,7 @@
 // Time counts as billed while the invoice it's on exists, so deleting a draft
 // or voiding an invoice makes it billable again.
 
+import { dayHere } from './country';
 import { Contact, db } from './db';
 import { newRecordId } from './contract/ids';
 import { Invoice, InvoiceLine, newDraft, ukDate } from './invoicing';
@@ -60,7 +61,7 @@ export function timeProblem(e: Pick<TimeEntry, 'date' | 'minutes' | 'note' | 'bi
 
 export async function saveTime(e: Omit<TimeEntry, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<void> {
   const at = new Date().toISOString();
-  const problem = timeProblem(e, at.slice(0, 10));
+  const problem = timeProblem(e, dayHere(at));
   if (problem) throw new Error(problem);
   await db.transaction('rw', db.timeEntries, db.invoices, db.tasks, db.workItems, async () => {
     if (e.on?.kind === 'task' && !(await db.tasks.get(e.on.id))) throw new Error('That task no longer exists.');

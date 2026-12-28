@@ -5,6 +5,7 @@
 // connected to either service, so the subscription can be cancelled after.
 
 import React, { useState } from 'react';
+import { monthFirst } from '../packages/storage/src/country';
 import { useOwnFields } from './OwnFields';
 import { CheckCircle2, FileUp, Info, X } from 'lucide-react';
 import {
@@ -53,7 +54,7 @@ function preview(l: Loaded, preferUS: boolean) {
 export default function AccountingImport({ onImported }: { onImported: () => void }) {
   const own = useOwnFields('customer') ?? [];
   const [files, setFiles] = useState<Loaded[]>([]);
-  const [preferUS, setPreferUS] = useState(false);
+  const [preferUS, setPreferUS] = useState(monthFirst);
   const [openingDate, setOpeningDate] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; });
   const [busy, setBusy] = useState(false);
   const [showHow, setShowHow] = useState(false);

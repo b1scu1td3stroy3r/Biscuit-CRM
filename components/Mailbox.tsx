@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Mail as MailIcon } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { loadIdentity } from '../packages/storage/src/identity';
 import { sameAddress } from '../packages/storage/src/mailer';
@@ -14,7 +15,7 @@ import { connectMicrosoftInbox, ensureMicrosoftSession } from '../packages/stora
 import { isSample } from '../packages/storage/src/workspace';
 
 const btn = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-40';
-const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = (at: string) => new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function useMailbox(): Mailbox | null | undefined {
   const [m, setM] = useState<Mailbox | null | undefined>(undefined);
   useEffect(() => { const s = liveQuery(loadMailbox).subscribe({ next: setM, error: () => setM(null) }); return () => s.unsubscribe(); }, []);

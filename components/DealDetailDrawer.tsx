@@ -1,5 +1,8 @@
 'use client';
 
+import { ukTax } from '../packages/storage/src/homeCurrency';
+import { chargesTax, codesFor, taxLabel, usualCode } from '../packages/storage/src/vat';
+import { locale } from '../packages/storage/src/country';
 import { CustomerDocuments } from './DocumentsDesk';
 import { ourBankHolidays } from '../packages/storage/src/leaveSettings';
 import { NEXT_STEPS, NextStep, applyFollowUp, planFollowUp, suggestedNextStep } from '../packages/storage/src/callFollowUp';
@@ -502,6 +505,13 @@ export default function DealDetailDrawer({
                         />
                       </div>
 
+                      {!ukTax() && chargesTax() && (
+                        <div>
+                          <label className="text-xs text-slate-400 block mb-1" htmlFor="customer-tax">Tax they’re charged</label>
+                          <select id="customer-tax" value={formData.taxCode || ''} onChange={(e) => setFormData({ ...formData, taxCode: e.target.value || undefined })} className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-100"><option value="">The usual: {taxLabel(usualCode())}</option>{codesFor(formData.taxCode).filter((c) => c.code !== 'outside_scope').map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select>
+                        </div>
+                      )}
+
                       <div>
                         <label className="text-xs text-slate-400 block mb-1">Shipping Address</label>
                         <textarea aria-label="Shipping Address"
@@ -600,7 +610,7 @@ export default function DealDetailDrawer({
                               <p className="text-[11px] text-slate-400">{step.desc}</p>
                               {isDone && (
                                 <p className="text-[10px] text-emerald-400/80 font-mono mt-1">
-                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString('en-GB')}` : ''}
+                                  ✓ Signed by {signedBy} {signedAt ? `• ${new Date(signedAt).toLocaleDateString(locale())}` : ''}
                                 </p>
                               )}
                             </div>

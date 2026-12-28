@@ -6,6 +6,7 @@
 // None of them sends email, so everything one does happens in one database
 // transaction: all of it or none of it, and never twice from two tabs.
 
+import { locale } from './country';
 import { BoardTask, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { automationDevice } from './automationRunner';
@@ -87,7 +88,7 @@ export function lastDue(w: Extract<When, { kind: 'every' }>, today: string): str
   return at(0) <= today ? at(0) : at(1);
 }
 /** {{date}}, {{week}} and {{month}} in the name of something that repeats. */
-const datedName = (name: string, d: string) => { const at = new Date(`${d}T00:00:00Z`), say = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' }); return name.replace(FILL, (all, n: string) => ({ date: say({ day: 'numeric', month: 'long', year: 'numeric' }), month: say({ month: 'long', year: 'numeric' }) })[n.trim().toLowerCase()] ?? all).trim().slice(0, 200); };
+const datedName = (name: string, d: string) => { const at = new Date(`${d}T00:00:00Z`), say = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString(locale(), { ...o, timeZone: 'UTC' }); return name.replace(FILL, (all, n: string) => ({ date: say({ day: 'numeric', month: 'long', year: 'numeric' }), month: say({ month: 'long', year: 'numeric' }) })[n.trim().toLowerCase()] ?? all).trim().slice(0, 200); };
 
 const of = (b: Pick<WorkBoard, 'fields'>, id: string, type: Field['type']) => b.fields.find((f) => f.id === id && f.type === type);
 const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;

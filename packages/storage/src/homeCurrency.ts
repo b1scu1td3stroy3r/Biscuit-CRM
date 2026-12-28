@@ -11,6 +11,9 @@
 // one of it". Those names are older than this file. They mean the home currency,
 // and are kept so that records, backups and colleagues' computers still agree.
 
+import { cardCurrency, leastCents } from './cardCurrencies';
+import { country, countryFor, currencyIs, locale, showCountry, Where } from './country';
+
 export const HOME_KEY = 'biscuit_home_currency';
 const CODE = /^[A-Z]{3}$/;
 
@@ -18,16 +21,17 @@ function saved(): string {
   try { const v = globalThis.localStorage?.getItem(HOME_KEY); return v && CODE.test(v) ? v : 'GBP'; } catch { return 'GBP'; }
 }
 let current = saved();
+currencyIs(current);
 
 export const home = (): string => current;
 export const isHome = (currency?: string): boolean => (currency || current) === current;
 
 /** An amount in the home currency. */
-export const homeMoney = (n: number, options: Pick<Intl.NumberFormatOptions, 'minimumFractionDigits' | 'maximumFractionDigits'> = {}): string => n.toLocaleString('en-GB', { style: 'currency', currency: current, ...options });
+export const homeMoney = (n: number, options: Pick<Intl.NumberFormatOptions, 'minimumFractionDigits' | 'maximumFractionDigits'> = {}): string => n.toLocaleString(locale(), { style: 'currency', currency: current, ...options });
 
 /** For a label, such as "Price (£)". */
 export function homeUnit(currency = current): string {
-  try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).formatToParts(0).find((p) => p.type === 'currency')?.value || currency; } catch { return currency; }
+  try { return new Intl.NumberFormat(locale(), { style: 'currency', currency }).formatToParts(0).find((p) => p.type === 'currency')?.value || currency; } catch { return currency; }
 }
 /** For the front of an amount: "£", or "CHF " with its space. */
 export const homeSign = (): string => { const u = homeUnit(); return /[A-Za-z]$/.test(u) ? `${u}\u00a0` : u; };
@@ -36,24 +40,33 @@ export const homeSign = (): string => { const u = homeUnit(); return /[A-Za-z]$/
 export function setHome(currency: string) {
   if (!CODE.test(currency)) throw new Error('A currency is three letters, such as GBP or EUR.');
   current = currency;
+  currencyIs(currency);
   try { globalThis.localStorage?.setItem(HOME_KEY, currency); } catch { /* storage blocked: it's pounds next time */ }
 }
 
 /** What a company can choose. Only ones with hundredths, because amounts are worked out in them: the yen has none. */
 export const HOME_CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 /** "Euro (€)" */
-export const currencyName = (code: string): string => { let name = code; try { name = new Intl.DisplayNames('en-GB', { type: 'currency' }).of(code) || code; } catch { /* an old browser: the code will do */ } const u = homeUnit(code); return `${name} (${u === code ? code : `${u}, ${code}`})`; };
+export const currencyName = (code: string): string => { let name = code; try { name = new Intl.DisplayNames(locale(), { type: 'currency' }).of(code) || code; } catch { /* an old browser: the code will do */ } const u = homeUnit(code); return `${name} (${u === code ? code : `${u}, ${code}`})`; };
 
 /**
- * Biscuit takes a company that keeps its books in pounds to be in the UK, and any
- * other not to be. UK tax and payroll, and the parts that take card payments in
- * pounds, are only for the first. For the rest no tax is worked out at all:
- * getting another country's wrong would be worse than saying so.
+ * UK tax, payroll and payment files are for a company in the UK (country.ts) that
+ * keeps its books in pounds. For the rest no tax is worked out at all: getting
+ * another country's wrong would be worse than saying so.
  */
+export const ukTax = (): boolean => current === 'GBP' && country() === 'GB';
+/** Only about the currency: the parts that only work in pounds, such as tickets, and words such as "in sterling". */
 export const booksInPounds = (): boolean => current === 'GBP';
-export const NO_TAX = 'Biscuit can’t work out tax outside the UK yet, so it adds none to invoices and makes no returns. If you have to charge sales tax or VAT, don’t send invoices from here yet.';
+export const NO_TAX = 'Biscuit doesn’t know the tax rules outside the UK, so it adds none until you type in your own rates, under Money, then Tax rates. It makes no tax returns.';
+export const YOUR_RATES = 'Tax is worked out from the rates you typed in. Biscuit doesn’t check them, or know what they should be on.';
+/** Whether cards can be taken: in the company's own currency, if Stripe takes it. */
+export const takesCards = (): boolean => cardCurrency(current) !== null;
+/** The least a card can be charged. */
+export const leastCard = (): number => leastCents(cardCurrency(current) ?? 'gbp') / 100;
+/** Goes with everything asked of Stripe. Left out for pounds, which it takes as read. */
+export const cardIn = (): { currency?: string } => (current === 'GBP' ? {} : { currency: current.toLowerCase() });
 /** Stops something that only works in pounds. `what` starts the sentence: "The customer portal". */
 export function needsPounds(what: string) { if (!booksInPounds()) throw new Error(`${what} only works for companies that keep their books in pounds, for now.`); }
 
 /** For reading somebody else's books in this tab, such as an accountant does. Nothing is kept. */
-export function showBooksIn(currency: string) { if (CODE.test(currency)) current = currency; }
+export function showBooksIn(currency: string, where: Where = countryFor(currency)) { if (CODE.test(currency)) { current = currency; currencyIs(currency); showCountry(where); } }

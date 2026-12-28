@@ -4,12 +4,13 @@
 // supplier's have done. Part of Stock.
 
 import React, { useState } from 'react';
+import { locale } from '../packages/storage/src/country';
 import { decideCheck, QualityCheck, supplierQuality } from '../packages/storage/src/qualityChecks';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-indigo-400';
 const label = 'space-y-1 text-[11px] text-slate-400';
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '');
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale(), { dateStyle: 'medium' }) : '');
 
 export default function DeliveryChecks({ checks, by, onSaved }: { checks: QualityCheck[]; by: string; onSaved: (kind: 'ok' | 'error', text: string) => void }) {
   const [failing, setFailing] = useState<string | null>(null);
