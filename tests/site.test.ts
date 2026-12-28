@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
 import About from '../app/about/page';
+import Faq from '../app/faq/page';
+import { ON_FRONT_PAGE, TOPICS } from '../components/Questions';
 import Privacy from '../app/privacy/page';
 import Terms from '../app/terms/page';
 import { GOOGLE_SCOPE } from '../lib/googleAuth';
@@ -84,7 +86,7 @@ describe('what search engines are told', () => {
   });
   it('lists the public pages and keeps the server routes out', () => {
     expect(robots()).toMatchObject({ rules: { allow: '/', disallow: '/api/' }, sitemap: expect.stringMatching(/\/sitemap\.xml$/) });
-    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/about', '/privacy', '/terms']);
+    expect(sitemap().map((p) => new URL(p.url).pathname)).toEqual(['/', '/free-invoicing-sole-traders', '/making-tax-digital-vat', '/making-tax-digital-income-tax', '/cis-deductions-statements', '/moving-from-xero-or-quickbooks', '/faq', '/about', '/privacy', '/terms']);
   });
 });
 
@@ -103,9 +105,25 @@ describe('about, privacy and terms', () => {
   });
   // If this fails, Biscuit asks people for something new: say so in the privacy notice's permissions table, then change it here.
   it('cover every permission Biscuit asks Google and Microsoft for', () => {
-    expect(GOOGLE_SCOPE.split(' ').map((s) => s.split('/').pop())).toEqual(['openid', 'email', 'profile', 'drive.file', 'calendar.events']);
+    expect(GOOGLE_SCOPE.split(' ').map((s) => s.split('/').pop())).toEqual(['openid', 'email', 'profile', 'drive.file', 'calendar.events.owned']);
     expect(MS_SCOPE).toBe('openid profile email offline_access User.Read Files.ReadWrite.AppFolder Calendars.ReadWrite');
     expect(EXTRA_SCOPES).toEqual({ mail: { google: 'https://www.googleapis.com/auth/gmail.send', microsoft: 'Mail.Send' }, inbox: { google: '', microsoft: 'Mail.Read' }, team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' } });
     expect(page(Privacy)).toContain('covers your whole mailbox');
+  });
+});
+
+describe('questions and answers', () => {
+  const html = renderToStaticMarkup(createElement(Faq));
+  it('asks each question once, and the front page uses the same answers', () => {
+    const all = TOPICS.flatMap((t) => t.items.map((i) => i.q));
+    expect(new Set(all).size).toBe(all.length);
+    expect(html.match(/<details/g)).toHaveLength(all.length);
+    expect(ON_FRONT_PAGE.length).toBeGreaterThan(5);
+    expect(ON_FRONT_PAGE.length).toBeLessThan(10);
+    expect(renderToStaticMarkup(createElement(FrontPage))).toContain('href="/faq"');
+  });
+  it('links only to guides that exist, and shows no personal email address', () => {
+    for (const [, name] of html.matchAll(/blob\/main\/docs\/([\w-]+\.md)/g)) expect(existsSync(`docs/${name}`), name).toBe(true);
+    for (const [, domain] of html.matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
   });
 });

@@ -419,8 +419,8 @@ export function stopReason(a: Pick<Automation, 'stopWhen' | 'trigger'>, run: Ask
     if (w.invoices.some(i => i.status !== 'draft' && i.status !== 'void' && !i.importedFrom && !old(i.id) && belongsTo(i, contact as any) && String(i.issueDate || '') >= day && i.updatedAt > from)) return 'They bought something';
   }
   if (a.stopWhen?.includes('in_touch')) {
-    const e = w.enquiries?.find(x => x.contactId === id && x.status !== 'spam' && x.receivedAt > from);
-    if (e) return e.booking ? 'They booked a meeting' : 'They got in touch through your website';
+    const e = w.enquiries?.find(x => x.contactId === id && x.status !== 'spam' && (x.via ? Array.isArray(x.said) && x.said.some((s) => s?.from === 'them' && s.at > from) : x.receivedAt > from));
+    if (e) return e.via ? `They messaged you on ${e.formName}` : e.booking ? 'They booked a meeting' : 'They got in touch through your website';
     if (w.tickets.some(t => t.contactId === id && t.openedAt > from)) return 'They have a new ticket';
     if (w.calls.some(c => c.contactId === id && c.timestamp > from && c.outcome === 'Spoke with DM')) return 'Somebody spoke to them';
   }

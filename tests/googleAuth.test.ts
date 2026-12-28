@@ -23,6 +23,7 @@ describe('Google scopes', () => {
   it('uses drive.file and drops the broad spreadsheets scope', () => {
     expect(GOOGLE_SCOPE).toContain('https://www.googleapis.com/auth/drive.file');
     expect(GOOGLE_SCOPE).not.toContain('/auth/spreadsheets');
+    expect(GOOGLE_SCOPE).not.toMatch(/auth\/calendar(\.events)?(\s|$)/);
     expect(GOOGLE_SCOPE).not.toMatch(/\/auth\/drive(\s|$)/);
   });
 });
