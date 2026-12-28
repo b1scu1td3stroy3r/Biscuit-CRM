@@ -10,8 +10,9 @@
 
 import { BUSINESS_DETAILS_EVENT, BusinessDetails, DetailKey, loadInvoiceSettings, patchCompany, savedDetails, SHARED_DETAILS } from '../invoiceSettings';
 import type { SyncEngine } from './engine';
+import { saveOver, View } from './whoChanged';
 
-export const BUSINESS_DETAILS = 'businessDetails';
+export const BUSINESS_DETAILS = 'businessDetails' as const;
 const RECORD_ID = 'business-details';
 
 /** `at` says when each detail was last changed; one that isn't there was never shared. */
@@ -26,8 +27,10 @@ export const DETAIL_LABELS: Record<DetailKey, string> = {
 
 export function sharedDetails(engine: SyncEngine, spaceId: string): SharedDetails | null {
   const r = engine.get(RECORD_ID);
-  if (!r || r.spaceId !== spaceId || r.deleted) return null;
-  const d = r.data as any, out: SharedDetails = { values: {}, at: {}, by: String(d.by || 'Someone') };
+  return !r || r.spaceId !== spaceId || r.deleted ? null : readDetails(r.data);
+}
+export function readDetails(d: any): SharedDetails {
+  const out: SharedDetails = { values: {}, at: {}, by: String(d.by || 'Someone') };
   for (const k of SHARED_DETAILS) if (typeof d.at?.[k] === 'string') { out.values[k] = String(d.values?.[k] ?? '').slice(0, 2000); out.at[k] = d.at[k]; }
   return out;
 }
@@ -54,7 +57,7 @@ export interface Who { name: string; email?: string; mayChange: boolean; isMD: b
  * restoring an old backup can't bring old bank details back. A Finance or MD
  * device that joins with something different keeps it until they choose.
  */
-export async function followDetails(engine: SyncEngine, spaceId: string, seen: SeenDetails | undefined, who: Who, choice?: 'team' | 'mine'): Promise<{ seen?: SeenDetails; differs: DetailKey[] }> {
+export async function followDetails(engine: SyncEngine, spaceId: string, seen: SeenDetails | undefined, who: Who, view: View, choice?: 'team' | 'mine'): Promise<{ seen?: SeenDetails; differs: DetailKey[] }> {
   const saved = await savedDetails();
   const here: BusinessDetails = { ...saved.values };
   if (!seen) {
@@ -62,7 +65,7 @@ export async function followDetails(engine: SyncEngine, spaceId: string, seen: S
     const { company } = await loadInvoiceSettings();
     for (const k of SHARED_DETAILS) if (k !== 'email' && !here[k]) here[k] = (company[k] || '').trim();
   }
-  const team = sharedDetails(engine, spaceId);
+  const team = view.data && readDetails(view.data);
   const agreed: Partial<BusinessDetails> = {}, share: Partial<BusinessDetails> = {}, take: Partial<BusinessDetails> = {}, differs: DetailKey[] = [];
   for (const k of SHARED_DETAILS) {
     const h = here[k], t = team?.values[k], old = seen?.values[k];
@@ -94,7 +97,7 @@ export async function followDetails(engine: SyncEngine, spaceId: string, seen: S
     const next: SharedDetails = { values: { ...team?.values, ...share }, at: { ...team?.at }, by: who.name };
     // Later than the team's own, even if this computer's clock is behind.
     for (const k of Object.keys(share) as DetailKey[]) next.at[k] = new Date(Math.max(Date.now(), (Date.parse(team?.at[k] || '') || 0) + 1)).toISOString();
-    engine.put(spaceId, BUSINESS_DETAILS, RECORD_ID, next as any);
+    saveOver(engine, spaceId, BUSINESS_DETAILS, view, next as any);
   }
   return { seen: { values: { ...agreed, ...take, ...share }, at }, differs };
 }

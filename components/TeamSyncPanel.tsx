@@ -6,6 +6,7 @@
 import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
 import BooksFolder from './BooksFolder';
+import SettingsAsked from './SettingsAsked';
 import { useInMoney } from './InMoney';
 import { IN_MONEY_EVENT } from '../packages/storage/src/inMoney';
 import React, { useEffect, useState } from 'react';
@@ -371,6 +372,7 @@ export default function TeamSyncPanel() {
             {settings.provider === 'google' && !googleTeamSyncOn() ? 'Paused. Was set to sync through' : settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
             <button onClick={() => { if (settings.enabled && !window.confirm(`Stop sharing through “${settings.spaceName}” on this computer?\n\nNothing more is sent or received until you choose a space again. What you have here stays, and so does everything in the space.`)) return; saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
+          {settings.enabled && <SettingsAsked asks={status.asks ?? []} />}
           {settings.enabled && status.vat && (status.vat.differs ? (
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>
           ) : (
@@ -384,7 +386,7 @@ export default function TeamSyncPanel() {
                 <button onClick={() => act(async () => { await chooseDetails('mine'); })} disabled={busy} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Use these for the whole team</button>
               </div>
             </div>
-          ) : (
+          ) : !status.asks?.some((a) => a.kind === 'businessDetails') && (
             <p>Business name, address and bank details: the same for the whole team, last changed by {status.details.by}.</p>
           ))}
           {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
