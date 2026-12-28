@@ -76,7 +76,9 @@ export function mapQuery(n: Near, room: Room = roomFor(n)): string {
   const by = new Map<string, Set<string>>();
   for (const k of n.kinds) for (const [key, values] of BY.get(k)!.tags) by.set(key, new Set([...(by.get(key) ?? []), ...values.split('|')]));
   const around = `(around:${Math.round(n.miles * 1609.34)},${n.lat.toFixed(5)},${n.lon.toFixed(5)})`;
-  return `[out:json][timeout:${ROOM[room].s}][maxsize:${ROOM[room].mb * 1048576}];(${[...by].map(([key, v]) => `nwr["${key}"${v.size > 1 ? `~"^(${[...v].join('|')})$"` : `="${[...v][0]}"`}]["name"]${around};`).join('')});out tags center ${MOST_PLACES};`;
+  // A box just round the circle. Without it, the server looks at every electrician in Europe before it looks near here.
+  const up = (n.miles * 1.60934) / 111 + 0.001, across = up / Math.cos((n.lat * Math.PI) / 180), box = [n.lat - up, n.lon - across, n.lat + up, n.lon + across].map((x) => x.toFixed(4)).join();
+  return `[out:json][timeout:${ROOM[room].s}][maxsize:${ROOM[room].mb * 1048576}][bbox:${box}];(${[...by].map(([key, v]) => `nwr["${key}"${v.size > 1 ? `~"^(${[...v].join('|')})$"` : `="${[...v][0]}"`}]["name"]${around};`).join('')});out tags center ${MOST_PLACES};`;
 }
 
 const text = (v: unknown, max = 160) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -103,7 +105,8 @@ export function cleanPlaces(raw: any): { found: Place[]; full: boolean } {
 
 /** The map's volunteers are busy. It says how long to leave it. */
 class Busy extends Error { constructor(message: string, public wait: number) { super(message); } }
-const TRIES = 3;
+/** Seconds of waiting before giving up. On a bad day the map lets in about one try in five. */
+const PATIENCE = 120;
 const pause = (s: number, signal?: AbortSignal) => new Promise<void>((ok) => { if (signal?.aborted) return ok(); const t = setTimeout(ok, s * 1000); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
 
 async function ask(q: Record<string, string>, fetchImpl: typeof fetch): Promise<any> {
@@ -115,13 +118,14 @@ async function ask(q: Record<string, string>, fetchImpl: typeof fetch): Promise<
   return data;
 }
 export const findSpots = async (where: string, fetchImpl: typeof fetch = fetch): Promise<Spot[]> => (await ask({ where }, fetchImpl)).spots ?? [];
-/** When the map's busy, waits as long as it asks, a bit longer each time, and gives up after three goes. */
+/** When the map's busy, waits as long as it asks, a bit longer each time, and tries again for about two minutes at most. */
 export async function findNear(n: Near, fetchImpl: typeof fetch = fetch, o: { onWait?: (seconds: number) => void; signal?: AbortSignal; wait?: typeof pause } = {}): Promise<{ found: Place[]; full: boolean }> {
-  let d: any;
+  let d: any, waited = 0;
   for (let go = 1; ; go++) {
     try { d = await ask({ kinds: n.kinds.join(','), lat: String(n.lat), lon: String(n.lon), miles: String(n.miles) }, fetchImpl); break; } catch (e) {
-      if (!(e instanceof Busy) || go >= TRIES || o.signal?.aborted) throw e instanceof Busy && go >= TRIES ? new Error('The map is very busy. Biscuit tried three times. Try again in a few minutes, or look under Registered companies.') : e;
-      const s = e.wait * go;
+      if (!(e instanceof Busy) || o.signal?.aborted) throw e;
+      const s = Math.min(e.wait * go, 30);
+      if ((waited += s) > PATIENCE) throw new Error('The map is very busy. Biscuit kept trying for two minutes. Try again later, or look under Registered companies.');
       o.onWait?.(s);
       await (o.wait ?? pause)(s, o.signal);
       if (o.signal?.aborted) throw e;

@@ -19,7 +19,7 @@ import {
 } from '../packages/storage/src/making';
 import { cancelMake, draftOrders, holdParts, planMake, recordMade, retireRecipe, retireStation, saveRecipe, saveStation, stopMake, tickStep, undoMade } from '../packages/storage/src/makingStore';
 import { printHtml } from '../lib/printWindow';
-import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -30,7 +30,7 @@ const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
 const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const long = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} hr${Math.floor(m / 60) === 1 ? '' : 's'}${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ''}`);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const amount = (qty: number, unit?: string) => `${qty}${unit ? ` ${unit}` : ''}`;

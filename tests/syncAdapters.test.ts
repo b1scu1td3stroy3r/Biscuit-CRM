@@ -331,6 +331,19 @@ for (const p of providers) {
       const down = await store.listBatches(sales);
       expect(down.ok || down.error.kind).toBe('provider_outage');
     });
+
+    it('puts back its own files if they’re deleted or written over, for someone behind and someone new', async () => {
+      const cloud = new FakeCloud(), sales = cloud.space('Sales', { 'priya@acme.test': 'write', 'sam@acme.test': 'write' }); let t = 1_800_000_000_000;
+      const dev = (user: string, id: string) => new SyncEngine(p.store(cloud, user), newSyncState(id, user), () => (t += 1000));
+      const priya = dev('priya@acme.test', 'pr'), sam = dev('sam@acme.test', 'sa');
+      for (const n of [1, 2, 3, 4, 5]) { priya.put(sales, 'job', `j${n}`, { n }); await priya.sync(sales); if (n === 1) await sam.sync(sales); }
+      const file = (seq: number) => [...cloud.files.values()].find((f) => f.name === batchFileName('pr', seq))!;
+      cloud.files.delete(file(3).id); Object.assign(file(4), { author: 'sam@acme.test', body: '{}' });
+      await sam.sync(sales); expect(sam.list('job')).toHaveLength(2);
+      let n = 0; for (let i = 0; i < 4; i++) { await priya.sync(sales); n += await priya.mend(sales); t += 200_000; }
+      expect(n).toBe(2);
+      const fresh = dev('sam@acme.test', 'new'); for (const d of [sam, fresh]) { await d.sync(sales); expect(d.list('job').map((r) => (r.data as any).n).sort()).toEqual([1, 2, 3, 4, 5]); }
+    });
   });
 }
 
