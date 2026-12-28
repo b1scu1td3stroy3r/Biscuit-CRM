@@ -107,7 +107,7 @@ Everyone in Prospect, Lead, Callback or Winback is hot, warm or cold. Open the c
 
 It stops if they change their mind, turn down a quote or 30 days pass without an order.
 
-**Warm or cold** comes from points. Everyone starts at 25, 35 is warm, and points stop at 90.
+**Warm or cold** comes from points. Everyone starts at 25, 35 is warm, and points stop at 90. These are Biscuit's points. A director can change them, and add rules about your own fields: see [scoring leads your way](your-own-fields.md#scoring-leads-your-way).
 
 | What | Points |
 | :--- | ---: |

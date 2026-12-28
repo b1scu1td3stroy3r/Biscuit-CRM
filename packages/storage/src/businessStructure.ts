@@ -4,7 +4,9 @@
 // sales order it takes. Pure rules; saved under one settings key.
 
 import { cleanOwnFields, OwnField, ownFieldsProblem } from './ownFields';
+import { cleanScoring, LeadScoring, scoringProblem } from './leadScoring';
 import { rank, Tier } from './progression';
+import { cleanWorked, workedProblem, WorkedOut } from './workedOut';
 import { cleanCompetitors, Competitor, competitorsProblem } from './competitors';
 import { cleanPipelines, Pipeline, pipelinesProblem } from './pipelines';
 import { cleanLoyalty, Loyalty, loyaltyProblem } from './loyalty';
@@ -54,6 +56,10 @@ export interface BusinessStructure {
   leadSharing?: LeadSharing;
   /** The business's own fields on customers, jobs, stock and suppliers (ownFields.ts). */
   ownFields?: OwnField[];
+  /** Fields that work themselves out from others (workedOut.ts). The formulas, never the answers. */
+  workedOut?: WorkedOut[];
+  /** The business's own points for scoring leads (leadScoring.ts). Biscuit's until someone changes them. */
+  leadScoring?: LeadScoring;
 }
 
 /** Who can approve leave. A director or the MD always can. */
@@ -127,6 +133,8 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
   const territories = cleanTerritories(raw?.territories);
   const leadSharing = cleanSharing(raw?.leadSharing);
   const ownFields = cleanOwnFields(raw?.ownFields);
+  const workedOut = cleanWorked(raw?.workedOut);
+  const leadScoring = cleanScoring(raw?.leadScoring);
   return {
     shape,
     sites: Array.isArray(raw?.sites) ? raw!.sites.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : p.sites,
@@ -146,6 +154,8 @@ export function normaliseStructure(raw: Partial<BusinessStructure> | undefined |
     ...(territories.length ? { territories } : {}),
     ...(leadSharing ? { leadSharing } : {}),
     ...(ownFields.length ? { ownFields } : {}),
+    ...(workedOut.length ? { workedOut } : {}),
+    ...(leadScoring ? { leadScoring } : {}),
   };
 }
 
@@ -160,6 +170,10 @@ export function validateStructure(s: BusinessStructure): string[] {
   if (late) errs.push(late);
   const own = s.ownFields && ownFieldsProblem(s.ownFields);
   if (own) errs.push(own);
+  const sums = s.workedOut && workedProblem(s.workedOut, s.ownFields);
+  if (sums) errs.push(sums);
+  const scoring = s.leadScoring && scoringProblem(s.leadScoring, { own: s.ownFields ?? [], worked: s.workedOut ?? [] });
+  if (scoring) errs.push(scoring);
   const steps = s.salesSteps && stepsProblem(s.salesSteps, s.ownFields);
   if (steps) errs.push(steps);
   const rivals = s.competitors && competitorsProblem(s.competitors);

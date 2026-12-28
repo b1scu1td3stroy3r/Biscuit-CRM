@@ -7,6 +7,12 @@
 - It includes the harassment rules that changed on 30 October 2026, and asks for two people staff can tell, in case one is the problem.
 - It lists the official pages it's based on. Nobody legally qualified has checked it.
 
+**Formulas, and your own lead scoring** (28 December 2026)
+- Management → Business set-up: add fields that work themselves out, such as an area, a commission or the days until a renewal. They show on customers, jobs, stock and suppliers, and customers' ones work in groups, automations and downloads. ([guide](docs/your-own-fields.md#fields-that-work-themselves-out))
+- Score leads your way: change Biscuit's points, and add rules about your own fields. It shows who'd move before you save. Hot still only means someone's said they'll order.
+- A formula can't use a locked field, and gives no answer to anyone who can't see a cost it needs.
+- Get everyone onto this version first: saving the set-up from an older one would remove formulas and scoring.
+
 **A health and safety course to start from** (28 December 2026)
 - Staying safe at work: six short lessons and a quiz, on the dangers that hurt people most and what to do if someone's hurt. Fill in your own first aider, meeting point and main dangers. ([guide](docs/courses.md))
 - It lists the official pages it's based on. No health and safety professional has checked it, and it doesn't replace showing people the job.

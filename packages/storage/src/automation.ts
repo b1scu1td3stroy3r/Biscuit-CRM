@@ -119,7 +119,7 @@ export interface AutomationRun {
   updatedAt: string;
 }
 
-export interface World { contacts: Contact[]; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Callers nobody has got back to (missedCalls.ts). */ missed?: Missed[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
+export interface World { contacts: Contact[]; /** The business's own way of scoring leads. */ scoring?: import('./leadScoring').ScoreBook; quotes: Quote[]; invoices: Invoice[]; tickets: CustomerTicket[]; calls: CallLog[]; enquiries?: Enquiry[]; /** Callers nobody has got back to (missedCalls.ts). */ missed?: Missed[]; /** Who's in a group, or null if it's gone or has something wrong with it. */ inGroup?: (groupId: string) => Contact[] | null }
 
 /** More new matches than this in one go is an import or a first sync, not a day's work. */
 export const SURGE = 25;

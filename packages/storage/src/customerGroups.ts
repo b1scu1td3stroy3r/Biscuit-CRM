@@ -9,6 +9,7 @@
 // It must never mean everybody.
 
 import type { Contact } from './db';
+import { dayOf, withWorked, workedFields } from './workedOut';
 import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
 import { newRecordId } from './contract/ids';
 import { belongsTo, CREDIT_METHOD, daysOverdue, Invoice, invoiceTotals, isOpen } from './invoicing';
@@ -155,6 +156,9 @@ export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now
     if (x && i.contactId !== undefined && (!last.get(i.contactId) || x.receivedAt > last.get(i.contactId)!.receivedAt)) last.set(i.contactId, x);
   }
 
+  // `fields` can include ones that work themselves out; `scoring` has their formulas.
+  const sums = new Set(workedFields(r.scoring?.worked, 'customer').map((f) => f.id)), answers = new Map<number, Record<string, unknown>>();
+  const valuesOf = (c: Contact) => { let v = answers.get(c.id!); if (!v) answers.set(c.id!, (v = withWorked('customer', c, r.scoring!, dayOf(now)))); return v; };
   const holds = (c: Contact, x: Rule): boolean => {
     const purchases = (days: number | null) => invoicesOf(c).filter((i) => billed(i) >= since(days) && !undone(i));
     switch (x.kind) {
@@ -174,7 +178,7 @@ export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now
       case 'added': return (!!c.createdAt && now - Date.parse(c.createdAt) <= x.days * DAY) === x.is;
       case 'place': return [c.billingAddress, c.shippingAddress].some((a) => flat(a).includes(flat(x.text))) === x.is;
       case 'survey': { const s = last.get(c.id!)?.score; return s !== undefined && (x.said === 'happy' ? s >= 4 : s <= 2); }
-      case 'own': { const f = r.fields?.find((y) => y.id === x.field); return !!f && testHolds(x, f, c.customFields, now); }
+      case 'own': { const f = r.fields?.find((y) => y.id === x.field); return !!f && testHolds(x, f, sums.has(f.id) ? valuesOf(c) : c.customFields, now); }
       default: return false;
     }
   };
