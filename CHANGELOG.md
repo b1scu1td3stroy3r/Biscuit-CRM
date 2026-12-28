@@ -29,6 +29,10 @@
 - Signing in on a page opened before an update crashed, and "Try again" couldn't help. It now loads the page again, once.
 - Every change to Biscuit is now checked in a real browser before it can go live: every screen, an invoice through to its payment, and a backup restored into an empty browser.
 
+**Team sync can work with two folders** (28 December 2026)
+- Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
+- If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
+
 **Tried with a screen reader** (28 December 2026)
 - Biscuit was used with Orca, a real screen reader, and no mouse: adding a customer, invoices, quotes, tasks, money and the Display settings. These came out of it.
 - About 80 tabs and filters, such as **Overdue** on Invoices, only showed which one was on by its colour. Now it's said too.
@@ -108,7 +112,7 @@
 - Every kind of record that team sync shares now says which folder it will belong in, and the sync engine refuses to send one to the wrong place. Teams still have one folder, and nothing looks different. See [the plan](docs/folders-plan.md).
 
 **Team sync asks only for what's new** (28 December 2026)
-- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It hasn't been tried on real accounts.
+- On Google and Microsoft, Biscuit used to list every change file in the shared folder each minute. Now it mostly asks for what's changed since last time, so a folder with a lot of changes should stay quick. It works on a real SharePoint site, but hasn't been tried on a real Google account.
 - It checks itself against the whole folder every 10 minutes, and goes back to the old way wherever the shortcut leaves something out.
 - On Google, a file whose contents were changed after Biscuit listed it is refused, so it can't pass as a colleague's.
 - The live check says whether it works on your account. See [how it works](docs/sync-and-access.md#asking-only-for-whats-new).

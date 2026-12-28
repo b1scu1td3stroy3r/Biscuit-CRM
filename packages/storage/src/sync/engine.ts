@@ -158,6 +158,11 @@ export class SyncEngine {
     if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit stopped a record going to the wrong shared folder (${entityType}).`);
   }
 
+  /** False only for a kind that's known to belong in another space. One from a newer Biscuit is left where it arrived. */
+  belongs(spaceId: string, entityType: string): boolean {
+    try { return !this.holds || this.holds(spaceId, entityType); } catch { return true; }
+  }
+
   /** The files last listed in each space, and how many of its own this device had written by then. */
   private readonly seen = new Map<string, { files: BatchRef[]; written: number }>();
 
@@ -686,7 +691,8 @@ export class SyncEngine {
   private saidBetween(spaceId: string, lo: string, hi: string): RecordChange[] {
     const mine = `-${this.state.deviceId}`, out: RecordChange[] = [], before = (v: string) => !hi || v < hi, here = (v: string) => v.endsWith(mine) && v > lo && before(v);
     for (const r of Object.values(this.state.records)) {
-      if (r.spaceId !== spaceId) continue;
+      // Never writes down again what belongs in another folder.
+      if (r.spaceId !== spaceId || !this.belongs(spaceId, r.entityType)) continue;
       const replaced = Object.keys(this.state.superseded[r.id] ?? {}).filter(before), heads = [r, ...r.conflicts].filter((h) => here(h.version));
       if (!heads.length && !replaced.some(here)) continue;
       const change = (c: Pick<RecordChange, 'op' | 'version'> & Partial<RecordChange>): RecordChange => ({ mutationId: newRecordId(), entityType: r.entityType, id: r.id, baseVersion: null, ...c });
@@ -729,7 +735,9 @@ export class SyncEngine {
       }
     }
     const there = new Set(summaries.value.filter((s) => s.deviceId === me && s.upTo === upTo && s.author === author).map((s) => `${s.part}/${s.parts}`));
-    for (const part of inParts(me, upTo, sumUp(me, changes))) {
+    // An old file may have things in it that belong in another folder now.
+    const ours = changes.filter((c) => this.belongs(spaceId, c.entityType));
+    for (const part of inParts(me, upTo, sumUp(me, ours))) {
       if (there.has(`${part.part}/${part.parts}`)) continue; // written before a crash, from the same files
       const res = await store.writeSummary(spaceId, part);
       if (!res.ok && res.error.kind !== 'conflict') return false;
