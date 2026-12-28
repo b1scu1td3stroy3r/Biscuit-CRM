@@ -5,6 +5,7 @@
 // posting by itself would need each business to be approved by each network,
 // and some charge for it. Pure functions; saving is in socialPostStore.ts.
 
+import { locale } from './country';
 import { tagOf, Visits } from './visits';
 import type { Enquiry } from './webFormStore';
 import type { WebForm } from './webForms';
@@ -99,7 +100,7 @@ export interface Check { stop: string[]; note: string[]; used: number }
 export function check(p: SocialPost, net: NetId, pics: Pick<SocialPic, 'alt'>[], forms: Pick<WebForm, 'url'>[]): Check {
   const n = netOf(net), text = textFor(p, net, forms), used = lengthOn(net, text), tags = hashtags(text).length, stop: string[] = [], note: string[] = [];
   if (!text && !pics.length) stop.push('Write something, or add a picture.');
-  if (used > n.limit) stop.push(`${(used - n.limit).toLocaleString('en-GB')} too long for ${n.name}.`);
+  if (used > n.limit) stop.push(`${(used - n.limit).toLocaleString(locale())} too long for ${n.name}.`);
   if (n.tags && tags > n.tags) stop.push(`${n.name} allows ${n.tags} hashtags, and this has ${tags}.`);
   if (n.needsPic && !pics.length) stop.push(`${n.name} needs a picture or video.`);
   if (pics.length > n.pics) note.push(`${n.name} takes ${n.pics} picture${n.pics === 1 ? '' : 's'}, so use the first${n.pics === 1 ? '' : ` ${n.pics}`}.`);

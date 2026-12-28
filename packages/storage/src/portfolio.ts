@@ -3,6 +3,7 @@
 // Every project on one page: how far along, what it's cost against its budget,
 // and which need somebody's attention, always with the reasons. Rules only.
 
+import { locale } from './country';
 import { pointingAt } from './boardApps';
 import { startField } from './roadmap';
 import { deadlineField, dueOn, Field, isDone, isLate, optionOf, Ref, statusFields, WorkBoard, WorkItem } from './workBoards';
@@ -34,7 +35,7 @@ const isCost = (f: Field) => f.type === 'money' && /\b(costs?|spent|spend)\b/i.t
 /** Boards of projects: something with an end, and progress or a budget to measure. A list of vans has neither. */
 export const isProjectBoard = (b: Pick<WorkBoard, 'fields'>) => !!deadlineField(b) && (!!progressField(b) || !!budgetField(b));
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const DAY = 86_400_000;
 /** This far behind where the calendar says is worth mentioning. */
 const BEHIND = 20;

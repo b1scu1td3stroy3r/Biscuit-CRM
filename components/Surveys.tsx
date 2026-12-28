@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check, Mail, PhoneCall, Plus, RefreshCw, Star, Trash2, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { openTicket } from '../packages/storage/src/customerTickets';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -21,7 +22,7 @@ import { ConnectRelay } from './WebForms';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
 const card = 'p-4 rounded-xl border border-slate-800 bg-slate-900/60';
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const nameOf = (c: Contact) => c.company || c.name;
 const tone = (n: number) => (n <= 2 ? 'text-rose-300' : n === 3 ? 'text-amber-300' : 'text-emerald-300');
 

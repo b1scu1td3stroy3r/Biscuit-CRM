@@ -7,6 +7,7 @@
 //
 // Biscuit can't see either app, so nothing counts as sent until someone says so.
 
+import { locale, monthFirst } from './country';
 import type { Said } from './customerInbox';
 import { newRecordId } from './contract/ids';
 import { Contact, db } from './db';
@@ -25,7 +26,7 @@ export const LINK_MAX = 2000;
 
 /** WhatsApp, on the customer's chat, with the words ready. */
 export function whatsappLink(phone: string, text: string): string {
-  if (text.length > LINK_MAX) throw new Error(`WhatsApp can only be opened with up to ${LINK_MAX.toLocaleString('en-GB')} characters. Shorten it, or send it in two.`);
+  if (text.length > LINK_MAX) throw new Error(`WhatsApp can only be opened with up to ${LINK_MAX.toLocaleString(locale())} characters. Shorten it, or send it in two.`);
   const links = textLinks(toE164(phone) ?? '', text);
   if (!links) throw new Error('That phone number doesn’t look right. Check it on their record.');
   return links.whatsapp;
@@ -56,8 +57,8 @@ export function readPasted(raw: string): PastedChat | null {
     if (on) found.push(on);
   }
   if (!found.length) return null;
-  // Day first, unless a date in here can only be read the American way.
-  const american = found.some((f) => f.d[1] > 12 && f.d[0] <= 12);
+  // The way the company's country writes dates, unless one in here can only be read the other way.
+  const american = found.some((f) => f.d[1] > 12 && f.d[0] <= 12) || (monthFirst() && !found.some((f) => f.d[0] > 12 && f.d[1] <= 12));
   const lines = found.flatMap((f, n): ChatLine[] => {
     const [y, mo, d] = f.d[0] > 31 ? f.d : american ? [f.d[2], f.d[0], f.d[1]] : [f.d[2], f.d[1], f.d[0]];
     const h = f.pm ? (f.t[0] % 12) + (f.pm === 'p' ? 12 : 0) : f.t[0], at = new Date(y < 100 ? 2000 + y : y, mo - 1, d, h, f.t[1]);

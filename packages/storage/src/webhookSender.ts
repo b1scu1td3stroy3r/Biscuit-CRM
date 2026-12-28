@@ -5,6 +5,7 @@
 // with the same ID, so the other app can tell. It's never lost: it waits here
 // until it's delivered or a person gives up on it.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { automationDevice } from './automationRunner';
 import { newRecordId } from './contract/ids';
@@ -107,7 +108,7 @@ async function look(now: Date): Promise<void> {
     await db.transaction('rw', [db.webhooks, db.webhookSends, db.contacts, db.quotes, db.invoices, db.customerTickets], async () => {
       const h = await db.webhooks.get(id);
       if (!h || !hookRunsHere(h)) return;
-      const all = happened(h.events, await world(), at.slice(0, 10), h.contactDetails), seen = new Set(h.seen);
+      const all = happened(h.events, await world(), dayHere(at), h.contactDetails), seen = new Set(h.seen);
       const fresh = all.filter((x) => !seen.has(x.key));
       if (!fresh.length && all.length === seen.size) return;
       await db.webhooks.update(id, { seen: all.map((x) => x.key) });

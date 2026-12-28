@@ -6,13 +6,14 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Building2, ExternalLink, Info, RefreshCw, Search } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, CompanyFound, findCompanies, inTrouble, lookUpCompany, notices, sayStatus, trades } from '../packages/storage/src/companyFacts';
 import { saveCompany, savedCompany } from '../packages/storage/src/companyCheck';
 import { Contact, db } from '../packages/storage/src/db';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
-const day = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (d: string) => new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const today = () => new Date().toLocaleDateString('en-CA');
 
 export function CompanyFactsList({ facts: f, calledHere }: { facts: CompanyFacts; calledHere?: string }) {

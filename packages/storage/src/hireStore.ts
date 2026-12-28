@@ -3,6 +3,7 @@
 // Saves what's for hire and who's hired it. Whether something's free is checked
 // in the same transaction that books it, so two tabs can't both take the last one.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { Hire, HireInput, HireItem, billedTo, chargedTo, hireDays, hireLines, hireProblem, itemProblem } from './hire';
@@ -11,7 +12,7 @@ import { randomRef } from './refs';
 import type { VatCode } from './vat';
 
 const now = () => new Date().toISOString();
-export const ukToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+export const ukToday = () => dayHere();
 
 export async function saveHireItem(i: Pick<HireItem, 'name' | 'quantity' | 'dayRate' | 'weekRate' | 'notes' | 'retired'>, id?: string): Promise<HireItem> {
   const problem = itemProblem(i);

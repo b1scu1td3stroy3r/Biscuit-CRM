@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, Pause, Pencil, Play, Plus, ShieldCheck, SkipForward, Trash2 } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { Agent, CallCampaign, campaignProblems, CampaignPerson, deleteCampaign, isScreened, leaveOut, newCampaign, Next, nextToRing, PersonResult, progressOf, RESULT_LABEL, saveCampaign, SCREEN_DAYS, setCampaignState, setScreened, whoToRing } from '../packages/storage/src/callCampaigns';
 import { callFigures, through } from '../packages/storage/src/callFigures';
@@ -20,7 +21,7 @@ const quiet = `${btn} border border-slate-700 text-slate-200 hover:bg-slate-800`
 const main = `${btn} bg-emerald-600 text-white hover:bg-emerald-500`;
 const input = 'w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 focus:border-emerald-400 focus:outline-hidden';
 const label = 'block space-y-1 text-xs text-slate-300';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const uk = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 
 /** Why nobody's being rung now, in words. */

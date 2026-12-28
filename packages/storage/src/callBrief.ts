@@ -4,6 +4,7 @@
 // be careful about and what to ask. Fixed rules on the records already here. No
 // AI, nothing is sent anywhere, and nothing is saved.
 
+import { locale } from './country';
 import type { BoardTask, CallLog, Contact } from './db';
 import { NEXT_STEPS, planFollowUp } from './callFollowUp';
 import type { Action, Scorecard } from './callReview';
@@ -45,7 +46,7 @@ export interface Brief {
   past: Past[];
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const uk = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d\d-\d\d/.test(s) && !Number.isNaN(Date.parse(s));
 const ago = (d: string, today: string) => { const n = daysBetween(d.slice(0, 10), today); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };

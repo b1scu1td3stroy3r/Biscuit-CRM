@@ -4,6 +4,7 @@
 // people who are already here.
 
 import type { Contact } from './db';
+import { here } from './country';
 import { isEmail } from './mailer';
 
 type Details = Pick<Contact, 'name'> & Partial<Pick<Contact, 'company' | 'email' | 'phone'>>;
@@ -11,11 +12,12 @@ type Details = Pick<Contact, 'name'> & Partial<Pick<Contact, 'company' | 'email'
 const text = (s?: string) => String(s ?? '').trim().replace(/\s+/g, ' ');
 const low = (s?: string) => text(s).toLowerCase();
 
-/** The same number however it's typed: "+44 1632 960300" and "01632 960300". */
+/** The same number however it's typed: "+44 1632 960300" and "01632 960300", or "+1 212 555 0123" and "(212) 555-0123". */
 export function plainPhone(s?: string): string {
   const typed = text(s).replace(/(?:ext\.?|x)\s*\d+$/i, '');
   const digits = typed.replace(/\(0\)/g, '').replace(/\D/g, '');
-  return typed.startsWith('+44') || digits.startsWith('0044') ? `0${digits.replace(/^(00)?44/, '')}` : digits;
+  const { code, trunk, abroad, min } = here().phone, rest = typed.startsWith('+') ? digits : digits.startsWith(abroad) ? digits.slice(abroad.length) : !trunk && digits.length === min ? digits : '';
+  return rest.startsWith(code) ? trunk + rest.slice(code.length) : digits;
 }
 
 /** Tidied up, with stray spaces gone. */

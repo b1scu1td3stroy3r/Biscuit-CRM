@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { moment } from '../packages/storage/src/booking';
 import { CustomerTicket, db } from '../packages/storage/src/db';
 import { normaliseStructure, preset, validateStructure } from '../packages/storage/src/businessStructure';
 import { giveTicket, moveTicket, openTicket, recordReply, setWaiting } from '../packages/storage/src/customerTickets';
 import { afterMinutes, alertsFor, cleanTargets, nextClock, openMinutes, results, share, showDue, standing, startingTargets, targetsProblem } from '../packages/storage/src/ticketTargets';
 
-// Local times throughout, as the business reads its own clock.
-const at = (d: number, h = 0, m = 0, month = 1) => new Date(2027, month - 1, d, h, m).getTime();
+// UK times throughout, whatever the computer running this is set to, because a business in the UK goes by UK time.
+const at = (d: number, h = 0, m = 0, month = 1) => moment(new Date(Date.UTC(2027, month - 1, d)).toISOString().slice(0, 10), h * 60 + m);
 const iso = (n: number) => new Date(n).toISOString();
 const T = startingTargets(iso(at(1)));
 const none = new Set<string>();
@@ -28,7 +29,7 @@ describe('counting open hours', () => {
   });
   it('a day is still 9 to 5 when the clocks change', () => {
     // UK clocks go forward on 28 March 2027 and back on 31 October.
-    for (const [m, d] of [[3, 26], [10, 29]] as const) expect(openMinutes(at(d, 9, 0, m), new Date(2027, m - 1, d + 3, 17).getTime(), T, none)).toBe(960);
+    for (const [m, d] of [[3, 26], [10, 29]] as const) expect(openMinutes(at(d, 9, 0, m), at(d + 3, 17, 0, m), T, none)).toBe(960);
   });
 });
 

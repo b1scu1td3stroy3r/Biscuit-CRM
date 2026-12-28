@@ -26,7 +26,7 @@ Biscuit won't put one person in two places at once. Everything else is a warning
 
 These are the usual limits for people over 18, checked against GOV.UK on 27 December 2026: [rest breaks](https://www.gov.uk/rest-breaks-work) and [weekly hours](https://www.gov.uk/maximum-weekly-working-hours). Biscuit doesn't know anyone's age. Under-18s have stricter limits, including 8 hours a day and 40 a week. It isn't legal advice.
 
-Hours are worked out on UK time, so a night when the clocks change comes out an hour longer or shorter.
+Hours are worked out on [your business's clock](countries.md#time-zones), so a night when the clocks change comes out an hour longer or shorter.
 
 ## Who can see it
 

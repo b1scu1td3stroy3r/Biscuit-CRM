@@ -12,11 +12,13 @@
 //   another (homeCurrency.ts). Fields named GBP hold that; differences between the rate at issue and the
 //   amount that actually lands in the bank go to an exchange gains/losses account
 
-import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from './vat';
+import { country, here, locale, taxWord } from './country';
+import { ownTax } from './taxRates';
+import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor, taxLabel, usualCode, VAT_CODES } from './vat';
 import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
 import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
 import type { JournalEntry } from './db';
-import { booksInPounds, home, isHome } from './homeCurrency';
+import { home, isHome, ukTax } from './homeCurrency';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 export type Currency = string;
@@ -177,7 +179,7 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
     termsDays: p.termsDays ?? 30,
     currency: p.currency || home(),
     fxRate: 1,
-    lines: p.lines?.length ? p.lines : [{ description: '', quantity: 1, unitPrice: 0, vatCode: p.vatCode ?? 'standard' }],
+    lines: p.lines?.length ? p.lines : [{ description: '', quantity: 1, unitPrice: 0, vatCode: p.vatCode ?? usualCode() }],
     status: 'draft',
     payments: [],
     reminders: [],
@@ -191,12 +193,20 @@ export function newDraft(p: { customerName: string; customerEmail: string; billi
  * What a new line starts on. Only a VAT-registered business may charge VAT, so
  * without a VAT number it starts with none.
  */
-export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => (!booksInPounds() ? 'exempt' : !company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
+export const startingVat = (company?: Pick<CompanyDetails, 'vatNumber'>, customer?: { taxCode?: string }): VatCode => (!ukTax() ? customerTax(customer) ?? usualCode() : !company || company.vatNumber?.trim() ? 'standard' : 'outside_scope');
 /** What a stock item is sold with. Its own rate only counts for a business that charges VAT. */
-export const stockVat = (item?: { vatCode?: VatCode }, company?: Pick<CompanyDetails, 'vatNumber'>): VatCode => { const usual = startingVat(company); return usual === 'standard' && item?.vatCode ? item.vatCode : usual; };
+export const stockVat = (item?: { vatCode?: VatCode }, company?: Pick<CompanyDetails, 'vatNumber'>, customer?: { taxCode?: string }): VatCode => { const always = customerTax(customer); if (always) return always; const usual = startingVat(company); return (usual === 'standard' || (!ukTax() && VAT_CODES.some((c) => c.code === item?.vatCode))) && item?.vatCode ? item.vatCode : usual; };
+/** What a customer is always charged, such as another state's rate or none. Only while it's one of the business's rates. */
+export const customerTax = (c?: { taxCode?: string }): VatCode | undefined => (!ukTax() ? VAT_CODES.find((x) => x.code === c?.taxCode)?.code : undefined);
 /** Says so if VAT is about to be charged with no VAT number saved, or left off by a business that has one. */
 export function vatProblem(lines: Pick<InvoiceLine, 'vatCode' | 'quantity' | 'unitPrice'>[], company?: Pick<CompanyDetails, 'vatNumber'>): string | null {
   if (!company) return null;
+  if (!ukTax()) {
+    const old = lines.find((l) => ownTax(l.vatCode) && !VAT_CODES.some((c) => c.code === l.vatCode));
+    if (old) return `“${taxLabel(old.vatCode)}” isn’t one of your rates any more. Choose another, unless this was agreed before it changed.`;
+    const { taxNumber } = here();
+    return country() !== 'XX' && taxNumber && !company.vatNumber?.trim() && lines.some((l) => rateFor(l.vatCode) > 0) ? `This adds ${taxWord()}, but there’s no ${taxNumber} in your invoice settings. Invoices there usually have to show it.` : null;
+  }
   if (company.vatNumber?.trim()) {
     return lines.some((l) => l.vatCode === 'outside_scope' && l.quantity * l.unitPrice !== 0) ? 'Your business has a VAT number, but this has a line with no VAT on it. Choose the line’s VAT rate, unless it really is outside the scope of VAT.' : null;
   }
@@ -204,7 +214,7 @@ export function vatProblem(lines: Pick<InvoiceLine, 'vatCode' | 'quantity' | 'un
 }
 
 /** A draft invoice for a won deal. */
-export function draftFromDeal(contact: { id?: number; syncId?: string; name: string; company?: string; email: string; billingAddress?: string; dealValue?: number; leadSource?: string; source?: string; currency?: string }, termsDays = 30, vatCode: VatCode = 'standard'): Invoice {
+export function draftFromDeal(contact: { id?: number; syncId?: string; name: string; company?: string; email: string; billingAddress?: string; dealValue?: number; leadSource?: string; source?: string; currency?: string }, termsDays = 30, vatCode: VatCode = usualCode()): Invoice {
   return newDraft({
     contactId: contact.id,
     contactSyncId: contact.syncId,
@@ -245,7 +255,7 @@ export interface AmountDue<C> {
  * What customers owe, one row for each invoice, longest overdue first. A deal's
  * value only counts while it has no invoice: after that the invoice says what's owed.
  */
-export function amountsDue<C extends { id?: number; syncId?: string; name: string; company?: string; dealValue?: number; currency?: string; invoiceStatus?: string; invoiceNumber?: string }>(contacts: C[], invoices: Invoice[], today: string, dealVat: VatCode = 'standard'): AmountDue<C>[] {
+export function amountsDue<C extends { id?: number; syncId?: string; name: string; company?: string; dealValue?: number; currency?: string; invoiceStatus?: string; invoiceNumber?: string }>(contacts: C[], invoices: Invoice[], today: string, dealVat: VatCode = usualCode()): AmountDue<C>[] {
   const rank = (i: Invoice) => (isOpen(i) ? 0 : 1);
   const rows: AmountDue<C>[] = invoices
     .filter((i) => (isOpen(i) || i.status === 'draft') && invoiceTotals(i).balance > 0)
@@ -316,7 +326,7 @@ export function invoiceGaps(inv: Pick<Invoice, 'billingAddress'>, company: Compa
  * so say so when that could be the wrong VAT period.
  */
 export function lateInvoiceNote(inv: Pick<Invoice, 'supplyDate' | 'lines'>, company: Pick<CompanyDetails, 'vatNumber'>, today: string): string | null {
-  if (!company.vatNumber?.trim() || !inv.supplyDate || !inv.lines.some((l) => rateFor(l.vatCode) > 0) || daysBetween(inv.supplyDate, today) <= 14) return null;
+  if (!ukTax() || !company.vatNumber?.trim() || !inv.supplyDate || !inv.lines.some((l) => rateFor(l.vatCode) > 0) || daysBetween(inv.supplyDate, today) <= 14) return null;
   return 'You supplied this more than 14 days ago, so its VAT normally belongs to the supply date. Biscuit records it on the invoice date: if that’s in a different VAT period, check with your accountant.';
 }
 
@@ -462,7 +472,7 @@ export function reminderDue(inv: Invoice, rules: ReminderRule[], today: string):
 
 function fmt(n: number, currency: string) {
   try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n);
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency }).format(n);
   } catch {
     return `${currency} ${n.toFixed(2)}`;
   }
@@ -475,7 +485,7 @@ export function formatMoney(n: number, currency: string): string {
 /** A price each, which can be a fraction of a penny after a discount. */
 export function formatUnitPrice(n: number, currency: string): string {
   try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 4 }).format(n);
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: 4 }).format(n);
   } catch {
     return `${currency} ${n}`;
   }
@@ -537,9 +547,18 @@ export function reminderEmail(inv: Invoice, stage: ReminderStage, company: Compa
   };
 }
 
+/** "Sort code 12-34-56   Account 12345678", in the words used where the company is. Empty if it's not all there. */
+export function localAccount(c: Pick<CompanyDetails, 'sortCode' | 'accountNumber'>, gap = '   '): string {
+  const { bankCode, ibanOnly } = here();
+  if (!c.accountNumber || ibanOnly || (bankCode && !c.sortCode)) return '';
+  return `${bankCode ? `${bankCode} ${c.sortCode}${gap}` : ''}Account ${c.accountNumber}`;
+}
+
 function payLine(inv: Invoice, c: CompanyDetails): string {
   const bits = [`Please pay by bank transfer quoting ${inv.number}`];
-  if (c.sortCode && c.accountNumber && inv.currency === 'GBP') bits.push(`to sort code ${c.sortCode}, account ${c.accountNumber}${c.bankName ? ` (${c.bankName})` : ''}`);
+  // Another currency usually has to go to the IBAN.
+  const local = inv.currency === here().currency ? localAccount(c, ', ') : '';
+  if (local) bits.push(`to ${/^[A-Z]{2}/.test(local) ? local : local[0].toLowerCase() + local.slice(1)}${c.bankName ? ` (${c.bankName})` : ''}`.replace(', Account', ', account'));
   else if (c.iban) bits.push(`to IBAN ${c.iban}${c.bic ? `, BIC ${c.bic}` : ''}`);
   const card = inv.payLink && !inv.payLink.closed && inv.payLink.amount === invoiceTotals(inv).balance ? `\n\nOr pay by card: ${inv.payLink.url}` : '';
   return `${bits.join(' ')}.${card}`;
@@ -547,7 +566,7 @@ function payLine(inv: Invoice, c: CompanyDetails): string {
 
 export function ukDate(iso?: string): string {
   if (!iso) return '';
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 // ---------------------------------------------------------------- credit holds

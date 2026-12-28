@@ -2,6 +2,7 @@
 // Saves training modules and assignments; completion pays XP once per cycle and
 // records a training compliance entry so expiries show up in HR reminders.
 
+import { dayHere } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { canOpen, Lesson, minutesToRead, nextLesson } from './courses';
@@ -11,7 +12,7 @@ import { awardXp } from './progressionStore';
 import { saveCompliance } from './peopleOpsStore';
 
 const now = () => new Date().toISOString();
-const today = () => now().slice(0, 10);
+const today = () => dayHere();
 
 const tidy = (q: QuizQuestion): QuizQuestion => ({ ...q, q: q.q.trim(), options: q.options.map((o) => o.trim()), why: q.why?.trim() || undefined });
 

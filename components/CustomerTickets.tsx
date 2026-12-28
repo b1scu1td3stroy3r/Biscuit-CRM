@@ -4,6 +4,7 @@
 // Used on the Customer Services desk and as that department's board.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { locale } from '../packages/storage/src/country';
 import { SuggestedArticles } from './HelpArticles';
 import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
@@ -174,7 +175,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
             {shown.status !== 'Resolved' && <label className="flex items-center gap-2 text-xs text-slate-400">With <select value={shown.assignedTo || ''} onChange={(e) => { if (e.target.value) act(() => giveTicket(shown.id, e.target.value, me)); }} className={`${field} !w-auto`}>{!shown.assignedTo && <option value="">Nobody yet</option>}{[...new Set([...(shown.assignedTo ? [shown.assignedTo] : []), ...people])].map((p) => <option key={p}>{p}</option>)}</select></label>}
             {shown.status !== 'Resolved' && <SuggestedArticles text={shown.description} />}
             <ol className="space-y-1 border-l border-slate-800 pl-3 text-[11px] text-slate-400">
-              {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-GB')}, {h.by}: {h.text}</li>)}
+              {shown.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString(locale())}, {h.by}: {h.text}</li>)}
             </ol>
             <RecordTalk key={shown.id} kind="ticket" id={shown.id} />
             <label className="block text-[11px] text-slate-400 space-y-1">Note{shown.status !== 'Resolved' ? ' (needed to resolve it)' : ''}

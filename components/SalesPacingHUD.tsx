@@ -3,12 +3,13 @@
 
 import React from 'react';
 import { TrendingUp } from 'lucide-react';
+import { locale, taxWord } from '../packages/storage/src/country';
 import type { KPIMetric, TeamKPI } from '../packages/storage/src/db';
 import { achieved, dayOf, paceOf, period, progress, targetFor } from '../packages/storage/src/targets';
 import { useTargets } from './useTargets';
 import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const few = (n: number) => (n >= 10 ? String(Math.ceil(n)) : String(Math.ceil(n * 10) / 10));
 
 export function SalesPacingHUD({ currentUser }: { currentUser: string }) {
@@ -40,7 +41,7 @@ export function SalesPacingHUD({ currentUser }: { currentUser: string }) {
       </div>
       <dl className="grid grid-cols-2 gap-3 pt-3 lg:grid-cols-4">
         {tile('Sales won', `${sales.done ?? 0}${sales.t ? ` of ${sales.target}, ${whose(sales.t)}` : ''}`, need(sales, few))}
-        {tile('Worth, before VAT', `${gbp(value.done ?? 0)}${value.t ? ` of ${gbp(value.target)}, ${whose(value.t)}` : ''}`, need(value, gbp))}
+        {tile(`Worth, before ${taxWord()}`, `${gbp(value.done ?? 0)}${value.t ? ` of ${gbp(value.target)}, ${whose(value.t)}` : ''}`, need(value, gbp))}
         {tile('Calls made', String(dials), all && dials ? `${few(dials / all)} for each sale` : 'By the sales team')}
         {tile('Reached a decision maker', dials ? `${reached} (${Math.round((reached / dials) * 100)}%)` : '0', minutes ? `${few(minutes)} minutes each on average` : 'None timed yet')}
       </dl>

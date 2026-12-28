@@ -6,7 +6,7 @@ It needs your [relay](../workers/webhook-relay/README.md#deploy) at its latest v
 
 ## Set one up
 
-1. **New event.** Say what it is, when, where, and how many places there are. Times are UK time.
+1. **New event.** Say what it is, when, where, and how many places there are. Times are on [your business's clock](countries.md#time-zones).
 2. Choose the most places one person can book, and when booking stops.
 3. **Save and put it on the web**, then share its link. **Coming events** on [your website](website.md) lists it too.
 

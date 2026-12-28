@@ -62,7 +62,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export function lineTotals(l: QuoteLine) {
   const gross = l.quantity * l.unitPrice;
   const net = r2(gross * (1 - (l.discountPct || 0) / 100));
-  const vat = r2(net * rateFor(l.vatCode) / 100);
+  const vat = splitNet(net, l.vatCode).vat;
   const cost = l.unitCost != null ? r2(l.unitCost * l.quantity) : null;
   return { list: r2(gross), net, vat, cost };
 }

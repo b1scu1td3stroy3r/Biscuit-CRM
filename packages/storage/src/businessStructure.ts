@@ -3,6 +3,7 @@
 // and purchase orders need someone senior to approve them, and which kinds of
 // sales order it takes. Pure rules; saved under one settings key.
 
+import { locale } from './country';
 import { cleanOwnFields, OwnField, ownFieldsProblem } from './ownFields';
 import { cleanScoring, LeadScoring, scoringProblem } from './leadScoring';
 import { rank, Tier } from './progression';
@@ -89,9 +90,9 @@ export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
 
 export const RULE_LABEL: Record<RuleKind, (t: number) => string> = {
   quote_discount: (t) => `Quote discount over ${t}%`,
-  quote_value: (t) => `Quote worth over ${homeSign()}${t.toLocaleString('en-GB')}`,
+  quote_value: (t) => `Quote worth over ${homeSign()}${t.toLocaleString(locale())}`,
   quote_margin: (t) => `Quote margin under ${t}%`,
-  po_value: (t) => `Purchase order over ${homeSign()}${t.toLocaleString('en-GB')}`,
+  po_value: (t) => `Purchase order over ${homeSign()}${t.toLocaleString(locale())}`,
 };
 
 export const RANK_LABEL: Record<ApproverRank, string> = { 1: 'a team leader or assistant manager', 2: 'a manager', 3: 'a director' };

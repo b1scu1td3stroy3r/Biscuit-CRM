@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Plus, Share2, X } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { allPosted, byWhen, check, firstWords, IDEAS, isOurs, MAX_PICS, monthDays, moveMonth, NetId, netOf, NETS, notReady, results, SocialPic, SocialPost, stageOf, Stage, textFor } from '../packages/storage/src/socialPosts';
@@ -82,7 +83,7 @@ function Row({ p, pic, visits, enquiries, onOpen }: { p: SocialPost; pic?: Socia
 }
 
 function Month({ month, setMonth, posts, now, onOpen, onNew }: { month: string; setMonth: (m: string) => void; posts: SocialPost[]; now: string; onOpen: (id: string) => void; onNew: (day: string) => void }) {
-  const days = monthDays(month), name = new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const days = monthDays(month), name = new Date(`${month}-01T12:00:00Z`).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2"><button aria-label="The month before" className={quiet} onClick={() => setMonth(moveMonth(month, -1))}><ChevronLeft className="h-4 w-4" /></button><h2 className="min-w-36 text-center font-bold" aria-live="polite">{name}</h2><button aria-label="The month after" className={quiet} onClick={() => setMonth(moveMonth(month, 1))}><ChevronRight className="h-4 w-4" /></button></div>
@@ -117,7 +118,7 @@ function Editor({ start, d, onClose }: { start: SocialPost; d: Data; onClose: (i
         {pics.length < MAX_PICS && <label className={`${quiet} cursor-pointer`}><Plus className="h-3.5 w-3.5" /> Add pictures<input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; act(async () => { /* So a picture never outlives a post nobody saved. */ if (!d.posts.some((x) => x.id === p.id)) await savePost({ ...p, link: '' }); for (const f of files) await addPic(p.id, await readPic(f)); }); }} /></label>}
         <p className="text-xs text-slate-400">Ask before you post a picture of a customer, their home or a child. Biscuit takes out where a photo was taken.</p>
       </div>
-      {p.nets.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{p.nets.map((n) => { const net = netOf(n), c = check(p, n, pics, d.forms), mine = apart.includes(n); return <section key={n} aria-label={net.name} className={`${card} space-y-2`}><div className="flex items-baseline justify-between gap-2"><h3 className="text-sm font-bold">{net.name}</h3><span className={`text-xs ${c.used > net.limit ? 'text-rose-300' : 'text-slate-400'}`}>{c.used.toLocaleString('en-GB')} of {net.limit.toLocaleString('en-GB')}</span></div>
+      {p.nets.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{p.nets.map((n) => { const net = netOf(n), c = check(p, n, pics, d.forms), mine = apart.includes(n); return <section key={n} aria-label={net.name} className={`${card} space-y-2`}><div className="flex items-baseline justify-between gap-2"><h3 className="text-sm font-bold">{net.name}</h3><span className={`text-xs ${c.used > net.limit ? 'text-rose-300' : 'text-slate-400'}`}>{c.used.toLocaleString(locale())} of {net.limit.toLocaleString(locale())}</span></div>
         {mine ? <textarea aria-label={`What it says on ${net.name}`} rows={5} maxLength={5000} className={input} value={p.own[n] ?? ''} onChange={(e) => set({ own: { ...p.own, [n]: e.target.value } })} /> : <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm text-slate-200">{textFor(p, n, d.forms) || 'Nothing yet.'}</p>}
         {c.stop.map((x) => <p key={x} className="text-xs text-rose-300">{x}</p>)}{c.note.map((x) => <p key={x} className="text-xs text-slate-400">{x}</p>)}
         {!p.posted[n] && <button type="button" className="text-xs text-slate-300 underline" onClick={() => own(n, !mine)}>{mine ? 'Use the same words as the rest' : 'Say it differently here'}</button>}</section>; })}</div>}
@@ -154,7 +155,7 @@ function PostIt({ p, net: id, pics, d, by, act }: { p: SocialPost; net: NetId; p
   const share = () => act(async () => { /* Not waited for: a phone only shares straight after a press. */ navigator.clipboard?.writeText(text).catch(() => {}); try { await navigator.share(files.length ? { files, text } : { text }); } catch (e: any) { if (e?.name !== 'AbortError') throw new Error('Sharing didn’t work here. Copy the words instead.'); } });
   return (
     <section aria-label={net.name} className={`${card} space-y-3`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-bold">{net.name}</h2>{had ? <span className="text-xs text-emerald-300">Posted {ukDate(had.at.slice(0, 10))} by {had.by}</span> : <span className="text-xs text-slate-400">{c.used.toLocaleString('en-GB')} of {net.limit.toLocaleString('en-GB')}</span>}</div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-bold">{net.name}</h2>{had ? <span className="text-xs text-emerald-300">Posted {ukDate(had.at.slice(0, 10))} by {had.by}</span> : <span className="text-xs text-slate-400">{c.used.toLocaleString(locale())} of {net.limit.toLocaleString(locale())}</span>}</div>
       <p className="whitespace-pre-wrap break-words text-sm text-slate-200">{text}</p>
       {had ? <div className="flex flex-wrap gap-2">{had.url && <a className={quiet} href={had.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /> See it</a>}<button className={quiet} onClick={() => act(() => undoPosted(p.id, id))}>It isn’t posted</button></div> : p.ready ? <>
         {c.note.map((x) => <p key={x} className="text-xs text-slate-400">{x}</p>)}

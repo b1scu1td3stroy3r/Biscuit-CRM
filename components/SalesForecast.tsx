@@ -6,12 +6,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { TrendingUp } from 'lucide-react';
+import { dayHere, locale, taxWord } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { ENOUGH, ForecastItem, ForecastRecords, salesForecast, withoutMoney } from '../packages/storage/src/salesForecast';
 import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
-const name = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const name = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const SURE: Record<ForecastItem['sure'], string> = { agreed: 'Agreed', yes: 'Said yes', quote: 'Waiting for an answer' };
 
@@ -27,7 +28,7 @@ export default function SalesForecast({ money }: { /** They can see the business
     }).subscribe({ next: setData, error: () => setProblem(true) });
     return () => sub.unsubscribe();
   }, [open]);
-  const f = useMemo(() => data && (money ? salesForecast : withoutMoney)(data, new Date().toISOString().slice(0, 10)), [data, money]);
+  const f = useMemo(() => data && (money ? salesForecast : withoutMoney)(data, dayHere()), [data, money]);
   const top = f ? Math.max(1, f.usual || 0, ...f.months.map(m => m.invoiced + m.most)) : 1;
 
   return (
@@ -37,7 +38,7 @@ export default function SalesForecast({ money }: { /** They can see the business
       {open && !problem && !f && <p className="px-4 pb-4 text-xs text-slate-400">Adding it up…</p>}
       {open && f && (
         <div className="space-y-4 px-4 pb-4">
-          <p className="max-w-3xl text-xs text-slate-400">{money ? 'Sales still to come, before VAT, from what’s recorded in Biscuit.' : 'Quotes and people who’ve said they’ll order, before VAT. Jobs, orders and invoices aren’t in it, because your sign-in doesn’t include the business’s money.'} {f.rate
+          <p className="max-w-3xl text-xs text-slate-400">{money ? `Sales still to come, before ${taxWord()}, from what’s recorded in Biscuit.` : `Quotes and people who’ve said they’ll order, before ${taxWord()}. Jobs, orders and invoices aren’t in it, because your sign-in doesn’t include the business’s money.`} {f.rate
             ? <>Over the last year {f.rate.accepted} of your {f.rate.answered} answered quotes were accepted ({pct(f.rate.accepted / f.rate.answered)}), so open quotes are counted at that. With that many answers, the true figure could be anywhere from {pct(f.rate.low)} to {pct(f.rate.high)}.</>
             : <>{f.answered === 0 ? 'None of your quotes has' : `Only ${f.answered} of your quotes ${f.answered === 1 ? 'has' : 'have'}`} been answered in the last year. Once {ENOUGH} have, Biscuit can say how many of the open ones are likely to come off.</>}</p>
           <div className="grid gap-3 lg:grid-cols-3">

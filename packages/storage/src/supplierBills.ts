@@ -7,7 +7,7 @@ import { liveEntries } from './postings';
 import type { BillCis } from './cis';
 import { onAccount } from './costKinds';
 import { FX_ACCOUNT } from './invoicing';
-import { ACCOUNTS, postingsForPurchaseInvoice, rateFor, splitNet, VatCode } from './vat';
+import { buyCode, ACCOUNTS, postingsForPurchaseInvoice, rateFor, splitNet, VatCode } from './vat';
 import { isHome } from './homeCurrency';
 
 export interface SupplierBill {
@@ -79,7 +79,7 @@ export function billVatCode(tx: SupplierBill): VatCode {
   if (tx.vatCode) return tx.vatCode;
   const net = Number(tx.netAmount) || 0;
   const vat = Number(tx.vatAmount) || 0;
-  return vat === 0 ? 'zero' : Math.abs(vat - splitNet(net, 'reduced').vat) < 0.05 ? 'reduced' : 'standard';
+  return buyCode(net, vat);
 }
 
 /** The cost and its VAT, or nothing if this bill is in the ledger already. */

@@ -4,6 +4,7 @@
 // community amateur sports club, so it stays hidden from everyone else.
 // https://www.gov.uk/claim-gift-aid
 
+import { dayHere } from './country';
 import type { GiftAidClaim, IndustryModulesConfig, IndustryVertical } from './db';
 
 export type GiftAidBody = 'charity' | 'trust' | 'casc';
@@ -45,7 +46,7 @@ export const giftAidDue = (amount: number): number => Math.round(Math.round(amou
 type Gift = Pick<GiftAidClaim, 'donorName' | 'donorAddress' | 'donorPostcode' | 'donationAmount' | 'donationDate' | 'declarationConfirmed'>;
 
 /** What's wrong with a gift, or null if it can be claimed on. */
-export function giftProblem(g: Gift, today = new Date().toISOString().slice(0, 10)): string | null {
+export function giftProblem(g: Gift, today = dayHere()): string | null {
   if (!g.donorName.trim()) return 'Enter the donor’s full name.';
   if (!g.donorAddress.trim() || !g.donorPostcode.trim()) return 'Enter the donor’s home address and postcode.';
   if (!(g.donationAmount > 0)) return 'Enter how much they gave.';

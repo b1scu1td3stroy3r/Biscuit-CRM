@@ -5,17 +5,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
+import { dayHere, locale, taxYearEnd, taxYearHere } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { ledgerCsv, trialBalance, trialBalanceCsv } from '../packages/storage/src/accountantPack';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { addDays } from '../packages/storage/src/invoicing';
-import { taxYearStart } from '../packages/storage/src/simpleView';
 import { accountCode } from '../packages/storage/src/vat';
 import HeadOffice from './HeadOffice';
 import ShareBooks from './ShareBooks';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
-const money = (n: number) => (n ? n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
+const money = (n: number) => (n ? n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50';
 
@@ -26,13 +26,13 @@ export default function AccountantPack() {
 }
 
 export function TrialView({ ledger, title = 'Trial balance' }: { ledger: JournalEntry[] | null; title?: string }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const start = taxYearStart(today);
+  const today = dayHere();
+  const start = taxYearHere(today);
   const [from, setFrom] = useState(start);
-  const [to, setTo] = useState(`${Number(start.slice(0, 4)) + 1}-04-05`);
+  const [to, setTo] = useState(taxYearEnd(start));
   const ok = !!from && !!to && from <= to;
   const t = useMemo(() => (ledger && ok ? trialBalance(ledger, from, to) : null), [ledger, from, to, ok]);
-  const lastYear = () => { const y = addDays(start, -1); setFrom(taxYearStart(y)); setTo(y); };
+  const lastYear = () => { const y = addDays(start, -1); setFrom(taxYearHere(y)); setTo(y); };
   return (
     <section aria-label="Trial balance" className="space-y-4 text-slate-100">
       <div>

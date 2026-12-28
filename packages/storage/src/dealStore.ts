@@ -2,6 +2,7 @@
 //
 // Saves deals (deals.ts). Every change adds a line to the deal's history.
 
+import { locale } from './country';
 import { loadStructure } from './approvals';
 import { LOST_WHY, LostWhy, tidyName } from './competitors';
 import { newRecordId } from './contract/ids';
@@ -13,7 +14,7 @@ import { home } from './homeCurrency';
 const now = () => new Date().toISOString();
 const pipelines = async (): Promise<Pipeline[]> => (await loadStructure()).pipelines ?? [];
 const where = (all: Pipeline[], d: Pick<Deal, 'pipelineId' | 'stageId'>) => { const p = all.find((x) => x.id === d.pipelineId); return { pipeline: p?.name.trim() ?? 'a pipeline that’s gone', stage: p?.stages.find((s) => s.id === d.stageId)?.name.trim() ?? 'a stage that’s gone' }; };
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
 const MAX_HISTORY = 100;
 
 export async function listDeals(): Promise<Deal[]> { return (await db.deals.toArray()).flatMap((d) => cleanDeal(d) ?? []); }

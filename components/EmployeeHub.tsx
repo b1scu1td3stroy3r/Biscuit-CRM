@@ -1,5 +1,6 @@
 'use client';
 
+import { dayHere } from '../packages/storage/src/country';
 import { webLink } from '../lib/webLink';
 import { canDecide } from '../packages/storage/src/leave';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -89,7 +90,7 @@ export default function EmployeeHub({
   const [certForm, setCertForm] = useState({
     certificationName: 'MHRA Good Distribution Practice (GDP)',
     issuingBody: 'MHRA Standards Directorate',
-    completedDate: new Date().toISOString().slice(0, 10),
+    completedDate: dayHere(),
     expiryDate: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
     certificateRef: 'MHRA-GDP-UK-9041',
     notes: 'Statutory compliance refresher completed.'
@@ -286,7 +287,7 @@ export default function EmployeeHub({
 
     const targetContact = contacts.find(c => c.accountNumber === selectedContactForHandover);
     if (targetContact && targetContact.id) {
-      const updatedNotes = `${targetContact.internalNotes || ''}\n[HANDOVER ${new Date().toISOString().slice(0, 10)}]: Reassigned from ${currentRepName} to ${handoverCoverRep}. Instructions: ${handoverNotes}`;
+      const updatedNotes = `${targetContact.internalNotes || ''}\n[HANDOVER ${dayHere()}]: Reassigned from ${currentRepName} to ${handoverCoverRep}. Instructions: ${handoverNotes}`;
       
       await db.contacts.update(targetContact.id, {
         accountManager: `${handoverCoverRep} (Covering for ${currentRepName})`,
@@ -1131,7 +1132,7 @@ export default function EmployeeHub({
                           const newExpiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
                           await db.complianceCertificates.update(cert.id!, {
                             status: 'Active',
-                            completedDate: new Date().toISOString().slice(0, 10),
+                            completedDate: dayHere(),
                             expiryDate: newExpiry
                           });
                           const updated = await db.complianceCertificates.toArray();

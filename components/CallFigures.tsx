@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
+import { locale, taxWord } from '../packages/storage/src/country';
 import { CallLog, Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { AFTER_DAYS, ASKED_DAYS, callFigures, missedFigures, through } from '../packages/storage/src/callFigures';
 import { ringBackBy, tookMinutes } from '../packages/storage/src/missedCalls';
@@ -12,7 +13,7 @@ import type { PhoneWorld } from './RingBack';
 import { home } from '../packages/storage/src/homeCurrency';
 
 const card = 'rounded-xl border border-slate-800 bg-slate-900/60 p-4';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const time = (s: number) => { const m = Math.round(s / 60); return s === 0 ? '0 min' : s < 60 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
 const local = (d: Date) => d.toLocaleDateString('en-CA');
 const OUTCOME: Record<CallLog['outcome'], string> = { 'Spoke with DM': 'Spoke to them', 'Left Voicemail': 'Left voicemail', 'Gatekeeper Block': 'Stopped at reception', 'Busy / No Answer': 'Busy or no answer', 'Wrong Number': 'Wrong number' };
@@ -39,7 +40,7 @@ export default function CallFigures({ contacts, phone, me, currentUser }: { cont
     ['Calls taken', String(f.all.taken)],
     ['Time talking', time(f.all.seconds), f.all.spoke ? `${time(f.all.seconds / f.all.spoke)} a call` : undefined],
     ['Missed callers', String(m.callers), m.callers ? `${m.back} got back to, ${m.waiting} waiting` : undefined],
-    ['Invoiced after a call', gbp(f.all.sales), `${f.all.soldTo} ${f.all.soldTo === 1 ? 'customer' : 'customers'}, before VAT`],
+    ['Invoiced after a call', gbp(f.all.sales), `${f.all.soldTo} ${f.all.soldTo === 1 ? 'customer' : 'customers'}, before ${taxWord()}`],
   ];
   return (
     <div className="space-y-4">

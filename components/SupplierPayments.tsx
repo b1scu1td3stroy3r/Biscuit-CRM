@@ -6,6 +6,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { checkBatch, PayerAccount } from '../packages/storage/src/bacs';
@@ -19,8 +20,8 @@ import { cancelPaymentFile, makePaymentFile, PayableBill, waitingToPay } from '.
 import { home } from '../packages/storage/src/homeCurrency';
 
 const field = 'rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:border-emerald-400 focus:outline-hidden';
-const money = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const money = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
+const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const spaced = (b: BankDetails) => `${b.sortCode.replace(/(\d\d)(?=\d)/g, '$1-')}, ${b.accountNumber}`;
 
 /** Whether this business wants two people, kept up to date with team sync. Null until it's known. */
@@ -148,7 +149,7 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
       const url = URL.createObjectURL(new Blob([file.content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=us-ascii' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${file.batchRef}_${new Date().toISOString().slice(0, 10)}.${format === 'csv' ? 'csv' : 'txt'}`;
+      a.download = `${file.batchRef}_${dayHere()}.${format === 'csv' ? 'csv' : 'txt'}`;
       a.click();
       URL.revokeObjectURL(url);
       setPicked(new Set());

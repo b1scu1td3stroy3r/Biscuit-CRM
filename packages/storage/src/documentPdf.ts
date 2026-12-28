@@ -4,13 +4,14 @@
 // pdf-lib like invoices (invoicePdf.ts), to attach to an email or print.
 
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
+import { here, paper, taxWord, TaxWord } from './country';
 import type { CreditNote } from './creditNotes';
 import { moneyText, safe, wrap } from './invoicePdf';
 import { CompanyDetails, formatUnitPrice, ukDate } from './invoicing';
 import { PurchaseOrderDocument, purchaseOrderLines, purchaseOrderVat } from './purchaseOrderEmail';
 import { Part, PdfTags } from './pdfTags';
-import { VAT_CODES } from './vat';
-import { home } from './homeCurrency';
+import { taxLabel } from './vat';
+import { home, ukTax } from './homeCurrency';
 
 interface Layout {
   title: string;
@@ -34,7 +35,7 @@ async function build(d: Layout): Promise<Uint8Array> {
   const tags = new PdfTags(doc);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.42, 0.46, 0.53), rule = rgb(0.86, 0.88, 0.91);
-  const W = 595.28, H = 841.89, M = 48;
+  const [W, H] = paper(), M = 48;
   let page: PDFPage = doc.addPage([W, H]), y = H - M;
   const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean; /** What it's part of. A paragraph of its own if left out. */ in?: Part } = {}) => {
     const size = o.size ?? 9, f = o.f ?? font, t = safe(s);
@@ -48,7 +49,7 @@ async function build(d: Layout): Promise<Uint8Array> {
   text(d.company.name || 'Your business', M, y, { size: 11, f: bold }); y -= 14;
   const from = tags.add('P');
   for (const l of wrap(d.company.address || '', font, 9, 240)) { text(l, M, y, { color: grey, in: from }); y -= 12; }
-  for (const l of [d.company.email, d.company.phone, d.company.vatNumber && `VAT number: ${d.company.vatNumber}`]) if (l) { text(l, M, y, { color: grey }); y -= 12; }
+  for (const l of [d.company.email, d.company.phone, d.company.vatNumber && `${here().taxNumber ?? 'Tax number'}: ${d.company.vatNumber}`]) if (l) { text(l, M, y, { color: grey }); y -= 12; }
   let ry = top;
   for (const [k, v] of d.facts) {
     const value = wrap(v, bold, 9, 140);
@@ -105,9 +106,9 @@ export async function creditNotePdf(n: CreditNote, company: CompanyDetails, addr
     title: `Credit note ${n.creditNoteNumber}`, company,
     facts: [['Date', ukDate(n.issuedAt.slice(0, 10))], ...(n.invoiceNumber ? [['For invoice', n.invoiceNumber] as [string, string]] : []), ['Reason', n.reason]],
     party: [{ label: 'To', lines: [n.customerName, ...(address || '').split(/\r?\n/).filter(Boolean)] }],
-    columns: ['VAT rate', 'Before VAT', 'VAT', 'Total'],
-    rows: parts.map((x) => [VAT_CODES.find((c) => c.code === x.code)?.label || x.code, gbp(x.net), gbp(x.vat), gbp(x.net + x.vat)]),
-    totals: [['Before VAT', gbp(n.amount)], ['VAT', gbp(vat)], ['Total credit', gbp(n.grossAmount ?? n.amount + vat), true], ...(n.refundDue ? [['To be refunded', gbp(n.refundDue)] as [string, string]] : [])],
+    columns: [`${TaxWord()} rate`, `Before ${taxWord()}`, TaxWord(), 'Total'],
+    rows: parts.map((x) => [taxLabel(x.code), gbp(x.net), gbp(x.vat), gbp(x.net + x.vat)]),
+    totals: [[`Before ${taxWord()}`, gbp(n.amount)], [TaxWord(), gbp(vat)], ['Total credit', gbp(n.grossAmount ?? n.amount + vat), true], ...(n.refundDue ? [['To be refunded', gbp(n.refundDue)] as [string, string]] : [])],
     notes: n.returned?.length ? [`Returned: ${n.returned.map((r) => `${r.qty} x ${r.name}`).join(', ')}.`] : [],
   });
 }
@@ -122,8 +123,8 @@ export async function purchaseOrderPdf(po: PurchaseOrderDocument, company: Compa
     party: [{ label: 'Supplier', lines: [po.vendorName, ...(po.vendorContact ? [po.vendorContact] : [])] }, ...(address.length ? [{ label: 'Deliver to', lines: [company.name || address[0], ...(company.name ? address : address.slice(1))] }] : [])],
     columns: ['Item', 'Quantity', 'Price each', 'Amount'],
     rows: purchaseOrderLines(po).map((l) => [l.sku && l.sku !== l.name ? `${l.name} (${l.sku})` : l.name, String(l.quantity), moneyText(l.unitCost, home(), formatUnitPrice), gbp(l.quantity * l.unitCost)]),
-    totals: vat === null ? [['Total before VAT', gbp(po.net), true]] : [['Before VAT', gbp(po.net)], ['VAT at 20%', gbp(vat)], ['Total', gbp(gross), true]],
-    notes: [...(po.notes ? [po.notes] : []), ...(vat === null ? ['If you are registered for VAT, add it on your invoice.'] : []), `Please put ${po.poNumber} on your delivery note and invoice.${company.email ? ` Send the invoice to ${company.email}.` : ''}`],
+    totals: vat === null ? [[`Total before ${taxWord()}`, gbp(po.net), true]] : [['Before VAT', gbp(po.net)], ['VAT at 20%', gbp(vat)], ['Total', gbp(gross), true]],
+    notes: [...(po.notes ? [po.notes] : []), ...(vat === null ? [ukTax() ? 'If you are registered for VAT, add it on your invoice.' : `Add any ${taxWord()} on your invoice.`] : []), `Please put ${po.poNumber} on your delivery note and invoice.${company.email ? ` Send the invoice to ${company.email}.` : ''}`],
   });
 }
 export const purchaseOrderFileName = (po: Pick<PurchaseOrderDocument, 'poNumber'>, company: Pick<CompanyDetails, 'name'>) => fileName(company, po.poNumber);

@@ -2,6 +2,7 @@
 // Quick actions: saving them, what Biscuit knows to put in them, doing the
 // follow-on work, and counting how often they're used. Rules are in quickActions.ts.
 
+import { locale } from './country';
 import { Contact, db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { addCustomerNote } from './customerNotes';
@@ -90,7 +91,7 @@ export async function doThen(steps: Then[], contactId: number, me: Pick<Employee
     if (s.kind === 'note') { await addCustomerNote(contactId, s.text); did.push('note added'); continue; }
     const dueDate = new Date(Date.parse(`${today}T00:00:00Z`) + s.days * 86_400_000).toISOString().slice(0, 10);
     await db.tasks.put({ id: newRecordId(), projectId: (me?.department || 'sales').toLowerCase(), title: s.text, assignee: me?.name || 'Unassigned', status: 'Backlog', startDate: today, dueDate, priority: 'Medium', progress: 0, dependencies: [], durationDays: 1 });
-    did.push(`task added for ${new Date(`${dueDate}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`);
+    did.push(`task added for ${new Date(`${dueDate}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })}`);
   }
   return did;
 }

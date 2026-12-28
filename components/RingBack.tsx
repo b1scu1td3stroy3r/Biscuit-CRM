@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Check, Hand, MessageCircle, MessageSquare, Phone, Settings2, UserPlus } from 'lucide-react';
+import { locale } from '../packages/storage/src/country';
 import { CallLog, Contact, db } from '../packages/storage/src/db';
 import { addCaller, cleanSetup, Missed, missedCallers, notePerson, PhoneEvent, PhoneSetup, ringBackBy, RungBack, savePhoneSetup, startingSetup, textLinks } from '../packages/storage/src/missedCalls';
 import { fillMerge, mergeValues } from '../packages/storage/src/marketing';
@@ -15,7 +16,7 @@ import { useTicketTargets } from './TicketTargets';
 
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40';
 const quiet = `${btn} border border-slate-700 text-slate-200 hover:bg-slate-800`;
-const when = (at: string) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (at: string) => new Date(at).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const HOW: Record<RungBack['how'], string> = { spoke: 'spoke to them', rang_again: 'They rang again and got through', done: 'marked it dealt with' };
 
 export interface PhoneWorld { waiting: Missed[]; back: RungBack[]; setup: PhoneSetup; open?: TicketTargets; holidays: Set<string>; now: number; ready: boolean }
