@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Links to things that aren't on your computer** (28 December 2026)
+- If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
+- When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.
+- Deleting someone no longer makes colleagues settle a clash over an approval list that says the same thing.
+
 **Biscuit tells you if something isn't in the books** (28 December 2026)
 - If a sale, payment, void, credit note, refund, expense claim or till never reached your accounts, **Money** and **Finance** now say so, and you can put it in with one press. Nothing's added by itself, and most people will never see it.
 - **A refund can't be given twice** just because the first one isn't on this computer. The check now looks at credit notes too.
