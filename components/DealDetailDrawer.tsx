@@ -225,8 +225,8 @@ export default function DealDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col justify-between">
+      <div className="absolute inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
+        <div className="w-screen min-w-0 max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col justify-between">
           <div>
             <div className="p-6 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
               <div>
@@ -636,11 +636,11 @@ export default function DealDetailDrawer({
             </div>
           </div>
 
-          <div className="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
+          <div className="p-4 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] text-slate-500 font-mono">
               Updated: {contact.updatedAt?.slice(0, 10)}
             </span>
-            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto mr-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
+            {onOrder && <button onClick={() => onOrder(contact)} className="ml-auto rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">New sales order</button>}
             <button
               onClick={() => onAdvanceStage(contact)}
               className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition"

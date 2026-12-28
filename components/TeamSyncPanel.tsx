@@ -359,7 +359,7 @@ export default function TeamSyncPanel() {
         <div className="text-[11px] text-slate-400 space-y-1">
           <p>
             {settings.provider === 'google' && !googleTeamSyncOn() ? 'Paused. Was set to sync through' : settings.enabled ? 'Syncing through' : 'Off. Will sync through'} <span className="text-slate-200 font-semibold">{settings.spaceName}</span> on {settings.provider === 'google' ? 'Google Drive' : settings.provider === 'microsoft' ? 'SharePoint' : settings.provider === 'folder' ? 'a folder or network drive' : 'your own server'}.{' '}
-            <button onClick={() => { saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
+            <button onClick={() => { if (settings.enabled && !window.confirm(`Stop sharing through “${settings.spaceName}” on this computer?\n\nNothing more is sent or received until you choose a space again. What you have here stays, and so does everything in the space.`)) return; saveTeamSyncSettings(null); setSettings(null); setSpaces(null); if (provider === 'google' && !googleTeamSyncOn()) setProvider('folder'); }} className="underline text-slate-400 hover:text-white">Change</button>
           </p>
           {settings.enabled && status.vat && (status.vat.differs ? (
             <p role="alert" className="text-rose-300">This device’s VAT number is {status.vat.differs}, but the team’s is {status.vat.number || 'blank'}, set by {status.vat.by}. Correct whichever is wrong in Finance → Invoices → Invoice settings.</p>

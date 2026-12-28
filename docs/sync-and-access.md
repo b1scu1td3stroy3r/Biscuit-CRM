@@ -100,6 +100,12 @@ A local or network folder, and a business's own WebDAV server, work the same way
 | Who wrote a file | `lastModifyingUser` | `lastModifiedBy` |
 | Find new files quickly | The folder's files changed since a little before the newest one seen. Not the Changes API: that covers the person's whole Drive, their own files included | Delta query on the site's library, keeping only this folder's files. See [below](#asking-only-for-whats-new) |
 
+## When a sync is cut off
+
+Each record remembers what was last noted for sending, and the changes themselves wait in a list. Both have to survive a sync that fails, so the list is saved before anything goes over the internet (`runTeamSyncNow`). Until 28 December 2026 it was only saved at the end. SharePoint and Google Drive throw when there's no connection, so the list was dropped while the records still said "noted", and the next sync put the old version back.
+
+If Biscuit is closed between the two, the record carries this computer's own version number but the list doesn't have it. `recordLocalChanges` spots that and notes the change again. Tests are in `tests/offlineEdits.test.ts`.
+
 ## Asking only for what's new
 
 Every sync used to list the whole folder. Now most ask Google or Microsoft only for what's changed since last time (`sync/whatsNew.ts`). Folders and WebDAV servers still list everything, because neither can answer that.
@@ -123,7 +129,7 @@ Requests for one person doing nothing for 10 minutes, at one sync a minute and a
 
 So a small team saves data rather than requests. Half of what's left for a big one is checking each time that the person can still open the space, which is kept on purpose: otherwise losing access would look like nothing new.
 
-**It hasn't been tried on a real account.** The live check in Team sync's settings has a step that says whether the shortcut works on yours.
+**On a real Microsoft 365 account** (28 December 2026) the live check said it works, and a space with about 200 files used it. Google, and a folder shared on its own, haven't been tried. The live check in Team sync's settings has a step that says whether the shortcut works on yours.
 
 ## Permissions: what we found (December 2026)
 

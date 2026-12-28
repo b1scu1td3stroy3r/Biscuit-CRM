@@ -389,7 +389,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {(['open', 'overdue', 'draft', 'paid', 'all'] as const).map(f => (
             <button key={f} onClick={() => setFilter(f)} className={`${btn} ${filter === f ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'}`}>
               {f === 'open' ? 'Open' : f === 'overdue' ? 'Overdue' : f === 'draft' ? 'Drafts' : f === 'paid' ? 'Paid' : 'All'}
