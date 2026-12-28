@@ -61,7 +61,7 @@ export async function understandWithAi(question: string, r: Pick<Records, 'today
 }
 
 const SELLING = `You sort questions a small business asks about its sales. Reply with JSON only. Never answer the question.
-topic: focus (what to do first), why (why quotes are lost), rivals (competitors), people (how colleagues are doing at selling), products (which products or services get accepted), sources (where customers come from), again (who might buy again), stuck (what's slowing sales down), forecast (sales still to come), leads (which leads look best), open (quotes waiting for an answer), rate (how many quotes are won), none (anything else, including advice).`;
+topic: focus (what to do first), why (why quotes are lost), rivals (competitors), people (how colleagues are doing at selling), products (which products or services get accepted), sources (where customers come from), again (who might buy again), stuck (what's slowing sales down), forecast (sales still to come), leads (which leads look best), open (quotes waiting for an answer), rate (how many quotes are won), bought (what customers buy most), lapsed (customers who have stopped buying), none (anything else, including advice).`;
 /** Which sales question the AI thinks it is, or null. It's given the question and nothing else. */
 export async function salesTopicWithAi(question: string, signal?: AbortSignal): Promise<SalesTopic | null> {
   const said = await askBrowser(SELLING, question.slice(0, 300), { schema: { type: 'object', additionalProperties: false, required: ['topic'], properties: { topic: { type: 'string', enum: [...SALES_TOPICS, 'none'] } } }, signal });

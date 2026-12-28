@@ -85,7 +85,7 @@ export function showOwn(f: OwnField, values: OwnValues): string {
   const v = ownValue(f, values);
   if (v === undefined) return '';
   switch (f.type) {
-    case 'money': return `£${(v as number).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    case 'money': return `${(v as number) < 0 ? '-' : ''}£${Math.abs(v as number).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     case 'number': return (v as number).toLocaleString('en-GB', { maximumFractionDigits: 6 });
     case 'date': return new Date(v as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     case 'tick': return 'Yes';

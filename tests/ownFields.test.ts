@@ -245,3 +245,8 @@ it('shows two people’s versions by name, not by ID', () => {
   expect(spellOwn({ name: 'Pat', customFields: { [gate.id]: '4821', [by.id]: '2027-01-06', old: 'x' } }, [gate, by])).toEqual({ name: 'Pat', 'Gate code': '4821', 'name (your field)': '6 January 2027', old: 'x' });
   expect(spellOwn({ name: 'Pat' }, [gate])).toEqual({ name: 'Pat' });
 });
+
+it('puts the minus before the pound sign, and reads it back', () => {
+  const f = { id: 'x', label: 'Left', type: 'money' } as any;
+  expect([showOwn(f, { x: -69.55 }), showOwn(f, { x: 1234.5 }), showOwn(f, { x: 0 })]).toEqual(['-£69.55', '£1,234.50', '£0.00']); expect(readOwn(f, '-£69.55')).toBe(-69.55);
+});

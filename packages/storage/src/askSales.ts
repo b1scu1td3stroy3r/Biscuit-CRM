@@ -14,7 +14,7 @@ import { isExpired, Quote, quoteTotals } from './quoting';
 import { ForecastRecords, range, salesForecast, withoutMoney } from './salesForecast';
 import { ENOUGH_ANSWERS, outOf, wonAndLost } from './winLoss';
 
-export const SALES_TOPICS = ['focus', 'why', 'rivals', 'people', 'products', 'sources', 'again', 'stuck', 'forecast', 'leads', 'open', 'rate'] as const;
+export const SALES_TOPICS = ['focus', 'why', 'rivals', 'people', 'products', 'sources', 'again', 'stuck', 'forecast', 'leads', 'open', 'rate', 'bought', 'lapsed'] as const;
 export type SalesTopic = (typeof SALES_TOPICS)[number];
 export interface SalesQuestion { topic: SalesTopic; period: Period; /** Colleagues who are named. */ names?: string[]; /** Months from now, for the forecast. */ ahead?: 0 | 1 | 2 }
 export interface SalesRecords extends ForecastRecords {
@@ -37,6 +37,8 @@ export interface SalesAnswer { text: string; rows: SalesRow[]; note?: string }
 export const SALES_EXAMPLES = ['Why are we losing quotes?', 'What should we concentrate on this week?', 'Who’s winning the most quotes?', 'What’s holding up our pipeline?', 'Who’s likely to buy again?', 'Which products sell best from a quote?'];
 /** The days after which a quote, or a lead without one, counts as stuck. */
 export const QUIET_DAYS = 14;
+/** No order for this long, and they've probably gone elsewhere. */
+export const LAPSED_DAYS = 180;
 const SOON = 7;
 
 const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
@@ -50,19 +52,22 @@ const middle = (n: number[]) => { const s = [...n].sort((a, b) => a - b), h = s.
 const RULES: [SalesTopic, RegExp][] = [
   ['why', /\bwhy\b.*\b(los\w+|lost|declin\w+|turn(ed|ing)? (us|me|it|them) down|say(ing)? no|said no|not (win\w*|buy\w*)|dont .*(buy|win))\b|\b(reasons?|whats?) .*\b(los(e|t|ing|es)|declined)\b/],
   ['rivals', /\b(competitors?|competition|rivals?|(lose|losing|lost|up) (\w+ )?(to|against) (who|whom)|who (do|are|did) (we|i) (lose|losing|up|lost)\b.*\b(to|against)?)\b|\bwho .*\b(beat\w*|undercut\w*)\b/],
+  ['lapsed', /\b(havent|hasnt|have not|has not|not|stopped|no longer|used to) (\w+ ){0,3}(order\w*|bought|buy\w*|purchas\w+)\b|\b(lapsed|lost|old|dormant|inactive) customers?\b|\b(customers?|who) .*\b(gone|drifted) (away|elsewhere)\b/],
+  ['open', /\b(havent|hasnt|have not|has not|not|yet to) (\w+ )?(heard|hear|replied|reply|responded|answered|come back)\b|\bwaiting to hear\b/],
+  ['bought', /\b(buy|bought|order|ordered|purchase[ds]?) (the )?most( often)?\b|\bmost (popular|bought|ordered)\b/],
   ['products', /\b(products?|items?|services?|things?|what) .*\b(conver\w+|win\w*|won|sells? (best|most|well)|best sell\w*|accepted|popular)\b|\b(best|top) (sell\w*|products?|items?)\b/],
   ['sources', /\b(where|which source|sources?|channels?|marketing) .*\b(leads?|customers?|enquir\w+|come from|coming from|work\w*|best)\b|\blead sources?\b/],
   ['again', /\b(buy|order|purchase|come back|back|due) (again|soon|next)\b|\b(again|repeat|reorder\w*|due (another|an) order)\b|\blikely to (buy|order|return)\b/],
-  ['stuck', /\b(hold(ing)? (\w+ ){0,3}up|holdup|stuck|stall\w*|block\w*|bottleneck\w*|slow\w*|delay\w*|gone quiet|clog\w*|waiting on)\b/],
+  ['stuck', /\b(hold(ing)? (\w+ ){0,3}up|holdup|stuck|stall\w*|block\w*|bottleneck\w*|slow\w*|delay\w*|go(ing|ne|es)? (quiet|cold)|clog\w*|waiting on)\b/],
   ['focus', /\b(concentrate|focus|prioriti\w+|work on|do (first|next|this week|today)|should (we|i|the team|the sales team|sales) (\w+ )?(do|ring|call|chase|contact|concentrate|focus)|who (should|do|to) .*(ring|call|chase|contact))\b/],
   ['people', /\b(sales ?(person|people|man|men|woman|team|rep|reps|staff)|(my|our|the) team|reps?|staff|team ?mates?|colleagues?|who|whos)\b.*\b(conver\w+|win\w*|won|clos\w+|best|top|most|perform\w*|sell\w*|sold|doing|quot\w+)\b|\bbest (rep|seller|salesperson|closer)\b/],
   ['forecast', /\b(forecast|predict\w*|expect\w*|going to (sell|make|bring|win)|will (we|i) (sell|make|bring|win|hit)|coming (in|up)|next month)\b/],
   ['leads', /\b(best|hot|hottest|warm|top|good|strongest|ready) (\w+ )?(leads?|prospects?|enquir\w+)\b|\bleads? .*\b(best|hot|ready|likely|close)\b/],
   ['open', /\b(open|waiting|outstanding|live|current|unanswered|pending|sent) (\w+ )?(quotes?|quotations?|deals?)\b|\bquotes? .*\b(open|waiting|out|outstanding|unanswered)\b|\bpipeline .*\b(worth|value|big|total|much)\b|\b(worth|value|size|much|big) .*\bpipeline\b/],
-  ['rate', /\b(win ?rate|conver\w+|(quotes?|deals?|leads?) .*\b(win|won|accept\w*|get|lost|lose)|(win|won|lose|lost|accept\w*) .*\b(quotes?|deals?|leads?)|how .*\bsales\b.*\b(going|doing)|how long .*(yes|answer|decide|accept))\b/],
+  ['rate', /\b((win|hit|success|strike|closing) ?rate|conver\w+|(quotes?|deals?|leads?) .*\b(win|won|accept\w*|get|lost|lose)|(win|won|lose|lost|accept\w*) .*\b(quotes?|deals?|leads?)|how .*\bsales\b.*\b(going|doing)|how long .*(yes|answer|decide|accept))\b/],
 ];
 /** Words that only mean this kind of question, so the money box knows to pass it on. */
-const SELLING = /\b(quotes?|quotations?|leads?|pipeline|sales ?(person|people|team|reps?)|competitors?|rivals?|conver\w+|win ?rate)\b/;
+const SELLING = /\b(quotes?|quotations?|leads?|pipeline|sales ?(person|people|team|reps?)|competitors?|rivals?|conver\w+|(win|hit|strike) ?rate)\b/;
 export const isAboutSelling = (question: string) => SELLING.test(plain(question)) && RULES.some(([, re]) => re.test(plain(question)));
 
 /** First names that are ordinary words too, so they only count with a surname. */
@@ -191,16 +196,40 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
     }
     case 'people': {
       const own = (n: string) => plain(n) === plain(r.me), mine = r.everyone ? done : done.filter((d) => own(d.q.createdBy));
+      // Someone who can't see a colleague's figures is told so, not that the colleague has none.
+      const others = r.everyone ? [] : (q.names ?? []).filter((n) => !own(n));
+      if (others.length && !q.names!.some(own)) return { text: 'Only a manager can see how other people are doing. You can ask how you’re doing.', rows: [] };
       let all = groups(mine, (x) => [x.createdBy?.trim() || 'Nobody named']);
       if (q.names) all = all.filter((g) => q.names!.some((n) => plain(n) === plain(g.name)));
       const note = `By who wrote the quote. ${basis}${r.everyone ? ' It doesn’t show who had the harder ones.' : ' Your manager can see everybody’s.'}`;
       if (!all.length) return { text: r.everyone ? none.text : `None of your own quotes was answered ${p.label}.`, rows: [], note };
+      if (others.length) return { text: `You won ${outOf(all[0].won, all[0].of - all[0].won)} ${p.label}. Only a manager can see how other people are doing.`, rows: asRows(all), note };
       return { text: q.names || !r.everyone ? `${q.names ? all[0].name : 'You'} won ${outOf(all[0].won, all[0].of - all[0].won)} ${p.label}.` : best(all, (g) => `${g.name} has won ${outOf(g.won, g.of - g.won)} answered quotes`), rows: asRows(all), note };
     }
     case 'products': {
       const all = groups(done, (x) => x.lines.filter((l) => l.quantity > 0 && l.description.trim()).map((l) => l.description.trim().slice(0, 80)));
       if (!all.length) return none;
       return { text: best(all, (g) => `quotes with ${g.name} on have won ${outOf(g.won, g.of - g.won)}`), rows: asRows(all), note: `${basis} A quote with several things on it counts for each, so this shows what’s on the quotes people accept, not why they accept them.` };
+    }
+    case 'bought': {
+      const by = new Map<string, { name: string; quotes: number; worth: number }>(), won = done.filter((d) => d.won);
+      for (const { q: x } of won) {
+        const here = new Set<string>();
+        for (const l of x.lines) { const name = l.description.trim().slice(0, 80), k = plain(name) || name; if (!(l.quantity > 0) || !name) continue; const g = by.get(k) ?? { name, quotes: 0, worth: 0 }; if (!here.has(k)) { here.add(k); g.quotes++; } g.worth += quoteTotals({ ...x, lines: [l] }).net; by.set(k, g); }
+      }
+      const all = [...by.values()].sort((a, b) => b.quotes - a.quotes || b.worth - a.worth || a.name.localeCompare(b.name));
+      if (!all.length) return { text: `No quotes were accepted ${p.label}, so there’s nothing to go on.`, rows: [], note: `Quotes accepted ${dates}.` };
+      if (won.length === 1) return { text: `Only one quote was accepted ${p.label}, so it’s too soon to say. It was for ${all.length === 1 ? all[0].name : some(all.length, 'thing')}.`, rows: all.map((g) => ({ name: g.name, says: `worth ${gbp(g.worth)}` })), note: `Quotes accepted ${dates}, before VAT.` };
+      const tie = all[1]?.quotes === all[0].quotes;
+      return { text: `${tie ? 'It’s close. ' : ''}${all[0].name} is on ${all[0].quotes} of the ${some(won.length, 'quote')} people accepted ${p.label}, worth ${gbp(all[0].worth)}.`, rows: all.map((g) => ({ name: g.name, says: `${some(g.quotes, 'quote')}, worth ${gbp(g.worth)}`, size: g.quotes })), note: `Quotes accepted ${dates}, before VAT. Sales that never had a quote aren’t in this.` };
+    }
+    case 'lapsed': {
+      const last = new Map<number, string>(), add = (id: number | undefined, on: string) => { if (id != null && on && on <= r.today && on > (last.get(id) ?? '')) last.set(id, on); };
+      if (r.money) for (const i of r.invoices) if (i.status !== 'draft' && i.status !== 'void' && invoiceTotals(i).net > 0) add(i.contactId, day(i.issueDate));
+      for (const x of r.quotes) if (x.status === 'accepted' || x.status === 'converted') add(x.contactId, day(x.decidedOn) || day(x.updatedAt));
+      if (!last.size) return { text: 'Nobody has bought anything yet.', rows: [], note: `From ${r.money ? 'invoices and accepted quotes' : 'accepted quotes'}.` };
+      const all = r.contacts.filter((c) => !c.isDeleted && last.has(c.id!) && daysBetween(last.get(c.id!)!, r.today) >= LAPSED_DAYS).map((c) => ({ c, on: last.get(c.id!)! })).sort((a, b) => b.on.localeCompare(a.on));
+      return { text: all.length ? `${some(all.length, 'customer has', 'customers have')} bought before, but not in the last six months. The most recent is ${all[0].c.company || all[0].c.name}, on ${ukDate(all[0].on)}.` : 'Every customer who’s bought from you has done so in the last six months.', rows: all.map(({ c, on }) => ({ name: c.company || c.name, says: `last on ${ukDate(on)}`, contactId: c.id })), note: `From ${r.money ? 'invoices and accepted quotes' : 'accepted quotes'}. The ones who left most recently are first, because they’re the likeliest to come back.` };
     }
     case 'sources': {
       const from = new Map(r.contacts.map((c) => [c.id, c.leadSource?.trim() || 'Not written down'])), all = groups(done, (x) => [from.get(x.contactId) ?? 'Not written down']), known = all.filter((g) => g.name !== 'Not written down');
