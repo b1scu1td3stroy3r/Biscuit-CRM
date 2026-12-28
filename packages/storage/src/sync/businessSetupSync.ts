@@ -14,8 +14,9 @@ import { rank } from '../progression';
 import { findSelf } from '../selfProfile';
 import type { SyncEngine } from './engine';
 import { stable } from './tableBridge';
+import { saveOver, View } from './whoChanged';
 
-export const BUSINESS_SETUP = 'businessSetup';
+export const BUSINESS_SETUP = 'businessSetup' as const;
 const RECORD_ID = 'business-setup';
 
 /** Two people saved it at once: the later one counts. */
@@ -23,7 +24,7 @@ export const latestSetup = (all: Record<string, unknown>[]): Record<string, unkn
   [...all].sort((a, b) => String(b.at).localeCompare(String(a.at)) || stable(b).localeCompare(stable(a)))[0];
 
 /** The same people who see Management → Business set-up. */
-async function mayChangeSetup(): Promise<boolean> {
+export async function mayChangeSetup(): Promise<boolean> {
   const who = loadIdentity();
   if (!who) return false;
   if (who.role === 'MD') return true;
@@ -37,12 +38,12 @@ export function sharedSetup(engine: SyncEngine, spaceId: string): { at: string }
 }
 
 /** Returns true if this device took the team's set-up. */
-export async function followSetup(engine: SyncEngine, spaceId: string, canWrite: boolean): Promise<boolean> {
+export async function followSetup(engine: SyncEngine, spaceId: string, canWrite: boolean, view: View): Promise<boolean> {
   const row = (await db.settings.get(STRUCTURE_KEY)) as any;
-  const team = sharedSetup(engine, spaceId) as any;
+  const team = view.data as any;
   const at = String(row?.updatedAt || '');
   if (row?.value && canWrite && (!team || at > team.at) && await mayChangeSetup()) {
-    engine.put(spaceId, BUSINESS_SETUP, RECORD_ID, { setup: normaliseStructure(row.value), by: loadIdentity()?.name || 'Someone', at });
+    saveOver(engine, spaceId, BUSINESS_SETUP, view, { setup: normaliseStructure(row.value), by: loadIdentity()?.name || 'Someone', at });
     return false;
   }
   if (!team) return false;

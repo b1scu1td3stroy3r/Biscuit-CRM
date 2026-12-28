@@ -1,4 +1,5 @@
 // Every kind of record names its shared folder, and none can go to the wrong one.
+import { isGuarded } from '../packages/storage/src/sync/whoChanged';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,8 +25,9 @@ describe('the list', () => {
     const missing = kinds.filter(([, k]) => /^[A-Z_]+$/.test(k) || k.startsWith("'")).map(([f, k]) => [f, k.startsWith("'") ? k.slice(1, -1) : named.get(k) ?? k]).filter(([, k]) => !FOLDER_OF.has(k));
     expect(missing).toEqual([]);
     for (const k of ['chatGrant', 'lockGrant']) { expect(named.size && [...named.values()]).toContain(k); expect(FOLDER_OF.has(k)).toBe(true); } // SORTS[sort].type
-    // The rest take the kind from a record or a table that's already on it.
-    expect([...new Set(kinds.map(([, k]) => k).filter((k) => !/^[A-Z_]+$/.test(k) && !k.startsWith("'")))].sort()).toEqual(['SORTS[sort].type', 'r.entityType', 'spec.entityType', 'type']);
+    // The rest take the kind from a record or a table that's already on it, or (`kind`) from the three in whoChanged.ts.
+    for (const k of ['businessDetails', 'businessSetup', 'vatNumber']) expect([isGuarded(k), FOLDER_OF.has(k)]).toEqual([true, true]);
+    expect([...new Set(kinds.map(([, k]) => k).filter((k) => !/^[A-Z_]+$/.test(k) && !k.startsWith("'")))].sort()).toEqual(['SORTS[sort].type', 'kind', 'r.entityType', 'spec.entityType', 'type']);
   });
   it('keeps the books and bank details in Money', () => {
     expect([...FOLDER_OF].filter(([, f]) => f === 'money').map(([k]) => k).sort()).toEqual(['bankLine', 'bankRule', 'bankVote', 'booksOnly', 'giftAidClaim', 'journalEntry', 'ledgerSharing', 'transaction']);

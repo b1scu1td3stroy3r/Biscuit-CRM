@@ -25,6 +25,7 @@ const MAX_BATCH_CHANGES = 5_000;
 /** Written per file. Colleagues refuse a file over the limit above, for good, so stay well under it. */
 const CHANGES_PER_FILE = 1_000;
 /** Kinds of record whose last few versions are kept, so two people's changes can be put together (customerMerge.ts). */
+const KEEPS_SAID = new Set(['businessDetails', 'businessSetup', 'vatNumber']); // whoChanged.ts
 const KEEPS_BEFORE = new Set(['contact', 'taxRates']);
 const VERSIONS_KEPT = 20;
 /** Files fetched at the same time. They're still applied one by one, in order. */
@@ -53,6 +54,8 @@ export interface SyncState {
   superseded: Record<string, Record<string, true>>;
   /** For KEEPS_BEFORE: what each recent version was built on, and what it said once something replaced it. This device's own, never sent. */
   before?: Record<string, Record<string, { from: string[]; data?: Record<string, unknown> }>>;
+  /** For KEEPS_SAID: the last thing each device said, even once somebody has built on it. This device's own notes, never sent. */
+  said?: Record<string, Record<string, { version: string; data: Record<string, unknown> }>>;
   /** Per space: how many of this device's own files its latest summary stands for. */
   summarised?: Record<string, number>;
   /** Per space and device: files passed over because the wrong account had written them. The real one may be put back. */
@@ -196,6 +199,17 @@ export class SyncEngine {
     const device = r.version === null ? this.state.deviceId : r.version.slice(23);
     const known = this.state.deviceAuthors[r.spaceId] ?? {};
     return Object.hasOwn(known, device) ? known[device] : '';
+  }
+
+  /** The last thing each device said about a record of a kind in KEEPS_SAID. */
+  said(id: string): { version: string; data: Record<string, unknown> }[] { return clone(Object.values(this.state.said?.[id] ?? {})); }
+
+  /** Who the storage says wrote the first version of a record there's any trace of. */
+  firstAuthor(id: string): string {
+    const r = this.state.records[id];
+    if (!r) return '';
+    const first = [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[id] ?? {})].filter((v) => parseVersion(v)).sort()[0];
+    return first ? this.authorOf({ spaceId: r.spaceId, version: first }) : '';
   }
 
   /** When each device last changed something in a space, by its own clock, and who the storage says it is. */
@@ -380,6 +394,10 @@ export class SyncEngine {
       (h) => !superseded[h.version] && h.version !== c.version
     );
     if (!superseded[c.version]) heads.push(incoming);
+    if (c.op === 'put' && KEEPS_SAID.has(current?.entityType ?? c.entityType)) {
+      const by = ((this.state.said ??= {})[c.id] ??= {}), device = c.version.slice(23);
+      if (!Object.hasOwn(by, device) || by[device].version < c.version) by[device] = { version: c.version, data: clone(c.data ?? {}) };
+    }
     if (KEEPS_BEFORE.has(current?.entityType ?? c.entityType)) this.remember(c, incoming, current ? [head(current), ...current.conflicts] : [], heads);
     if (!heads.length) return; // everything here has been built on already
 

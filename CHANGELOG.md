@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
+- **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
+- Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.
+- **Real changes wait too.** If the MD set the bank details and Finance changes them, the MD has to say yes. The address, phone number and other settings still go straight to everyone.
+- If whoever set them has left, each person can accept a change for their own computer.
+- **Check once, by hand:** Biscuit can't tell if they were changed before this version. Look at the account number on a recent invoice, your approval rules and your VAT number.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
 **Your books aren't shared until you say so** (28 December 2026)
 - When somebody switches on **Share the accounts**, each director and Finance person is now asked on their own computer before its books go anywhere. Before, anyone who could change files in the team's shared folder could switch it on, and those computers sent their ledger and bank lines without a word.
 - The question shows on every screen, says who the storage says switched it on, and can switch it off for everyone.

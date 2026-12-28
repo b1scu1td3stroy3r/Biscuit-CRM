@@ -36,6 +36,8 @@ async function device(user: string, role: string) {
   return {
     st, db, enter, localStorage,
     sync: async () => { enter(); await team.runTeamSyncNow(); return status(); },
+    asks: () => { enter(); return team.teamSyncStatus().asks ?? []; },
+    answer: async (yes: boolean) => { enter(); const [a] = team.teamSyncStatus().asks!; await team.answerChange(a.kind, a.version, yes); return status(); },
     choose: async (c: 'team' | 'mine') => { enter(); await team.chooseDetails(c); return status(); },
     /** What the settings form does. */
     type: async (d: Details) => { enter(); const was = await st.loadInvoiceSettings(); await st.saveSettingsForm({ ...was, company: { ...was.company, ...d } }, was); },
@@ -73,12 +75,15 @@ describe('the team’s business details', () => {
     await sales.type({ accountNumber: '99999999' }); await settle(sales, md, fin);
     for (const d of [md, fin, sales]) expect((await d.has()).accountNumber).toBe('00000000');
     await fin.type({ accountNumber: '11111111' }); await settle(fin, md, sales);
-    for (const d of [md, fin, sales]) expect((await d.has()).accountNumber).toBe('11111111');
-    expect((await md.sync()).details).toEqual({ by: 'fin', differs: [] });
+    expect([(await md.has()).accountNumber, (await fin.has()).accountNumber, (await sales.has()).accountNumber]).toEqual(['00000000', '11111111', '00000000']); // until the MD, who set them, says so
+    expect(md.asks()).toMatchObject([{ by: 'fin', mine: true, changes: [{ what: 'account number', from: '00000000', to: '11111111' }] }]); expect(sales.asks()).toMatchObject([{ mine: false }]);
+    await md.answer(true); await settle(fin, md, sales);
+    for (const d of [md, fin, sales]) { expect((await d.has()).accountNumber).toBe('11111111'); expect(d.asks()).toEqual([]); }
+    expect((await md.sync()).details).toEqual({ by: 'md', differs: [] });
   });
   it('a detail taken out goes from everyone', async () => {
     await md.type(FULL); await settle(md, fin, sales);
-    await fin.type({ iban: '' }); await settle(fin, md, sales);
+    await fin.type({ iban: '' }); await settle(fin, md, sales); await md.answer(true); await settle(fin, md, sales);
     for (const d of [md, fin, sales]) expect((await d.has()).iban || '').toBe('');
     await fin.type({ name: '' }); await settle(fin, md, sales);
     for (const d of [md, fin, sales]) expect((await d.has()).name).toBe('');
@@ -86,7 +91,7 @@ describe('the team’s business details', () => {
   it('two people changing different details at once both count', async () => {
     await md.type(FULL); await settle(md, fin, sales);
     await md.type({ address: '2 Low St' }); await tick(); await fin.type({ sortCode: '11-11-11' });
-    await settle(md, fin, sales);
+    await settle(md, fin, sales); expect((await sales.has()).address).toBe('2 Low St'); await md.answer(true); await settle(md, fin, sales);
     for (const d of [md, fin, sales]) expect(await d.has()).toMatchObject({ address: '2 Low St', sortCode: '11-11-11' });
   });
   it('two people changing the same detail at once end up the same', async () => {
@@ -107,7 +112,7 @@ describe('the team’s business details', () => {
   it('someone in Finance who already had some keeps the gaps filled and their email private', async () => {
     await fin.type({ iban: 'GB99FIN' });
     await md.type({ name: 'Oak Ltd', address: '1 High St' }); await md.sync();
-    await settle(fin, md, sales);
+    await settle(fin, md, sales); expect((await sales.has()).iban || '').toBe(''); await md.answer(true); await settle(fin, md, sales);
     for (const d of [md, fin, sales]) expect(await d.has()).toMatchObject({ name: 'Oak Ltd', address: '1 High St', iban: 'GB99FIN', email: 'md@x.test' });
   });
   it('Finance syncing first doesn’t make their own email the business’s', async () => {
@@ -131,6 +136,7 @@ describe('the team’s business details', () => {
     expect([(await fin.has()).accountNumber, (await md.has()).accountNumber]).toEqual(['44444444', '00000000']);
     expect((await fin.choose(choice)).details!.differs).toEqual([]);
     await settle(fin, md, sales);
+    if (choice === 'mine') { await md.answer(true); await settle(fin, md, sales); }
     for (const d of [md, fin, sales]) expect((await d.has()).accountNumber).toBe(choice === 'team' ? '00000000' : '44444444');
   });
   it('someone in Sales who already had different ones gets the team’s', async () => {
