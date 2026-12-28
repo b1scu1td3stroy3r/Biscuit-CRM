@@ -9,12 +9,8 @@ import { dayHere, TaxWord } from './country';
 import { cardIn, home, ukTax } from './homeCurrency';
 import { STRIPE_BALANCE } from './cardPayouts';
 import { db, JournalEntry } from './db';
-<<<<<<< HEAD
 import { Guest, Happening, owedBack, refundWords, ticketCode, ticketVat, toPublic } from './happenings';
-=======
 import { needBooks } from './inMoney';
-import { Guest, Happening, owedBack, refundWords, ticketVat, toPublic } from './happenings';
->>>>>>> origin/main
 import { loadInvoiceSettings } from './invoiceSettings';
 import type { Ask } from './payLinks';
 import { liveEntries, posting, SOURCE } from './postings';
