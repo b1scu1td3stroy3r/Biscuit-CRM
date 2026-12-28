@@ -12,6 +12,7 @@ import { addDays } from '../packages/storage/src/invoicing';
 import { taxYearStart } from '../packages/storage/src/simpleView';
 import { accountCode } from '../packages/storage/src/vat';
 import HeadOffice from './HeadOffice';
+import MonthEndCheck from './MonthEndCheck';
 import ShareBooks from './ShareBooks';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
@@ -22,7 +23,7 @@ const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-
 export default function AccountantPack() {
   const [ledger, setLedger] = useState<JournalEntry[] | null>(null);
   useEffect(() => { const s = liveQuery(() => db.journalEntries.toArray()).subscribe({ next: setLedger, error: () => setLedger([]) }); return () => s.unsubscribe(); }, []);
-  return <div className="space-y-8"><ShareBooks /><TrialView ledger={ledger} title="Or download the figures" /><details><summary className="cursor-pointer text-sm font-semibold text-slate-200">Part of a group, or run more than one company?</summary><div className="mt-3"><HeadOffice /></div></details></div>;
+  return <div className="space-y-8"><MonthEndCheck /><ShareBooks /><TrialView ledger={ledger} title="Or download the figures" /><details><summary className="cursor-pointer text-sm font-semibold text-slate-200">Part of a group, or run more than one company?</summary><div className="mt-3"><HeadOffice /></div></details></div>;
 }
 
 export function TrialView({ ledger, title = 'Trial balance' }: { ledger: JournalEntry[] | null; title?: string }) {

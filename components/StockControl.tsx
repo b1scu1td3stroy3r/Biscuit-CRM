@@ -366,8 +366,8 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
     try {
       await recordSupplierInvoice(po.id, { number: number.trim(), date, lines: inv, vat });
       if (approve) {
-        await approveSupplierInvoice(po.id, by, match.ok ? undefined : override, await currentVatBasis());
-        onSaved(`Invoice ${number} approved: it's in Finance → Bills to pay, ready to pay.`);
+        const said = await approveSupplierInvoice(po.id, by, match.ok ? undefined : override, await currentVatBasis());
+        onSaved(`Invoice ${number} approved. ${said ?? 'It’s in Finance → Bills to pay, ready to pay.'}`);
       } else onSaved(match.ok ? 'Saved: the invoice matches.' : 'Saved and on hold: it doesn’t match yet.');
     } catch (e: any) { setErr(e.message); }
   };

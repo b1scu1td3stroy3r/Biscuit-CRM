@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**A month-end check** (28 December 2026)
+- Money or Finance → For your accountant → **Month-end check**: whether what customers and suppliers owe agrees with the ledger on any day you choose, what your bank statement should say, and entries that can't be right. Where something's out, it says by how much and which invoice or bill to look at first. It changes nothing.
+- **Still using another system?** Type its figures beside Biscuit's and see each difference. Save the whole check as a spreadsheet for your accountant.
+- See [month-end.md](docs/month-end.md).
+
+**Orders paid for by card were missing from the books** (28 December 2026)
+- Choosing **Procurement Card Upfront** on a purchase order recorded the payment, but its cost and VAT never reached the ledger, so reports and VAT returns left them out. They go in now. Finance and Money offer to put earlier ones in: **check the dates against any VAT return you've already sent.**
+- When the invoice for an order like that was approved, Biscuit added the whole bill to pay again. **If you've approved one, check in Finance that you haven't paid it twice.** Now only what's over is left to pay.
+
 **Quick with thousands of customers** (28 December 2026)
 - Customers, invoices, quotes and the pipeline draw the first part of a long list, with buttons for more or all of it. Searching still looks through everything.
 - With 5,000 made-up customers and 20,000 invoices, opening Customers went from 2.1 seconds to 0.3, and the pipeline from 1.6 to 0.1. Opening Biscuit itself still takes about 5 seconds with that many.
