@@ -10,7 +10,7 @@ import { useOpenRecord } from './openRecord';
 import { liveQuery } from 'dexie';
 import { Plus, X } from 'lucide-react';
 import { Contact, CustomerTicket, CustomerTicketStatus, db } from '../packages/storage/src/db';
-import { giveTicket, moveTicket, openTicket, overdue, recordReply, setWaiting, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
+import { giveTicket, moveTicket, customersCalled, openTicket, overdue, recordReply, setWaiting, TICKET_STATUSES, TICKET_TYPES } from '../packages/storage/src/customerTickets';
 import { isWaiting, nextClock, standing } from '../packages/storage/src/ticketTargets';
 import { TicketClocks, TicketDue, TicketResults, useTicketTargets } from './TicketTargets';
 import type { WorkSource } from '../packages/storage/src/progression';
@@ -63,11 +63,15 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
   const shown = tickets.find((t) => t.id === openId) || null;
   const byLabel = useMemo(() => new Map(contacts.map((c) => [customerLabel(c), c])), [contacts]);
 
+  const called = useMemo(() => customersCalled(form.customer, contacts), [form.customer, contacts]);
+  const who = byLabel.get(form.customer) ?? (called.length === 1 ? called[0] : undefined), several = !who && called.length > 1;
+
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const c = byLabel.get(form.customer);
+    const c = who;
     try {
+      if (several) throw new Error('More than one customer is called that. Choose the right one from the list.');
       await openTicket({
         customerName: c?.name || form.customer, company: c?.company, accountNumber: c?.accountNumber, contactId: c?.id,
         type: form.type, priority: form.priority, description: form.description,
@@ -105,6 +109,7 @@ export default function CustomerTickets({ me, contacts, targetMinutes, onWork }:
           <label className="text-[11px] text-slate-400 space-y-1">Customer
             <input required list="ticket-customers" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="Choose a customer, or type a name" className={field} />
             <datalist id="ticket-customers">{contacts.map((c) => <option key={c.id} value={customerLabel(c)} />)}</datalist>
+            {form.customer.trim().length > 1 && <span role="status" className={`block ${who ? 'text-emerald-300' : 'text-amber-300'}`}>{who ? `For ${customerLabel(who)}` : several ? `${called.length} customers are called that. Choose one from the list.` : 'Not on your customer list, so the ticket won’t be on anyone’s record, and there’ll be no address to reply to.'}</span>}
           </label>
           <label className="text-[11px] text-slate-400 space-y-1">Type
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as CustomerTicket['type'] })} className={field}>{TICKET_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
