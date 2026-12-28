@@ -72,6 +72,14 @@ describe('parsing', () => {
     expect(isoDate('01/11/2026', true)).toBe('2026-01-11');
     expect(isoDate('2026-03-04')).toBe('2026-03-04');
   });
+  it('reads every invoice date in a file the same way round, and refuses a file written both ways', () => {
+    const file = (...d: string[]) => toTable('Date,Transaction Type,No.,Name,Due Date,Amount\n' + d.map((x, i) => `${x},Invoice,${i + 1},Acme,${x},10.00`).join('\n'));
+    const read = (preferUS: boolean, ...d: string[]) => mapInvoices(file(...d), 'quickbooks', { preferUS });
+    expect(read(true, '03/04/2026', '25/12/2026').invoices.map((i) => i.issueDate)).toEqual(['2026-04-03', '2026-12-25']);
+    expect(read(false, '03/04/2026', '12/25/2026').invoices.map((i) => i.issueDate)).toEqual(['2026-03-04', '2026-12-25']);
+    const both = read(false, '25/12/2026', '12/25/2026');
+    expect(both.invoices).toEqual([]); expect(both.problems.join()).toMatch(/both ways/);
+  });
   it('maps VAT names', () => {
     expect(vatCodeFrom('20% (VAT on Income)')).toBe('standard');
     expect(vatCodeFrom('5% (VAT on Income)')).toBe('reduced');

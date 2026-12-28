@@ -34,7 +34,7 @@ import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
-import { joinRates, sendRates, takeRates } from './taxRateSync';
+import { joinRates, mergeRates, sendRates, takeRates, TAX_RATES } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
 import { home } from '../homeCurrency';
 import { followVatNumber, SharedVatNumber, sharedVatNumber } from './vatNumberSync';
@@ -681,7 +681,6 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
       checkCurrency(engine, s.spaceId);
       await takeZone(engine, s.spaceId);
-      await takeRates(engine, s.spaceId);
       // Money second, so the invoices and people its records point at are here first. If the
       // storage has said to slow down, it means this folder too.
       if (money && money !== everyone) {
@@ -705,6 +704,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);
+      await takeRates(engine, s.spaceId); // once two people's changes are in one list
       let vatNumber = saved.vatNumber, vatDiffers: string | undefined, newSetup = false;
       let details = saved.details, detailsDiffer: string[] = [];
       if (!report.errors[s.spaceId]) { // only once the team's has had a chance to arrive
@@ -817,7 +817,7 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
- * a payment (both are kept), customers where they changed different details, and
+ * a payment (both are kept), customers where they changed different details, tax rates, and
  * records both people left the same. Skipped
  * for people who can only view.
  */
@@ -829,7 +829,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === TAX_RATES && !versions.some((v) => v.deleted) ? mergeRates(was, versions.map((v) => v.data)) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

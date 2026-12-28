@@ -6,6 +6,12 @@
 - Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
 - Nothing switches this on yet, so nothing looks or works differently.
 
+**Two people's tax rates, and dates in bank files** (28 December 2026)
+- **If two people each added a tax rate while one was offline, one of the rates was lost.** Team sync asked which list to keep, without saying what it was, and either answer lost somebody's. Now both are kept, and nobody's asked.
+- **A bank statement is read the same way round all through.** In the US and Canada, a file written day first had 03/04 read as 4 March and 25/12 as 25 December. Now one day after the 12th settles it for the whole file, and a file with dates both ways is refused. The same goes for invoices from Xero and QuickBooks, in any country.
+- Your companies says why a company with amounts in it can't change country, and no longer says a new one abroad can't take card payments.
+- On a phone, the days in Leave settings are wide enough to read.
+
 **Team sync can work with two folders** (28 December 2026)
 - Groundwork for keeping the books in a folder only some people can open. A team still has one folder, and nothing looks or works differently.
 - If two people changed a kind of record that only a newer version of Biscuit has, sync could stop on computers still using the older one. It doesn't now.
