@@ -10,6 +10,7 @@ import { dayHere } from './country';
 import { randomRef } from './refs';
 import { recordWork } from './progressionStore';
 import { supplierBillPostings } from './supplierBills';
+import { addEntries } from './addToBooks';
 import { Contact, db, JournalEntry } from './db';
 import { localDocs } from './localDocs';
 import { loadTeamSyncSettings } from './sync/teamSync';
@@ -128,7 +129,7 @@ export async function issueInvoice(draft: Invoice, opts: { prefix?: string; toda
     const done = issue(latest, [...(await db.invoices.toArray()), ...(await numbersUsed(series))], opts.today ?? isoToday(), series, { emailOptional: opts.emailOptional });
     await db.invoices.put(done);
     rememberNumber(series, done.number);
-    if (basis === 'invoice') await db.journalEntries.bulkAdd(posting(postingsForIssue(done), SOURCE.issue(done.id)) as JournalEntry[]);
+    if (basis === 'invoice') await addEntries(posting(postingsForIssue(done), SOURCE.issue(done.id)));
     return done;
   });
 }
@@ -159,7 +160,7 @@ async function recordInvoicePayment(id: string, p: Omit<InvoicePayment, 'id'> & 
     const posted = (await issueEntries(latest)).length > 0;
     const paid = after.payments[after.payments.length - 1];
     const entries = posting(postingsForPayment(after, paid, posted ? 'invoice' : basis), SOURCE.payment(id, paid.id));
-    await db.journalEntries.bulkAdd(entries.map((e) => ({ ...e, reconciled: !!opts.reconciled })) as JournalEntry[]);
+    await addEntries(entries.map((e) => ({ ...e, reconciled: !!opts.reconciled })));
     await db.invoices.put(after);
     return after;
   });
@@ -179,7 +180,7 @@ export async function voidInvoice(id: string, today = isoToday()): Promise<Invoi
     if (invoiceTotals(latest).paid > 0) throw new Error('This invoice has payments or credits: raise a credit note instead.');
     const createdAt = nowIso();
     const reversal = posting(voidPostings(latest, await issueEntries(latest), today, createdAt), SOURCE.void(id));
-    if (reversal.length) await db.journalEntries.bulkAdd(reversal as JournalEntry[]);
+    await addEntries(reversal);
     const done: Invoice = { ...latest, status: 'void', voidedAt: today, updatedAt: createdAt };
     await db.invoices.put(done);
     return done;

@@ -5,6 +5,9 @@
 
 import { locale } from '../packages/storage/src/country';
 import { CompanyFacts, sayStatus } from '../packages/storage/src/companyFacts';
+import BooksFolder from './BooksFolder';
+import { useInMoney } from './InMoney';
+import { IN_MONEY_EVENT } from '../packages/storage/src/inMoney';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FolderPlus, Loader2, RefreshCw, Users } from 'lucide-react';
 import {
@@ -186,7 +189,8 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
   const [error, setError] = useState('');
   const who = loadIdentity();
   const mayChange = who?.role === 'MD' || who?.role === 'Finance';
-  const on = !!status.ledger?.on;
+  const on = !!status.ledger?.on, inMoney = useInMoney();
+  if (inMoney || status.move) return null; // BooksFolder says where they are
   const change = async () => {
     if (!window.confirm(on
       ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
@@ -222,6 +226,8 @@ export default function TeamSyncPanel() {
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => onTeamSyncStatus(setStatus), []);
+  // Moving the books, or a sync, can change where they're kept.
+  useEffect(() => { const look = () => setSettings(loadTeamSyncSettings()); window.addEventListener(IN_MONEY_EVENT, look); return () => window.removeEventListener(IN_MONEY_EVENT, look); }, []);
 
   // Team sync needs one extra permission, asked for only here (docs/sync-and-access.md).
   const [access, setAccess] = useState<boolean | null>(null);
@@ -322,8 +328,10 @@ export default function TeamSyncPanel() {
   };
 
   const toggle = (enabled: boolean) => {
-    if (!settings) return;
-    const next = { ...settings, enabled };
+    // As they are now, not as they were when this opened: a sync may have changed where the books are.
+    const now = loadTeamSyncSettings();
+    if (!now) return;
+    const next = { ...now, enabled };
     // Saving restarts the timer, which syncs straight away; a second run here would only find nothing left to do.
     saveTeamSyncSettings(next);
     setSettings(next);
@@ -379,6 +387,7 @@ export default function TeamSyncPanel() {
             <p>Business name, address and bank details: the same for the whole team, last changed by {status.details.by}.</p>
           ))}
           {settings.enabled && status.lastResult && <LedgerSwitch status={status} spaceName={settings.spaceName} />}
+          {settings.enabled && status.lastResult && <BooksFolder settings={settings} status={status} />}
           {(settings.provider === 'folder' || settings.provider === 'webdav') && <SpaceDevices settings={settings} />}
           {settings.provider === 'folder' && access === false && (
             <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 flex flex-wrap items-center gap-2">

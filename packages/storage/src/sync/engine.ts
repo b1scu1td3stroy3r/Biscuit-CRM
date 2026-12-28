@@ -61,6 +61,8 @@ export interface SyncState {
   gone?: Record<string, Record<string, number>>;
   /** Per space: files that say something again under a new number, and the versions either side of what they stand for. */
   again?: Record<string, Record<string, [lo: string, hi: string]>>;
+  /** Per space, once some kinds belong in another folder: this device's files up to this number may still have some in. 0: they've all been seen to. */
+  cleaning?: Record<string, number>;
   /** Last error per space, e.g. permission_denied. */
   spaceErrors: Record<string, StorageError['kind']>;
 }
@@ -306,6 +308,25 @@ export class SyncEngine {
     const change: RecordChange = { mutationId: newRecordId(), entityType, id, op: 'delete', baseVersion: current?.version ?? null, version: this.tick() };
     this.applyChange(spaceId, change, this.state.actor);
     (this.state.outbox[spaceId] ??= []).push(change);
+  }
+
+  /**
+   * Deletes a record whose kind belongs in another space, once it's there. The
+   * one thing that can be said here about one: a deletion has nothing in it.
+   */
+  takeOut(id: string): void {
+    const r = this.state.records[id];
+    if (!r || ![r, ...r.conflicts].some((v) => !v.deleted)) return;
+    const change: RecordChange = { mutationId: newRecordId(), entityType: r.entityType, id, op: 'delete', baseVersion: r.version, version: this.tick(), resolves: [r, ...r.conflicts].map((v) => v.version) };
+    this.applyChange(r.spaceId, change, this.state.actor);
+    (this.state.outbox[r.spaceId] ??= []).push(change);
+  }
+
+  /** Every device that has ever written one of these kinds in a space. */
+  writersOf(spaceId: string, kind: (entityType: string) => boolean): string[] {
+    const out = new Set<string>();
+    for (const r of Object.values(this.state.records)) if (r.spaceId === spaceId && kind(r.entityType)) for (const v of [r.version, ...r.conflicts.map((c) => c.version), ...Object.keys(this.state.superseded[r.id] ?? {})]) if (parseVersion(v)) out.add(v.slice(23));
+    return [...out];
   }
 
   /** Keep one version of a conflicted record and mark the others resolved. */
@@ -691,8 +712,9 @@ export class SyncEngine {
   private saidBetween(spaceId: string, lo: string, hi: string): RecordChange[] {
     const mine = `-${this.state.deviceId}`, out: RecordChange[] = [], before = (v: string) => !hi || v < hi, here = (v: string) => v.endsWith(mine) && v > lo && before(v);
     for (const r of Object.values(this.state.records)) {
-      // Never writes down again what belongs in another folder.
-      if (r.spaceId !== spaceId || !this.belongs(spaceId, r.entityType)) continue;
+      // What belongs in another folder has been deleted here, and that has to be said again
+      // too: someone who's been away would otherwise bring it back.
+      if (r.spaceId !== spaceId) continue;
       const replaced = Object.keys(this.state.superseded[r.id] ?? {}).filter(before), heads = [r, ...r.conflicts].filter((h) => here(h.version));
       if (!heads.length && !replaced.some(here)) continue;
       const change = (c: Pick<RecordChange, 'op' | 'version'> & Partial<RecordChange>): RecordChange => ({ mutationId: newRecordId(), entityType: r.entityType, id: r.id, baseVersion: null, ...c });
@@ -735,15 +757,72 @@ export class SyncEngine {
       }
     }
     const there = new Set(summaries.value.filter((s) => s.deviceId === me && s.upTo === upTo && s.author === author).map((s) => `${s.part}/${s.parts}`));
-    // An old file may have things in it that belong in another folder now.
-    const ours = changes.filter((c) => this.belongs(spaceId, c.entityType));
-    for (const part of inParts(me, upTo, sumUp(me, ours))) {
+    for (const part of inParts(me, upTo, sumUp(me, changes.map((c) => this.emptied(spaceId, c))))) {
       if (there.has(`${part.part}/${part.parts}`)) continue; // written before a crash, from the same files
       const res = await store.writeSummary(spaceId, part);
       if (!res.ok && res.error.kind !== 'conflict') return false;
     }
     (this.state.summarised ??= {})[spaceId] = upTo;
     return true;
+  }
+
+  /**
+   * A change without what it said, if its kind belongs in another space and
+   * somebody has replaced it since. It still counts as having happened, so
+   * everyone ends up with the same records as if they'd read the whole of it.
+   */
+  private emptied(spaceId: string, c: RecordChange): RecordChange {
+    if (c.op !== 'put' || this.belongs(spaceId, c.entityType) || !this.state.superseded[c.id]?.[c.version]) return c;
+    const { data: _, ...rest } = c;
+    return { ...rest, op: 'delete', resolves: [...new Set([...(c.resolves ?? []), c.version])] };
+  }
+
+  /**
+   * Writes this device's own files again, without the words that belong in
+   * another space now. Only it can: nobody would trust its files from anyone else.
+   *
+   * Newest first. A signed folder decides from the oldest file that names the
+   * space whether the ones after it can be trusted, so starting from the oldest
+   * would make the rest look forged, and there each one is written again. If it stops between deleting a file and
+   * writing it, mend puts it back, and by then there's nothing left to say.
+   *
+   * Returns whether they've all been done. Call again if not.
+   */
+  async cleanFiles(spaceId: string, store: ChangeLogStore = this.store, most = 25): Promise<{ done: boolean; cleaned: number }> {
+    const me = this.state.deviceId, author = this.authorOf({ spaceId, version: null }), all = (this.state.cleaning ??= {});
+    if (!store.dropBatch) return { done: false, cleaned: 0 };
+    all[spaceId] ??= (this.state.nextSeq[spaceId] ?? 1) - 1; // from now on nothing new can have any in
+    if (!all[spaceId]) return { done: true, cleaned: 0 };
+    if (!author || this.state.outbox[spaceId]?.length) return { done: false, cleaned: 0 };
+    const listed = await store.listBatches(spaceId, { whole: true });
+    if (!listed.ok) return { done: false, cleaned: 0 };
+    const own = new Map(listed.value.filter((f) => f.deviceId === me && f.author === author).map((f) => [f.seq, f]));
+    let cleaned = 0;
+    for (let looked = 0; all[spaceId] > 0 && looked < most; looked++) {
+      const seq = all[spaceId], ref = own.get(seq);
+      if (!ref) return { done: false, cleaned }; // mend is about to put it back
+      const raw = await store.readBatch(spaceId, ref), batch = raw.ok ? validateBatch(raw.value, ref) : null;
+      if (!batch) return { done: false, cleaned };
+      // Somebody with both folders hasn't moved this across yet. Wait for them.
+      if (batch.changes.some((c) => c.op === 'put' && !this.belongs(spaceId, c.entityType) && !this.state.superseded[c.id]?.[c.version])) return { done: false, cleaned };
+      const changes = batch.changes.map((c) => this.emptied(spaceId, c));
+      if (store.rewritesAll || changes.some((c, i) => c !== batch.changes[i])) {
+        const gone = await store.dropBatch(spaceId, ref);
+        if (!gone.ok) return { done: false, cleaned };
+        const back = await store.appendBatch(spaceId, { ...batch, changes });
+        if (!back.ok) return { done: false, cleaned };
+        cleaned++;
+      }
+      all[spaceId] = seq - 1;
+    }
+    if (all[spaceId]) return { done: false, cleaned };
+    if (store.listSummaries && store.dropSummary) {
+      const sums = await store.listSummaries(spaceId);
+      if (!sums.ok) { all[spaceId] = 1; return { done: false, cleaned }; }
+      for (const s of sums.value) if (s.deviceId === me && s.author === author && !(await store.dropSummary(spaceId, s)).ok) { all[spaceId] = 1; return { done: false, cleaned }; }
+      if (this.state.summarised) delete this.state.summarised[spaceId]; // made again from the clean files
+    }
+    return { done: true, cleaned };
   }
 
   async sync(onlySpaceId?: string, onProgress?: (done: number, total: number) => void): Promise<SyncReport> {

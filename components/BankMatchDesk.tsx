@@ -4,6 +4,7 @@
 // then deal with the rest one click at a time. Lines are saved, so a
 // half-finished reconciliation is still there next visit.
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Landmark, Sparkles, Check, EyeOff } from 'lucide-react';
@@ -21,7 +22,7 @@ import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode, usualBuy, usualCode }
 import StatementFolder from './StatementFolder';
 import { homeSign } from '../packages/storage/src/homeCurrency';
 
-export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
+function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payables, setPayables] = useState<Payable[]>([]);
@@ -223,3 +224,5 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
     </div>
   );
 }
+
+export default needsBooks(BankMatchDesk, 'Bank statements are matched by someone who can open the books.');

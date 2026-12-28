@@ -9,6 +9,18 @@
 - Downloading it to upload yourself works as before.
 - It hasn't been run on a real Cloudflare account yet.
 
+**Keep the books in a folder only some people can open: experimental** (28 December 2026)
+- A director can move the ledger, bank lines, bills, Gift Aid claims and suppliers' bank checks into a second folder, in **Team sync**. Everyone else keeps customers, quotes, jobs and invoices, and sees "In Money. Ask Jo" where the figures were.
+- Google, Microsoft or your server decides who can open it. **On SharePoint, a network drive or your own server, a new folder can be opened by the whole team until you change that,** and Biscuit reminds you before it moves anything.
+- Everyone needs to have opened this version, the accounts have to be shared, and you need a backup from the last hour. If it's stopped part way, press the button again.
+- Each computer cleans the books out of its own old files. Google and Microsoft keep deleted files for a while, and a computer that's never opened again keeps its old ones there. Biscuit lists whose are left.
+- **Try it with a made-up team first.** It hasn't been used on real Google Drive or SharePoint, and it doesn't yet remove the books from someone who's later taken out of the folder. See [the plan](docs/folders-plan.md).
+- Turning team sync off and on could undo a change made to its settings since you opened the window. It can't now.
+
+**Ready for people who can't open the books** (28 December 2026)
+- Groundwork for the same separate Money folder. When a team has one, anyone who can't open it will see "In Money. Ask Jo" in place of the figures, never £0. They can still send invoices, take payments and see who owes what, and somebody with the books puts those in.
+- Nothing switches this on yet, so nothing looks or works differently.
+
 **Two people's tax rates, and dates in bank files** (28 December 2026)
 - **If two people each added a tax rate while one was offline, one of the rates was lost.** Team sync asked which list to keep, without saying what it was, and either answer lost somebody's. Now both are kept, and nobody's asked.
 - **A bank statement is read the same way round all through.** In the US and Canada, a file written day first had 03/04 read as 4 March and 25/12 as 25 December. Now one day after the 12th settles it for the whole file, and a file with dates both ways is refused. The same goes for invoices from Xero and QuickBooks, in any country.
@@ -27,6 +39,18 @@
 - The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+
+**Sell event tickets in your own currency** (28 December 2026)
+- [Paid events](docs/events.md#in-another-currency) now work in the currency your company keeps its books in, not only pounds. Dollars say whose they are, such as "$20 CAD".
+- **Outside the UK, deploy your relay again first.** An older one would show a $20 ticket as £20, so Biscuit won't publish to it.
+- The tax in a ticket is one of your own rates, and goes in the books under its own name.
+- Whether it's a leisure event is only asked where that rule applies. Elsewhere, Biscuit says it doesn't know your refund rules.
+- A sale goes in the books on the business's own day. A ticket bought in Auckland in the morning used to count the day before.
+- It hasn't been tried with a real Stripe account.
 
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.

@@ -3,11 +3,13 @@
 // Ask about the money in plain words (ask.ts). Works in any browser. If the
 // browser has its own AI, it helps with wording Biscuit doesn't recognise.
 
+import { useInMoney } from './InMoney';
+import { inMoney } from '../packages/storage/src/inMoney';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
-import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
+import { answer, Answer, AskBill, EXAMPLES, EXAMPLES_WITHOUT_BOOKS, Question, Records, understand } from '../packages/storage/src/ask';
 import { isAboutSelling } from '../packages/storage/src/askSales';
 import { AiState, aiState, getAi, understandWithAi } from '../packages/storage/src/askAi';
 import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets';
@@ -24,7 +26,9 @@ async function records(): Promise<Records> {
   const today = dayHere();
   const [invoices, ledger, bills, budgets, saved, pay] = await Promise.all([db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray(), db.settings.get(BUDGET_KEY), db.settings.get(PLAN_KEY), db.settings.get(PAYROLL_KEY)]);
   const plan = { items: [], ...((saved?.value as CashPlan) ?? {}) } as CashPlan;
-  const quarterly = readPayroll(pay?.value).quarterly;
+  const quarterly = readPayroll(pay?.value).quarterly, away = inMoney();
+  // Anything left here from before is only part of the books, so it isn't used.
+  if (away) return { today, invoices, ledger: [], bills: [], flow: null, startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth, booksWith: away.ask };
   return {
     quarterly, today, invoices, ledger, bills: bills as AskBill[], startMonth: (budgets?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth,
     flow: ledger.length || invoices.length ? forecast({ today, invoices, ledger, bills: bills as WaitingBill[], plan, quarterly }) : null,
@@ -33,6 +37,7 @@ async function records(): Promise<Records> {
 
 export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<Answer['open']>) => void }) {
   const [text, setText] = useState('');
+  const examples = useInMoney() ? EXAMPLES_WITHOUT_BOOKS : EXAMPLES;
   const [said, setSaid] = useState<{ asked: string; answer?: Answer; meant?: string; selling?: boolean } | null>(null);
   const [busy, setBusy] = useState('');
   const [ai, setAi] = useState<AiState>('none');
@@ -69,10 +74,10 @@ export default function AskBiscuit({ onOpen }: { onOpen: (screen: NonNullable<An
   return (
     <section aria-label="Ask about your money" className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-slate-100">
       <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="flex gap-2">
-        <label className="min-w-0 flex-1"><span className="mb-1 block text-sm font-bold">Ask about your money</span><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLES[1]} enterKeyHint="go" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" /></label>
+        <label className="min-w-0 flex-1"><span className="mb-1 block text-sm font-bold">Ask about your money</span><input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder={examples[1]} enterKeyHint="go" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" /></label>
         <button disabled={!text.trim() || !!busy} className="self-end rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-50">Ask</button>
       </form>
-      {!said && !busy && <ul aria-label="Try one of these" className="flex flex-wrap gap-2">{EXAMPLES.map((x) => <li key={x}><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
+      {!said && !busy && <ul aria-label="Try one of these" className="flex flex-wrap gap-2">{examples.map((x) => <li key={x}><button onClick={() => ask(x)} className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:border-slate-500">{x}</button></li>)}</ul>}
       <div aria-live="polite" className="space-y-3">
         {busy && <p className="text-sm text-slate-400">{busy}</p>}
         {problem && <p role="alert" className="text-sm text-rose-300">{problem}</p>}

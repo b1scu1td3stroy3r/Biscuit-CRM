@@ -23,7 +23,9 @@ export type Topic = (typeof TOPICS)[number];
 export interface Period { from: string; to: string; label: string }
 export interface Question { topic: Topic; period: Period; /** An account code. */ kind?: string; /** Customers or suppliers whose name fits. More than one means we have to ask. */ names?: string[] }
 export interface AskBill { counterparty?: string; category?: string; type?: string; status?: string; grossAmount?: number; netAmount?: number; invoiceDate?: string; timestamp?: string; reference?: string }
-export interface Records { today: string; startMonth: number; invoices: Invoice[]; ledger: JournalEntry[]; bills: AskBill[]; flow: CashFlow | null; /** Pays HMRC every three months. */ quarterly?: boolean }
+export interface Records { today: string; startMonth: number; invoices: Invoice[]; ledger: JournalEntry[]; bills: AskBill[]; flow: CashFlow | null; /** Pays HMRC every three months. */ quarterly?: boolean; /** Who to ask, if the books are in a folder this person can't open. */ booksWith?: string }
+/** What can be answered from invoices alone. */
+const WITHOUT_BOOKS = new Set<Question['topic']>(['owed', 'late', 'customers', 'customer']);
 export interface Answer { text: string; rows: [string, number][]; note?: string; open?: 'invoices' | 'payables' | 'reports' | 'cash_flow' | 'tax_hmrc' | 'reconciliation' | 'payroll' }
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
@@ -157,6 +159,7 @@ export function answer(q: Question, r: Records): Answer {
   const balance = (i: Invoice) => pence(invoiceTotals(i).balance * i.fxRate), net = (i: Invoice) => pence(invoiceTotals(i).net * i.fxRate);
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
   if (q.names && q.names.length > 1) return { text: `Which one do you mean: ${and(q.names.slice(0, 6))}? Ask again with the whole name.`, rows: [] };
+  if (r.booksWith && !WITHOUT_BOOKS.has(q.topic)) return { text: `That’s in Money. Ask ${r.booksWith}.`, rows: [], note: 'You can still ask who owes you, what’s overdue, and about your customers.' };
   switch (q.topic) {
     case 'owed': {
       const by = new Map<string, number>(); for (const i of open) add(by, i.customerName, balance(i));
@@ -228,4 +231,6 @@ export function answer(q: Question, r: Records): Answer {
   }
 }
 
+/** Ones that can be answered without the books. */
+export const EXAMPLES_WITHOUT_BOOKS = ['Who owes me the most?', 'What’s overdue?', 'Who’s my best customer?'];
 export const EXAMPLES = ['Who owes me the most?', 'What did I spend last month?', 'Am I making a profit?', 'What bills do I need to pay?', 'Who’s my best customer?', 'Will I run out of money?'];

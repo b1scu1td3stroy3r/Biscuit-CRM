@@ -3,6 +3,7 @@
 // Vans, machines and other things the business keeps: what they cost, what
 // they're worth now, and the monthly depreciation (fixedAssets.ts).
 
+import { needsBooks } from './InMoney';
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus } from 'lucide-react';
@@ -23,7 +24,7 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStrin
 type Form = { id?: string; name: string; category: FixedAsset['category']; purchaseDate: string; cost: string; end: string; method: FixedAsset['method']; years: string; rate: string; soFar: string; from: string };
 const blank = (): Form => ({ name: '', category: 'Equipment', purchaseDate: today(), cost: '', end: '0', method: 'Straight Line', years: '3', rate: '25', soFar: '0', from: '' });
 
-export default function FixedAssets() {
+function FixedAssets() {
   const [assets, setAssets] = useState<FixedAsset[]>([]);
   const [ledger, setLedger] = useState<JournalEntry[]>([]);
   const [form, setForm] = useState<Form | null>(null);
@@ -155,3 +156,5 @@ export default function FixedAssets() {
     </section>
   );
 }
+
+export default needsBooks(FixedAssets, 'What the business owns, and what it’s worth now, is part of the books.');

@@ -23,6 +23,7 @@ import { backupPrefix, isOurBackup, readBackupName } from './backupNames';
 import { migrateLegacyRecords, RECORD_TABLES } from './recordTables';
 import { reloadLocalDocs } from './localDocs';
 import { db } from './db';
+import { inMoney, MONEY_TABLES } from './inMoney';
 import { LOCK_BEHIND, LOCK_GROUPS } from './locks';
 import { BackupError, isSealed, LOCK_SETTING, openSealed, savedBackupLock, sealBackup } from './backupLock';
 
@@ -234,10 +235,12 @@ export function parseSnapshot(text: string, knownTables?: Set<string>): BackupSn
 /**
  * Replace local data with a snapshot. All IndexedDB tables are swapped in one
  * transaction, so a failure part-way leaves the original data untouched.
- * Tables missing from the snapshot are left as they are.
+ * Tables missing from the snapshot are left as they are. So are the books, if
+ * the team keeps them where this computer can't open them: a backup from before
+ * that would bring them back.
  */
 export async function restoreSnapshot(snapshot: BackupSnapshot): Promise<{ tables: number; rows: number }> {
-  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined);
+  const targets = db.tables.filter((t) => snapshot.tables[t.name] !== undefined && !(inMoney() && MONEY_TABLES.includes(t.name)));
   let rows = 0;
   await db.transaction('rw', [...new Set([...targets, db.automations, db.automationRuns, db.webhooks, db.webhookSends, db.settings])], async () => {
     for (const table of targets) {

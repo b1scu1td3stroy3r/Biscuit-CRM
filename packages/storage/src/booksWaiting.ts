@@ -20,6 +20,7 @@ import { currentVatBasis, issueEntriesIn, voidPostings } from './invoiceStore';
 import { liveEntries, posting, SOURCE } from './postings';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { closingPostings } from './till';
+import { inMoney } from './inMoney';
 import { addRecord } from './recordTables';
 import { claimTotal, ExpenseClaim } from './expenses';
 import { accountCode } from './vat';
@@ -50,7 +51,7 @@ const isSale = (e: Partial<JournalEntry>) => /^4/.test(accountCode(e.creditAccou
  * computer only has what was recorded on it.
  */
 export function seesAllTheBooks(): boolean {
-  return !loadTeamSyncSettings()?.enabled || !!teamSyncStatus().ledger?.on;
+  return !inMoney() && (!loadTeamSyncSettings()?.enabled || !!teamSyncStatus().ledger?.on);
 }
 
 async function find(now: number): Promise<Found[]> {

@@ -3,6 +3,7 @@
 // The till: scan or pick, take cash or card, print or email a receipt, give
 // refunds, and count up at the end of the day. Rules in packages/storage/src/till.ts.
 
+import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Mail, Minus, Plus, Printer, X } from 'lucide-react';
@@ -330,6 +331,7 @@ function HowPaid({ s, shift, by }: { s: TillSale; shift: TillShift; by: string }
 // ---------------------------------------------------------------- cash and closing
 
 function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: TillSale[]; by: string; onClosed: () => void; d: Data }) {
+  const inMoney = useInMoney();
   const [m, setM] = useState({ kind: 'to_bank' as CashKind, amount: '', note: '', account: '', code: '' as VatCode | '' }), [counted, setCounted] = useState(''), [banked, setBanked] = useState(''), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const r = report(sales), should = expectedCash(shift, sales), n = num(counted), diff = Number.isFinite(n) ? Math.round((n - should) * 100) / 100 : null;
   const basket = (() => { try { const b = JSON.parse(stored(BASKET)); return b.shift === shift.id && b.rows.length > 0; } catch { return false; } })();
@@ -355,7 +357,7 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
         <label className={label}>Taking out for the bank ({homeUnit()})<input type="number" min="0" step="0.01" max={Number.isFinite(n) ? n : undefined} placeholder="0.00" className={input} value={banked} onChange={(e) => setBanked(e.target.value)} />{Number.isFinite(n) && <span className="block text-slate-400">Leaves {gbp(n - (num(banked) || 0))} for next time.</span>}</label>
         {basket && <p className="text-xs text-amber-200">There’s still something in the basket. Closing empties it.</p>}
         <button disabled={busy} className={go}>Close the till</button>
-        <p className="text-xs text-slate-400">This puts the day’s sales and {taxWord()} in your books. It can’t be opened again.</p>
+        <p className="text-xs text-slate-400">{inMoney ? `The books are in Money, so ${inMoney.ask} can put the day’s sales in them.` : `This puts the day’s sales and ${taxWord()} in your books.`} It can’t be opened again.</p>
       </form>
       {error && <p role="alert" className="text-sm text-rose-300 md:col-span-2">{error}</p>}
     </div>

@@ -2,6 +2,7 @@
 
 import { locale, taxWord, TaxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
+import { useInMoney } from './InMoney';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../packages/storage/src/db';
 import {
@@ -246,7 +247,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const committedPOs = filteredPOs.filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled');
   const totalPOSpend = committedPOs.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + (Number(q.totalAmount) || 0), 0);
-  const costs = useCosts();
+  const costs = useCosts(), inMoney = useInMoney();
   /** A price, or why there isn't one. Never nothing, or £0. */
   const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `${homeSign()}${Number(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   /** An order started by someone who couldn't see what it would cost. */
@@ -347,7 +348,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     const poId = `po-${Date.now()}`;
     const gate = blind ? { ok: false, who: costs.ask } : await needsSignOff(poId, poNum, newPO.vendorName, calculatedAmount);
     // Nothing is paid until it's approved.
-    const isCard = newPO.paymentType === 'Card Upfront' && gate.ok;
+    const isCard = newPO.paymentType === 'Card Upfront' && gate.ok && !inMoney;
     const entry: PurchaseOrder = {
       id: poId,
       poNumber: poNum,
@@ -1088,6 +1089,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   </button>
                   <button aria-pressed={newPO.paymentType === 'Card Upfront'}
                     type="button"
+                    disabled={!!inMoney}
                     onClick={() => setNewPO({ ...newPO, paymentType: 'Card Upfront' })}
                     className={`p-2 rounded-xl border text-left text-xs font-bold transition ${
                       newPO.paymentType === 'Card Upfront'
@@ -1096,7 +1098,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     }`}
                   >
                     <div>Procurement Card Upfront</div>
-                    <div className="text-[10px] font-normal text-slate-400">Immediate settlement</div>
+                    <div className="text-[10px] font-normal text-slate-400">{inMoney ? `This goes straight in the books, which are in Money. Ask ${inMoney.ask}.` : 'Immediate settlement'}</div>
                   </button>
                 </div>
               </div>

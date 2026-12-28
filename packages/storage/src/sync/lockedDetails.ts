@@ -35,17 +35,19 @@ const heads = (engine: SyncEngine, spaceId: string, type: string) =>
 export const RECENT_DAYS = 30;
 /** Goes up when there's something new to lock: a version from before it would go on sharing it. 2: what things cost. */
 const KNOWS = 2;
+/** This version knows the books can be in a folder of their own (moneyFolder.ts). */
+const KNOWS_FOLDERS = 1;
 const canId = (deviceId: string) => `can-${deviceId}`;
-/** Says this computer keeps locked details locked. True if it had to. */
-export function sayReady(engine: SyncEngine, spaceId: string): boolean {
-  const id = canId(engine.deviceId), r = engine.get(id);
-  if (r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) && (r.data as any).locks === KNOWS) return false;
-  engine.put(spaceId, DEVICE_CAN, id, { locks: KNOWS });
+/** Says this computer keeps locked details locked, and knows about folders. True if it had to. `clean`: its old files have nothing in them from Money. */
+export function sayReady(engine: SyncEngine, spaceId: string, clean = false): boolean {
+  const id = canId(engine.deviceId), r = engine.get(id), said = r && !r.deleted && r.version.endsWith(`-${engine.deviceId}`) ? (r.data as any) : null;
+  if (said?.locks === KNOWS && said.folders === KNOWS_FOLDERS && (!clean || said.clean)) return false;
+  engine.put(spaceId, DEVICE_CAN, id, { locks: KNOWS, folders: KNOWS_FOLDERS, ...(clean || said?.clean ? { clean: true } : {}) });
   return true;
 }
-/** Computers used lately whose version of Biscuit would still share a locked detail. */
-export function notReady(engine: SyncEngine, spaceId: string, now = Date.now()): { who: string; at: string }[] {
-  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
+/** Computers used lately whose version of Biscuit would still share a locked detail, or doesn't know about folders. */
+export function notReady(engine: SyncEngine, spaceId: string, now = Date.now(), forFolders = false): { who: string; at: string }[] {
+  const ready = new Set(heads(engine, spaceId, DEVICE_CAN).filter((v) => v.d.locks >= KNOWS && (!forFolders || v.d.folders >= KNOWS_FOLDERS) && v.id === canId(v.version.slice(23))).map((v) => v.version.slice(23)));
   return engine.lastWrites(spaceId).filter((d) => d.deviceId !== engine.deviceId && !ready.has(d.deviceId) && d.at > now - RECENT_DAYS * 864e5)
     .sort((a, b) => b.at - a.at).map((d) => ({ who: d.author, at: new Date(Math.min(d.at, now)).toISOString() }));
 }

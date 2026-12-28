@@ -12,13 +12,14 @@ import { hmacHex, newEventId, openEvent, RelaySettings, sealEvent } from './edge
 import { loadInvoiceSettings } from './invoiceSettings';
 import { isEmail, sendMail } from './mailer';
 import { loadRelaySettings } from './relayClient';
-import { cleanHappening, deleteFrom, ended, fillMail, Guest, GuestPay, Happening, paidWords, placesOf, refundWords, sayWhen, sellerWords, toPublic, upcoming } from './happenings';
+import { asksLeisure, cleanHappening, deleteFrom, ended, fillMail, Guest, GuestPay, Happening, paidWords, placesOf, refundWords, sayWhen, sellerWords, toPublic, upcoming } from './happenings';
 import type { Ask } from './payLinks';
 import { askTickets, closeLinks, missedPayments, readyLinks, retireLinks, sellerNow, ticketMoney } from './ticketStore';
 import { line, long } from './webForms';
-import { askRelay, relayBase, knowsZones } from './webFormStore';
+import { askRelay, relayBase, knowsCurrencies, knowsZones } from './webFormStore';
 import { isSample, workspaceIsCurrent } from './workspace';
-import { needsPounds } from './homeCurrency';
+import { home, takesCards } from './homeCurrency';
+import { usualCode } from './vat';
 
 const OLD_RELAY = 'Your relay is an older version without events. Deploy it again, then try once more.';
 const stamp = () => new Date().toISOString();
@@ -32,7 +33,7 @@ const relay = (): RelaySettings => {
 
 export async function newHappening(): Promise<Happening> {
   const name = (await loadInvoiceSettings().catch(() => null))?.company.name ?? '', now = stamp(), from = await sellerNow().catch(() => ({}));
-  return { id: newRecordId(), title: '', about: '', where: '', day: '', from: '10:00', endDay: '', to: '12:00', closeHours: 0, places: 20, most: 2, waiting: true, cancelled: false, business: name, colour: '#1f2937', privacyUrl: '', price: 0, vatCode: 'standard', ...from, leisure: undefined, refundDays: null, keepMonths: 3, createdAt: now, updatedAt: '' };
+  return { id: newRecordId(), title: '', about: '', where: '', day: '', from: '10:00', endDay: '', to: '12:00', closeHours: 0, places: 20, most: 2, waiting: true, cancelled: false, business: name, colour: '#1f2937', privacyUrl: '', price: 0, vatCode: usualCode(), ...from, leisure: undefined, refundDays: null, keepMonths: 3, createdAt: now, updatedAt: '' };
 }
 /** Kept here only. Nothing on the web changes until it's published. */
 export async function saveHappening(h: Happening): Promise<Happening> {
@@ -48,16 +49,18 @@ export async function saveHappening(h: Happening): Promise<Happening> {
 export async function publishHappening(id: string, fetchImpl: typeof fetch = fetch, call: Ask = askTickets): Promise<Happening> {
   let h = await db.happenings.get(id);
   if (!h) throw new Error('That event isn’t here any more.');
-  if (h.price) needsPounds('Selling tickets');
+  if (h.price && !takesCards()) throw new Error(`Tickets can’t be sold in ${home()} yet.`);
   if (h.price) { h = { ...h, ...(await sellerNow()) }; await db.happenings.put(h); }
   const check = () => { const c = cleanHappening(toPublic(h!), Date.now()); if (c.problems.length) throw new Error(c.problems.join(' ')); return c.happening; };
   let happening = check();
   const s = relay();
   if (h.price) {
-    if (h.leisure === undefined) throw new Error('Say whether it’s a leisure event, because it changes when people can cancel.');
+    if (h.leisure === undefined && asksLeisure()) throw new Error('Say whether it’s a leisure event, because it changes when people can cancel.');
     // Asked first: an older relay would put it up as free.
     const { ready } = await askRelay(s, `/happenings/${id}/stripe`, { method: 'GET' }, fetchImpl, 'Your relay is an older version without paid tickets. Deploy it again, then try once more.');
     if (!ready) throw new Error('Your relay can’t hear from Stripe yet, so nobody’s payment would be noticed. Follow “Taking payment” in the events guide first.');
+    // And one from before other currencies would show it in pounds.
+    if (happening.currency) await knowsCurrencies(s, fetchImpl);
     h = await readyLinks(id, relayBase(s), call);
     happening = check();
   }

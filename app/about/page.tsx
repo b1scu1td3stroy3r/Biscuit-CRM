@@ -1,12 +1,9 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { DONATE_URL, MAINTAINER, REPO, SECURITY_REPORT_URL, SUPPORT_EMAIL } from '../../lib/supportLinks';
 import pkg from '../../package.json';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'About Biscuit CRM',
-  description: 'Why Biscuit CRM exists, who makes it, how it stays free, and how far it has been tested.',
-  alternates: { canonical: '/about' },
-};
+export const metadata = pageMetadata('/about', 'About Biscuit CRM: Who Makes It and Why It’s Free', 'Why Terry White built Biscuit CRM, a free, open-source business app: the story behind the name, how it stays free, and how far it has been tested.');
 
 // Only say what the README's capability register backs up.
 export default function About() {

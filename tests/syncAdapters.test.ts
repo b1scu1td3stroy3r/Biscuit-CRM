@@ -33,6 +33,8 @@ class FakeCloud {
   blind = false;
   /** Like blind, but it catches up afterwards. */
   behind = false;
+  /** A shared drive that won't let people delete for good. */
+  binOnly = false;
   /** Files mentioned in answers about change files. */
   rows = 0;
   delta(token: string) {
@@ -127,6 +129,7 @@ function fakeDrive(cloud: FakeCloud): typeof fetch {
       if (!role) return json({ error: { message: `File not found: ${one[1]}.` } }, 404);
       return json({ id: one[1], name: cloud.folders.get(one[1])!.name, trashed: false, capabilities: { canAddChildren: role === 'write' } });
     }
+    if (one && init.method === 'DELETE') { const f = cloud.files.get(one[1]); if (!f || cloud.role(user, f.parent) !== 'write') return json({}, 404); if (cloud.binOnly || f.author !== user) return json({ error: { message: 'no' } }, 403); cloud.files.delete(one[1]); return new Response(null, { status: 204 }); }
     if (one && init.method === 'PATCH') { const f = cloud.files.get(one[1]); if (!f || cloud.role(user, f.parent) !== 'write') return json({}, 404); if (JSON.parse(init.body).trashed) cloud.files.delete(one[1]); return json({}); }
     const media = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
     if (media && u.searchParams.get('alt') === 'media') {
@@ -182,6 +185,7 @@ function fakeGraph(cloud: FakeCloud): typeof fetch {
       return json({ id, name, lastModifiedBy: { user: { email: user } } });
     }
     const item = /^\/items\/([^/:]+)$/.exec(path);
+    if (item && init.method === 'DELETE') { const f = cloud.files.get(item[1]); if (!f) return json({}, 404); if (cloud.role(user, f.parent.split('/')[0]) !== 'write') return json({}, 403); cloud.files.delete(item[1]); return new Response(null, { status: 204 }); }
     if (item && !init.method) {
       if (!cloud.role(user, item[1])) return json({ error: { code: 'accessDenied', message: 'Access denied' } }, 403);
       return json({ id: item[1], name: cloud.folders.get(item[1])!.name });
@@ -225,6 +229,33 @@ for (const p of providers) {
       const dev = (user: string, id: string) => new SyncEngine(p.store(cloud, user), newSyncState(id, user), () => (t += 1000));
       return { cloud, sales, finance, dev };
     };
+
+    it.each([false, true])('old files are written again without what belongs in another folder (only the bin: %s)', async (binOnly) => {
+      const { cloud, sales, dev } = setup(), priya = dev('priya@acme.test', 'priya-1'), sam = dev('sam@acme.test', 'sam-1');
+      cloud.binOnly = binOnly;
+      for (let i = 1; i <= 105; i++) { priya.put(sales, i % 3 ? 'contact' : 'transaction', `r${i}`, { n: i, note: i % 3 ? 'fine' : 'SECRET' }); await priya.push(); }
+      await priya.sync(sales); expect(await priya.summarise(sales)).toBe(true); // over a hundred, so there's a summary too
+      await sam.sync(sales); sam.put(sales, 'transaction', 'r3', { note: 'SECRETer' }); await sam.sync(sales);
+      const all = () => [...cloud.files.values()].map((f) => f.body).join('');
+      const kept = (e: SyncEngine) => e.list('contact').map((r) => JSON.stringify([r.id, r.version, r.data])).sort(), was = kept(sam);
+      for (const e of [priya, sam]) e.holds = (_, k) => k !== 'transaction';
+      await priya.sync(sales); expect(await priya.cleanFiles(sales)).toEqual({ done: false, cleaned: 0 }); // nobody's moved them yet
+      for (const r of sam.list('transaction')) sam.takeOut(r.id);
+      await sam.sync(sales); await priya.sync(sales);
+      let done = false, rounds = 0; while (!done && rounds++ < 10) ({ done } = await priya.cleanFiles(sales));
+      expect([done, rounds]).toEqual([true, 5]);
+      expect((await sam.cleanFiles(sales)).done).toBe(true);
+      expect(all()).not.toMatch(/SECRET/);
+      // The same to somebody new, whichever way they come in, and to people already here.
+      for (const again of [false, true]) {
+        if (again) { await priya.sync(sales); expect(await priya.summarise(sales)).toBe(true); expect(all()).not.toMatch(/SECRET/); }
+        const mo = dev('mo@acme.test', `mo-${again}`), r = await mo.sync(sales);
+        expect([r.errors, r.rejectedBatches, kept(mo), mo.list('transaction')]).toEqual([{}, [], was, []]);
+      }
+      const r = await sam.sync(sales); expect([r.errors, r.rejectedBatches, kept(sam)]).toEqual([{}, [], was]);
+      priya.put(sales, 'contact', 'after', { n: 1 }); await priya.sync(sales); await sam.sync(sales); expect(sam.get('after')).toBeTruthy();
+      expect(await priya.mend(sales)).toBe(0);
+    });
 
     it('files go in once, come back whole, stay out of the changes, and follow the space’s sharing', async () => {
       const { cloud, sales, dev } = setup(), priya = p.store(cloud, 'priya@acme.test') as ChangeLogStore & SpaceFiles, sam = p.store(cloud, 'sam@acme.test') as typeof priya, id = crypto.randomUUID();
@@ -639,5 +670,22 @@ describe('the live check tries the shortcut', () => {
     const r = await runLiveCheck(make(cloud, name === 'Drive' ? new GoogleDriveStore(async () => 'sam', fakeDrive(cloud)) : new SharePointStore('site-1', async () => 'sam', fakeGraph(cloud)), blind as boolean), { batches: 3, waitMs: 1 });
     expect(r.ok).toBe(true);
     expect(r.steps.find((s) => s.name.startsWith('Ask only'))!.detail).toMatch(blind ? /^Not here/ : /^Works.*had the file/);
+  });
+});
+
+describe('who can open a folder', () => {
+  const says = (body: unknown, status = 200) => (async (url: string) => (/\/permissions/.test(url) ? json(body, status) : json({}, 500))) as unknown as typeof fetch;
+  it('Google: people, groups and links, and nothing if it only gives part of the list', async () => {
+    const at = (b: unknown, status?: number) => new GoogleDriveStore(async () => 't', says(b, status)).whoCanOpen('s');
+    expect(await at({ permissions: [{ type: 'user', emailAddress: 'jo@acme.test' }, { type: 'user', emailAddress: 'gone@acme.test', deleted: true }, { type: 'domain', domain: 'acme.test', permissionDetails: [{ inherited: true }] }, { type: 'anyone' }] }))
+      .toEqual([{ name: 'jo@acme.test', kind: 'person', inherited: false }, { name: 'acme.test', kind: 'group', inherited: true }, { name: 'Anyone with the link', kind: 'link', inherited: false }]);
+    expect(await at({ permissions: [{ type: 'user' }], nextPageToken: 'x' })).toBeNull();
+    expect(await at({}, 403)).toBeNull();
+  });
+  it('SharePoint: says who’s only there because of the site', async () => {
+    const at = (b: unknown, status?: number) => new SharePointStore('site-1', async () => 't', says(b, status)).whoCanOpen('s');
+    expect(await at({ value: [{ grantedToV2: { siteGroup: { displayName: 'Acme Members' } }, inheritedFrom: { driveId: 'd', id: 'root' } }, { grantedToV2: { user: { displayName: 'Jo' }, siteUser: { displayName: 'Jo' } } }, { link: { scope: 'organization' } }, { link: { scope: 'users' }, grantedToIdentitiesV2: [{ user: { email: 'fin@acme.test' } }] }] }))
+      .toEqual([{ name: 'Acme Members', kind: 'group', inherited: true }, { name: 'Jo', kind: 'person', inherited: false }, { name: 'Anyone in the organisation with the link', kind: 'link', inherited: false }, { name: 'fin@acme.test', kind: 'person', inherited: false }]);
+    expect(await at({}, 403)).toBeNull();
   });
 });
