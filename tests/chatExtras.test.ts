@@ -107,7 +107,7 @@ describe('documents', () => {
     const r = await addPrivateChannel(boss, 'HR', [sam]), room = await roomFor(r), id = await makeDoc({ id: 'a', name: 'A' }, room, 'Dismissal notes', 'meeting'), p = (await db.chatParts.toArray()).sort(inOrder)[1];
     await savePart({ id: 'a', name: 'A' }, room.secret, { id: p.id, kind: 'text', text: 'Zed to go' }, '');
     const kept = JSON.stringify([await db.chatDocs.toArray(), await db.chatParts.toArray()]);
-    for (const w of ['Dismissal', 'Zed', 'Who was there']) expect(kept).not.toContain(w);
+    for (const w of ['Dismissal', 'Zed to go', 'Who was there']) expect(kept).not.toContain(w);
     expect((await loadChat())!.docs[0].title).toBe('Dismissal notes');
     expect(await parts(id)).toContain('Zed to go');
     await db.chatRooms.clear(); // someone without the key

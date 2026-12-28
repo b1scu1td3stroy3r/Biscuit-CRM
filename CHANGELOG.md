@@ -9,6 +9,9 @@
 - Finance isn't covered: bills and the accounts still say what each supplier was paid.
 - Everyone needs the new version before anything more can be locked.
 
+**Tidied up** (28 December 2026)
+- Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
+
 **Joining a busy team reads about a tenth of the files** (28 December 2026)
 - Each computer now and then sums up its own changes in one file. Someone new starts from those, then reads only what came after, instead of every change ever made. In a simulated team of 50 with two months of history that was 2,900 files instead of 27,400.
 - It works on Google Drive and SharePoint. Shared folders and WebDAV servers still read every file.
