@@ -1,6 +1,6 @@
 # Building your own apps
 
-**Status, 28 December 2026: step 1 is built.** You can make, change and remove apps of your own: [how to use them](boards-and-workload.md#apps-several-boards-that-work-together). Steps 2 to 5 aren't built. The choices [at the end](#to-decide) were agreed as suggested.
+**Status, 28 December 2026: steps 1 and 2 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out) and [rules](boards-and-workload.md#what-a-column-insists-on). Steps 3 to 5 aren't built. The choices [at the end](#to-decide) were agreed as suggested.
 
 An app is a set of lists that work together, made without writing code: equipment and its servicing, or suppliers and their yearly assessments.
 
@@ -38,7 +38,7 @@ You choose from a list. There's nowhere to type a formula.
 | A date plus a number of days or months | Next service, 12 months after the last |
 | Days until or since a date | Days until the MOT |
 
-Nobody types in these columns. They're worked out when they're shown and never saved, so two computers can't disagree about them. They can use typed columns, but not each other, so they can't go round in circles. If a number is missing, the answer is blank, not nought.
+Nobody types in these columns. They're worked out when they're shown and never saved, so two computers can't disagree about them. They can use typed columns, and totals from other boards, such as a budget less what's been spent. A total can't be added up again, so they can't go round in circles. If a number is missing, the answer is blank, not nought.
 
 ### Rules
 
@@ -67,7 +67,7 @@ Six from the comparison that aren't covered yet: equipment maintenance, quality 
 
 Apps would be shared as boards are, and ones marked **Just me** stay on your computer.
 
-Someone on an older version is the main risk. In a trial with today's code, changing an item kept what a newer version had put on it, but changing the board's **columns** removed any kind the older version didn't know. So new kinds of column and rules would be kept beside the columns, in a place the trial showed is left alone. An older version wouldn't show them or follow the rules, but shouldn't lose them. The trial was on one computer, so it needs repeating through team sync before anything is built on it.
+Someone on an older version is the main risk. In a trial with today's code, changing an item kept what a newer version had put on it, but changing the board's **columns** removed any kind the older version didn't know. So new kinds of column and rules would be kept beside the columns, in a place the trial showed is left alone. An older version wouldn't show them or follow the rules, but shouldn't lose them. That was then tried for real, with the older version and the new one sharing a folder in two browsers. The older one renamed a board, added a column and changed an item. Every sum and rule came back unchanged.
 
 ## Speed
 
@@ -78,7 +78,7 @@ Adding up linked items one record at a time took about 150 ms for 2,000 records 
 Each is its own pull request, and useful without the next.
 
 1. **Apps of your own** (built): name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
-2. **Columns that work something out, and rules.**
+2. **Columns that work something out, and rules** (built)**.**
 3. **Links to jobs, suppliers and stock,** and a customer's boards shown on their record.
 4. **Photos, and saving an app as a file.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
 5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). The proposal for [bigger companies](groups-and-bigger-companies.md) would keep departments in shared folders of their own. If that goes ahead, it may do this job for whole departments, so settle it first.

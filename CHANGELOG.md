@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Boards: columns that work things out, and rules** (28 December 2026)
+- Add a column that multiplies two others, totals another board, or works out a date, such as what a van's repairs have cost or how much of a budget is left. You choose from lists: there's no formula to type. ([guide](docs/boards-and-workload.md#columns-that-work-something-out))
+- Say a column has to be filled in, always or only for a certain choice. Set the lowest and highest number, or allow no two the same. ([guide](docs/boards-and-workload.md#what-a-column-insists-on))
+- Items that already break a new rule are listed, not changed.
+- Seven of the boards in the ready-made apps come with some. Apps you've already made aren't changed.
+- Colleagues on an older version don't see these, but don't lose them either.
+
 **Make your own apps** (28 December 2026)
 - **More → Apps and boards → New app**: put a few boards together under one name, with a front page, a tab for each board, and a place in the menu. Start from a list, from boards you have, or from nothing. ([guide](docs/boards-and-workload.md#apps-several-boards-that-work-together))
 - Six more ready-made ones: equipment maintenance, quality control, compliance inspections, supplier assessments, customer onboarding, and things the business owns.
