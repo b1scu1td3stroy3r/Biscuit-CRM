@@ -352,12 +352,15 @@ export async function recordLocalChanges(engine: SyncEngine, local: LocalTable, 
       await local.update(keyOf(row), { syncRefs: row.syncRefs });
     }
     const hash = fingerprint(data);
-    if (hash !== row.syncHash) {
+    // Marked as noted by this computer, but Biscuit closed before the note was kept. Note it again.
+    const held = hash === row.syncHash && row.syncVersion?.endsWith(`-${engine.deviceId}`) ? engine.get(syncId) : null;
+    const forgotten = !!held && !held.deleted && held.version < row.syncVersion! && fingerprint(syncableData(spec, held.data)) !== hash;
+    if (hash !== row.syncHash || forgotten) {
       // An edit made while a sync was running was made without seeing what that sync
       // brought in. Say which version it was based on, so it shows as a conflict
       // instead of silently replacing a colleague's change.
       const now = engine.get(syncId);
-      const missed = now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
+      const missed = !forgotten && now && row.syncVersion && row.syncVersion !== now.version && (now.deleted || fingerprint(syncableData(spec, now.data)) !== row.syncHash);
       const saved = engine.put(spaceId, spec.entityType, syncId, data, missed ? { basedOn: row.syncVersion } : {});
       await local.update(keyOf(row), { syncHash: hash, syncVersion: saved.version });
       recorded++;
