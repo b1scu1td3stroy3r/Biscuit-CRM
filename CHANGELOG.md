@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Moving the books: five faults fixed** (28 December 2026)
+- Biscuit checks the books have really been moved before it takes them off a computer. If they haven't, it carries on as normal and tells a director.
+- A director's copy is never taken away without asking. It's hidden, and they choose: use the new folder, take their copy off, or put the books back.
+- The folder with the books can't be chosen as the one everyone uses. Biscuit says to pick the other one, and sends nothing.
+- While the books are moving you see what's happening until it's done, even if you close the window and open it again.
+- If the computer that started a move forgets which folder it was using, a director can choose it again and finish.
+- If your backups are on your own server or network drive and aren't encrypted, Biscuit reminds you they have the books in them.
+
 **Update your website with one button** (28 December 2026)
 - Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
 - Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.

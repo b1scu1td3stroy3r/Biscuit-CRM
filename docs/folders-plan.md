@@ -115,6 +115,7 @@ Stopping at any point leaves everything in Everyone, or in both, and never in ne
 
 **How it was built, where that differs:**
 
+- **A director is asked.** Their copy may be the only whole one, so it's hidden rather than removed until they've chosen. If the books are put back, other computers ask before using them.
 - **A new folder isn't private everywhere.** On SharePoint, a network drive or your own server, anyone who can open the team's folder can open Money too until somebody changes that. Biscuit says so, shows who SharePoint or Google says can open it where they'll tell it, and won't go on until a person ticks that it's right.
 - **The accounts have to be shared first**, so one computer has all of the books.
 - **Everyone else's copy goes at their next sync, Finance's included.** They choose the Money folder, see who made it, and it all comes back.

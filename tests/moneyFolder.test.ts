@@ -289,3 +289,35 @@ describe('random work', () => {
     expect([...held('co').matchAll(/"entityType":"(\w+)","id":"[^"]+","op":"put"/g)].map((m) => m[1]).filter((k) => folderOf(k) === 'money')).toEqual([]);
   });
 });
+
+const all = ['b1:SECRETrent', 'b2:SECRETpower'];
+describe('another director', () => {
+  it('a second director is asked, and can say yes or be let in', async () => {
+    const dee = await computer('new', 'MD'); await everyone(dee, jo); await jo.move(); await everyone(jo, dee, fin, sam);
+    expect(await fin.billsHere()).toEqual([]); expect(await dee.billsHere()).toEqual(all); expect(dee.asks()).toBe('Jo'); expect(dee.settings().inMoney.kept).toBe('jo');
+    await dee.join(); await everyone(dee, jo, dee); expect(await dee.billsHere()).toEqual(all); expect(await dee.sales()).toBe(200); expect(await jo.sales()).toBe(200); expect(dee.asks()).toBeNull(); expect(dee.team.teamSyncStatus().conflicts).toEqual([]);
+  });
+  it('or takes them off that computer', async () => {
+    const dee = await computer('new', 'MD'); await everyone(dee, jo); await jo.move(); await everyone(jo, dee, fin, sam);
+    dee.enter(); await dee.team.dropBooks(); expect(await dee.billsHere()).toEqual([]); await everyone(dee, jo); expect(await jo.billsHere()).toEqual(all); expect(await jo.sales()).toBe(200); expect(dee.asks()).toBe('Jo'); expect(dee.settings().inMoney.kept).toBeUndefined(); expect(held('co')).not.toMatch(/SECRET/);
+  });
+});
+
+describe('the wrong folder', () => {
+  it('the one with the books can’t be used as the one for everyone', async () => {
+    await jo.move(); await everyone(jo, fin, sam);
+    const cat = await computer('new', 'Finance'); cat.enter(); shared.cloud.share(books(), 'new', 'write');
+    cat.localStorage.setItem('biscuit_team_sync', JSON.stringify({ ...cat.settings(), spaceId: books(), spaceName: 'Books' })); await cat.customer('Lost');
+    expect((await cat.run()).error).toMatch(/keeps its books in “Books”/); expect((await cat.run()).error).toBeTruthy();
+    expect(await cat.billsHere()).toEqual([]); expect(held(books())).not.toMatch(/Lost/);
+  });
+  it('someone who lost track of the folder part way can choose it again and finish', async () => {
+    let writes = 0; shared.stop = (call) => { if (call === 'appendBatch' && ++writes === 4) throw new Error('closed'); };
+    await jo.move().catch(() => {}); shared.stop = null;
+    jo.enter(); const at = books(); jo.localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'google', spaceId: 'co', spaceName: 'Company', actor: 'jo' }));
+    await jo.ok(); expect(jo.team.teamSyncStatus().move?.state).toBe('moving');
+    expect(await jo.team.carryOnInto({ id: at, name: 'Books', access: 'write' })).toEqual({ madeBy: 'jo' });
+    jo.enter(); await jo.team.moveBooks('Jo'); await everyone(jo, fin, sam);
+    expect(await jo.billsHere()).toEqual(all); expect(await jo.sales()).toBe(200); expect(await fin.billsHere()).toEqual([]); expect(held('co')).not.toMatch(/SECRET/);
+  });
+});

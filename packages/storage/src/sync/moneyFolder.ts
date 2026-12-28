@@ -15,7 +15,7 @@
 
 import { SyncEngine } from './engine';
 import { FOLDER_OF } from './folders';
-import { LEDGER_SWITCH } from './ledgerSync';
+import { LEDGER_SWITCH, ledgerSharing } from './ledgerSync';
 import { DEVICE_CAN } from './lockedDetails';
 import { stable } from './tableBridge';
 import type { SyncedRecord } from './types';
@@ -34,6 +34,28 @@ export function moneyMove(engine: SyncEngine, spaceId: string): MoneyMove | null
   const r = engine.get(RECORD_ID), d = r?.data as any;
   return r && r.spaceId === spaceId && r.entityType === MONEY_FOLDER && !r.deleted && (d.state === 'moving' || d.state === 'moved') ? { state: d.state, ask: String(d.ask ?? '').slice(0, 80), at: String(d.at ?? '') } : null;
 }
+/** Who the storage says wrote that. Empty if it won't say. */
+export const moveSaidBy = (engine: SyncEngine): string => { const r = engine.get(RECORD_ID); return r ? engine.authorOf(r) : ''; };
+/** Takes back what Everyone says about Money. Only ever because a person asked. */
+export const unsayMove = (engine: SyncEngine, spaceId: string) => engine.remove(spaceId, MONEY_FOLDER, RECORD_ID);
+
+/**
+ * Whether the books really have gone from Everyone. Whoever moves them takes out
+ * every record in the same breath, so if one this computer already had is still
+ * there, or the accounts are still switched on, nothing was moved. `had`: what was
+ * there before this sync. Something a colleague has sent since doesn't count, and
+ * nor does a change made to one of them while this computer was away.
+ */
+export function booksGone(engine: SyncEngine, spaceId: string, had: string[]): boolean {
+  if (ledgerSharing(engine, spaceId)) return false;
+  return had.every((id) => { const r = engine.get(id); return !r || [r, ...r.conflicts].some((v) => v.deleted); });
+}
+/** Nothing but the books, so it can't be the folder everyone uses. One where the accounts have only just been switched on could be either. */
+export function onlyBooks(engine: SyncEngine, spaceId: string): boolean {
+  const all = engine.list().filter((r) => r.spaceId === spaceId);
+  return !!ledgerSharing(engine, spaceId) && all.length > 1 && all.every((r) => isMoney(r.entityType));
+}
+
 export const sayMove = (engine: SyncEngine, spaceId: string, m: MoneyMove) => { engine.put(spaceId, MONEY_FOLDER, RECORD_ID, { ...m }); };
 
 const isMoney = (kind: string) => FOLDER_OF.get(kind) === 'money';
