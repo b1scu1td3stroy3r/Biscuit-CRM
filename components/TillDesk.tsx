@@ -19,6 +19,7 @@ import { PURCHASE_VAT_CODES, rateFor, VAT_CODES, VatCode } from '../packages/sto
 import { batchKey, findScan, Held, holdings, movesOf, readScan, Scan } from '../packages/storage/src/warehouse';
 import { printHtml } from '../lib/printWindow';
 import { ScanBox } from './WarehouseDesk';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const box = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const input = `w-full ${box}`;
@@ -85,7 +86,7 @@ function OpenIt({ d, by }: { d: Data; by: string }) {
       <form className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); setError(''); try { await openTill({ till, float: n, from: from || undefined, by }); store(NAME, till.trim()); } catch (x) { setError(why(x)); } }}>
         <h2 className="font-bold">Open a till</h2>
         <label className={label}>Which till<input required maxLength={40} className={input} value={till} onChange={(e) => setTill(e.target.value)} /></label>
-        <label className={label}>Cash in it now (£)<input required type="number" min="0" step="0.01" className={input} value={float} onChange={(e) => setFloat(e.target.value)} />{left > 0 && <span className="block text-slate-400">{gbp(left)} was left in it last time.</span>}</label>
+        <label className={label}>Cash in it now ({homeUnit()})<input required type="number" min="0" step="0.01" className={input} value={float} onChange={(e) => setFloat(e.target.value)} />{left > 0 && <span className="block text-slate-400">{gbp(left)} was left in it last time.</span>}</label>
         {n > left && <label className={label}>Where did the {left > 0 ? `extra ${gbp(n - left)}` : 'money'} come from?<select required className={input} value={from} onChange={(e) => setFrom(e.target.value as FloatFrom)}><option value="">Choose…</option>{(Object.keys(FLOAT_FROM) as FloatFrom[]).map((k) => <option key={k} value={k}>{FLOAT_FROM[k]}</option>)}</select></label>}
         {n < left && <p className="text-xs text-amber-200">That’s {gbp(left - n)} less than was left in it. It’ll be recorded as missing.</p>}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
@@ -211,7 +212,7 @@ function SetPrice({ item, registered, onClose, onDone }: { item: InventoryItem; 
   return (
     <form aria-label="Set a shop price" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); const n = price.trim() === '' && from != null ? undefined : Math.round(num(price) * 100) / 100; if (n !== undefined && !(n >= 0)) return; const to = { ...(n !== undefined ? { tillPrice: n } : {}), ...(registered && code ? { vatCode: code } : {}), updatedAt: new Date().toISOString() }; await db.inventory.update(item.id!, to); onDone({ ...item, ...to }); }}>
       <p className="text-sm font-bold">{item.name} needs {registered && !item.vatCode ? 'a VAT rate' : 'a price'} before it can be sold here. You’ll only do this once.</p>
-      <div className="grid gap-3 sm:grid-cols-2">{registered && <VatPick value={code} onChange={setCode} />}<label className={label}>Shop price (£){registered ? ', VAT included' : ''}<input required={from == null} type="number" min="0" step="0.01" placeholder={from != null ? from.toFixed(2) : ''} className={input} value={price} onChange={(e) => setPrice(e.target.value)} />{from != null && <span className="block text-slate-400">Leave it empty to use {gbp(from)}, from its selling price.</span>}</label></div>
+      <div className="grid gap-3 sm:grid-cols-2">{registered && <VatPick value={code} onChange={setCode} />}<label className={label}>Shop price ({homeUnit()}){registered ? ', VAT included' : ''}<input required={from == null} type="number" min="0" step="0.01" placeholder={from != null ? from.toFixed(2) : ''} className={input} value={price} onChange={(e) => setPrice(e.target.value)} />{from != null && <span className="block text-slate-400">Leave it empty to use {gbp(from)}, from its selling price.</span>}</label></div>
       <div className="flex gap-2"><button className={go}>Save and add it</button><button type="button" className={quiet} onClick={onClose}>Cancel</button></div>
     </form>
   );
@@ -220,7 +221,7 @@ function Other({ registered, onClose, onAdd }: { registered: boolean; onClose: (
   const [f, setF] = useState({ name: '', price: '', code: '' as VatCode | '' });
   return (
     <form aria-label="Something else" className={`${card} space-y-3`} onSubmit={(e) => { e.preventDefault(); const each = Math.round(num(f.price) * 100) / 100; if (!f.name.trim() || !(each >= 0)) return; onAdd({ id: newRecordId(), name: f.name.trim().slice(0, 200), quantity: 1, each, code: registered ? (f.code as VatCode) : 'outside_scope', fixed: true }); }}>
-      <div className="grid gap-3 sm:grid-cols-3"><label className={label}>What is it<input autoFocus required className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label><label className={label}>Price (£){registered ? ', VAT included' : ''}<input required type="number" min="0" step="0.01" className={input} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>{registered && <VatPick value={f.code} onChange={(code) => setF({ ...f, code })} />}</div>
+      <div className="grid gap-3 sm:grid-cols-3"><label className={label}>What is it<input autoFocus required className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label><label className={label}>Price ({homeUnit()}){registered ? ', VAT included' : ''}<input required type="number" min="0" step="0.01" className={input} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></label>{registered && <VatPick value={f.code} onChange={(code) => setF({ ...f, code })} />}</div>
       <div className="flex gap-2"><button className={go}>Add it</button><button type="button" className={quiet} onClick={onClose}>Cancel</button></div>
     </form>
   );
@@ -234,9 +235,9 @@ function Pay({ total, onBack, onPaid }: { total: number; onBack: () => void; onP
   return (
     <div role="group" aria-label="Payment" className="space-y-3 border-t border-slate-800 pt-3">
       <div className="grid grid-cols-3 gap-2">{([['cash', 'Cash'], ['card', 'Card'], ['both', 'Some of each']] as const).map(([k, l]) => <button key={k} aria-pressed={how === k} className={`${how === k ? `${btn} bg-amber-500 text-slate-950` : quiet} py-3`} onClick={() => { setHow(k); setGiven(''); setOnCard(''); }}>{l}</button>)}</div>
-      {how === 'both' && <label className={label}>On card (£)<input autoFocus type="number" min="0" step="0.01" className={input} value={onCard} onChange={(e) => setOnCard(e.target.value)} /></label>}
+      {how === 'both' && <label className={label}>On card ({homeUnit()})<input autoFocus type="number" min="0" step="0.01" className={input} value={onCard} onChange={(e) => setOnCard(e.target.value)} /></label>}
       {(how === 'card' || (how === 'both' && cardPaid > 0)) && <p className="text-sm text-slate-200">Take <b>{gbp(cardPaid)}</b> on your card machine. Press Paid once it says it’s approved.</p>}
-      {(how === 'cash' || how === 'both') && <><label className={label}>Cash they gave you (£)<input type="number" min="0" step="0.01" placeholder={due.toFixed(2)} className={input} value={given} onChange={(e) => setGiven(e.target.value)} /></label><div className="flex flex-wrap gap-2"><button className={quiet} onClick={() => setGiven('')}>Exact</button>{notes.map((n) => <button key={n} className={quiet} onClick={() => setGiven(String(n))}>£{n}</button>)}</div></>}
+      {(how === 'cash' || how === 'both') && <><label className={label}>Cash they gave you ({homeUnit()})<input type="number" min="0" step="0.01" placeholder={due.toFixed(2)} className={input} value={given} onChange={(e) => setGiven(e.target.value)} /></label><div className="flex flex-wrap gap-2"><button className={quiet} onClick={() => setGiven('')}>Exact</button>{notes.map((n) => <button key={n} className={quiet} onClick={() => setGiven(String(n))}>{homeSign()}{n}</button>)}</div></>}
       {how && ('problem' in s ? <p role="status" className="text-sm text-amber-200">{s.problem}</p> : s.change > 0 && <p role="status" className="text-lg font-bold text-emerald-300">Change: {gbp(s.change)}</p>)}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={!how || 'problem' in s || busy} className={`${go} flex-1 py-3 text-sm`} onClick={pay}>Paid</button><button disabled={busy} className={quiet} onClick={onBack}>Back</button></div>
@@ -258,7 +259,7 @@ function Receipt({ sale, d, original }: { sale: TillSale; d: Data; original?: Ti
     <div className="space-y-2">
       <p className="text-xs text-slate-400">{sale.refundOf ? 'Refund' : 'Receipt'} {sale.number}</p>
       <div className="flex flex-wrap gap-2"><button className={quiet} onClick={() => printHtml(receiptHtml(sale, c, original))}><Printer className="h-3.5 w-3.5" /> Print</button><button className={quiet} onClick={() => setOpen(open === 'email' ? null : 'email')}><Mail className="h-3.5 w-3.5" /> Email</button>{!!c.vatNumber?.trim() && !sale.refundOf && <button className={quiet} onClick={() => setOpen(open === 'vat' ? null : 'vat')}>Full VAT invoice</button>}</div>
-      {sale.total > SIMPLE_LIMIT && !!c.vatNumber?.trim() && <p className="text-xs text-amber-200">It’s over £250, so if they’re claiming the VAT back they need a full VAT invoice.</p>}
+      {sale.total > SIMPLE_LIMIT && !!c.vatNumber?.trim() && <p className="text-xs text-amber-200">It’s over {homeSign()}250, so if they’re claiming the VAT back they need a full VAT invoice.</p>}
       {open === 'email' && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); email(); }}><input autoFocus required type="email" aria-label="Their email address" placeholder="Their email address" className={input} value={to} onChange={(e) => setTo(e.target.value)} /><button className={go}>Send</button></form>}
       {open === 'vat' && <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); printHtml(receiptHtml(sale, c, original, who.trim())); }}><label className={label}>Their name and address<textarea required rows={3} className={input} value={who} onChange={(e) => setWho(e.target.value)} /></label><button className={go}>Print it</button></form>}
       {said && <p role="status" className="text-xs text-emerald-300">{said}</p>}{error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
@@ -319,7 +320,7 @@ function HowPaid({ s, shift, by }: { s: TillSale; shift: TillShift; by: string }
   return (
     <div className="space-y-2 text-xs text-slate-400">
       <p>{s.refundOf ? 'Given back' : 'Paid'} {onCard === 0 ? 'in cash' : onCard === size ? 'by card' : `${gbp(onCard)} by card and ${gbp(size - onCard)} in cash`}.{s.shiftId === shift.id && size > 0 && part === null && <> Not right? {onCard < size && <button className="underline" onClick={() => fix(size)}>It was all card</button>} {onCard > 0 && <button className="underline" onClick={() => fix(0)}>It was all cash</button>} <button className="underline" onClick={() => setPart('')}>Some of each</button></>}</p>
-      {part !== null && <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void fix(num(part)); }}><label className={label}>How much was by card (£)<input autoFocus required type="number" min="0" max={size} step="0.01" className={input} value={part} onChange={(e) => setPart(e.target.value)} /></label><button className={go}>Save</button><button type="button" className={quiet} onClick={() => setPart(null)}>Cancel</button></form>}
+      {part !== null && <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void fix(num(part)); }}><label className={label}>How much was by card ({homeUnit()})<input autoFocus required type="number" min="0" max={size} step="0.01" className={input} value={part} onChange={(e) => setPart(e.target.value)} /></label><button className={go}>Save</button><button type="button" className={quiet} onClick={() => setPart(null)}>Cancel</button></form>}
       {error && <p role="alert" className="text-rose-300">{error}</p>}
     </div>
   );
@@ -336,7 +337,7 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
       <form aria-label="Cash in or out" className={`${card} space-y-3`} onSubmit={async (e) => { e.preventDefault(); setError(''); try { await moveCash(shift.id, { ...m, account: m.account || undefined, code: m.code || undefined, amount: num(m.amount), by }); setM({ ...m, amount: '', note: '', account: '', code: '' }); } catch (x) { setError(why(x)); } }}>
         <h2 className="font-bold">Cash in or out</h2>
         <label className={label}>What for<select className={input} value={m.kind} onChange={(e) => setM({ ...m, kind: e.target.value as CashKind })}>{(Object.keys(CASH_KINDS) as CashKind[]).map((k) => <option key={k} value={k}>{CASH_KINDS[k]}</option>)}</select></label>
-        <label className={label}>How much (£)<input required type="number" min="0.01" step="0.01" className={input} value={m.amount} onChange={(e) => setM({ ...m, amount: e.target.value })} /></label>
+        <label className={label}>How much ({homeUnit()})<input required type="number" min="0.01" step="0.01" className={input} value={m.amount} onChange={(e) => setM({ ...m, amount: e.target.value })} /></label>
         <label className={label}>{m.kind === 'spent' ? 'What was it' : 'Note (optional)'}<input required={m.kind === 'spent'} maxLength={200} className={input} value={m.note} onChange={(e) => setM({ ...m, note: e.target.value })} /></label>
         {m.kind === 'spent' && <label className={label}>Kind of cost<select required className={input} value={m.account} onChange={(e) => setM({ ...m, account: e.target.value })}><option value="">Choose…</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select></label>}
         {m.kind === 'spent' && !!d.settings.company.vatNumber?.trim() && <label className={label}>VAT on the receipt<select required className={input} value={m.code} onChange={(e) => setM({ ...m, code: e.target.value as VatCode })}><option value="">Choose…</option>{PURCHASE_VAT_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select><span className="block text-slate-400">Keep the receipt. If it isn’t a VAT receipt, choose Outside the scope of VAT.</span></label>}
@@ -347,10 +348,10 @@ function Cash({ shift, sales, by, onClosed, d }: { shift: TillShift; sales: Till
         <h2 className="font-bold">Count up and close</h2>
         <p className="text-sm text-slate-300">{r.sales} sale{r.sales === 1 ? '' : 's'}{r.refunds > 0 && `, ${r.refunds} refund${r.refunds === 1 ? '' : 's'}`}. Your card machine should say <b>{gbp(r.card)}</b>.</p>
         <Twice sales={sales} />
-        <label className={label}>Cash in the drawer (£)<input required type="number" min="0" step="0.01" className={input} value={counted} onChange={(e) => setCounted(e.target.value)} /></label>
+        <label className={label}>Cash in the drawer ({homeUnit()})<input required type="number" min="0" step="0.01" className={input} value={counted} onChange={(e) => setCounted(e.target.value)} /></label>
         {diff !== null && <p role="status" className={`text-sm font-semibold ${diff ? 'text-amber-200' : 'text-emerald-300'}`}>{diff ? `${gbp(Math.abs(diff))} ${diff < 0 ? 'short' : 'over'}. There should be ${gbp(should)}.` : 'It matches.'}</p>}
         {diff !== null && diff !== 0 && <label className={label}>What happened, if you know<input required className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Don’t know" /></label>}
-        <label className={label}>Taking out for the bank (£)<input type="number" min="0" step="0.01" max={Number.isFinite(n) ? n : undefined} placeholder="0.00" className={input} value={banked} onChange={(e) => setBanked(e.target.value)} />{Number.isFinite(n) && <span className="block text-slate-400">Leaves {gbp(n - (num(banked) || 0))} for next time.</span>}</label>
+        <label className={label}>Taking out for the bank ({homeUnit()})<input type="number" min="0" step="0.01" max={Number.isFinite(n) ? n : undefined} placeholder="0.00" className={input} value={banked} onChange={(e) => setBanked(e.target.value)} />{Number.isFinite(n) && <span className="block text-slate-400">Leaves {gbp(n - (num(banked) || 0))} for next time.</span>}</label>
         {basket && <p className="text-xs text-amber-200">There’s still something in the basket. Closing empties it.</p>}
         <button disabled={busy} className={go}>Close the till</button>
         <p className="text-xs text-slate-400">This puts the day’s sales and VAT in your books. It can’t be opened again.</p>

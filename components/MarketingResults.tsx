@@ -17,8 +17,9 @@ import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import type { Visits } from '../packages/storage/src/visits';
 import { Enquiry, loadVisits } from '../packages/storage/src/webFormStore';
 import type { WebForm } from '../packages/storage/src/webForms';
+import { home, homeSign } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => formatMoney(n, 'GBP');
+const gbp = (n: number) => formatMoney(n, home());
 const PERIODS: [number | null, string][] = [[30, '30 days'], [90, '90 days'], [null, 'All time']];
 
 function Table({ label, heads, rows }: { label: string; heads: string[]; rows: { key: string; cells: React.ReactNode[] }[] }) {
@@ -105,7 +106,7 @@ export default function MarketingResults({ campaigns, contacts, invoices }: { ca
       <section className="space-y-2" aria-label="By campaign">
         <h3 className="text-xs font-bold text-white">By campaign, all time</h3>
         {sent.length === 0 ? <p className="text-xs text-slate-500">No campaigns yet.</p> : (
-          <Table label="By campaign" heads={['Campaign', 'Emailed', 'Leads', 'Customers', 'Invoiced', 'Paid', 'Cost', 'Return per £1']}
+          <Table label="By campaign" heads={['Campaign', 'Emailed', 'Leads', 'Customers', 'Invoiced', 'Paid', 'Cost', `Return per ${homeSign()}1`]}
             rows={sent.map(({ c, r }) => ({ key: c.id, cells: [<>{c.name || 'Untitled'} <span className="font-mono text-[10px] font-normal text-slate-500">{c.code}</span></>, r.sent, r.leads, r.customers, gbp(r.invoicedGBP), gbp(r.paidGBP), r.cost ? gbp(r.cost) : '–', r.returnPerPound != null ? gbp(r.returnPerPound) : '–'] }))} />
         )}
         <p className="text-[11px] text-slate-500">A lead counts for a campaign when its source is the campaign’s code. An enquiry through a campaign’s link sets that by itself, or choose it under Audience. Biscuit doesn’t track who opens an email.</p>

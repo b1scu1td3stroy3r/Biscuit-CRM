@@ -16,9 +16,10 @@ import { loadStructure } from '../packages/storage/src/approvals';
 import { BANK_VOTES_EVENT } from '../packages/storage/src/sync/bankVoteSync';
 import { shareBankVote } from '../packages/storage/src/sync/teamSync';
 import { cancelPaymentFile, makePaymentFile, PayableBill, waitingToPay } from '../packages/storage/src/supplierPayments';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 const field = 'rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100 focus:border-emerald-400 focus:outline-hidden';
-const money = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const spaced = (b: BankDetails) => `${b.sortCode.replace(/(\d\d)(?=\d)/g, '$1-')}, ${b.accountNumber}`;
 

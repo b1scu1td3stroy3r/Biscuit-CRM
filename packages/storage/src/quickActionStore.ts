@@ -9,6 +9,7 @@ import { belongsTo, invoiceTotals, isOpen } from './invoicing';
 import { loadInvoiceSettings } from './invoiceSettings';
 import { quoteTotals } from './quoting';
 import { actionProblem, cleanList, listProblem, QuickAction, QuickList, STOCK_LIST, STARTERS, Then, Values, withStarters } from './quickActions';
+import { homeSign } from './homeCurrency';
 
 const now = () => new Date().toISOString();
 const day = () => new Date().toLocaleDateString('sv-SE');
@@ -17,7 +18,7 @@ export async function loadActions(): Promise<QuickAction[]> { return withStarter
 /** Lists people have made, and one that's always there: what's in stock, with its price. */
 export async function loadLists(): Promise<QuickList[]> {
   const [rows, stock] = await Promise.all([db.quickLists.toArray(), db.inventory.toArray()]);
-  const items: QuickList = { id: STOCK_LIST, name: 'Stock items', columns: ['Name', 'Price', 'SKU', 'Category', 'In stock'], updatedAt: '', rows: stock.map((i) => ({ id: i.sku, cells: [i.name, i.unitPrice ? `£${i.unitPrice}` : '', i.sku, i.category || '', String(i.availableToSell ?? '')] })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])) };
+  const items: QuickList = { id: STOCK_LIST, name: 'Stock items', columns: ['Name', 'Price', 'SKU', 'Category', 'In stock'], updatedAt: '', rows: stock.map((i) => ({ id: i.sku, cells: [i.name, i.unitPrice ? `${homeSign()}${i.unitPrice}` : '', i.sku, i.category || '', String(i.availableToSell ?? '')] })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])) };
   return [...rows.flatMap((r) => cleanList(r) ?? []).sort((a, b) => a.name.localeCompare(b.name)), items];
 }
 

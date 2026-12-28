@@ -4,6 +4,7 @@
 
 import { Contact, db } from './db';
 import { given, isReferred, RewardGiven, tidy } from './referrals';
+import { homeSign } from './homeCurrency';
 
 async function change(contactId: number, patch: Partial<Contact>): Promise<void> {
   const now = new Date().toISOString();
@@ -36,7 +37,7 @@ export async function giveReward(contactId: number, amount: number, by: string, 
     const at = new Date().toISOString(), worth = Math.round(amount * 100) / 100;
     const done: RewardGiven = { amount: worth, at, by: by || 'Someone', ...(tidy(note) ? { note: tidy(note) } : {}) };
     await change(contactId, { referralReward: done });
-    await log(done.by, c, `reward of £${worth.toFixed(2)} recorded for ${tidy(c.referredBy) || 'whoever sent them'}`, at);
+    await log(done.by, c, `reward of ${homeSign()}${worth.toFixed(2)} recorded for ${tidy(c.referredBy) || 'whoever sent them'}`, at);
   });
 }
 
@@ -45,7 +46,7 @@ export async function undoReward(contactId: number, by: string): Promise<void> {
     const c = await db.contacts.get(contactId), had = c && given(c);
     if (!c || !had) return;
     await change(contactId, { referralReward: undefined });
-    await log(by || 'Someone', c, `reward of £${had.amount.toFixed(2)} taken back off the record`);
+    await log(by || 'Someone', c, `reward of ${homeSign()}${had.amount.toFixed(2)} taken back off the record`);
   });
 }
 

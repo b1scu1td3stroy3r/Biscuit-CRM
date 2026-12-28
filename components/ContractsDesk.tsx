@@ -17,6 +17,7 @@ import { readReceipt } from './ExpensesDesk';
 import { SignPad } from './JobsDesk';
 import { Asked, AskToSign, ContractAnswers } from './PortalSigning';
 import { canOffer } from '../packages/storage/src/portalSigning';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -233,7 +234,7 @@ function Editor({ was, d, by, onClose }: { was: Contract | null; d: Data; by: st
           : <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2"><input type="checkbox" checked={f.onlyHere} onChange={(e) => set({ onlyHere: e.target.checked })} /> Keep it on this computer. Otherwise team sync shares it with everyone in your space.</label>}
       </fieldset>
       <fieldset className={`${card} grid gap-3 sm:grid-cols-3`}><legend className="sr-only">Terms</legend>
-        <label className={label}>Worth (£, optional)<input type="number" min="0" step="0.01" className={input} value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>
+        <label className={label}>Worth ({homeUnit()}, optional)<input type="number" min="0" step="0.01" className={input} value={f.value} onChange={(e) => set({ value: e.target.value })} /></label>
         <label className={label}>How often<select className={input} value={f.per} onChange={(e) => set({ per: e.target.value as Per })}>{Object.entries(PER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className={label}>Days’ notice (optional)<input type="number" min="0" className={input} value={f.notice} onChange={(e) => set({ notice: e.target.value })} /></label>
         <label className={label}>Starts<input type="date" className={input} value={f.start} onChange={(e) => set({ start: e.target.value })} /></label>

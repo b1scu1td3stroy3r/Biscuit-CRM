@@ -10,8 +10,9 @@ import { COST_KINDS } from '../packages/storage/src/costKinds';
 import { MILEAGE_ACCOUNT } from '../packages/storage/src/expenses';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { accountCode, ACCOUNTS } from '../packages/storage/src/vat';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'rounded-lg px-3 py-2 text-xs font-bold';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -48,7 +49,7 @@ export default function BudgetsPanel() {
       </div>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 max-w-full space-y-1 text-xs text-slate-300"><span className="block">What for</span><select className={`${input} max-w-full`} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value, amount: String(data.b.monthly[e.target.value]?.amount ?? '') })}><option value="">Choose…</option>{[...names].sort().map(([c, a]) => <option key={c} value={c}>{a.replace(/^\s*\d+\s*/, '')}</option>)}</select></label>
-        <label className="space-y-1 text-xs text-slate-300"><span className="block">A month (£)</span><input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+        <label className="space-y-1 text-xs text-slate-300"><span className="block">A month ({homeUnit()})</span><input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
         <button className={`${btn} bg-purple-600 text-white`}>Set budget</button>
         <label className="space-y-1 text-xs text-slate-300"><span className="block">Your year starts in</span><select className={input} value={data.b.startMonth} onChange={(e) => save({ ...data.b, startMonth: Number(e.target.value) })}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
       </form>

@@ -12,6 +12,7 @@ import { toIsoDate } from './dates';
 import { Invoice, InvoiceLine, newDraft, invoiceTotals } from './invoicing';
 import { ACCOUNTS, type VatCode } from './vat';
 import { normaliseSku, skuFromName } from './stock';
+import { homeSign } from './homeCurrency';
 
 export type ImportKind = 'contacts' | 'invoices' | 'items' | 'balances' | 'unknown';
 export type ImportSource = 'xero' | 'quickbooks' | 'spreadsheet';
@@ -325,7 +326,7 @@ export function mapBalances(t: Table, source: ImportSource): { balances: Opening
     if (Math.abs(amount) >= 0.005) balances.push({ account: label, amount: Math.round(amount * 100) / 100 });
   }
   const sum = Math.round(balances.reduce((a, b) => a + b.amount, 0) * 100) / 100;
-  if (Math.abs(sum) >= 0.01) problems.push(`Debits and credits differ by £${Math.abs(sum).toFixed(2)}. The difference will go to an opening balance adjustment account: check it with your accountant.`);
+  if (Math.abs(sum) >= 0.01) problems.push(`Debits and credits differ by ${homeSign()}${Math.abs(sum).toFixed(2)}. The difference will go to an opening balance adjustment account: check it with your accountant.`);
   return { balances, problems };
 }
 

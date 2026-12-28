@@ -8,8 +8,9 @@ import { liveQuery } from 'dexie';
 import { TrendingUp } from 'lucide-react';
 import { db } from '../packages/storage/src/db';
 import { ENOUGH, ForecastItem, ForecastRecords, salesForecast, withoutMoney } from '../packages/storage/src/salesForecast';
+import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const name = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const SURE: Record<ForecastItem['sure'], string> = { agreed: 'Agreed', yes: 'Said yes', quote: 'Waiting for an answer' };

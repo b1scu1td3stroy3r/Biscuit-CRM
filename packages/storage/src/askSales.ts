@@ -13,6 +13,7 @@ import { isOpenLead, scoreLeads } from './leadScore';
 import { isExpired, Quote, quoteTotals } from './quoting';
 import { ForecastRecords, range, salesForecast, withoutMoney } from './salesForecast';
 import { ENOUGH_ANSWERS, outOf, wonAndLost } from './winLoss';
+import { home } from './homeCurrency';
 
 export const SALES_TOPICS = ['focus', 'why', 'rivals', 'people', 'products', 'sources', 'again', 'stuck', 'forecast', 'leads', 'open', 'rate', 'bought', 'lapsed'] as const;
 export type SalesTopic = (typeof SALES_TOPICS)[number];
@@ -41,7 +42,7 @@ export const QUIET_DAYS = 14;
 export const LAPSED_DAYS = 180;
 const SOON = 7;
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = (s: unknown) => { const d = String(s ?? '').slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : ''; };

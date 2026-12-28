@@ -15,6 +15,7 @@ import { cleanSharing, LeadSharing, sharingProblem } from './leadSharing';
 import { cleanTerritories, territoriesProblem, Territory } from './territories';
 import { cleanSteps, SalesStep, stepsProblem } from './salesSteps';
 import { cleanTargets, targetsProblem, TicketTargets } from './ticketTargets';
+import { homeSign } from './homeCurrency';
 
 export type OrgShape = 'sole_trader' | 'flat' | 'hierarchical' | 'matrix' | 'multi_site';
 export type OrderType = 'on_account' | 'pay_upfront' | 'made_to_order' | 'recurring' | 'collection';
@@ -88,9 +89,9 @@ export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
 
 export const RULE_LABEL: Record<RuleKind, (t: number) => string> = {
   quote_discount: (t) => `Quote discount over ${t}%`,
-  quote_value: (t) => `Quote worth over £${t.toLocaleString('en-GB')}`,
+  quote_value: (t) => `Quote worth over ${homeSign()}${t.toLocaleString('en-GB')}`,
   quote_margin: (t) => `Quote margin under ${t}%`,
-  po_value: (t) => `Purchase order over £${t.toLocaleString('en-GB')}`,
+  po_value: (t) => `Purchase order over ${homeSign()}${t.toLocaleString('en-GB')}`,
 };
 
 export const RANK_LABEL: Record<ApproverRank, string> = { 1: 'a team leader or assistant manager', 2: 'a manager', 3: 'a director' };

@@ -15,10 +15,11 @@ import { setLostWhy, setRivals } from '../packages/storage/src/competitorStore';
 import { isOpenLead } from '../packages/storage/src/leadScore';
 import { Quote } from '../packages/storage/src/quoting';
 import { ENOUGH_ANSWERS, outOf, wonAndLost } from '../packages/storage/src/winLoss';
+import { home } from '../packages/storage/src/homeCurrency';
 
 const field = 'bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Book { list: Competitor[]; contacts: Contact[]; quotes: Quote[] }

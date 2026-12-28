@@ -15,6 +15,7 @@ import { ukDate } from './invoicing';
 import { priceFor, PriceRule } from './pricing';
 import { available } from './stock';
 import { ACCOUNTS, PURCHASE_VAT_CODES, rateFor, splitGross, splitNet, VAT_CODES, VatCode } from './vat';
+import { homeSign } from './homeCurrency';
 
 export const TILL_CASH = '1230 Cash in Tills';
 export const CARD_MACHINE = '1220 Card Machine Takings';
@@ -26,7 +27,7 @@ export const TILL_VAT = VAT_CODES.filter((c) => c.code !== 'overseas');
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100 + 1e-7 * Math.sign(Number(n) || 0));
 const pounds = (p: number) => p / 100 || 0;
 const add = (ns: number[]) => pounds(ns.reduce((t, n) => t + pence(n), 0));
-export const gbp = (n: number) => `${n < 0 ? '−' : ''}£${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const gbp = (n: number) => `${n < 0 ? '−' : ''}${homeSign()}${Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export type PaidBy = 'cash' | 'card';
 export interface TillLine {
@@ -197,7 +198,7 @@ export function giveBack(total: number, how: PaidBy, left: number): TillSale['pa
 /** Rung up as cash when it was card, or the other way round. `card` is how much really was. */
 export function fixProblem(s: TillSale, card: number, sale: TillSale | undefined, all: TillSale[]): string | null {
   const size = Math.abs(pence(s.total)), c = pence(card);
-  if (!Number.isFinite(card) || c < 0 || c > size) return `The card part goes from £0 to ${gbp(pounds(size))}.`;
+  if (!Number.isFinite(card) || c < 0 || c > size) return `The card part goes from ${homeSign()}0 to ${gbp(pounds(size))}.`;
   if (s.refundOf) return !sale || c > pence(cardLeft(sale, all.filter((x) => x.id !== s.id))) ? 'That’s more than they paid by card.' : null;
   return c < pence(cardOf(s)) - pence(cardLeft(s, all)) ? 'Some of this has already been refunded to their card.' : null;
 }

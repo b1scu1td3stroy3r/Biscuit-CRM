@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Getting ready for companies outside the UK** (28 December 2026)
+- About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
+- Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).
+
 **See several companies' figures together** (28 December 2026)
 - Money → For your accountant → **Part of a group**: each company saves a locked file of its account totals, and head office opens them side by side, with a simple total and a spreadsheet.
 - It isn't consolidated accounts: what the companies sold or owe each other is counted in both. The screen says so.

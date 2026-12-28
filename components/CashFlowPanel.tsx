@@ -12,8 +12,9 @@ import { bankBalance, CashPlan, PLAN_KEY, PlannedMoney, WaitingBill } from '../p
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const today = () => new Date().toISOString().slice(0, 10);
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
@@ -71,7 +72,7 @@ export default function CashFlowPanel() {
           <h4 className="text-sm text-slate-300">In the bank now</h4>
           <p className="text-2xl font-extrabold tabular-nums">{gbp(flow.start)}</p>
           <p className={`text-xs ${stale ? 'text-amber-300' : 'text-slate-400'}`}>{typed ? <>You typed this in on {ukDate(typed.on)}.{stale ? ' Check it’s still right.' : ''} <button className="underline" onClick={() => save({ items: data.plan.items })}>Use Biscuit’s ledger instead</button></> : 'From Biscuit’s ledger. If your bank says something else, type that in.'}</p>
-          <form onSubmit={useBalance} className="flex gap-2"><input type="number" step="0.01" aria-label="What your bank says (£)" placeholder="What your bank says (£)" className={input} value={balance} onChange={(e) => setBalance(e.target.value)} /><button className={`${btn} border border-slate-600`}>Use</button></form>
+          <form onSubmit={useBalance} className="flex gap-2"><input type="number" step="0.01" aria-label={`What your bank says (${homeUnit()})`} placeholder={`What your bank says (${homeUnit()})`} className={input} value={balance} onChange={(e) => setBalance(e.target.value)} /><button className={`${btn} border border-slate-600`}>Use</button></form>
         </div>
         <div className={`rounded-xl border p-4 ${flow.shortFrom ? 'border-rose-500/50 bg-rose-500/10' : 'border-slate-800 bg-slate-900/60'}`}>
           <h4 className="text-sm text-slate-300">The lowest it gets</h4>
@@ -104,7 +105,7 @@ export default function CashFlowPanel() {
         <form onSubmit={add} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <label className={`${label} lg:col-span-2`}>What is it?<input className={input} maxLength={60} placeholder="Rent, wages, VAT" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
           <label className={label}>In or out<select className={input} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as 'in' | 'out' })}><option value="out">Money out</option><option value="in">Money in</option></select></label>
-          <label className={label}>Amount (£)<input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          <label className={label}>Amount ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
           <label className={label}>Next on<input type="date" className={input} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>
           <label className={label}>How often<select className={input} value={form.every} onChange={(e) => setForm({ ...form, every: e.target.value as PlannedMoney['every'] })}>{Object.entries(EVERY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <button className={`${btn} justify-center bg-purple-600 text-white`}>Add</button>

@@ -14,6 +14,7 @@ import { autoPlan, cantCharge, cardName, chargeCard, endRepeat, linkThatKeepsCar
 import { Invoice, invoiceTotals, isOpen } from '../packages/storage/src/invoicing';
 import ConsumerSub, { SendForMe } from './ConsumerSub';
 import { VAT_CODES } from '../packages/storage/src/vat';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -45,7 +46,7 @@ export default function RecurringInvoices({ contacts, settings, invoices, stripe
   return (
     <section aria-label="Repeat invoices" className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-slate-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-2 text-left text-xs font-bold"><Repeat className="h-4 w-4 text-amber-300" /> Repeat invoices{all.some((r) => r.status === 'active') && <span className="font-normal text-slate-400">{formatMoney(monthlyValue(all, t), 'GBP')} a month before VAT</span>}</button>
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-2 text-left text-xs font-bold"><Repeat className="h-4 w-4 text-amber-300" /> Repeat invoices{all.some((r) => r.status === 'active') && <span className="font-normal text-slate-400">{formatMoney(monthlyValue(all, t), home())} a month before VAT</span>}</button>
         <div className="flex gap-2">
           {due > 0 && <button onClick={make} disabled={busy} className={`${btn} bg-amber-500 text-slate-950`}>Make {due} {due === 1 ? 'draft' : 'drafts'} now due</button>}
           <button onClick={() => { setOpen(true); setEditing('new'); }} className={quiet}><Plus className="h-4 w-4" /> New repeat</button>
@@ -60,7 +61,7 @@ export default function RecurringInvoices({ contacts, settings, invoices, stripe
             const next = nextDate(r);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-                <span className="min-w-0 flex-1 basis-56"><b className="block text-sm">{r.customerName}</b><span className="block text-slate-400">{r.lines.map((l) => l.description).join(', ')} · {formatMoney(eachTime(r), 'GBP')}{settings?.company.vatNumber?.trim() ? ' + VAT' : ''} {howOften(r)} · {r.status === 'ended' ? 'ended' : r.rules === 'page' && !r.consumer?.joined ? 'not started' : r.status === 'paused' ? 'paused' : next ? `next ${ukDate(next)}` : 'no more to come'}</span></span>
+                <span className="min-w-0 flex-1 basis-56"><b className="block text-sm">{r.customerName}</b><span className="block text-slate-400">{r.lines.map((l) => l.description).join(', ')} · {formatMoney(eachTime(r), home())}{settings?.company.vatNumber?.trim() ? ' + VAT' : ''} {howOften(r)} · {r.status === 'ended' ? 'ended' : r.rules === 'page' && !r.consumer?.joined ? 'not started' : r.status === 'paused' ? 'paused' : next ? `next ${ukDate(next)}` : 'no more to come'}</span></span>
                 {r.status !== 'ended' && !r.consumer && <span className="flex gap-2">
                   <button className={quiet} onClick={() => setEditing(r)}>Change</button>
                   <button className={quiet} hidden={r.rules === 'page'} onClick={() => status(r, r.status === 'active' ? 'paused' : 'active')}>{r.status === 'active' ? 'Pause' : 'Resume'}</button>
@@ -78,7 +79,7 @@ export default function RecurringInvoices({ contacts, settings, invoices, stripe
   );
 }
 
-const gbp = (n: number) => formatMoney(n, 'GBP');
+const gbp = (n: number) => formatMoney(n, home());
 
 /** Their saved card, and what's waiting to be charged to it. */
 function CardRow({ r, invoices, stripe, busy, act, onPaid }: { r: RecurringInvoice; invoices: Invoice[]; stripe: boolean; busy: boolean; act: (f: () => Promise<string | null | void>) => void; onPaid: () => void }) {
@@ -154,7 +155,7 @@ function Form({ was, contacts, settings, onClose }: { was: RecurringInvoice | nu
         <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[2fr_80px_1fr_1fr_auto]">
           <label className={`${label} col-span-2 sm:col-span-1`}>What it’s for<input className={input} placeholder="Website care plan" value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></label>
           <label className={label}>How many<input type="number" min="0" step="any" className={input} value={l.quantity || ''} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></label>
-          <label className={label}>Price each, before VAT (£)<input type="number" min="0" step="0.01" className={input} value={l.unitPrice || ''} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })} /></label>
+          <label className={label}>Price each, before VAT ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={l.unitPrice || ''} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value) })} /></label>
           <label className={label}>VAT<select className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as InvoiceLine['vatCode'] })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>
           <button type="button" disabled={f.lines.length === 1} aria-label="Remove line" onClick={() => set({ lines: f.lines.filter((_, j) => j !== i) })} className="p-2 text-slate-400 hover:text-rose-300 disabled:opacity-30"><X className="h-4 w-4" /></button>
         </div>

@@ -13,10 +13,11 @@ import { mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer
 import { orderReference } from '../packages/storage/src/portalOrder';
 import { confirmOrder, declineOrder, lookAt, LookedAt, orderEmail, OrderRequest, PriceChoice, setOffered, setOrdering } from '../packages/storage/src/portalOrderStore';
 import { isOffered, offerProblem } from '../packages/storage/src/portalShop';
+import { home } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 4 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 const when = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

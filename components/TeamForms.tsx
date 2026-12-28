@@ -17,6 +17,7 @@ import { runBoardRules } from '../packages/storage/src/boardRules';
 import { canApprove, refTo } from '../packages/storage/src/workBoardStore';
 import { Field, Ref, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { BoardScope, scopeLabel } from '../packages/storage/src/whiteboard';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-base text-slate-100 focus:border-amber-400 focus:outline-hidden sm:text-sm';
 const small = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -124,7 +125,7 @@ function Answer({ f, text, name, help, v, put, people, contacts, list, bad, onEr
     : f.type === 'item' ? <select className={input} value={ref?.id ?? ''} onChange={(e) => put(list?.find((x) => x.id === e.target.value))}><option value="">Choose…</option>{list?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
     : f.type === 'notes' ? <textarea rows={4} maxLength={5000} className={input} value={String(v ?? '')} onChange={(e) => put(e.target.value)} />
     : <input className={input} type={f.type === 'date' ? 'date' : 'text'} inputMode={canCount(f) || f.type === 'percent' ? 'decimal' : f.type === 'link' ? 'url' : undefined} maxLength={f.type === 'link' ? 500 : 200} value={String(v ?? '')} onChange={(e) => put(e.target.value)} />;
-  return <label className="block space-y-1.5 text-sm font-semibold"><span>{text}{f.type === 'money' ? ' (£)' : ''}{under}</span>{React.cloneElement(box as React.ReactElement<any>, { 'aria-label': name })}{wrong}</label>;
+  return <label className="block space-y-1.5 text-sm font-semibold"><span>{text}{f.type === 'money' ? ` (${homeUnit()})` : ''}{under}</span>{React.cloneElement(box as React.ReactElement<any>, { 'aria-label': name })}{wrong}</label>;
 }
 
 // ---------------------------------------------------------------- making one

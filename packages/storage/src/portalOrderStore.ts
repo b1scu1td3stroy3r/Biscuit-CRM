@@ -27,6 +27,7 @@ import { loadTeamSyncSettings } from './sync/teamSync';
 import { orderTotals, VAT_CODES, VatCode } from './vat';
 import { line, long } from './webForms';
 import { isSample } from './workspace';
+import { home } from './homeCurrency';
 
 export type { OrderRequest };
 const stamp = () => new Date().toISOString();
@@ -197,7 +198,7 @@ export async function declineOrder(id: string, why: string, by: string): Promise
   });
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 4 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 4 });
 /** To say what happened. It goes to the address on their record, so a customer whose page was used by someone else hears about it. */
 export async function orderEmail(id: string): Promise<{ to: string; subject: string; text: string } | null> {
   const r = await db.portalOrders.get(id), contact = r?.contactId != null ? await db.contacts.get(r.contactId) : undefined, to = String(contact?.email || '').trim();

@@ -12,8 +12,9 @@ import AskBiscuit from './AskBiscuit';
 import StatementFolder from './StatementFolder';
 import { PayrollDue } from './PayrollPanel';
 import { moneySummary } from '../packages/storage/src/simpleView';
+import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 export type MoneyScreen = 'reconciliation' | 'payables' | 'tax_hmrc' | 'dashboard' | 'credit_control' | 'expenses' | 'cash_flow' | 'accountant' | 'budgets' | 'time' | 'reports' | 'cis' | 'income_tax' | 'payroll';
 const MORE: [MoneyScreen, string, string][] = [
   ['reconciliation', 'Bank statement', 'Import one from your bank and match it to your invoices and bills.'],

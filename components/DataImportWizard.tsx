@@ -13,6 +13,7 @@ import { importQuotes, importStaff, importSuppliers, parseQuotesCSV, parseSuppli
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { loadSharer, sharedTo } from '../packages/storage/src/leadSharingStore';
 import { findSelf } from '../packages/storage/src/selfProfile';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 type Track = 'contacts' | 'staff' | 'suppliers' | 'quotes';
 const TEMPLATES: Record<'suppliers' | 'quotes', { file: string; csv: string }> = {
@@ -439,7 +440,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
               <tbody className="divide-y divide-slate-800/80">
                 {activeTrack === 'suppliers'
                   ? parsedSuppliers.map((v, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{v.name}</td><td className="px-4 py-2">{v.contact}</td><td className="px-4 py-2">{v.email}</td><td className="px-4 py-2">{v.paymentTerms}</td><td className="px-4 py-2">{v.status}</td></tr>)
-                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">£{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
+                  : parsedQuotes.map((q, i) => <tr key={i}><td className="px-4 py-2 text-slate-100">{q.number}</td><td className="px-4 py-2">{q.customer}</td><td className="px-4 py-2">{q.lines.length}</td><td className="px-4 py-2">{homeSign()}{quoteTotals({ lines: q.lines, depositPct: q.depositPct }).total.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td><td className="px-4 py-2">{q.status}</td></tr>)}
               </tbody>
             </table>
           </div>

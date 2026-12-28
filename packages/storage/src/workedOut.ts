@@ -10,10 +10,11 @@
 // kept by their ID, so renaming one doesn't break anything. Rules only.
 
 import { OWN_ON, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
+import { homeUnit } from './homeCurrency';
 
 export type WorkedType = 'money' | 'number' | 'date' | 'tick' | 'text';
 export interface WorkedOut { id: string; on: OwnOn; label: string; type: WorkedType; /** With fields as {their ID}. */ sum: string }
-export const WORKED_TYPE: Record<WorkedType, string> = { money: 'Money (£)', number: 'Number', date: 'Date', tick: 'Yes or no', text: 'Words' };
+export const WORKED_TYPE: Record<WorkedType, string> = { money: `Money (${homeUnit()})`, number: 'Number', date: 'Date', tick: 'Yes or no', text: 'Words' };
 export const MAX_WORKED = 20, MAX_SUM = 500;
 /** Never the same as one of the business's own fields, which start with o. */
 export const WORKED_ID = /^w[a-z0-9]{10,20}$/;

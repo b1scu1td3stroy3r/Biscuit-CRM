@@ -13,6 +13,7 @@ import { deleteAction, deleteList, lastMonths, loadActions, loadLists, myFacts, 
 import { draftTemplate, reword, WAYS } from '../packages/storage/src/quickAi';
 import BrowserAi from './BrowserAi';
 import { Ask } from './QuickType';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -217,7 +218,7 @@ function ListForm({ was, onClose }: { was: QuickList; onClose: () => void }) {
   };
   return (
     <form onSubmit={save} data-no-quick className="max-w-4xl space-y-4" aria-label="List">
-      <div><button type="button" onClick={onClose} className={back}><ChevronLeft className="h-4 w-4" /> Quick actions</button><h2 className="mt-2 text-xl font-bold">{was.name || 'New list'}</h2><p className="text-xs text-slate-400">The first column is what people choose from. Write amounts with a £ so sums come out as money.</p></div>
+      <div><button type="button" onClick={onClose} className={back}><ChevronLeft className="h-4 w-4" /> Quick actions</button><h2 className="mt-2 text-xl font-bold">{was.name || 'New list'}</h2><p className="text-xs text-slate-400">The first column is what people choose from. Write amounts with a {homeUnit()} so sums come out as money.</p></div>
       <label className={`${label} max-w-sm`}>Name<input className={input} maxLength={120} placeholder="Delivery areas" value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} /></label>
       <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr>{l.columns.map((c, i) => <th key={i} className="min-w-36 p-1"><div className="flex items-center"><input aria-label={`Column ${i + 1} name`} className={`${input} font-bold`} maxLength={60} value={c} onChange={(e) => setL({ ...l, columns: l.columns.map((x, j) => (j === i ? e.target.value : x)) })} />{l.columns.length > 1 && <button type="button" aria-label={`Remove column ${c || i + 1}`} onClick={() => setL({ ...l, columns: l.columns.filter((_, j) => j !== i), rows: l.rows.map((r) => ({ ...r, cells: r.cells.filter((_, j) => j !== i) })) })} className={bin}><Trash2 className="h-3.5 w-3.5" /></button>}</div></th>)}<th><button type="button" disabled={l.columns.length >= MAX_COLUMNS} onClick={() => setL({ ...l, columns: [...l.columns, ''], rows: l.rows.map((r) => ({ ...r, cells: [...r.cells, ''] })) })} className={`${small} whitespace-nowrap`}>Add a column</button></th></tr></thead>
         <tbody>{l.rows.map((r, n) => <tr key={r.id}>{l.columns.map((c, i) => <td key={i} className="p-1"><input aria-label={`${c || `Column ${i + 1}`}, row ${n + 1}`} className={input} maxLength={2000} value={r.cells[i] ?? ''} onChange={(e) => setL({ ...l, rows: l.rows.map((x) => (x.id === r.id ? { ...x, cells: l.columns.map((_, j) => (j === i ? e.target.value : x.cells[j] ?? '')) } : x)) })} /></td>)}<td><button type="button" aria-label={`Remove row ${n + 1}`} onClick={() => setL({ ...l, rows: l.rows.filter((x) => x.id !== r.id) })} className={bin}><Trash2 className="h-4 w-4" /></button></td></tr>)}</tbody></table></div>

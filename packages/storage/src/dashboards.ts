@@ -21,6 +21,7 @@ import { needsReorder, available } from './stock';
 import { nextClock, results, share, showDue, standing, TicketTargets } from './ticketTargets';
 import { Pattern, planWorkload, Work } from './workload';
 import { Field, isDone, isLate, Ref, showValue, summarise, WorkBoard, WorkItem } from './workBoards';
+import { home } from './homeCurrency';
 
 export const DASH_KEY = 'biscuit_dashboards';
 
@@ -52,7 +53,7 @@ export type Group = 'Money' | 'Stock' | 'Delivery' | 'Team' | 'Customers';
 export interface TileKind { id: string; name: string; group: Group; /** Only for people who can see the business's money. */ money?: boolean; show: (r: Records, today: string) => Shown }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-export const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+export const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const addMonth = (m: string, n: number) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const uk = (d: string) => d.split('-').reverse().join('/');

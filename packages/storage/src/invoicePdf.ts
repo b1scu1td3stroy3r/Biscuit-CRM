@@ -8,6 +8,7 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 import { CompanyDetails, Invoice, formatMoney, formatUnitPrice, invoiceTotals, lineNet, ukDate } from './invoicing';
 import { rateFor } from './vat';
+import { home } from './homeCurrency';
 
 // Standard PDF fonts only cover Windows-1252: swap anything else for safe text.
 export function safe(s: string): string {
@@ -127,7 +128,7 @@ export async function invoicePdf(inv: Invoice, company: CompanyDetails): Promise
   if (t.paid > 0) { total('Paid', `-${moneyText(t.paid, inv.currency)}`); total('Balance due', moneyText(t.balance, inv.currency), true); }
   if (inv.currency !== 'GBP') {
     y -= 4;
-    text(`Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, 'GBP')}, VAT ${moneyText(t.vatGBP, 'GBP')}, total ${moneyText(t.grossGBP, 'GBP')}.`, M, y, { size: 8, color: grey });
+    text(`Sterling equivalent at ${inv.fxRate} GBP per ${inv.currency}: net ${moneyText(t.netGBP, home())}, VAT ${moneyText(t.vatGBP, home())}, total ${moneyText(t.grossGBP, home())}.`, M, y, { size: 8, color: grey });
     y -= 14;
   }
   const exempt = t.byVat.filter(g => g.code === 'zero' || g.code === 'exempt' || g.code === 'overseas' || (g.code === 'outside_scope' && !!company.vatNumber)); // a business that isn't registered has nothing to explain

@@ -9,6 +9,7 @@ import { moneyText, safe, wrap } from './invoicePdf';
 import { CompanyDetails, formatUnitPrice, ukDate } from './invoicing';
 import { PurchaseOrderDocument, purchaseOrderLines, purchaseOrderVat } from './purchaseOrderEmail';
 import { VAT_CODES } from './vat';
+import { home } from './homeCurrency';
 
 interface Layout {
   title: string;
@@ -22,7 +23,7 @@ interface Layout {
   notes: string[];
 }
 
-const gbp = (n: number) => moneyText(n, 'GBP');
+const gbp = (n: number) => moneyText(n, home());
 
 async function build(d: Layout): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -112,7 +113,7 @@ export async function purchaseOrderPdf(po: PurchaseOrderDocument, company: Compa
     facts: [['Date', po.date], ...(po.quoteRef ? [['Your quote', po.quoteRef] as [string, string]] : []), ['Payment terms', po.paymentTerms || 'As agreed'], ...(po.leadTimeDays ? [['Lead time', `${po.leadTimeDays} working days`] as [string, string]] : [])],
     party: [{ label: 'Supplier', lines: [po.vendorName, ...(po.vendorContact ? [po.vendorContact] : [])] }, ...(address.length ? [{ label: 'Deliver to', lines: [company.name || address[0], ...(company.name ? address : address.slice(1))] }] : [])],
     columns: ['Item', 'Quantity', 'Price each', 'Amount'],
-    rows: purchaseOrderLines(po).map((l) => [l.sku && l.sku !== l.name ? `${l.name} (${l.sku})` : l.name, String(l.quantity), moneyText(l.unitCost, 'GBP', formatUnitPrice), gbp(l.quantity * l.unitCost)]),
+    rows: purchaseOrderLines(po).map((l) => [l.sku && l.sku !== l.name ? `${l.name} (${l.sku})` : l.name, String(l.quantity), moneyText(l.unitCost, home(), formatUnitPrice), gbp(l.quantity * l.unitCost)]),
     totals: vat === null ? [['Total before VAT', gbp(po.net), true]] : [['Before VAT', gbp(po.net)], ['VAT at 20%', gbp(vat)], ['Total', gbp(gross), true]],
     notes: [...(po.notes ? [po.notes] : []), ...(vat === null ? ['If you are registered for VAT, add it on your invoice.'] : []), `Please put ${po.poNumber} on your delivery note and invoice.${company.email ? ` Send the invoice to ${company.email}.` : ''}`],
   });

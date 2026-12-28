@@ -13,8 +13,9 @@ import { BUDGET_KEY, Budgets, NO_BUDGETS } from '../packages/storage/src/budgets
 import { CashPlan, PLAN_KEY, WaitingBill } from '../packages/storage/src/cashFlow';
 import { forecast } from '../packages/storage/src/cashForecast';
 import { PAYROLL_KEY, readPayroll } from '../packages/storage/src/payroll';
+import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoices', payables: 'Open Bills to pay', reports: 'Open Reports', cash_flow: 'Open Cash coming up', tax_hmrc: 'Open VAT and HMRC', reconciliation: 'Open Bank statement', payroll: 'Open Wages and PAYE' };
 const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT', hmrc: 'what you owe HMRC' };
 

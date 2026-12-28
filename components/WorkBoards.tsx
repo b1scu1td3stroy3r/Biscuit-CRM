@@ -23,6 +23,7 @@ import { scopeLabel } from '../packages/storage/src/whiteboard';
 import { addComment, canRemove, cleanComment, isMe, markSeen, MAX_COMMENT, removeComment, SEEN_KEY, waitingFor, WorkComment } from '../packages/storage/src/workComments';
 import { arrange, byDate, deadlineField, dueOn, Field, FIELD_LABEL, FIELD_TYPES, FieldType, fromTemplate, isDone, isLate, Look, MAX_FIELDS, MAX_OPTIONS, optionOf, Ref, safeLink, showValue, statusFields, summarise, TEMPLATES, Tone, TONES, toRows, totals, WHEN_LABEL, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 import { addItem, canApprove, canDesign, canOpen, deleteItem, deleteWorkBoard, findRef, loadWorkBoards, makeApp, refTo, saveWorkBoard, setItem } from '../packages/storage/src/workBoardStore';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -315,12 +316,12 @@ function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | numbe
   if (f.type === 'notes') return <textarea rows={4} maxLength={5000} className={box} {...all} />;
   const num = ['number', 'money', 'hours', 'percent'].includes(f.type);
   const link = f.type === 'link' && was ? safeLink(was) : null;
-  const unit = f.type === 'money' ? '£' : f.type === 'hours' ? 'h' : f.type === 'percent' ? '%' : '';
+  const unit = f.type === 'money' ? homeUnit() : f.type === 'hours' ? 'h' : f.type === 'percent' ? '%' : '';
   return (
     <span className="flex items-center gap-1">
-      {unit === '£' && <span className="text-xs text-slate-500">£</span>}
+      {f.type === 'money' && <span className="text-xs text-slate-500">{unit}</span>}
       <input type={f.type === 'date' ? 'date' : 'text'} inputMode={num ? 'decimal' : f.type === 'link' ? 'url' : undefined} maxLength={f.type === 'text' ? 200 : 500} className={`${box} ${compact ? (num ? '!w-24 tabular-nums' : 'min-w-36') : ''}`} {...all} />
-      {unit && unit !== '£' && <span className="text-xs text-slate-500">{unit}</span>}
+      {unit && f.type !== 'money' && <span className="text-xs text-slate-500">{unit}</span>}
       {link && <a href={link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs text-amber-300 underline">Open</a>}
     </span>
   );

@@ -16,6 +16,7 @@ import { yearStart } from './budgets';
 import { OWED, OwedTo, stillOwed } from './payroll';
 import { liveEntries } from './postings';
 import { accountCode, ACCOUNTS, computeVatReturn } from './vat';
+import { home } from './homeCurrency';
 
 export const TOPICS = ['owed', 'late', 'bills', 'sales', 'costs', 'profit', 'customers', 'biggest_costs', 'customer', 'supplier', 'bank', 'cash', 'vat', 'hmrc'] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -25,7 +26,7 @@ export interface AskBill { counterparty?: string; category?: string; type?: stri
 export interface Records { today: string; startMonth: number; invoices: Invoice[]; ledger: JournalEntry[]; bills: AskBill[]; flow: CashFlow | null; /** Pays HMRC every three months. */ quarterly?: boolean }
 export interface Answer { text: string; rows: [string, number][]; note?: string; open?: 'invoices' | 'payables' | 'reports' | 'cash_flow' | 'tax_hmrc' | 'reconciliation' | 'payroll' }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9£%]+/g, ' ').trim();
 

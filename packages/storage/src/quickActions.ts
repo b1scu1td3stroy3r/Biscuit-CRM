@@ -11,6 +11,8 @@
 // It's read by the small parser below and never run as code, because a
 // colleague's computer can send one through team sync.
 
+import { homeUnit } from './homeCurrency';
+
 export interface Money { money: number; currency: string }
 export interface Day { day: string }
 export interface Row { row: Record<string, Value>; first: Value }
@@ -18,7 +20,7 @@ export type Value = undefined | string | number | boolean | Money | Day | Row;
 export type Values = Record<string, Value>;
 
 export type QuestionType = 'text' | 'long' | 'number' | 'money' | 'date' | 'yesno' | 'choice' | 'list';
-export const QUESTION_TYPES: [QuestionType, string][] = [['text', 'A few words'], ['long', 'A longer answer'], ['number', 'A number'], ['money', 'An amount (£)'], ['date', 'A date'], ['yesno', 'Yes or no'], ['choice', 'One of these'], ['list', 'A row from a list']];
+export const QUESTION_TYPES: [QuestionType, string][] = [['text', 'A few words'], ['long', 'A longer answer'], ['number', 'A number'], ['money', `An amount (${homeUnit()})`], ['date', 'A date'], ['yesno', 'Yes or no'], ['choice', 'One of these'], ['list', 'A row from a list']];
 export interface Question {
   id: string;
   label: string;

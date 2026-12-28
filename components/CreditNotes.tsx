@@ -15,11 +15,12 @@ import { VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import { creditNoteFileName, creditNotePdf } from '../packages/storage/src/documentPdf';
 import { downloadPdf, sendDocument } from '../packages/storage/src/sendDocument';
 import { printHtml } from '../lib/printWindow';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400';
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const REASONS = ['Returned goods', 'Goodwill / Damaged packaging', 'Pricing / Tariff dispute', 'Service disruption SLA credit', 'Cancelled'];
-const gbp = (n: number) => formatMoney(n, 'GBP');
+const gbp = (n: number) => formatMoney(n, home());
 
 export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIssued }: { contact: Contact; invoices: Invoice[]; refunds: Refund[]; by: string; onClose: () => void; onIssued: (note: CreditNote, changed: Invoice[]) => Promise<void> | void }) {
   const [orders, setOrders] = useState<any[]>([]);
@@ -79,7 +80,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
               <ul className="space-y-1.5 max-h-56 overflow-y-auto">
                 {lines.map((l) => (
                   <li key={key(l)} className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap items-center gap-2">
-                    <span className="flex-1 min-w-[160px]"><b className="text-slate-100">{l.name}</b><span className="block text-slate-500">{l.orderNumber} · {l.max} sent · {formatUnitPrice(l.unitPrice, 'GBP')} each</span></span>
+                    <span className="flex-1 min-w-[160px]"><b className="text-slate-100">{l.name}</b><span className="block text-slate-500">{l.orderNumber} · {l.max} sent · {formatUnitPrice(l.unitPrice, home())} each</span></span>
                     <input type="number" min={0} max={l.max} step={1} value={back[key(l)] ?? ''} placeholder="0" aria-label={`${l.name} returned`} onChange={(e) => setBack({ ...back, [key(l)]: Math.min(l.max, Math.max(0, Math.round(Number(e.target.value) || 0))) })} className="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-right text-white" />
                     {l.sku && back[key(l)] > 0 && <label className="flex items-center gap-1"><input type="checkbox" checked={!damaged[key(l)]} onChange={(e) => setDamaged({ ...damaged, [key(l)]: !e.target.checked })} /> Put back in stock</label>}
                   </li>
@@ -91,7 +92,7 @@ export function CreditNoteModal({ contact, invoices, refunds, by, onClose, onIss
 
         {!returned.length && (
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-semibold text-slate-300 space-y-1">Amount before VAT (£)
+            <label className="block text-xs font-semibold text-slate-300 space-y-1">Amount before VAT ({homeUnit()})
               <input type="number" step="0.01" min="0.01" placeholder="e.g. 150.00" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} font-mono font-bold`} />
             </label>
             <label className="block text-xs font-semibold text-slate-300 space-y-1">VAT rate on the sale

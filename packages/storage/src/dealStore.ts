@@ -8,11 +8,12 @@ import { newRecordId } from './contract/ids';
 import { db } from './db';
 import { cleanDeal, Deal, DealInput, dealProblem } from './deals';
 import type { Pipeline } from './pipelines';
+import { home } from './homeCurrency';
 
 const now = () => new Date().toISOString();
 const pipelines = async (): Promise<Pipeline[]> => (await loadStructure()).pipelines ?? [];
 const where = (all: Pipeline[], d: Pick<Deal, 'pipelineId' | 'stageId'>) => { const p = all.find((x) => x.id === d.pipelineId); return { pipeline: p?.name.trim() ?? 'a pipeline that’s gone', stage: p?.stages.find((s) => s.id === d.stageId)?.name.trim() ?? 'a stage that’s gone' }; };
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const MAX_HISTORY = 100;
 
 export async function listDeals(): Promise<Deal[]> { return (await db.deals.toArray()).flatMap((d) => cleanDeal(d) ?? []); }

@@ -6,6 +6,7 @@
 import { pointingAt } from './boardApps';
 import { startField } from './roadmap';
 import { deadlineField, dueOn, Field, isDone, isLate, optionOf, Ref, statusFields, WorkBoard, WorkItem } from './workBoards';
+import { home } from './homeCurrency';
 
 export type Health = 'attention' | 'watch' | 'ok' | 'done';
 export const HEALTH_LABEL: Record<Health, string> = { attention: 'Needs attention', watch: 'Keep an eye on', ok: 'On track', done: 'Finished' };
@@ -33,7 +34,7 @@ const isCost = (f: Field) => f.type === 'money' && /\b(costs?|spent|spend)\b/i.t
 /** Boards of projects: something with an end, and progress or a budget to measure. A list of vans has neither. */
 export const isProjectBoard = (b: Pick<WorkBoard, 'fields'>) => !!deadlineField(b) && (!!progressField(b) || !!budgetField(b));
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 });
 const DAY = 86_400_000;
 /** This far behind where the calendar says is worth mentioning. */
 const BEHIND = 20;

@@ -9,10 +9,11 @@
 
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
+import { home, homeUnit } from './homeCurrency';
 
 export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item';
 export const FIELD_LABEL: Record<FieldType, string> = {
-  status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: 'Money (£)', hours: 'Hours of work', percent: 'Percentage done',
+  status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: `Money (${homeUnit()})`, hours: 'Hours of work', percent: 'Percentage done',
   date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board',
 };
 export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
@@ -170,7 +171,7 @@ export function showValue(f: Field, v: Value | undefined): string {
   if (isRef(v)) return v.name;
   switch (f.type) {
     case 'status': return f.options?.find((o) => o.id === v)?.label ?? '';
-    case 'money': return Number(v).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+    case 'money': return Number(v).toLocaleString('en-GB', { style: 'currency', currency: home() });
     case 'hours': return `${nf(Number(v))} h`;
     case 'percent': return `${v}%`;
     case 'number': return nf(Number(v));

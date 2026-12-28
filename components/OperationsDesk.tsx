@@ -17,6 +17,7 @@ import { holdings, movesOf, placeName, StockPart, StockPlace } from '../packages
 import { RecordTalkWindow } from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { cancelOrder, dispatchOrder, findItem } from "../packages/storage/src/stockStore";
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 export type OrderItem = OrderLine;
 
@@ -202,7 +203,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
                       ))}
                     </div>
                   </td>
-                  <td className="py-3 px-4">{o.carrier ? <><div className="font-semibold text-slate-200">{o.carrier}</div>{o.trackingCode && <div className="text-[10px] font-mono text-teal-400">{o.trackingCode}</div>}{o.shippingCost != null && <div className="text-[10px] text-slate-400">£{o.shippingCost.toFixed(2)}</div>}</> : <span className="text-[10px] text-slate-500">Set at dispatch</span>}</td>
+                  <td className="py-3 px-4">{o.carrier ? <><div className="font-semibold text-slate-200">{o.carrier}</div>{o.trackingCode && <div className="text-[10px] font-mono text-teal-400">{o.trackingCode}</div>}{o.shippingCost != null && <div className="text-[10px] text-slate-400">{homeSign()}{o.shippingCost.toFixed(2)}</div>}</> : <span className="text-[10px] text-slate-500">Set at dispatch</span>}</td>
                   <td className="py-3 px-4"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${o.status === "Dispatched" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" : o.status === "Cancelled" ? "bg-slate-800 text-slate-400 border-slate-700" : o.status === "Packaged" ? "bg-sky-500/20 text-sky-300 border-sky-500/30" : "bg-amber-500/20 text-amber-300 border-amber-500/30"}`}>{o.status === "Packaged" ? "Packed" : o.status}</span></td>
                   <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                     {o.status !== "Cancelled" && <button onClick={() => printPackingSlip(o, places)} title="Print packing slip and address label" className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"><Printer className="w-3.5 h-3.5" /></button>}
@@ -231,7 +232,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
               <label className="block text-xs text-slate-300 space-y-1">Courier<select value={carrier} onChange={e => setCarrier(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100">{CARRIERS.map(c => <option key={c}>{c}</option>)}</select></label>
               <label className="block text-xs text-slate-300 space-y-1">Tracking number<input value={tracking} onChange={e => setTracking(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-100 font-mono" /></label>
             </div>
-            <label className="block text-xs text-slate-300 space-y-1">Shipping cost (£)
+            <label className="block text-xs text-slate-300 space-y-1">Shipping cost ({homeUnit()})
               <div className="relative"><PoundSterling className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" /><input type="number" step="0.01" min="0" value={cost} onChange={e => setCost(e.target.value)} placeholder="0.00" className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-100 font-mono" /></div>
               <span className="block text-[10px] text-slate-500">Recorded once, as a cost against this order.</span>
             </label>

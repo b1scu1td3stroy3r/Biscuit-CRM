@@ -18,6 +18,7 @@ import type { LeadRecords } from './leadScore';
 import { moneyPaid } from './marketing';
 import { isExpired, Quote } from './quoting';
 import type { SurveyInvite, SurveyResponse } from './surveyStore';
+import { homeSign } from './homeCurrency';
 
 /** `days` null is ever. `is` false turns a rule round. */
 export type Rule =
@@ -101,7 +102,7 @@ export function groupProblems(g: Pick<CustomerGroup, 'name' | 'rules'>, fields?:
   return out;
 }
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
 const within = (d: number | null) => (d === null ? '' : ` in the last ${d === 1 ? 'day' : `${d.toLocaleString('en-GB')} days`}`);
 export function sayRule(r: Rule, fields?: OwnField[]): string {
   switch (r.kind) {

@@ -39,6 +39,7 @@ import { ReferralsPanel } from './Referrals';
 import { LoyaltyTab } from './LoyaltyPanel';
 import { needsCall, SurveyResponse } from '../packages/storage/src/surveyStore';
 import type { Enquiry } from '../packages/storage/src/webFormStore';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -161,7 +162,7 @@ function CampaignList({ campaigns, contacts, invoices, onNew, onOpen }: { campai
                     <td className="py-2.5 px-3 text-right font-mono">{r.sent}{r.failed ? <span className="text-rose-400"> ({r.failed} failed)</span> : null}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.leads}</td>
                     <td className="py-2.5 px-3 text-right font-mono">{r.customers}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatMoney(r.paidGBP, 'GBP')}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-300">{formatMoney(r.paidGBP, home())}</td>
                     <td className="py-2.5 px-3 text-right"><button onClick={() => onOpen(c)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}>{c.status === 'draft' ? 'Edit' : 'Open'}</button></td>
                   </tr>
                 );
@@ -314,7 +315,7 @@ function CampaignEditor({ initial, contacts, suppressions, mail, business, onClo
               </label>
               <div className="text-xs"><b className="text-white">{seg.included.length}</b> can receive it{reasons.length > 0 && <span className="text-slate-500"> · left out: {reasons.map(([r, n]) => `${n} ${r.toLowerCase()}`).join(', ')}</span>}</div>
             </div>
-            <label className="block space-y-1 text-[11px] text-slate-400">Cost of this campaign, if any (£)<input className={input} type="number" min={0} step="0.01" value={c.cost ?? ''} onChange={e => set({ cost: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label>
+            <label className="block space-y-1 text-[11px] text-slate-400">Cost of this campaign, if any ({homeUnit()})<input className={input} type="number" min={0} step="0.01" value={c.cost ?? ''} onChange={e => set({ cost: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></label>
           </div>
 
           <div className="space-y-3">

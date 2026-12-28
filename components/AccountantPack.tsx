@@ -13,6 +13,7 @@ import { taxYearStart } from '../packages/storage/src/simpleView';
 import { accountCode } from '../packages/storage/src/vat';
 import HeadOffice from './HeadOffice';
 import ShareBooks from './ShareBooks';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const money = (n: number) => (n ? n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
@@ -51,7 +52,7 @@ export function TrialView({ ledger, title = 'Trial balance' }: { ledger: Journal
       {t && t.rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-800">
           <table className="w-full text-left text-xs tabular-nums">
-            <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-3">Code</th><th className="p-3">Account</th><th className="p-3 text-right">Debit (£)</th><th className="p-3 text-right">Credit (£)</th></tr></thead>
+            <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-3">Code</th><th className="p-3">Account</th><th className="p-3 text-right">Debit ({homeUnit()})</th><th className="p-3 text-right">Credit ({homeUnit()})</th></tr></thead>
             <tbody className="divide-y divide-slate-800">{t.rows.map((r) => <tr key={r.account}><td className="p-3 text-slate-400">{accountCode(r.account)}</td><td className="p-3">{r.account.replace(/^\s*\d+\s*/, '')}</td><td className="p-3 text-right">{money(r.debit)}</td><td className="p-3 text-right">{money(r.credit)}</td></tr>)}</tbody>
             <tfoot className="border-t border-slate-700 font-bold"><tr><td className="p-3" /><td className="p-3">Total</td><td className="p-3 text-right">{money(t.debit)}</td><td className="p-3 text-right">{money(t.credit)}</td></tr></tfoot>
           </table>

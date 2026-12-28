@@ -48,6 +48,7 @@ import { randomRef } from '../packages/storage/src/refs';
 import { RecordTalkWindow } from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { nextPONumber } from '../packages/storage/src/purchaseNumbers';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 export type TimeframeFilter = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'ytd';
 
@@ -246,7 +247,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
   const totalQuotesValue = filteredQuotes.reduce((sum, q) => sum + (Number(q.totalAmount) || 0), 0);
   const costs = useCosts();
   /** A price, or why there isn't one. Never nothing, or £0. */
-  const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `£${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  const priced = (n: number | undefined) => (costs.hidden ? 'Hidden' : n == null ? 'No price yet' : `${homeSign()}${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   /** An order started by someone who couldn't see what it would cost. */
   const addPrice = (po: PurchaseOrder) => {
     const was: any[] = (po as any).lines?.length ? (po as any).lines : [{ sku: (po as any).sku, name: po.item, quantity: po.quantity, receivedQty: 0 }], lines: any[] = [];
@@ -464,7 +465,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     try {
       await db.newsFeed.add({
         title: `ACTION REQUIRED: Supplier Payable ${po.poNumber}`,
-        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (£${po.amount.toFixed(2)} Net + £${vatOn(po.vendorName, po.amount).toFixed(2)} VAT). Awaiting supplier invoice & settlement clearance.`,
+        content: `Procurement dispatched PO ${po.poNumber} to ${po.vendorName} (${homeSign()}${po.amount.toFixed(2)} Net + ${homeSign()}${vatOn(po.vendorName, po.amount).toFixed(2)} VAT). Awaiting supplier invoice & settlement clearance.`,
         category: 'Finance To-Do',
         department: 'Finance',
         actor: currentEmployee?.name || 'Authorized Procurement Officer',
@@ -505,12 +506,12 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       ['', ''],
       ['AUDIT SUMMARY', ''],
       ['Total Purchase Orders Issued', committedPOs.length],
-      ['Total Committed Spend (£)', priced(totalPOSpend)],
+      [`Total Committed Spend (${homeUnit()})`, priced(totalPOSpend)],
       ['Total Received Quotes', filteredQuotes.length],
-      ['Quotes Pipeline Value (£)', priced(totalQuotesValue)],
+      [`Quotes Pipeline Value (${homeUnit()})`, priced(totalQuotesValue)],
       ['', ''],
       ['PURCHASE ORDER AUDIT LOG', ''],
-      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', 'Unit Price (£)', 'Net Amount (£)', 'VAT to expect (£)', 'Gross Amount (£)', 'Status', 'Authorized By']
+      ['Date', 'PO Number', 'Vendor', 'Item / Spec', 'Quantity', `Unit Price (${homeUnit()})`, `Net Amount (${homeUnit()})`, `VAT to expect (${homeUnit()})`, `Gross Amount (${homeUnit()})`, 'Status', 'Authorized By']
     ];
 
     filteredPOs.forEach(p => {
@@ -531,7 +532,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
     reportData.push(['', '']);
     reportData.push(['RECEIVED QUOTES TENDER COMPARISON', '']);
-    reportData.push(['Received Date', 'Quote Ref', 'Vendor', 'Item', 'Quantity', 'Unit Price (£)', 'Total Value (£)', 'Lead Time (Days)', 'Valid Until', 'Status']);
+    reportData.push(['Received Date', 'Quote Ref', 'Vendor', 'Item', 'Quantity', `Unit Price (${homeUnit()})`, `Total Value (${homeUnit()})`, 'Lead Time (Days)', 'Valid Until', 'Status']);
 
     filteredQuotes.forEach(q => {
       reportData.push([
@@ -861,7 +862,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 <th className="py-3 px-4">Item Spec</th>
                 <th className="py-3 px-4 text-center">Quantity</th>
                 <th className="py-3 px-4 text-right">Unit Price</th>
-                <th className="py-3 px-4 text-right">Total Tender (£)</th>
+                <th className="py-3 px-4 text-right">Total Tender ({homeUnit()})</th>
                 <th className="py-3 px-4 text-center">Lead Time</th>
                 <th className="py-3 px-4">Valid Until</th>
                 <th className="py-3 px-4 text-center">Status</th>
@@ -1056,7 +1057,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   />
                 </div>
                 {costs.hidden ? <p className="text-xs text-slate-300"><b className="mb-1 block font-semibold">Unit price</b>{costs.say} They’ll add it before it’s sent.</p> : <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price (£)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price ({homeUnit()})</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1204,7 +1205,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price (£)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Unit Price ({homeUnit()})</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1241,7 +1242,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between text-xs font-mono">
                 <span className="text-slate-400">Total Tender Value:</span>
-                <span className="text-amber-400 font-bold">£{(Number(newQuote.quantity) * Number(newQuote.unitPrice)).toFixed(2)}</span>
+                <span className="text-amber-400 font-bold">{homeSign()}{(Number(newQuote.quantity) * Number(newQuote.unitPrice)).toFixed(2)}</span>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
@@ -1401,7 +1402,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   <input
                     type="text"
                     disabled
-                    value={`£${emailModalPO.po.amount.toFixed(2)} before VAT, £${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
+                    value={`${homeSign()}${emailModalPO.po.amount.toFixed(2)} before VAT, ${homeSign()}${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-mono font-bold cursor-not-allowed"
                   />
                 </div>

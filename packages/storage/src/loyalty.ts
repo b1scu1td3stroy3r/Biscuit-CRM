@@ -9,6 +9,7 @@ import type { CreditNote } from './creditNotes';
 import { belongsTo, Invoice } from './invoicing';
 import type { PriceRule } from './pricing';
 import { reallyPaid } from './referrals';
+import { homeSign } from './homeCurrency';
 
 export interface Loyalty { /** Pounds before VAT for each reward. */ spend: number; /** Percent off. */ off: number; /** How long a reward lasts. */ days: number; /** Invoices from this day count. */ since: string }
 
@@ -18,7 +19,7 @@ export function cleanLoyalty(raw: unknown): Loyalty | undefined {
   return { spend: l.spend, off: l.off, days: l.days, since: l.since };
 }
 export function loyaltyProblem(l: Loyalty): string | null {
-  if (!(l.spend >= 1)) return 'Loyalty: a reward must take at least £1 of spending.';
+  if (!(l.spend >= 1)) return `Loyalty: a reward must take at least ${homeSign()}1 of spending.`;
   if (!(l.off > 0 && l.off <= 100)) return 'Loyalty: the reward goes from more than 0 to 100%.';
   if (!(Number.isInteger(l.days) && l.days >= 1 && l.days <= 730)) return 'Loyalty: a reward lasts 1 to 730 days.';
   return null;

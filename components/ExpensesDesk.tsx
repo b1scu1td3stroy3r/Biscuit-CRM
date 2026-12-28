@@ -14,8 +14,9 @@ import { addReceipt, deleteClaim, newClaim, newLine, paymentIdFor, Receipt, save
 import ReadReceipt from './ReadReceipt';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const today = () => new Date().toISOString().slice(0, 10);
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
@@ -128,8 +129,8 @@ function LineEditor({ line, claimId, onChange, onRemove }: { line: ExpenseLine; 
         ) : (
           <>
             <label className={label}>Kind<select className={input} value={line.type} onChange={(e) => set({ type: e.target.value as ExpenseLine['type'] })}>{EXPENSE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-            <label className={label}>Total paid (£)<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.gross || ''} onChange={(e) => set({ gross: Number(e.target.value) || 0 })} /></label>
-            <label className={label}>VAT on the receipt (£)<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
+            <label className={label}>Total paid ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.gross || ''} onChange={(e) => set({ gross: Number(e.target.value) || 0 })} /></label>
+            <label className={label}>VAT on the receipt ({homeUnit()})<input type="number" min="0" step="0.01" inputMode="decimal" className={input} value={line.vat ?? ''} placeholder="Leave blank if none" onChange={(e) => set({ vat: number(e.target.value) })} /></label>
             <div className={`${label} lg:col-span-2`}>
               <span>Receipt</span>
               {line.receiptId

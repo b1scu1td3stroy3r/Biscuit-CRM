@@ -29,6 +29,7 @@ import { CustomerSaid } from './CustomerPortal';
 import RecordTalk from './RecordTalk';
 import { useOpenRecord } from './openRecord';
 import { useSyncRefresh } from '../packages/storage/src/useSyncRefresh';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'text-slate-300 border-slate-600' },
@@ -42,7 +43,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   expired: { label: 'Expired', cls: 'text-rose-300 border-rose-500/40' },
 };
 
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
 
@@ -179,16 +180,16 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
           </div>
           <div className="overflow-x-auto">
             <table className="stack-on-phone w-full text-xs">
-              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price £</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th>{!costs.hidden && <th className="w-24">Cost £</th>}<th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
+              <thead className="text-slate-400"><tr><th className="text-left py-1">Item</th><th className="w-16">Qty</th><th className="w-24">Price {homeSign()}</th><th className="w-20">Disc. %</th><th className="w-28">VAT</th>{!costs.hidden && <th className="w-24">Cost {homeSign()}</th>}<th className="w-24 text-right">Net</th><th className="w-8" /></tr></thead>
               <tbody>
                 {editing.lines.map((l, i) => (
                   <tr key={i} className="border-t border-slate-800">
                     <td className="py-1 pr-1"><input aria-label={`Line ${i + 1} description`} className={input} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />{hint(l)}</td>
                     <td data-label="Quantity" className="px-1"><input aria-label={`Line ${i + 1} quantity`} type="number" min={0} className={input} value={l.quantity} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} /></td>
-                    <td data-label="Price £" className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
+                    <td data-label={`Price ${homeUnit()}`} className="px-1"><input aria-label={`Line ${i + 1} price`} type="number" min={0} step="0.01" className={input} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: Number(e.target.value), priced: undefined })} /></td>
                     <td data-label="Discount %" className="px-1"><input aria-label={`Line ${i + 1} discount`} type="number" min={0} max={100} className={input} value={l.discountPct} onChange={(e) => setLine(i, { discountPct: Number(e.target.value) })} /></td>
                     <td data-label="VAT" className="px-1"><select aria-label={`Line ${i + 1} VAT`} className={input} value={l.vatCode} onChange={(e) => setLine(i, { vatCode: e.target.value as VatCode })}>{VAT_CODES.map((v) => <option key={v.code} value={v.code}>{v.label}</option>)}</select></td>
-                    {!costs.hidden && <td data-label="Cost £" className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>}
+                    {!costs.hidden && <td data-label={`Cost ${homeUnit()}`} className="px-1"><input aria-label={`Line ${i + 1} cost`} type="number" min={0} step="0.01" className={input} value={l.unitCost ?? ''} placeholder="optional" onChange={(e) => setLine(i, { unitCost: e.target.value === '' ? undefined : Number(e.target.value) })} /></td>}
                     <td data-label="Net" className="text-right text-slate-200">{gbp(Math.round(l.quantity * l.unitPrice * (1 - l.discountPct / 100) * 100) / 100)}</td>
                     <td><button aria-label={`Remove line ${i + 1}`} onClick={() => setEditing(changed(editing, { ...editing, lines: editing.lines.filter((_, j) => j !== i) }))} className="text-slate-500 hover:text-rose-300"><Trash2 className="w-3.5 h-3.5" /></button></td>
                   </tr>
@@ -207,7 +208,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             {catalog.length > 0 && (
               <select aria-label="Add from stock" value="" onChange={(e) => { const it = catalog.find((c) => c.sku === e.target.value); if (it) addLine(it); }} className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-300">
                 <option value="">Add from stock…</option>
-                {catalog.map((c) => <option key={c.sku} value={c.sku}>{c.name}{c.unitPrice ? ` (£${c.unitPrice})` : ''}</option>)}
+                {catalog.map((c) => <option key={c.sku} value={c.sku}>{c.name}{c.unitPrice ? ` (${homeSign()}${c.unitPrice})` : ''}</option>)}
               </select>
             )}
           </div>

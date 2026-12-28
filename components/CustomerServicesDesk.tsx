@@ -39,6 +39,7 @@ import { liveQuery } from 'dexie';
 import { orderNet } from '../packages/storage/src/quoteStore';
 import type { TargetOrder } from '../packages/storage/src/targets';
 import { sortNewestFirst } from '../packages/storage/src/recordTables';
+import { home } from '../packages/storage/src/homeCurrency';
 
 type CsOrder = TargetOrder & { id: string; customer: string; carrier?: string; trackingCode?: string; dispatchedAt?: string; items?: { name: string; quantity: number }[] };
 const orderDay = (at?: string) => (at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -486,7 +487,7 @@ export default function CustomerServicesDesk({
                       <td data-label="Where it is" className="px-3 py-2.5">{o.status}{o.status === 'Dispatched' && o.dispatchedAt ? `, ${orderDay(o.dispatchedAt)}` : ''}</td>
                       <td data-label="What’s in it" className="px-3 py-2.5">{(o.items || []).map((i) => `${i.quantity} × ${i.name}`).join(', ') || 'Nothing listed'}</td>
                       <td data-label="Carrier and tracking" className="px-3 py-2.5">{[o.carrier, o.trackingCode].filter(Boolean).join(' · ') || 'Not booked yet'}</td>
-                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }) : 'Not recorded'}</td>
+                      <td data-label="Before VAT" className="px-3 py-2.5 text-right tabular-nums">{o.lineValues?.length ? orderNet(o as any).toLocaleString('en-GB', { style: 'currency', currency: home() }) : 'Not recorded'}</td>
                     </tr>
                   ))}
                 </tbody>

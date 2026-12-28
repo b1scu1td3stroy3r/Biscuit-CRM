@@ -18,6 +18,7 @@ import type { Missed } from './missedCalls';
 import type { Quote } from './quoting';
 import { fieldsOn, fillWith, OwnField, showOwn } from './ownFields';
 import type { Enquiry } from './webFormStore';
+import { homeSign } from './homeCurrency';
 
 export type TriggerKind = 'customer_added' | 'stage' | 'lead_hot' | 'quote_sent' | 'quote_accepted' | 'invoice_paid' | 'invoice_overdue' | 'ticket_resolved' | 'call_missed' | 'call_spoke' | 'joins_group' | 'by_hand';
 
@@ -380,7 +381,7 @@ export function describeCondition(c: Condition, group: (id: string) => string = 
     case 'source_is': return `their lead source is ${c.source || '…'}`;
     case 'in_group': return `they’re in ${group(c.groupId)}`;
     case 'not_in_group': return `they’re not in ${group(c.groupId)}`;
-    case 'value_at_least': return `their deal is worth £${c.amount.toLocaleString('en-GB')} or more`;
+    case 'value_at_least': return `their deal is worth ${homeSign()}${c.amount.toLocaleString('en-GB')} or more`;
     case 'quote_unanswered': return 'they haven’t answered the quote';
     case 'invoice_unpaid': return 'the invoice is still unpaid';
     case 'not_rung_back': return 'nobody has rung them back';

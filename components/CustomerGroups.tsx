@@ -13,6 +13,7 @@ import type { Campaign } from '../packages/storage/src/marketing';
 import { OwnField, ownCells, ownHeads, startTest } from '../packages/storage/src/ownFields';
 import { OwnTestPick } from './OwnFields';
 import { useGroups } from './useGroups';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const box = 'bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-rose-400';
@@ -126,7 +127,7 @@ function RuleFields({ r, fields, stages, sources, onChange }: { r: Rule; fields:
   const yes = (r: { is: boolean }, a: string, b: string) => <Pick label="Is or isn’t" value={r.is ? 'yes' : 'no'} options={[['yes', a], ['no', b]]} onChange={v => onChange({ ...r, is: v === 'yes' } as Rule)} />;
   switch (r.kind) {
     case 'bought': return <>{yes(r, 'Bought', 'Haven’t bought')}<When days={r.days} ever={r.is ? 'at any time' : 'ever'} onChange={days => onChange({ ...r, days })} /></>;
-    case 'paid': return <>Paid £<input aria-label="Amount" type="number" min={0} step="0.01" className={`${box} w-24`} value={shown(r.amount)} onChange={e => onChange({ ...r, amount: num(e.target.value) })} />{least(r, 'or less')}<When days={r.days} ever="at any time" onChange={days => onChange({ ...r, days })} /></>;
+    case 'paid': return <>Paid {homeSign()}<input aria-label="Amount" type="number" min={0} step="0.01" className={`${box} w-24`} value={shown(r.amount)} onChange={e => onChange({ ...r, amount: num(e.target.value) })} />{least(r, 'or less')}<When days={r.days} ever="at any time" onChange={days => onChange({ ...r, days })} /></>;
     case 'times': return <>Bought<input aria-label="Times" type="number" min={0} className={`${box} w-16`} value={shown(r.count)} onChange={e => onChange({ ...r, count: num(e.target.value) })} />times {least(r, 'or fewer')}<When days={r.days} ever="at any time" onChange={days => onChange({ ...r, days })} /></>;
     case 'item': return <>{yes(r, 'Have bought', 'Haven’t bought')}<input aria-label="What they bought" maxLength={80} placeholder="oak table" className={`${box} w-44`} value={r.text} onChange={e => onChange({ ...r, text: e.target.value })} /></>;
     case 'place': return <>{yes(r, 'Address has', 'Address doesn’t have')}<input aria-label="Town or postcode" maxLength={80} placeholder="Warrington, or WA1" className={`${box} w-44`} value={r.text} onChange={e => onChange({ ...r, text: e.target.value })} /></>;

@@ -109,8 +109,6 @@ import { recordWork, postWin } from '../packages/storage/src/progressionStore';
 import type { WorkSource } from '../packages/storage/src/progression';
 import FinanceDesk from '../components/FinanceDesk';
 import ProjectBoard from '../components/ProjectBoard';
-import EnterpriseFinanceOperationsDesk from '../components/EnterpriseFinanceOperationsDesk';
-import MultiEntityConsolidationDesk from '../components/MultiEntityConsolidationDesk';
 import { hydrateLocalDocs, localDocs } from '../packages/storage/src/localDocs';
 import { migrateLegacyRecords } from '../packages/storage/src/recordTables';
 import AutoSnapshotEngine from '../components/AutoSnapshotEngine';
@@ -140,6 +138,7 @@ import DisconnectedBanner from './DisconnectedBanner';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
 import { randomRef } from '../packages/storage/src/refs';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 declare global {
   interface Window {
@@ -351,7 +350,7 @@ function Dashboard() {
     await moveCustomer(customer.id!, 'Sales', senderName, `Order ${orderNumber}`).then(() => setContacts(prev => prev.map(c => c.id === customer.id ? { ...c, stage: 'Sales' } : c))).catch((err) => console.warn('The customer couldn’t be moved on', err));
     await db.newsFeed.add({
       title: `Sales order ${orderNumber} for ${customer.company || customer.name}`,
-      content: `£${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
+      content: `${homeSign()}${net.toFixed(2)} before VAT, ${route === 'Invoice Terms' ? 'on account' : 'paid up front'}. It’s with Operations to pick.`,
       category: 'Sales Order', department: 'Sales', actor: senderName || 'Someone', badgeColor: 'border-sky-500/30 text-sky-300 bg-sky-500/10', createdAt: new Date().toISOString()
     }).catch((err) => console.warn(err));
     alert(shortfalls.length
@@ -1326,7 +1325,7 @@ function Dashboard() {
                 <option value="Operations">🔧 Operations & Dispatch</option>
                 <option value="Procurement">🏢 Procurement & Stock Intake</option>
                 <option value="Customer Services">🎧 Customer Services & Support</option>
-                <option value="Finance">£ Finance & Billing</option>
+                <option value="Finance">{homeUnit()} Finance & Billing</option>
                 <option value="HR">🤍 HR & People</option>
                 <option value="Marketing">📢 Marketing & Outreach</option>
                 <option value="IT">💻 IT & Systems</option>
@@ -2512,7 +2511,7 @@ function Dashboard() {
                       <optgroup label="Other">{LEAD_SOURCES.map(s => <option key={s} value={s}>{s}</option>)}</optgroup>
                     </select>
                   </label>
-                  <label className="block text-xs font-semibold text-slate-400">Likely value (£)
+                  <label className="block text-xs font-semibold text-slate-400">Likely value ({homeUnit()})
                     <input
                       type="number"
                       min={0}

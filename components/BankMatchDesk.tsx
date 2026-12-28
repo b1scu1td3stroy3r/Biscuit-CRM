@@ -18,6 +18,7 @@ import { OWED, OWED_KINDS, owedIn, owedTo, stillOwed } from '../packages/storage
 import { findRecordedBankEntries } from '../packages/storage/src/ledger';
 import { PURCHASE_VAT_CODES, VAT_CODES, VatBasis, VatCode } from '../packages/storage/src/vat';
 import StatementFolder from './StatementFolder';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBasis; onMatched?: () => void }) {
   const [lines, setLines] = useState<BankStatementLine[]>([]);
@@ -117,7 +118,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                       <div className="text-[11px] text-slate-400 font-mono">{l.date}</div>
                     </div>
                     <span className={`font-mono font-bold ${l.type === 'CREDIT' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {l.type === 'CREDIT' ? '+' : '−'}£{l.amount.toFixed(2)}
+                      {l.type === 'CREDIT' ? '+' : '−'}{homeSign()}{l.amount.toFixed(2)}
                     </span>
                   </div>
                   {already && (
@@ -156,10 +157,10 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
                     return (
                       <fieldset className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
                         <legend className="px-1 text-slate-200 font-semibold">Which card {stripe ? 'payments' : 'takings'} is this payout for?</legend>
-                        {list.map(w => <label key={w.source} className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(w.source)} onChange={e => setPayouts(p => ({ ...p, [l.id!]: e.target.checked ? [...picked, w.source] : picked.filter(x => x !== w.source) }))} /> <span className="flex-1">{w.label} <span className="text-slate-400">· {w.date}</span></span> <span className="font-mono">£{w.amount.toFixed(2)}</span></label>)}
+                        {list.map(w => <label key={w.source} className="flex items-center gap-2"><input type="checkbox" checked={picked.includes(w.source)} onChange={e => setPayouts(p => ({ ...p, [l.id!]: e.target.checked ? [...picked, w.source] : picked.filter(x => x !== w.source) }))} /> <span className="flex-1">{w.label} <span className="text-slate-400">· {w.date}</span></span> <span className="font-mono">{homeSign()}{w.amount.toFixed(2)}</span></label>)}
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-slate-300">{!chosen.length ? 'Tick the ones it covers.' : fee < 0 ? 'These come to less than was paid in.' : `${fees}: £${fee.toFixed(2)}`}</span>
-                          <button disabled={busy || !chosen.length || fee < 0} onClick={() => run(async () => { const f = await recordPayout(l.id!, picked, stripe ? undefined : CARD_MACHINE); setNotice(`Payout recorded, with £${f.toFixed(2)} of ${stripe ? 'Stripe’s' : 'card'} fees as a cost.`); })}
+                          <span className="text-slate-300">{!chosen.length ? 'Tick the ones it covers.' : fee < 0 ? 'These come to less than was paid in.' : `${fees}: ${homeSign()}${fee.toFixed(2)}`}</span>
+                          <button disabled={busy || !chosen.length || fee < 0} onClick={() => run(async () => { const f = await recordPayout(l.id!, picked, stripe ? undefined : CARD_MACHINE); setNotice(`Payout recorded, with ${homeSign()}${f.toFixed(2)} of ${stripe ? 'Stripe’s' : 'card'} fees as a cost.`); })}
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-md text-[11px] font-semibold flex items-center gap-1"><Check className="w-3 h-3" /> Record payout</button>
                         </div>
                       </fieldset>
@@ -210,7 +211,7 @@ export default function BankMatchDesk({ vatBasis, onMatched }: { vatBasis: VatBa
               {done.map(l => (
                 <li key={l.id} className="px-4 py-2.5 text-[11px] flex justify-between gap-3">
                   <span className="text-slate-300">{l.date} · {l.description}</span>
-                  <span className="text-slate-500 text-right">{l.type === 'CREDIT' ? '+' : '−'}£{l.amount.toFixed(2)} · {l.matchedTo?.label || (l.status === 'IGNORED' ? 'Ignored' : 'Reconciled')}</span>
+                  <span className="text-slate-500 text-right">{l.type === 'CREDIT' ? '+' : '−'}{homeSign()}{l.amount.toFixed(2)} · {l.matchedTo?.label || (l.status === 'IGNORED' ? 'Ignored' : 'Reconciled')}</span>
                 </li>
               ))}
             </ul>

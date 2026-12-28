@@ -16,6 +16,7 @@ import { OfferList, OrderingSwitch, PortalOrderCard, useOrderRequests } from './
 import { ContractAnswer } from './PortalSigning';
 import type { Quote } from '../packages/storage/src/quoting';
 import { LINK_LIFE } from '../packages/storage/src/portalStore';
+import { homeSign } from '../packages/storage/src/homeCurrency';
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-amber-400';
@@ -159,7 +160,7 @@ function Answer({ reply: r, name, by, onDone }: { reply: PortalReply; name: stri
   const q = r.quote!, yes = r.kind === 'yes';
   return (
     <div role="status" className={`space-y-2 rounded-lg border p-3 text-xs ${yes ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/60'}`}>
-      <p className="break-words text-slate-100"><b>{name} says {yes ? 'yes' : 'no'}</b> to {q.number}{q.version > 1 ? ` version ${q.version}` : ''}, £{q.total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, on {day(r.at)}{r.name ? `. The name typed was “${r.name}”` : ''}.</p>
+      <p className="break-words text-slate-100"><b>{name} says {yes ? 'yes' : 'no'}</b> to {q.number}{q.version > 1 ? ` version ${q.version}` : ''}, {homeSign()}{q.total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, on {day(r.at)}{r.name ? `. The name typed was “${r.name}”` : ''}.</p>
       {problem ? <p className="text-amber-200">{problem}</p> : yes && <p className="text-slate-400">A typed name doesn’t prove who agreed. For a big job, ring them first.</p>}
       <NoteBox note={note} />
       <div className="flex flex-wrap gap-1.5">

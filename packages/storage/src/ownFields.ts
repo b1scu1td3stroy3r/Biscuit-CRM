@@ -6,6 +6,7 @@
 // is in ownFieldStore.ts.
 
 import { safeLink } from './workBoards';
+import { homeSign, homeUnit } from './homeCurrency';
 
 export type OwnOn = 'customer' | 'job' | 'stock' | 'supplier';
 export type OwnType = 'text' | 'notes' | 'number' | 'money' | 'date' | 'tick' | 'choice' | 'link';
@@ -25,7 +26,7 @@ export type OwnValue = string | number | boolean;
 export type OwnValues = Record<string, unknown> | undefined;
 
 export const OWN_ON: Record<OwnOn, string> = { customer: 'Customers', job: 'Jobs', stock: 'Stock', supplier: 'Suppliers' };
-export const OWN_TYPE: Record<OwnType, string> = { text: 'Short text', notes: 'Long text', number: 'Number', money: 'Money (£)', date: 'Date', tick: 'Yes or no', choice: 'One of a list', link: 'Web link' };
+export const OWN_TYPE: Record<OwnType, string> = { text: 'Short text', notes: 'Long text', number: 'Number', money: `Money (${homeUnit()})`, date: 'Date', tick: 'Yes or no', choice: 'One of a list', link: 'Web link' };
 export const MAX_OWN = 30;
 /** Short enough to be a website form's question code too. */
 export const OWN_ID = /^o[a-z0-9]{10,20}$/;
@@ -85,7 +86,7 @@ export function showOwn(f: OwnField, values: OwnValues): string {
   const v = ownValue(f, values);
   if (v === undefined) return '';
   switch (f.type) {
-    case 'money': return `${(v as number) < 0 ? '-' : ''}£${Math.abs(v as number).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    case 'money': return `${(v as number) < 0 ? '-' : ''}${homeSign()}${Math.abs(v as number).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     case 'number': return (v as number).toLocaleString('en-GB', { maximumFractionDigits: 6 });
     case 'date': return new Date(v as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     case 'tick': return 'Yes';

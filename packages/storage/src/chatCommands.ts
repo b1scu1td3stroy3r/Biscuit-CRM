@@ -10,6 +10,7 @@ import { daysOverdue, formatMoney, invoiceTotals, isOpen } from './invoicing';
 import type { LinkKind } from './messages';
 import type { Rows } from './messageStore';
 import { describe } from './recordNow';
+import { home } from './homeCurrency';
 
 export interface Asked { rows: Rows; kinds: LinkKind[]; money: boolean; stock: any[] | null; leave: LeaveRequest[]; today: string }
 export interface Reply { title: string; lines: string[]; found?: { kind: LinkKind; row: any }[]; /** A task to add. */ task?: string }
@@ -59,7 +60,7 @@ export function reply(text: string, a: Asked): Reply | null {
       for (const i of open) by.set(i.customerName, (by.get(i.customerName) ?? 0) + invoiceTotals(i).balance * (i.fxRate || 1));
       const total = [...by.values()].reduce((x, y) => x + y, 0), late = open.filter((i) => daysOverdue(i, a.today) > 0).reduce((x, i) => x + invoiceTotals(i).balance * (i.fxRate || 1), 0);
       if (!open.length) return say(q ? `Nothing’s owed by “${q}”.` : 'Nobody owes you anything.');
-      return say(`${formatMoney(total, 'GBP')} owed${late > 0 ? `, ${formatMoney(late, 'GBP')} of it late` : ', none of it late'}`, q && open.length <= 5 ? open.map((i) => `${i.number}: ${describe('invoice', i, true, a.today)}`) : [...by].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([n, v]) => `${n}: ${formatMoney(v, 'GBP')}`));
+      return say(`${formatMoney(total, home())} owed${late > 0 ? `, ${formatMoney(late, home())} of it late` : ', none of it late'}`, q && open.length <= 5 ? open.map((i) => `${i.number}: ${describe('invoice', i, true, a.today)}`) : [...by].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([n, v]) => `${n}: ${formatMoney(v, home())}`));
     }
     case 'jobs': {
       const tomorrow = /^tomorrow$/i.test(q), when = tomorrow ? day(a.today, 1) : a.today, who = tomorrow || /^today$/i.test(q) ? '' : q;

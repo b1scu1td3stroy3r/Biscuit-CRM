@@ -12,8 +12,9 @@ import { db } from '../packages/storage/src/db';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { acceptStatement, chooseStatementFolder, Files, forgetStatementFolder, Look, lookInFolder, mayRead, Picked, readFiles, skipStatement, STATEMENT_FILES, statementFolder, Waiting } from '../packages/storage/src/statementFolder';
 import { folderAccessSupported } from '../packages/storage/src/sync/folderStore';
+import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const say = (p: Picked) => `${p.name}: ${p.added ? `${p.added} new ${p.added === 1 ? 'line' : 'lines'}, ${p.matched} matched` : 'nothing new'}`;
 type State = { at: 'none' } | { at: 'ask' | 'on' | 'gone'; name: string };

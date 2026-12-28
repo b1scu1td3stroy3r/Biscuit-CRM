@@ -15,6 +15,7 @@ import { ACCOUNTS, splitNet, VatCode, VatBasis, postingsForSale, rateFor } from 
 import { CIS_ACCOUNTS, CIS_METHOD } from './cis';
 import { heldByStripe, STRIPE_BALANCE } from './cardPayouts';
 import type { JournalEntry } from './db';
+import { home } from './homeCurrency';
 
 export const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'NZD', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'ZAR', 'INR', 'AED', 'SGD', 'HKD', 'CNY'] as const;
 export type Currency = string;
@@ -585,7 +586,7 @@ export function creditStatus(contact: CreditContact, invoices: Invoice[], policy
   const reasons: string[] = [];
   if (contact.creditHold) reasons.push(contact.creditHoldReason ? `On hold: ${contact.creditHoldReason}` : 'Put on hold by hand');
   if (policy.holdAfterDaysOverdue > 0 && oldest >= policy.holdAfterDaysOverdue) reasons.push(`An invoice is ${oldest} days overdue`);
-  if (contact.creditLimit && contact.creditLimit > 0 && outstandingGBP > contact.creditLimit) reasons.push(`Owes ${fmt(outstandingGBP, 'GBP')}, over the ${fmt(contact.creditLimit, 'GBP')} limit`);
+  if (contact.creditLimit && contact.creditLimit > 0 && outstandingGBP > contact.creditLimit) reasons.push(`Owes ${fmt(outstandingGBP, home())}, over the ${fmt(contact.creditLimit, home())} limit`);
   const released = !!contact.creditReleaseUntil && contact.creditReleaseUntil >= today && !contact.creditHold;
   return { onHold: reasons.length > 0 && !released, reasons, outstandingGBP, oldestDaysOverdue: oldest, released };
 }
@@ -595,7 +596,7 @@ export function canTakeOrder(contact: CreditContact, invoices: Invoice[], policy
   const s = creditStatus(contact, invoices, policy, today);
   if (s.onHold) return { ok: false, reasons: s.reasons };
   if (!s.released && contact.creditLimit && contact.creditLimit > 0 && s.outstandingGBP + orderGBP > contact.creditLimit) {
-    return { ok: false, reasons: [`This order would take them to ${fmt(s.outstandingGBP + orderGBP, 'GBP')}, over their ${fmt(contact.creditLimit, 'GBP')} limit`] };
+    return { ok: false, reasons: [`This order would take them to ${fmt(s.outstandingGBP + orderGBP, home())}, over their ${fmt(contact.creditLimit, home())} limit`] };
   }
   return { ok: true, reasons: [] };
 }

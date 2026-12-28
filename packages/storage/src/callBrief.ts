@@ -17,6 +17,7 @@ import type { Job } from './jobs';
 import { isOpenLead } from './leadScore';
 import { isExpired, Quote, quoteTotals } from './quoting';
 import { needsCall } from './surveyStore';
+import { home } from './homeCurrency';
 
 export interface BriefRecords extends InboxWorld {
   calls: CallLog[];
@@ -44,7 +45,7 @@ export interface Brief {
   past: Past[];
 }
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const uk = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d\d-\d\d/.test(s) && !Number.isNaN(Date.parse(s));
 const ago = (d: string, today: string) => { const n = daysBetween(d.slice(0, 10), today); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };

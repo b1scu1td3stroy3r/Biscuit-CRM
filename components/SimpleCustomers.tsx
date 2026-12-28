@@ -12,8 +12,9 @@ import type { Invoice } from '../packages/storage/src/invoicing';
 import { LeadBadge, useLeadScores } from './LeadScore';
 import { useGroups } from './useGroups';
 import { CustomerFilter, customerRows } from '../packages/storage/src/simpleView';
+import { home } from '../packages/storage/src/homeCurrency';
 
-const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const FILTERS: [CustomerFilter, string][] = [['all', 'Everyone'], ['customers', 'Customers'], ['leads', 'Not bought yet'], ['owing', 'Owes you money']];
 
 interface Props {

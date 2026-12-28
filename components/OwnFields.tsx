@@ -12,6 +12,7 @@ import {
 import { answersOn, answersFor } from '../packages/storage/src/workedOutStore';
 import type { Worked } from '../packages/storage/src/workedOutStore';
 import { everyOwnField, ownFields, saveOwn } from '../packages/storage/src/ownFieldStore';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
@@ -57,7 +58,7 @@ export function OwnInputs({ fields, drafts, onChange }: { fields: OwnField[]; dr
     <div className="grid gap-2 sm:grid-cols-2">
       {fields.map((f) => { const v = drafts[f.id] ?? '', name = `${f.label}${f.must ? ' (needed to finish)' : ''}`; return f.type === 'tick'
         ? <label key={f.id} className="flex items-center gap-2 self-end py-1.5 text-xs text-slate-300"><input type="checkbox" checked={v === 'yes'} onChange={(e) => put(f.id, e.target.checked ? 'yes' : '')} /> {name}</label>
-        : <label key={f.id} className={`block min-w-0 space-y-1 text-[11px] text-slate-400 ${f.type === 'notes' ? 'sm:col-span-2' : ''}`}>{name}{f.type === 'money' ? ' (£)' : ''}
+        : <label key={f.id} className={`block min-w-0 space-y-1 text-[11px] text-slate-400 ${f.type === 'notes' ? 'sm:col-span-2' : ''}`}>{name}{f.type === 'money' ? ` (${homeUnit()})` : ''}
           {f.type === 'notes' ? <textarea rows={3} maxLength={2000} className={input} value={v} onChange={(e) => put(f.id, e.target.value)} />
             : f.type === 'choice' ? <select className={input} value={v} onChange={(e) => put(f.id, e.target.value)}><option value="">Not chosen</option>{f.options?.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
             : <input className={input} type={f.type === 'date' ? 'date' : f.type === 'number' || f.type === 'money' ? 'number' : f.type === 'link' ? 'url' : 'text'} step="any" maxLength={f.type === 'link' ? 1000 : 200} placeholder={f.type === 'link' ? 'https://' : undefined} value={v} onChange={(e) => put(f.id, e.target.value)} />}

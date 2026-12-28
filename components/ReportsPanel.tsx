@@ -9,6 +9,7 @@ import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { balanceReport, columnsFor, Layout, profitReport, reportCsv } from '../packages/storage/src/reports';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const money = (n: number) => (n === 0 ? '–' : n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const input = 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100';
@@ -40,7 +41,7 @@ export default function ReportsPanel({ books }: { books?: { entries: JournalEntr
       {!ledger ? <p className="text-sm text-slate-400">Adding it up…</p> : !rows.length ? <p className="text-xs text-slate-400">Nothing is in the ledger for these dates.</p> : (
         <div className="relative overflow-x-auto rounded-xl border border-slate-800">
           <table aria-label={title} className="w-full text-left text-xs tabular-nums">
-            <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-2.5">{title} (£)</th>{columns.map((c) => <th key={c.from} className="whitespace-nowrap p-2.5 text-right">{c.label}</th>)}</tr></thead>
+            <thead className="border-b border-slate-800 bg-slate-950 text-slate-400"><tr><th className="p-2.5">{title} ({homeUnit()})</th>{columns.map((c) => <th key={c.from} className="whitespace-nowrap p-2.5 text-right">{c.label}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i} className={r.kind === 'total' ? 'border-y border-slate-700 font-bold' : ''}>{r.kind === 'heading' ? <th colSpan={columns.length + 1} className="px-2.5 pb-1 pt-4 text-slate-300">{r.label}</th> : <><td className="p-2.5">{r.label}</td>{r.values.map((v, j) => <td key={j} className={`p-2.5 text-right ${v < 0 ? 'text-rose-300' : ''}`}>{money(v)}</td>)}</>}</tr>)}</tbody>
           </table>
         </div>

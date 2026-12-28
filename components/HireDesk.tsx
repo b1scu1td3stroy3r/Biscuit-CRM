@@ -10,13 +10,14 @@ import { billedTo, chargedTo, daysLate, freeBetween, Hire, HIRE_STATUS, HireItem
 import { cancelHire, handOver, invoiceHire, returnDeposit, saveHire, saveHireItem, takeBack, ukToday } from '../packages/storage/src/hireStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { addDays, Invoice, startingVat, ukDate } from '../packages/storage/src/invoicing';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const nameOf = (c: Contact) => c.company || c.name;
 const what = (h: Hire) => h.lines.map((l) => `${l.quantity > 1 ? `${l.quantity} × ` : ''}${l.name}`).join(', ');
@@ -73,8 +74,8 @@ function ItemForm({ was, onClose }: { was?: HireItem; onClose: () => void }) {
       <label className={label}>What it is<input className={input} maxLength={120} placeholder="Mini digger, 1.5 tonne" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={label}>How many you have<input type="number" min="1" step="1" className={input} value={f.quantity} onChange={(e) => set({ quantity: e.target.value })} /></label>
-        <label className={label}>Price a day (£)<input type="number" min="0" step="0.01" className={input} value={f.dayRate} onChange={(e) => set({ dayRate: e.target.value })} /></label>
-        <label className={label}>Price a week (£, optional)<input type="number" min="0" step="0.01" className={input} value={f.weekRate} onChange={(e) => set({ weekRate: e.target.value })} /></label>
+        <label className={label}>Price a day ({homeUnit()})<input type="number" min="0" step="0.01" className={input} value={f.dayRate} onChange={(e) => set({ dayRate: e.target.value })} /></label>
+        <label className={label}>Price a week ({homeUnit()}, optional)<input type="number" min="0" step="0.01" className={input} value={f.weekRate} onChange={(e) => set({ weekRate: e.target.value })} /></label>
       </div>
       <p className="text-xs text-slate-400">For each one, before VAT. A week is any 7 days. Nobody pays more for part of a week than for all of it.</p>
       <label className={label}>Notes for you (optional)<textarea rows={2} className={input} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
@@ -109,7 +110,7 @@ function BookForm({ d, was, contacts, onClose }: { d: Data; was?: Hire; contacts
           {f.lines.length > 1 && <button type="button" aria-label="Take this off" onClick={() => set({ lines: f.lines.filter((_, i2) => i2 !== n) })} className="p-2 text-slate-400 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}
         </div>); })}
       {f.lines.length < items.length && <button type="button" onClick={() => set({ lines: [...f.lines, { itemId: items.find((i) => !f.lines.some((l) => l.itemId === i.id))!.id, quantity: '1' }] })} className="text-xs text-amber-300 hover:text-amber-200">Add something else</button>}
-      <div className="grid gap-3 sm:grid-cols-2"><label className={label}>Deposit (£, optional)<input type="number" min="0" step="0.01" className={input} value={f.deposit} onChange={(e) => set({ deposit: e.target.value })} /></label><label className={label}>Notes (optional)<input className={input} placeholder="Delivery, condition, what goes with it" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label></div>
+      <div className="grid gap-3 sm:grid-cols-2"><label className={label}>Deposit ({homeUnit()}, optional)<input type="number" min="0" step="0.01" className={input} value={f.deposit} onChange={(e) => set({ deposit: e.target.value })} /></label><label className={label}>Notes (optional)<input className={input} placeholder="Delivery, condition, what goes with it" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label></div>
       {problem ? <p role="status" className="text-xs text-amber-200">{problem}</p> : <p role="status" className="text-sm font-semibold">{hireDays(f.from, f.to)} {hireDays(f.from, f.to) === 1 ? 'day' : 'days'}, {gbp(hireTotal({ lines, from: f.from }, f.to))} before VAT</p>}
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       <div className="flex gap-2"><button disabled={!!problem} className={`${btn} bg-amber-500 text-slate-950`}>{was ? 'Save' : 'Book it'}</button><button type="button" onClick={() => onClose(was?.id)} className={quiet}>Cancel</button></div>

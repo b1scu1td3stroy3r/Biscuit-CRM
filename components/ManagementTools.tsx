@@ -44,11 +44,12 @@ import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
 import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
+import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
-const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');
@@ -376,8 +377,8 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
         {s.rules.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2 text-xs">
             <select aria-label={`Rule ${i + 1} type`} value={r.kind} onChange={(e) => setRule(i, { kind: e.target.value as RuleKind })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
-              <option value="quote_discount">Quote discount over (%)</option><option value="quote_value">Quote net value over (£)</option>
-              <option value="quote_margin">Quote margin under (%)</option><option value="po_value">Purchase order over (£)</option>
+              <option value="quote_discount">Quote discount over (%)</option><option value="quote_value">Quote net value over ({homeUnit()})</option>
+              <option value="quote_margin">Quote margin under (%)</option><option value="po_value">Purchase order over ({homeUnit()})</option>
             </select>
             <input aria-label={`Rule ${i + 1} threshold`} type="number" min={0} value={r.threshold} onChange={(e) => setRule(i, { threshold: Number(e.target.value) })} className="w-28 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" />
             <span className="text-slate-400">needs</span>
@@ -422,7 +423,7 @@ function SetupTab({ run }: { run: (f: () => Promise<any>, ok: string) => Promise
       <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
         <h3 className="text-xs font-bold text-slate-100">Orders from the customer portal</h3>
         <label className="block space-y-1 text-[11px] text-slate-400">What to tell customers about delivery: when, how, and what it costs. They see it before they order.
-          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder="We deliver on Fridays. It’s free over £100, and £8 plus VAT below that." className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
+          <textarea rows={3} maxLength={1000} value={s.deliveryNote ?? ''} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder={`We deliver on Fridays. It’s free over ${homeSign()}100, and ${homeSign()}8 plus VAT below that.`} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200" /></label>
       </section>
 
       <TerritoriesForm value={s.territories} onChange={(territories) => setS({ ...s, territories })} />

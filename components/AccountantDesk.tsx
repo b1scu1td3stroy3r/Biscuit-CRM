@@ -13,6 +13,7 @@ import { accountCode, ACCOUNTS, computeVatReturn } from '../packages/storage/src
 import { downloadText } from '../lib/downloadText';
 import { TrialView } from './AccountantPack';
 import ReportsPanel from './ReportsPanel';
+import { homeUnit } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number, currency = 'GBP') => n.toLocaleString('en-GB', { style: 'currency', currency: /^[A-Z]{3}$/.test(currency) ? currency : 'GBP' });
 const day = (d: string) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? ukDate(d.slice(0, 10)) : d);
@@ -179,7 +180,7 @@ function Questions({ books, mine, about, onAdd, onRemove }: { books: Books; mine
         {kind === 'entry' && (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={label}>Date<input type="date" className={input} value={e.date} onChange={(x) => setE({ ...e, date: x.target.value })} /></label>
-            <label className={label}>Amount (£)<input type="number" step="0.01" min="0.01" className={input} value={e.amount} onChange={(x) => setE({ ...e, amount: x.target.value })} /></label>
+            <label className={label}>Amount ({homeUnit()})<input type="number" step="0.01" min="0.01" className={input} value={e.amount} onChange={(x) => setE({ ...e, amount: x.target.value })} /></label>
             <label className={label}>Debit<input list="accounts" className={input} value={e.debit} onChange={(x) => setE({ ...e, debit: x.target.value })} /></label>
             <label className={label}>Credit<input list="accounts" className={input} value={e.credit} onChange={(x) => setE({ ...e, credit: x.target.value })} /></label>
             <datalist id="accounts">{accounts.map((a) => <option key={a} value={a} />)}</datalist>

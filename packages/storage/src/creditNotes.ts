@@ -15,6 +15,7 @@ import { randomRef } from './refs';
 import { OrderLine } from './stock';
 import { fillBackorders, findItem, moveStock } from './stockStore';
 import { ACCOUNTS, postingsForCreditNote, rateFor, splitNet, VatCode } from './vat';
+import { home } from './homeCurrency';
 
 export const REFUND_CATEGORY = 'Customer Refund';
 
@@ -101,7 +102,7 @@ const ROUNDING = 0.05;
 export function creditProblem(e: { refund: number; tooMuch: number }): string | null {
   if (e.refund <= 0 || e.tooMuch <= ROUNDING) return null;
   const left = Math.max(0, p(e.refund) - p(e.tooMuch)) / 100;
-  return `${left > 0 ? `Only ${formatMoney(left, 'GBP')} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, 'GBP')} too much. If they paid more than Biscuit shows, record that payment on the invoice first.`;
+  return `${left > 0 ? `Only ${formatMoney(left, home())} of what they’ve paid is left to refund` : 'There’s nothing left to refund'}, so this is ${formatMoney(e.tooMuch, home())} too much. If they paid more than Biscuit shows, record that payment on the invoice first.`;
 }
 
 /** Lines from a customer's dispatched orders that could still come back, with what they were charged. */
@@ -183,7 +184,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 
 /** A copy for the customer, with what a UK VAT credit note must show. */
 export function creditNoteHtml(n: CreditNote, company: CompanyDetails, address?: string): string {
-  const gbp = (x: number) => esc(formatMoney(x, 'GBP'));
+  const gbp = (x: number) => esc(formatMoney(x, home()));
   const parts = n.parts || [];
   const vat = parts.reduce((a, x) => a + p(x.vat), 0) / 100;
   const about = n.returned?.length ? `${n.reason}: ${n.returned.map((r) => `${r.qty} × ${r.name}`).join(', ')}` : n.reason;
@@ -199,7 +200,7 @@ export function creditNoteHtml(n: CreditNote, company: CompanyDetails, address?:
 
 /** The email a credit note goes out with. */
 export function creditNoteEmail(n: CreditNote, company: Pick<CompanyDetails, 'name'>): { subject: string; text: string } {
-  const total = formatMoney(n.grossAmount ?? n.amount, 'GBP');
+  const total = formatMoney(n.grossAmount ?? n.amount, home());
   const off = (p(n.grossAmount ?? n.amount) - p(n.refundDue ?? 0)) / 100;
   const us = company.name.trim();
   return {
@@ -207,8 +208,8 @@ export function creditNoteEmail(n: CreditNote, company: Pick<CompanyDetails, 'na
     text: [
       `Hello ${n.customerName},`, '',
       `Credit note ${n.creditNoteNumber} is attached. It’s for ${total} including any VAT${n.invoiceNumber ? `, against invoice ${n.invoiceNumber}` : ''}.`,
-      ...(off > 0 ? [`${formatMoney(off, 'GBP')} has come off what you owe.`] : []),
-      ...(n.refundDue ? [`${formatMoney(n.refundDue, 'GBP')} is to be refunded to you.`] : []),
+      ...(off > 0 ? [`${formatMoney(off, home())} has come off what you owe.`] : []),
+      ...(n.refundDue ? [`${formatMoney(n.refundDue, home())} is to be refunded to you.`] : []),
       '', 'Kind regards,', ...(us ? [us] : []),
     ].join('\n'),
   };

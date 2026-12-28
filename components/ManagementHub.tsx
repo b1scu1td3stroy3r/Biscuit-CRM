@@ -9,13 +9,14 @@ import { db, DepartmentRole, EmployeeProfile, KPIHorizon, KPIMetric, TeamKPI } f
 import { rank } from '../packages/storage/src/progression';
 import { METRICS, Progress, progress, targetsOn, WHOLE_BUSINESS } from '../packages/storage/src/targets';
 import { TargetData, useTargets } from './useTargets';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const DEPARTMENTS: DepartmentRole[] = ['Sales', 'Marketing', 'Customer Services', 'Operations', 'Procurement', 'Finance', 'HR', 'IT'];
 const EVERY: Record<KPIHorizon, string> = { Daily: 'day', Weekly: 'week', Monthly: 'month' };
 const field = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const label = 'block space-y-1 text-xs text-slate-300';
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const says = (k: TeamKPI, n: number) => (METRICS[k.metric]?.money ? n.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }) : `${n.toLocaleString('en-GB')} ${METRICS[k.metric]?.unit ?? k.unit}`.trim());
+const says = (k: TeamKPI, n: number) => (METRICS[k.metric]?.money ? n.toLocaleString('en-GB', { style: 'currency', currency: home(), maximumFractionDigits: 0 }) : `${n.toLocaleString('en-GB')} ${METRICS[k.metric]?.unit ?? k.unit}`.trim());
 const whose = (k: TeamKPI, d: TargetData) => (k.targetScope === 'Individual' ? d.records.people.find((p) => p.id === k.targetEmployeeId)?.name || k.targetEmployeeName || 'Someone who’s left' : k.department === WHOLE_BUSINESS ? 'Whole business' : k.department);
 const STATE: Record<Progress['state'], [string, string]> = { met: ['Reached', 'text-emerald-300'], on_track: ['On track', 'text-emerald-300'], behind: ['Behind', 'text-rose-300'], unknown: ['', ''] };
 
@@ -84,7 +85,7 @@ export default function ManagementHub({ currentProfile: me }: { currentProfile: 
               <optgroup label="One person">{people.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}</optgroup></select></label>
             <label className={label}>What to count<select className={field} value={form.metric} onChange={(e) => setForm({ ...form, metric: e.target.value as KPIMetric })}>{(Object.keys(METRICS) as KPIMetric[]).map((m) => <option key={m} value={m}>{METRICS[m]!.label}</option>)}</select></label>
             <label className={label}>Every<select className={field} value={form.horizon} onChange={(e) => setForm({ ...form, horizon: e.target.value as KPIHorizon })}>{(Object.keys(EVERY) as KPIHorizon[]).map((h) => <option key={h} value={h}>{EVERY[h]}</option>)}</select></label>
-            <label className={label}>Target{METRICS[form.metric]!.money ? ' (£)' : ''}<input type="number" min={0} step="any" required className={field} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} /></label>
+            <label className={label}>Target{METRICS[form.metric]!.money ? ` (${homeUnit()})` : ''}<input type="number" min={0} step="any" required className={field} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={label}>Name (optional)<input maxLength={120} className={field} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>

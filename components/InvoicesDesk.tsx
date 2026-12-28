@@ -34,6 +34,7 @@ import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
@@ -200,7 +201,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       const r = links.value;
       for (const i of r.changed) await mirror(i);
       setCardProblems(r.look);
-      if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, 'GBP')}`).join('; ')}.`);
+      if (r.paid.length) say('ok', `Paid by card: ${r.paid.map((p) => `${p.number}, ${formatMoney(p.amount, home())}`).join('; ')}.`);
       else if (typedIn.status === 'rejected') throw typedIn.reason;
       else if (!quiet && !r.look.length && !typed.length) say('ok', 'No new card payments.');
     } catch (e: any) { if (!quiet) say('error', e.message); }
@@ -352,7 +353,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         {[['Owed to you', aged.total], ['Not yet due', aged.current], ['1–30 days late', aged.d1_30], ['31–60 days', aged.d31_60], ['61–90 days', aged.d61_90], ['Over 90 days', aged.d90plus]].map(([k, v], i) => (
           <div key={k as string} className={`p-3 rounded-xl border ${i === 0 ? 'bg-purple-500/10 border-purple-500/30' : i >= 3 && (v as number) > 0 ? 'bg-rose-500/5 border-rose-500/20' : 'bg-slate-900/60 border-slate-800'}`}>
             <div className="text-[10px] text-slate-400">{k}</div>
-            <div className="text-base font-black font-mono text-white">{formatMoney(v as number, 'GBP')}</div>
+            <div className="text-base font-black font-mono text-white">{formatMoney(v as number, home())}</div>
           </div>
         ))}
       </div>
@@ -408,20 +409,20 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                 className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200"
               >
                 <option value="">{unbilled.length === 1 ? '1 dispatched order not invoiced' : `${unbilled.length} dispatched orders not invoiced`}…</option>
-                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), 'GBP')} + VAT</option>)}
+                {unbilled.map(o => <option key={o.id} value={o.id}>{o.orderNumber} · {o.customer} · {formatMoney(orderNet(o), home())} + VAT</option>)}
               </select>
             )}
             {stripe?.connected && all.length > 0 && <button onClick={() => checkCards(false)} className={`${btn} bg-slate-800 hover:bg-slate-700 text-slate-200`}><CreditCard className="w-3.5 h-3.5" /> Check card payments</button>}
             {unbilledTime.length > 0 && (
               <select value="" aria-label="Bill time" onChange={(e) => e.target.value && billTime(Number(e.target.value))} className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] text-slate-200">
                 <option value="">Bill time…</option>
-                {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, 'GBP')}</option>)}
+                {unbilledTime.map((x) => <option key={x.contactId} value={x.contactId}>{x.name} · {showTime(x.minutes)} · {formatMoney(x.amount, home())}</option>)}
               </select>
             )}
             {unbilledJobs.length > 0 && (
               <select value="" aria-label="Bill a job" onChange={(e) => e.target.value && billJob(e.target.value)} className="bg-amber-500/10 border border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200">
                 <option value="">Bill a job…</option>
-                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), 'GBP')} + VAT</option>)}
+                {unbilledJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.customerName} · {j.title} · {formatMoney(jobPrice(j), home())} + VAT</option>)}
               </select>
             )}
             {wonDeals.length > 0 && (
@@ -493,7 +494,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                     </td>
                     <td data-label="Total" className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(tot.gross, inv.currency)}
-                      {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, 'GBP')}</div>}
+                      {inv.currency !== 'GBP' && <div className="text-[10px] text-slate-500">≈ {formatMoney(tot.grossGBP, home())}</div>}
                     </td>
                     <td data-label="Balance" className="py-2.5 px-3 text-right font-mono font-bold text-white">{inv.status === 'void' ? '—' : formatMoney(inv.status === 'draft' ? tot.gross : tot.balance, inv.currency)}</td>
                     <td data-label="Status" className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${STATUS_STYLE[st]}`}>{STATUS_LABEL[st]}</span></td>
@@ -575,7 +576,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
         <Modal title="Has this order been invoiced?" onClose={() => setChecking(null)}>
           <div className="space-y-3">
           <p className="text-xs text-slate-300">
-            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), 'GBP')} + VAT). Check before billing it, so they aren’t charged twice.
+            {checking.order.customer} already has {checking.found.length === 1 ? 'an invoice' : 'invoices'} that could be for order <span className="font-mono">{checking.order.orderNumber}</span> ({formatMoney(orderNet(checking.order), home())} + VAT). Check before billing it, so they aren’t charged twice.
           </p>
           <ul className="space-y-1.5">
             {checking.found.slice(0, 8).map(i => {
@@ -724,7 +725,7 @@ function InvoiceEditor({ invoice, contacts, company, defaultTerms, onCancel, onS
           <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{formatMoney(tot.net, inv.currency)}</span></div>
           {tot.byVat.filter(g => g.rate > 0).map(g => <div key={g.code} className="flex justify-between"><span className="text-slate-400">VAT at {g.rate}%</span><span>{formatMoney(g.vat, inv.currency)}</span></div>)}
           <div className="flex justify-between font-bold text-white text-sm"><span>Total</span><span>{formatMoney(tot.gross, inv.currency)}</span></div>
-          {inv.currency !== 'GBP' && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In sterling</span><span>{formatMoney(tot.grossGBP, 'GBP')} (VAT {formatMoney(tot.vatGBP, 'GBP')})</span></div>}
+          {inv.currency !== 'GBP' && inv.fxRate > 0 && <div className="flex justify-between text-slate-500"><span>In sterling</span><span>{formatMoney(tot.grossGBP, home())} (VAT {formatMoney(tot.vatGBP, home())})</span></div>}
         </div>
       </div>
 
@@ -762,7 +763,7 @@ function PaymentModal({ invoice, error, onCancel, onSave }: { invoice: Invoice; 
             <span className="block text-[10px] text-slate-500">Any difference from the invoice rate ({invoice.fxRate}) is recorded as an exchange gain or loss.</span>
           </label>
         )}
-        {invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back (£), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
+        {invoice.currency === 'GBP' && <label className="block space-y-1 text-[11px] text-slate-400">CIS tax they kept back ({homeUnit()}), if you’re their subcontractor<input className={input} type="number" step="0.01" min={0} max={bal} value={cis} placeholder="0.00" onChange={e => { setCis(e.target.value); setAmount(Math.max(0, Math.round((bal - (Number(e.target.value) || 0)) * 100) / 100)); }} /></label>}
         <label className="block space-y-1 text-[11px] text-slate-400">How
           <select className={input} value={method} onChange={e => setMethod(e.target.value)}>
             {['Bank transfer', 'Card', 'Direct Debit', 'Cash', 'Cheque', 'Other'].map(m => <option key={m}>{m}</option>)}
