@@ -27,6 +27,7 @@ describe('what someone means', () => {
     ['what are we going to sell next month', 'forecast'], ['sales forecast', 'forecast'], ['which are our best leads', 'leads'], ['any hot leads?', 'leads'],
     ['how many quotes are waiting', 'open'], ['how much is the pipeline worth', 'open'], ['what quotes are still out', 'open'],
     ['how many quotes do we win', 'rate'], ['conversion rate this year', 'rate'], ['how long does a quote take to get a yes', 'rate'],
+    ['who have we not heard back from', 'open'], ['is anyone about to go cold', 'stuck'], ['what’s our hit rate', 'rate'], ['what do people buy most', 'bought'], ['which customers haven’t ordered in ages', 'lapsed'], ['who’s stopped buying from us', 'lapsed'],
     ['what’s the weather', null], ['', null], ['how much is in the bank', null],
   ])('%s', (q, t) => { expect(topic(q)).toBe(t); });
   it('answers its own examples, and reads when', () => {
@@ -132,5 +133,24 @@ describe('the browser’s AI', () => {
     expect(await salesTopicWithAi('it’s all gone a bit gummy')).toBe('stuck');
     expect(seen[1]).toBe('it’s all gone a bit gummy');
     for (const bad of ['{"topic":"none"}', '{"topic":"toString"}', 'You should cut prices', 'null']) { ai(bad); expect(await salesTopicWithAi('x')).toBeNull(); }
+  });
+});
+
+describe('faults found testing it on 28 December', () => {
+  it('tells staff that a colleague’s figures are for a manager, whether there are any or not', () => {
+    const o = { everyone: false, me: 'Bob', quotes: [...many(6, {}), ...many(5, { createdBy: 'Bob' })] };
+    for (const quotes of [o.quotes, many(6, {})]) { const a = ask('how is Ann doing', { ...o, quotes }); expect(a.text).toMatch(/^Only a manager/); expect(a.rows).toEqual([]); expect(JSON.stringify(a)).not.toMatch(/\d/); }
+    const both = ask('how are Ann and Bob doing', o); expect(both.text).toMatch(/^You won .*Only a manager/); expect(both.rows.map((r) => r.name)).toEqual(['Bob']);
+    expect(ask('how is Ann doing', { quotes: o.quotes }).text).toMatch(/^Ann won/);
+  });
+  it('says what people buy most, from quotes they accepted', () => {
+    const a = ask('what do people buy most', { quotes: [...many(3, { lines: [line('Fence', 50, 2)] }), quote({ lines: [line('Gate', 900)] }), ...many(5, { status: 'declined', lines: [line('Shed')] })] });
+    expect(a.text).toBe('Fence is on 3 of the 4 quotes people accepted over the last year, worth £300.'); expect(a.rows.map((r) => r.name)).toEqual(['Fence', 'Gate']);
+  });
+  it('doesn’t make much of one quote, or none', () => { expect(ask('what do people buy most', { quotes: [quote()] }).text).toMatch(/too soon to say. It was for Gate/); expect(ask('which customers haven’t ordered in ages').text).toBe('Nobody has bought anything yet.'); });
+  it('lists who’s stopped buying, only among customers this person can see', () => {
+    const contacts = [{ id: 1, name: 'Old' }, { id: 2, name: 'New' }, { id: 3, name: 'Never' }, { id: 4, name: 'Gone', isDeleted: true }] as any, invoices = [inv(1, 'Old', '2026-02-01'), inv(2, 'New', '2026-02-01'), inv(2, 'New', '2026-12-01'), inv(4, 'Gone', '2026-01-01'), inv(9, 'Hidden', '2026-01-01')];
+    const a = ask('which customers haven’t ordered in ages', { contacts, invoices }); expect(a.rows).toEqual([{ name: 'Old', says: expect.stringContaining('2026'), contactId: 1 }]);
+    expect(ask('which customers haven’t ordered in ages', { contacts, invoices, money: false }).rows).toEqual([]);
   });
 });

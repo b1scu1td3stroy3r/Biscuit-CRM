@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../app/api/places/route';
-import { cleanPlaces, contactsIn, KINDS, knownPlaces, mapQuery, Place, readNear, readSpots, readWhere, searchKinds } from '../packages/storage/src/placesFinder';
+import { findNear, cleanPlaces, contactsIn, KINDS, knownPlaces, mapQuery, Place, readNear, readSpots, readWhere, searchKinds } from '../packages/storage/src/placesFinder';
 import { addPlaces, fillContact } from '../packages/storage/src/companyFinderStore';
 import { db } from '../packages/storage/src/db';
 
@@ -77,12 +77,33 @@ describe('Biscuit’s server', () => {
     const r = await GET(req('kinds=garages&lat=53.4&lon=-2.6&miles=10', '203.0.113.51'));
     expect([r.status, (await r.json()).error]).toEqual([502, expect.stringMatching(/smaller distance/)]);
   });
+  it('asks for little when a search is small, and more only if that ran out', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (_u: string, o: any) => { const q = o.body.get('data'); asked.push(/^\[out:json\]\[timeout:(\d+)\]\[maxsize:(\d+)\]/.exec(q)!.slice(1).join()); return Response.json(asked.length === 1 ? { remark: 'runtime error: Query run out of memory', elements: [] } : { elements: [el(1, {})] }); });
+    expect((await (await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.60'))).json()).found).toHaveLength(1);
+    expect(asked).toEqual(['8,16777216', '18,67108864']);
+    asked.length = 1; await GET(req('kinds=garages,restaurants&lat=53.4&lon=-2.6&miles=10', '203.0.113.60')); expect(asked[1]).toBe('18,67108864');
+  });
+  it('says how long to wait when the map is busy', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 504, headers: { 'retry-after': '10' } }));
+    const r = await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61')); expect(r.status).toBe(503); expect(await r.json()).toMatchObject({ wait: 10 });
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429, headers: { 'retry-after': '99999' } })); expect((await (await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61'))).json()).wait).toBe(30);
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 })); expect((await (await GET(req('kinds=electricians&lat=53.4&lon=-2.6&miles=5', '203.0.113.61'))).json()).wait).toBeUndefined();
+  });
+  it('waits and asks again, three times at most, and stops if you start another search', async () => {
+    const n = { kinds: ['electricians'], lat: 53.4, lon: -2.6, miles: 5 }, no = () => Response.json({ error: 'busy', wait: 10 }, { status: 503 });
+    let c = 0; const waited: number[] = [], o = { onWait: (s: number) => waited.push(s), wait: async () => {} };
+    expect((await findNear(n, (async () => (++c < 3 ? no() : Response.json({ found: [], full: false }))) as any, o)).full).toBe(false); expect([c, waited]).toEqual([3, [10, 20]]);
+    c = 0; await expect(findNear(n, (async () => { c++; return no(); }) as any, o)).rejects.toThrow(/three times/); expect(c).toBe(3);
+    c = 0; const stop = new AbortController(); await expect(findNear(n, (async () => { c++; return no(); }) as any, { signal: stop.signal, wait: async () => stop.abort() })).rejects.toThrow(); expect(c).toBe(1);
+    c = 0; await expect(findNear(n, (async () => { c++; return Response.json({ error: 'too much' }, { status: 502 }); }) as any, o)).rejects.toThrow('too much'); expect(c).toBe(1);
+  });
   it('asks no more than four things at once, and limits each visitor', async () => {
     let go = () => {}; const wait = new Promise<void>((r) => { go = r; });
     vi.stubGlobal('fetch', async () => { await wait; return Response.json({ elements: [] }); });
     const all = Array.from({ length: 6 }, () => GET(req('kinds=garages&lat=53.4&lon=-2.6&miles=1', '203.0.113.52')));
     await new Promise((r) => setTimeout(r, 20)); go();
-    expect((await Promise.all(all)).map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 429, 429]);
+    expect((await Promise.all(all)).map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 503, 503]);
     let last = 200; for (let i = 0; i < 25; i++) last = (await GET(req('where=..', '203.0.113.53'))).status;
     expect(last).toBe(429);
   });

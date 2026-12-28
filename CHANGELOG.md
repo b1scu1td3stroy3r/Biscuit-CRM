@@ -9,6 +9,12 @@
 - Two of your companies can't use the same team space, relay or customer portal.
 - If someone else signs in on the same computer, the last person's own HMRC application is forgotten too. Before, it stayed until a full sign-out. See [several-companies.md](docs/several-companies.md).
 
+**Fixes from testing on 28 December** (28 December 2026)
+- Finding local businesses: when the map's busy, Biscuit waits and tries again by itself, and small searches ask for less, so they're turned away less often.
+- Finding companies: it knows more trades the way people say them, such as sparky, chippy, locksmith, dog groomer, web design and man and van. A full postcode now looks all around its area.
+- Ask about your sales: staff who ask about a colleague are told only a manager can see that. It also answers what people buy most, who's stopped buying, who hasn't replied, and your hit rate.
+- Your own fields: an amount below zero shows as -£69.55, not £-69.55.
+
 **WhatsApp and Messenger, free** (28 December 2026)
 - Answer an enquiry or ticket, or write to a customer from their record: **WhatsApp** opens with your words ready, and **Messenger** copies them and opens your Page's inbox. You press send, then tell Biscuit you have.
 - Customer service → Inbox → **Add it here**: paste in a chat a customer started, so the team can see it and somebody owns it. A whole WhatsApp chat is split into who said what, and pasting it again adds only what's new.

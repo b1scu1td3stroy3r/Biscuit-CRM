@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { Download, ExternalLink, Plus, Search, X } from 'lucide-react';
 import { Contact, db } from '../packages/storage/src/db';
 import { downloadCsv } from '../packages/storage/src/csv';
-import { Find, findByTrade, Finder, finderProblem, knownCompanies, MOST_FOUND, MOST_TRADES, PAGE, searchTrades } from '../packages/storage/src/companyFinder';
+import { Find, findByTrade, Finder, finderProblem, knownCompanies, MOST_FOUND, MOST_TRADES, PAGE, searchTrades, widerPlace } from '../packages/storage/src/companyFinder';
 import { addProspects } from '../packages/storage/src/companyFinderStore';
 import { loadSharer } from '../packages/storage/src/leadSharingStore';
 
@@ -21,7 +21,7 @@ const AGES = { any: 'Any age', new: 'Set up in the last year', settled: 'At leas
 
 export default function FindCompanies({ me, onAdded, onOpenContact }: { me: { id?: number; name: string }; onAdded: () => void; onOpenContact?: (c: Contact) => void }) {
   const [list, setList] = useState<[string, string][]>([]), [typed, setTyped] = useState(''), [sic, setSic] = useState<string[]>([]), [place, setPlace] = useState(''), [age, setAge] = useState<keyof typeof AGES>('any');
-  const [asked, setAsked] = useState<Finder | null>(null), [found, setFound] = useState<Find[]>([]), [total, setTotal] = useState(0), [picked, setPicked] = useState<Set<string>>(new Set());
+  const [asked, setAsked] = useState<Finder | null>(null), [found, setFound] = useState<Find[]>([]), [total, setTotal] = useState(0), [widened, setWidened] = useState(false), [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(''), [note, setNote] = useState<{ ok: boolean; text: string } | null>(null), [contacts, setContacts] = useState<Contact[]>([]), [canShare, setCanShare] = useState(false), [share, setShare] = useState(false);
   const turn = useRef(0);
   useEffect(() => { import('../packages/storage/src/sicCodes').then((m) => setList(m.SIC)).catch(() => setNote({ ok: false, text: 'The list of trades couldn’t be loaded. Reload the page.' })); loadSharer().then((s) => setCanShare(!!s)).catch(() => {}); }, []);
@@ -40,7 +40,7 @@ export default function FindCompanies({ me, onAdded, onOpenContact }: { me: { id
       setFound((was) => (f.start ? [...was, ...r.found.filter((x) => !was.some((y) => y.number === x.number))] : r.found)); setTotal(r.total); setAsked(f);
     } catch (e) { if (mine === turn.current) setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { if (mine === turn.current) setBusy(''); }
   };
-  const search = () => ask({ sic, place: place.replace(/\s+/g, ' ').trim(), start: 0, ...(age === 'new' ? { from: ago(1) } : age === 'settled' ? { to: ago(3) } : age === 'old' ? { to: ago(10) } : {}) });
+  const search = () => { setWidened(!!widerPlace(place).from); return ask({ sic, place: widerPlace(place).place, start: 0, ...(age === 'new' ? { from: ago(1) } : age === 'settled' ? { to: ago(3) } : age === 'old' ? { to: ago(10) } : {}) }); };
   const add = async () => {
     setBusy('add'); setNote(null);
     try { const r = await addProspects(chosen, me, share); setPicked(new Set()); onAdded(); setNote({ ok: true, text: `Added ${n(r.added)} as prospects.${r.already ? ` ${r.already} were customers already.` : ''}` }); } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(''); }
@@ -60,6 +60,7 @@ export default function FindCompanies({ me, onAdded, onOpenContact }: { me: { id
         <button disabled={!!busy || !sic.length} className={`${btn} self-start bg-rose-600 text-white md:mt-5`}><Search className="h-3.5 w-3.5" /> {busy === 'find' ? 'Searching…' : 'Search'}</button>
       </form>
       {note && <p role={note.ok ? 'status' : 'alert'} className={`text-xs ${note.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{note.text}</p>}
+      {asked && widened && <p className="text-xs text-slate-400">Looked all over {asked.place}, because few companies share one postcode.</p>}
       {asked && !found.length && <p role="status" className="text-xs text-slate-300">No companies found. Try a bigger place, or a different trade.</p>}
       {asked && found.length > 0 && <>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
