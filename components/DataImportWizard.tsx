@@ -246,7 +246,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
 
       {/* Migration Track Selector */}
       <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
-        <button
+        <button aria-pressed={activeTrack === 'contacts'}
           onClick={() => {
             setActiveTrack('contacts');
             setParsedContacts([]);
@@ -259,7 +259,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
         >
           <FileSpreadsheet className="w-4 h-4" /> 1. Upload Customers & Leads (Pipeline Data)
         </button>
-        <button
+        <button aria-pressed={activeTrack === 'staff'}
           onClick={() => {
             setActiveTrack('staff');
             setParsedContacts([]);
@@ -273,7 +273,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
           <Users className="w-4 h-4" /> 2. Upload Staff Roster & Hierarchy (Org Structure)
         </button>
         {(['suppliers', 'quotes'] as const).map((t, k) => (
-          <button key={t} onClick={() => { setActiveTrack(t); setParsedContacts([]); setParsedStaff([]); setParsedSuppliers([]); setParsedQuotes([]); setFileName(''); setParseErrors([]); }}
+          <button aria-pressed={activeTrack === t} key={t} onClick={() => { setActiveTrack(t); setParsedContacts([]); setParsedStaff([]); setParsedSuppliers([]); setParsedQuotes([]); setFileName(''); setParseErrors([]); }}
             className={`flex-1 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition ${activeTrack === t ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}>
             <FileSpreadsheet className="w-4 h-4" /> {k + 3}. {t === 'suppliers' ? 'Suppliers' : 'Quotes (import customers first)'}
           </button>

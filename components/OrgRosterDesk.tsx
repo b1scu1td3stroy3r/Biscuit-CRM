@@ -158,7 +158,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
 
         {/* Structure Selector Buttons */}
         <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-          <button
+          <button aria-pressed={orgStructure === 'Linear'}
             onClick={() => handleUpdateStructure('Linear')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Linear'
@@ -168,7 +168,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
           >
             <Layers className="w-3.5 h-3.5" /> Linear (Flat)
           </button>
-          <button
+          <button aria-pressed={orgStructure === 'Hierarchical'}
             onClick={() => handleUpdateStructure('Hierarchical')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Hierarchical'
@@ -178,7 +178,7 @@ export default function OrgRosterDesk({ currentRepName, userRole, currentProfile
           >
             <GitFork className="w-3.5 h-3.5" /> Hierarchical
           </button>
-          <button
+          <button aria-pressed={orgStructure === 'Matrix'}
             onClick={() => handleUpdateStructure('Matrix')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
               orgStructure === 'Matrix'

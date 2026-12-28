@@ -164,7 +164,7 @@ export default function LeaveDesk({ me, canManage }: Props) {
   return (
     <div className="space-y-5">
       {msg && (
-        <div className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
+        <div role="status" className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}>
           <span>{msg.text} {msg.mailto && <a href={msg.mailto} className="underline font-bold inline-flex items-center gap-1"><Mail className="w-3 h-3" /> open email</a>}</span>
           <button onClick={() => setMsg(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
         </div>
@@ -367,8 +367,8 @@ function LeaveSettingsModal({ settings, staff, onClose, onSave }: { settings: Le
                 const wd: number[] = (p as any).workDays || [];
                 return (
                   <tr key={p.id}>
-                    <td className="py-1.5 px-3 text-white">{p.name}<div className="text-[10px] text-slate-500">{p.department}</div></td>
-                    <td className="py-1.5 px-3"><div className="flex gap-0.5">{DAY_NAMES.map((d, i) => { const on = wd.length ? wd.includes(i) : s.workDays.includes(i); return <button type="button" key={d} onClick={() => { const base = wd.length ? wd : s.workDays; setP(p.id, { workDays: on ? base.filter(x => x !== i) : [...base, i].sort() }); }} className={`w-5 h-5 rounded text-[9px] border ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-100' : 'border-slate-700 text-slate-500'}`}>{d[0]}</button>; })}</div></td>
+                    <th scope="row" className="py-1.5 px-3 text-white">{p.name}<div className="text-[10px] text-slate-500">{p.department}</div></th>
+                    <td className="py-1.5 px-3"><div className="flex gap-0.5">{DAY_NAMES.map((d, i) => { const on = wd.length ? wd.includes(i) : s.workDays.includes(i); return <button type="button" key={d} aria-pressed={on} onClick={() => { const base = wd.length ? wd : s.workDays; setP(p.id, { workDays: on ? base.filter(x => x !== i) : [...base, i].sort() }); }} className={`w-5 h-5 rounded text-[9px] border ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-100' : 'border-slate-700 text-slate-500'}`}>{d[0]}</button>; })}</div></td>
                     <td className="py-1.5 px-3"><input aria-label={`Days of holiday for ${p.name}`} className={`${input} w-20`} type="number" min={0} step={0.5} placeholder={String(entitlementFor(p as any, s))} value={(p as any).holidayEntitlement ?? ''} onChange={e => setP(p.id, { holidayEntitlement: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></td>
                     <td className="py-1.5 px-3"><input aria-label={`Days carried over for ${p.name}`} className={`${input} w-20`} type="number" min={0} step={0.5} value={(p as any).carriedOver ?? ''} onChange={e => setP(p.id, { carriedOver: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /></td>
                   </tr>

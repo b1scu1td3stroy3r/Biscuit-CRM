@@ -155,7 +155,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
         </div>
         <div className="flex gap-1">
           {(["open", "dispatched", "all"] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${filter === f ? "bg-purple-600 text-white" : "bg-slate-950 text-slate-400 border border-slate-800"}`}>{f === "open" ? `Open (${open.length})` : f === "dispatched" ? "Dispatched" : "All"}</button>
+            <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${filter === f ? "bg-purple-600 text-white" : "bg-slate-950 text-slate-400 border border-slate-800"}`}>{f === "open" ? `Open (${open.length})` : f === "dispatched" ? "Dispatched" : "All"}</button>
           ))}
         </div>
       </div>
@@ -183,7 +183,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {shown.map(o => (
                 <tr key={o.id} className="hover:bg-slate-800/40 align-top">
-                  <td className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}<button onClick={() => setTalk({ id: o.id, name: o.orderNumber })} aria-label={`Messages about ${o.orderNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button>{o.customerPo && <span className="block font-sans text-[11px] font-normal text-slate-400">Their number: {o.customerPo}</span>}</td>
+                  <th scope="row" className="py-3 px-4 font-mono font-bold text-purple-300">{o.orderNumber}<button onClick={() => setTalk({ id: o.id, name: o.orderNumber })} aria-label={`Messages about ${o.orderNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button>{o.customerPo && <span className="block font-sans text-[11px] font-normal text-slate-400">Their number: {o.customerPo}</span>}</th>
                   <td className="py-3 px-4"><div className="font-bold text-white">{o.customer}</div>{o.destination && <div className="text-[11px] text-slate-400 flex gap-1 mt-0.5"><MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />{o.destination}</div>}</td>
                   <td className="py-3 px-4">
                     <div className="space-y-1.5">
@@ -195,7 +195,7 @@ export default function OperationsDesk({ onWork, onDispatchOrder }: { onWork?: (
                               i.status === "Backordered" ? (
                                 <span className="text-[10px] text-rose-300">{i.quantity - (i.reservedQty || 0)} waiting for stock</span>
                               ) : (
-                                <button onClick={() => togglePick(o, i)} className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${i.status === "Picked" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/10 text-amber-300"}`}>{i.status === "Picked" ? <><CheckSquare className="w-3 h-3" /> Picked</> : <><Square className="w-3 h-3" /> Pick</>}</button>
+                                <button aria-pressed={i.status === "Picked"} onClick={() => togglePick(o, i)} className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${i.status === "Picked" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/10 text-amber-300"}`}>{i.status === "Picked" ? <><CheckSquare className="w-3 h-3" /> Picked</> : <><Square className="w-3 h-3" /> Pick</>}</button>
                               )
                             ) : <span className="text-[10px] text-slate-400">{i.status}</span>}
                           </div>

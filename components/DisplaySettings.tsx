@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Contrast, X, XCircle } from 'lucide-react';
 import { applyDisplay, DEFAULT_DISPLAY, Display, DISPLAY_KEY, loadDisplay, PREFERS, saveDisplay, TEXT_SIZES } from '../lib/display';
 import { watchDialogs } from '../lib/dialogHelp';
+import { SAY } from '../lib/say';
 import { ReadingTools } from './ReadingTools';
 
 /** On every page, first. */
@@ -37,6 +38,15 @@ export function ScreenName({ name }: { name: string }) {
   const first = useRef(name);
   const [said, setSaid] = useState('');
   useEffect(() => { if (name !== first.current) { first.current = ''; setSaid(`${name} opened`); } }, [name]);
+  // The page's title is the first thing read out on coming back to its tab.
+  useEffect(() => { const was = document.title; document.title = `${name} | Biscuit CRM`; return () => { document.title = was; }; }, [name]);
+  useEffect(() => {
+    // Emptied first, so the same words twice are said twice.
+    let soon = 0;
+    const onSay = (e: Event) => { setSaid(''); clearTimeout(soon); soon = window.setTimeout(() => setSaid((e as CustomEvent<string>).detail), 150); };
+    window.addEventListener(SAY, onSay);
+    return () => { window.removeEventListener(SAY, onSay); clearTimeout(soon); };
+  }, []);
   return <p role="status" className="sr-only">{said}</p>;
 }
 
