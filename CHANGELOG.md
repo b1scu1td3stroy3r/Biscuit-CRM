@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Boards: columns that work things out, and rules** (28 December 2026)
+- Add a column that multiplies two others, totals another board, or works out a date, such as what a van's repairs have cost or how much of a budget is left. You choose from lists: there's no formula to type. ([guide](docs/boards-and-workload.md#columns-that-work-something-out))
+- Say a column has to be filled in, always or only for a certain choice. Set the lowest and highest number, or allow no two the same. ([guide](docs/boards-and-workload.md#what-a-column-insists-on))
+- Items that already break a new rule are listed, not changed.
+- Seven of the boards in the ready-made apps come with some. Apps you've already made aren't changed.
+- Colleagues on an older version don't see these, but don't lose them either.
+
 **Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
 - **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
 - Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.

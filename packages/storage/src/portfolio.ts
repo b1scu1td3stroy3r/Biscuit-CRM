@@ -32,6 +32,15 @@ type Loaded = { board: WorkBoard; items: WorkItem[] };
 const budgetField = (b: Pick<WorkBoard, 'fields'>) => b.fields.find((f) => f.type === 'money' && /budget/i.test(f.name));
 const progressField = (b: Pick<WorkBoard, 'fields'>) => b.fields.find((f) => f.type === 'percent');
 const isCost = (f: Field) => f.type === 'money' && /\b(costs?|spent|spend)\b/i.test(f.name);
+/**
+ * The columns that say what an item cost. A cost that's worked out stands in for
+ * what it's worked out from, so a price each and its total aren't both counted. A
+ * total from another board is left out: those items are counted where they are.
+ */
+const costFields = (b: Pick<WorkBoard, 'fields'>) => {
+  const all = b.fields.filter((f) => isCost(f) && !f.broken && (!f.calc || (f.calc.kind === 'two' && (f.calc.op === 'times' || f.calc.op === 'add')))), used = all.flatMap((f) => (f.calc?.kind === 'two' ? [f.calc.a, f.calc.b] : []));
+  return all.filter((f) => !used.includes(f.id));
+};
 /** Boards of projects: something with an end, and progress or a budget to measure. A list of vans has neither. */
 export const isProjectBoard = (b: Pick<WorkBoard, 'fields'>) => !!deadlineField(b) && (!!progressField(b) || !!budgetField(b));
 
@@ -47,9 +56,9 @@ export function projects(boards: Loaded[], today: string): Project[] {
     const person = board.fields.find((f) => f.type === 'person'), budgetF = budgetField(board), progressF = progressField(board), startF = startField(board), first = statusFields(board)[0];
     for (const item of items) {
       const v = <T,>(f?: Field) => (f ? (item.values[f.id] as T | undefined) : undefined);
-      const links = pointingAt(boards, board.id, item.id), costed = links.filter((l) => l.board.fields.some(isCost));
+      const links = pointingAt(boards, board.id, item.id), costed = links.filter((l) => costFields(l.board).length);
       // One item can be linked through two columns, and still only cost once.
-      const costs = new Map(costed.flatMap((l) => l.items.map((x) => [x.id, l.board.fields.filter(isCost).reduce((a, f) => a + (Number(x.values[f.id]) || 0), 0)] as const)));
+      const costs = new Map(costed.flatMap((l) => l.items.map((x) => [x.id, costFields(l.board).reduce((a, f) => a + (Number(x.values[f.id]) || 0), 0)] as const)));
       const spent = costed.length ? Math.round([...costs.values()].reduce((a, n) => a + n, 0) * 100) / 100 : undefined;
       const budget = v<number>(budgetF), progress = v<number>(progressF), start = v<string>(startF), due = dueOn(board, item), option = optionOf(first, item);
       const p: Project = { board, item, health: 'ok', why: [], status: option?.label, person: v<Ref>(person), start, due, progress, budget, spent };

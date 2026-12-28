@@ -30,7 +30,7 @@ export function timeOn(entries: TimeEntry[]): Map<string, { hours: number; last:
   return out;
 }
 /** The estimate on a board item: its first column of hours, as Workload uses. */
-export const plannedOn = (b: Pick<WorkBoard, 'fields'>, i: Pick<WorkItem, 'values'>): number | undefined => { const f = b.fields.find((x) => x.type === 'hours'); return f ? (i.values[f.id] as number | undefined) : undefined; };
+export const plannedOn = (b: Pick<WorkBoard, 'fields'>, i: Pick<WorkItem, 'values'>): number | undefined => { const f = b.fields.find((x) => x.type === 'hours' && !x.calc); return f ? (i.values[f.id] as number | undefined) : undefined; };
 
 export interface Took { id: string; what: string; /** Jobs, Tasks, or the board's name. */ kind: string; personId?: number; planned: number; actual: number }
 export interface Source { people: EmployeeProfile[]; jobs: Job[]; tasks: BoardTask[]; boards: { board: WorkBoard; items: WorkItem[] }[]; entries: TimeEntry[]; find: (r: Ref) => EmployeeProfile | undefined }
