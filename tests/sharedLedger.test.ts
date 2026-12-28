@@ -34,6 +34,7 @@ async function device(user: string) {
     credit: await import('../packages/storage/src/creditNotes'),
     opening: await import('../packages/storage/src/accountingImportStore'),
     docs: (await import('../packages/storage/src/localDocs')).localDocs,
+    wait: await import('../packages/storage/src/booksWaiting'),
   };
   localStorage.setItem('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'google', spaceId: 'co', spaceName: 'Company', actor: user }));
   await m.db.open();
@@ -114,6 +115,46 @@ describe('sharing the ledger', () => {
     await settle(bob, ann);
     ann.enter(); expect(scheme(ann)).toBe('Cash Accounting');
     bob.enter(); expect(JSON.parse(bob.docs.getItem('biscuit_crm_hmrc_settings')!).vrn).toBe('123');
+  });
+});
+
+describe('something recorded by someone whose entries never arrived', () => {
+  const HOUR = 3_600_000;
+  const waiting = (d: Device) => { d.enter(); return d.wait.booksWaiting(Date.now() + HOUR); };
+  const put = async (d: Device) => { d.enter(); return d.wait.putInBooks((await d.wait.booksWaiting(Date.now() + HOUR))!.waiting.map((w) => w.key), Date.now() + HOUR); };
+  // Bob's sale and payment reach Ann, but not what they came to in the books: as if he couldn't open them.
+  const lose = async () => { await bob.draft('i9'); await bob.issue('i9'); await bob.pay('i9', 120); bob.enter(); await bob.db.journalEntries.clear(); };
+
+  it('nothing’s said until the team shares its accounts, or for the first ten minutes', async () => {
+    await lose(); await settle(bob, ann); expect(await waiting(ann)).toBeNull();
+    await ann.share(true); await settle(ann, bob);
+    ann.enter(); expect((await ann.wait.booksWaiting())!.waiting).toEqual([]);
+    expect((await waiting(ann))!.waiting.map((w) => w.kind)).toEqual(['sale', 'payment']);
+  });
+  it('one person puts it in, and everyone has the same books', async () => {
+    await ann.share(true); await lose(); await settle(bob, ann);
+    expect(await put(ann)).toBe(2);
+    await agree({ sales: 100, bank: 120, debtors: 0, box1: 20 }, ann, bob);
+    expect((await waiting(bob))!.waiting).toEqual([]);
+  });
+  it('if two people do it at once, or the entries turn up after all, it still counts once', async () => {
+    await ann.share(true); await bob.draft('i9'); await bob.issue('i9'); await bob.pay('i9', 120);
+    bob.enter(); const his = await bob.db.journalEntries.toArray(); await bob.db.journalEntries.clear();
+    const cat = await device('cat'); await settle(bob, ann, cat);
+    expect(await put(ann)).toBe(2); expect(await put(cat)).toBe(2);
+    bob.enter(); await bob.db.journalEntries.bulkAdd(his.map(({ id: _, syncId: _s, syncHash: _h, syncVersion: _v, ...e }: any) => e));
+    await agree({ sales: 100, bank: 120, debtors: 0, box1: 20 }, ann, bob, cat);
+  });
+  it('a refund two people put back is one refund', async () => {
+    await ann.share(true); ann.enter();
+    await ann.db.contacts.put({ id: 1, name: 'June', company: 'Juniper', email: 'j@j.test', stage: 'Sales' } as any);
+    await ann.draft('i9'); await ann.issue('i9'); await ann.pay('i9', 120); await settle(ann, bob);
+    ann.enter(); await ann.credit.raiseCreditNote({ contact: (await ann.db.contacts.get(1))!, parts: [ann.credit.creditPart(100, 'standard')], reason: 'x', by: 'Ann', invoiceNumber: undefined }).catch(() => {});
+    if (!(await ann.db.table('creditNotes').count())) await ann.db.table('creditNotes').put({ id: 'cn', creditNoteNumber: 'CRN-1', contactId: 1, customerName: 'Juniper', accountNumber: 'A', amount: 100, reason: 'x', issuedAt: '2026-12-06T00:00:00Z', issuedBy: 'Ann', parts: [{ net: 100, vat: 20, code: 'standard' }], grossAmount: 120, refundDue: 120 });
+    await ann.db.table('financialTransactions').clear();
+    await settle(ann, bob); await put(ann); await put(bob);
+    await settle(ann, bob);
+    for (const d of [ann, bob]) { d.enter(); expect((await d.db.table('financialTransactions').toArray()).map((t: any) => t.grossAmount)).toEqual([120]); }
   });
 });
 

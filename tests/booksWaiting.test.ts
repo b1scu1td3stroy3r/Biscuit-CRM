@@ -1,0 +1,187 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
+import { booksWaiting, leaveOut, putInBooks } from '../packages/storage/src/booksWaiting';
+import { creditEffect, creditPart, raiseCreditNote, refundsKnown } from '../packages/storage/src/creditNotes';
+import { db } from '../packages/storage/src/db';
+import { invoiceTotals, newDraft } from '../packages/storage/src/invoicing';
+import { currentVatBasis, issueInvoice, leaveCashAccounting, payInvoice, voidInvoice } from '../packages/storage/src/invoiceStore';
+import { localDocs } from '../packages/storage/src/localDocs';
+import { closeTill, openTill, sell } from '../packages/storage/src/tillStore';
+
+const kv = new Map<string, string>();
+const ACME = { id: 1, name: 'Tess', company: 'Acme Test Ltd', email: 't@acme.test', accountNumber: 'ACC-1', syncId: 'c1', stage: 'Sales' } as any;
+const scheme = (cash: boolean) => localDocs.setItem('biscuit_crm_hmrc_settings', JSON.stringify({ accountingScheme: cash ? 'Cash Accounting' : 'Standard Accrual' }));
+beforeEach(async () => {
+  kv.clear(); scheme(false);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v), removeItem: (k: string) => void kv.delete(k) });
+  await Promise.all(db.tables.map((t) => t.clear()));
+  await db.contacts.put(ACME);
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+const line = (net: number, vatCode = 'standard') => ({ description: 'Work', quantity: 1, unitPrice: net, vatCode }) as any;
+let n = 0;
+const bill = async (lines: any[], over: object = {}) => {
+  const d = { ...newDraft({ customerName: ACME.company, customerEmail: ACME.email, contactId: 1, contactSyncId: 'c1', lines }), id: `i${++n}`, ...over } as any;
+  await db.invoices.put(d); return issueInvoice(d, { today: '2026-11-10' });
+};
+const pay = (id: string, amount: number, amountGBP = amount, date = '2026-11-20') => payInvoice(id, { date, amount, amountGBP, method: 'Bank transfer' } as any);
+/** Each account, and each day's VAT, to the penny. */
+const books = async () => {
+  const b: Record<string, number> = {}, add = (k: string, p: number) => { b[k] = (b[k] || 0) + p; };
+  for (const e of await db.journalEntries.toArray()) for (const [a, s] of [[e.debitAccount, 1], [e.creditAccount, -1]] as const) { add(a, s * Math.round(e.amount * 100)); if (/^2200/.test(a)) add(`${a} @${e.entryDate}`, s * Math.round(e.amount * 100)); }
+  return Object.fromEntries(Object.entries(b).filter(([, v]) => v).sort());
+};
+const keys = async () => (await booksWaiting())!.waiting.map((w) => w.key);
+const wipe = () => db.journalEntries.clear();
+
+describe('what isn’t in the books', () => {
+  it.each([['invoice', false], ['cash', true]])('random businesses on the %s basis: never a false alarm, and wiped books come back to the penny', async (_, cash) => {
+    let exact = 0;
+    for (let run = 0; run < 60; run++) {
+      await Promise.all(db.tables.map((t) => t.clear())); await db.contacts.put(ACME); scheme(cash as boolean);
+      let r = run * 7919 + 3; const rnd = (k: number) => (r = (r * 48271) % 2147483647) % k;
+      const ids: string[] = [];
+      for (let step = 0; step < 14; step++) {
+        const what = rnd(7), id = ids[rnd(ids.length || 1)], inv = id ? await db.invoices.get(id) : undefined;
+        try {
+          if (what < 2 || !inv) ids.push((await bill(Array.from({ length: 1 + rnd(3) }, () => line((rnd(90000) + 1) / 100, ['standard', 'zero', 'reduced', 'exempt'][rnd(4)])), rnd(5) ? {} : { currency: 'EUR', fxRate: 0.8 + rnd(10) / 100 })).id);
+          else if (what < 5) { const left = invoiceTotals(inv).balance; if (left > 0 && inv.status !== 'void') { const a = rnd(2) ? left : Math.max(0.01, Math.round(left * (rnd(90) + 5)) / 100); await pay(inv.id, a, inv.currency === 'GBP' ? a : Math.round(a * (70 + rnd(30))) / 100, `2026-11-${10 + rnd(18)}`); } }
+          else if (what === 5) await voidInvoice(inv.id, '2026-11-25');
+          else await raiseCreditNote({ contact: ACME, parts: [creditPart((rnd(9000) + 1) / 100, 'standard')], reason: 'Goodwill', by: 'Ann', invoiceNumber: inv.number, date: `2026-11-${10 + rnd(18)}` });
+        } catch (e) { if (!/payments or credits|too much|left to refund|instead/.test(String(e))) throw e; }
+      }
+      expect(await keys(), `run ${run}`).toEqual([]);
+      const before = await books();
+      await wipe();
+      const missing = await keys(); if (Object.keys(before).length) expect(missing.length).toBeGreaterThan(0);
+      expect(await putInBooks(missing)).toBe(missing.length);
+      // A voided sale that never got in comes to nothing, which is what it came to before, except on the day.
+      const day = (b: Record<string, number>) => Object.fromEntries(Object.entries(b).filter(([k]) => !/ @/.test(k)));
+      expect(day(await books()), `run ${run}`).toEqual(day(before));
+      if (!(await db.invoices.toArray()).some((i) => i.status === 'void')) { exact++; expect(await books(), `run ${run}`).toEqual(before); }
+      expect(await keys()).toEqual([]); expect(await putInBooks(missing)).toBe(0);
+    }
+    expect(exact).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('a payment on its own, when the sale is in', async () => {
+    const a = await bill([line(100)]), before = await db.journalEntries.toArray(); await pay(a.id, 120);
+    const after = await books(); await wipe(); await db.journalEntries.bulkAdd(before);
+    const { waiting } = (await booksWaiting())!;
+    expect(waiting).toMatchObject([{ kind: 'payment', date: '2026-11-20', amount: 120 }]); expect(waiting[0].what).toContain(a.number);
+    await putInBooks([waiting[0].key]); expect(await books()).toEqual(after);
+  });
+  it('won’t put a payment in without its sale', async () => {
+    const a = await bill([line(100)]); await pay(a.id, 120); await wipe();
+    const [sale, paid] = await keys();
+    await expect(putInBooks([paid])).rejects.toThrow(/Put the sale in as well/); expect(await db.journalEntries.count()).toBe(0);
+    expect(await putInBooks([sale, paid])).toBe(2);
+  });
+  it('voids count from the day it was voided, not the last change', async () => {
+    const a = await bill([line(100)]), sale = await db.journalEntries.toArray(); await voidInvoice(a.id, '2026-11-25');
+    const after = await books(); await wipe(); await db.journalEntries.bulkAdd(sale);
+    await db.invoices.update(a.id, { notes: 'x', updatedAt: '2027-03-01T00:00:00Z' });
+    expect((await booksWaiting())!.waiting).toMatchObject([{ kind: 'void', date: '2026-11-25', amount: 120 }]);
+    await putInBooks(await keys()); expect(await books()).toEqual(after);
+  });
+  it('credit notes count from the day chosen for them, once each', async () => {
+    const a = await bill([line(100)]); await pay(a.id, 120);
+    const had = await db.journalEntries.toArray();
+    for (const d of ['2026-11-21', '2026-11-22']) await raiseCreditNote({ contact: ACME, parts: [creditPart(10, 'standard')], reason: 'Late', by: 'Ann', invoiceNumber: a.number, date: d });
+    const after = await books(); await wipe(); await db.journalEntries.bulkAdd(had);
+    expect((await booksWaiting())!.waiting.map((w) => [w.kind, w.date, w.amount])).toEqual([['credit', '2026-11-21', 12], ['credit', '2026-11-22', 12]]);
+    await putInBooks(await keys()); expect(await books()).toEqual(after);
+  });
+  it('a till’s day', async () => {
+    const t = await openTill({ till: 'Till 1', float: 50, from: 'bank', by: 'Ann' });
+    await sell({ id: 'a', shiftId: t.id, lines: [{ id: 'l1', name: 'Mug', quantity: 2, each: 6, code: 'outside_scope' }], card: 0, given: 20, by: 'Ann' } as any);
+    const inIt = 50 + 12; await closeTill(t.id, { counted: inIt, banked: 11, note: '', by: 'Ann' });
+    expect(await keys()).toEqual([]);
+    const after = await books(), ids = (await db.journalEntries.toArray()).map((e) => e.posting).sort(); await wipe();
+    await putInBooks(await keys()); expect(await books()).toEqual(after); expect((await db.journalEntries.toArray()).map((e) => e.posting).sort()).toEqual(ids);
+  });
+});
+
+describe('what it leaves alone', () => {
+  it('invoices moved from another system, and what was paid there', async () => {
+    const at = { status: 'part_paid', importedFrom: 'xero', issueDate: '2026-01-05', number: 'X-1' };
+    await db.invoices.put({ ...newDraft({ customerName: 'Old', customerEmail: '', lines: [line(100)] }), id: 'x1', ...at, payments: [{ id: 'p0', date: '2026-01-09', amount: 20, amountGBP: 20, method: 'Paid before moving to Biscuit' }] } as any);
+    expect(await keys()).toEqual([]);
+    await pay('x1', 100); expect(await keys()).toEqual([]); await wipe();
+    expect(await keys()).toHaveLength(1); // only what was paid here
+  });
+  it('drafts, and sales on cash accounting until they’re paid', async () => {
+    await db.invoices.put({ ...newDraft({ customerName: 'D', customerEmail: '', lines: [line(5)] }), id: 'd1' } as any);
+    scheme(true); await bill([line(100)]); expect(await keys()).toEqual([]);
+  });
+  it('sales that cash accounting has already counted, after changing scheme', async () => {
+    scheme(true);
+    const paid = await bill([line(100)]), part = await bill([line(200)]); await pay(paid.id, 120); await pay(part.id, 60);
+    await raiseCreditNote({ contact: ACME, parts: [creditPart(10, 'standard')], reason: 'Late', by: 'Ann', invoiceNumber: part.number });
+    await leaveCashAccounting('2026-11-30'); scheme(false);
+    expect((await currentVatBasis())).toBe('invoice');
+    expect(await keys()).toEqual([]);
+    // Credit given since then does count.
+    await new Promise((r) => setTimeout(r, 5));
+    await raiseCreditNote({ contact: ACME, parts: [creditPart(5, 'standard')], reason: 'Later', by: 'Ann', invoiceNumber: part.number });
+    const after = await books(); expect(await keys()).toEqual([]);
+    for (const e of await db.journalEntries.toArray()) if (e.source?.startsWith('credit:')) await db.journalEntries.delete(e.id!);
+    expect((await booksWaiting())!.waiting).toMatchObject([{ kind: 'credit', amount: 6 }]); await putInBooks(await keys()); expect(await books()).toEqual(after);
+  });
+  it('credit on a sale that cash accounting never counted', async () => {
+    scheme(true); const a = await bill([line(100)]); await raiseCreditNote({ contact: ACME, parts: [creditPart(10, 'standard')], reason: 'Late', by: 'Ann', invoiceNumber: a.number }); scheme(false);
+    expect((await booksWaiting())!.waiting.map((w) => w.kind)).toEqual(['sale', 'credit']); // together, or not at all
+    await leaveOut([(await keys())[0]]); await expect(putInBooks(await keys())).rejects.toThrow(/Put the sale in as well/);
+  });
+  it('the sale itself, when it was counted on issue and the scheme is cash now', async () => {
+    const a = await bill([line(100)]); scheme(true); await pay(a.id, 120); const after = await books();
+    for (const e of await db.journalEntries.toArray()) if (e.source?.startsWith('pay:')) await db.journalEntries.delete(e.id!);
+    await putInBooks(await keys()); expect(await books()).toEqual(after);
+  });
+  it('anything with an older entry that might be the one', async () => {
+    const a = await bill([line(100)]); await pay(a.id, 120);
+    for (const e of await db.journalEntries.toArray()) await db.journalEntries.update(e.id!, { source: undefined, posting: undefined } as any);
+    expect(await keys()).toEqual([]);
+  });
+  it('something that was put in and cancelled since', async () => {
+    const a = await bill([line(100)]); await pay(a.id, 120);
+    const p = (await db.journalEntries.toArray()).filter((e) => e.source?.startsWith('pay:'));
+    await db.journalEntries.bulkAdd(p.map(({ id: _, ...e }) => ({ ...e, debitAccount: e.creditAccount, creditAccount: e.debitAccount, source: 'undo', posting: `undo-0-${e.posting}`, undoes: e.posting })) as any);
+    expect(await keys()).toEqual([]);
+  });
+  it('what somebody’s left out, until they bring it back', async () => {
+    await bill([line(100)]); await wipe(); const k = await keys();
+    await leaveOut(k); expect(await booksWaiting()).toMatchObject({ waiting: [], left: [{ key: k[0] }] });
+    await leaveOut(k, false); expect(await keys()).toEqual(k);
+  });
+  it('says nothing in a team that doesn’t share its accounts', async () => {
+    await bill([line(100)]); await wipe(); kv.set('biscuit_team_sync', JSON.stringify({ enabled: true, provider: 'folder', spaceId: 's', spaceName: 'S' }));
+    expect(await booksWaiting()).toBeNull(); await expect(putInBooks(['issue:i1'])).rejects.toThrow(/doesn’t have all of the books/);
+  });
+});
+
+describe('refunds and claims', () => {
+  const refunded = async () => { const a = await bill([line(100)]); await pay(a.id, 120); return (await raiseCreditNote({ contact: ACME, parts: [creditPart(100, 'standard')], reason: 'Returned', by: 'Ann', invoiceNumber: a.number })).note; };
+  const money = () => db.table('financialTransactions').toArray();
+  it('a refund that’s missing from the bills comes back the same, and can be paid once', async () => {
+    const note = await refunded(), [was] = await money(); await db.table('financialTransactions').clear();
+    expect((await booksWaiting())!.waiting).toMatchObject([{ kind: 'refund', amount: 120 }]);
+    await putInBooks(await keys()); const [now] = await money();
+    expect({ ...now, recordedAt: 0 }).toEqual({ ...was, recordedAt: 0 }); expect(now.id).toBe(`refund-${note.id}`);
+    await settleSupplierBill(now.id, '2026-11-28', 'invoice', {}); expect(await keys()).toEqual([]); expect((await books())['1100 - Accounts Receivable'] ?? 0).toBe(0);
+  });
+  it('nobody’s refunded twice, even if this computer can’t see the first one', async () => {
+    await refunded(); await db.table('financialTransactions').clear();
+    await expect(raiseCreditNote({ contact: ACME, parts: [creditPart(100, 'standard')], reason: 'Returned', by: 'Bob' })).rejects.toThrow(/left to refund/);
+    const known = refundsKnown(await db.table('creditNotes').toArray() as any, []);
+    expect(creditEffect(ACME, await db.invoices.toArray(), known, 120).tooMuch).toBe(120);
+    expect(creditEffect({ ...ACME, id: 2, syncId: 'c2' }, [], known, 0).tooMuch).toBe(0); // somebody else with the same name
+  });
+  it('counts a refund once when it can see it both ways', async () => { await refunded(); expect(refundsKnown(await db.table('creditNotes').toArray() as any, await money())).toHaveLength(1); });
+  it('an approved claim with nothing to pay', async () => {
+    await db.expenseClaims.put({ id: 'e1', number: 'EXP-1', employeeId: 1, employeeName: 'Sam', title: 'Trip', status: 'approved', lines: [], decidedAt: '2026-11-20T09:00:00Z', createdAt: '', updatedAt: '' } as any);
+    expect((await booksWaiting())!.waiting).toMatchObject([{ key: 'exp-e1', kind: 'claim', date: '2026-11-20' }]);
+    await putInBooks(await keys()); expect(await money()).toMatchObject([{ id: 'exp-e1', syncId: 'exp-e1', claimId: 'e1', status: 'Pending' }]); expect(await keys()).toEqual([]);
+  });
+});

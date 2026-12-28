@@ -9,6 +9,11 @@
 - A page says what works, what doesn't yet and how to tell us: [biscuitcrm.app/accessibility](https://biscuitcrm.app/accessibility).
 - **Bank details in Finance now save.** Pressing Save Credentials did nothing and kept nothing. If you filled them in there, please do it again: new invoices use them if you haven't set any under Invoice settings.
 
+**Biscuit tells you if something isn't in the books** (28 December 2026)
+- If a sale, payment, void, credit note, refund, expense claim or till never reached your accounts, **Money** and **Finance** now say so, and you can put it in with one press. Nothing's added by itself, and most people will never see it.
+- **A refund can't be given twice** just because the first one isn't on this computer. The check now looks at credit notes too.
+- Voided invoices keep the day they were voided, and credit notes the date you chose. See [invoicing.md](docs/invoicing.md#things-that-arent-in-the-books).
+
 **Getting ready for a separate Money folder** (28 December 2026)
 - Every kind of record that team sync shares now says which folder it will belong in, and the sync engine refuses to send one to the wrong place. Teams still have one folder, and nothing looks different. See [the plan](docs/folders-plan.md).
 

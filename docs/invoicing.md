@@ -33,3 +33,22 @@ Emails are sent as the signed-in person and saved in their Sent folder. Nothing 
 Invoices are their own table (`invoices`, database v16). They are included in Drive and OneDrive backups and in team sync. Each invoice records the customer's sync ID, so the link to the customer holds on every device.
 
 Every screen issues, pays, credits and voids invoices through `packages/storage/src/invoiceStore.ts`, which updates the invoice and the ledger together. Add new buttons there rather than posting to the ledger from a screen.
+
+## Things that aren't in the books
+
+Recording a sale or a payment puts it in the books at the same time. If something's missing, **Money** (or **Finance**, on the screens that use the books) says how many things aren't there. **See what** lists them, each with the day it would count from and how much.
+
+- **Put them in the books** adds the ones you've ticked. Nothing's ever added by itself.
+- **Leave them out** if they're in your accounts some other way. You can bring them back.
+- **Check the dates first.** Biscuit doesn't keep a record of the VAT returns you've sent. If something falls inside one, ask your accountant.
+- A payment can't go in without its sale, or the customer would look as if they were in credit.
+
+It covers sales, payments, voids, credit notes, refunds, approved expense claims and closed tills. It leaves these alone:
+
+- Drafts, invoices moved from another system, and what was paid there.
+- On cash accounting, sales that haven't been paid.
+- Anything with an older entry that might already be it.
+- In a team, anything changed in the last ten minutes, or that two people disagree about.
+- **A team that doesn't [share its accounts](sync-and-access.md#sharing-the-accounts).** There, each computer only has its own entries, so Biscuit can't tell what's missing.
+
+It's in `booksWaiting.ts`. The tests run 120 made-up businesses on both VAT schemes, check nothing's wrongly reported, then empty the books and put them back to the penny. It hasn't been used by a real business, or checked by an accountant.

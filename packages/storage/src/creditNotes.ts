@@ -11,6 +11,7 @@ import { newRecordId } from './contract/ids';
 import { belongsTo, CompanyDetails, CREDIT_METHOD, formatMoney, Invoice, invoiceTotals, isOpen, ukDate } from './invoicing';
 import { creditInvoices, currentVatBasis } from './invoiceStore';
 import { addRecord } from './recordTables';
+import { posting, SOURCE } from './postings';
 import { randomRef } from './refs';
 import { OrderLine } from './stock';
 import { fillBackorders, findItem, moveStock } from './stockStore';
@@ -32,6 +33,8 @@ export interface CreditNote {
   amount: number;
   reason: string;
   issuedAt: string;
+  /** The day it counts from in the books. Missing on older ones: then it's the day it was issued. */
+  date?: string;
   issuedBy: string;
   // Missing on credit notes from older versions.
   parts?: CreditPart[];
@@ -45,8 +48,12 @@ export interface CreditNote {
   emailedAt?: string;
 }
 
+/** Enough of a refund to know whose it is and how much. */
+export type KnownRefund = Pick<Refund, 'counterparty' | 'grossAmount'> & { contactSyncId?: string; contactId?: number; status?: Refund['status'] };
+
 export interface Refund {
   id: string;
+  syncId?: string;
   type: 'outgoing';
   category: typeof REFUND_CATEGORY;
   /** The credit note's number. */
@@ -81,11 +88,11 @@ export function shareOf(parts: CreditPart[], gross: number): CreditPart[] {
 }
 
 /** Whether a refund is for this customer: by sync ID, or by name when it was made without one. */
-export const isRefundTo = (r: Pick<Refund, 'contactSyncId' | 'counterparty'>, c: { syncId?: string; company?: string; name?: string }): boolean =>
-  r.contactSyncId && c.syncId ? r.contactSyncId === c.syncId : r.counterparty === (c.company || c.name);
+export const isRefundTo = (r: Omit<KnownRefund, 'grossAmount'>, c: { id?: number; syncId?: string; company?: string; name?: string }): boolean =>
+  r.contactId != null && c.id != null ? r.contactId === c.id : r.contactSyncId && c.syncId ? r.contactSyncId === c.syncId : r.counterparty === (c.company || c.name);
 
 /** What a credit would do: how much comes off their invoices, how much is owed back, and whether that's more than they've paid. */
-export function creditEffect(contact: { id?: number; syncId?: string; company?: string; name?: string }, invoices: Invoice[], refunds: Pick<Refund, 'contactSyncId' | 'counterparty' | 'grossAmount'>[], gross: number) {
+export function creditEffect(contact: { id?: number; syncId?: string; company?: string; name?: string }, invoices: Invoice[], refunds: KnownRefund[], gross: number) {
   const mine = invoices.filter((i) => belongsTo(i, contact) && i.status !== 'void');
   const owed = mine.filter((i) => isHome(i.currency) && isOpen(i)).reduce((a, i) => a + p(invoiceTotals(i).balance), 0);
   const received = mine.flatMap((i) => i.payments || []).filter((x) => x.method !== CREDIT_METHOD).reduce((a, x) => a + p(x.amountGBP ?? x.amount), 0);
@@ -124,6 +131,28 @@ export function creditForReturns(items: { qty: number; unitPrice: number; code: 
   return [...by].map(([code, n]) => creditPart(n / 100, code));
 }
 
+/** Ledger entries for a credit note. */
+export const creditNotePostings = (n: Pick<CreditNote, 'creditNoteNumber' | 'reason' | 'parts'>, date: string): JournalEntry[] =>
+  (n.parts || []).flatMap((x) => postingsForCreditNote({ date, reference: n.creditNoteNumber, memo: `Credit note: ${n.reason}`, ...x }));
+
+/** The refund a credit note leaves to pay. Named after it, so two computers that both make it have made one. */
+export function refundFor(n: CreditNote, contact: { syncId?: string } | undefined): Refund {
+  const refundParts = shareOf(n.parts || [], n.refundDue!), id = `refund-${n.id}`;
+  return {
+    id, syncId: id, type: 'outgoing', category: REFUND_CATEGORY, reference: n.creditNoteNumber, counterparty: n.customerName, contactSyncId: contact?.syncId, grossAmount: n.refundDue!,
+    vatAmount: refundParts.reduce((a, x) => a + p(x.vat), 0) / 100, netAmount: refundParts.reduce((a, x) => a + p(x.net), 0) / 100, refundParts, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: n.issuedAt,
+  };
+}
+
+/**
+ * Every refund owed or paid. A credit note says so itself, so one still counts if
+ * its refund isn't among the bills on this computer.
+ */
+export function refundsKnown(notes: CreditNote[], refunds: Refund[]): KnownRefund[] {
+  const have = new Set(refunds.map((r) => r.reference));
+  return [...refunds, ...notes.filter((n) => (n.refundDue || 0) > 0 && !have.has(n.creditNoteNumber)).map((n) => ({ contactId: n.contactId, counterparty: n.customerName, grossAmount: n.refundDue! }))];
+}
+
 /** Issues a credit note: ledger, invoices, returned stock and any refund owed all change together, or not at all. */
 export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]; reason: string; by: string; invoiceNumber?: string; returned?: ReturnedItem[]; date?: string }): Promise<{ note: CreditNote; changed: Invoice[] }> {
   const parts = d.parts.filter((x) => p(x.net) > 0);
@@ -137,11 +166,9 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
   const creditNoteNumber = randomRef('CRN');
   const orders = db.table('dispatchOrders'), notes = db.table('creditNotes'), money = db.table('financialTransactions');
   return db.transaction('rw', [notes, money, orders, db.invoices, db.journalEntries, db.inventory, db.stockMovements], async () => {
-    const refunds = (await money.toArray()).filter((t: any) => t.category === REFUND_CATEGORY);
+    const refunds = refundsKnown(await notes.toArray(), (await money.toArray()).filter((t: any) => t.category === REFUND_CATEGORY));
     const problem = creditProblem(creditEffect(contact, await db.invoices.toArray(), refunds, sum(parts) / 100));
     if (problem) throw new Error(problem);
-    // Cash basis: only money that moves counts, so a refund is posted when it's paid.
-    if (basis === 'invoice') await db.journalEntries.bulkAdd(parts.flatMap((x) => postingsForCreditNote({ date, reference: creditNoteNumber, memo: `Credit note: ${d.reason}`, ...x })));
     const { changed, left } = await creditInvoices(contact, sum(parts) / 100, creditNoteNumber, date);
     for (const r of returned) {
       const o: any = await orders.get(r.orderId);
@@ -157,17 +184,12 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
     }
     const note: CreditNote = {
       id: newRecordId(), creditNoteNumber, contactId: contact.id!, customerName: customer, accountNumber: contact.accountNumber, amount: parts.reduce((a, x) => a + p(x.net), 0) / 100,
-      reason: d.reason, issuedAt: at, issuedBy: d.by, parts, grossAmount: sum(parts) / 100, invoiceNumber: d.invoiceNumber || changed[0]?.number || undefined, refundDue: left || undefined, returned: returned.length ? returned : undefined,
+      reason: d.reason, issuedAt: at, date, issuedBy: d.by, parts, grossAmount: sum(parts) / 100, invoiceNumber: d.invoiceNumber || changed[0]?.number || undefined, refundDue: left || undefined, returned: returned.length ? returned : undefined,
     };
+    // Cash basis: only money that moves counts, so a refund is posted when it's paid.
+    if (basis === 'invoice') await db.journalEntries.bulkAdd(posting(creditNotePostings(note, date), SOURCE.credit(note.id)));
     await addRecord('creditNotes', note as any);
-    if (left > 0) {
-      const refundParts = shareOf(parts, left);
-      const refund: Refund = {
-        id: newRecordId(), type: 'outgoing', category: REFUND_CATEGORY, reference: creditNoteNumber, counterparty: customer, contactSyncId: contact.syncId, grossAmount: left,
-        vatAmount: refundParts.reduce((a, x) => a + p(x.vat), 0) / 100, netAmount: refundParts.reduce((a, x) => a + p(x.net), 0) / 100, refundParts, status: 'Pending', paymentMethod: 'Bank Transfer', timestamp: at,
-      };
-      await addRecord('financialTransactions', refund as any);
-    }
+    if (left > 0) await addRecord('financialTransactions', refundFor(note, contact) as any);
     return { note, changed };
   });
 }
