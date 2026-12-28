@@ -86,7 +86,7 @@ describe('in the inbox', () => {
     const send = vi.fn(async () => ({ provider: 'microsoft' }));
     await sendReply(i, { subject: 'Re: Gates', text: 'Friday is fine, see you then.' }, 'Sam', 0, send as any);
     expect(send).toHaveBeenCalledWith({ to: [ANN], subject: 'Re: Gates', text: 'Friday is fine, see you then.', inReplyTo: '<a@x>' });
-    [i] = inboxItems(await world()); expect(i.answered).toBe(true);
+    [i] = inboxItems(await world()); expect(i.answered).toBe(true); expect((await db.customerMail.toArray()).find((m) => m.from === 'us')!.subject).toBe('Re: Gates');
     // Outlook's own copy takes the place of ours, even if it's started a new conversation.
     box.push({ id: 'b', from: ME, to: [ANN], folder: 'sentitems', at: new Date().toISOString(), text: 'Friday is fine, see you then.\n\nSam\nFirm Ltd', thread: 'c2' }); await read();
     expect((await db.customerMail.toArray()).map((m) => [m.id, m.thread]).sort()).toEqual([['a', 'c1'], ['b', 'c1']]);

@@ -143,7 +143,7 @@ export class AnsweredAlready extends Error { constructor() { super('Somebody has
 
 /** Notes that a reply has gone. */
 export async function recordSent(i: InboxItem, text: string, by: string, to = i.to): Promise<void> {
-  if (i.kind === 'email') await noteSent(i.id, { subject: '', text: long(text, 5000), to: to ?? '' });
+  if (i.kind === 'email') await noteSent(i.id, { text: long(text, 5000), to: to ?? '' });
   else if (i.kind === 'ticket') await recordReply(i.id, by, long(text, 5000));
   else await addTo(i.id, { at: new Date().toISOString(), from: 'us', by, to, text: long(text, 5000) });
 }

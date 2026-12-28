@@ -225,16 +225,17 @@ export function mailItems(mails: Mail[], startedAt: string, contacts: Map<number
     return [{ key: `email:${id}`, kind: 'email' as const, id, name: c.company || c.name, contactId: c.id, at: last.at, about: last.subject || last.text.slice(0, 200) || 'An email with no subject', answered, to: last.address }];
   });
 }
+const answering = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject || 'your email'}`);
 export const mailsIn = (id: string, mails: Mail[] | undefined) => (mails ?? []).filter((m) => mailThread(m) === id).sort((a, b) => a.at.localeCompare(b.at));
 export const finishMail = (id: string) => db.customerMail.where('contactId').equals(Number(id.split('|')[0])).filter((m) => mailThread(m) === id).modify({ done: true });
 /** Keeps a reply sent from Biscuit until Outlook's own copy arrives. */
-export async function noteSent(id: string, m: { subject: string; text: string; to: string }): Promise<void> {
+export async function noteSent(id: string, m: { text: string; to: string }): Promise<void> {
   const last = mailsIn(id, await db.customerMail.where('contactId').equals(Number(id.split('|')[0])).toArray()).at(-1);
-  if (last) await db.customerMail.put({ id: `sent-${newRecordId()}`, contactId: last.contactId, at: new Date().toISOString(), from: 'us', address: m.to, subject: m.subject, text: m.text, thread: last.thread });
+  if (last) await db.customerMail.put({ id: `sent-${newRecordId()}`, contactId: last.contactId, at: new Date().toISOString(), from: 'us', address: m.to, subject: answering(last.subject), text: m.text, thread: last.thread });
 }
 /** What a reply should carry to land in the same conversation, for an email or an item one was put with. */
 export async function replyingTo(i: Pick<InboxItem, 'kind' | 'id' | 'key' | 'contactId'>): Promise<{ ref: string; subject: string } | null> {
   if (i.contactId === undefined) return null;
   const all = await db.customerMail.where('contactId').equals(i.contactId).toArray(), last = all.filter((m) => m.from === 'them' && m.ref && (i.kind === 'email' ? mailThread(m) === i.id : m.put === i.key)).sort((a, b) => a.at.localeCompare(b.at)).at(-1);
-  return last ? { ref: last.ref!, subject: /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject || 'your email'}` } : null;
+  return last ? { ref: last.ref!, subject: answering(last.subject) } : null;
 }
