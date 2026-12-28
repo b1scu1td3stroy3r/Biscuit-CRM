@@ -173,9 +173,9 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
         <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
           <div className="flex flex-wrap justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-100">{editing.number || 'New quote'}{editing.version > 1 ? ` · version ${editing.version}` : ''} · {editing.customerName}</h3>
-            <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
+            <div className="flex min-w-0 flex-wrap gap-2 text-[11px] text-slate-400">
               <label>Valid until <input type="date" value={editing.validUntil} onChange={(e) => setEditing({ ...editing, validUntil: e.target.value })} className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200" /></label>
-              <label>Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="max-w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
+              <label className="min-w-0 max-w-full">Order type <select value={editing.orderType} onChange={(e) => setEditing({ ...editing, orderType: e.target.value as OrderType })} className="max-w-full bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-slate-200">
                 {(structure?.orders.types || ['on_account']).map((t) => <option key={t} value={t}>{ORDER_TYPE_LABEL[t]}</option>)}</select></label>
               <label>Deposit <input type="number" min={0} max={100} value={editing.depositPct} onChange={(e) => setEditing({ ...editing, depositPct: Number(e.target.value) })} className="w-14 bg-slate-950 border border-slate-800 rounded-md px-1 py-1 text-slate-200" />%</label>
             </div>

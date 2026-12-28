@@ -5,6 +5,7 @@
 // (happeningRelay.ts); this one follows it.
 
 import { dayHere } from './country';
+import { sha256Hex } from './apiRelay';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { hmacHex, newEventId, openEvent, RelaySettings, sealEvent } from './edgeWorkerRelay';
@@ -178,32 +179,38 @@ export const setCame = async (id: string, came: boolean) => { await db.transacti
 
 /** Their own page, where they can cancel. */
 export const guestLink = async (h: Pick<Happening, 'id' | 'url'>, gid: string, storageKey: string) => (h.url ? `${h.url}/${gid}.${await hmacHex(storageKey, `guest|${h.id}|${gid}`)}` : '');
-/** One email each, so nobody sees anyone else's address. `batch` is this message: nobody gets it twice, however often it's pressed. */
-export async function writeToGuests(id: string, ids: string[], subject: string, text: string, batch: string, onOne: (done: number) => void = () => {}, fetchImpl: typeof fetch = fetch): Promise<{ sent: number; failed: string[]; stopped?: string }> {
+/** One email each, so nobody sees anyone else's address. Nobody gets the same words twice, however often it's pressed, or by whom. */
+export async function writeToGuests(id: string, ids: string[], subject: string, text: string, onOne: (done: number) => void = () => {}, fetchImpl: typeof fetch = fetch): Promise<{ sent: number; already: number; failed: string[]; stopped?: string }> {
   const h = await db.happenings.get(id), s = loadRelaySettings();
   if (!h) throw new Error('That event isn’t here any more.');
   if (!subject.trim() || !text.trim()) throw new Error('Write a subject and a message.');
   if (text.includes('{link}') && !s) throw new Error('This computer isn’t connected to your relay, so it can’t make their links. Use one that is.');
   const p = toPublic(h), failed: string[] = [];
-  let sent = 0, inARow = 0;
+  let sent = 0, already = 0, inARow = 0;
+  const wordsFor = (g: Guest, link: string) => ({ name: g.name.split(/\s+/)[0], event: h.title, when: sayWhen(p.start, p.end), where: h.where, places: placesOf(g.n), business: h.business, paid: paidWords(h, g, Date.now()), terms: h.price ? `${refundWords(p)}\n\n${sellerWords(p)}` : '', link });
   for (const gid of ids) {
+    const about = await db.guests.get(gid);
+    if (!about) continue;
+    // What this person would read, so a second change of day is a new message and the same one again isn't.
+    const same = wordsFor(about, ''), key = `m${(await sha256Hex(`${fillMail(subject, same)}\n${fillMail(text, same)}`)).slice(0, 24)}`;
     const g = await db.transaction('rw', db.guests, async () => {
       const x = await db.guests.get(gid);
-      if (!x || x.eventId !== id || x.state === 'gone' || !isEmail(x.email) || x.mails?.[batch]) return null;
-      await db.guests.update(gid, { mails: { ...x.mails, [batch]: stamp() }, updatedAt: later(x.updatedAt) });
+      if (!x || x.eventId !== id || x.state === 'gone' || !isEmail(x.email)) return null;
+      if (x.mails?.[key]) { already++; return null; }
+      await db.guests.update(gid, { mails: { ...x.mails, [key]: stamp() }, updatedAt: later(x.updatedAt) });
       return x;
     });
     if (!g) continue;
-    const words = { name: g.name.split(/\s+/)[0], event: h.title, when: sayWhen(p.start, p.end), where: h.where, places: placesOf(g.n), business: h.business, paid: paidWords(h, g, Date.now()), terms: h.price ? `${refundWords(p)}\n\n${sellerWords(p)}` : '', link: s ? await guestLink(h, gid, s.storageKey) : '' };
+    const words = wordsFor(g, s ? await guestLink(h, gid, s.storageKey) : '');
     try { await sendMail({ to: [g.email], subject: fillMail(subject, words).replace(/\s+/g, ' ').trim(), text: fillMail(text, words) }, fetchImpl); sent++; inARow = 0; onOne(sent); } catch (e) {
       // It didn't go, so it can be tried again.
-      await db.transaction('rw', db.guests, async () => { const x = await db.guests.get(gid); if (x) { const { [batch]: _, ...mails } = x.mails ?? {}; await db.guests.update(gid, { mails, updatedAt: later(x.updatedAt) }); } });
+      await db.transaction('rw', db.guests, async () => { const x = await db.guests.get(gid); if (x) { const { [key]: _, ...mails } = x.mails ?? {}; await db.guests.update(gid, { mails, updatedAt: later(x.updatedAt) }); } });
       failed.push(g.name);
       // Three in a row is the mailbox, not the addresses.
-      if (++inARow === 3) return { sent, failed, stopped: e instanceof Error ? e.message : String(e) };
+      if (++inARow === 3) return { sent, already, failed, stopped: e instanceof Error ? e.message : String(e) };
     }
   }
-  return { sent, failed };
+  return { sent, already, failed };
 }
 
 /** Names go once they've been kept long enough. How many came stays. */

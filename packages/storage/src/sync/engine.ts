@@ -174,6 +174,11 @@ export class SyncEngine {
     return this.state.deviceId;
   }
 
+  /** Changes noted here that haven't reached the space yet. */
+  get waiting(): boolean {
+    return Object.values(this.state.outbox).some((o) => o.length > 0);
+  }
+
   /**
    * The account behind the version of a record that's showing, or this device's
    * own if `version` is null, exactly as the storage recorded it. Unlike
