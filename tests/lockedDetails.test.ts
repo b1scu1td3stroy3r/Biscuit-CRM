@@ -479,3 +479,23 @@ it('on a folder, where there are no accounts, someone gets in once their code’
   expect((await jo.sees('note'))!.value!.v).toBe('and back');
   expect((await rae.sees('note'))!.sight).toBe('out');
 });
+
+it('files damaged in the shared folder itself are put back, so a new computer sees what the group can (TEST 85, step 6)', async () => {
+  const real = Date.now, clock = { on: 0 }, spy = vi.spyOn(Date, 'now').mockImplementation(() => real() + clock.on);
+  try {
+    await lockNote(); await jo.save('note', 'keep me'); await settle(jo, sam, rae); await jo.save('note', 'the latest'); await settle(jo, sam, rae);
+    const all = shared.cloud.spaces.get('co').files as Map<string, any>, locked = [...all].filter(([, f]) => /"entityType":"lock/.test(f.body)); expect(locked.length).toBeGreaterThan(2);
+    // As the test did: some written over by Rae, some deleted, and one copied under another's name.
+    locked.forEach(([k, f], n) => { if (n % 2) all.delete(k); else all.set(k, { author: mail('Rae'), body: n % 4 ? f.body : '{"spoilt":1}' }); });
+    for (let i = 0; i < 3; i++) { await settle(jo, sam, rae); clock.on += 3 * 60_000; }
+    await settle(jo, sam, rae);
+    expect(jo.team.teamSyncStatus().lastMended!.count).toBeGreaterThan(0);
+    for (const d of [jo, sam]) expect((await d.sees('note'))!.value!.v).toBe('the latest');
+    expect((await rae.sees('note'))!.sight).toBe('out'); expect(folder()).not.toContain('the latest');
+    // On its own, with the others switched off once they've put things back.
+    const phone = await device('Sam'); await phone.sync(); await jo.sync(); await sam.sync(); await settle(phone, jo, phone);
+    expect((await phone.sees('note'))!.value!.v).toBe('the latest');
+    expect((await phone.on(() => phone.db.contacts.count()))).toBe(await jo.on(() => jo.db.contacts.count()));
+    const was = all.size; await settle(jo, sam, rae, phone); clock.on += 3 * 60_000; await settle(jo, sam, rae, phone); expect(all.size).toBe(was); // and it settles down
+  } finally { spy.mockRestore(); }
+});

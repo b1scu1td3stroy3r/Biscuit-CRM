@@ -13,6 +13,11 @@
 - About 320 places that wrote a pound sign now ask what currency the company keeps its books in. It's still pounds for everyone, and nothing looks different. Choosing another comes next.
 - Removed two more screens that nothing opened, one of them for consolidating companies. The real one is under [several companies](docs/several-companies.md).
 
+**Team sync puts back damaged files** (28 December 2026)
+- If a change file in the shared folder was deleted or altered, colleagues who hadn't read it got nothing more from the computer that wrote it. That computer now notices, and makes it good within a few minutes. This covers locked details as well as everything else.
+- On Google and Microsoft, a file somebody else had written over was passed over for good. It's now read if the real one comes back.
+- Team sync says when it's happened, so you can find out who's changing them.
+
 **See several companies' figures together** (28 December 2026)
 - Money → For your accountant → **Part of a group**: each company saves a locked file of its account totals, and head office opens them side by side, with a simple total and a spreadsheet.
 - It isn't consolidated accounts: what the companies sold or owe each other is counted in both. The screen says so.
@@ -31,10 +36,10 @@
 - The respect at work course has help lines for Scotland after a sexual assault. If you've already made the course, add them to yours: copies you've made don't change by themselves.
 
 **Fixes from testing on 28 December** (28 December 2026)
-- Finding local businesses: when the map's busy, Biscuit waits and tries again by itself, and small searches ask for less, so they're turned away less often.
+- Finding local businesses: when the map's busy, Biscuit asks a second free one. If both are, it waits and tries again for up to two minutes, with a Stop button. Small searches ask for less, so they're turned away less often.
 - Finding companies: it knows more trades the way people say them, such as sparky, chippy, locksmith, dog groomer, web design and man and van. A full postcode now looks all around its area.
 - Ask about your sales: staff who ask about a colleague are told only a manager can see that. It also answers what people buy most, who's stopped buying, who hasn't replied, and your hit rate.
-- Your own fields: an amount below zero shows as -£69.55, not £-69.55.
+- An amount below zero shows as -£69.55, not £-69.55: in your own fields, quotes, stock, VAT, purchases, hire, making, management and the printed accounts.
 
 **WhatsApp and Messenger, free** (28 December 2026)
 - Answer an enquiry or ticket, or write to a customer from their record: **WhatsApp** opens with your words ready, and **Messenger** copies them and opens your Page's inbox. You press send, then tell Biscuit you have.

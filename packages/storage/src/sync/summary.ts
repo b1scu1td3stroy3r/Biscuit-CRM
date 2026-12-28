@@ -33,6 +33,8 @@ export function sumUp(deviceId: string, changes: Iterable<RecordChange>): Record
   for (const c of changes) {
     if (done.has(c.mutationId)) continue;
     done.add(c.mutationId);
+    // A note about what's been replaced, from a file that was put back. It replaces itself too, so it's kept whole.
+    if (c.resolves?.includes(c.version)) { kept.set(c.id, [...(kept.get(c.id) ?? []), c]); continue; }
     const builtOn = new Set([c.baseVersion, ...(c.resolves ?? [])].filter((v): v is string => !!v));
     const before = kept.get(c.id) ?? [];
     const replaced = before.filter((b) => builtOn.has(b.version));

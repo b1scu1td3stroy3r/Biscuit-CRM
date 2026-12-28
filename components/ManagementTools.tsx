@@ -44,12 +44,12 @@ import WorkloadPanel from './WorkloadPanel';
 import EstimatesPanel from './EstimatesPanel';
 import { useOpenRecord } from './openRecord';
 import { TargetsForm } from './TicketTargets';
-import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
 
 type Tab = 'team' | 'workload' | 'estimates' | 'people' | 'appraisals' | 'approvals' | 'announce' | 'kpis' | 'setup' | 'support' | 'see';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-amber-400';
 const btn = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40';
-const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 
 export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me: EmployeeProfile | null; kpis?: React.ReactNode; onOpenLeave?: () => void; support?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('team');

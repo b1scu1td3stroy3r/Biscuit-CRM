@@ -394,7 +394,7 @@ export default function TeamSyncPanel() {
                 : status.error
                   ? <span className="text-amber-300">{status.error}</span>
                   : status.lastRunAt
-                    ? syncSummary(status)
+                    ? `${syncSummary(status)}${status.lastMended ? ` ${status.lastMended.count === 1 ? 'One of this computer’s files' : `${status.lastMended.count} of this computer’s files`} had been deleted or changed in the shared folder, so Biscuit put back what it said at ${new Date(status.lastMended.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. If it keeps happening, find out who’s changing them.` : ''}`
                     : 'Waiting for the first sync.'}
               <button onClick={() => runTeamSyncNow()} disabled={status.running} className="inline-flex items-center gap-1 underline disabled:opacity-50"><RefreshCw className="w-3 h-3" /> Sync now</button>
             </p>

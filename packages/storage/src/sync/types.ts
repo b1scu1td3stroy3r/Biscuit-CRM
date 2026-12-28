@@ -40,6 +40,8 @@ export interface ChangeBatch {
   seq: number;
   createdAt: string;
   changes: RecordChange[];
+  /** Written again, because what this device wrote before was deleted or altered (engine.ts, mend). */
+  mends?: true;
 }
 
 export interface BatchRef {

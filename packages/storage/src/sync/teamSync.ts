@@ -394,6 +394,8 @@ export interface TeamSyncStatus {
    */
   lastSent: { count: number; at: string } | null;
   lastReceived: { count: number; at: string } | null;
+  /** This computer's own change files that had been deleted or altered in the shared folder, and were put back. */
+  lastMended?: { count: number; at: string } | null;
   error: string | null;
   /** Why nothing is being shared, for the notice on every screen. Unlike `error`, it stays while the next try runs. */
   stopped: string | null;
@@ -648,6 +650,10 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
           Object.assign(report.errors, sent.errors);
         }
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
+      let mended = 0;
+      if (!report.errors[s.spaceId] && report.spaces.find((x) => x.id === s.spaceId)?.access === 'write') {
+        try { mended = await engine.mend(s.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
+      }
       const conflicts = conflictsFor(engine, s.spaceId).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       await save(s, { engine: engine.exportState(), meta: saved.meta, currency: saved.currency, scheme, vatNumber, details });
@@ -664,6 +670,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         lastRunAt: at,
         lastResult: { recorded, ...applied, pushed },
         ...(pushed ? { lastSent: { count: pushed, at } } : {}),
+        ...(mended ? { lastMended: { count: mended, at } } : {}),
         ...(received ? { lastReceived: { count: received, at } } : {}),
         error: errors.length ? errors.map((e) => syncErrorText(e, s)).join(' ') : null,
         stopped: whyStopped(s, errors.filter((e) => (e.kind !== 'permission_denied' || /\(401\)$/.test(e.message)) && !(e.kind === 'quota' && (pushed || report.pulled[s.spaceId]))).map((e) => ({ text: syncErrorText(e, s), sure: e.kind === 'not_found' }))),

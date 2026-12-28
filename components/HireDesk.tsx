@@ -10,14 +10,14 @@ import { billedTo, chargedTo, daysLate, freeBetween, Hire, HIRE_STATUS, HireItem
 import { cancelHire, handOver, invoiceHire, returnDeposit, saveHire, saveHireItem, takeBack, ukToday } from '../packages/storage/src/hireStore';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
 import { addDays, Invoice, startingVat, ukDate } from '../packages/storage/src/invoicing';
-import { homeSign, homeUnit } from '../packages/storage/src/homeCurrency';
+import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
 const card = 'rounded-2xl border border-slate-800 bg-slate-900/60 p-4';
-const gbp = (n: number) => `${homeSign()}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => n.toLocaleString('en-GB', { style: 'currency', currency: home() });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const nameOf = (c: Contact) => c.company || c.name;
 const what = (h: Hire) => h.lines.map((l) => `${l.quantity > 1 ? `${l.quantity} × ` : ''}${l.name}`).join(', ');
