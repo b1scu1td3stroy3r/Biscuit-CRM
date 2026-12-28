@@ -21,7 +21,7 @@ export const TOPICS: Topic[] = [
     { q: 'Does it work on a phone?', front: true, a: 'It runs in your phone’s browser and the main screens are laid out for a small one. Your records don’t follow you between devices by themselves: use team sync for that.' },
     { q: 'Is there a light mode, or help if I find screens hard to see?', a: <>Yes. The <strong>Display</strong> button at the top of every page has light and dark, cream, bigger text, high contrast, colours for colour blindness, less movement and a button that reads the screen aloud. It’s built to work with a keyboard and a screen reader, but nobody who relies on one has tested it yet, so please say if something doesn’t work.</> },
     { q: 'I work alone. Is it too much for me?', a: <>It shouldn’t be. It opens with five tabs: Customers, Quotes, Invoices, Money and Tasks. The rest stays under <strong>More</strong> until you want it.</> },
-    { q: 'Can I use it outside the UK?', a: 'You can, but it’s built for the UK. Your accounts are in pounds, the tax features follow UK rules, and it’s only in English. You can invoice and pay bills in 20 currencies.' },
+    { q: 'Can I use it outside the UK?', a: <>Yes, with limits. Choose Ireland, the US, Canada, Australia or New Zealand, and it follows that country’s dates, tax year and national holidays. You can keep your books in 18 currencies. You type in your own tax rates and Biscuit adds them to your sales, but it can’t make a tax return outside the UK, and no accountant abroad has checked it. It’s only in English. <a href={doc('countries.md')}>What works where</a>.</> },
   ] },
   { id: 'data', title: 'Your data and security', items: [
     { q: 'Where are my records kept?', a: <>In the browser you use, with backups in your own Google Drive, OneDrive, folder or server. If you turn on team sync, they’re also in the shared place you choose. Biscuit has no database of them. The <a href="/privacy">privacy notice</a> lists the few things that pass through its server.</> },
@@ -57,7 +57,7 @@ export const TOPICS: Topic[] = [
   ] },
   { id: 'help', title: 'Trust and help', items: [
     { q: 'Is it ready to run my business on?', a: <>Not on its own yet. It’s an early release, and no business has run on it for a full month. Use it alongside what you have now and keep your backups switched on. The <a href={`${REPO}#capability-register`}>capability register</a> says what’s been tested and what hasn’t.</> },
-    { q: 'Who makes it?', a: <>Terry White, a Computing and IT student and ethical hacker. There’s no company behind it. <a href="/about">Read the story</a>.</> },
+    { q: 'Who makes it?', front: true, a: <>Terry White, a Computing and IT student and ethical hacker. There’s no company behind it. <a href="/about">Read the story</a>.</> },
     { q: 'How do I get help?', a: <>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. One person answers, so there’s no promised reply time. Please don’t send customer or staff details.</> },
     { q: 'How do I report a bug or suggest something?', a: <><a href={`${REPO}/issues/new/choose`}>Post it on GitHub</a>, or email if you don’t have an account there. GitHub posts are public, so leave out business and personal details. For a security problem, <a href={SECURITY_REPORT_URL}>report it privately</a> instead.</> },
   ] },

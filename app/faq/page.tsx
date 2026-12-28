@@ -1,12 +1,9 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { QuestionList, TOPICS } from '../../components/Questions';
 import { SUPPORT_EMAIL } from '../../lib/supportLinks';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'Questions and answers · Biscuit CRM',
-  description: 'What Biscuit CRM costs, where your records live, VAT and HMRC, working as a team, moving from Xero or QuickBooks, and what isn’t ready yet.',
-  alternates: { canonical: '/faq' },
-};
+export const metadata = pageMetadata('/faq', 'Biscuit CRM Questions: Cost, Data, VAT and Teams', 'Is Biscuit CRM really free? Where are your records kept? Can it send a VAT return? Straight answers, including what it can’t do yet.');
 
 export default function Faq() {
   return (

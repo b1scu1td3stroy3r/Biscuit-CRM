@@ -1,11 +1,8 @@
 import LegalPage from '../../components/legal/LegalPage';
 import { MAINTAINER, PRIVACY_EMAIL, REPO } from '../../lib/supportLinks';
+import { pageMetadata } from '../../lib/site';
 
-export const metadata = {
-  title: 'Privacy notice · Biscuit CRM',
-  description: 'What stays with your business, what passes through Biscuit’s servers, and why. No analytics, no advertising trackers, no list of who uses it.',
-  alternates: { canonical: '/privacy' },
-};
+export const metadata = pageMetadata('/privacy', 'Privacy Notice | Biscuit CRM', 'What stays with your business, what passes through Biscuit’s servers, and why. No analytics, no advertising trackers, no list of who uses it.');
 
 export default function Privacy() {
   return (

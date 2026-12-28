@@ -2,11 +2,22 @@
 //
 // What search engines and shared links say about Biscuit, in one place.
 
-import { REPO, SOURCEFORGE_URL } from './supportLinks';
+import { MAINTAINER, REPO, SOURCEFORGE_URL } from './supportLinks';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://biscuitcrm.app').trim().replace(/\/+$/, '');
 export const SITE_TITLE = 'Free CRM and Invoicing for UK Small Businesses | Biscuit CRM';
-export const SITE_DESCRIPTION = 'Biscuit CRM is free, open-source CRM, invoicing and accounts for UK small businesses. Your records stay in your browser and your own Google or Microsoft storage.';
+export const SITE_DESCRIPTION = 'Biscuit CRM is free, open-source CRM, invoicing, accounts, stock and job booking for UK small businesses. Your records stay in your browser and your own storage.';
+
+/**
+ * The tags for any page but the front one. Without its own, a page shared in a
+ * message or on social media shows the front page's title and address.
+ */
+export const pageMetadata = (path: string, title: string, description: string, type: 'website' | 'article' = 'website') => ({
+  title,
+  description,
+  alternates: { canonical: path },
+  openGraph: { type, siteName: 'Biscuit CRM', locale: 'en_GB', title, description, url: path, images: '/opengraph-image.png' },
+});
 
 /**
  * Runs before the page is drawn. Someone who has used Biscuit in this browser
@@ -28,9 +39,10 @@ export const STRUCTURED_DATA = {
   image: `${SITE_URL}/opengraph-image.png`,
   screenshot: `${SITE_URL}/front/customers.webp`,
   isAccessibleForFree: true,
-  featureList: ['Quotes and invoices', 'Accounts and VAT', 'Stock and purchasing', 'Jobs and hire', 'Customer service tickets', 'Website forms, booking and live chat', 'Rota, leave and training'],
+  featureList: ['Quotes and invoices', 'Accounts and VAT', 'CIS statements', 'Bank statement matching', 'Stock and purchasing', 'Jobs and hire', 'A till', 'Email marketing', 'Customer service tickets', 'Website forms, booking and live chat', 'Rota, leave and training', 'Projects and boards', 'Import from Xero and QuickBooks'],
   license: 'https://opensource.org/license/mit',
   sameAs: [REPO, SOURCEFORGE_URL],
+  author: { '@type': 'Person', name: MAINTAINER, url: `${SITE_URL}/about`, sameAs: ['https://github.com/b1scu1td3stroy3r'] },
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' },
 };
 

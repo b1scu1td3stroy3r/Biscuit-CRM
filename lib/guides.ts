@@ -5,6 +5,8 @@
 // compared with GOV.UK and HMRC: change it only after doing that again. `updated`
 // is when the page's words last changed, for the sitemap.
 
+import { pageMetadata } from './site';
+
 export const GUIDES = {
   invoicing: {
     path: '/free-invoicing-sole-traders',
@@ -20,7 +22,7 @@ export const GUIDES = {
     title: 'Making Tax Digital for VAT: Free Software | Biscuit CRM',
     description: 'What Making Tax Digital for VAT asks of you, how Biscuit works out and sends a VAT return, and what to know before relying on it.',
     checked: '2026-12-26',
-    updated: '2026-12-27',
+    updated: '2026-12-28',
   },
   incomeTax: {
     path: '/making-tax-digital-income-tax',
@@ -50,12 +52,7 @@ export const GUIDES = {
 
 export type Guide = (typeof GUIDES)[keyof typeof GUIDES];
 /** The tags for a guide's page. */
-export const guideMetadata = (g: Guide) => ({
-  title: g.title,
-  description: g.description,
-  alternates: { canonical: g.path },
-  openGraph: { type: 'article' as const, siteName: 'Biscuit CRM', locale: 'en_GB', title: g.title, description: g.description, url: g.path, images: '/opengraph-image.png' },
-});
+export const guideMetadata = (g: Guide) => pageMetadata(g.path, g.title, g.description, 'article');
 
 /** Facts about a guide for search engines: which page it is, where it sits, and when it changed. */
 export const guideData = (g: Guide, site: string) => [
