@@ -117,7 +117,7 @@ describe('their pages in Biscuit', () => {
     const e = (id: string, start: number, last: string) => ({ id, title: `<i>${id}`, url: `${R}/e/${id}`, when: 'Saturday', where: 'Leeds', start, last }), w = (today: string) => world({ today, events: [e('late', 2, '2027-02-20'), e('soon', 1, '2027-01-20')] }), all = [P('', { blocks: [{ id: 'e', kind: 'events', title: 'Coming up' }] })];
     const h = text(await buildSite(S(), all, [], w('2027-01-20')), 'index.html'); expect([...h.matchAll(/\/e\/(\w+)"/g)].map((m) => m[1])).toEqual(['soon', 'late']); expect(h).not.toContain('<i>');
     expect(text(await buildSite(S(), all, [], w('2027-01-21')), 'index.html')).not.toContain('soon'); expect(text(await buildSite(S(), all, [], w('2027-03-01')), 'index.html')).toContain('nothing coming up');
-    expect(says(checkSite(S(), all, [], w('2027-01-20')).could)).toMatch(/is on 20 January 2027. Download/); expect(target('event:soon', all, w('2027-01-20'))).toEqual({ url: `${R}/e/soon` }); expect(target('event:soon', all, w('2027-01-21'))).toBeUndefined();
+    expect(says(checkSite(S(), all, [], w('2027-01-20')).could)).toMatch(/is on 20 January 2027. Publish/); expect(target('event:soon', all, w('2027-01-20'))).toEqual({ url: `${R}/e/soon` }); expect(target('event:soon', all, w('2027-01-21'))).toBeUndefined();
   });
   it('events: only ones on the web, still to come and not cancelled', async () => {
     const h = (id: string, x: object = {}) => ({ id, title: id, about: 'MARKABOUT', where: 'Leeds', day: '2099-01-02', from: '10:00', endDay: '', to: '11:00', closeHours: 0, url: `${R}/e/${id}`, ...x });

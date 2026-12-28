@@ -1,8 +1,8 @@
 # Your own website
 
-Marketing → **Website**. Make a website in Biscuit, then download it and put it on your own hosting. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
+Marketing → **Website**. Make a website in Biscuit, then put it on your own hosting, with one button or by uploading it. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
 
-The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. So are [events](events.md), free or paid for. The one-button update isn't yet.
+The full plan is in the [design](website-builder.md), and all of it is built, with [events](events.md), free or paid for.
 
 ## Make it
 
@@ -14,14 +14,14 @@ The full plan is in the [design](website-builder.md). Pages, news, looks and the
 
 A **draft** page isn't in the website at all, even hidden.
 
-If you change a page's address after downloading, the old one sends people to the new one.
+If you change a page's address after publishing, the old one sends people to the new one.
 
 ## News
 
 **News** → **Write some news**. Each piece has a title, a date and a page of its own. The first one adds a News page to your menu. Move, rename or delete that like any other page.
 
 - **Latest news** can go on any page. It shows the newest 3, 6 or all of them, and fills itself in.
-- **It waits for its day.** News dated next Friday isn't in the website before then. Plain files can't change by themselves, so download it again on or after that day.
+- **It waits for its day.** News dated next Friday isn't in the website before then. Plain files can't change by themselves, so publish it again on or after that day.
 - **From a social post:** open the post and press **Make it website news**. It comes across as a draft. Its pictures come only if you say that anyone in them agreed to your website too.
 - **To a social post:** press **Make a social post**. It's put under Social posts as an idea, with a link if your website has an address.
 - Once your website has an address, there's a feed at `/news/feed.xml` for people who follow sites that way.
@@ -33,20 +33,36 @@ There's room for 200 pieces.
 Pages you've already put on the web from Biscuit can be part of the menu.
 
 - **Add a link to the menu**, then choose a form, booking page, event, your help articles, a job, or any other address. A button can go to the same places.
-- **Coming events** lists the [events](events.md) people can book, with a link to each one's page on your relay. Ones that are over come off the next time you download.
-- **Jobs going** lists the jobs you have on the web, with their closing dates. A job that has closed comes off the next time you download.
+- **Coming events** lists the [events](events.md) people can book, with a link to each one's page on your relay. Ones that are over come off the next time you publish.
+- **Jobs going** lists the jobs you have on the web, with their closing dates. A job that has closed comes off the next time you publish.
 - They still run on your own relay. The website only links to them.
 - Marketing → Results counts people who come this way under **website**.
 
-If you take one down, Biscuit won't let you download a website that still links to it.
+If you take one down, Biscuit won't let you publish a website that still links to it.
 
-## Check and download
+## Check and publish
 
 Biscuit lists what has to be put right, such as a button that goes nowhere or a picture with no description, and what's worth a look. Then it shows what's changed since last time.
 
-Only the MD, and anyone they choose under Business details, can download it. You get **biscuit-website.zip**. It isn't on the web until you put it there.
+Only the MD, and anyone they choose under Business details, can publish it.
 
-## Put it online
+**Publishing** means either pressing **Update my website**, once that's set up, or downloading **biscuit-website.zip** and uploading it yourself.
+
+## Update it with one button
+
+Your website can run on your own free Cloudflare account, and Biscuit can update it there. Setting it up takes about 20 minutes, once: follow the [set-up guide](../workers/website/README.md). Connect each computer that should be able to do it.
+
+1. Open **Check and publish**, look at what's changed, and tick that you're happy.
+2. Press **Update my website** and keep Biscuit open. Only what's changed is sent.
+
+- **It changes all at once.** If it stops part way, visitors keep seeing the old one. Press it again.
+- **If the website isn't what Biscuit last put there,** it stops and says so. A colleague may have just updated it. You choose whether to replace it.
+- **Biscuit never has your Cloudflare key.** It has a publishing token, which can change the website and nothing else.
+- News and jobs still wait until someone presses it. It doesn't update by itself.
+
+It hasn't been run on a real Cloudflare account yet.
+
+## Or upload it yourself
 
 **Cloudflare, free:**
 
@@ -63,7 +79,7 @@ GitHub Pages doesn't allow online businesses, and Vercel's free plan is for non-
 
 ## Your own web address
 
-You buy this, every year, from any company that sells them. Put it in Business details and download again, so search engines get it right.
+You buy this, every year, from any company that sells them. Put it in Business details and publish again, so search engines get it right.
 
 - `www.yourbusiness.co.uk` can point to Cloudflare from wherever you bought it.
 - `yourbusiness.co.uk` without the `www` means moving the address's settings to Cloudflare. **This can stop your email.** First write down every record you have now. Afterwards, check they're all there, and send yourself an email.
@@ -87,6 +103,6 @@ This isn't legal advice. Read the privacy page through: it's a starting point, a
 
 - It isn't a shop. A button can go to a payment link.
 - Forms and booking open on their own page. They aren't built into yours.
-- News and jobs are as they were when you last downloaded it.
+- News and jobs are as they were when you last published it.
 - You can't paste in code or move things anywhere you like.
 - The letters come from each visitor's own device, so they look a little different from one to the next.
