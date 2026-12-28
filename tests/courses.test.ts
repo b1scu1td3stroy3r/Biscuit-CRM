@@ -131,8 +131,13 @@ describe('the ready-made courses', () => {
     for (const s of c.sources) expect(s.url).toMatch(/^https:\/\//);
   });
   it('the ones about the law say where it comes from', () => {
-    for (const id of ['gdpr', 'scams']) expect(STARTER_COURSES.find((c) => c.id === id)!.sources.length).toBeGreaterThan(1);
+    for (const id of ['gdpr', 'scams', 'safety']) expect(STARTER_COURSES.find((c) => c.id === id)!.sources.length).toBeGreaterThan(1);
     expect(STARTER_COURSES.find((c) => c.id === 'gdpr')!.caution).toMatch(/legally qualified/);
+    expect(STARTER_COURSES.find((c) => c.id === 'safety')!.caution).toMatch(/no health and safety professional has checked it/);
+  });
+  it('nobody passes the safety one without the answers that save lives', () => {
+    const c = STARTER_COURSES.find((x) => x.id === 'safety')!, all = [...c.quiz, ...c.lessons.map((l) => l.check!)], right = (q: RegExp) => { const x = all.find((y) => q.test(y.q))!; return x.options[x.answer]; };
+    expect(right(/damaged cable/)).toBe('Switch off the power'); expect(right(/grey board/)).toMatch(/^Stop/); expect(right(/burn your hand/)).toMatch(/20 minutes/); expect(right(/bleach/)).toMatch(/harmful gas/); expect(right(/alarm goes off/)).toBe('Leave it'); expect(right(/serious danger/)).toMatch(/^Refuse/);
   });
   it('asks for the facts to be looked at again after a year', () => {
     expect(dueACheck({ checked: '2026-12-27' }, '2027-12-27')).toBe(false);
