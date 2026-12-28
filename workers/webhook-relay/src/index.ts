@@ -14,7 +14,7 @@ import { handleSurveyRequest } from '../../../packages/storage/src/surveyRelay';
 import { isTeam, TeamDesk, type TeamEnv } from '../../../packages/storage/src/teamRelay';
 import { RelayStore, type ObjectStorage } from '../../../packages/storage/src/relayStore';
 
-type Secrets = Omit<TeamEnv, 'RELAY_KV'>;
+type Secrets = Omit<TeamEnv, 'RELAY_KV'> & { STRIPE_WEBHOOK_SECRET?: string };
 interface Env extends Secrets {
   RELAY: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
 }
@@ -34,9 +34,9 @@ export class Relay {
   private relay: Secrets & { RELAY_KV: RelayStore };
   private chat: ChatDesk;
   private team: TeamDesk;
-  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN }: Env) {
+  constructor(private state: State, { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET }: Env) {
     this.store = new RelayStore(state.storage);
-    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, RELAY_KV: this.store };
+    this.relay = { SIGNING_SECRET, PULL_TOKEN, STORAGE_KEY, INBOUND_TOKEN, TURN_KEY_ID, TURN_KEY_API_TOKEN, STRIPE_WEBHOOK_SECRET, RELAY_KV: this.store };
     this.team = new TeamDesk(this.relay, { all: (tag) => state.getWebSockets(tag) });
     // Answered without waking this object, so a quiet connection costs nothing.
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));

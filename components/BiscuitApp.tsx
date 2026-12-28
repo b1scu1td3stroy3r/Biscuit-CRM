@@ -1927,7 +1927,7 @@ function Dashboard() {
 
       {/* Screen: Marketing (campaigns from your own mailbox) */}
       {viewMode === 'mailchimp' && (isMD || allowedTabs.includes('mailchimp')) && (
-        <MarketingDesk me={{ id: currentProfile?.id, name: currentProfile?.name || senderName || 'Marketing', department: isMD ? 'MD' : currentProfile?.department ?? department ?? 'Marketing' }} by={currentProfile?.name || senderName || 'Marketing'} contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
+        <MarketingDesk money={seesMoney} me={{ id: currentProfile?.id, name: currentProfile?.name || senderName || 'Marketing', department: isMD ? 'MD' : currentProfile?.department ?? department ?? 'Marketing' }} by={currentProfile?.name || senderName || 'Marketing'} contacts={contacts} onDataChanged={loadData} onOpenContact={setSelectedDealForDrawer} />
       )}
 
       {/* Screen: Org Roster Desk */}

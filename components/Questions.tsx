@@ -31,7 +31,6 @@ export const TOPICS: Topic[] = [
     { q: 'I’ve forgotten my passcode. Can you reset it?', a: 'No, nobody can. If you sign in with just your name, go back, use a different name and restore your latest backup.' },
     { q: 'Does it use AI, and does that see my data?', a: 'Some optional features do, such as writing down calls or suggesting a reply. They run on your own computer, and Biscuit doesn’t send your records to an AI company. They need an up-to-date browser and a large download. They can be wrong, so check what they write.' },
     { q: 'Does it work if Google, Microsoft or my internet goes down?', a: 'If Biscuit is already open, you can carry on working, and your changes are shared when the connection is back. You need the internet to open it, sign in, send email or use HMRC.' },
-    { q: 'How secure is it?', a: <>The whole code was audited on 27 December 2026 and every problem found was fixed. That was done within the project, not by an outside firm. The <a href={doc('threat-model.md')}>threat model</a> says what’s protected and what’s still open. Found something? <a href={SECURITY_REPORT_URL}>Report it privately</a>.</> },
   ] },
   { id: 'money', title: 'Money and tax', items: [
     { q: 'Can it send my VAT return to HMRC?', front: true, a: <>It’s built for Making Tax Digital, and HMRC’s test system has accepted its returns. To file real ones, your business <a href={doc('hmrc-own-credentials.md')}>registers its own application with HMRC</a> and adds it to Biscuit. Nobody has filed a real return this way yet, so keep your current way of filing for now. <a href={GUIDES.vat.path}>More about VAT and Biscuit</a>.</> },
@@ -47,7 +46,6 @@ export const TOPICS: Topic[] = [
     { q: 'Who in my team can see what?', a: <>Everyone who can open your shared folder or site can read nearly everything in it, whatever their role in Biscuit. Roles change the screens, not the access. Wages and HR requests aren’t shared, and private channels and locked details are encrypted. Share the folder only with people who should see it. <a href={doc('sync-and-access.md')}>More about access</a>.</> },
     { q: 'Why does Google say it hasn’t verified Biscuit?', a: <>Team sync needs a permission to see all the files in your Drive, and Google hasn’t reviewed Biscuit for that yet. Google may show a warning, and it limits how many people can accept it. If your business uses Google Workspace, your admin can mark Biscuit as trusted. The <a href="/privacy#google">privacy notice</a> lists every permission and what it’s for.</> },
     { q: 'Do I need an IT admin?', a: 'For team sync on Microsoft 365, yes: an admin approves Biscuit once and gives it one SharePoint site. Working alone, no.' },
-    { q: 'Is it ready for a large company?', a: 'Not yet. The biggest full test so far was nine people on Microsoft 365, using made-up data. Making it work for much bigger companies is being designed.' },
   ] },
   { id: 'moving', title: 'Moving in, and moving out', items: [
     { q: 'Can I move from Xero or QuickBooks?', front: true, a: <>You can bring your customers, invoices, products and opening balances across from their exported files. <a href={GUIDES.moving.path}>The guide</a> lists what to export and what doesn’t come across. Run both side by side until you’re happy the figures agree.</> },
@@ -59,7 +57,7 @@ export const TOPICS: Topic[] = [
     { q: 'Is it ready to run my business on?', a: <>Not on its own yet. It’s an early release, and no business has run on it for a full month. Use it alongside what you have now and keep your backups switched on. The <a href={`${REPO}#capability-register`}>capability register</a> says what’s been tested and what hasn’t.</> },
     { q: 'Who makes it?', a: <>Terry White, a Computing and IT student and ethical hacker. There’s no company behind it. <a href="/about">Read the story</a>.</> },
     { q: 'How do I get help?', a: <>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. One person answers, so there’s no promised reply time. Please don’t send customer or staff details.</> },
-    { q: 'How do I report a bug or suggest something?', a: <><a href={`${REPO}/issues/new/choose`}>Post it on GitHub</a>, or email if you don’t have an account there. GitHub posts are public, so leave out business and personal details.</> },
+    { q: 'How do I report a bug or suggest something?', a: <><a href={`${REPO}/issues/new/choose`}>Post it on GitHub</a>, or email if you don’t have an account there. GitHub posts are public, so leave out business and personal details. For a security problem, <a href={SECURITY_REPORT_URL}>report it privately</a> instead.</> },
   ] },
 ];
 
