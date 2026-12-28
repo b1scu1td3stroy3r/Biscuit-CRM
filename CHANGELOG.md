@@ -2,16 +2,14 @@
 
 ## Unreleased
 
-<<<<<<< HEAD
 **Questions and answers** (28 December 2026)
 - A new page answers what people ask before trying Biscuit: cost, where records live, VAT, teams, moving in and out, and what isn't ready yet. It's linked from every public page and from Help and support.
-=======
+
 **Paid tickets for events** (28 December 2026)
 - Charge for places at an event, by card, straight into your own Stripe account. **Deploy your relay again and add its Stripe webhook first.** ([guide](docs/events.md#taking-payment))
 - A place is kept for 30 minutes while someone pays. They see the total, who's selling and your refund terms before they do.
 - Biscuit lists who should be refunded, and why. You refund them in Stripe.
 - Put ticket sales and refunds in your books with one button.
->>>>>>> origin/main
 
 **Hide what things cost you** (28 December 2026)
 - Management → Who can see what: choose who can see cost prices and margins. They come off stock, quotes, jobs, recipes, purchase orders and suppliers' quotes for everyone else, who see "Hidden from you". ([guide](docs/field-permissions.md#hiding-what-things-cost))
