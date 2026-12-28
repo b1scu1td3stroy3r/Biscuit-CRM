@@ -11,6 +11,7 @@ import { db } from '../packages/storage/src/db';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { allPosted, byWhen, check, firstWords, IDEAS, isOurs, MAX_PICS, monthDays, moveMonth, NetId, netOf, NETS, notReady, results, SocialPic, SocialPost, stageOf, Stage, textFor } from '../packages/storage/src/socialPosts';
 import { addPic, deletePost, describePic, markPosted, newPost, removePic, savePost, setReady, undoPosted, useAgain as copyPost } from '../packages/storage/src/socialPostStore';
+import { newsFromPost } from '../packages/storage/src/websiteStore';
 import type { Visits } from '../packages/storage/src/visits';
 import { bookingLink, Enquiry, loadVisits } from '../packages/storage/src/webFormStore';
 import type { WebForm } from '../packages/storage/src/webForms';
@@ -128,13 +129,14 @@ function Editor({ start, d, onClose }: { start: SocialPost; d: Data; onClose: (i
 }
 
 function One({ p, d, by, now, visits, onBack, onEdit, onOpen }: { p: SocialPost; d: Data; by: string; now: string; visits: Visits[] | null; onBack: () => void; onEdit: () => void; onOpen: (id: string) => void }) {
-  const [error, setError] = useState(''), pics = d.pics.filter((x) => x.postId === p.id), stop = notReady(p, pics, d.forms), r = results(p, visits ?? [], d.enquiries), stage = stageOf(p, now);
+  const [said, setSaid] = useState(''), [error, setError] = useState(''), pics = d.pics.filter((x) => x.postId === p.id), stop = notReady(p, pics, d.forms), r = results(p, visits ?? [], d.enquiries), stage = stageOf(p, now);
   const act = async (f: () => Promise<unknown>) => { setError(''); try { await f(); } catch (e) { setError(why(e)); } };
   return (
     <section aria-label="Post" className="max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center gap-2"><button className={quiet} onClick={onBack}><ArrowLeft className="h-3.5 w-3.5" /> All posts</button>{!allPosted(p) && <button className={quiet} onClick={onEdit}>Change it</button>}<button className={quiet} onClick={() => act(async () => onOpen((await copyPost(p.id, by)).id))}>Use it again</button><button className={`${quiet} text-rose-300`} onClick={() => { if (window.confirm(Object.keys(p.posted).length ? 'Delete it from Biscuit? It stays wherever it was posted.' : 'Delete this post?')) act(async () => { await deletePost(p.id); onBack(); }); }}>Delete</button></div>
+      <div className="flex flex-wrap items-center gap-2"><button className={quiet} onClick={onBack}><ArrowLeft className="h-3.5 w-3.5" /> All posts</button>{!allPosted(p) && <button className={quiet} onClick={onEdit}>Change it</button>}<button className={quiet} onClick={() => act(async () => onOpen((await copyPost(p.id, by)).id))}>Use it again</button><button className={quiet} onClick={() => act(async () => { setSaid(''); const yes = pics.length > 0 && window.confirm(`Take its ${pics.length === 1 ? 'picture' : `${pics.length} pictures`} too?\n\nPress OK only if nobody’s in ${pics.length === 1 ? 'it' : 'them'}, or they’ve agreed to it being on your website. Press Cancel to take just the words.`), r = await newsFromPost(p.id, yes); setSaid(`It’s a draft under Website → News.${yes && r.left ? ` ${r.left === 1 ? 'One picture was' : `${r.left} pictures were`} left out: say what’s in each first.` : ''}`); })}>Make it website news</button><button className={`${quiet} text-rose-300`} onClick={() => { if (window.confirm(Object.keys(p.posted).length ? 'Delete it from Biscuit? It stays wherever it was posted.' : 'Delete this post?')) act(async () => { await deletePost(p.id); onBack(); }); }}>Delete</button></div>
       <p className="text-sm"><b className={STAGE[stage][1]}>{STAGE[stage][0]}</b> <span className="text-slate-400">{when(p)}</span></p>
       {!allPosted(p) && <div className={`${card} flex flex-wrap items-center justify-between gap-2 text-sm`}>{p.ready ? <><span className="text-emerald-300">Ready to go{p.readyBy && `, checked by ${p.readyBy}`}.</span><button className={quiet} onClick={() => act(() => setReady(p.id, false, by))}>Not ready after all</button></> : stop.length ? <ul className="space-y-1 text-amber-200">{stop.map((x) => <li key={x}>{x}</li>)}</ul> : <><span className="text-slate-300">Read it through. Is it right, and are you happy for everyone to see it?</span><button className={go} onClick={() => act(() => setReady(p.id, true, by))}><Check className="h-3.5 w-3.5" /> It’s ready</button></>}</div>}
+      {said && <p role="status" className="text-sm text-emerald-300">{said}</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {pics.length > 0 && <div className="flex flex-wrap gap-2">{pics.map((x, i) => <a key={x.id} href={x.data} download={`picture-${i + 1}.jpg`} title="Save this picture"><img src={x.data} alt={x.alt || `Picture ${i + 1}`} className="h-32 rounded-lg" /></a>)}</div>}
       {p.nets.map((n) => <PostIt key={n} p={p} net={n} pics={pics} d={d} by={by} act={act} />)}

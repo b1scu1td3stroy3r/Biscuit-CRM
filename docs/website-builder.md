@@ -1,6 +1,6 @@
 # A website for your business: design
 
-**Status, 27 December 2026: agreed, all eight decisions as suggested. Part 1 is built: see [Your own website](website.md). The rest isn't.**
+**Status, 27 December 2026: agreed, all eight decisions as suggested. Parts 1 and 2 are built: see [Your own website](website.md). The rest isn't.**
 
 Make a proper website in Biscuit: a home page, ordinary pages with a menu and pictures, news, and events people can book. It becomes plain files that you own and put on your own hosting. Nothing is hosted by Biscuit, and it's free apart from your own web address.
 

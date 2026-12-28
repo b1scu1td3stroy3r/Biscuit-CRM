@@ -74,7 +74,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Making:** recipes for what you make, parts kept and used up as you go, what to order or make next, when it could be ready, and what each one really cost. See [making.md](docs/making.md).
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
-- **Your own website:** pages, pictures, prices and opening hours, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
+- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
 - **Social media posts:** write, check and plan them for eight networks, then post them yourself. See [social-posts.md](docs/social-posts.md).
 - **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
