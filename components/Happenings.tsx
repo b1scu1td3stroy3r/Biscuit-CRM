@@ -7,17 +7,17 @@ import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, Copy, ExternalLink, Mail, Plus, Printer, RefreshCw } from 'lucide-react';
-import { here } from '../packages/storage/src/country';
+import { here, taxWord, TaxWord } from '../packages/storage/src/country';
 import { printHtml } from '../lib/printWindow';
 import { db } from '../packages/storage/src/db';
-import { fillMail, Guest, Happening, MailKind, mailFor, MAILS, MAX_EACH, MAX_PLACES, money, paidWords, placesOf, priceOf, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken, toPublic, upcoming, cleanHappening } from '../packages/storage/src/happenings';
+import { fillMail, Guest, Happening, MailKind, mailFor, MAILS, MAX_EACH, MAX_PLACES, money, paidWords, placesOf, priceOf, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken, toPublic, upcoming, cleanHappening, asksLeisure, ticketCode } from '../packages/storage/src/happenings';
 import { addGuest, ByHand, cancelHappening, checkPayments, deleteHappening, givePlace, newHappening, publishHappening, removeGuest, saveHappening, setCame, syncGuests, writeToGuests } from '../packages/storage/src/happeningStore';
 import { isEmail } from '../packages/storage/src/mailer';
 import { loadRelaySettings } from '../packages/storage/src/relayClient';
 import { bookTickets, inStripe, sellerNow, setRefunded, ticketMoney, TicketMoney } from '../packages/storage/src/ticketStore';
-import { VAT_CODES, VatCode } from '../packages/storage/src/vat';
+import { VAT_CODES, VatCode, codesFor } from '../packages/storage/src/vat';
 import { esc } from '../packages/storage/src/webForms';
-import { booksInPounds } from '../packages/storage/src/homeCurrency';
+import { booksInPounds, home, homeUnit, takesCards, ukTax } from '../packages/storage/src/homeCurrency';
 import { useStripeAccount } from './StripeConnection';
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-hidden';
@@ -57,7 +57,7 @@ function Editor({ start, onClose }: { start: Happening; onClose: (id?: string) =
   const [details, setDetails] = useState(start); useEffect(() => { sellerNow().then((x) => { setDetails((d) => ({ ...d, ...x })); }, () => {}); }, []);
   const full = useMemo(() => ({ ...h, seller: details.seller, vat: details.vat }), [h, details]);
   const { happening, problems: basic } = useMemo(() => cleanHappening(toPublic(full), Date.now()), [full]);
-  const problems = [...basic, ...(h.price && h.leisure === undefined ? ['Say whether it’s a leisure event.'] : []), ...(h.price && stripe && !stripe.connected ? ['Connect your Stripe account, under Finance.'] : [])];
+  const problems = [...basic, ...(h.price && h.leisure === undefined && asksLeisure() ? ['Say whether it’s a leisure event.'] : []), ...(h.price && stripe && !stripe.connected ? ['Connect your Stripe account, under Finance.'] : [])];
   const page = useMemo(() => (basic.length ? '<p style="font:16px system-ui;padding:2rem">Fill in the details to see the page.</p>' : renderBooking(happening, [], {})), [happening, basic]), [shown, setShown] = useState(page);
   // Waits for a pause in the typing: changed while it's still loading, a frame can keep the old page.
   useEffect(() => { const t = setTimeout(() => setShown(page), 250); return () => clearTimeout(t); }, [page]);
@@ -75,15 +75,15 @@ function Editor({ start, onClose }: { start: Happening; onClose: (id?: string) =
           <label className={label}>About it<textarea rows={5} className={input} maxLength={4000} value={h.about} onChange={(e) => set({ about: e.target.value })} /></label>
           <div className="grid gap-3 sm:grid-cols-3">{number('places', 'Places', MAX_PLACES)}{number('most', 'Most for one person', MAX_EACH)}{number('closeHours', 'Stop booking, hours before', 336, 0)}</div>
           <fieldset className="space-y-3 rounded-xl border border-slate-800 p-3"><legend className="px-1 text-xs font-bold text-slate-200">What it costs</legend>
-            <div className="flex flex-wrap gap-4 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="radio" name="cost" checked={h.price === 0 || h.price === undefined} onChange={() => { setCost(''); set({ price: 0 }); }} />Free</label><label className="flex items-center gap-2"><input type="radio" name="cost" disabled={!booksInPounds() && !h.price} checked={!!h.price || Number.isNaN(h.price)} onChange={() => set({ price: h.price || NaN })} />Paid, by card</label></div>
-            {!booksInPounds() && <p className="text-xs text-slate-400">Selling tickets only works for companies that keep their books in pounds, for now.</p>}
+            <div className="flex flex-wrap gap-4 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="radio" name="cost" checked={h.price === 0 || h.price === undefined} onChange={() => { setCost(''); set({ price: 0 }); }} />Free</label><label className="flex items-center gap-2"><input type="radio" name="cost" disabled={!takesCards() && !h.price} checked={!!h.price || Number.isNaN(h.price)} onChange={() => set({ price: h.price || NaN })} />Paid, by card</label></div>
+            {!takesCards() && <p className="text-xs text-slate-400">Tickets can’t be sold in {home()} yet.</p>}
             {(!!h.price || Number.isNaN(h.price)) && <>
-              <label className={label}>Price for one place, in pounds{details.vat ? ', including VAT' : ''}<input inputMode="decimal" className={input} value={cost} placeholder="10.00" onChange={(e) => { const v = e.target.value; setCost(v); set({ price: /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v) * 100) : NaN }); }} /><span className="block text-slate-400">This has to be everything they’ll pay. You can’t add a booking fee later.</span></label>
-              {details.vat && <label className={label}>VAT<select className={input} value={h.vatCode ?? 'standard'} onChange={(e) => set({ vatCode: e.target.value as VatCode })}>{VAT_CODES.filter((c) => ['standard', 'reduced', 'zero', 'exempt'].includes(c.code)).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>}
-              <label className={label}>Is it a leisure event?<select className={input} value={h.leisure === undefined ? '' : h.leisure ? 'yes' : 'no'} onChange={(e) => set({ leisure: e.target.value === '' ? undefined : e.target.value === 'yes' })}><option value="">Choose…</option><option value="yes">Yes: a show, party, tour, tasting or the like</option><option value="no">No, or I’m not sure: a course, training or a talk for work</option></select><span className="block text-slate-400">By law, people can change their mind for 14 days about most things they buy online. Leisure events on a set date are let off. If you’re not sure, choose No.</span></label>
-              <label className={label}>Can people cancel for a refund?<select className={input} value={h.refundDays ?? ''} onChange={(e) => set({ refundDays: e.target.value === '' ? null : Number(e.target.value) })}><option value="">{h.leisure === false ? 'Only in those 14 days' : 'No'}</option>{[0, 1, 2, 7, 14, 28].map((n) => <option key={n} value={n}>{n === 0 ? 'Up to when it starts' : `Up to ${n} ${n === 1 ? 'day' : 'days'} before`}</option>)}</select></label>
+              <label className={label}>Price for one place{booksInPounds() ? ', in pounds' : ` (${homeUnit()})`}{details.vat && `, including ${taxWord()}`}<input inputMode="decimal" className={input} value={cost} placeholder="10.00" onChange={(e) => { const v = e.target.value; setCost(v); set({ price: /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v) * 100) : NaN }); }} /><span className="block text-slate-400">This has to be everything they’ll pay. You can’t add a booking fee later.</span></label>
+              {details.vat && <label className={label}>{TaxWord()}<select className={input} value={ticketCode(h)} onChange={(e) => set({ vatCode: e.target.value as VatCode })}>{(ukTax() ? VAT_CODES.filter((c) => ['standard', 'reduced', 'zero', 'exempt'].includes(c.code)) : codesFor(ticketCode(h)).filter((c) => c.code !== 'outside_scope')).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>}
+              {asksLeisure() ? <label className={label}>Is it a leisure event?<select className={input} value={h.leisure === undefined ? '' : h.leisure ? 'yes' : 'no'} onChange={(e) => set({ leisure: e.target.value === '' ? undefined : e.target.value === 'yes' })}><option value="">Choose…</option><option value="yes">Yes: a show, party, tour, tasting or the like</option><option value="no">No, or I’m not sure: a course, training or a talk for work</option></select><span className="block text-slate-400">By law, people can change their mind for 14 days about most things they buy online. Leisure events on a set date are let off. If you’re not sure, choose No.</span></label> : <p className="text-xs text-amber-200">Biscuit doesn’t know your country’s rules on refunds. Check what you have to offer before you choose.</p>}
+              <label className={label}>Can people cancel for a refund?<select className={input} value={h.refundDays ?? ''} onChange={(e) => set({ refundDays: e.target.value === '' ? null : Number(e.target.value) })}><option value="">{h.leisure === false && asksLeisure() ? 'Only in those 14 days' : 'No'}</option>{[0, 1, 2, 7, 14, 28].map((n) => <option key={n} value={n}>{n === 0 ? 'Up to when it starts' : `Up to ${n} ${n === 1 ? 'day' : 'days'} before`}</option>)}</select></label>
               {stripe && !stripe.connected && <p className="text-xs text-amber-200">Connect your Stripe account under Finance first. People pay you directly.</p>}{stripe?.connected && stripe.mode === 'test' && <p className="text-xs text-amber-200">Stripe is in test mode, so nobody can really pay. Test payments never go in your books.</p>}
-              <p className="text-xs text-slate-400">People see your business address, email and phone before they pay, as the law asks. If you work from home, that’s your home address.</p>
+              <p className="text-xs text-slate-400">People see your business address, email and phone before they pay{asksLeisure() && ', as the law asks'}. If you work from home, that’s your home address.</p>
             </>}
           </fieldset>
           <label className="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" className="mt-1" checked={h.waiting} onChange={(e) => set({ waiting: e.target.checked })} />Have a waiting list when it’s full</label>

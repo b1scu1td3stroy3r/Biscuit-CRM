@@ -101,6 +101,12 @@ export async function knowsZones(s: RelaySettings, fetchImpl: typeof fetch): Pro
   if ((await askRelay(s, '/visits', { method: 'GET' }, fetchImpl, old))?.zones !== true) throw new Error(old);
 }
 
+/** The same for a price: an older relay would put a pound sign on it. */
+export async function knowsCurrencies(s: RelaySettings, fetchImpl: typeof fetch): Promise<void> {
+  const old = `Your relay is an older version that only knows pounds, so customers would see the wrong price. Deploy it again, then publish.`;
+  if ((await askRelay(s, '/visits', { method: 'GET' }, fetchImpl, old))?.currencies !== true) throw new Error(old);
+}
+
 /** Saves the form and puts it live. */
 export async function publishForm(f: WebForm, fetchImpl: typeof fetch = fetch, now = new Date().toISOString()): Promise<WebForm> {
   const { form, problems } = cleanForm(f.booking ? { ...f, booking: { ...f.booking, zone: undefined, country: undefined, ...clockHere() } } : f);

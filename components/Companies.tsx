@@ -130,7 +130,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
                 <button disabled={!!busy || !name.trim()} className={`${button} flex items-center gap-1 whitespace-nowrap bg-amber-500 text-slate-950 hover:bg-amber-400`}>{busy === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add and open</button>
               </div>
               <CountryFields where={where} currency={currency} clock={clock} onChange={(w, c, z) => { setWhere(w); setCurrency(c); setClock(z); }} />
-              {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS, paid tickets, online subscriptions and the customer portal aren’t there either{cardCurrency(currency) ? '' : ', and Biscuit can’t take card payments in that currency'}. You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
+              {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS, online subscriptions and the customer portal aren’t there either{cardCurrency(currency) ? '' : ', and Biscuit can’t take card payments in that currency'}. You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
               <p className="text-xs text-slate-400">It starts empty, with the same passcode if you have one. Set up its backups, and encryption if you use it, before you put real records in.</p>
             </form>
             <div className="space-y-2">

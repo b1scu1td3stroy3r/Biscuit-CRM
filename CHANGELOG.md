@@ -33,6 +33,18 @@
 - **Read aloud** was tried with a real Windows voice. It no longer reads out the filter buttons above a list.
 - The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
 
+**Search results and shared links** (28 December 2026)
+- Sharing About, Questions, Accessibility, Privacy or Terms now shows that page's own title and address, not the front page's. Titles and descriptions say more about what's on each page.
+- The question about using Biscuit outside the UK now covers other countries, currencies and your own tax rates.
+
+**Sell event tickets in your own currency** (28 December 2026)
+- [Paid events](docs/events.md#in-another-currency) now work in the currency your company keeps its books in, not only pounds. Dollars say whose they are, such as "$20 CAD".
+- **Outside the UK, deploy your relay again first.** An older one would show a $20 ticket as £20, so Biscuit won't publish to it.
+- The tax in a ticket is one of your own rates, and goes in the books under its own name.
+- Whether it's a leisure event is only asked where that rule applies. Elsewhere, Biscuit says it doesn't know your refund rules.
+- A sale goes in the books on the business's own day. A ticket bought in Auckland in the morning used to count the day before.
+- It hasn't been tried with a real Stripe account.
+
 **The right tax year, and fewer British words, outside the UK** (28 December 2026)
 - **Profit this tax year** now starts when your country's tax year does: 1 January in Ireland, the US and Canada, 1 July in Australia and 1 April in New Zealand. It started on 6 April for everyone, so the figure covered the wrong months.
 - **Reports, budgets and questions about "this year"** start in the same month until you choose another under Budgets.

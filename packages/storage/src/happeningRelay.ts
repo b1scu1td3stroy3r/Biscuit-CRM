@@ -22,7 +22,7 @@
 import { calendarFile } from './booking';
 import { CORS, hasPullToken, hmacHex, json, newEventId, sealEvent, SealedEvent, timingSafeEqualStr, verifySignature } from './edgeWorkerRelay';
 import { addressKey, DAY, FormEnv, FormStorage, html, newToken, PER_ADDRESS, PER_ADDRESS_SECONDS, PER_FORM_DAY, TOKEN_MAX_SECONDS, tokenState } from './formRelay';
-import { clockName, bookingForm, cleanHappening, goodId, Held, HOLD_MS, howFull, howMany, keeps, MAX_EACH, MAX_HAPPENINGS, money, OFFER_MS, placeFor, placesOf, PublicHappening, refundDue, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken } from './happenings';
+import { clockName, bookingForm, cleanHappening, goodId, Held, HOLD_MS, howFull, howMany, inFull, keeps, MAX_EACH, MAX_HAPPENINGS, money, OFFER_MS, placeFor, placesOf, PublicHappening, refundDue, refundWords, renderBooking, sayUntil, sayWhen, sellerWords, taken, withTax } from './happenings';
 import { checkAnswers, esc, renderMessage } from './webForms';
 
 export interface Row { key: string; value: string }
@@ -31,7 +31,7 @@ export interface HappeningStorage extends FormStorage {
   together<T>(prefix: string, work: (rows: Row[], also: string | null) => { set?: [key: string, value: string, ttlSeconds: number][]; drop?: string[]; out: T }, also?: string): Promise<T>;
 }
 export type HappeningEnv = Omit<FormEnv, 'RELAY_KV'> & { RELAY_KV: HappeningStorage; /** From Stripe, for POST /stripe. Without it there are no paid tickets. */ STRIPE_WEBHOOK_SECRET?: string };
-/** Pence. */
+/** Pence, or cents. */
 export interface Paid { id: string; pi?: string; amount: number; at: string; test?: boolean }
 export interface Kept extends Held { at: string; hand?: boolean; data: SealedEvent;
   /** What it costs, where to pay, and when the event was when they booked. */
@@ -49,9 +49,11 @@ const ttlOf = (e: PublicHappening, g: Pick<Kept, 's' | 'until' | 'paid'>, now: n
 const readPaid = (p: any): Paid | null => (SESSION.test(String(p?.id)) && Number.isInteger(p.amount) && p.amount > 0 && !Number.isNaN(Date.parse(p.at)) ? { id: p.id, amount: p.amount, at: new Date(p.at).toISOString(), ...(/^pi_[A-Za-z0-9]{8,64}$/.test(String(p.pi)) ? { pi: p.pi } : {}), ...(p.id.startsWith('cs_test_') ? { test: true } : {}) } : null);
 
 /** Puts a payment against its booking. Told twice, it counts once. Money that can't go on one is kept to one side, never lost. */
-export async function settle(kv: HappeningStorage, id: string, gid: string, paid: Paid, now: number): Promise<'none' | 'had' | 'in' | 'over' | 'off' | 'loose'> {
-  return kv.together<'none' | 'had' | 'in' | 'over' | 'off' | 'loose'>(`hg:${id}:`, (rows, def) => {
+export async function settle(kv: HappeningStorage, id: string, gid: string, paid: Paid, now: number, currency?: string): Promise<'none' | 'had' | 'in' | 'over' | 'off' | 'loose' | 'foreign'> {
+  return kv.together<'none' | 'had' | 'in' | 'over' | 'off' | 'loose' | 'foreign'>(`hg:${id}:`, (rows, def) => {
     if (!def) return { out: 'none' };
+    // Its payment pages are only ever in its own currency, so this isn't for a place.
+    if (currency !== undefined && currency !== ((JSON.parse(def) as PublicHappening).currency ?? 'gbp')) return { out: 'foreign' };
     const e = JSON.parse(def) as PublicHappening, all = read(rows), mine = all.find((r) => r.key === `hg:${id}:${gid}`), g = mine?.g;
     if (all.some((r) => r.g.paid?.id === paid.id)) return { out: 'had' };
     if (!g || g.paid || g.due !== paid.amount || (g.s !== 'pay' && g.s !== 'off')) return { set: [[`hl:${id}:${paid.id}`, JSON.stringify({ ...paid, guest: g ? gid : '' } satisfies Loose), ttlOf(e, { s: 'in' }, now)]], out: 'loose' };
@@ -84,7 +86,7 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
   if (what !== undefined) {
     const m = what.match(REF);
     if (!m || !timingSafeEqualStr(m[2], await guestSeal(env.STORAGE_KEY, id, m[1]))) return say('That link isn’t right', 'Check you have all of it.', 404);
-    const text = await kv.get(all + m[1]), mine = text ? (JSON.parse(text) as Kept) : null, back = !!mine?.paid && refundDue(e, Date.parse(mine.paid.at), mine.start ?? e.start, now), sum = mine?.paid ? money(mine.paid.amount) : '';
+    const text = await kv.get(all + m[1]), mine = text ? (JSON.parse(text) as Kept) : null, back = !!mine?.paid && refundDue(e, Date.parse(mine.paid.at), mine.start ?? e.start, now), sum = mine?.paid ? money(mine.paid.amount, e) : '';
     if (!mine || (mine.s === 'off' && !mine.paid)) return say('This booking has gone', 'It was cancelled.', 404, e.cancelled || now > e.closes ? '' : `<p><a href="/e/${id}">See the event</a></p>`);
     if (request.method === 'POST') {
       if (now > e.end) return say('It’s over', 'This event has been, so there’s nothing to cancel.', 409);
@@ -97,7 +99,7 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
         const { until: _, ...rest } = r.g, next: Kept = { ...rest, s: 'off', ...(r.g.paid && refundDue(e, Date.parse(r.g.paid.at), r.g.start ?? e.start, now) ? { refund: true } : {}) };
         return { set: [[r.key, JSON.stringify(next), ttlOf(e, next, now)]], out: next };
       });
-      return say('Your booking is cancelled', `Thanks for letting us know.${paidNow?.paid ? ` ${paidNow.refund ? `${e.business} will refund your ${money(paidNow.paid.amount)}.` : 'It was too late for a refund.'}` : ''}`, 200);
+      return say('Your booking is cancelled', `Thanks for letting us know.${paidNow?.paid ? ` ${paidNow.refund ? `${e.business} will refund your ${money(paidNow.paid.amount, e)}.` : 'It was too late for a refund.'}` : ''}`, 200);
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405);
     if (e.cancelled) return say('This event is cancelled', `${e.title}\n${when}\n\n${mine.paid && (mine.s !== 'off' || mine.refund) ? `${e.business} will refund your ${sum}. ` : ''}You don’t need to do anything.`, 200);
@@ -106,8 +108,8 @@ export async function handleHappeningRequest(request: Request, env: HappeningEnv
     if (mine.s === 'pay') {
       const live = keeps(mine, now), drop = `<form method="post"><button type="submit" class="q">I don’t want ${mine.n === 1 ? 'it' : 'them'}</button></form>`;
       if (!live) return say('Your place has gone back', `${e.title}\n${when}\n\nIt was only kept until ${sayUntil(mine.until ?? now, now, e)}. If you’ve just paid, look at this page again in a minute.`, 200, now > e.closes ? '' : `<p><a href="/e/${id}">Book again</a></p>`);
-      return say('Check it, then pay', `${e.title}\n${when}\n${e.where}\n\n${placesOf(mine.n)}: ${money(mine.due ?? 0)} in total${e.vat ? ', including VAT' : ''}. There’s nothing more to add.\n\nKept for you until ${sayUntil(mine.until ?? now, now, e)}. After that somebody else can have ${mine.n === 1 ? 'it' : 'them'}.\n\n${refundWords(e)}\n\n${sellerWords(e)}`, 200,
-        `<p><a href="${esc(`${mine.url}?client_reference_id=${m[1]}`)}" style="display:inline-block;padding:.8rem 1.4rem;border-radius:.5rem;background:#111827;color:#fff;font-weight:600;text-decoration:none">Pay ${money(mine.due ?? 0)} by card</a></p><p>You’ll pay on Stripe’s page. Keep this page’s address: it’s your booking.</p>${drop}`);
+      return say('Check it, then pay', `${e.title}\n${when}\n${e.where}\n\n${placesOf(mine.n)}: ${inFull(mine.due ?? 0, e)} in total${withTax(e)}. There’s nothing more to add.\n\nKept for you until ${sayUntil(mine.until ?? now, now, e)}. After that somebody else can have ${mine.n === 1 ? 'it' : 'them'}.\n\n${refundWords(e)}\n\n${sellerWords(e)}`, 200,
+        `<p><a href="${esc(`${mine.url}?client_reference_id=${m[1]}`)}" style="display:inline-block;padding:.8rem 1.4rem;border-radius:.5rem;background:#111827;color:#fff;font-weight:600;text-decoration:none">Pay ${money(mine.due ?? 0, e)} by card</a></p><p>You’ll pay on Stripe’s page. Keep this page’s address: it’s your booking.</p>${drop}`);
     }
     if (url.searchParams.get('file') === '1' && mine.s === 'in') return new Response(calendarFile({ id: m[1], start: e.start, end: e.end, title: e.title, where: e.where, now, link: `${url.origin}/e/${id}/${what}` }), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="event.ics"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
     const cancel = now > e.end ? '' : `<p>Keep this page’s address: it’s how you can cancel.${mine.paid ? ` ${back ? `If you cancel now, you’ll get your ${sum} back.` : 'If you cancel now, you won’t get your money back.'}` : ''}</p><form method="post"><button type="submit" class="q">${mine.s !== 'in' ? 'Leave the waiting list' : mine.paid && !back ? 'Cancel without a refund' : 'Cancel this booking'}</button></form>`;
@@ -253,7 +255,8 @@ async function fromStripe(request: Request, env: HappeningEnv, now: number): Pro
   let ev: any;
   try { ev = JSON.parse(body); } catch { return json({ error: 'That couldn’t be read.' }, 400); }
   const s = ev?.data?.object, id = String(s?.metadata?.event ?? '');
-  if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev?.type) || s?.payment_status !== 'paid' || s.currency !== 'gbp' || !goodId(id)) return json({ ignored: true });
+  if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev?.type) || s?.payment_status !== 'paid' || !goodId(id)) return json({ ignored: true });
   const paid = readPaid({ id: s.id, pi: s.payment_intent, amount: s.amount_total, at: new Date((Number(ev.created) || now / 1000) * 1000).toISOString() });
-  return json(paid ? { settled: await settle(env.RELAY_KV, id, String(s.client_reference_id ?? ''), paid, now) } : { ignored: true });
+  const settled = paid && (await settle(env.RELAY_KV, id, String(s.client_reference_id ?? ''), paid, now, String(s.currency)));
+  return json(settled && settled !== 'foreign' ? { settled } : { ignored: true });
 }
