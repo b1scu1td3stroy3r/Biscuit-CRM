@@ -7,6 +7,10 @@
 - It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
 - Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
 
+**Team sync through Google Drive is off for now** (28 December 2026)
+- Biscuit no longer asks Google for access to your whole Drive, so Google can check and approve the rest of it. Sign-in, backups, calendar and email carry on as before.
+- If you were sharing through Google Drive, Biscuit says it's paused. Your records stay on each device. To carry on sharing, choose SharePoint or a shared folder in Tools → Team sync. ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync))
+
 **Find companies to sell to** (28 December 2026)
 - Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
 - It marks companies that are customers already and won't add one twice.

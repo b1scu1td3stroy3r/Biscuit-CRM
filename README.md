@@ -117,7 +117,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
   - **Biscuit Intelligence:** calls written down on your own computer, marked on your own scorecard, with coaching, prompts during the call, deals at risk, a library of best calls and team progress. Private until you share it. See [call-intelligence.md](docs/call-intelligence.md).
 - **Backups:** full, verified copies to your own Google Drive or OneDrive, with restore into a fresh browser.
   - **Encryption, if you turn it on:** your passphrase or a printed recovery key opens them, and nothing else does. See [encrypted-backups.md](docs/encrypted-backups.md).
-- **Team sync (beta):** colleagues share records through a Google Drive folder, a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
+- **Team sync (beta):** colleagues share records through a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
 
 ## Capability register
@@ -274,7 +274,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | :--- | :--- |
 | Your business records | This browser (IndexedDB), with verified backups to your own Google Drive, OneDrive, folder or server |
 | The sample business | This browser only, in a database of its own. It can't be backed up or shared, and it's deleted when you leave |
-| Shared records, when team sync is on | Also a Google Drive folder, a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
+| Shared records, when team sync is on | Also a SharePoint site, a shared folder or your own server, readable by whoever has access to it |
 | Call recordings and documents | Your Google Drive or OneDrive |
 | What was said on calls | This browser, for 90 days unless you change it, and your backups. In the team's shared space only if you share that call |
 | Sign-in tokens for Google, Microsoft and HMRC | Encrypted, in HttpOnly cookies the page can't read |
@@ -302,7 +302,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 
 | Service | What it does | Needs |
 | :--- | :--- | :--- |
-| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email, team sync | Google OAuth client |
+| Google Workspace or Gmail | Sign-in, Drive backups, Calendar, sending email. Team sync only on a copy you run yourself ([why](docs/sync-and-access.md#1-google-drivefile-cant-do-team-sync)) | Google OAuth client |
 | Microsoft 365 or Outlook | Sign-in, OneDrive backups in Biscuit's own app folder, Outlook calendar, sending email, team sync through SharePoint | Entra ID app |
 | HMRC (MTD VAT) | VAT periods, returns, liabilities and payments, with fraud prevention headers | Biscuit's Developer Hub app for the sandbox; to file real returns, each business adds its own in-house HMRC application in Finance → Tax & HMRC. See [docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md) |
 | Companies House | Company search and details | `COMPANIES_HOUSE_API_KEY` |

@@ -9,6 +9,7 @@
 // every flagged permission; Google keeps earlier grants (include_granted_scopes).
 
 import { refreshCookieOptions } from './authCookies';
+import { googleTeamSyncOn } from '../packages/storage/src/googleTeamSync';
 
 export type Provider = 'google' | 'microsoft';
 export type Extra = 'mail' | 'team';
@@ -21,6 +22,9 @@ export const EXTRA_SCOPES: Record<Extra, Record<Provider, string>> = {
   // site an admin has granted Biscuit, intersected with the person's own access.
   team: { google: 'https://www.googleapis.com/auth/drive', microsoft: 'Sites.Selected' },
 };
+
+/** Whether this copy of Biscuit asks for, and uses, a permission at all. */
+const offered = (e: Extra, provider: Provider) => !(e === 'team' && provider === 'google') || googleTeamSyncOn();
 
 const COOKIE_SUFFIX: Record<Provider, string> = { google: 'google', microsoft: 'ms' };
 export function extraCookie(extra: Extra, provider: Provider): string {
@@ -37,12 +41,12 @@ export function grantedExtras(provider: Provider, scope: string | undefined): Re
     const want = s.toLowerCase();
     return granted.some(g => g === want || (provider === 'microsoft' && g.endsWith('/' + want)));
   };
-  return { mail: has(EXTRA_SCOPES.mail[provider]), team: has(EXTRA_SCOPES.team[provider]) };
+  return { mail: has(EXTRA_SCOPES.mail[provider]), team: offered('team', provider) && has(EXTRA_SCOPES.team[provider]) };
 }
 
 /** Extras to ask for: those in the query (?mail=1&team=1) plus any already granted (flag cookies). */
 export function wantedExtras(provider: Provider, query: URLSearchParams | null, cookie: (name: string) => string | undefined): Extra[] {
-  return EXTRAS.filter(e => query?.get(e) === '1' || cookie(extraCookie(e, provider)) === '1');
+  return EXTRAS.filter(e => offered(e, provider)).filter(e => query?.get(e) === '1' || cookie(extraCookie(e, provider)) === '1');
 }
 
 export function scopeWith(base: string, provider: Provider, extras: Extra[]): string {
