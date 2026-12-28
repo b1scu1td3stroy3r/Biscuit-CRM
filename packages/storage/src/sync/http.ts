@@ -34,6 +34,14 @@ export function parseBatchFileName(name: string): { deviceId: string; seq: numbe
   return m ? { deviceId: m[1], seq: Number(m[2]) } : null;
 }
 
+/** Summaries are named summary_<device>_<up to>_<part>_<parts>.json. */
+export const summaryFileName = (s: { deviceId: string; upTo: number; part: number; parts: number }) => `summary_${s.deviceId}_${String(s.upTo).padStart(9, '0')}_${s.part}_${s.parts}.json`;
+const SUMMARY_NAME = /^summary_([A-Za-z0-9-]{1,64})_(\d{9})_(\d{1,4})_(\d{1,4})\.json$/;
+export function parseSummaryFileName(name: string): { deviceId: string; upTo: number; part: number; parts: number } | null {
+  const m = SUMMARY_NAME.exec(name);
+  return m && Number(m[2]) > 0 && Number(m[3]) > 0 && Number(m[3]) <= Number(m[4]) ? { deviceId: m[1], upTo: Number(m[2]), part: Number(m[3]), parts: Number(m[4]) } : null;
+}
+
 /** Device IDs end up in file names and queries, so only safe characters are allowed. */
 export const safeDeviceId = (id: string) => /^[A-Za-z0-9-]{1,64}$/.test(id);
 

@@ -9,6 +9,11 @@
 - Finance isn't covered: bills and the accounts still say what each supplier was paid.
 - Everyone needs the new version before anything more can be locked.
 
+**Joining a busy team reads about a tenth of the files** (28 December 2026)
+- Each computer now and then sums up its own changes in one file. Someone new starts from those, then reads only what came after, instead of every change ever made. In a simulated team of 50 with two months of history that was 2,900 files instead of 27,400.
+- It works on Google Drive and SharePoint. Shared folders and WebDAV servers still read every file.
+- Existing teams need nothing doing: each computer catches up the next few times it syncs. Someone on an older version carries on as before.
+
 **Events people can book** (28 December 2026)
 - Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
 - Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.

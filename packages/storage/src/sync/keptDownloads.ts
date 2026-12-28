@@ -51,6 +51,10 @@ export class KeptDownloads implements ChangeLogStore {
   appendBatch(spaceId: string, batch: ChangeBatch): Promise<Result<BatchRef>> { return this.store.appendBatch(spaceId, batch); }
   listBatches(spaceId: string): Promise<Result<BatchRef[]>> { return this.store.listBatches(spaceId); }
 
+  // Summaries are few and large, so they aren't kept. Left out if the storage doesn't do them.
+  get listSummaries() { return this.store.listSummaries?.bind(this.store); }
+  get readSummary() { return this.store.readSummary?.bind(this.store); }
+
   /**
    * Only ever asked for files the storage has just listed, so one that's been
    * taken away or refused isn't used. The author is part of the key: a file from
