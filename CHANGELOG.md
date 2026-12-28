@@ -7,6 +7,11 @@
 - It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
 - Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
 
+**A respect at work course to start from** (28 December 2026)
+- Bullying, discrimination and sexual harassment in six short lessons and a quiz: what they are, what to do if it happens to you or you see it, and what to do if someone says it's you. ([guide](docs/courses.md))
+- It includes the harassment rules that changed on 30 October 2026, and asks for two people staff can tell, in case one is the problem.
+- It lists the official pages it's based on. Nobody legally qualified has checked it.
+
 **Find local businesses, with phone numbers** (28 December 2026)
 - Marketing → Find businesses → **Places near you**: shops, offices and workshops where they really are, often with a phone number or website, and sole traders too. Search near a town or postcode. ([guide](docs/finding-businesses.md))
 - It's free, from OpenStreetMap. Volunteers make it, so it's patchy for tradespeople who work from home.
