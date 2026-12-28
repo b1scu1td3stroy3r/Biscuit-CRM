@@ -9,7 +9,7 @@
 
 **Working alone?** Biscuit opens on a simple view: Customers, Quotes, Invoices, Money and Tasks, on a computer or a phone. The rest is under **More**, and **More → Show everything** turns on every department's screens.
 
-> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: a whole sale has passed from lead to bank with nine people on Microsoft 365, and from lead to payment with two on Google, and an accountant has reviewed the VAT rules, exchange gains and losses and the ledger, all on made-up data. The first outside business started a pilot on 26 December 2026. Card payments work with Stripe's test accounts. Still to prove: a full month of real use, a real VAT return and a card payment with real money. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
+> **Status: v0.2.0, early release.** Biscuit is free and in active development. It isn't ready to be a business's only system of record yet: a whole sale has passed from lead to bank with nine people on Microsoft 365, and from lead to payment with two on Google, and someone other than the developer has reviewed the VAT rules, exchange gains and losses and the ledger, all on made-up data. The first outside business started a pilot on 26 December 2026. Card payments work with Stripe's test accounts. Still to prove: a full month of real use, a real VAT return and a card payment with real money. Keep your Google Drive or OneDrive backups switched on and your current systems running alongside. The [capability register](#capability-register) says exactly what has and hasn't been proven.
 
 ## The idea
 
@@ -74,7 +74,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Making:** recipes for what you make, parts kept and used up as you go, what to order or make next, when it could be ready, and what each one really cost. See [making.md](docs/making.md).
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
-- **Your own website:** pages, pictures, prices and opening hours, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
+- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
 - **Social media posts:** write, check and plan them for eight networks, then post them yourself. See [social-posts.md](docs/social-posts.md).
 - **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
 - **Subscriptions for people:** a page where customers subscribe and can end it themselves, with the reminders and notices UK rules ask for from January 2027. Services only. See [subscriptions-for-people.md](docs/subscriptions-for-people.md).
@@ -150,7 +150,7 @@ What has actually been proven, and how. Updated for every release.
 - The simple view at computer and phone widths, every screen under More, and switching views (26 December 2026, Chrome, production build, sample business; not on a real phone).
 - The front page at four screen sizes: readable without scripts, and never shown to someone already signed in (26 December 2026, Chrome, production build).
 - The three guides at four screen sizes, and the supply date on an invoice (26 December 2026, Chrome, production build).
-- An accountant's review (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
+- A review by someone other than the developer (24 December 2026) of the VAT rules, exchange gains and losses and the whole ledger, including the two-person journey's figures: all check out.
 - Each business's own HMRC application in HMRC's sandbox (24 December 2026): HMRC's permission page named the business's application, a nil return was accepted, and switching back to Biscuit's application asked to connect again.
 - Website forms on a relay deployed to a real, free Cloudflare account (27 December 2026, live site, made-up data): a form published from Biscuit, an incomplete email refused with everything else kept, and a corrected enquiry that arrived by itself as a lead, with HTML typed into the name shown as plain text. A form inside another website, spam and taking a form down were checked on Cloudflare's own runtime, run locally. Real visitors are still to come.
 - Live chat on the live site and a relay on a real, free Cloudflare account (27 December 2026, made-up data): a visitor's chat reached Biscuit, a reply went back, a reload lost nothing, and it arrived as an enquiry. The button on another website, dropped connections and nobody answering were checked on Cloudflare's own runtime, run locally. Not yet in Firefox or Safari, or with real visitors.
@@ -289,7 +289,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 - Separate workspaces aren't encryption: someone with the same computer login and technical knowledge could still read browser storage.
 - Using Biscuit with only a typed name proves nothing about who you are. Set the passcode on the setup checklist (Biscuit asks again once you have records), or anyone who types the same name in that browser opens its data. Forgotten passcodes can't be reset.
 - Figures recorded before #55 aren't corrected: a sale counted twice then is still in the ledger twice.
-- An accountant reviewed the VAT rules, exchange gains and losses and the ledger on 24 December 2026, using the two-person SharePoint test's figures. Have your own accountant check your first real return.
+- Someone other than the developer reviewed the VAT rules, exchange gains and losses and the ledger on 24 December 2026, using the two-person SharePoint test's figures. Have your own accountant check your first real return.
 
 ### Integrations
 

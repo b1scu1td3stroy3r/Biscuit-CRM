@@ -11,6 +11,13 @@
 - Fixed: a phone system saying "unanswered" was read as answered.
 - Fixed: the next step chosen for one call could carry over to the next.
 
+**News and links on your website** (27 December 2026)
+- Write news with a date and a page of its own. Dated news waits for its day. ([guide](docs/website.md#news))
+- Turn a social post into news, or news into a social post.
+- Put your forms, booking pages, help articles and jobs in the website's menu, or behind a button. Results counts who came from the website.
+- List the jobs you have on the web on any page. Closed ones come off the next time you download.
+- Fixed: the website preview could stay on the old version after a save.
+
 **Updating a record after a call** (27 December 2026)
 - When a call's been written down, Biscuit suggests what to change on the customer's record: a competitor, their budget, their email if there isn't one, a new stage, a note and tasks with the day that was said. ([guide](docs/call-intelligence.md#updating-their-record))
 - Each comes with the words behind it, and nothing changes until you save it. Sales steps still apply.
