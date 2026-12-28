@@ -23,6 +23,9 @@
 - While the books are moving, the screen no longer says they've arrived. On your own server or a shared drive, it reminds you that the backup you've just made has all of the books in it.
 - **If your books vanished with this fault, reload Biscuit on every computer.** If they don't come back, restore your last backup.
 
+**Someone new keeps their own books to themselves** (28 December 2026)
+- Somebody who brought books of their own and joined a team while its books were being moved, or lost their connection while joining one that had moved them, had those books sent to the team. Now they stay on that person's computer.
+
 **Taking someone out of the Money folder** (28 December 2026)
 - Stop sharing the folder with someone, and the books are hidden on their computer when it next syncs, then removed about a day later. Let them back in and it all returns.
 - Nothing's removed if the folder was deleted by mistake, or if they've only lost their connection. Anything they'd done that never reached the team is listed for them, and kept for eight days.
