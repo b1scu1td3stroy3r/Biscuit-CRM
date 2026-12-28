@@ -1321,7 +1321,7 @@ function Dashboard() {
         {isMD ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-amber-500/40 shadow-inner">
               <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider whitespace-nowrap flex items-center gap-1.5">
-                <Crown className="w-3.5 h-3.5 text-amber-400" /> MD Console:
+                <Crown className="w-3.5 h-3.5 text-amber-400" /> View as:
               </span>
               <select aria-label="Department to view as"
                 value={department}
@@ -1369,10 +1369,10 @@ function Dashboard() {
                   ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
                   : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
-              title="Toggle Drive Workspace Diagnostic Details"
+              title="Show or hide where your Drive files are kept"
             >
               {showDriveDetails ? <EyeOff className="w-3.5 h-3.5 text-sky-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{showDriveDetails ? 'Hide Drive Workspace' : 'View Drive Workspace'}</span>
+              <span>{showDriveDetails ? 'Hide Drive details' : 'Drive details'}</span>
             </button>
           )}
 
@@ -1435,7 +1435,7 @@ function Dashboard() {
         <div className="w-full md:w-80 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> Rep Experience Ladder
+              <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> Your level
             </span>
             <span className="font-mono text-amber-400 font-bold text-[11px]">
               {userXP} / {prog.nextXP} XP

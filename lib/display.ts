@@ -9,7 +9,7 @@ export const DISPLAY_KEY = 'biscuit_display';
 export const TEXT_SIZES = [100, 115, 130, 150] as const;
 
 export interface Display {
-  theme: 'dark' | 'light' | 'device';
+  theme: 'dark' | 'light' | 'cream' | 'device';
   /** Left out until someone chooses: the computer's own setting decides. */
   contrast?: boolean;
   colours: 'usual' | 'red-green' | 'blue-yellow';
@@ -17,7 +17,14 @@ export interface Display {
   spacing: boolean;
   /** Less movement. Left out until someone chooses: the computer's own setting decides. */
   still?: boolean;
+  /** A bar with a button that reads the screen aloud. */
+  aloud?: boolean;
+  /** A button on the same bar to speak instead of type. */
+  dictate?: boolean;
 }
+
+/** Sent when a choice changes, for the parts of the page that aren't only styles. */
+export const DISPLAY_CHANGED = 'biscuit:display';
 
 export const DEFAULT_DISPLAY: Display = { theme: 'dark', colours: 'usual', text: 100, spacing: false };
 
@@ -34,12 +41,14 @@ export function loadDisplay(store: Pick<Storage, 'getItem'> = localStorage): Dis
     const d = JSON.parse(store.getItem(DISPLAY_KEY) || 'null');
     if (!d || typeof d !== 'object') return { ...DEFAULT_DISPLAY };
     return {
-      theme: d.theme === 'light' || d.theme === 'device' ? d.theme : 'dark',
+      theme: ['light', 'cream', 'device'].includes(d.theme) ? d.theme : 'dark',
       ...(typeof d.contrast === 'boolean' ? { contrast: d.contrast } : {}),
       colours: d.colours === 'red-green' || d.colours === 'blue-yellow' ? d.colours : 'usual',
       text: TEXT_SIZES.includes(d.text) ? d.text : 100,
       spacing: d.spacing === true,
       ...(typeof d.still === 'boolean' ? { still: d.still } : {}),
+      ...(d.aloud === true ? { aloud: true } : {}),
+      ...(d.dictate === true ? { dictate: true } : {}),
     };
   } catch {
     return { ...DEFAULT_DISPLAY };
@@ -49,7 +58,8 @@ export function loadDisplay(store: Pick<Storage, 'getItem'> = localStorage): Dis
 /** What goes on <html>. `null` takes the attribute off. */
 export function displayAttributes(d: Display, match: Match): Record<string, string | null> {
   return {
-    'data-theme': d.theme === 'light' || (d.theme === 'device' && match(PREFERS.light).matches) ? 'light' : 'dark',
+    'data-theme': d.theme === 'light' || d.theme === 'cream' || (d.theme === 'device' && match(PREFERS.light).matches) ? 'light' : 'dark',
+    'data-paper': d.theme === 'cream' ? 'cream' : null,
     'data-contrast': d.contrast ?? match(PREFERS.contrast).matches ? 'high' : null,
     'data-colours': d.colours === 'usual' ? null : d.colours,
     'data-text': d.text === 100 ? null : String(d.text),
@@ -69,10 +79,11 @@ export function saveDisplay(d: Display) {
   // A full or blocked store still changes this page.
   try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(d)); } catch {}
   applyDisplay(d);
+  window.dispatchEvent(new CustomEvent(DISPLAY_CHANGED));
 }
 
 /**
  * Does the same before the page is drawn, so a light screen never flashes dark.
  * It can't import anything; tests/display.test.ts checks it agrees with displayAttributes.
  */
-export const DISPLAY_SCRIPT = `(function(){var d={};try{d=JSON.parse(localStorage.getItem('${DISPLAY_KEY}'))||{}}catch(e){}var r=document.documentElement,m=function(q){return matchMedia(q).matches},s=function(k,v){r.setAttribute('data-'+k,v)};s('theme',d.theme==='light'||(d.theme==='device'&&m('${PREFERS.light}'))?'light':'dark');if(typeof d.contrast==='boolean'?d.contrast:m('${PREFERS.contrast}'))s('contrast','high');if(d.colours==='red-green'||d.colours==='blue-yellow')s('colours',d.colours);if([${TEXT_SIZES.slice(1)}].indexOf(d.text)>-1)s('text',d.text);if(d.spacing===true)s('spacing','wide');if(typeof d.still==='boolean'?d.still:m('${PREFERS.still}'))s('still','')})()`;
+export const DISPLAY_SCRIPT = `(function(){var d={};try{d=JSON.parse(localStorage.getItem('${DISPLAY_KEY}'))||{}}catch(e){}var r=document.documentElement,m=function(q){return matchMedia(q).matches},s=function(k,v){r.setAttribute('data-'+k,v)};s('theme',d.theme==='light'||d.theme==='cream'||(d.theme==='device'&&m('${PREFERS.light}'))?'light':'dark');if(d.theme==='cream')s('paper','cream');if(typeof d.contrast==='boolean'?d.contrast:m('${PREFERS.contrast}'))s('contrast','high');if(d.colours==='red-green'||d.colours==='blue-yellow')s('colours',d.colours);if([${TEXT_SIZES.slice(1)}].indexOf(d.text)>-1)s('text',d.text);if(d.spacing===true)s('spacing','wide');if(typeof d.still==='boolean'?d.still:m('${PREFERS.still}'))s('still','')})()`;

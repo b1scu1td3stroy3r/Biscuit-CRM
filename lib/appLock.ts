@@ -93,6 +93,12 @@ export function notePasscode(right: boolean, now = Date.now(), store: Pick<Stora
   return Math.max(0, MAX_ATTEMPTS - n);
 }
 
+export const WARN_MS = 60_000;
+/** About to lock or sign out: time to say so, and let someone who's slower at typing or reading stop it. */
+export function lockSoon(lastActive: number, now: number, s: LockSettings): boolean {
+  return s.idleMinutes > 0 && !isIdle(lastActive, now, s) && now - lastActive >= s.idleMinutes * 60_000 - WARN_MS;
+}
+
 /** Has the person been idle long enough to lock? */
 export function isIdle(lastActive: number, now: number, s: LockSettings): boolean {
   return s.idleMinutes > 0 && now - lastActive >= s.idleMinutes * 60_000;

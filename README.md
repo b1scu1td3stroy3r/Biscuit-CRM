@@ -120,7 +120,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Team sync (beta):** colleagues share records through a SharePoint site, a shared network drive or your own WebDAV server, with conflicts shown for a person to settle.
 - **Your own storage:** use Biscuit with no Google or Microsoft account at all, backing up to a folder, a NAS or your own server. On a copy you run yourself, that server can also be how people sign in. See [own-storage.md](docs/own-storage.md).
 
-- **Display and accessibility:** light and dark, high contrast, colours for colour blindness, bigger text, more spacing and less movement, on every page. See [accessibility.md](docs/accessibility.md).
+- **Display and accessibility:** light and dark, high contrast, colours for colour blindness, bigger text, more spacing, less movement, reading aloud and dictation, on every page. PDFs are tagged for screen readers. See [accessibility.md](docs/accessibility.md).
 
 ## Capability register
 

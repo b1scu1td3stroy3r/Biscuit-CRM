@@ -9,6 +9,11 @@
 const LAYER = '.fixed.inset-0';
 const CAN_FOCUS = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 
+/** The bar with Read aloud and Dictate, which can be used from inside a pop-up. */
+export const TOOLS = '[data-reading-tools]';
+/** The pop-up in front, if there is one. */
+export const frontDialog = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(LAYER)].filter((l) => l.tagName !== 'SECTION' && shown(l)).pop();
+
 const shown = (el: HTMLElement) => el.getClientRects().length > 0;
 
 function describe(layer: HTMLElement): HTMLElement {
@@ -65,14 +70,16 @@ export function watchDialogs(): () => void {
     if (e.key !== 'Tab' || e.defaultPrevented) return;
     const top = open[open.length - 1]?.layer;
     if (!top) return;
-    const stops = [...top.querySelectorAll<HTMLElement>(CAN_FOCUS)].filter(shown);
+    const tools = document.querySelector<HTMLElement>(TOOLS);
+    const stops = [...top.querySelectorAll<HTMLElement>(CAN_FOCUS), ...(tools ? tools.querySelectorAll<HTMLElement>(CAN_FOCUS) : [])].filter(shown);
     if (!stops.length) return e.preventDefault();
-    const at = document.activeElement, first = stops[0], end = stops[stops.length - 1];
-    const inside = top.contains(at) && at !== top && !(at as HTMLElement).matches('[role=dialog]');
-    if (e.shiftKey ? at === first || !inside : at === end || !top.contains(at)) {
-      e.preventDefault();
-      (e.shiftKey ? end : first).focus();
-    }
+    const at = document.activeElement as HTMLElement, first = stops[0], end = stops[stops.length - 1];
+    const go = (to: HTMLElement) => { e.preventDefault(); to.focus(); };
+    const inBar = !!tools?.contains(at), inside = inBar || (top.contains(at) && at !== top && !at.matches('[role=dialog]'));
+    const last = stops.filter((s) => top.contains(s)).pop(), bar = stops.find((s) => tools?.contains(s));
+    if (e.shiftKey) { if (at === first || !inside) go(end); else if (at === bar && last) go(last); }
+    else if (at === end || (!inBar && !top.contains(at))) go(first);
+    else if (at === last && bar) go(bar);
   };
 
   const watcher = new MutationObserver(onChange);

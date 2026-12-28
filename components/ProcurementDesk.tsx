@@ -562,12 +562,12 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
           </div>
           <div>
             <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-              Procurement, Vendor Management & Inventory POs
+              Buying and suppliers
 
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Multi-timeframe PO expenditure audits, received quote tenders, unit-price comparisons & supplier governance.
-            </p>
+              Purchase orders, suppliers’ quotes, and what you’ve spent.
+          </p>
           </div>
         </div>
 
@@ -608,7 +608,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             { id: 'quotes', label: `Received Quotes (${filteredQuotes.length})`, icon: FileSpreadsheet },
             { id: 'vendors', label: `Approved Vendors (${vendors.length})`, icon: Building },
             { id: 'stock', label: `Live Stock Levels (${inventory.length})`, icon: Layers },
-            { id: 'audit', label: 'Spend Audit Trail', icon: ShieldCheck }
+            { id: 'audit', label: 'What’s been spent', icon: ShieldCheck }
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -696,7 +696,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
 
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span>Avg Order Commitment</span>
+            <span>Average order</span>
             <TrendingDown className="w-4 h-4 text-emerald-400"/>
           </div>
           <div className="text-2xl font-black text-emerald-400 font-mono">
@@ -965,7 +965,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
         <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-4">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400"/> Statutory Procurement Audit Trail
+              <ShieldCheck className="w-4 h-4 text-emerald-400"/> What’s been spent, and who approved it
             </h4>
             <span className="text-xs font-mono text-slate-400">
               Audit Period: {timeframe.toUpperCase()}
@@ -1008,7 +1008,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-indigo-400"/> Raise Authorized Purchase Order
+                  <Plus className="w-4 h-4 text-indigo-400"/> New purchase order
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">Directly commitments inventory to warehouse receiving.</p>
               </div>
@@ -1113,7 +1113,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               </div>
 
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between text-xs font-mono">
-                <span className="text-slate-400">Total Net Commitment:</span>
+                <span className="text-slate-400">Total before VAT:</span>
                 <span className="text-white font-bold">{priced(Number(newPO.quantity) * Number(newPO.unitPrice))}</span>
               </div>
 
@@ -1273,7 +1273,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Building className="w-4 h-4 text-indigo-400"/> Onboard Authorized Supplier
+                  <Building className="w-4 h-4 text-indigo-400"/> Add a supplier
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">Register vendor details and payment settlement terms.</p>
               </div>
@@ -1399,8 +1399,8 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Total Authorized Value</label>
-                  <input aria-label="Total Authorized Value"
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Order total</label>
+                  <input aria-label="Order total"
                     type="text"
                     disabled
                     value={`${homeSign()}${emailModalPO.po.amount.toFixed(2)} before VAT, ${homeSign()}${(emailModalPO.po.amount + vatOn(emailModalPO.po.vendorName, emailModalPO.po.amount)).toFixed(2)} with it`}

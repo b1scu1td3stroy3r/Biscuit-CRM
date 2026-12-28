@@ -130,7 +130,7 @@ const vatWords = (i: PortalItem) => { const r = rateFor(i.vat); return r ? `plus
 
 function listTable(shop: PortalShop, boxed: boolean, had = new Map<string, number>()): string {
   const line = (i: PortalItem) => `<tr><td>${esc(i.name)}<br>${STOCK[i.stock]}</td><td>${priceWords(i)}${vatWords(i) ? `<br>${vatWords(i)}` : ''}</td>${!boxed ? '' : `<td class="n">${canBuy(i) ? `<input class="many" name="n.${i.id}" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="How many: ${esc(i.name)}"${had.has(i.id) ? ` value="${had.get(i.id)}"` : ''}>` : ''}</td>`}</tr>`;
-  return `<div class="wide"><table><tr><th>Item</th><th>Price</th>${boxed ? '<th class="n">How many</th>' : ''}</tr>${shop.items.map(line).join('')}</table></div>`;
+  return `<div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col">Price</th>${boxed ? '<th scope="col" class="n">How many</th>' : ''}</tr>${shop.items.map(line).join('')}</table></div>`;
 }
 
 export interface OrderActs { token: string; /** Orders sent from here in the last 30 days. */ ordered: { id: string; at: number }[] }
@@ -155,7 +155,7 @@ export function checkHtml(shop: PortalShop, read: Read, token: string, business:
   const { chosen } = read, t = chosenTotals(chosen), who = esc(business);
   const notes = [read.gone ? 'Something you chose can’t be ordered here now, so it’s been left out.' : '', read.moved ? 'A price or item has changed since you checked. Nothing was sent. This is how it is now.' : '', read.edited ? 'You changed how many. Nothing was sent. This is what it comes to now.' : ''].filter(Boolean);
   const line = ({ item, qty }: Chosen) => { const each = eachFor(item, qty); return `<tr><td>${esc(item.name)}<br>${STOCK[item.stock]}${vatWords(item) ? `, ${vatWords(item)}` : ''}</td><td class="n">${qty}</td><td class="n">${eachPrice(each)}</td><td class="n">${money(orderTotals([{ quantity: qty, unitPrice: each, vatCode: item.vat }]).net)}</td></tr>`; };
-  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p><div class="wide"><table><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
+  return `${notes.map((n) => `<p class="late">${n}</p>`).join('')}<p>Nothing has been sent yet.</p><div class="wide" role="group" aria-label="Items" tabindex="0"><table><tr><th scope="col">Item</th><th scope="col" class="n">Qty</th><th scope="col" class="n">Each</th><th scope="col" class="n">Net</th></tr>${chosen.map(line).join('')}</table></div>`
     + `<table>${row('Net', money(t.net))}${row('VAT', money(t.vat))}${row('<b>Total</b>', `<b>${money(t.total)}</b>`)}</table>`
     // The first button is the one that Enter presses, so it's the one that only checks.
     + `<form method="post" action="/order">${hidden('token', token)}${chosen.map((c) => hidden('i', `${c.item.id}.${c.item.ref}.${c.qty}`)).join('')}<details><summary>Change how many, or add something</summary><div>${listTable(shop, true, new Map(chosen.map((c) => [c.item.id, c.qty])))}<button class="no" formaction="/order/check">Check it again</button></div></details>`

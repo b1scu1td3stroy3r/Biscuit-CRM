@@ -27,7 +27,7 @@ describe('display settings', () => {
   });
   it('the page is drawn right first time: the early script agrees in every combination', () => {
     const yesNo = [undefined, true, false];
-    for (const theme of ['dark', 'light', 'device'] as const) for (const colours of ['usual', 'red-green', 'blue-yellow'] as const)
+    for (const theme of ['dark', 'light', 'cream', 'device'] as const) for (const colours of ['usual', 'red-green', 'blue-yellow'] as const)
       for (const text of TEXT_SIZES) for (const spacing of [true, false]) for (const contrast of yesNo) for (const still of yesNo)
         for (const match of [asks(), asks(PREFERS.light, PREFERS.contrast, PREFERS.still)]) {
           kept.set(DISPLAY_KEY, JSON.stringify({ theme, colours, text, spacing, contrast, still }));
@@ -44,7 +44,7 @@ describe('display settings', () => {
   it('still changes the page when the browser won’t save', () => {
     const set = vi.fn();
     vi.stubGlobal('localStorage', { ...store, setItem: () => { throw new Error('full'); } });
-    vi.stubGlobal('window', { matchMedia: asks() });
+    vi.stubGlobal('window', { matchMedia: asks(), dispatchEvent: () => true });
     vi.stubGlobal('document', { documentElement: { setAttribute: set, removeAttribute: () => {} } });
     saveDisplay({ ...DEFAULT_DISPLAY, theme: 'light' });
     expect(set).toHaveBeenCalledWith('data-theme', 'light');

@@ -9,6 +9,7 @@ import type { CreditNote } from './creditNotes';
 import { moneyText, safe, wrap } from './invoicePdf';
 import { CompanyDetails, formatUnitPrice, ukDate } from './invoicing';
 import { PurchaseOrderDocument, purchaseOrderLines, purchaseOrderVat } from './purchaseOrderEmail';
+import { Part, PdfTags } from './pdfTags';
 import { VAT_CODES } from './vat';
 import { home } from './homeCurrency';
 
@@ -31,27 +32,30 @@ async function build(d: Layout): Promise<Uint8Array> {
   doc.setTitle(d.title);
   doc.setAuthor(d.company.name);
   doc.setCreator('Biscuit CRM');
+  const tags = new PdfTags(doc);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.09, 0.11, 0.16), grey = rgb(0.42, 0.46, 0.53), rule = rgb(0.86, 0.88, 0.91);
   const [W, H] = paper(), M = 48;
   let page: PDFPage = doc.addPage([W, H]), y = H - M;
-  const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean } = {}) => {
+  const text = (s: string, x: number, yy: number, o: { size?: number; f?: PDFFont; color?: any; right?: boolean; /** What it's part of. A paragraph of its own if left out. */ in?: Part } = {}) => {
     const size = o.size ?? 9, f = o.f ?? font, t = safe(s);
-    page.drawText(t, { x: o.right ? x - f.widthOfTextAtSize(t, size) : x, y: yy, size, font: f, color: o.color ?? ink });
+    if (t.trim()) tags.mark(page, o.in ?? tags.add('P'), () => page.drawText(t, { x: o.right ? x - f.widthOfTextAtSize(t, size) : x, y: yy, size, font: f, color: o.color ?? ink }));
   };
   const room = (need: number) => { if (y - need < M) { page = doc.addPage([W, H]); y = H - M; return true; } return false; };
 
-  text(d.title, M, y, { size: 18, f: bold });
+  text(d.title, M, y, { size: 18, f: bold, in: tags.add('H1') });
   y -= 26;
   const top = y;
   text(d.company.name || 'Your business', M, y, { size: 11, f: bold }); y -= 14;
-  for (const l of wrap(d.company.address || '', font, 9, 240)) { text(l, M, y, { color: grey }); y -= 12; }
+  const from = tags.add('P');
+  for (const l of wrap(d.company.address || '', font, 9, 240)) { text(l, M, y, { color: grey, in: from }); y -= 12; }
   for (const l of [d.company.email, d.company.phone, d.company.vatNumber && `VAT number: ${d.company.vatNumber}`]) if (l) { text(l, M, y, { color: grey }); y -= 12; }
   let ry = top;
   for (const [k, v] of d.facts) {
     const value = wrap(v, bold, 9, 140);
-    text(k, W - M - 230, ry, { color: grey });
-    for (const l of value) { text(l, W - M, ry, { f: bold, right: true }); ry -= 13; }
+    const p = tags.add('P');
+    text(k, W - M - 230, ry, { color: grey, in: p });
+    for (const l of value) { text(l, W - M, ry, { f: bold, right: true, in: p }); ry -= 13; }
   }
   y = Math.min(y, ry) - 16;
   const start = y;
@@ -59,33 +63,37 @@ async function build(d: Layout): Promise<Uint8Array> {
   d.party.forEach((p, i) => {
     const x = M + i * 260;
     y = start;
-    text(p.label, x, y, { color: grey }); y -= 13;
-    p.lines.forEach((l, n) => { for (const w of wrap(l, n ? font : bold, 9, 235)) { text(w, x, y, { f: n ? font : bold }); y -= 12; } });
+    text(p.label, x, y, { color: grey, in: tags.add('H2') }); y -= 13;
+    p.lines.forEach((l, n) => { const it = tags.add('P'); for (const w of wrap(l, n ? font : bold, 9, 235)) { text(w, x, y, { f: n ? font : bold, in: it }); y -= 12; } });
     low = Math.min(low, y);
   });
   y = low - 16;
 
   const right = (i: number) => W - M - (d.columns.length - 1 - i) * 85;
   const wide = right(1) - 60 - M;
+  const table = tags.add('Table');
   const head = () => {
-    page.drawRectangle({ x: M - 6, y: y - 5, width: W - 2 * M + 12, height: 18, color: rgb(0.96, 0.97, 0.98) });
-    d.columns.forEach((c, i) => text(c, i ? right(i) : M, y, { f: bold, right: !!i }));
+    const r = tags.add('TR', table);
+    tags.decor(page, () => page.drawRectangle({ x: M - 6, y: y - 5, width: W - 2 * M + 12, height: 18, color: rgb(0.96, 0.97, 0.98) }));
+    d.columns.forEach((c, i) => text(c, i ? right(i) : M, y, { f: bold, right: !!i, in: tags.add('TH', r) }));
     y -= 20;
   };
   head();
   for (const r of d.rows) {
     const first = wrap(r[0], font, 9, wide);
     if (room(first.length * 12 + 8)) head();
-    r.slice(1).forEach((c, i) => text(c, right(i + 1), y, { right: true }));
-    for (const l of first) { text(l, M, y); y -= 12; }
-    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: rule });
+    const tr = tags.add('TR', table), what = tags.add('TD', tr);
+    r.slice(1).forEach((c, i) => text(c, right(i + 1), y, { right: true, in: tags.add('TD', tr) }));
+    for (const l of first) { text(l, M, y, { in: what }); y -= 12; }
+    tags.decor(page, () => page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: rule }));
     y -= 6;
   }
   room(d.totals.length * 15 + 10);
   y -= 6;
-  for (const [k, v, b] of d.totals) { text(k, W - M - 200, y, { size: 10, f: b ? bold : font }); text(v, W - M, y, { size: 10, f: b ? bold : font, right: true }); y -= 15; }
+  for (const [k, v, b] of d.totals) { const p = tags.add('P'); text(k, W - M - 200, y, { size: 10, f: b ? bold : font, in: p }); text(v, W - M, y, { size: 10, f: b ? bold : font, right: true, in: p }); y -= 15; }
   y -= 10;
-  for (const n of d.notes) { for (const l of wrap(n, font, 9, W - 2 * M)) { room(12); text(l, M, y); y -= 12; } y -= 5; }
+  for (const n of d.notes) { const p = tags.add('P'); for (const l of wrap(n, font, 9, W - 2 * M)) { room(12); text(l, M, y, { in: p }); y -= 12; } y -= 5; }
+  tags.finish();
   return doc.save();
 }
 

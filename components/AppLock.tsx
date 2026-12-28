@@ -7,7 +7,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import { LOCKED_KEY, isIdle, loadLock, notePasscode, passcodeWait, verifyPin } from '../lib/appLock';
+import { stopReading } from '../lib/readAloud';
+import { LOCKED_KEY, isIdle, loadLock, lockSoon, notePasscode, passcodeWait, verifyPin } from '../lib/appLock';
 
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
@@ -18,9 +19,11 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const last = useRef(Date.now());
+  const [soon, setSoon] = useState<'lock' | 'signout' | null>(null);
 
   const lockNow = useCallback(async () => {
     const s = loadLock();
+    setSoon(null); stopReading();
     if (s.action === 'signout' || !s.pinHash) { await onSignOut(); return; }
     try { sessionStorage.setItem(LOCKED_KEY, '1'); localStorage.setItem(LOCKED_KEY, '1'); } catch {}
     setLocked(true);
@@ -28,13 +31,16 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
 
   useEffect(() => {
     try { if (localStorage.getItem(LOCKED_KEY) === '1' && loadLock().pinHash) setLocked(true); } catch {}
-    const mark = () => { last.current = Date.now(); };
+    const mark = () => { last.current = Date.now(); setSoon(null); };
     ACTIVITY.forEach((e) => window.addEventListener(e, mark, { passive: true }));
     const timer = window.setInterval(() => {
-      if (!locked && isIdle(last.current, Date.now(), loadLock())) lockNow();
-    }, 15_000);
+      if (locked) return;
+      const s = loadLock();
+      if (isIdle(last.current, Date.now(), s)) lockNow();
+      else if (lockSoon(last.current, Date.now(), s)) setSoon(s.action);
+    }, 5_000);
     // Another tab locking locks this one too.
-    const onStorage = (e: StorageEvent) => { if (e.key === LOCKED_KEY && e.newValue === '1') setLocked(true); if (e.key === LOCKED_KEY && !e.newValue) setLocked(false); };
+    const onStorage = (e: StorageEvent) => { if (e.key === LOCKED_KEY && e.newValue === '1') { setLocked(true); setSoon(null); stopReading(); } if (e.key === LOCKED_KEY && !e.newValue) setLocked(false); };
     window.addEventListener('storage', onStorage);
     return () => { ACTIVITY.forEach((e) => window.removeEventListener(e, mark)); window.clearInterval(timer); window.removeEventListener('storage', onStorage); };
   }, [locked, lockNow]);
@@ -63,6 +69,12 @@ export default function AppLock({ children, onSignOut: signOut }: { children: Re
   return (
     <>
       <div aria-hidden={locked} inert={locked ? true : undefined} style={locked ? { filter: 'blur(12px)', pointerEvents: 'none', userSelect: 'none' } : undefined}>{children}</div>
+      {soon && !locked && (
+        <div role="alert" className="fixed inset-x-4 top-4 z-[95] mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400 bg-slate-900 p-4 text-sm text-slate-100 shadow-2xl">
+          <span>Biscuit will {soon === 'lock' ? 'lock' : 'sign you out'} in less than a minute. Press any key to stay.</span>
+          <button type="button" onClick={() => { last.current = Date.now(); setSoon(null); }} className="rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950">I’m still here</button>
+        </div>
+      )}
       {locked && (
         <div role="dialog" aria-modal="true" aria-labelledby="app-lock-h" className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/90">
           <form onSubmit={unlock} className="w-full max-w-xs rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 text-center">

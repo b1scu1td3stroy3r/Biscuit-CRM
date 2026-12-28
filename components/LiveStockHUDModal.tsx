@@ -141,13 +141,10 @@ export default function LiveStockHUDModal({ currentUserRole,
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white">Live Central Stock & Warehouse HUD</h3>
-                <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Local-First IndexedDB
-                </span>
+                <h3 className="text-base font-bold text-white">Stock levels</h3>
               </div>
               <p className="text-xs text-slate-400">
-                Departmental inventory visibility for Sales, Support, Management & Procurement.
+                What’s in stock, what’s set aside, and what you can sell.
               </p>
             </div>
           </div>
@@ -215,7 +212,7 @@ export default function LiveStockHUDModal({ currentUserRole,
                 <tr>
                   <th className="py-3 px-4">SKU / Item</th>
                   <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Bin Location</th>
+                  <th className="py-3 px-4">Shelf</th>
                   <th className="py-3 px-4 text-right">On Hand</th>
                   <th className="py-3 px-4 text-right">Reserved</th>
                   <th className="py-3 px-4 text-right">Available to Sell</th>
@@ -258,12 +255,12 @@ export default function LiveStockHUDModal({ currentUserRole,
 
         {/* Footer */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-900/50 flex items-center justify-between text-xs text-slate-500">
-          <span>Viewing as {currentDepartment} • Total Catalog: {filtered.length} items</span>
+          <span>{filtered.length} items</span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition"
           >
-            Close HUD
+            Close
           </button>
         </div>
       </div>

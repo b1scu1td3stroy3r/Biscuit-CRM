@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Contrast, X, XCircle } from 'lucide-react';
 import { applyDisplay, DEFAULT_DISPLAY, Display, DISPLAY_KEY, loadDisplay, PREFERS, saveDisplay, TEXT_SIZES } from '../lib/display';
 import { watchDialogs } from '../lib/dialogHelp';
+import { ReadingTools } from './ReadingTools';
 
 /** On every page, first. */
 export function PageHelp() {
@@ -28,7 +29,7 @@ export function PageHelp() {
     to.focus();
     to.scrollIntoView();
   };
-  return <a href="#content" onClick={skip} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-amber-500 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950">Skip to main content</a>;
+  return <><a href="#content" onClick={skip} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-amber-500 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-slate-950">Skip to main content</a><ReadingTools /></>;
 }
 
 /** Says which screen has opened, for someone who can't see it change. */
@@ -87,7 +88,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           </div>
           <button ref={close} type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" aria-hidden="true" /></button>
         </div>
-        <Choice title="Light or dark" name="display-theme" value={d.theme} onPick={(theme) => change({ theme })} options={[['dark', 'Dark'], ['light', 'Light'], ['device', 'Match this device']]} />
+        <Choice title="Light or dark" name="display-theme" value={d.theme} onPick={(theme) => change({ theme })} options={[['dark', 'Dark'], ['light', 'Light'], ['cream', 'Cream', 'Softer than white'], ['device', 'Match this device']]} />
         <Choice title="Text size" name="display-text" value={d.text} onPick={(text) => change({ text })} options={TEXT_SIZES.map((n) => [n, n === 100 ? 'Usual' : `${n}%`])} />
         <Choice title="Colours" name="display-colours" value={d.colours} onPick={(colours) => change({ colours })} options={[['usual', 'Usual'], ['red-green', 'Red and green look alike', 'Good is blue instead of green'], ['blue-yellow', 'Blue and green look alike', 'Information is purple instead of blue']]} />
         <p className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl bg-slate-950 p-3 text-sm font-semibold" aria-label="How colours look now">
@@ -99,6 +100,8 @@ function Settings({ onClose }: { onClose: () => void }) {
         <div className="space-y-2">
           <Tick label="High contrast" note="Stronger text, and a clear edge round every box and button." on={d.contrast ?? device(PREFERS.contrast)} onChange={(contrast) => change({ contrast })} />
           <Tick label="More space between letters and lines" note="Can make long text easier to follow." on={d.spacing} onChange={(spacing) => change({ spacing })} />
+          <Tick label="Read aloud" note="A button that reads the screen, or what you’ve picked out, with this computer’s own voice. Nothing is sent anywhere." on={!!d.aloud} onChange={(aloud) => change({ aloud })} />
+          <Tick label="Dictate" note="Speak instead of type. Only in browsers that keep your voice on this computer, such as up-to-date Chrome or Edge." on={!!d.dictate} onChange={(dictate) => change({ dictate })} />
           <Tick label="Less movement" note="Stops things pulsing, sliding and spinning." on={d.still ?? device(PREFERS.still)} onChange={(still) => change({ still })} />
         </div>
         <button type="button" onClick={() => { setD(DEFAULT_DISPLAY); saveDisplay(DEFAULT_DISPLAY); }} className="text-sm text-slate-300 underline hover:text-white">Put everything back to usual</button>
