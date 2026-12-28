@@ -1,6 +1,6 @@
 # Biscuit for groups and bigger companies: design
 
-**Status, 28 December 2026: mostly a proposal.** Summaries (#236) and [several companies](several-companies.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
+**Status, 28 December 2026: mostly a proposal.** Summaries (#236), [several companies](several-companies.md) and a [simple total of their figures](head-office.md) are built. Nothing else here is. It covers companies within a group, departments that mustn't see each other's records, and thousands of staff. It builds on [team sync](sync-and-access.md) and sits beside [locked details](field-permissions.md).
 
 One Biscuit, not a small one and a big one. A sole trader sees none of this.
 
@@ -106,7 +106,7 @@ That clearing is tidying up, not protection. A laptop that never goes online aga
 2. It's locked with a code, like the [accountant's file](accountant-access.md).
 3. Head office opens them in a workspace of its own. It changes them into one currency, takes out what the companies sold to each other, and shows the total and each company side by side.
 
-Profit is usually changed at the year's average rate and the balance sheet at the closing one, and the difference is shown by itself. **An accountant must agree the rules before any of this is built.**
+Profit is usually changed at the year's average rate and the balance sheet at the closing one, and the difference is shown by itself. **An accountant must agree the rules before any of this is built.** Until then there's a [simple total](head-office.md), side by side, which takes nothing out and says so.
 
 ## 6. Other countries
 

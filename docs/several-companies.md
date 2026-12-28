@@ -25,6 +25,10 @@ They can all go to the same Google Drive, OneDrive, folder or server. The first 
 
 A company's name is in its backups' file names, even if they're encrypted.
 
+## Their figures together
+
+Each company can save a locked file of its totals, and you can [see them side by side](head-office.md).
+
 ## What they can't share
 
 - **A team space.** Their records would be mixed on everyone's computer.
