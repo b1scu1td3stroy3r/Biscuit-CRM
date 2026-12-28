@@ -7,7 +7,7 @@
 // Nothing a customer sends sets a price. It's worked out again here, and what
 // they were shown is only used if the person confirming chooses it.
 
-import { dayHere, locale } from './country';
+import { dayHere, locale, taxWord } from './country';
 import { loadStructure } from './approvals';
 import { approversFor } from './businessStructure';
 import { advanceCustomer } from './customerStage';
@@ -17,18 +17,17 @@ import { addDays, canTakeOrder, stockVat } from './invoicing';
 import { raiseOrder, Raised } from './orderStore';
 import { askPortal, PortalError, PortalSettings, sameEmail, settings } from './portalClient';
 import { itemId, itemRef, newPortalId, openReply, PORTAL_ID, type Locked } from './portalKeys';
-import { londonDay } from './portalHtml';
-import { eachFor, MAX_CHOSEN, MAX_EACH, MAX_ITEMS, MAX_NOTE, MAX_PO, orderReference } from './portalOrder';
+import { eachFor, isTax, MAX_CHOSEN, MAX_EACH, MAX_ITEMS, MAX_NOTE, MAX_PO, orderReference } from './portalOrder';
 import { isOffered, NEW_ADDRESS_DAYS, offerProblem, OrderRequest, pricesFor } from './portalShop';
 import { discountBeyondRules } from './pricing';
 import { loadPriceBook } from './pricingStore';
 import { approvalFor, Quote, QuoteLine } from './quoting';
 import { available } from './stock';
 import { loadTeamSyncSettings } from './sync/teamSync';
-import { orderTotals, VAT_CODES, VatCode } from './vat';
+import { orderTotals, VatCode } from './vat';
 import { line, long } from './webForms';
 import { isSample } from './workspace';
-import { home } from './homeCurrency';
+import { home, ukTax } from './homeCurrency';
 
 export type { OrderRequest };
 const stamp = () => new Date().toISOString();
@@ -77,7 +76,7 @@ const amount = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v
 export function readRequest(body: Record<string, any>): Pick<OrderRequest, 'lines' | 'shown' | 'po' | 'note'> | null {
   if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > MAX_CHOSEN) return null;
   const lines = body.lines.map(obj);
-  if (!lines.every((l) => PORTAL_ID.test(String(l.id)) && PORTAL_ID.test(String(l.ref)) && Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= MAX_EACH && typeof l.name === 'string' && VAT_CODES.some((c) => c.code === l.vat))) return null;
+  if (!lines.every((l) => PORTAL_ID.test(String(l.id)) && PORTAL_ID.test(String(l.ref)) && Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= MAX_EACH && typeof l.name === 'string' && isTax(l.vat, ukTax()))) return null;
   if (new Set(lines.map((l) => l.id)).size !== lines.length) return null;
   const s = obj(body.shown);
   return {
@@ -140,7 +139,7 @@ export async function lookAt(r: OrderRequest): Promise<LookedAt | { problem: str
   const contact = r.contactId != null ? await db.contacts.get(r.contactId) : undefined;
   if (!contact || contact.isDeleted) return { problem: 'That customer isn’t here any more.' };
   if (!String(contact.shippingAddress || '').trim()) return { problem: 'They have no delivery address now. Add one first, and ring them to check it.' };
-  const now = Date.now(), day = londonDay(now);
+  const now = Date.now(), day = dayHere(now);
   const [book, s, invoices, all, access] = await Promise.all([loadPriceBook(), loadInvoiceSettings(), db.invoices.toArray(), db.portalOrders.toArray(), db.portalAccess.get(r.access)]);
   const byId = new Map(await Promise.all(book.items.filter((i) => i.orderKey).map(async (i) => [await itemId(r.portalId, i.orderKey!), i] as const)));
   const lines: LookedAt['lines'] = [], warn: string[] = [];
@@ -148,7 +147,7 @@ export async function lookAt(r: OrderRequest): Promise<LookedAt | { problem: str
   for (const l of r.lines) {
     const i = byId.get(l.id), prices = i && pricesFor(i.sku, book, contact.id, day);
     if (!i || !prices) return { problem: `${l.name} ${i ? 'has no price now' : 'isn’t in your stock any more'}, so this can’t be confirmed as it is. Ring them, then say no to this and raise what you agree by hand.` };
-    const today = eachFor({ prices }, l.qty), vat = stockVat(i, s.company), same = (await itemRef(r.portalId, { id: l.id, name: i.name.trim(), prices, vat })) === l.ref;
+    const today = eachFor({ prices }, l.qty), vat = stockVat(i, s.company, contact), same = (await itemRef(r.portalId, { id: l.id, name: i.name.trim(), prices, vat })) === l.ref;
     if (!same && (today !== l.each || vat !== l.vat)) differs = true;
     if (!isOffered(i)) warn.push(`${i.name} isn’t on the list customers can order from now.`);
     lines.push({ sku: i.sku, name: i.name, ...(i.name.trim() !== l.name.trim() ? { was: l.name } : {}), qty: l.qty, shown: l.each, today, vat, short: Math.max(0, l.qty - Math.max(0, available(i))), location: i.binLocation, unitCost: i.unitCost });
@@ -171,7 +170,7 @@ export async function confirmOrder(id: string, c: Confirming, me: EmployeeProfil
   const seen = await lookAt(r);
   if ('problem' in seen) throw new Error(seen.problem);
   if (seen[c.price].total !== c.total) throw new Error('A price has just changed. Look at it again first.');
-  const { contact } = seen, day = londonDay(Date.now());
+  const { contact } = seen, day = dayHere(Date.now());
   // The same limits as a quote or an order typed by hand.
   const lines: QuoteLine[] = seen.lines.map((l) => ({ sku: l.sku, description: l.name, quantity: l.qty, unitPrice: l[c.price], discountPct: 0, vatCode: l.vat, unitCost: l.unitCost }));
   const need = approvalFor({ lines, depositPct: 0 } as unknown as Quote, (await loadStructure()).rules, discountBeyondRules(lines, await loadPriceBook(), contact.id, day));
@@ -208,6 +207,6 @@ export async function orderEmail(id: string): Promise<{ to: string; subject: str
   const order = r.orderNumber ? ((await db.table('dispatchOrders').toArray()) as any[]).find((o) => o.portalOrderId === r.id) : undefined;
   const lines: { name: string; quantity: number; unitPrice: number; vatCode: VatCode }[] = order?.lineValues ?? [], t = orderTotals(lines);
   const body = r.state === 'declined' ? [`We’re sorry, but we can’t take your order ${ref}.`, '', r.why ?? '', '', 'Nothing will be sent, and there’s nothing to pay.']
-    : [`Thank you. We’ve confirmed your order. Your reference is ${ref}, and our order number is ${r.orderNumber}.${r.po ? ` Your order number is ${r.po}.` : ''}`, '', ...lines.map((l) => `${l.quantity} × ${l.name}, ${gbp(l.unitPrice)} each`), '', `${gbp(t.net)} before VAT, ${gbp(t.total)} with VAT.${Math.abs(t.total - r.shown.total) >= 0.005 ? ` That’s different from the ${gbp(r.shown.total)} you were shown. If you don’t want it at this price, tell us before we send it.` : ''}`, '', 'It’s going to the delivery address we have for you. You can follow it on your page with us.'];
+    : [`Thank you. We’ve confirmed your order. Your reference is ${ref}, and our order number is ${r.orderNumber}.${r.po ? ` Your order number is ${r.po}.` : ''}`, '', ...lines.map((l) => `${l.quantity} × ${l.name}, ${gbp(l.unitPrice)} each`), '', `${gbp(t.net)} before ${taxWord()}, ${gbp(t.total)} with ${taxWord()}.${Math.abs(t.total - r.shown.total) >= 0.005 ? ` That’s different from the ${gbp(r.shown.total)} you were shown. If you don’t want it at this price, tell us before we send it.` : ''}`, '', 'It’s going to the delivery address we have for you. You can follow it on your page with us.'];
   return { to, subject: r.state === 'declined' ? `About your order ${ref}` : `Your order ${ref} is confirmed`, text: [`Hello ${first},`, '', ...body, '', 'If you didn’t order this, ring us on a number you already have.', '', 'Thank you,', business].join('\n') };
 }

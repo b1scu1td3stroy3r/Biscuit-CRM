@@ -90,17 +90,15 @@ describe('bills, bank lines and expenses', () => {
 });
 
 describe('what only works in pounds', () => {
-  it('refuses, in words, and doesn’t send anything', async () => {
+  it('refuses an online subscription, and a card link for a pounds invoice', async () => {
     await fresh();
-    const send = vi.fn();
-    const { connectPortal } = await import('../packages/storage/src/portalClient');
-    await expect(connectPortal('https://p.example', 't', send as any)).rejects.toThrow(/customer portal only works for companies that keep their books in pounds/);
+    const { offerSub } = await import('../packages/storage/src/subscriptionStore');
+    await expect(offerSub('x', {} as any)).rejects.toThrow(/only works for companies that keep their books in pounds/);
     const { canHaveLink } = await import('../packages/storage/src/payLinks');
     const { newDraft } = await import('../packages/storage/src/invoicing');
     expect(canHaveLink({ ...newDraft({ ...who, currency: 'GBP', lines: [line(100, 'exempt')] }), status: 'sent' })).toBe(false);
     const { cantCharge } = await import('../packages/storage/src/savedCards');
     expect(cantCharge(undefined, {} as any, '')).not.toBeNull();
-    expect(send).not.toHaveBeenCalled();
   });
   it('a UK VAT number left over from before counts for nothing', async () => {
     const db = await fresh();

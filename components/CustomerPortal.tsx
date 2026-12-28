@@ -11,7 +11,7 @@ import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { isEmail, mailStatus, mailtoLink, sendMail } from '../packages/storage/src/mailer';
 import { partyFor, Who } from '../packages/storage/src/outsideChat';
 import { accessFor, checkCustomer, connectPortal, copyFor, disconnectPortal, giveAccess, keepPortal, loadPortal, PortalAccess, portalRun, removeAccess, removeCustomer, removeStranger, switchOffPortal, withActs } from '../packages/storage/src/portalClient';
-import { copyHtml, pageHtml } from '../packages/storage/src/portalPage';
+import { copyHtml, pageHtml, sayer } from '../packages/storage/src/portalPage';
 import { collectReplies, confirmReply, PortalReply, quoteFor, setAside, whoHas } from '../packages/storage/src/portalReplies';
 import { OfferList, OrderingSwitch, PortalOrderCard, useOrderRequests } from './PortalOrders';
 import { ContractAnswer } from './PortalSigning';
@@ -55,7 +55,7 @@ const pageFor = (c: Contact): PageFor => ({ who: c.id!, name: nameOf(c), email: 
 function Preview({ to, onClose }: { to: PageFor; onClose: () => void }) {
   const [html, setHtml] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => { copyFor(to.who).then((c) => withActs(c, 'preview', 'preview')).then((c) => setHtml(pageHtml(c.business.name || 'Your page', copyHtml(c, Date.now(), '', { token: '', answers: {} })))).catch((e) => setError(e.message)); }, [to.who]);
+  useEffect(() => { copyFor(to.who).then((c) => withActs(c, 'preview', 'preview')).then((c) => setHtml(pageHtml(c.business.name || 'Your page', copyHtml(c, Date.now(), '', { token: '', answers: {} }), '', sayer(c.place).lang))).catch((e) => setError(e.message)); }, [to.who]);
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={`What ${to.name} will see`}>
       <div className="mt-6 w-full max-w-2xl space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">

@@ -22,11 +22,11 @@ import { ordersFor, shopFor } from './portalShop';
 import { loadPriceBook } from './pricingStore';
 import { toPortal } from './portalContracts';
 import { chatFileId, contractRef, itemId, itemRef, linkAddress, lockCopy, lockFile, newAccessLink, newPortalId, newReplyKeys, PORTAL_ID, quoteRef } from './portalKeys';
-import { canAnswer, canSign, londonDay, type PortalCopy } from './portalPage';
+import { canAnswer, canSign, type PortalCopy } from './portalPage';
 import type { AccessInfo } from './portalStore';
 import { loadTeamSyncSettings, teamSyncStatus } from './sync/teamSync';
 import { isSample, usedByAnotherCompany, workspaceIsCurrent } from './workspace';
-import { needsPounds } from './homeCurrency';
+import { placeHere, sayer } from './portalHtml';
 
 export type Ended = 'email' | 'gone' | 'over';
 /** One link, and then the device it was used on. */
@@ -73,7 +73,6 @@ export class PortalError extends Error { constructor(message: string, readonly g
 /** `path` is under /api/. */
 export async function askPortal(s: PortalSettings, method: string, path: string, body: unknown, fetchImpl: typeof fetch): Promise<any> {
   if (isSample()) throw new Error('This is the sample business, so nothing goes to the portal from here.');
-  needsPounds('The customer portal');
   if (!workspaceIsCurrent()) throw new Error('This browser has switched account. Reload the page.');
   let res: Response;
   try {
@@ -86,6 +85,11 @@ export async function askPortal(s: PortalSettings, method: string, path: string,
   throw new PortalError(told?.error || `Your portal returned ${res.status}.`, res.status === 404 && !!told?.error);
 }
 
+/** A portal from before it knew about other countries would show everyone's money as pounds, so nothing goes to one from a business outside the UK. */
+const showsPounds = (told: any) => Object.keys(placeHere()).length > 0 && !(Array.isArray(told?.can) && told.can.includes('place'));
+const TOO_OLD = 'Your portal is an older version that only knows pounds and UK time, so your customers would see the wrong ones. Deploy it again first.';
+async function knowsUs(s: PortalSettings, portalId: string, fetchImpl: typeof fetch) { if (Object.keys(placeHere()).length && showsPounds(await askPortal(s, 'GET', `customers/${portalId}`, undefined, fetchImpl))) throw new Error(TOO_OLD); }
+
 /** Checks the address and token, then keeps them in this browser. */
 export async function connectPortal(url: string, token: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   let at: URL;
@@ -96,6 +100,7 @@ export async function connectPortal(url: string, token: string, fetchImpl: typeo
   if (other) throw new Error(`${other} already uses that portal. Each company needs its own, so its customers see the right name and only their own records.`);
   const told = await askPortal(s, 'GET', `customers/${newPortalId()}`, undefined, fetchImpl);
   if (!Array.isArray(told?.access)) throw new Error('That address answered, but it isn’t a Biscuit portal.');
+  if (showsPounds(told)) throw new Error(TOO_OLD);
   savePortal(s);
 }
 
@@ -138,7 +143,7 @@ export async function withActs(copy: PortalCopy, portalId: string, replyTo?: str
   // Biscuit's own keys for items never leave: each customer gets names of their own.
   const orders = await Promise.all(copy.orders.map(async (o) => ({ ...o, lines: await Promise.all(o.lines.map(async (l) => ({ ...l, id: l.id && (await itemId(portalId, l.id)) }))) })));
   if (!replyTo) return { ...copy, shop: null, orders };
-  const today = londonDay(copy.updated);
+  const today = sayer(copy.place).day(copy.updated);
   return { ...copy, orders, reply: replyTo, quotes: await Promise.all(copy.quotes.map(async (q) => (canAnswer({ ...q, ref: 'x' }, today) ? { ...q, ref: await quoteRef(portalId, q) } : q))),
     contracts: await Promise.all(copy.contracts.map(async (c) => (canSign({ ...c, ref: 'x' }, today) ? { ...c, ref: await contractRef(portalId, c) } : c))),
     shop: copy.shop && { ...copy.shop, items: await Promise.all(copy.shop.items.map(async (i) => { const mine = { ...i, id: await itemId(portalId, i.id) }; return { ...mine, ref: await itemRef(portalId, mine) }; })) } };
@@ -187,6 +192,7 @@ export async function giveAccess(who: Who, by?: string, fetchImpl: typeof fetch 
   if (!isEmail(email)) throw new Error('Add their email address first.');
   const copy = await copyFor(who);
   if (!copy.business.name) throw new Error('Add your business name first, in Finance → Invoices → Settings.');
+  await knowsUs(s, newPortalId(), fetchImpl);
   // A changed email ends everything before a new link goes out.
   for (const a of await accessFor(who)) if (!a.ended && !sameEmail(a.email, email)) await end(a, 'email');
   await clearEnded(s, fetchImpl);
@@ -303,6 +309,7 @@ export async function keepPortal(force = false, fetchImpl: typeof fetch = fetch)
       const c = copies.get(who)!, { copy, print } = c;
       const fresh = !!a.published && copy.updated - a.published.at < ((a.published.stock ?? '') === stockOf(copy) ? REFRESH_MS : STOCK_MS);
       if (!force && a.published?.print === print && fresh) continue;
+      if (!sent) await knowsUs(s, a.portalId, fetchImpl);
       try {
         c.late ??= await sendTalkFiles(s, a.portalId, copy, fetchImpl);
         // Still waiting for the same file: nothing new to say.
