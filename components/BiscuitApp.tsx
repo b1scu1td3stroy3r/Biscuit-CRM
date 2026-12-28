@@ -136,6 +136,7 @@ import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lo
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
+import LongList from './LongList';
 import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
 import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
@@ -2159,7 +2160,7 @@ function Dashboard() {
                 </div>
 
                 <div className="space-y-2.5 flex-1 overflow-y-auto">
-                  {colContacts.map(c => {
+                  <LongList items={colContacts} step={50}>{(some) => some.map(c => {
                     const sla = calculateSLAStatus(c);
 
                     return (
@@ -2272,7 +2273,7 @@ function Dashboard() {
                         </div>
                       </div>
                     );
-                  })}
+                  })}</LongList>
                 </div>
               </div>
             );
@@ -2318,7 +2319,7 @@ function Dashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
-              {contacts.map((c) => (
+              <LongList items={contacts} columns={6}>{(some) => some.map((c) => (
                 <tr key={c.id} onClick={() => setSelectedDealForDrawer(c)} className="hover:bg-slate-800/30 cursor-pointer">
                   <td className="px-6 py-4 font-mono text-emerald-400 font-semibold text-xs">{c.accountNumber}</td>
                   <td className="px-6 py-4 font-semibold text-slate-100">{c.name}</td>
@@ -2333,7 +2334,7 @@ function Dashboard() {
                     </span>
                   </td>
                 </tr>
-              ))}
+              ))}</LongList>
             </tbody>
           </table>
         </section>

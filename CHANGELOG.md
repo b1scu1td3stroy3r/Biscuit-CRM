@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Quick with thousands of customers** (28 December 2026)
+- Customers, invoices, quotes and the pipeline draw the first part of a long list, with buttons for more or all of it. Searching still looks through everything.
+- With 5,000 made-up customers and 20,000 invoices, opening Customers went from 2.1 seconds to 0.3, and the pipeline from 1.6 to 0.1. Opening Biscuit itself still takes about 5 seconds with that many.
+- **Search your invoices** by number, customer or what they were for, once you have more than 10.
+
 **Nothing fails quietly** (28 December 2026)
 - **If the computer can't keep a change, Biscuit says so,** in plain words, and it stays until you close it. Before, a full disk showed "DataError Failed to write blobs (IOError)" for nine seconds. What you typed is still there, and a button checks whether there's room yet.
 - **One screen that can't be shown no longer takes the rest with it.** The menus, calls and backups carry on. The message no longer says your records are in your own cloud, which wasn't true for everyone.
