@@ -2,7 +2,7 @@ import React from 'react';
 import BiscuitLogo from '../BiscuitLogo';
 import { REPO } from '../../lib/supportLinks';
 
-// Shared layout for About, the privacy notice and the terms: plain and readable.
+// Shared layout for About, Questions, the privacy notice and the terms: plain and readable.
 export default function LegalPage({ title, updated, children }: { title: string; updated?: string; children: React.ReactNode }) {
   return (
     <div className="bg-slate-950 text-slate-200">
@@ -20,6 +20,7 @@ export default function LegalPage({ title, updated, children }: { title: string;
       <footer className="border-t border-slate-800">
         <ul className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300 [&_a]:underline">
           <li><a href="/">Front page</a></li>
+          <li><a href="/faq">Questions</a></li>
           <li><a href="/about">About Biscuit</a></li>
           <li><a href="/privacy">Privacy</a></li>
           <li><a href="/terms">Terms</a></li>

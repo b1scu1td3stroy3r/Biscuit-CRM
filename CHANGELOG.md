@@ -7,6 +7,13 @@
 - Customer service → Inbox → **Add it here**: paste in a chat a customer started, so the team can see it and somebody owns it. A whole WhatsApp chat is split into who said what, and pasting it again adds only what's new.
 - Biscuit can't see either app, so nothing arrives by itself. See [customer-inbox.md](docs/customer-inbox.md#whatsapp-and-messenger).
 
+**Questions and answers** (28 December 2026)
+- A new page answers what people ask before trying Biscuit: cost, where records live, VAT, teams, moving in and out, and what isn't ready yet. It's linked from every public page and from Help and support.
+
+**A smaller Google Calendar permission** (28 December 2026)
+- Biscuit now asks Google only for calendars you own, instead of every calendar you can edit. It has only ever used your main one, so leave, bookings and project dates work the same.
+- You don't need to do anything. You'll see the new wording next time you sign in with Google.
+
 **Customers' emails come in from Outlook** (28 December 2026)
 - Customer service → Inbox → **Set it up**: emails from customers arrive there every couple of minutes. An answer to an enquiry or ticket goes with it, and a customer's record shows your emails both ways.
 - Only emails with customers are opened. They stay on your computer, out of backups, and never go through a Biscuit server.
