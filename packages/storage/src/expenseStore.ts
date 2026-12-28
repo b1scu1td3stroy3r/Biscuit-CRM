@@ -4,6 +4,7 @@
 // approved → repaid. An approved claim joins the bills waiting to be paid, so
 // repaying it, and matching it to the bank, works like any other bill.
 
+import { dayHere } from './country';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { randomRef } from './refs';
@@ -13,7 +14,7 @@ import type { ApproverRank } from './businessStructure';
 import { approvedFor, claimProblems, claimTotal, EXPENSE_CATEGORY, ExpenseClaim, ExpenseLine, postedLines, priceClaim, receiptKind } from './expenses';
 
 const now = () => new Date().toISOString();
-const today = () => now().slice(0, 10);
+const today = () => dayHere();
 
 export interface Receipt {
   id: string;

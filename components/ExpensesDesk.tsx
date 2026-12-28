@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Car, FileText, Paperclip, Plus, Receipt as ReceiptIcon, Trash2, X } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, EmployeeProfile } from '../packages/storage/src/db';
 import { ApprovalRequest, decideApproval, pendingFor } from '../packages/storage/src/approvals';
 import { claimProblems, claimTotal, EXPENSE_TYPES, ExpenseClaim, ExpenseLine, MAX_RECEIPT_CHARS, mileageRates, possibleRepeats, receiptKind, samePerson, VEHICLES } from '../packages/storage/src/expenses';
@@ -18,7 +18,7 @@ import { loadTeamSyncSettings } from '../packages/storage/src/sync/teamSync';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));

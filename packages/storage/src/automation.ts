@@ -8,7 +8,7 @@
 // switched it on, while Biscuit is open there. That also means two people's
 // computers can't both email the same customer.
 
-import { locale } from './country';
+import { dayHere, locale } from './country';
 import type { CallLog, Contact, CustomerTicket } from './db';
 import { newRecordId } from './contract/ids';
 import type { CustomerGroup } from './customerGroups';
@@ -292,7 +292,7 @@ export function automationProblems(a: Automation, groups?: Pick<CustomerGroup, '
 
 /** Everything that matches the trigger right now. The runner acts on what's new. */
 export function matches(a: Pick<Automation, 'trigger'>, w: World, at: string): Match[] {
-  const today = at.slice(0, 10);
+  const today = dayHere(at);
   const live = w.contacts.filter(c => c.id !== undefined && !c.isDeleted);
   const byId = new Map(live.map(c => [c.id!, c]));
   const known = (id?: number) => (id !== undefined && byId.has(id) ? id : undefined);

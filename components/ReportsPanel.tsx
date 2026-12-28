@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -27,7 +27,7 @@ export default function ReportsPanel({ books }: { books?: { entries: JournalEntr
     const s = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.settings.get(BUDGET_KEY)])).subscribe({ next: ([l, b]) => { setLedger(l); setStartMonth((b?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth); }, error: () => setLedger([]) });
     return () => s.unsubscribe();
   }, [books]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const columns = useMemo(() => columnsFor(layout, yearStart(today, startMonth), today), [layout, startMonth, today]);
   const rows = useMemo(() => (!ledger ? [] : report === 'profit' ? profitReport(ledger, columns) : balanceReport(ledger, columns, today)), [ledger, report, columns, today]);
   const title = report === 'profit' ? 'Profit and loss' : 'Balance sheet';

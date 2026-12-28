@@ -1,6 +1,7 @@
 // Jira Service Management ITIL CMDB Fixed Asset Linking Enabled
 'use client';
 
+import { dayHere } from '../packages/storage/src/country';
 import type { WorkSource } from '../packages/storage/src/progression';
 import { saveShown } from '../packages/storage/src/saveShown';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -317,7 +318,7 @@ export default function ITHelpdesk({ currentProfile, onWork }: ITHelpdeskProps) 
       t.slaBreached ? 'YES' : 'NO'
     ]);
 
-    downloadCsv([headers, ...rows], `IT_Audit_Report_${auditHorizon.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`);
+    downloadCsv([headers, ...rows], `IT_Audit_Report_${auditHorizon.toUpperCase()}_${dayHere()}.csv`);
   };
 
   const getPriorityBadge = (pri: ITTicketPriority) => {

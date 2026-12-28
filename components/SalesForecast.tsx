@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { TrendingUp } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { ENOUGH, ForecastItem, ForecastRecords, salesForecast, withoutMoney } from '../packages/storage/src/salesForecast';
 import { home } from '../packages/storage/src/homeCurrency';
@@ -28,7 +28,7 @@ export default function SalesForecast({ money }: { /** They can see the business
     }).subscribe({ next: setData, error: () => setProblem(true) });
     return () => sub.unsubscribe();
   }, [open]);
-  const f = useMemo(() => data && (money ? salesForecast : withoutMoney)(data, new Date().toISOString().slice(0, 10)), [data, money]);
+  const f = useMemo(() => data && (money ? salesForecast : withoutMoney)(data, dayHere()), [data, money]);
   const top = f ? Math.max(1, f.usual || 0, ...f.months.map(m => m.invoiced + m.most)) : 1;
 
   return (

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ScanText } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { ReceiptFacts, readPicture, receiptFacts } from '../packages/storage/src/receiptReader';
 
 /** Reads a picture on this computer and hands back what it seems to say. */
@@ -10,7 +11,7 @@ export default function ReadReceipt({ picture, onFound, label = 'Fill in from th
   const read = async () => {
     setState({ busy: true });
     try {
-      const facts = receiptFacts(await readPicture(await picture()), new Date().toISOString().slice(0, 10));
+      const facts = receiptFacts(await readPicture(await picture()), dayHere());
       const filled = onFound(facts);
       setState(filled ? { text: `Filled in ${filled}. Check it against the receipt.` } : { text: 'Nothing new could be read from it. Type it in, or try a flatter, brighter photo.', bad: true });
     } catch (e) {

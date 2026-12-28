@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download, FileText, Mail, Printer, Undo2, X } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { belongsTo, creditVatCode, formatMoney, formatUnitPrice, Invoice, ukDate } from '../packages/storage/src/invoicing';
 import { creditEffect, CreditNote, creditNoteEmail, creditProblem, creditNoteHtml, creditPart, creditForReturns, raiseCreditNote, Refund, REFUND_CATEGORY, returnable } from '../packages/storage/src/creditNotes';
@@ -143,7 +144,7 @@ export function CreditNotesPanel({ notes, contacts, vatBasis }: { notes: CreditN
     if (!confirm(`Have you paid ${r.counterparty} ${gbp(r.grossAmount)}? Biscuit records it but doesn’t send money.`)) return;
     try {
       const at = new Date().toISOString();
-      await settleSupplierBill(r.id, at.slice(0, 10), vatBasis, { timestamp: at });
+      await settleSupplierBill(r.id, dayHere(at), vatBasis, { timestamp: at });
       setMsg(`Refund to ${r.counterparty} recorded.`);
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   };

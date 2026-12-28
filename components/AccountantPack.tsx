@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Download } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { ledgerCsv, trialBalance, trialBalanceCsv } from '../packages/storage/src/accountantPack';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -27,7 +27,7 @@ export default function AccountantPack() {
 }
 
 export function TrialView({ ledger, title = 'Trial balance' }: { ledger: JournalEntry[] | null; title?: string }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const start = taxYearStart(today);
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(`${Number(start.slice(0, 4)) + 1}-04-05`);

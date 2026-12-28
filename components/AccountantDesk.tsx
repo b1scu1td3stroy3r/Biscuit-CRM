@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, FolderOpen, MessageSquare } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { BookBill, BookEntry, BookInvoice, Books, entryProblem, Item, MAX_FILE, openBooks, seal } from '../packages/storage/src/accountantFile';
 import { downloadCsv } from '../packages/storage/src/csv';
 import { ukDate } from '../packages/storage/src/invoicing';
@@ -115,7 +115,7 @@ function Ledger({ entries, askBtn }: { entries: BookEntry[]; askBtn: (s: string)
 }
 
 function Vat({ entries }: { entries: BookEntry[] }) {
-  const now = new Date().toISOString().slice(0, 10);
+  const now = dayHere();
   const [from, setFrom] = useState(`${now.slice(0, 4)}-01-01`);
   const [to, setTo] = useState(now);
   const v = useMemo(() => computeVatReturn(entries, { from, to }), [entries, from, to]);

@@ -45,6 +45,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
   const [mine, setMine] = useState('');
   const [currency, setCurrency] = useState('GBP');
   const [where, setWhere] = useState<Where>('GB');
+  const [clock, setClock] = useState('Europe/London');
   /** Whether the open company could still change: null until it's been looked up. */
   const [fixed, setFixed] = useState<boolean | null>(null);
   const [changing, setChanging] = useState(false);
@@ -52,7 +53,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    setList(myCompanies()); setError(''); setFound(null); setName(''); setCurrency('GBP'); setWhere('GB'); setChanging(false); setFixed(null);
+    setList(myCompanies()); setError(''); setFound(null); setName(''); setCurrency('GBP'); setWhere('GB'); setClock('Europe/London'); setChanging(false); setFixed(null);
     hasAmounts().then(setFixed, () => setFixed(true));
     const back = document.activeElement as HTMLElement | null;
     close.current?.focus();
@@ -71,7 +72,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
     const me = loadIdentity();
     if (!me) throw new Error('Sign in first.');
     const account = accountOf(me);
-    const id = addCompany(account, called, from, from ? 'GBP' : currency, from ? 'GB' : where); // a backup brings its own
+    const id = addCompany(account, called, from, from ? 'GBP' : currency, from ? 'GB' : where, from || where === 'GB' ? undefined : clock); // a backup brings its own
     setList(companiesOf(account));
     setName('');
     await goToCompany(id);
@@ -112,6 +113,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
         {fixed === false && !unnamed && (changing ? (
           <WhereWeAre />
         ) : <button type="button" onClick={() => setChanging(true)} className="text-left text-xs text-slate-400 underline hover:text-white">This company is {country() === 'XX' ? 'outside the countries Biscuit knows' : `in ${here().name}`} and keeps its books in {currencyName(home())}. Change it, while there are no amounts in it</button>)}
+        {fixed && !unnamed && <WhereWeAre />}
         {unnamed ? (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run('name', async () => { await patchCompany({ name: mine.trim() }); setList(myCompanies()); setBusy(''); }); }}>
             <label className="block text-sm font-semibold text-slate-100" htmlFor="company-mine">First, what’s this company called?</label>
@@ -126,7 +128,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
                 <input id="company-new" value={name} maxLength={80} placeholder="Its name" onChange={(e) => setName(e.target.value)} className={box} />
                 <button disabled={!!busy || !name.trim()} className={`${button} flex items-center gap-1 whitespace-nowrap bg-amber-500 text-slate-950 hover:bg-amber-400`}>{busy === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add and open</button>
               </div>
-              <CountryFields where={where} currency={currency} onChange={(w, c) => { setWhere(w); setCurrency(c); }} />
+              <CountryFields where={where} currency={currency} clock={clock} onChange={(w, c, z) => { setWhere(w); setCurrency(c); setClock(z); }} />
               {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS, Stripe card payments and the customer portal aren’t there either. You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
               <p className="text-xs text-slate-400">It starts empty, with the same passcode if you have one. Set up its backups, and encryption if you use it, before you put real records in.</p>
             </form>

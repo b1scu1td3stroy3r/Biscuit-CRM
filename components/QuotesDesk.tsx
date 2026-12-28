@@ -4,7 +4,7 @@
 // record the customer's answer, and turn an accepted quote into an invoice or
 // a sales order. Replaces the old CPQ pop-up, which only showed an alert.
 
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Copy, FileText, Plus, Printer, Send, ShieldAlert, Trash2, XCircle } from 'lucide-react';
@@ -60,7 +60,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
   const [customerId, setCustomerId] = useState<string>('');
   const [pricing, setPricing] = useState(false);
   const book = usePriceBook();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
 
   const [company, setCompany] = useState<CompanyDetails | undefined>();
   useEffect(() => {

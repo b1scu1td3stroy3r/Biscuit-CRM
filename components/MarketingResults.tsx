@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { RefreshCw } from 'lucide-react';
 import { locale } from '../packages/storage/src/country';
-import { ukDate } from '../packages/storage/src/booking';
+import { dayAt } from '../packages/storage/src/booking';
 import { Contact, db } from '../packages/storage/src/db';
 import { formatMoney, Invoice } from '../packages/storage/src/invoicing';
 import { Campaign, campaignResult } from '../packages/storage/src/marketing';
@@ -61,7 +61,7 @@ export default function MarketingResults({ campaigns, contacts, invoices }: { ca
     return () => sub.unsubscribe();
   }, []);
 
-  const f = useMemo(() => rest && marketingFigures({ ...rest, visits, contacts, invoices, campaigns }, days, ukDate(Date.now())), [rest, visits, contacts, invoices, campaigns, days]);
+  const f = useMemo(() => rest && marketingFigures({ ...rest, visits, contacts, invoices, campaigns }, days, dayAt(Date.now(), 'Europe/London')), [rest, visits, contacts, invoices, campaigns, days]);
   const sent = useMemo(() => campaigns.map(c => ({ c, r: campaignResult(c, contacts as any, invoices) })), [campaigns, contacts, invoices]);
   if (!f) return <p className="text-xs text-slate-400">{state.problem || 'Adding it up…'}</p>;
 

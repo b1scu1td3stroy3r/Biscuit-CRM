@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**A business keeps its own clock** (28 December 2026)
+- In the US, Canada, Australia and New Zealand, choose your [time zone](docs/countries.md) with your country. You can change it later, and a team shares one.
+- **Rotas, booking pages, events, ticket hours and leave in Outlook** go by it, whatever the computer's clock says. Customers see whose time it is, such as "New Zealand time".
+- **What day it is** goes by it too. Before, an invoice made in Auckland in the morning had the day before's date. In the UK, that was only between midnight and 1am in summer.
+- **If you're outside the UK, deploy your relay again** before you publish a booking page or event. Biscuit checks, and won't publish to one that would show UK times.
+- Warnings about working hours on the rota are UK law, so they only show in the UK.
+- British Columbia and Alberta stopped changing their clocks in 2026. Biscuit says so if your browser doesn't know yet.
+
 **Say which country a company is in** (28 December 2026)
 - Choose the UK, the Republic of Ireland, the US, Canada, Australia or New Zealand when you [add a company](docs/several-companies.md), or in your business details before there's an amount in it. Nothing changes for a company in the UK.
 - **Dates** are written, and read from files, the way that country does. In the US and Canada, 03/04 is 4 March.

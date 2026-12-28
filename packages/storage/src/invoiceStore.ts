@@ -6,6 +6,7 @@
 // a screen's copy may be out of date, and writing it back would undo whatever
 // happened in between (such as a payment recorded while an email was sending).
 
+import { dayHere } from './country';
 import { randomRef } from './refs';
 import { recordWork } from './progressionStore';
 import { supplierBillPostings } from './supplierBills';
@@ -21,7 +22,7 @@ import { loadInvoiceSettings } from './invoiceSettings';
 import { ACCOUNTS, accountCode, defaultVatBasis, VatBasis } from './vat';
 import { isHome } from './homeCurrency';
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
+const isoToday = () => dayHere();
 const nowIso = () => new Date().toISOString();
 
 /** The VAT scheme in use: the saved choice, or worked out from the ledger if none has been made. */

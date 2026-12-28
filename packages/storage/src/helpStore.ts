@@ -3,6 +3,7 @@
 // Biscuit's side of help articles: keeping them, and putting them on the
 // business's own relay for customers to read.
 
+import { dayHere } from './country';
 import { newRecordId } from './contract/ids';
 import { db } from './db';
 import { cleanArticle, cleanSite, Counts, HelpArticle, HelpSite } from './helpArticles';
@@ -33,7 +34,7 @@ export async function saveArticle(a: HelpArticle, now = new Date().toISOString()
 
 /** Saves it and puts it live, with whose help it is, so the first article brings the page with it. */
 export async function publishArticle(a: HelpArticle, site: HelpSite, fetchImpl: typeof fetch = fetch, now = new Date().toISOString()): Promise<HelpArticle> {
-  const { article, problems } = cleanArticle({ ...a, updated: now.slice(0, 10) }), s = cleanSite(site);
+  const { article, problems } = cleanArticle({ ...a, updated: dayHere(now) }), s = cleanSite(site);
   problems.push(...s.problems);
   if (problems.length) throw new Error(problems.join(' '));
   const to = relay();

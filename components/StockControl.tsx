@@ -3,7 +3,7 @@
 // Stock, goods in, and the supplier invoice check (three-way match), all on
 // the stock engine: every count change is a recorded movement.
 
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { TILL_VAT } from '../packages/storage/src/till';
@@ -77,7 +77,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
       ...(costs.hidden ? {} : { unitPrice: Number(i.unitCost) || 0, amount: qty * (Number(i.unitCost) || 0) }),
       lines: [{ sku: i.sku, name: i.name, quantity: qty, unitCost: costs.hidden ? undefined : Number(i.unitCost) || 0, receivedQty: 0 }],
       status: 'Draft',
-      createdAt: new Date().toISOString().slice(0, 10),
+      createdAt: dayHere(),
       recordedAt: new Date().toISOString(),
     };
     await db.table('purchaseOrders').put(po);
@@ -357,7 +357,7 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
   const lines = poLines(po);
   const prev = po.supplierInvoice;
   const [number, setNumber] = useState(prev?.number || '');
-  const [date, setDate] = useState(prev?.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(prev?.date || dayHere());
   const [inv, setInv] = useState<{ sku?: string; name: string; quantity: number; unitCost: number }[]>(prev?.lines || lines.map(l => ({ sku: l.sku, name: l.name, quantity: l.receivedQty, unitCost: l.unitCost })));
   const [vat, setVat] = useState<number>(prev?.vat ?? Math.round(lines.reduce((a, l) => a + l.receivedQty * l.unitCost, 0) * 0.2 * 100) / 100);
   const [override, setOverride] = useState('');

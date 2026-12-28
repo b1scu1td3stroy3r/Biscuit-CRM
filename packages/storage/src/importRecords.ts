@@ -2,7 +2,7 @@
 // Imports for suppliers and quotes from CSV, and saving staff with their managers.
 // Customers and staff are read by importUtils.ts.
 
-import { monthFirst } from './country';
+import { dayHere, monthFirst } from './country';
 import { db, EmployeeProfile } from './db';
 import { ParseResult, parseCSV } from './importUtils';
 import { addRecord, listRecords } from './recordTables';
@@ -160,7 +160,7 @@ export async function importQuotes(quotes: QuoteImport[], by: Pick<EmployeeProfi
       customerEmail: c?.email || q.customerEmail, lines: q.lines, validUntil: q.validUntil, depositPct: q.depositPct,
       orderType: 'on_account', notes: q.notes, status: q.status, createdBy: by.name, createdById: by.id,
       approval: q.status !== 'draft' ? { rank: 0, reasons: [], requestedAt: now, decidedBy: 'Imported', decidedAt: now, approved: true, note: 'Imported from another system' } : undefined,
-      sentAt: q.status !== 'draft' ? now : undefined, decidedOn: q.status === 'accepted' || q.status === 'declined' ? now.slice(0, 10) : undefined,
+      sentAt: q.status !== 'draft' ? now : undefined, decidedOn: q.status === 'accepted' || q.status === 'declined' ? dayHere(now) : undefined,
       createdAt: now, updatedAt: now,
     };
     await db.quotes.put(quote);

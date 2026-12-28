@@ -4,6 +4,7 @@
 // typed by hand, so both check credit, charge the right VAT and reserve stock
 // the same way. Reserving and saving happen together or not at all.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { canTakeOrder } from './invoicing';
@@ -52,7 +53,7 @@ export async function raiseOrder(o: NewOrder, by: string, within?: (orderNumber:
   return db.transaction('rw', [orders, db.inventory, db.stockMovements, db.quotes, db.contacts, db.invoices, db.portalOrders], async () => {
     const contact = o.contactId != null ? await db.contacts.get(o.contactId) : undefined;
     if (o.paymentRoute === 'Invoice Terms' && contact) {
-      const check = canTakeOrder(contact as any, await db.invoices.toArray(), settings.credit, new Date().toISOString().slice(0, 10), orderTotals(o.lines).total);
+      const check = canTakeOrder(contact as any, await db.invoices.toArray(), settings.credit, dayHere(), orderTotals(o.lines).total);
       if (!check.ok) throw new Error(`${o.customer} is on credit hold, so this can't go on account: ${check.reasons.join('; ')}. Take payment up front, or ask Finance to release the hold.`);
     }
     const id = o.from ? `DSP-portal-${o.from.id}` : `DSP-${newRecordId()}`, orderNumber = o.from?.number ?? randomRef('ORD');

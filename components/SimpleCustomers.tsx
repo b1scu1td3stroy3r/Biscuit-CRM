@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Phone, Plus, Search } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { byScore } from '../packages/storage/src/leadScore';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
@@ -38,7 +38,7 @@ export default function SimpleCustomers({ contacts, onAdd, onOpen, onQuote, onIn
   const groups = useGroups(contacts), [groupId, setGroupId] = useState('');
   const group = groups?.groups.find((g) => g.id === groupId);
   const rows = useMemo(() => {
-    const list = customerRows(group ? groups!.find(group) : contacts, invoices, new Date().toISOString().slice(0, 10), search, filter);
+    const list = customerRows(group ? groups!.find(group) : contacts, invoices, dayHere(), search, filter);
     return filter === 'leads' ? list.sort((a, b) => byScore(scores)(a.contact, b.contact)) : list;
   }, [contacts, invoices, search, filter, scores, groups, group]);
   const act = 'rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800';

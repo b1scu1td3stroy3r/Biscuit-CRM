@@ -10,7 +10,7 @@
 //
 // It's read once, as the page loads, like the home currency.
 
-export const COUNTRY_KEY = 'biscuit_home_country';
+export const COUNTRY_KEY = 'biscuit_home_country', ZONE_KEY = 'biscuit_home_zone';
 const CURRENCY_KEY = 'biscuit_home_currency'; // HOME_KEY in homeCurrency.ts, which needs this file
 
 export interface Country {
@@ -53,6 +53,43 @@ export type CountryCode = keyof typeof COUNTRIES;
 export type Where = CountryCode | 'XX';
 
 const ELSEWHERE: Country = { ...COUNTRIES.GB, name: 'Somewhere else' };
+/** The first is the one used if nobody's chosen. `say` is what customers see after a time. */
+export interface Zone { id: string; name: string; say: string }
+const zone1 = (id: string, name: string, say: string): Zone => ({ id, name, say });
+export const ZONES: Record<CountryCode, Zone[]> = {
+  GB: [zone1('Europe/London', 'UK', 'UK time')],
+  IE: [zone1('Europe/Dublin', 'Ireland', 'Irish time')],
+  US: [zone1('America/New_York', 'Eastern', 'Eastern time'), zone1('America/Chicago', 'Central', 'Central time'), zone1('America/Denver', 'Mountain', 'Mountain time'), zone1('America/Phoenix', 'Arizona', 'Arizona time'), zone1('America/Los_Angeles', 'Pacific', 'Pacific time'), zone1('America/Anchorage', 'Alaska', 'Alaska time'), zone1('Pacific/Honolulu', 'Hawaii', 'Hawaii time')],
+  CA: [zone1('America/Toronto', 'Eastern (Ontario, Quebec)', 'Eastern time'), zone1('America/Winnipeg', 'Central (Manitoba)', 'Central time'), zone1('America/Regina', 'Saskatchewan', 'Saskatchewan time'), zone1('America/Edmonton', 'Alberta', 'Alberta time'), zone1('America/Vancouver', 'British Columbia', 'British Columbia time'), zone1('America/Halifax', 'Atlantic', 'Atlantic time'), zone1('America/St_Johns', 'Newfoundland', 'Newfoundland time')],
+  AU: [zone1('Australia/Sydney', 'NSW, Victoria, Tasmania, ACT', 'Sydney time'), zone1('Australia/Brisbane', 'Queensland', 'Brisbane time'), zone1('Australia/Adelaide', 'South Australia', 'Adelaide time'), zone1('Australia/Darwin', 'Northern Territory', 'Darwin time'), zone1('Australia/Perth', 'Western Australia', 'Perth time')],
+  NZ: [zone1('Pacific/Auckland', 'New Zealand', 'New Zealand time'), zone1('Pacific/Chatham', 'Chatham Islands', 'Chatham Islands time')],
+};
+const LONDON = 'Europe/London';
+export function isZone(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^[A-Za-z]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(v)) return false;
+  try { new Intl.DateTimeFormat('en-GB', { timeZone: v }); return true; } catch { return false; }
+}
+/** What can be chosen in a country. Somewhere Biscuit doesn't know can be on any clock the browser knows. */
+export function zonesFor(c: Where): Zone[] {
+  if (c !== 'XX') return ZONES[c];
+  let all: string[] = [];
+  try { all = Intl.supportedValuesOf('timeZone'); } catch { /* an old browser */ }
+  return [...new Set([LONDON, ...all])].filter(isZone).map((id) => zone1(id, id.replace(/_/g, ' '), sayZone(id)));
+}
+/** "Eastern time", or "Dubai time" for one that isn't listed. */
+export const sayZone = (id: string): string => Object.values(ZONES).flat().find((z) => z.id === id)?.say ?? `${id.split('/').pop()!.replace(/_/g, ' ')} time`;
+/** The clock this computer's on if it's one of the country's, or else the country's first. */
+export function likelyZone(c: Where): string {
+  let mine = '';
+  try { mine = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* leave it */ }
+  return (c === 'XX' ? isZone(mine) : ZONES[c].some((z) => z.id === mine)) ? mine : zonesFor(c)[0].id;
+}
+/** British Columbia and Alberta stopped changing their clocks in 2026. A browser from before that is an hour out there every winter. */
+export function clockOutOfDate(id: string): boolean {
+  const summer = ({ 'America/Vancouver': '05:00', 'America/Edmonton': '06:00' } as Record<string, string>)[id];
+  return !!summer && new Date(Date.UTC(2027, 0, 15, 12)).toLocaleTimeString('en-GB', { timeZone: id, hour: '2-digit', minute: '2-digit' }) !== summer;
+}
+
 export const isCountry = (v: unknown): v is Where => v === 'XX' || (typeof v === 'string' && Object.hasOwn(COUNTRIES, v));
 export const countryInfo = (c: Where): Country => (c === 'XX' ? ELSEWHERE : COUNTRIES[c]);
 export const COUNTRY_CHOICES: Where[] = [...(Object.keys(COUNTRIES) as CountryCode[]), 'XX'];
@@ -63,6 +100,7 @@ export const countryFor = (currency: string): Where => (currency === 'GBP' ? 'GB
 function kept(key: string): string | null { try { return globalThis.localStorage?.getItem(key) ?? null; } catch { return null; } }
 let currency = kept(CURRENCY_KEY) || 'GBP';
 let chosen: Where | null = (() => { const v = kept(COUNTRY_KEY); return isCountry(v) ? v : null; })();
+let clock: string | null = (() => { const v = kept(ZONE_KEY); return isZone(v) ? v : null; })();
 
 export const country = (): Where => chosen ?? countryFor(currency);
 /** What the company said, or null if it hasn't. */
@@ -75,6 +113,26 @@ export function setCountry(c: Where | null) {
   chosen = c;
   try { if (c) globalThis.localStorage?.setItem(COUNTRY_KEY, c); else globalThis.localStorage?.removeItem(COUNTRY_KEY); } catch { /* storage blocked: it's worked out from the currency next time */ }
 }
+/** The clock the business keeps, whatever this computer's says: its rota, bookings, events and what day it is. */
+export const zone = (): string => clock ?? (country() === 'XX' ? LONDON : ZONES[country() as CountryCode][0].id);
+export const chosenZone = (): string | null => clock;
+/** Like setCountry. */
+export function setZone(z: string | null) {
+  if (z !== null && !isZone(z)) throw new Error('Biscuit doesn’t know that time zone.');
+  clock = z;
+  try { if (z) globalThis.localStorage?.setItem(ZONE_KEY, z); else globalThis.localStorage?.removeItem(ZONE_KEY); } catch { /* storage blocked */ }
+}
+/** What day it is for the business, or was at a moment, as YYYY-MM-DD. */
+export const dayHere = (at: number | string | Date = Date.now()): string => new Date(at).toLocaleDateString('en-CA', { timeZone: zone(), year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** How somebody else's page says times: the relay's, which has no company of its own. Nothing said is the UK. */
+export interface Clock { zone?: string; country?: Where }
+export const cleanClock = (raw: any): Clock => ({ ...(isZone(raw?.zone) ? { zone: raw.zone } : {}), ...(isCountry(raw?.country) ? { country: raw.country } : {}) });
+/** Ours, to send with a page. Left out in the UK, where nothing's changed. */
+export const clockHere = (): Clock => (country() === 'GB' && zone() === LONDON ? {} : { zone: zone(), country: country() });
+export const zoneOf = (c: Clock): string => c.zone ?? LONDON;
+export const localeOf = (c: Clock): string => countryInfo(c.country ?? 'GB').locale;
+
 /** For homeCurrency.ts, which says when the currency changes. */
 export function currencyIs(code: string) { currency = code; }
 /** For reading somebody else's books in this tab. Nothing is kept. */

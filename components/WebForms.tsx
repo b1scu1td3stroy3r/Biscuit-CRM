@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Globe, Inbox, Plus, RefreshCw, Trash2, UserCheck, X } from 'lucide-react';
-import { country, locale } from '../packages/storage/src/country';
+import { country, dayHere, locale } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import type { Campaign } from '../packages/storage/src/marketing';
 import { loadRelaySettings, saveRelaySettings, testRelay } from '../packages/storage/src/relayClient';
@@ -238,7 +238,7 @@ function Editor({ initial, relay, campaigns, onClose, onLive }: { initial: WebFo
     setBusy(true); setError('');
     try {
       chooseCalendar(f.id, f.booking?.calendar && cal ? cal : null);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = dayHere();
       const holidays = f.booking?.skipHolidays ? [...await ourBankHolidays()].filter(d => d >= today) : [];
       if (f.booking?.skipHolidays && !holidays.length) throw new Error(country() === 'GB' ? 'The bank holiday dates couldn’t be fetched from GOV.UK. Try again in a minute, or untick “Not on bank holidays”.' : 'Biscuit has no public holidays for this company. Add them in Leave settings, or untick “Not on public holidays”.');
       const saved = await publishForm(f.booking ? { ...f, booking: { ...f.booking, holidays, daysOff: f.booking.daysOff.filter(d => d >= today) } } : f);

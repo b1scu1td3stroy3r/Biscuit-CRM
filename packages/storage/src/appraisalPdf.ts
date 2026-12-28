@@ -5,7 +5,7 @@
 // that they wouldn't see.
 
 import { PDFDocument, PDFFont, rgb, StandardFonts } from 'pdf-lib';
-import { paper } from './country';
+import { dayHere, paper } from './country';
 import { Appraisal, OVERALL, RESULTS } from './appraisals';
 import { safe, wrap } from './invoicePdf';
 import { ukDate } from './invoicing';
@@ -21,7 +21,7 @@ export function parts(a: Appraisal): { heading: string; body: string[] }[] {
     say('Summary', a.summary),
     ...(a.overall ? [{ heading: 'Overall', body: [OVERALL[a.overall]] }] : []),
     say(`${a.employeeName}’s comments`, a.theirs),
-    { heading: 'Added later', body: a.added.map((n) => `${ukDate(new Date(n.at).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }))}, ${n.by}: ${n.text}`) },
+    { heading: 'Added later', body: a.added.map((n) => `${ukDate(dayHere(n.at))}, ${n.by}: ${n.text}`) },
   ].filter((p) => p.body.length);
 }
 

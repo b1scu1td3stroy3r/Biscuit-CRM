@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Repeat, X } from 'lucide-react';
+import { dayHere } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { formatMoney, InvoiceLine, startingVat, ukDate, vatProblem } from '../packages/storage/src/invoicing';
 import type { InvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -20,7 +21,7 @@ const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function RecurringInvoices({ contacts, settings, invoices, stripe, onMade, onPaid }: { contacts: Contact[]; settings: InvoiceSettings; invoices: Invoice[]; /** A Stripe account is connected in this browser. */ stripe: boolean; onMade: () => void; onPaid: () => void }) {

@@ -31,11 +31,22 @@ The UK's come from gov.uk. The others are worked out from each country's rules, 
 - Anzac Day on a weekend moves to Monday in New Zealand. In Australia that depends on the state, so add it if yours does.
 - Matariki is set by law, not by a rule. Biscuit has it up to 2038.
 
+## Time zones
+
+The UK and Ireland each have one. For the others, choose it with the country, or later in **More → Your companies**. Biscuit suggests the one your computer's on.
+
+It decides what day it is, when shifts, booking hours, events and ticket hours start and end, and the hours of leave put in Outlook. Changing it moves nothing on the page: a shift at 9:00 is still at 9:00, on the new clock. **Publish your booking pages and events again** after changing it.
+
+- **Your relay has to be up to date.** One from before 28 December 2026 only knows UK time, so Biscuit won't publish a booking page or event to it from anywhere else. Deploy it again first. UK businesses don't need to.
+- **British Columbia and Alberta** stopped changing their clocks in 2026. A browser that doesn't know is an hour out there in winter, and Biscuit warns you when you choose either.
+- **One clock for each company.** A business with branches in two time zones has to pick one, or keep them as two companies.
+- Times things happened, such as when a message was sent, show on the clock of whoever's looking.
+- Website visits are counted in UK days.
+
 ## What's still British
 
-- **The clock.** Rotas, booking pages, events, signing times and ticket targets use UK time. Someone in another time zone shouldn't rely on those yet.
 - Finding businesses, Companies House and territories by postcode.
-- Rules on marketing and selling by phone, which are the UK's.
+- Rules on marketing and selling by phone, which are the UK's. The rota gives no advice about working hours outside the UK, because it only knows UK law.
 - Card payments, event tickets, online subscriptions and the customer portal, which only work in pounds.
 - Spelling, and the training courses.
 
@@ -47,4 +58,4 @@ Once there are amounts in a company, it can't move into or out of the UK, or bet
 
 ## How it works
 
-`packages/storage/src/country.ts` has one entry for each country, and `publicHolidays.ts` its holidays. To add a country, add both. Dates and amounts on screen use `locale()`; a test in `tests/country.test.ts` fails if a new screen writes the British way itself. `ukTax()` in `homeCurrency.ts` decides whether there's VAT.
+`packages/storage/src/country.ts` has one entry for each country, with its time zones in `ZONES`, and `publicHolidays.ts` its holidays. To add a country, add all three. Dates and amounts on screen use `locale()`; a test in `tests/country.test.ts` fails if a new screen writes the British way itself. `dayHere()` says what day it is and `zone()` which clock; `tests/timeZones.test.ts` checks nothing goes round them. The relay is told the clock with each page (`Clock`). `ukTax()` in `homeCurrency.ts` decides whether there's VAT.

@@ -5,6 +5,7 @@
 // it's marked as paid or matched to the bank line, so nobody forgets it and its
 // VAT is counted once. Returned goods can go back into stock with it.
 
+import { dayHere } from './country';
 import { liveEntries } from './postings';
 import { Contact, db, JournalEntry } from './db';
 import { newRecordId } from './contract/ids';
@@ -133,7 +134,7 @@ export async function raiseCreditNote(d: { contact: Contact; parts: CreditPart[]
   const basis = await currentVatBasis();
   const contact = d.contact as Contact & { syncId?: string };
   const customer = contact.company || contact.name;
-  const at = new Date().toISOString(), date = d.date || at.slice(0, 10);
+  const at = new Date().toISOString(), date = d.date || dayHere(at);
   const creditNoteNumber = randomRef('CRN');
   const orders = db.table('dispatchOrders'), notes = db.table('creditNotes'), money = db.table('financialTransactions');
   return db.transaction('rw', [notes, money, orders, db.invoices, db.journalEntries, db.inventory, db.stockMovements], async () => {

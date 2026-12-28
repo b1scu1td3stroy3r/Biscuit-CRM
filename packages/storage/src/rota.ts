@@ -9,7 +9,8 @@
 // week on average. They're warnings, because some jobs and people have
 // different rules, and Biscuit doesn't know anyone's age.
 
-import { locale } from './country';
+import { moment } from './booking';
+import { country, locale } from './country';
 import type { LeaveRequest } from './db';
 import { isMine, LeaveEmployee } from './leave';
 import { monday } from './workload';
@@ -37,16 +38,10 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export const weekOf = (d: string) => Array.from({ length: 7 }, (_, n) => addDay(monday(d), n));
 
-const wall = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-/** The moment a UK clock shows this. A night shift is an hour longer or shorter when the clocks change. */
-export function ukTime(date: string, time: string): number {
-  const want = Date.parse(`${date}T${time}:00Z`);
-  const shows = (t: number) => { const p = Object.fromEntries(wall.formatToParts(t).map((x) => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`); };
-  const first = want - (shows(want) - want);
-  return first - (shows(first) - want);
-}
-export const startsAt = (s: Pick<Shift, 'date' | 'start'>) => ukTime(s.date, s.start);
-export const endsAt = (s: Pick<Shift, 'date' | 'start' | 'end'>) => ukTime(s.end <= s.start ? addDay(s.date, 1) : s.date, s.end);
+/** The moment the business's clock shows this. A night shift is an hour longer or shorter when the clocks change. */
+export const wallTime = (date: string, time: string): number => moment(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
+export const startsAt = (s: Pick<Shift, 'date' | 'start'>) => wallTime(s.date, s.start);
+export const endsAt = (s: Pick<Shift, 'date' | 'start' | 'end'>) => wallTime(s.end <= s.start ? addDay(s.date, 1) : s.date, s.end);
 /** Hours worked, without the break. */
 export const shiftHours = (s: Pick<Shift, 'date' | 'start' | 'end' | 'breakMinutes'>) => Math.round((endsAt(s) - startsAt(s) - s.breakMinutes * 60_000) / 36_000) / 100;
 export const showHours = (h: number) => `${Math.round(h * 100) / 100} h`;
@@ -81,6 +76,8 @@ export function shiftWarnings(s: Shift, all: Shift[], person: LeaveEmployee | un
     else if (asked) out.push(`${who} has asked for that time off, and it hasn’t been decided.`);
     if (person.workDays?.length && !person.workDays.includes(new Date(`${s.date}T00:00:00Z`).getUTCDay())) out.push(`${who} doesn’t usually work on a ${name(s.date).split(',')[0].split(' ')[0]}.`);
   }
+  // What follows is UK law. Elsewhere has its own, which Biscuit doesn't know.
+  if (country() !== 'GB') return out;
   const hours = shiftHours(s);
   if (hours + s.breakMinutes / 60 > 6 && s.breakMinutes < 20) out.push('A day of more than 6 hours needs a break of at least 20 minutes.');
   // Two shifts that start on one day are a split shift. The 11 hours are between one day's last and the next day's first.
@@ -97,7 +94,7 @@ export function shiftWarnings(s: Shift, all: Shift[], person: LeaveEmployee | un
 
 /** Whether there's a gap of 24 hours somewhere in the week. */
 export function hasDayOff(mine: Shift[], start: string): boolean {
-  const from = ukTime(start, '00:00'), to = ukTime(addDay(start, 7), '00:00');
+  const from = wallTime(start, '00:00'), to = wallTime(addDay(start, 7), '00:00');
   let free = from;
   for (const s of [...mine].sort((a, b) => startsAt(a) - startsAt(b))) {
     if (endsAt(s) <= from || startsAt(s) >= to) continue;

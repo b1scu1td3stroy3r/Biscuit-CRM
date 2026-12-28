@@ -7,6 +7,7 @@
 
 import { db } from './db';
 import { moment, Span } from './booking';
+import { zone } from './country';
 import { getGoogleAccessToken } from './googleSession';
 import { getMicrosoftAccessToken } from './microsoftSync';
 import { loadIdentity } from './identity';
@@ -56,12 +57,14 @@ export async function busyIn(a: Access, from: number, to: number, f: typeof fetc
       if (!(page = d.nextPageToken || '')) break;
     }
   } else {
-    let next = `https://graph.microsoft.com/v1.0/me/calendarView?${new URLSearchParams({ startDateTime: iso(from), endDateTime: iso(to), $select: 'start,end,showAs,isCancelled', $top: '250' })}`;
+    // Outlook knows London by this name, but not every clock, so for the rest it's asked in UTC. A day off is the same dates either way.
+    const uk = zone() === 'Europe/London';
+    let next = `https://graph.microsoft.com/v1.0/me/calendarView?${new URLSearchParams({ startDateTime: iso(from), endDateTime: iso(to), $select: `start,end,showAs,isCancelled${uk ? '' : ',isAllDay'}`, $top: '250' })}`;
     for (let i = 0; i < 10 && next; i++) {
-      const d = await get(next, a.token, f, { Prefer: 'outlook.timezone="Europe/London"' });
+      const d = await get(next, a.token, f, { Prefer: `outlook.timezone="${uk ? 'Europe/London' : 'UTC'}"` });
       for (const e of d.value || []) {
         if (e.isCancelled || e.showAs === 'free' || e.showAs === 'workingElsewhere') continue;
-        const at = (x: any) => { const m = String(x?.dateTime).match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/); return m ? moment(m[1], Number(m[2]) * 60 + Number(m[3])) : NaN; };
+        const at = (x: any) => { const m = String(x?.dateTime).match(/^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/); return m ? moment(m[1], Number(m[2]) * 60 + Number(m[3]), uk || e.isAllDay ? zone() : 'UTC') : NaN; };
         out.push([at(e.start), at(e.end)]);
       }
       // Only ever back to Microsoft with this token.

@@ -8,7 +8,8 @@
 // targets were switched on are never judged by them. Everything is worked out
 // from the ticket when it's looked at, so changing a target changes the results.
 
-import { locale } from './country';
+import { dayAt, moment } from './booking';
+import { locale, zone } from './country';
 import type { CustomerTicket, EmployeeProfile } from './db';
 import { rank, scopeOf } from './progression';
 
@@ -61,23 +62,21 @@ export function targetsProblem(t: TicketTargets): string | null {
 // ------------------------------------------------------------- working time
 
 const MIN = 60_000;
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-/** The hours open on the local day `n` days after `from`, or null. Built from the calendar, so clocks changing doesn't shift them. */
-function openOn(from: Date, n: number, t: TicketTargets, holidays: Set<string>): [number, number] | null {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + n);
-  if (!t.days.includes(d.getDay()) || holidays.has(ymd(d))) return null;
-  const at = (m: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60).getTime();
-  return [at(minutesOf(t.opens)), at(minutesOf(t.closes))];
+const DAY = 86_400_000;
+/** The hours open on the day `n` days after `from`, a date as YYYY-MM-DD, or null. On the business's clock, so colleagues elsewhere see the same, and clocks changing doesn't shift them. */
+function openOn(from: string, n: number, t: TicketTargets, holidays: Set<string>): [number, number] | null {
+  const d = new Date(Date.parse(`${from}T00:00:00Z`) + n * DAY), date = d.toISOString().slice(0, 10);
+  if (!t.days.includes(d.getUTCDay()) || holidays.has(date)) return null;
+  return [moment(date, minutesOf(t.opens)), moment(date, minutesOf(t.closes))];
 }
 
 /** Minutes the business was open between two times. */
 export function openMinutes(from: number, to: number, t: TicketTargets, holidays: Set<string>): number {
   if (!(to > from)) return 0;
   if (t.always) return (to - from) / MIN;
-  const start = new Date(from);
+  const start = dayAt(from), last = dayAt(to), days = (Date.parse(last) - Date.parse(start)) / DAY;
   let sum = 0;
-  for (let n = 0; n < 4000; n++) {
-    if (new Date(start.getFullYear(), start.getMonth(), start.getDate() + n).getTime() >= to) break;
+  for (let n = 0; n <= Math.min(days, 4000); n++) {
     const day = openOn(start, n, t, holidays);
     if (day) sum += Math.max(0, Math.min(to, day[1]) - Math.max(from, day[0]));
   }
@@ -87,7 +86,7 @@ export function openMinutes(from: number, to: number, t: TicketTargets, holidays
 /** The time that's so many open minutes later. */
 export function afterMinutes(from: number, minutes: number, t: TicketTargets, holidays: Set<string>): number {
   if (t.always) return from + minutes * MIN;
-  const start = new Date(from);
+  const start = dayAt(from);
   let left = minutes * MIN;
   for (let n = 0; n < 4000; n++) {
     const day = openOn(start, n, t, holidays);
@@ -202,7 +201,7 @@ export function results(tickets: CustomerTicket[], t: TicketTargets | undefined,
 
 /** "Today 14:30", "tomorrow 09:15" or "Mon 5 Jan, 10:00". */
 export function showDue(due: number, now = Date.now()): string {
-  const d = new Date(due), t = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }), n = new Date(now);
-  const day = (k: number) => ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() + k));
-  return ymd(d) === day(0) ? `today ${t}` : ymd(d) === day(1) ? `tomorrow ${t}` : ymd(d) === day(-1) ? `yesterday ${t}` : `${d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`;
+  const d = new Date(due), timeZone = zone(), t = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone });
+  const days = (Date.parse(dayAt(due)) - Date.parse(dayAt(now))) / DAY;
+  return days === 0 ? `today ${t}` : days === 1 ? `tomorrow ${t}` : days === -1 ? `yesterday ${t}` : `${d.toLocaleDateString(locale(), { timeZone, weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`;
 }

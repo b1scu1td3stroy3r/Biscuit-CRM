@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import type { Invoice } from '../packages/storage/src/invoicing';
 import { BUY_WITHIN, CallScore, FEWEST, GOOD_CALL, Outcome, teamCalls } from '../packages/storage/src/callReviewStore';
@@ -23,7 +23,7 @@ export default function TeamCalls({ scores, contacts }: { scores: CallScore[]; c
     }).subscribe({ next: setMore, error: () => {} });
     return () => s.unsubscribe();
   }, []);
-  const t = teamCalls(scores, { today: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), days, contacts, ...more });
+  const t = teamCalls(scores, { today: dayHere(), days, contacts, ...more });
   if (!scores.length) return <p className={`${card} text-sm text-slate-300`}>No scores yet. You’ll see your team’s here once they choose “The score and marks” under Who can see this, on each call.</p>;
   const { good, rest } = t.outcomes, compare = good.customers >= FEWEST && rest.customers >= FEWEST;
   const pc = (o: Outcome) => `${Math.round((o.bought / o.customers) * 100)}% bought (${o.bought} of ${o.customers})`;

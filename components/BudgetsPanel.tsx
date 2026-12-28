@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { BUDGET_KEY, budgetRows, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { COST_KINDS } from '../packages/storage/src/costKinds';
@@ -27,7 +27,7 @@ export default function BudgetsPanel() {
     const s = liveQuery(() => Promise.all([db.journalEntries.toArray(), db.settings.get(BUDGET_KEY)])).subscribe({ next: ([ledger, saved]) => setData({ ledger, b: { ...NO_BUDGETS, ...((saved?.value as Budgets) ?? {}) } }), error: () => setData({ ledger: [], b: NO_BUDGETS }) });
     return () => s.unsubscribe();
   }, []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const rows = useMemo(() => (data ? budgetRows(data.ledger, data.b, today) : []), [data, today]);
   if (!data) return <p className="text-sm text-slate-400">Adding it up…</p>;
   const save = (b: Budgets) => db.settings.put({ key: BUDGET_KEY, value: b, updatedAt: new Date().toISOString() });

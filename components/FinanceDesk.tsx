@@ -1,6 +1,6 @@
 'use client';
 
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import CompanyDetails from './CompanyDetails';
 import { inTrouble, sayStatus } from '../packages/storage/src/companyFacts';
 import { changeHold } from '../packages/storage/src/companyCheck';
@@ -274,7 +274,7 @@ export default function FinanceDesk({
   }, []);
   // Aged debtors from real sales invoices (GBP), bucketed by days past due.
   const arAgingSummary = useMemo(() => {
-    const a = agedDebtors(salesInvoices, new Date().toISOString().slice(0, 10));
+    const a = agedDebtors(salesInvoices, dayHere());
     return { current: a.current + a.d1_30, days30: a.d31_60, days60: a.d61_90, days90Plus: a.d90plus, totalReceivables: a.total };
   }, [salesInvoices]);
 
@@ -313,7 +313,7 @@ export default function FinanceDesk({
     donorAddress: '',
     donorPostcode: '',
     donationAmount: 0,
-    donationDate: new Date().toISOString().slice(0, 10),
+    donationDate: dayHere(),
     declarationConfirmed: false
   });
   const [giftError, setGiftError] = useState<string | null>(null);
@@ -455,7 +455,7 @@ export default function FinanceDesk({
     netAmount: '',
     vatCode: 'standard' as VatCode,
     vatAmount: '', // blank = worked out from the rate
-    invoiceDate: new Date().toISOString().slice(0, 10),
+    invoiceDate: dayHere(),
     paymentTerms: 'Net 30',
     ...NO_EXTRAS,
   });
@@ -626,7 +626,7 @@ export default function FinanceDesk({
     }
 
     const reference = outgoingForm.reference || randomRef('OUT'), split = splitGross(amt, outgoingForm.vatCode);
-    postToLedger(onAccount(postingsForBankLine({ date: new Date().toISOString().slice(0, 10), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
+    postToLedger(onAccount(postingsForBankLine({ date: dayHere(), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
     recordTransaction({
       type: 'outgoing',
       category: outgoingForm.category,
@@ -778,7 +778,7 @@ export default function FinanceDesk({
       netAmount: '',
       vatCode: 'standard',
       vatAmount: '',
-      invoiceDate: new Date().toISOString().slice(0, 10),
+      invoiceDate: dayHere(),
       paymentTerms: 'Net 30',
       ...NO_EXTRAS,
     });
@@ -837,7 +837,7 @@ export default function FinanceDesk({
         const owed = invoiceTotals(inv).balance;
         split = paymentSplit(inv, owed);
         reference = inv.number;
-        const paid = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
+        const paid = await payInvoice(inv.id, { date: dayHere(), amount: owed, amountGBP: Math.round(owed * inv.fxRate * 100) / 100, method: 'Bank transfer' });
         await mirrorToContact(paid);
       }
     } catch (err) {
@@ -984,7 +984,7 @@ export default function FinanceDesk({
   if (!ukTax()) for (const g of financeGroups) g.tabs = g.tabs.filter((t) => !UK_ONLY.has(t.id));
   const openGroup = financeGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) ?? financeGroups[0];
 
-  const due = useMemo(() => amountsDue(contacts, salesInvoices, new Date().toISOString().slice(0, 10), dealVat), [contacts, salesInvoices, dealVat]);
+  const due = useMemo(() => amountsDue(contacts, salesInvoices, dayHere(), dealVat), [contacts, salesInvoices, dealVat]);
 
   const displayTransactions = transactions.filter(t => {
     if (!isWithinTimeframe(t.timestamp, timeframe)) return false;
@@ -1391,7 +1391,7 @@ export default function FinanceDesk({
               </thead>
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
                 {filteredContacts.map(contact => {
-                  const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, new Date().toISOString().slice(0, 10));
+                  const credit = creditStatus(contact as any, salesInvoices, { holdAfterDaysOverdue: holdAfterDays }, dayHere());
                   const owed = credit.outstandingGBP;
                   const limit = Number(contact.creditLimit) || 0;
                   const owedBack = refunds.filter((r) => r.status === 'Pending' && isRefundTo(r, contact as any)).reduce((a, r) => a + r.grossAmount, 0);
@@ -2029,7 +2029,7 @@ export default function FinanceDesk({
             c.status,
             c.declarationConfirmed ? 'YES' : 'NO'
           ]);
-          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${new Date().toISOString().slice(0, 10)}.csv`);
+          downloadCsv([headers, ...rows], `Gift_Aid_claim_list_${dayHere()}.csv`);
         };
 
         return (
@@ -2279,7 +2279,7 @@ export default function FinanceDesk({
                         await db.giftAidClaims.add(claimRecord as any);
                         const updated = await db.giftAidClaims.toArray();
                         setGiftAidClaims(updated);
-                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: new Date().toISOString().slice(0, 10), declarationConfirmed: false });
+                        setNewDonation({ donorName: '', donorAddress: '', donorPostcode: '', donationAmount: 0, donationDate: dayHere(), declarationConfirmed: false });
                         setIsNewGiftAidModalOpen(false);
                       }}
                       className="flex-1 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition shadow-sm"
@@ -2776,7 +2776,7 @@ export default function FinanceDesk({
                     reference = inv.number;
                     const take = isOpen(inv) ? Math.min(amount, invoiceTotals(inv).balance) : 0;
                     if (take > 0) {
-                      const after = await payInvoice(inv.id, { date: new Date().toISOString().slice(0, 10), amount: take, amountGBP: take, method: 'Card (Stripe)', ...(stripeId ? { id: paymentId(stripeId), reference: stripeId.slice(-12) } : {}) });
+                      const after = await payInvoice(inv.id, { date: dayHere(), amount: take, amountGBP: take, method: 'Card (Stripe)', ...(stripeId ? { id: paymentId(stripeId), reference: stripeId.slice(-12) } : {}) });
                       await mirrorToContact(after);
                       settled = !isOpen(after);
                     }

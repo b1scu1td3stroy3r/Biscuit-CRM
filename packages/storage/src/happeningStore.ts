@@ -4,6 +4,7 @@
 // of who's coming, and writing to them. The relay has the real list
 // (happeningRelay.ts); this one follows it.
 
+import { dayHere } from './country';
 import { db } from './db';
 import { newRecordId } from './contract/ids';
 import { hmacHex, newEventId, openEvent, RelaySettings, sealEvent } from './edgeWorkerRelay';
@@ -14,7 +15,7 @@ import { cleanHappening, deleteFrom, ended, fillMail, Guest, GuestPay, Happening
 import type { Ask } from './payLinks';
 import { askTickets, closeLinks, missedPayments, readyLinks, retireLinks, sellerNow, ticketMoney } from './ticketStore';
 import { line, long } from './webForms';
-import { askRelay, relayBase } from './webFormStore';
+import { askRelay, relayBase, knowsZones } from './webFormStore';
 import { isSample, workspaceIsCurrent } from './workspace';
 import { needsPounds } from './homeCurrency';
 
@@ -59,6 +60,8 @@ export async function publishHappening(id: string, fetchImpl: typeof fetch = fet
     h = await readyLinks(id, relayBase(s), call);
     happening = check();
   }
+  // Asked first: an older relay would say UK times.
+  if (happening.zone) await knowsZones(s, fetchImpl);
   await askRelay(s, `/happenings/${id}`, { method: 'PUT', body: JSON.stringify(happening) }, fetchImpl, OLD_RELAY);
   const now = later(h.updatedAt);
   await db.happenings.update(id, { url: `${relayBase(s)}/e/${id}`, publishedAt: now, updatedAt: now });
@@ -204,7 +207,7 @@ export async function writeToGuests(id: string, ids: string[], subject: string, 
 }
 
 /** Names go once they've been kept long enough. How many came stays. */
-export async function tidyGuests(today = new Date().toISOString().slice(0, 10)): Promise<number> {
+export async function tidyGuests(today = dayHere()): Promise<number> {
   let gone = 0;
   for (const h of await db.happenings.toArray()) {
     if (h.after || !h.day || upcoming(h, Date.parse(`${today}T00:00:00Z`)) || deleteFrom(h) > today || (await unfinished(h))) continue;

@@ -6,14 +6,14 @@
 import React, { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { assetProblem, chargesDue, CostFrom, disposeAsset, FixedAsset, lastFullMonth, matchingCosts, runDepreciation, saveAsset } from '../packages/storage/src/fixedAssets';
 import { ukDate } from '../packages/storage/src/invoicing';
 import { home, homeUnit } from '../packages/storage/src/homeCurrency';
 
 const gbp = (n: number) => n.toLocaleString(locale(), { style: 'currency', currency: home() });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-hidden';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const label = 'block space-y-1 text-xs text-slate-300';

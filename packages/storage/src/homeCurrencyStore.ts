@@ -7,7 +7,7 @@
 // what rate each one should be changed at, so it would only put a different sign
 // in front of the same number.
 
-import { booksDiffer, chosenCountry, country, COUNTRY_KEY, countryInfo, isCountry, setCountry, Where } from './country';
+import { booksDiffer, chosenCountry, chosenZone, country, COUNTRY_KEY, countryInfo, isCountry, isZone, setCountry, setZone, Where, zone, ZONE_KEY } from './country';
 import { db } from './db';
 import { home, HOME_CURRENCIES, HOME_KEY, setHome } from './homeCurrency';
 
@@ -34,12 +34,25 @@ async function savedCountry(): Promise<Where | null> {
 export const keepCountry = (c: Where) => db.settings.put({ key: COUNTRY_KEY, value: { country: c }, updatedAt: new Date().toISOString() });
 
 /** Where the company is, and what it keeps its books in. The country can still change once there are amounts, but not if it would change the tax or how old dates are read. */
-export async function chooseCountry(where: Where, currency: string): Promise<void> {
+export async function chooseCountry(where: Where, currency: string, clock?: string): Promise<void> {
+  if (clock !== undefined && !isZone(clock)) throw new Error('Biscuit doesn’t know that time zone.');
   if (!isCountry(where)) throw new Error('Biscuit doesn’t know that country.');
   if (booksDiffer(country(), where) && await hasAmounts()) throw new Error(`This company already has amounts in it, so it can’t move to ${where === 'XX' ? 'another country' : countryInfo(where).name}. Add another company there instead.`);
   await chooseHome(currency);
   await keepCountry(where);
   setCountry(where);
+  if (clock) await chooseZone(clock);
+}
+
+/** Set until a shared space has been told about a clock chosen here (homeCurrencySync.ts). */
+export const ZONE_NEW = 'biscuit_home_zone_new';
+export const keepZone = (z: string) => db.settings.put({ key: ZONE_KEY, value: { zone: z }, updatedAt: new Date().toISOString() });
+/** The clock the business keeps. It can change at any time: a shift at 9:00 is still at 9:00, on the new clock. */
+export async function chooseZone(z: string): Promise<void> {
+  if (!isZone(z)) throw new Error('Biscuit doesn’t know that time zone.');
+  await keepZone(z);
+  setZone(z);
+  try { globalThis.localStorage?.setItem(ZONE_NEW, '1'); } catch { /* storage blocked: colleagues choose it themselves */ }
 }
 
 export async function chooseHome(currency: string): Promise<void> {
@@ -55,8 +68,18 @@ export async function chooseHome(currency: string): Promise<void> {
  * They differ after a backup's restored. True if the page has to load again.
  */
 export async function settleHome(): Promise<boolean> {
-  const currency = await settleCurrency(), where = await settleCountry();
-  return currency || where;
+  const currency = await settleCurrency(), where = await settleCountry(), clock = await settleZone();
+  return currency || where || clock;
+}
+
+async function settleZone(): Promise<boolean> {
+  const v = ((await db.settings.get(ZONE_KEY))?.value as { zone?: unknown } | undefined)?.zone, has = isZone(v) ? v : null, here = chosenZone();
+  if (has === here) return false;
+  if (!has && here && !(await hasAmounts())) { await keepZone(here); return false; } // just been added
+  const was = zone();
+  setZone(has);
+  if (zone() === was) return false;
+  try { return (globalThis.localStorage?.getItem(ZONE_KEY) ?? null) === has; } catch { return false; }
 }
 
 async function settleCountry(): Promise<boolean> {

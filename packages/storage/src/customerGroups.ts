@@ -8,7 +8,7 @@
 // that isn't finished or one this version doesn't know, means nobody's in it.
 // It must never mean everybody.
 
-import { locale } from './country';
+import { dayHere, locale } from './country';
 import type { Contact } from './db';
 import { dayOf, withWorked, workedFields } from './workedOut';
 import { OwnField, OwnTest, sayTest, testHolds, testProblem } from './ownFields';
@@ -135,7 +135,7 @@ const undone = (i: Invoice) => { const t = invoiceTotals(i), back = i.payments.r
 
 /** Works out who's in a group. Make one, then ask it about as many groups as you like. */
 export function groupFinder(contacts: Contact[], r: GroupRecords, now = Date.now()) {
-  const people = contacts.filter((c) => !c.isDeleted && c.id !== undefined), today = new Date(now).toISOString().slice(0, 10);
+  const people = contacts.filter((c) => !c.isDeleted && c.id !== undefined), today = dayHere(now);
   const since = (days: number | null) => (days === null ? '' : new Date(now - days * DAY).toISOString().slice(0, 10));
   const bySync = new Map<string, Invoice[]>(), byId = new Map<number, Invoice[]>();
   const push = <K,>(m: Map<K, Invoice[]>, k: K, i: Invoice) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };

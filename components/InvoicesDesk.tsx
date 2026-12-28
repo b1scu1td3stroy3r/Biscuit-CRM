@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bell, Check, CreditCard, Download, FileText, Mail, MessagesSquare, Plus, Settings, Trash2, X } from 'lucide-react';
-import { here } from '../packages/storage/src/country';
+import { dayHere, here } from '../packages/storage/src/country';
 import { db, Contact } from '../packages/storage/src/db';
 import { liveQuery } from 'dexie';
 import RecordTalk from './RecordTalk';
@@ -37,7 +37,7 @@ import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { NO_TAX, home, homeUnit, isHome, booksInPounds, ukTax } from '../packages/storage/src/homeCurrency';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-purple-400';
 

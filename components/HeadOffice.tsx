@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Copy, Download, FolderOpen, X } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { BUDGET_KEY, Budgets, NO_BUDGETS, yearStart } from '../packages/storage/src/budgets';
 import { downloadCsv } from '../packages/storage/src/csv';
@@ -46,7 +46,7 @@ export default function HeadOffice() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string }[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { const q = liveQuery(headOfficeSettings).subscribe({ next: setS, error: () => setS(null) }); return () => q.unsubscribe(); }, []);
-  useEffect(() => { db.settings.get(BUDGET_KEY).catch(() => null).then((b) => setDates(usualDates(new Date().toISOString().slice(0, 10), (b?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth))); }, []);
+  useEffect(() => { db.settings.get(BUDGET_KEY).catch(() => null).then((b) => setDates(usualDates(dayHere(), (b?.value as Budgets | undefined)?.startMonth ?? NO_BUDGETS.startMonth))); }, []);
   const view = useMemo(() => sideBySide(open), [open]);
   const run = async (f: () => Promise<string>) => { setMsg([]); setBusy(true); try { setMsg([{ ok: true, text: await f() }]); } catch (e) { setMsg([{ ok: false, text: e instanceof Error ? e.message : String(e) }]); } finally { setBusy(false); } };
 

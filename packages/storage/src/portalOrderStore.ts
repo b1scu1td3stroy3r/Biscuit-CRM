@@ -7,7 +7,7 @@
 // Nothing a customer sends sets a price. It's worked out again here, and what
 // they were shown is only used if the person confirming chooses it.
 
-import { locale } from './country';
+import { dayHere, locale } from './country';
 import { loadStructure } from './approvals';
 import { approversFor } from './businessStructure';
 import { advanceCustomer } from './customerStage';
@@ -159,7 +159,7 @@ export async function lookAt(r: OrderRequest): Promise<LookedAt | { problem: str
   if (!contact.ordering) warn.push('Ordering has been switched off for them since.');
   const what = (x: OrderRequest) => x.lines.map((l) => `${l.id} ${l.qty}`).sort().join();
   if (all.some((x) => x.id !== r.id && x.contactId === r.contactId && x.state !== 'declined' && Math.abs(Date.parse(x.at) - Date.parse(r.at)) < DAY && what(x) === what(r))) warn.push('They sent exactly the same order within a day of this one. Check they want both.');
-  const credit = canTakeOrder(contact as any, invoices, s.credit, new Date(now).toISOString().slice(0, 10), today.total);
+  const credit = canTakeOrder(contact as any, invoices, s.credit, dayHere(now), today.total);
   return { contact, lines, today, shown: total('shown'), differs, hold: credit.ok ? null : credit.reasons.join('; '), warn };
 }
 

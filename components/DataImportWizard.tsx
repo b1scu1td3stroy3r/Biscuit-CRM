@@ -5,7 +5,7 @@ import {
   Upload, FileSpreadsheet, Users, UserCheck, CheckCircle2, 
   AlertCircle, Download, Database, ShieldCheck, ArrowRight, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, Contact, EmployeeProfile } from '../packages/storage/src/db';
 import { randomRef } from '../packages/storage/src/refs';
 import { useOwnFields } from './OwnFields';
@@ -176,7 +176,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             ...(item.customFields ? { customFields: item.customFields } : {}),
             billingAddress: item.billingAddress || '',
             shippingAddress: '',
-            internalNotes: `[MIGRATION ${now.slice(0, 10)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
+            internalNotes: `[MIGRATION ${dayHere(now)}]: Imported via Biscuit CRM CSV Onboarding Wizard.`,
             synced: false,
             updatedAt: now,
           };

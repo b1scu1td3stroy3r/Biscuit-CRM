@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Calendar, Check, Mail, Settings, Trash2, Users, X } from 'lucide-react';
-import { country, here, locale } from '../packages/storage/src/country';
+import { country, dayHere, here, locale } from '../packages/storage/src/country';
 import { publicHolidays } from '../packages/storage/src/publicHolidays';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import {
@@ -24,7 +24,7 @@ import { CalendarAccess, calendarNeedsWork, removeLeaveEntry, syncLeaveCalendar 
 
 const btn = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed';
 const input = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-emerald-400';
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayHere();
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const fmtDays = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} day${n === 1 ? '' : 's'}`;
 const ukDate = (d: string) => !validDate(d) ? d : new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

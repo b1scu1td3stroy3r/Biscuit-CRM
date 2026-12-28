@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ChevronRight } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db, JournalEntry } from '../packages/storage/src/db';
 import { Invoice, ukDate } from '../packages/storage/src/invoicing';
 import AskBiscuit from './AskBiscuit';
@@ -42,7 +42,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
     const sub = liveQuery(() => Promise.all([db.invoices.toArray(), db.journalEntries.toArray()])).subscribe({ next: ([invoices, ledger]) => setData({ invoices, ledger }), error: () => setData({ invoices: [], ledger: [] }) });
     return () => sub.unsubscribe();
   }, []);
-  const m = useMemo(() => data && moneySummary(data.invoices, data.ledger, new Date().toISOString().slice(0, 10)), [data]);
+  const m = useMemo(() => data && moneySummary(data.invoices, data.ledger, dayHere()), [data]);
   if (!m) return <p className="text-sm text-slate-400">Adding it up…</p>;
   const cards: [string, number, string][] = [
     ['Owed to you', m.owed, m.overdue > 0 ? `${gbp(m.overdue)} of it is overdue` : 'None of it is overdue'],

@@ -6,7 +6,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { localDocs } from '../packages/storage/src/localDocs';
 import { checkBatch, PayerAccount } from '../packages/storage/src/bacs';
@@ -149,7 +149,7 @@ export default function SupplierPayments({ bills, currentUser }: { bills: Payabl
       const url = URL.createObjectURL(new Blob([file.content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=us-ascii' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${file.batchRef}_${new Date().toISOString().slice(0, 10)}.${format === 'csv' ? 'csv' : 'txt'}`;
+      a.download = `${file.batchRef}_${dayHere()}.${format === 'csv' ? 'csv' : 'txt'}`;
       a.click();
       URL.revokeObjectURL(url);
       setPicked(new Set());

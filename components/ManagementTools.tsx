@@ -7,7 +7,7 @@
 // Tabs: team overview, workload, people (1:1s, goals, XP awards), approvals,
 // announcements, KPIs, and (directors) how the business is set up.
 
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { fillFromStock } from '../packages/storage/src/costs';
 import { quoteTotals } from '../packages/storage/src/quoting';
 import { normaliseSku } from '../packages/storage/src/stock';
@@ -63,7 +63,7 @@ export default function ManagementTools({ me, kpis, onOpenLeave, support }: { me
   const [leavePending, setLeavePending] = useState<LeaveRequest[]>([]);
   const [mine, setMine] = useState<NewsItem[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
 
   const isDirector = !!me && (rank(me.tier) >= 3 || me.department === 'MD');
 
@@ -226,7 +226,7 @@ function QuoteMargin({ id }: { id: string }) {
 
 function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: TeamRow[]; ones: OneToOne[]; goals: Goal[]; run: (f: () => Promise<any>, ok: string) => Promise<boolean | undefined> }) {
   const [who, setWho] = useState<number | null>(rows[0]?.person.id ?? null);
-  const [note, setNote] = useState({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] as OneToOne['actions'] });
+  const [note, setNote] = useState({ date: dayHere(), notes: '', actions: [] as OneToOne['actions'] });
   const [goal, setGoal] = useState({ title: '', measure: '', dueOn: '' });
   const [award, setAward] = useState({ amount: 25, reason: '' });
   const [history, setHistory] = useState<XpEvent[]>([]);
@@ -259,7 +259,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
             ))}
             <div className="flex gap-2">
               <button onClick={() => setNote({ ...note, actions: [...note.actions, { text: '', done: false, owner: 'employee' }] })} className={`${btn} border border-slate-700 text-slate-300`}><Plus className="w-3.5 h-3.5" /> Action</button>
-              <button onClick={async () => { if (await run(() => saveOneToOne(me, { employeeId: person.id!, ...note }), '1:1 saved.')) setNote({ date: new Date().toISOString().slice(0, 10), notes: '', actions: [] }); }} className={`${btn} bg-amber-500 text-slate-950`}>Save 1:1</button>
+              <button onClick={async () => { if (await run(() => saveOneToOne(me, { employeeId: person.id!, ...note }), '1:1 saved.')) setNote({ date: dayHere(), notes: '', actions: [] }); }} className={`${btn} bg-amber-500 text-slate-950`}>Save 1:1</button>
             </div>
             {theirOnes.length > 0 && (
               <ul className="space-y-2 pt-2 border-t border-slate-800">

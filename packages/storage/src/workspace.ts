@@ -19,7 +19,7 @@
 // This separates people using the same browser. It isn't encryption: someone
 // with the same computer login and technical knowledge can read browser storage.
 
-import { COUNTRY_KEY, countryFor, isCountry, Where } from './country';
+import { COUNTRY_KEY, countryFor, isCountry, Where, ZONE_KEY } from './country';
 import { HOME_KEY } from './homeCurrency';
 import { LOCK_KEY, LOCKED_KEY, loadLock } from '../../../lib/appLock';
 
@@ -259,7 +259,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * its passcode. `from` is the company in a backup it will be restored from.
  * Doesn't open it.
  */
-export function addCompany(a: Account, name: string, from?: string, currency = 'GBP', where: Where = countryFor(currency)): string {
+export function addCompany(a: Account, name: string, from?: string, currency = 'GBP', where: Where = countryFor(currency), clock?: string): string {
   const r = read(), called = name.trim();
   if (!called) throw new Error('Give the company a name.');
   const here = companiesOf(a);
@@ -269,7 +269,7 @@ export function addCompany(a: Account, name: string, from?: string, currency = '
   if (here.some((c) => !c.name)) throw new Error('Name the company you have open first, so you can tell them apart.');
   const w = newWorkspace(a);
   const lock = workspaceSettings().getItem(LOCK_KEY);
-  ls()?.setItem(STASH + w.id, JSON.stringify({ [NAME]: called, ...(currency !== 'GBP' ? { [HOME_KEY]: currency } : {}), ...(where !== countryFor(currency) ? { [COUNTRY_KEY]: where } : {}), ...(lock ? { [LOCK_KEY]: lock } : {}) }));
+  ls()?.setItem(STASH + w.id, JSON.stringify({ [NAME]: called, ...(currency !== 'GBP' ? { [HOME_KEY]: currency } : {}), ...(where !== countryFor(currency) ? { [COUNTRY_KEY]: where } : {}), ...(clock ? { [ZONE_KEY]: clock } : {}), ...(lock ? { [LOCK_KEY]: lock } : {}) }));
   write({ ...r, list: [...r.list, { ...w, company: from || w.id }] });
   return w.id;
 }

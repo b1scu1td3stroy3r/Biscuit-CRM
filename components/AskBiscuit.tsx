@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { db } from '../packages/storage/src/db';
 import { answer, Answer, AskBill, EXAMPLES, Question, Records, understand } from '../packages/storage/src/ask';
 import { isAboutSelling } from '../packages/storage/src/askSales';
@@ -21,7 +21,7 @@ const GO: Record<NonNullable<Answer['open']>, string> = { invoices: 'Open Invoic
 const MEANT: Record<Question['topic'], string> = { owed: 'who owes you', late: 'overdue invoices', bills: 'bills to pay', sales: 'sales', costs: 'costs', profit: 'profit', customers: 'your biggest customers', biggest_costs: 'your biggest costs', customer: 'a customer', supplier: 'a supplier', bank: 'the bank balance', cash: 'whether money will run short', vat: 'VAT', hmrc: 'what you owe HMRC' };
 
 async function records(): Promise<Records> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayHere();
   const [invoices, ledger, bills, budgets, saved, pay] = await Promise.all([db.invoices.toArray(), db.journalEntries.toArray(), db.table('financialTransactions').toArray(), db.settings.get(BUDGET_KEY), db.settings.get(PLAN_KEY), db.settings.get(PAYROLL_KEY)]);
   const plan = { items: [], ...((saved?.value as CashPlan) ?? {}) } as CashPlan;
   const quarterly = readPayroll(pay?.value).quarterly;

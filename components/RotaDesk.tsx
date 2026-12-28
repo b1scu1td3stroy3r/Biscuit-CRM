@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Plus, Printer, Send, Trash2, X } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { printHtml } from '../lib/printWindow';
 import { db, EmployeeProfile, LeaveRequest } from '../packages/storage/src/db';
 import { loadInvoiceSettings } from '../packages/storage/src/invoiceSettings';
@@ -19,7 +19,7 @@ const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-
 const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50';
 const quiet = `${btn} bg-slate-800 text-slate-200 hover:bg-slate-700`;
 const label = 'block space-y-1 text-xs text-slate-300';
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+const today = () => dayHere();
 const show = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { ...o, timeZone: 'UTC' });
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

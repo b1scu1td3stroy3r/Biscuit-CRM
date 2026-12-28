@@ -11,6 +11,7 @@
 // else's card is kept: subscriptions sold to people have had rules of their own
 // since 1 January 2027.
 
+import { dayHere } from './country';
 import { unrecordedCards } from './cardCheck';
 import { db } from './db';
 import { Invoice, invoiceTotals, isOpen } from './invoicing';
@@ -195,7 +196,7 @@ export function startCharging(onCharged: () => void, everyMs = 3_600_000): () =>
   const run = async () => {
     if (isSample() || !(await db.recurringInvoices.filter((r) => !!r.card?.auto && r.status === 'active').count())) return;
     const status = await fetch('/api/stripe/connection').then((x) => x.json());
-    if (status?.connected && await chargeDue(new Date().toISOString().slice(0, 10))) onCharged();
+    if (status?.connected && await chargeDue(dayHere())) onCharged();
   };
   const go = () => { run().catch(() => {}); };
   const first = setTimeout(go, 45_000), timer = setInterval(go, everyMs);

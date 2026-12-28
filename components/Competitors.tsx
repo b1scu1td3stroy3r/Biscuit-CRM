@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { Plus, Swords, Trash2, X } from 'lucide-react';
-import { locale } from '../packages/storage/src/country';
+import { dayHere, locale } from '../packages/storage/src/country';
 import { Contact, db } from '../packages/storage/src/db';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { loadStructure } from '../packages/storage/src/approvals';
@@ -113,7 +113,7 @@ export function WonAndLostPanel() {
   const book = useBook(open);
   const w = useMemo(() => {
     if (!book) return null;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayHere();
     return wonAndLost(book.quotes, book.contacts, book.list, today, year ? new Date(Date.parse(today) - 365 * 86_400_000).toISOString().slice(0, 10) : '');
   }, [book, year]);
   return (
