@@ -26,6 +26,7 @@ import Automations from './Automations';
 import CustomerGroups from './CustomerGroups';
 import { useGroups } from './useGroups';
 import Webhooks from './Webhooks';
+import ApiKeys from './ApiKeys';
 import MarketingResults from './MarketingResults';
 import WebForms from './WebForms';
 import Surveys from './Surveys';
@@ -115,6 +116,7 @@ export default function MarketingDesk({ contacts, onDataChanged, onOpenContact, 
       {tab === 'automations' && <Automations sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} canSend={mail.canSend} contacts={live} />}
       {tab === 'groups' && <CustomerGroups contacts={live} campaigns={campaigns} sources={[...campaigns.filter(c => c.code).map(c => c.code), ...LEAD_SOURCES]} onOpenContact={onOpenContact} onEmail={g => { /* Not named after the group: the name makes the code, and customers see that in links. */ const c = newCampaign(); setEditing({ ...c, segment: { ...c.segment, groupId: g.id } }); }} />}
       {tab === 'automations' && <Webhooks />}
+      {tab === 'automations' && <ApiKeys />}
       {tab === 'referrals' && <ReferralsPanel contacts={live} by={by} onOpenContact={onOpenContact} onChanged={onDataChanged} />}
       {tab === 'loyalty' && <LoyaltyTab contacts={live} by={by} onOpenContact={onOpenContact} />}
       {tab === 'audience' && <Audience contacts={live} suppressions={suppressions} campaigns={campaigns} onChanged={onDataChanged} />}

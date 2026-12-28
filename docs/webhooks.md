@@ -69,6 +69,6 @@ The address and signing secret are kept on that one computer. They aren't in bac
 
 The code is in `packages/storage/src`: `webhooks.ts`, `webhookSender.ts` and `outRelay.ts`.
 
-## Not a full API
+## The other way round
 
-Other apps can't read or change records in Biscuit. There's no Biscuit server holding them to ask.
+To look things up in Biscuit, or add customers, notes and tasks, use the [API](api.md).

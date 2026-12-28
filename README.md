@@ -309,6 +309,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
+| Your own code, Zapier or Make | Look up customers, quotes, invoices and stock, and add customers, notes and tasks. See [api.md](docs/api.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Zapier, Make or your own code | A signed message when something happens, such as an invoice being paid. See [webhooks.md](docs/webhooks.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your customers' own pages | Their quotes, invoices and visits (experimental) | [workers/customer-portal](workers/customer-portal) on your own Cloudflare account |
 | Your phone system | Incoming-call pop-ups | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |

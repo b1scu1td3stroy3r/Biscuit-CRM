@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**An API, for connecting other apps** (28 December 2026)
+- Marketing → Automations → **Let other apps in**: make a key for your own code, Zapier or Make, and choose what it can do. It can look up customers, quotes, invoices and stock, and add customers, notes and tasks. **Deploy your relay again first.** ([guide for developers](docs/api.md))
+- It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.
+- Costs, notes and locked fields are never sent. Contact details only go if you say so. An app can't change an email address that's already there.
+
 **Find companies to sell to** (28 December 2026)
 - Marketing → Find companies: search the UK's company register by trade, place and age, using everyday words such as plumber or café. Add the ones you choose as prospects, or download them. ([guide](docs/finding-companies.md))
 - It marks companies that are customers already and won't add one twice.

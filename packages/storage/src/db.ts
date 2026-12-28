@@ -450,6 +450,7 @@ export interface Contact {
   crn?: string;
   email: string;
   phone?: string;
+  website?: string;
   accountManager?: string;
   ownerId?: number;                  // Direct linkage to EmployeeProfile.id
   secondaryAssigneeIds?: number[];   // Matrix co-management
