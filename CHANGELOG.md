@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Customers' emails come in from Outlook** (28 December 2026)
+- Customer service → Inbox → **Set it up**: emails from customers arrive there every couple of minutes. An answer to an enquiry or ticket goes with it, and a customer's record shows your emails both ways.
+- Only emails with customers are opened. They stay on your computer, out of backups, and never go through a Biscuit server.
+- Your reply joins the same conversation in Outlook, and always goes to the customer's own address.
+- Some Microsoft 365 businesses need an admin to allow it. Gmail isn't included yet. See [customer-inbox.md](docs/customer-inbox.md#emails-from-your-outlook).
+
 **An API, for connecting other apps** (28 December 2026)
 - Marketing → Automations → **Let other apps in**: make a key for your own code, Zapier or Make, and choose what it can do. It can look up customers, quotes, invoices and stock, and add customers, notes and tasks. **Deploy your relay again first.** ([guide for developers](docs/api.md))
 - It goes through your own relay, so nothing's held on a Biscuit server. It answers while Biscuit is open on the computer the key was made on. Otherwise requests wait up to a day.

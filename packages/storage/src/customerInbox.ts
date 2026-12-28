@@ -5,12 +5,13 @@
 // worked out from those records each time. Only who's looking after an item
 // and what's been said since are saved, on the record itself.
 //
-// Biscuit can send from the business's mailbox but can't read it, so what a
-// customer emails back has to be added by hand.
+// With Outlook, emails from customers can come in by themselves (mailbox.ts). With
+// Gmail, what a customer emails back has to be added by hand.
 
 import { CallLog, Contact, CustomerTicket, db } from './db';
 import { giveTicket, recordReply, recordTheirs } from './customerTickets';
 import { isEmail, sameAddress, sendMail } from './mailer';
+import { Mail, mailItems, mailsIn, noteSent, replyingTo } from './mailbox';
 import { Missed, notePerson } from './missedCalls';
 import type { Waiting } from './outsideChat';
 import type { PortalReply } from './portalReplies';
@@ -22,7 +23,7 @@ import { long } from './webForms';
 
 /** Something said about an enquiry after it arrived. */
 export interface Said { at: string; from: 'us' | 'them'; by: string; to?: string; text: string }
-export type InboxKind = 'enquiry' | 'chat' | 'meeting' | 'ticket' | 'survey' | 'portal' | 'order' | 'talk' | 'call';
+export type InboxKind = 'enquiry' | 'chat' | 'meeting' | 'ticket' | 'survey' | 'portal' | 'order' | 'talk' | 'call' | 'email';
 export interface InboxItem {
   /** Kind of record and its ID, so two kinds can't be mixed up. */
   key: string;
@@ -41,7 +42,7 @@ export interface InboxItem {
   /** They typed this address themselves, and it isn't the one on the customer they match. */
   unsure?: boolean;
 }
-export interface InboxWorld { enquiries: Enquiry[]; tickets: CustomerTicket[]; responses: SurveyResponse[]; invites: SurveyInvite[]; portal: PortalReply[]; /** Sent in the portal. */ orders?: OrderRequest[]; contacts: Contact[]; /** Channels shared with customers and suppliers. */ talks?: Waiting[]; /** Callers nobody has got back to. */ missed?: Missed[] }
+export interface InboxWorld { enquiries: Enquiry[]; tickets: CustomerTicket[]; responses: SurveyResponse[]; invites: SurveyInvite[]; portal: PortalReply[]; /** Sent in the portal. */ orders?: OrderRequest[]; contacts: Contact[]; /** Channels shared with customers and suppliers. */ talks?: Waiting[]; /** Callers nobody has got back to. */ missed?: Missed[]; /** Emails with customers, from this person's Outlook. */ mails?: Mail[]; /** Emails before this aren't waiting. */ mailFrom?: string }
 
 const REPLIED = /^Replied to the customer/;
 const latest = (...at: (string | undefined)[]) => at.filter((x): x is string => typeof x === 'string').sort().at(-1) || '';
@@ -80,6 +81,7 @@ export function inboxItems(w: InboxWorld): InboxItem[] {
   const contacts = new Map(w.contacts.filter((c) => c.id !== undefined && !c.isDeleted).map((c) => [c.id!, c]));
   const nameOf = (c?: Contact) => (c ? c.company || c.name : '');
   return [
+    ...(w.mails?.length && w.mailFrom ? mailItems(w.mails, w.mailFrom, contacts) : []),
     ...w.enquiries.filter((e) => e.status === 'new').map((e) => ofEnquiry(e, contacts)),
     ...w.tickets.filter((t) => t.status !== 'Resolved').map((t) => ofTicket(t, contacts)),
     ...w.responses.filter(needsCall).map((r): InboxItem => {
@@ -104,6 +106,7 @@ export type Past = { at: string; what: string; text: string };
 export function pastWith(contactId: number, w: InboxWorld & { calls: CallLog[] }, except?: string): Past[] {
   const mine = new Set(w.invites.filter((i) => i.contactId === contactId).map((i) => i.id));
   return [
+    ...list(w.mails).filter((m) => m.contactId === contactId && !m.put && `email:${m.contactId}|${m.thread}` !== except).map((m) => ({ at: m.at, what: m.from === 'us' ? 'Email to them' : 'Email from them', text: `${m.subject}\n${m.text}`.trim() })),
     ...w.enquiries.filter((e) => e.contactId === contactId && e.status !== 'spam' && `enquiry:${e.id}` !== except).flatMap((e) => {
       const i = ofEnquiry(e, new Map());
       return [{ at: e.receivedAt, what: { chat: 'Chat', meeting: 'Meeting booked', enquiry: 'Enquiry' }[i.kind as 'chat'], text: i.about }, ...list(e.said).map((s) => ({ at: s.at, what: s.from === 'us' ? `${s.by} replied` : 'They wrote', text: s.text }))];
@@ -133,21 +136,24 @@ export async function giveItem(i: Pick<InboxItem, 'kind' | 'id'>, to: string, by
 
 /** What's been said so far, to notice if a colleague answers while someone's still typing. */
 export async function saidSoFar(i: Pick<InboxItem, 'kind' | 'id'>): Promise<number> {
+  if (i.kind === 'email') return mailsIn(i.id, await db.customerMail.where('contactId').equals(Number(i.id.split('|')[0])).toArray()).filter((m) => m.from === 'us').length;
   return i.kind === 'ticket' ? list((await db.customerTickets.get(i.id))?.history).filter((h) => REPLIED.test(h.text)).length : list((await db.enquiries.get(i.id))?.said).filter((s) => s.from === 'us').length;
 }
 export class AnsweredAlready extends Error { constructor() { super('Somebody has replied since you opened this. Read what they said, then press send again if yours is still needed.'); } }
 
 /** Notes that a reply has gone. */
 export async function recordSent(i: InboxItem, text: string, by: string, to = i.to): Promise<void> {
-  if (i.kind === 'ticket') await recordReply(i.id, by, long(text, 5000));
+  if (i.kind === 'email') await noteSent(i.id, { subject: '', text: long(text, 5000), to: to ?? '' });
+  else if (i.kind === 'ticket') await recordReply(i.id, by, long(text, 5000));
   else await addTo(i.id, { at: new Date().toISOString(), from: 'us', by, to, text: long(text, 5000) });
 }
 /** Emails a reply from the person's own mailbox, then notes it. `seen` is what saidSoFar said when they started. */
 export async function sendReply(i: InboxItem, m: { subject: string; text: string }, by: string, seen: number, send: typeof sendMail = sendMail): Promise<void> {
-  if (!i.to || (i.kind !== 'ticket' && !['enquiry', 'chat', 'meeting'].includes(i.kind))) throw new Error('There’s no email address to reply to.');
+  if (!i.to || !['ticket', 'email', 'enquiry', 'chat', 'meeting'].includes(i.kind)) throw new Error('There’s no email address to reply to.');
   if (!m.text.trim() || !m.subject.trim()) throw new Error('Write a subject and a message.');
   if ((await saidSoFar(i)) !== seen) throw new AnsweredAlready();
-  await send({ to: [i.to], subject: m.subject.trim(), text: m.text.trim() });
+  const about = await replyingTo(i).catch(() => null);
+  await send({ to: [i.to], subject: m.subject.trim(), text: m.text.trim(), ...(about ? { inReplyTo: about.ref } : {}) });
   try { await recordSent(i, m.text, by); } catch { throw new Error('It’s been sent, but Biscuit couldn’t note it down. Don’t send it again.'); }
 }
 /** Something they emailed back, or said, typed in by whoever read it. */

@@ -45,7 +45,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // chatRooms holds the keys to private channels, which would open the sealed messages in the same backup.
 // The files sent with messages are in the shared space already, and could be hundreds of megabytes. Call
 // signals mean nothing later, and chatShared holds the team's key to its relay.
-export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms', 'chatFiles', 'chatSignals', 'chatShared']);
+export const EXCLUDED_TABLES = new Set(['cloudBackupConfig', 'syncState', 'chatRooms', 'chatFiles', 'chatSignals', 'chatShared', 'customerMail']);
 
 /** settings rows whose key looks like a credential are left out too. */
 const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
@@ -55,7 +55,7 @@ const SECRET_SETTING = /credential|secret|token|api_?key|password/i;
  * (which can't be exported, so a backup would hold dead copies) and the folders it
  * may open, and the keys to locked details. Left out of backups, and kept through a restore.
  */
-export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, API_SETTING, API_DONE, 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
+export const DEVICE_SETTINGS = new Set(['biscuit_device_signing_key', LOCK_SETTING, 'biscuit_backup_folder', 'biscuit_team_folder', 'biscuit_storage_folder', 'biscuit_statement_folder', 'biscuit_statement_files', WEBHOOK_KEYS, API_SETTING, API_DONE, 'biscuit_mailbox', 'biscuit_chat_bot_keys', 'biscuit_chat_key', 'biscuit_chat_checked', 'biscuit_chat_team', 'biscuit_chat_seen', 'biscuit_chat_tell', LOCK_GROUPS, LOCK_BEHIND]);
 
 /**
  * Business data that still lives in localStorage rather than IndexedDB (see
