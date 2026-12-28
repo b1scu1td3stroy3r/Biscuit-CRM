@@ -39,7 +39,7 @@ How colleagues share data through their company's own Google or Microsoft storag
 - **Files that are deleted or altered are made good by the computer that wrote them** (`mend` in `sync/engine.ts`). Anyone who hadn't read one would otherwise wait for it for ever, and get nothing that computer wrote afterwards. After each sync, Biscuit checks its own files are all still there as it wrote them. If one hasn't been for two minutes:
   - It says again, in a new file, whatever in the missing one still counts, then puts an empty file under the old number so nobody waits for it. Details that had been replaced aren't written again.
   - Only that computer can, because the storage says who wrote a file. If it's never opened again, such as when someone has left, its missing files stay missing.
-  - It does nothing if the whole folder is empty, which is more likely to be a drive that isn't connected.
+  - It does nothing if there's no file in the folder it can read, which is more likely to be a drive that isn't connected. So if only one computer has ever written there and its key file is deleted, that's put right when it next has a change to send.
   - Team sync says when it's happened. `tests/syncMend.test.ts` checks that everyone ends up identical over 300 random histories, with files deleted and written over, someone who's behind, and someone new.
 - All state is plain JSON, so it can be saved and resumed after a reload.
 - **Files are fetched six at a time and applied one by one**, in the same order as before.
