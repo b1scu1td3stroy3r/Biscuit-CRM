@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Update your website with one button** (28 December 2026)
+- Marketing → Website → **Check and publish** → **Update my website**. It runs on your own free Cloudflare account, sends only what's changed, and swaps the whole site at once. Setting it up takes about 20 minutes, once. ([guide](docs/website.md#update-it-with-one-button))
+- Biscuit never has your Cloudflare key. It won't connect if the key can do more than change your website.
+- If the website isn't what Biscuit last put there, it says so before replacing it.
+- Downloading it to upload yourself works as before.
+- It hasn't been run on a real Cloudflare account yet.
+
 **Links to things that aren't on your computer** (28 December 2026)
 - If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
 - When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.

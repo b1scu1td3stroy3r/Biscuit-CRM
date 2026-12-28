@@ -22,7 +22,7 @@ The biggest day so far: over 100 changes were merged. The main ones, by what the
 - **Getting paid:** repeat invoices, card links and saved cards through your own Stripe account, a till, subscriptions for people, promo codes and loyalty, and price rules and bundles.
 - **Books and tax:** expenses and mileage, receipts read from a photo, bills in other currencies, CIS, payroll records, Income Tax totals for sole traders, a cash-flow forecast, assets, and a locked copy of the books for your accountant.
 - **Winning work:** lead scores, sharing out leads, territories, sales steps, your own pipelines, a sales forecast, competitors and referrals, contracts, and Companies House checks that catch a company in administration.
-- **Your website and customers:** a website of your own to download and host, enquiry forms, live chat, meeting booking, surveys, help articles, social posts, and an experimental customer portal with ordering and signing.
+- **Your website and customers:** a website of your own that you host and update with one button, enquiry forms, live chat, meeting booking, surveys, help articles, social posts, and an experimental customer portal with ordering and signing.
 - **Doing the work:** jobs, hire, a warehouse with scanning and batches, making things from recipes, boards, workload, dashboards and forms your team fill in on a phone.
 - **Your team:** messages with calls and files, a rota, hiring, appraisals, documents, a handbook and courses.
 - **Staying safe:** encrypted backups, scam checks, two people for a supplier's bank details, and the findings of a security audit fixed.
@@ -75,7 +75,7 @@ Most of it was tested with made-up data, and some of it only by one person. The 
 - **Making:** recipes for what you make, parts kept and used up as you go, what to order or make next, when it could be ready, and what each one really cost. See [making.md](docs/making.md).
 - **Jobs:** book work at customers' addresses, with photos, hours, materials from stock, a signature, what it made, and an invoice at the end. Book them from accepted quotes, repeat them, and keep service schedules for equipment. See [jobs-and-repeat-invoices.md](docs/jobs-and-repeat-invoices.md).
   - **Hire:** book out tools, plant or furniture without booking more than you have, see what's late back, and invoice by the day or week.
-- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, downloaded as plain files for your own hosting. See [website.md](docs/website.md).
+- **Your own website:** pages, news, pictures, prices and opening hours, with links to your forms, booking and jobs, as plain files for your own hosting. Download them, or update your own free Cloudflare site with one button. See [website.md](docs/website.md).
 - **Events:** places people book on a page of yours, free or paid for by card, with a waiting list and a list for the door. See [events.md](docs/events.md).
 - **Social media posts:** write, check and plan them for eight networks, then post them yourself. See [social-posts.md](docs/social-posts.md).
 - **Till:** sell over the counter for cash or on your own card machine, with receipts, refunds and a count at the end of the day. See [till.md](docs/till.md).
@@ -168,6 +168,7 @@ What has actually been proven, and how. Updated for every release.
 - Events people can book: automated tests on the relay's real storage code, including 50 people booking the last 5 places at once, plus one person's run in Chrome with the relay in Cloudflare's local test server (28 December 2026). Not yet on a real Cloudflare account, with real email, or by two people through team sync.
 - Paid tickets for events: the same, with a stand-in for Stripe that signs its messages the way Stripe does (28 December 2026). Not yet with a real Stripe account, in test mode or live.
 - Your own website: automated tests, plus one person's run in Chrome on a production build with the sample business, and the finished site opened on Cloudflare's local test server (27 December 2026). Not yet put on real hosting.
+- Update my website: automated tests, plus one person's run in Chrome on a production build with a made-up business (28 December 2026). The website ran on Cloudflare's local test server, with a stand-in for the part of Cloudflare that puts files live. A key that works on one Worker only was tried on a real account the same day. The whole button hasn't been.
 - Joining a busy team from summaries: automated tests, including 30 random histories compared with reading every file, plus a run in Chrome on a production build with a simulated Google Drive (28 December 2026): 660 customers from 60 files and 6 summaries. Not yet on a real Google or Microsoft account.
 - A faster first team sync that carries on after an interruption: automated tests, plus a run in Chrome on a production build with a simulated Google Drive (27 December 2026): a tab killed after 354 of 600 files, then reopened, fetched only the last 300. Not yet on a real Google or Microsoft account.
 - Courses for staff: automated tests, plus one person's run in Chrome on a production build with the sample business (27 December 2026). Not yet by two people through team sync, or by real staff. Nobody legally qualified has checked the GDPR or respect courses, and no health and safety professional has checked the safety one.
@@ -244,7 +245,7 @@ What has actually been proven, and how. Updated for every release.
 - Filing real VAT returns: each business registers its own in-house HMRC application and adds it in Biscuit ([docs/hmrc-own-credentials.md](docs/hmrc-own-credentials.md)). Built and tested against simulated HMRC responses; not yet tried with a real business's application. Biscuit's own production approval isn't being pursued for now ([docs/hmrc-production.md](docs/hmrc-production.md)).
 - Proving the shared ledger (milestone 3, built) with a real VAT-registered business.
 - Welcome emails to new customers, changes coming back from Google Calendar (Biscuit only sends to it), recurring calendar events, and sending refunds to Stripe (they're recorded in Biscuit's books only).
-- Details only some people can see ([design](docs/field-permissions.md)), which is being built. For [your own website](docs/website.md), news, a one-button update, events and tickets ([design](docs/website-builder.md)).
+- Details only some people can see ([design](docs/field-permissions.md)), which is being built.
 - Sending Income Tax updates or CIS returns to HMRC. Biscuit works out the figures; you send them with other software or on HMRC's site.
 - Gift Aid submission to HMRC, Open Banking feeds, staff import from Google and Microsoft directories, S3-compatible storage (MinIO), Sign in with Apple.
 
@@ -316,6 +317,7 @@ REAL_DAV_URL=https://your-nas:5006/biscuit/ REAL_DAV_USER=biscuit REAL_DAV_PASS=
 | OpenStreetMap | Finding local businesses | Nothing. `OVERPASS_URL` changes the map server |
 | Stripe | Card payments into each business's own Stripe account | Nothing on the server: the business connects a limited key in Finance. See [docs/card-payments.md](docs/card-payments.md) |
 | Tesseract | Reads photos of receipts, on the person's own computer | Nothing |
+| Your own website | Its pages, updated with one button | [workers/website](workers/website) on your own Cloudflare account |
 | Your website | Enquiry forms, pages, bookings, surveys and live chat | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Your own code, Zapier or Make | Look up customers, quotes, invoices and stock, and add customers, notes and tasks. See [api.md](docs/api.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
 | Zapier, Make or your own code | A signed message when something happens, such as an invoice being paid. See [webhooks.md](docs/webhooks.md) | [workers/webhook-relay](workers/webhook-relay) on your own Cloudflare account |
