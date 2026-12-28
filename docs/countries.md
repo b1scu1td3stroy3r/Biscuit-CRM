@@ -50,7 +50,7 @@ It decides what day it is, when shifts, booking hours, events and ticket hours s
 
 - Finding businesses, Companies House and territories by postcode.
 - Rules on marketing and selling by phone, which are the UK's. The rota gives no advice about working hours outside the UK, because it only knows UK law.
-- Event tickets, online subscriptions and the customer portal, which only work in pounds.
+- Online subscriptions and the customer portal, which only work in pounds.
 - Spelling, and the training courses.
 
 ## With a team

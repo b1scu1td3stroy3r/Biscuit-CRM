@@ -21,3 +21,7 @@ export const leastCents = (c: CardCurrency): number => LEAST[c];
 export const leastWords = (c: CardCurrency): string => `${c === 'gbp' ? '£' : `${c.toUpperCase()} `}${(LEAST[c] / 100).toFixed(2)}`;
 /** The most the fixed part of a card fee could be on one payment: 50p, or more in a currency worth less. */
 export const mostFixedFee = (c: string): number => Math.max(50, leastCents(cardCurrency(c) ?? 'gbp'));
+
+/** What a place at an event can cost, in cents: about £1 to £1,000, or as near as a round number gets. */
+const MOST: Partial<Record<CardCurrency, number>> = { sek: 1_000_000, nok: 1_000_000, dkk: 1_000_000, pln: 500_000, aed: 500_000, hkd: 1_000_000, zar: 2_000_000, czk: 3_000_000, inr: 5_000_000 };
+export const ticketRange = (c: CardCurrency): [number, number] => [Math.max(100, leastCents(c)), MOST[c] ?? 100_000];

@@ -20,9 +20,9 @@ Someone in the UK who keeps books in dollars would lose the UK parts too.
 
 ## What only works in pounds for now
 
-Paid tickets for events, online subscriptions, and the customer portal. Biscuit refuses each, and says why.
+Online subscriptions, and the customer portal. Biscuit refuses each, and says why.
 
-[Card payments](card-payments.md#other-currencies) work in the currency you keep your books in, except the Chinese yuan.
+[Card payments](card-payments.md#other-currencies) and [tickets for events](events.md#in-another-currency) work in the currency you keep your books in, except the Chinese yuan.
 
 A company that hasn't said where it is gives its IBAN and BIC to be paid, in Invoice settings. In a country Biscuit knows, it can give its local account too.
 

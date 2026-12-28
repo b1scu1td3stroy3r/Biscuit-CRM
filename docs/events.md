@@ -39,9 +39,9 @@ Try it in Stripe's test mode first, which has its own keys and its own webhook s
 
 **When someone books**, their place is kept for 30 minutes while they pay. They see the total, who's selling and your refund terms first. If they don't pay, the place goes back. Someone you offer a place from the waiting list, or add by hand, has a day.
 
-**The price is the whole price.** The law says you can't add a fee that everyone has to pay later on ([the CMA's guidance](https://www.gov.uk/government/publications/unfair-commercial-practices-cma207)). If you charge VAT, it's inside the price.
+**The price is the whole price.** In the UK, the law says you can't add a fee that everyone has to pay later on ([the CMA's guidance](https://www.gov.uk/government/publications/unfair-commercial-practices-cma207)). If you charge VAT, GST or sales tax, it's inside the price.
 
-**You have to say if it's a leisure event.** People can usually change their mind for 14 days about something bought online. Leisure events on a set date are [let off](https://www.legislation.gov.uk/uksi/2013/3134/regulation/28). A course or training may not be, so if you're not sure, choose No. You can offer refunds up to a number of days before as well. Checked on 28 December 2026. This isn't legal advice.
+**In the UK and Ireland, you have to say if it's a leisure event.** People can usually change their mind for 14 days about something bought online. Leisure events on a set date are [let off](https://www.legislation.gov.uk/uksi/2013/3134/regulation/28). A course or training may not be, so if you're not sure, choose No. You can offer refunds up to a number of days before as well. Checked on 28 December 2026. This isn't legal advice.
 
 **Write to everyone who's paid**, starting from **You're booked in**. The law asks you to send buyers what they've agreed to before the day, and that message has it in.
 
@@ -56,6 +56,15 @@ Try it in Stripe's test mode first, which has its own keys and its own webhook s
 **If Stripe can't reach your relay**, a payment won't show. **Check for bookings** asks Stripe directly, on a computer with Stripe connected.
 
 If you change the price, anyone part way through paying keeps the old one.
+
+### In another currency
+
+Tickets are sold in the currency your company [keeps its books in](home-currency.md), any but the Chinese yuan. People see it written out, such as "$20 CAD", before they pay.
+
+- **Deploy your relay again first.** One from before 29 December 2026 would put a pound sign on the price, so Biscuit won't publish to it.
+- **Tax** is one of [your own rates](tax-rates.md), and comes out of the price. If your customers expect tax to be added on top, put the price up to cover it: Biscuit can't add it at the end.
+- **Refund rules differ by country.** Outside the UK and Ireland, Biscuit doesn't ask about leisure events, because that rule is theirs. It doesn't know yours. Check what you have to offer, and choose how long people can cancel for.
+- It hasn't been tried with a real Stripe account. Use Stripe's test mode first.
 
 ## When it's full
 
@@ -87,6 +96,6 @@ Anyone with no email address is named, so you can ring them.
 - 50 events on the web at once, 1,000 places each, 10 places for one booking, and 200 waiting.
 - 5 bookings in 10 minutes from one internet connection. People sharing Wi-Fi may have to wait. 3 a day from one email address for each event.
 - Event pages use your relay's daily allowance, which your forms and customer portal share. A very popular event could use it up.
-- Places cost from £1 to £1,000, all the same price, by card and in pounds. No discounts, children's prices or seat numbers.
+- Places cost from £1 to £1,000, or from 1 to 1,000 in euros, Swiss francs or most dollars, with limits to match in the rest. They're all the same price, and by card. No discounts, children's prices or seat numbers.
 - No automatic emails.
 - Results doesn't count visits to event pages.

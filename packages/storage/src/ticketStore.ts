@@ -5,17 +5,19 @@
 // never refunds anyone: it says who should have their money back, and somebody
 // does it in Stripe.
 
+import { dayHere, TaxWord } from './country';
+import { cardIn, home, ukTax } from './homeCurrency';
 import { STRIPE_BALANCE } from './cardPayouts';
 import { db, JournalEntry } from './db';
-import { Guest, Happening, owedBack, refundWords, ticketVat, toPublic } from './happenings';
+import { Guest, Happening, owedBack, refundWords, ticketCode, ticketVat, toPublic } from './happenings';
 import { loadInvoiceSettings } from './invoiceSettings';
 import type { Ask } from './payLinks';
 import { liveEntries, posting, SOURCE } from './postings';
-import { ACCOUNTS, rateFor, VatCode } from './vat';
+import { ACCOUNTS, chargesTax, rateFor, VatCode } from './vat';
 
 const later = (was: string) => new Date(Math.max(Date.now(), (Date.parse(was) || 0) + 1)).toISOString();
 export const askTickets: Ask = async (body) => {
-  const res = await fetch('/api/stripe/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch('/api/stripe/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...cardIn() }) });
   return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
 };
 const orThrow = (a: Awaited<ReturnType<Ask>>) => { if (!a.ok) throw new Error(a.data?.error || 'Stripe had a problem. Try again in a moment.'); return a.data; };
@@ -23,7 +25,7 @@ const orThrow = (a: Awaited<ReturnType<Ask>>) => { if (!a.ok) throw new Error(a.
 /** Who people are buying from, as it is in the business details now. */
 export async function sellerNow(): Promise<Pick<Happening, 'seller' | 'vat'>> {
   const c = (await loadInvoiceSettings()).company;
-  return { seller: { address: c.address?.trim() ?? '', email: c.email?.trim() ?? '', phone: c.phone?.trim() ?? '' }, vat: !!c.vatNumber?.trim() };
+  return { seller: { address: c.address?.trim() ?? '', email: c.email?.trim() ?? '', phone: c.phone?.trim() ?? '' }, vat: chargesTax(c) };
 }
 
 /** Makes the payment pages that are missing. When something people are told has changed, it makes new ones, and leaves the old ones for anyone who's part way through paying. */
@@ -37,6 +39,8 @@ export async function readyLinks(id: string, base: string, call: Ask = askTicket
   for (let n = 1; n <= h.most; n++) {
     if (h.links?.[n]) continue;
     const l = orThrow(await call({ event: id, title: h.title, price: h.price, n, turn: h.turn ?? 0, terms, back: `${base}/e/${id}/paid` }));
+    // A page in the wrong currency would ask for a different amount of money.
+    if (home() !== 'GBP' && l.currency !== home().toLowerCase()) { await call({ close: l.id }).catch(() => {}); throw new Error('Stripe didn’t say which currency that page is in, so it wasn’t used. Reload Biscuit and try again.'); }
     // Kept one at a time, so a dropped connection doesn't lose track of any.
     h = await change(id, (x) => ({ links: { ...x.links, [n]: { id: l.id, url: l.url } } }));
   }
@@ -88,15 +92,15 @@ export async function bookTickets(id: string): Promise<{ sales: number; backs: n
   return db.transaction('rw', db.happenings, db.guests, db.journalEntries, async () => {
     const h = await db.happenings.get(id);
     if (!h) throw new Error('That event isn’t here any more.');
-    const code: VatCode = vat ? h.vatCode ?? 'standard' : 'outside_scope', m = await ticketMoney(h, await db.guests.where('eventId').equals(id).toArray()), now = new Date().toISOString();
+    const code: VatCode = vat ? ticketCode(h) : ukTax() ? 'outside_scope' : 'exempt', m = await ticketMoney(h, await db.guests.where('eventId').equals(id).toArray()), now = new Date().toISOString();
     let total = 0;
     const put = (g: Guest, back: boolean) => {
-      const p = g.pay!, { gross, net, vat: tax } = ticketVat(p.amount!, code), day = (back ? g.refunded! : p.at!).slice(0, 10), what = `${back ? 'Refund: ' : ''}${g.n} × ${h.title}`;
+      const p = g.pay!, { gross, net, vat: tax } = ticketVat(p.amount!, code), day = dayHere(back ? g.refunded! : p.at!), what = `${back ? 'Refund: ' : ''}${g.n} × ${h.title}`;
       const base = { entryDate: day, reference: ref(p.id!), createdAt: now, reconciled: false }, sale = { vatCode: code, vatRate: rateFor(code), grossAmount: gross, reconciled: true }, dr = (a: string, b: string) => (back ? { debitAccount: b, creditAccount: a } : { debitAccount: a, creditAccount: b });
       total += (back ? -1 : 1) * p.amount!;
       return posting([
         { ...base, memo: what, ...dr(ACCOUNTS.debtors, ACCOUNTS.sales), amount: net, ...sale },
-        ...(tax ? [{ ...base, memo: `VAT on ${what}`, ...dr(ACCOUNTS.debtors, ACCOUNTS.outputVat), amount: tax, ...sale }] : []),
+        ...(tax ? [{ ...base, memo: `${TaxWord()} on ${what}`, ...dr(ACCOUNTS.debtors, ACCOUNTS.outputVat), amount: tax, ...sale }] : []),
         { ...base, memo: what, ...dr(STRIPE_BALANCE, ACCOUNTS.debtors), amount: gross, vatCode: 'outside_scope', vatRate: 0 },
       ] as JournalEntry[], back ? SOURCE.ticketRefund(p.id!) : SOURCE.ticket(p.id!), `ticket-${back ? 'refund-' : ''}${p.id}`); // the same name whoever does it, so it counts once
     };
