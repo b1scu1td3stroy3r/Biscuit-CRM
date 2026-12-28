@@ -3,6 +3,7 @@
 // Stock, goods in, and the supplier invoice check (three-way match), all on
 // the stock engine: every count change is a recorded movement.
 
+import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { TILL_VAT } from '../packages/storage/src/till';
 import { liveQuery } from 'dexie';
@@ -52,6 +53,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
     }
   }, [openReceivePoId, pos]);
 
+  const costs = useCosts();
   const say = (kind: 'ok' | 'error', text: string) => setMsg({ kind, text });
   const low = (items || []).filter(i => needsReorder({ ...i, sku: i.sku, name: i.name }));
   const openPOs = pos.filter(p => ['Approved', 'Sent', 'Part received'].includes(p.status));
@@ -69,15 +71,15 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
       sku: i.sku,
       description: `${qty} × ${i.name} (restock)`,
       quantity: qty,
-      unitPrice: Number(i.unitCost) || 0,
-      amount: qty * (Number(i.unitCost) || 0),
-      lines: [{ sku: i.sku, name: i.name, quantity: qty, unitCost: Number(i.unitCost) || 0, receivedQty: 0 }],
+      // No price rather than £0: someone who can see costs fills it in.
+      ...(costs.hidden ? {} : { unitPrice: Number(i.unitCost) || 0, amount: qty * (Number(i.unitCost) || 0) }),
+      lines: [{ sku: i.sku, name: i.name, quantity: qty, unitCost: costs.hidden ? undefined : Number(i.unitCost) || 0, receivedQty: 0 }],
       status: 'Draft',
       createdAt: new Date().toISOString().slice(0, 10),
       recordedAt: new Date().toISOString(),
     };
     await db.table('purchaseOrders').put(po);
-    say('ok', `Draft ${po.poNumber} for ${qty} × ${i.name}${po.vendorName ? ` from ${po.vendorName}` : ''}. Check the supplier and price, then approve it under Purchase Orders.`);
+    say('ok', `Draft ${po.poNumber} for ${qty} × ${i.name}${po.vendorName ? ` from ${po.vendorName}` : ''}. ${costs.hidden ? `${costs.ask} can add the price and approve it.` : 'Check the supplier and price, then approve it under Purchase Orders.'}`);
   };
 
   if (!items) return <div className="p-6 text-xs text-slate-400">Loading stock…</div>;
@@ -86,7 +88,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
     <div className="space-y-4">
       {msg && <div className={`flex justify-between gap-3 p-3 rounded-xl border text-xs ${msg.kind === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`}><span>{msg.text}</span><button onClick={() => setMsg(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button></div>}
       <div className="flex flex-wrap gap-1">
-        {([['stock', `Stock (${items.length})`], ['goodsin', `Goods in (${openPOs.length})`], ['checks', `To check (${checks.filter(c => c.status === 'waiting').length})`], ['invoices', `Supplier invoice check (${toCheck.length})`]] as const).map(([id, label]) => (
+        {([['stock', `Stock (${items.length})`], ['goodsin', `Goods in (${openPOs.length})`], ['checks', `To check (${checks.filter(c => c.status === 'waiting').length})`], ['invoices', `Supplier invoice check (${toCheck.length})`]] as const).filter(([id]) => id !== 'invoices' || !costs.hidden).map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)} className={`${btn} ${tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>{label}</button>
         ))}
       </div>
@@ -107,7 +109,7 @@ export default function StockControl({ currentUser, openReceivePoId, onDone }: {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <input className={`${input} max-w-xs`} placeholder="Search SKU, name or location" value={q} onChange={e => setQ(e.target.value)} />
             <div className="flex items-center gap-3 text-[11px] text-slate-400">
-              <span>Stock value at cost: <b className="text-white font-mono">{gbp(stockValue)}</b></span>
+              <span>Stock value at cost: {costs.hidden ? costs.say : <b className="text-white font-mono">{gbp(stockValue)}</b>}</span>
               <button onClick={() => setEditing({ sku: '', name: '', category: 'General', binLocation: '', reorderPoint: undefined })} className={`${btn} bg-indigo-600 text-white`}><Plus className="w-3.5 h-3.5" /> New item</button>
             </div>
           </div>
@@ -202,7 +204,7 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
 function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; onClose: () => void; onSaved: (t: string) => void }) {
   const [f, setF] = useState<Partial<InventoryItem> & { opening?: number }>({ ...item });
   const [err, setErr] = useState<string | null>(null);
-  const isNew = !item.id;
+  const isNew = !item.id, costs = useCosts();
   const own = useOwnFields('stock'), [typed, setTyped] = useState<Drafts | null>(null);
   const drafts = typed ?? draftsOf(own ?? [], item.customFields);
   const save = async () => {
@@ -210,7 +212,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
     if (!sku || !f.name?.trim()) return setErr('Add a SKU and a name.');
     const clash = await findItem(sku);
     if (clash && clash.id !== item.id) return setErr(`SKU ${sku} is already used by ${clash.name}.`);
-    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, unitCost: f.unitCost, unitPrice: f.unitPrice, tillPrice: f.tillPrice, vatCode: f.vatCode || undefined, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
+    const fields = { sku, name: f.name.trim(), category: f.category || 'General', binLocation: f.binLocation || '', reorderPoint: f.reorderPoint, reorderQty: f.reorderQty, ...(costs.hidden ? {} : { unitCost: f.unitCost }), unitPrice: f.unitPrice, tillPrice: f.tillPrice, vatCode: f.vatCode || undefined, preferredVendor: f.preferredVendor, checkOnArrival: !!f.checkOnArrival, barcode: f.barcode?.trim() || undefined, tracks: f.tracks || undefined };
     const same = fields.barcode && (await db.inventory.toArray()).find(i => i.id !== item.id && i.barcode === fields.barcode);
     if (same) return setErr(`${same.name} already has that barcode.`);
     let mine: ReturnType<typeof readDrafts>;
@@ -237,7 +239,7 @@ function ItemModal({ item, onClose, onSaved }: { item: Partial<InventoryItem>; o
         <label className="space-y-1 text-[11px] text-slate-400">Location<input className={input} placeholder="e.g. Bay 2, Shelf B" value={f.binLocation || ''} onChange={e => setF({ ...f, binLocation: e.target.value })} /></label>
         {num('reorderPoint', 'Reorder when available falls to')}
         {num('reorderQty', 'How many to order')}
-        {num('unitCost', 'Cost price (£)', '0.01')}
+        {costs.hidden ? <p className="space-y-1 text-[11px] text-slate-400">Cost price<span className="block text-slate-300">{costs.say}</span></p> : num('unitCost', 'Cost price (£)', '0.01')}
         {num('unitPrice', 'Selling price before VAT (£)', '0.01')}
         {num('tillPrice', 'Shop price at the till, VAT included (£)', '0.01')}
         <label className="space-y-1 text-[11px] text-slate-400 col-span-2">VAT when you sell it<select className={input} value={f.vatCode || ''} onChange={e => setF({ ...f, vatCode: (e.target.value || undefined) as InventoryItem['vatCode'] })}><option value="">Not set: quotes start at Standard 20%</option>{TILL_VAT.map(v => <option key={v.code} value={v.code}>{v.label}</option>)}</select></label>

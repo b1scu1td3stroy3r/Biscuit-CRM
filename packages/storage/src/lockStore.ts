@@ -8,10 +8,12 @@
 import { db, EmployeeProfile } from './db';
 import { loadStructure } from './approvals';
 import { newRecordId } from './contract/ids';
-import { accept, assign, claimsOn, Detail, fieldOf, followRules, ignore, isDetail, Lock, LOCK_BEHIND, LOCK_BOOK, LOCK_GROUPS, LockBook, LockedValue, Locks, locksOf, loadBook, MAX_NOTE, NOTE, ownDetail, strip, valueId, loadLocks } from './locks';
+import { accept, assign, claimsOn, Detail, fieldOf, followRules, ignore, COST, isDetail, Lock, LOCK_BEHIND, LOCK_BOOK, LOCK_GROUPS, LockBook, LockedValue, Locks, locksOf, loadBook, MAX_NOTE, NOTE, ownDetail, strip, valueId, loadLocks } from './locks';
 import { chatKey, CHECKED_KEY, member, meRef, samePerson, self, TEAM_KEY, teamAccount, whoAmI } from './messageStore';
 import { cantRead, OWN_ON, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
 import { OWN_TABLE } from './ownFieldStore';
+import { COSTS, costsOn, stripAll, withCosts } from './costs';
+import { costsByRecord, followCosts, unmarkCosts } from './costStore';
 import type { SyncEngine } from './sync/engine';
 import { cleanShared, Copy, dropCopies, groupFor, Groups, newest, notReady, publishRules, readCopies, rulesIn, sayReady, stamp, writeCopy } from './sync/lockedDetails';
 import { belongs, Computer, followPrivate, Member, newRoom, PrivateRoom, Team, withMember, withoutMember } from './sync/privateChannels';
@@ -22,8 +24,8 @@ import type { Ref } from './workBoards';
 const now = () => new Date().toISOString();
 const setting = async (key: string) => (await db.settings.get(key))?.value as any;
 const put = (key: string, value: unknown) => db.settings.put({ key, value, updatedAt: now() } as any);
-const groupList = async (): Promise<PrivateRoom[]> => { const v = await setting(LOCK_GROUPS); return Array.isArray(v) ? v : []; };
-const byId = (list: PrivateRoom[]): Groups => new Map(list.map((g) => [g.id, g]));
+export const groupList = async (): Promise<PrivateRoom[]> => { const v = await setting(LOCK_GROUPS); return Array.isArray(v) ? v : []; };
+export const byId = (list: PrivateRoom[]): Groups => new Map(list.map((g) => [g.id, g]));
 const changeBook = (f: (b: LockBook) => LockBook) => db.transaction('rw', db.settings, async () => { const b = f(await loadBook()); await put(LOCK_BOOK, b); return b; });
 const TABLES = [...new Set(Object.values(OWN_TABLE))];
 
@@ -52,7 +54,7 @@ export async function loadLockView(): Promise<LockView> {
   for (const r of rows) held[r.detail] = (held[r.detail] ?? 0) + 1;
   return { me: whoAmI(people) ?? null, account: (team as Team)?.account ?? '', people, groups, locks: [...locksOf(book).values()], claims: claimsOn(book), behind: behind ?? null, team: team ?? null, checked: Array.isArray(checked) ? checked : [], fields: setup.ownFields ?? [], held };
 }
-export const detailName = (d: Detail, fields: OwnField[]) => { if (d === NOTE) return 'Private note on customers'; const f = fields.find((x) => x.id === fieldOf(d)); return f ? `${f.label} (${OWN_ON[f.on].toLowerCase()})` : 'A field that’s no longer in use'; };
+export const detailName = (d: Detail, fields: OwnField[]) => { if (d === NOTE) return 'Private note on customers'; if (d === COST) return 'What things cost you, and margins'; const f = fields.find((x) => x.id === fieldOf(d)); return f ? `${f.label} (${OWN_ON[f.on].toLowerCase()})` : 'A field that’s no longer in use'; };
 /** Who to ask. The name comes from the team list if the account's on it, because anyone can call themselves anything. */
 export function ownerName(lock: Pick<Lock, 'owner' | 'name'>, people: EmployeeProfile[]): string {
   const p = lock.owner.includes('@') ? people.find((x) => x.email?.trim().toLowerCase() === lock.owner) : undefined;
@@ -151,7 +153,9 @@ export async function lockDetail(detail: Detail, groupId: string): Promise<void>
   const uses = await usesOf(detail);
   if (uses.length) throw new Error(`It’s used by ${uses.join(', ')}. Take it out of there first.`);
   await changeBook((b) => assign(b, account, me.name, detail, g.channelId));
-  await sweep(locksOf(await loadBook()), byId(await groupList()), (await chatKey()).fp);
+  const locks = await loadLocks(), groups = byId(await groupList()), { fp } = await chatKey();
+  await sweep(locks, groups, fp);
+  if (detail === COST) await followCosts(locks, groups, fp);
 }
 
 /** Puts a field back on the shared records, for everyone. */
@@ -160,6 +164,12 @@ export async function unlockDetail(detail: Detail): Promise<void> {
   const account = await teamAccount(), lock = (await loadLocks()).get(detail), field = (await loadStructure()).ownFields?.find((f) => f.id === fieldOf(detail));
   if (!lock || lock.owner !== account) throw new Error('Only whoever locked it can unlock it.');
   if (!groupFor(byId(await groupList()), lock)) throw new Error('This computer hasn’t got the group’s key, so it can’t unlock it.');
+  if (detail === COST) {
+    // They're on this computer's records already, so they only need to stop being taken off.
+    await followCosts(await loadLocks(), byId(await groupList()), (await chatKey()).fp);
+    await db.transaction('rw', db.lockedValues, db.settings, async () => { await db.lockedValues.where('detail').equals(COST).delete(); await changeBook((b) => assign(b, account, '', COST, null)); });
+    return unmarkCosts(false);
+  }
   if (!field) throw new Error('That field no longer exists.');
   await db.transaction('rw', [db.table(OWN_TABLE[field.on]), db.lockedValues, db.settings], async () => {
     const t = db.table(OWN_TABLE[field.on]), values = new Map((await db.lockedValues.where('detail').equals(detail).toArray()).map((v) => [v.rec, v]));
@@ -202,7 +212,15 @@ export async function saveLocked(on: OwnOn, id: number | string, detail: Detail,
 // ---------------------------------------------------------------- team sync
 
 /** What's shared, without anything that's locked. */
-export const withoutLocked = (specs: TableSpec[], locks: Locks): TableSpec[] => (locks.size ? specs.map((s) => (TABLES.includes(s.table) ? { ...s, strip: (d: Row) => strip(d, locks) } : s)) : specs);
+export const withoutLocked = (specs: TableSpec[], locks: Locks, costs?: Map<string, unknown>): TableSpec[] => (locks.size ? specs.map((s) => {
+  const priced = locks.has(COST) && Object.hasOwn(COSTS, s.entityType);
+  if (!priced && !TABLES.includes(s.table)) return s;
+  return {
+    ...s, strip: (d: Row) => stripAll(s.entityType, d, locks),
+    // For someone in the group. What's on the record here may be newer than what was sent.
+    ...(priced && costs ? { fill: (row: Row, syncId: string, mine?: Row) => withCosts(s.entityType, row, (mine && costsOn(s.entityType, mine)) || costs.get(syncId)) } : {}),
+  };
+}) : specs);
 
 /**
  * Takes locked details off the records on this computer. Someone in the group
@@ -239,7 +257,7 @@ async function sweep(locks: Locks, groups: Groups, fp: string, hashes?: { before
 }
 
 /** Runs with each team sync, after colleagues' changes are in and before they reach the records. */
-export async function followLocks(engine: SyncEngine, spaceId: string, writes: boolean, specs: TableSpec[], ix?: RefIndex): Promise<{ locks: Locks; changed: boolean }> {
+export async function followLocks(engine: SyncEngine, spaceId: string, writes: boolean, specs: TableSpec[], ix?: RefIndex): Promise<{ locks: Locks; changed: boolean; /** Costs by record, for someone who can see them. */ costs?: Map<string, unknown> }> {
   let changed = writes && sayReady(engine, spaceId);
   const people = await db.employees.toArray(), me = whoAmI(people), key = await chatKey().catch(() => null), was = locksOf(await loadBook());
   let account = engine.authorOf({ spaceId, version: null }).toLowerCase(), computers: Computer[] = [];
@@ -279,11 +297,13 @@ export async function followLocks(engine: SyncEngine, spaceId: string, writes: b
       for (const [id, c] of top) {
         const had = await db.lockedValues.get(id);
         if (engine.get(c.rec)?.deleted || (had && had.n > c.n)) continue;
-        const next: LockedValue = { id, rec: c.rec, detail: c.detail, v: c.v, n: c.n, b: c.b, by: c.by, cid: locks.get(c.detail)!.cid, ...(c.clash ? { clash: c.clash } : {}) };
+        const next: LockedValue = { id, rec: c.rec, detail: c.detail, v: c.v, n: c.n, b: c.b, by: c.by, cid: locks.get(c.detail)!.cid, ...(had?.sent && had.n === c.n ? { sent: had.sent } : {}), ...(c.clash ? { clash: c.clash } : {}) };
         if (JSON.stringify(had) !== JSON.stringify(next)) await db.lockedValues.put(next);
       }
     });
     const others = await sweep(locks, groups, key?.fp ?? '', { before: withoutLocked(specs, was), after: withoutLocked(specs, locks), ix });
+    await followCosts(locks, groups, key?.fp ?? '', was.has(COST) ? undefined : { before: withoutLocked(specs, was), after: withoutLocked(specs, locks), ix });
+    if (was.has(COST) && !locks.has(COST)) await unmarkCosts(was.get(COST)!.owner !== account);
     // What's been unlocked or deleted, or is for a group this person has left. A copy from a backup with no key is kept: it may be the only one.
     await db.transaction('rw', db.lockedValues, async () => {
       for (const v of await db.lockedValues.toArray()) {
@@ -306,8 +326,8 @@ export async function followLocks(engine: SyncEngine, spaceId: string, writes: b
       if (dropCopies(engine, spaceId, locks, key!.fp)) changed = true;
     }
   }
-  engine.clean = (type, d) => (locks.size ? strip(d, locks) : d);
+  engine.clean = (type, d) => (locks.size ? stripAll(type, d, locks) : d);
   const mine: Locks = new Map([...locks].filter(([, l]) => l.owner === account));
-  if (writes && cleanShared(engine, spaceId, mine, (d) => strip(d, mine))) changed = true;
-  return { locks, changed };
+  if (writes && cleanShared(engine, spaceId, mine, (type, d) => stripAll(type, d, mine))) changed = true;
+  return { locks, changed, costs: await costsByRecord(locks, groups) };
 }

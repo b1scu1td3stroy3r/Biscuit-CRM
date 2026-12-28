@@ -7,6 +7,21 @@
 - It says when there's too little to go on, and when a difference between two people could be luck.
 - Fixed: asking "why are we losing quotes?" under Money got an answer about profit.
 
+**Hide what things cost you** (28 December 2026)
+- Management → Who can see what: choose who can see cost prices and margins. They come off stock, quotes, jobs, recipes, purchase orders and suppliers' quotes for everyone else, who see "Hidden from you". ([guide](docs/field-permissions.md#hiding-what-things-cost))
+- People who can't see them can still write quotes, start orders and book in deliveries. Someone who can sees to the prices.
+- A quote whose margin can't be checked waits for someone who can check it, however senior its writer is.
+- Finance isn't covered: bills and the accounts still say what each supplier was paid.
+- Everyone needs the new version before anything more can be locked.
+
+**Tidied up** (28 December 2026)
+- Removed eight screens that no button opened, about 1,300 lines. One claimed to be an "immutable cryptographic ledger" and had a rollback button that did nothing. Nobody could reach any of them, so nothing changes for anyone using Biscuit.
+
+**Joining a busy team reads about a tenth of the files** (28 December 2026)
+- Each computer now and then sums up its own changes in one file. Someone new starts from those, then reads only what came after, instead of every change ever made. In a simulated team of 50 with two months of history that was 2,900 files instead of 27,400.
+- It works on Google Drive and SharePoint. Shared folders and WebDAV servers still read every file.
+- Existing teams need nothing doing: each computer catches up the next few times it syncs. Someone on an older version carries on as before.
+
 **Events people can book** (28 December 2026)
 - Marketing → Events: put an open day, class or talk on the web with a set number of free places. **Deploy your relay again first.** ([guide](docs/events.md))
 - Your relay counts the places, so the last one can't go twice. When it's full there's a waiting list, and you choose who gets a place.
@@ -44,7 +59,7 @@
 - They're encrypted before they leave your computer, so nobody else in your team can read them, even in the shared folder. Everyone else sees "Hidden from you", and who to ask.
 - What's already been shared stays in the shared folder and in people's backups.
 - Nothing can be locked until every computer your team has used in the last 30 days is up to date.
-- Experimental: nobody outside the project has tried to break it. What items cost can't be locked yet.
+- Experimental: nobody outside the project has tried to break it.
 
 **The front page, guides and README brought up to date** (27 December 2026)
 - Two new guides people can find by searching: Making Tax Digital for Income Tax, and CIS deductions and statements. Both say what Biscuit can't send to HMRC.

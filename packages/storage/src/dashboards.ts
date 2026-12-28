@@ -36,6 +36,8 @@ export interface Records extends ForecastRecords {
   pattern: Pattern;
   targets?: TicketTargets;
   documents?: Doc[];
+  /** Who to ask, if what things cost is hidden from this person. */
+  costsWith?: string;
   /** Only for people who do the marketing. */
   posts?: SocialPost[];
 }
@@ -86,6 +88,7 @@ export const TILES: TileKind[] = [
   { id: 'overdue', name: 'Overdue invoices', group: 'Money', money: true, show: (r, today) => list(r.invoices.filter((i) => isOpen(i) && daysOverdue(i, today) > 0).sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today)).map((i) => ({ label: i.customerName, text: `${gbp(invoiceTotals(i).balance * i.fxRate)}, ${plural(daysOverdue(i, today), 'day')} late` })), 'Nobody’s late paying.') },
 
   { id: 'stock-value', name: 'Stock on the shelf', group: 'Stock', money: true, show: (r) => {
+    if (r.costsWith) return { kind: 'figure', text: 'Hidden', note: `What things cost is hidden from you. Ask ${r.costsWith}.` };
     const none = r.stock.filter((s) => s.onHand > 0 && !(Number(s.unitCost) > 0)).length;
     return { kind: 'figure', text: gbp(r.stock.reduce((a, s) => a + Math.max(0, s.onHand) * (Number(s.unitCost) || 0), 0)), note: none ? `At cost. ${plural(none, 'item')} left out, with no cost recorded.` : 'At cost.' };
   } },

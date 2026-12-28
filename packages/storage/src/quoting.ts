@@ -117,9 +117,9 @@ export function quoteProblems(q: Quote): string[] {
 }
 
 /** `beyondRules` is how much is off what the price rules say (pricing.ts), so lowering a price counts the same as a discount. */
-export function approvalFor(q: Quote, rules: ApprovalRule[], beyondRules?: number): ApprovalNeed {
+export function approvalFor(q: Quote, rules: ApprovalRule[], beyondRules?: number, marginHidden = false): ApprovalNeed {
   const t = quoteTotals(q);
-  return approvalNeeded(rules, { discountPct: beyondRules ?? t.discountPct, value: t.net, marginPct: t.marginPct });
+  return approvalNeeded(rules, { discountPct: beyondRules ?? t.discountPct, value: t.net, marginPct: t.marginPct, marginHidden });
 }
 
 export function isExpired(q: Pick<Quote, 'validUntil' | 'status'>, today: string) {

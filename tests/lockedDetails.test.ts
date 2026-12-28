@@ -104,7 +104,7 @@ describe('a private note', () => {
     await a1.save('note', `from ${a1.name}`); await new Promise((r) => setTimeout(r, 5)); await a2.save('note', `from ${a2.name}`);
     await settle(jo, sam);
     const a = await jo.sees('note'), b = await sam.sees('note');
-    expect(a!.value).toEqual(b!.value);
+    expect({ ...a!.value, sent: '' }).toEqual({ ...b!.value, sent: '' }); // each knows what it has sent
     expect([a!.value!.v, a!.other!.v].sort()).toEqual(['from Jo', 'from Sam']);
     expect(b!.other!.by).toBe(a!.other!.by);
     await sam.save('note', 'both'); await settle(sam, jo);

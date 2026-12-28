@@ -61,6 +61,8 @@ export interface TableSpec {
   isPrivate?: (row: Row) => boolean;
   /** Takes locked details out of a row before it's shared, and out of one that arrives (lockedDetails.ts). */
   strip?: (data: Row) => Row;
+  /** Puts back what this computer may see on a record that has just arrived without it (costs.ts). `mine` is the record as it was here. */
+  fill?: (row: Row, syncId: string, mine?: Row) => Row;
 }
 
 export interface RefField {
@@ -93,7 +95,7 @@ export interface BridgeMeta {
   known: Record<string, true>;
 }
 
-const ALWAYS_LOCAL = ['sharedId', 'synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt', 'syncRefs', 'syncAliases'];
+const ALWAYS_LOCAL = ['sharedId', 'synced', 'syncHash', 'syncVersion', 'syncId', 'cloudOrigin', 'isDeleted', 'deletedAt', 'syncRefs', 'syncAliases', 'costN', 'costH'];
 
 export function syncableData(spec: TableSpec, row: Row): Row {
   const skip = new Set([...ALWAYS_LOCAL, ...(spec.localOnly || []), ...(spec.key === 'auto' ? ['id'] : [])]);
@@ -386,7 +388,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       continue;
     }
     if (!mine) {
-      const incoming: Row = { ...localData, syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true, ...(pending ? { syncRefs: pending } : {}) };
+      const incoming: Row = { ...(spec.fill?.(localData, r.id) ?? localData), syncId: r.id, syncHash: hash, syncVersion: r.version, synced: true, ...(pending ? { syncRefs: pending } : {}) };
       if (spec.key === 'text') {
         // A different local record already uses this ID: give the incoming one its own.
         if (incoming.id == null || usedKeys.has(incoming.id)) { if (incoming.id != null) incoming.sharedId = incoming.id; incoming.id = newRecordId(); }
@@ -407,7 +409,7 @@ export async function applyRemoteChanges(engine: SyncEngine, local: LocalTable, 
       continue;
     }
     if (fingerprint(outgoingData(spec, mine, ix)) !== mine.syncHash) continue; // unrecorded local edit: next run
-    const changes: Row = { ...localData, syncHash: hash, syncVersion: r.version, synced: true, syncRefs: pending };
+    const changes: Row = { ...(spec.fill?.(localData, r.id, mine) ?? localData), syncHash: hash, syncVersion: r.version, synced: true, syncRefs: pending };
     if (spec.key === 'text') { if (typeof data.id === 'string') changes.sharedId = data.id === mine.id ? undefined : data.id; delete changes.id; } // the local key stays as it is
     for (const k of Object.keys(syncableData(spec, mine))) if (!(k in localData) && !(spec.key === 'text' && k === 'id')) changes[k] = undefined;
     await local.update(keyOf(mine), changes);

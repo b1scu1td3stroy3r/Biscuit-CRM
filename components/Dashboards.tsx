@@ -3,6 +3,7 @@
 // Dashboards made of tiles: money, stock, delivery, team and customers side by
 // side, plus charts of any board. For managers, Finance and the MD.
 
+import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { ArrowLeft, ArrowRight, Plus, Settings2, Trash2, TriangleAlert } from 'lucide-react';
@@ -45,14 +46,14 @@ export default function Dashboards({ me, money, first: opening, onGo }: { onGo?:
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
-  const first = useMemo(() => starter(money, newRecordId), [money]);
+  const first = useMemo(() => starter(money, newRecordId), [money]), costs = useCosts();
   if (!me) return <p className="text-sm text-slate-400">Dashboards need your name on the team list first. Add yourself under your profile, then come back.</p>;
   if (failed) return <p role="alert" className="text-sm text-rose-300">The dashboard couldn’t be loaded. Reload the page to try again.</p>;
   if (!d || !pattern) return <p className="text-sm text-slate-400">Adding it up…</p>;
 
   const all = d.saved.length ? d.saved : [first];
   const dash = all.find((x) => x.id === open) ?? all[0];
-  const records: Records = { ...d, pattern };
+  const records: Records = { ...d, pattern, ...(costs.hidden ? { costsWith: costs.ask } : {}) };
   const today = new Date().toLocaleDateString('sv-SE');
   const save = async (next: Dashboard[]) => { setError(''); try { await db.settings.put({ key: DASH_KEY, value: next, updatedAt: new Date().toISOString() }); return true; } catch { setError('That couldn’t be saved. Try again.'); return false; } };
   const change = (p: Partial<Dashboard>) => save(all.map((x) => (x.id === dash.id ? { ...x, ...p } : x)));
