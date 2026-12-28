@@ -2,7 +2,7 @@
 
 Marketing → **Website**. Make a website in Biscuit, then download it and put it on your own hosting. It's yours, and it's free apart from your own web address. Biscuit doesn't host it.
 
-The full plan is in the [design](website-builder.md). Pages, looks and the download are built. News, the one-button update, events and tickets aren't yet.
+The full plan is in the [design](website-builder.md). Pages, news, looks and the download are built. The one-button update, events and tickets aren't yet.
 
 ## Make it
 
@@ -15,6 +15,29 @@ The full plan is in the [design](website-builder.md). Pages, looks and the downl
 A **draft** page isn't in the website at all, even hidden.
 
 If you change a page's address after downloading, the old one sends people to the new one.
+
+## News
+
+**News** → **Write some news**. Each piece has a title, a date and a page of its own. The first one adds a News page to your menu. Move, rename or delete that like any other page.
+
+- **Latest news** can go on any page. It shows the newest 3, 6 or all of them, and fills itself in.
+- **It waits for its day.** News dated next Friday isn't in the website before then. Plain files can't change by themselves, so download it again on or after that day.
+- **From a social post:** open the post and press **Make it website news**. It comes across as a draft. Its pictures come only if you say that anyone in them agreed to your website too.
+- **To a social post:** press **Make a social post**. It's put under Social posts as an idea, with a link if your website has an address.
+- Once your website has an address, there's a feed at `/news/feed.xml` for people who follow sites that way.
+
+There's room for 200 pieces.
+
+## Your forms, booking, help and jobs
+
+Pages you've already put on the web from Biscuit can be part of the menu.
+
+- **Add a link to the menu**, then choose a form, booking page, your help articles, a job, or any other address. A button can go to the same places.
+- **Jobs going** lists the jobs you have on the web, with their closing dates. A job that has closed comes off the next time you download.
+- They still run on your own relay. The website only links to them.
+- Marketing → Results counts people who come this way under **website**.
+
+If you take one down, Biscuit won't let you download a website that still links to it.
 
 ## Check and download
 
@@ -62,6 +85,7 @@ This isn't legal advice. Read the privacy page through: it's a starting point, a
 ## What it doesn't do yet
 
 - It isn't a shop. A button can go to a payment link.
-- To use a Biscuit form or booking page, add a button to its address.
+- Forms and booking open on their own page. They aren't built into yours.
+- News and jobs are as they were when you last downloaded it.
 - You can't paste in code or move things anywhere you like.
 - The letters come from each visitor's own device, so they look a little different from one to the next.

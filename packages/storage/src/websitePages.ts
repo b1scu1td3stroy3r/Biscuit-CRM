@@ -7,7 +7,7 @@
 import { renderBody } from './helpArticles';
 import { esc } from './webForms';
 import { webLink } from '../../../lib/webLink';
-import { Block, contrast, Details, Font, inkOn, isHome, live, mix, readable, Site, target, WebPage, WebPic } from './website';
+import { Block, contrast, Details, Font, inkOn, isHome, isLink, isNews, jobsNow, live, longDay, mix, newsOf, NOTHING, pathOf, readable, Site, target, WebPage, WebPic, World } from './website';
 
 export interface OutFile { path: string; data: string | Uint8Array<ArrayBuffer> }
 const POLICY = "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'";
@@ -33,6 +33,7 @@ main section{padding-block:clamp(1.75rem,4vw,3rem)}main section+section{padding-
 .pics img{border-radius:${r};width:100%;height:100%;object-fit:cover;aspect-ratio:4/3}.pics.one{display:block}.pics.one img{aspect-ratio:auto;height:auto}
 table{border-collapse:collapse;width:100%;max-width:32rem}th,td{text-align:left;padding:.65rem 0;border-bottom:1px solid ${rule};font-weight:400;vertical-align:top}td{text-align:right}
 details{border-bottom:1px solid ${rule};padding:.9rem 0;max-width:42rem}summary{cursor:pointer;font-weight:700}details p{margin:.75rem 0 0}
+.card h3 a{color:${ink}}time{color:${quiet};font-size:.95rem}.hero time{display:block;color:inherit;margin-bottom:1rem}
 blockquote{margin:0}blockquote p{color:${ink}!important}cite{display:block;margin-top:.75rem;font-style:normal;color:${quiet}}
 .btn{display:inline-block;background:${c};color:${inkOn(c)};${contrast(c, bg) < 3 ? `border:2px solid ${readable(c, bg)};` : ''}padding:.85rem 1.6rem;border-radius:${warm ? '99rem' : r};text-decoration:none;font-weight:700}.btn:hover{text-decoration:underline}
 footer{background:${foot.b};color:${foot.i};margin-top:2rem;font-size:.95rem}footer .in{padding-block:2.5rem}footer a{color:inherit}footer p{margin:0 0 .5rem}
@@ -54,7 +55,10 @@ export function footer(d: Details): string {
   return out.map((l) => `<p>${l}</p>`).join('');
 }
 
-interface Ctx { site: Site; pages: WebPage[]; /** From the page to a picture. */ pic: (id: string) => { src: string; alt: string } | undefined; /** From the page to another. */ href: (p: WebPage) => string }
+interface Ctx { site: Site; pages: WebPage[]; world: World; /** From the page to a picture. */ pic: (id: string) => { src: string; alt: string } | undefined; /** From the page to another. */ href: (p: WebPage) => string }
+const stamp = (p: WebPage) => (p.day ? `<time datetime="${esc(p.day)}">${longDay(p.day)}</time>` : '');
+/** Where all of it is listed. */
+const newsPage = (x: Ctx) => live(x.pages, x.world.today).find((p) => !isNews(p) && !isLink(p) && p.blocks.some((b) => b.kind === 'news' && !b.most));
 const heading = (t: string) => (t.trim() ? `<h2>${esc(t.trim())}</h2>` : '');
 function block(b: Block, x: Ctx): string {
   const img = (id: string) => { const p = x.pic(id); return p ? `<img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy">` : ''; };
@@ -67,31 +71,36 @@ function block(b: Block, x: Ctx): string {
     case 'questions': { const all = b.items.filter((i) => i.q.trim() && i.a.trim()); return wrap(all.length ? `${heading(b.title)}${all.map((i) => `<details><summary>${esc(i.q.trim())}</summary><p>${lines(i.a)}</p></details>`).join('')}` : ''); }
     // Never without a yes, even if something else let it through.
     case 'quotes': { const all = b.items.filter((i) => i.text.trim() && i.agreed); return wrap(all.length ? `${heading(b.title)}<div class="grid">${all.map((i) => `<blockquote class="card"><p>${lines(i.text)}</p>${i.who.trim() ? `<cite>${esc(i.who.trim())}</cite>` : ''}</blockquote>`).join('')}</div>` : ''); }
-    case 'button': { const t = target(b.to, x.pages); return t && b.text.trim() ? wrap(`<a class="btn" href="${esc('page' in t ? x.href(t.page) : t.url)}"${'url' in t && t.url.startsWith('https:') ? ' rel="noopener noreferrer"' : ''}>${esc(b.text.trim())}</a>`) : ''; }
+    case 'button': { const t = target(b.to, x.pages, x.world); return t && b.text.trim() ? wrap(`<a class="btn" href="${esc('page' in t ? x.href(t.page) : t.url)}"${'url' in t && t.url.startsWith('https:') ? ' rel="noopener noreferrer"' : ''}>${esc(b.text.trim())}</a>`) : ''; }
     case 'place': return b.address.trim() ? wrap(`${heading(b.title)}<p>${lines(b.address)}</p><p><a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(b.address.trim().replace(/\s*\n+\s*/g, ', ').toWellFormed())}" rel="noopener noreferrer">See it on a map</a></p>`) : '';
+    case 'news': { const all = newsOf(x.pages, x.world.today).slice(0, b.most || undefined), rest = b.most && newsOf(x.pages, x.world.today).length > all.length ? newsPage(x) : undefined; return wrap(all.length ? `${heading(b.title)}<ul class="grid">${all.map((p) => `<li class="card"><h3><a href="${esc(x.href(p))}">${esc(p.title.trim())}</a></h3>${stamp(p)}${p.intro.trim() ? `<p>${lines(p.intro)}</p>` : ''}</li>`).join('')}</ul>${rest ? `<p class="note"><a href="${esc(x.href(rest))}">All our news</a></p>` : ''}` : ''); }
+    case 'jobs': { const all = jobsNow(x.world); return wrap(`${heading(b.title)}${all.length ? `<ul class="grid">${all.map((j) => `<li class="card"><h3><a href="${esc(j.url)}" rel="noopener noreferrer">${esc(j.title)}</a></h3>${j.about ? `<p>${esc(j.about)}</p>` : ''}${j.closes ? `<p>Apply by ${longDay(j.closes)}.</p>` : ''}</li>`).join('')}</ul>` : '<p>We don’t have any jobs going at the moment.</p>'}`); }
+    // A kind this version doesn't know, from a colleague with a newer one.
+    default: return '';
   }
 }
 
 function shell(x: Ctx, o: { title: string; about: string; here?: WebPage; head: string; main: string }): string {
-  const s = x.site, home = x.pages.find((p) => isHome(p) && !p.draft), menu = live(x.pages).filter((p) => p.menu), privacy = live(x.pages).find((p) => p.slug === 'privacy' && !p.menu), logo = s.logo ? x.pic(s.logo) : undefined;
+  const s = x.site, home = x.pages.find((p) => isHome(p) && !p.draft), menu = live(x.pages, x.world.today).filter((p) => p.menu && !isNews(p)).flatMap((p) => { if (!isLink(p)) return [{ p, href: x.href(p) }]; const t = target(p.to ?? '', x.pages, x.world); return t ? [{ p, href: 'page' in t ? x.href(t.page) : t.url }] : []; }), privacy = live(x.pages).find((p) => !p.kind && p.slug === 'privacy' && !p.menu), logo = s.logo ? x.pic(s.logo) : undefined;
   return `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.title)}</title>${o.about.trim() ? `<meta name="description" content="${esc(o.about.trim())}">` : ''}${o.head}</head>
 <body><a class="skip" href="#main">Skip to the page</a>
-<header><div class="in"><a class="brand" href="${home ? esc(x.href(home)) : '#main'}">${logo ? `<img src="${esc(logo.src)}" alt="${esc(s.name.trim())}">` : esc(s.name.trim())}</a>${menu.length > 1 ? `<nav aria-label="Main"><ul>${menu.map((p) => `<li><a href="${esc(x.href(p))}"${p === o.here ? ' aria-current="page"' : ''}>${esc(p.title.trim())}</a></li>`).join('')}</ul></nav>` : ''}</div></header>
+<header><div class="in"><a class="brand" href="${home ? esc(x.href(home)) : '#main'}">${logo ? `<img src="${esc(logo.src)}" alt="${esc(s.name.trim())}">` : esc(s.name.trim())}</a>${menu.length > 1 ? `<nav aria-label="Main"><ul>${menu.map(({ p, href }) => `<li><a href="${esc(href)}"${p === o.here ? ' aria-current="page"' : ''}${href.startsWith('https:') ? ' rel="noopener noreferrer"' : ''}>${esc(p.title.trim())}</a></li>`).join('')}</ul></nav>` : ''}</div></header>
 <main id="main">${o.main}</main>
 <footer><div class="in">${footer(s.details)}${privacy ? `<p><a href="${esc(x.href(privacy))}">${esc(privacy.title.trim())}</a></p>` : ''}</div></footer></body></html>
 `;
 }
 function body(p: WebPage, x: Ctx): string {
   const hero = p.hero ? x.pic(p.hero) : undefined;
-  return `<div class="hero"><div class="in${hero ? ' two' : ''}"><div><h1>${esc((p.heading || p.title).trim())}</h1>${p.intro.trim() ? `<p>${lines(p.intro)}</p>` : ''}</div>${hero ? `<img src="${esc(hero.src)}" alt="${esc(hero.alt)}">` : ''}</div></div>${p.blocks.map((b) => block(b, x)).join('')}`;
+  return `<div class="hero"><div class="in${hero ? ' two' : ''}"><div><h1>${esc((p.heading || p.title).trim())}</h1>${isNews(p) ? stamp(p) : ''}${p.intro.trim() ? `<p>${lines(p.intro)}</p>` : ''}</div>${hero ? `<img src="${esc(hero.src)}" alt="${esc(hero.alt)}">` : ''}</div></div>${p.blocks.map((b) => block(b, x)).join('')}${isNews(p) && newsPage(x) ? `<section><div class="in"><p><a href="${esc(x.href(newsPage(x)!))}">All our news</a></p></div></section>` : ''}`;
 }
+const aboutOf = (p: WebPage) => p.about.trim() || (isNews(p) ? p.intro.trim().replace(/\s+/g, ' ').slice(0, 160) : '');
 const titled = (s: Site, p: WebPage) => (isHome(p) ? [s.name, s.tagline].map((t) => t.trim()).filter(Boolean).join(': ') : `${p.title.trim()} | ${s.name.trim()}`);
 
 /** For looking at in Biscuit: everything in one, and links that don't go anywhere. */
-export function preview(site: Site, pages: WebPage[], p: WebPage, pics: WebPic[]): string {
-  const known = new Map(pics.map((x) => [x.id, x])), x: Ctx = { site, pages, pic: (id) => { const f = known.get(id); return f && safePic(f.data) ? { src: f.data, alt: f.alt } : undefined; }, href: () => '#' };
-  return shell(x, { title: titled(site, p), about: p.about, here: p, head: `<style>${css(site)}</style>`, main: body(p, x) }).replace(/(<a\b[^>]*?) href="[^"]*"/g, '$1');
+export function preview(site: Site, pages: WebPage[], p: WebPage, pics: WebPic[], world: World = NOTHING): string {
+  const known = new Map(pics.map((x) => [x.id, x])), x: Ctx = { site, pages, world, pic: (id) => { const f = known.get(id); return f && safePic(f.data) ? { src: f.data, alt: f.alt } : undefined; }, href: () => '#' };
+  return shell(x, { title: titled(site, p), about: aboutOf(p), here: p, head: `<style>${css(site)}</style>`, main: body(p, x) }).replace(/(<a\b[^>]*?) href="[^"]*"/g, '$1');
 }
 
 export const safePic = (data: string) => /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(data);
@@ -102,8 +111,8 @@ export async function fingerprint(d: string | Uint8Array<ArrayBuffer>): Promise<
 }
 
 /** Every file, in the same order and the same each time, so what's changed can be trusted. */
-export async function buildSite(site: Site, all: WebPage[], pics: WebPic[]): Promise<OutFile[]> {
-  const pages = live(all), files: OutFile[] = [], named = new Map<string, { file: string; alt: string }>(), base = webLink(site.url)?.replace(/\/?$/, '/');
+export async function buildSite(site: Site, all: WebPage[], pics: WebPic[], world: World = NOTHING): Promise<OutFile[]> {
+  const pages = live(all, world.today).filter((p) => !isLink(p)), news = newsOf(all, world.today), files: OutFile[] = [], named = new Map<string, { file: string; alt: string }>(), base = webLink(site.url)?.replace(/\/?$/, '/');
   const used = new Set([site.logo, ...pages.flatMap((p) => [p.hero, ...p.blocks.flatMap((b) => (b.kind === 'pics' ? b.pics : []))])]);
   const kept = new Set<string>();
   for (const p of pics) {
@@ -113,19 +122,19 @@ export async function buildSite(site: Site, all: WebPage[], pics: WebPic[]): Pro
     if (!kept.has(file)) { kept.add(file); files.push({ path: file, data }); }
   }
   // `up` is how to get from a page to the top, so it works in a folder too.
-  const make = (up: string): Ctx => ({ site, pages: all, pic: (id) => { const n = named.get(id); return n && { src: up + n.file, alt: n.alt }; }, href: (p) => up + (isHome(p) ? '' : `${p.slug}/`) || './' });
-  const meta = (up: string) => `<meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="${up}style.css">`;
+  const make = (up: string): Ctx => ({ site, pages: all, world, pic: (id) => { const n = named.get(id); return n && { src: up + n.file, alt: n.alt }; }, href: (p) => up + pathOf(p) || './' });
+  const meta = (up: string) => `<meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="${up}style.css">${base && news.length ? `<link rel="alternate" type="application/rss+xml" title="${esc(site.name.trim())}" href="${up}news/feed.xml">` : ''}`;
   for (const p of pages) {
-    const up = isHome(p) ? '' : '../', x = make(up), at = base && `${base}${isHome(p) ? '' : `${p.slug}/`}`, hero = p.hero && named.get(p.hero);
-    const head = `${meta(up)}${at ? `<link rel="canonical" href="${esc(at)}"><meta property="og:title" content="${esc(titled(site, p))}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(at)}">${p.about.trim() ? `<meta property="og:description" content="${esc(p.about.trim())}">` : ''}${hero ? `<meta property="og:image" content="${esc(base + hero.file)}">` : ''}` : ''}`;
-    files.push({ path: `${isHome(p) ? '' : `${p.slug}/`}index.html`, data: shell(x, { title: titled(site, p), about: p.about, here: p, head, main: body(p, x) }) });
+    const up = '../'.repeat(pathOf(p).split('/').length - 1), x = make(up), about = aboutOf(p), at = base && `${base}${pathOf(p)}`, hero = p.hero && named.get(p.hero);
+    const head = `${meta(up)}${at ? `<link rel="canonical" href="${esc(at)}"><meta property="og:title" content="${esc(titled(site, p))}"><meta property="og:type" content="${isNews(p) ? 'article' : 'website'}"><meta property="og:url" content="${esc(at)}">${about ? `<meta property="og:description" content="${esc(about)}">` : ''}${hero ? `<meta property="og:image" content="${esc(base + hero.file)}">` : ''}` : ''}`;
+    files.push({ path: `${pathOf(p)}index.html`, data: shell(x, { title: titled(site, p), about, here: p, head, main: body(p, x) }) });
   }
   // Someone may have an old address saved, so it sends them on.
-  const taken = new Set(pages.map((p) => p.slug));
-  for (const p of pages) for (const old of p.was ?? []) if (/^[a-z0-9-]{1,60}$/.test(old) && !taken.has(old)) {
-    taken.add(old);
-    const to = `../${isHome(p) ? '' : `${p.slug}/`}`;
-    files.push({ path: `${old}/index.html`, data: `<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.title.trim())}</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${to}"></head><body><p>This page has moved to <a href="${to}">${esc(p.title.trim())}</a>.</p></body></html>\n` });
+  const taken = new Set(pages.map(pathOf));
+  for (const p of pages) for (const old of p.was ?? []) if (/^[a-z0-9-]{1,60}$/.test(old) && !taken.has(pathOf({ ...p, slug: old }))) {
+    const was = pathOf({ ...p, slug: old }), to = `../${p.slug}/`;
+    taken.add(was);
+    files.push({ path: `${was}index.html`, data: `<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.title.trim())}</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${to}"></head><body><p>This page has moved to <a href="${to}">${esc(p.title.trim())}</a>.</p></body></html>\n` });
   }
   // Shown at any address, so its links start from the top.
   const root = make('/');
@@ -133,7 +142,8 @@ export async function buildSite(site: Site, all: WebPage[], pics: WebPic[]): Pro
   files.push({ path: 'style.css', data: css(site) });
   files.push({ path: '_headers', data: `/*\n  Content-Security-Policy: ${POLICY}; frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), geolocation=(), microphone=()\n` });
   files.push({ path: 'robots.txt', data: `User-agent: *\nAllow: /\n${base ? `Sitemap: ${base}sitemap.xml\n` : ''}` });
-  if (base) files.push({ path: 'sitemap.xml', data: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${esc(base + (isHome(p) ? '' : `${p.slug}/`))}</loc></url>`).join('\n')}\n</urlset>\n` });
+  if (base) files.push({ path: 'sitemap.xml', data: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${esc(base + pathOf(p))}</loc></url>`).join('\n')}\n</urlset>\n` });
+  if (base && news.length) files.push({ path: 'news/feed.xml', data: `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>${esc(site.name.trim())}</title><link>${esc(base)}</link><description>${esc(`News from ${site.name.trim()}`)}</description>\n${news.slice(0, 20).map((p) => `<item><title>${esc(p.title.trim())}</title><link>${esc(base + pathOf(p))}</link><guid>${esc(base + pathOf(p))}</guid><pubDate>${new Date(`${p.day}T12:00:00Z`).toUTCString()}</pubDate>${aboutOf(p) ? `<description>${esc(aboutOf(p))}</description>` : ''}</item>`).join('\n')}\n</channel></rss>\n` });
   return files.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 export const fingerprints = async (files: OutFile[]): Promise<Record<string, string>> => Object.fromEntries(await Promise.all(files.map(async (f) => [f.path, await fingerprint(f.data)] as const)));
