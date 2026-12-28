@@ -444,7 +444,7 @@ export default function EmployeeHub({
 
       {/* Hub Tabs */}
       <div className="flex overflow-x-auto [scrollbar-width:none] md:flex-wrap bg-slate-900 border border-slate-800 rounded-xl p-1 gap-1">
-        <button
+        <button aria-pressed={activeTab === 'profile'}
           onClick={() => setActiveTab('profile')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'profile' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -452,7 +452,7 @@ export default function EmployeeHub({
         >
           <Trophy className="w-4 h-4" /> Performance & Badges
         </button>
-        <button
+        <button aria-pressed={activeTab === 'whiteboard'}
           onClick={() => setActiveTab('whiteboard')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'whiteboard' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -460,7 +460,7 @@ export default function EmployeeHub({
         >
           <StickyNote className="w-4 h-4" /> Whiteboard
         </button>
-        <button
+        <button aria-pressed={activeTab === 'handover'}
           onClick={() => setActiveTab('handover')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'handover' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -468,7 +468,7 @@ export default function EmployeeHub({
         >
           <ArrowRightLeft className="w-4 h-4" /> Deal Handover Desk
         </button>
-        <button
+        <button aria-pressed={activeTab === 'goals'}
           onClick={() => setActiveTab('goals')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'goals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -476,7 +476,7 @@ export default function EmployeeHub({
         >
           <Target className="w-4 h-4" /> My goals
         </button>
-        <button
+        <button aria-pressed={activeTab === 'training'}
           onClick={() => setActiveTab('training')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'training' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -484,7 +484,7 @@ export default function EmployeeHub({
         >
           <GraduationCap className="w-4 h-4" /> Training
         </button>
-        <button
+        <button aria-pressed={activeTab === 'handbook'}
           onClick={() => setActiveTab('handbook')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'handbook' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -492,7 +492,7 @@ export default function EmployeeHub({
         >
           <BookOpen className="w-4 h-4" /> Handbook {profile.id != null && <HandbookCount me={profile} />}
         </button>
-        <button
+        <button aria-pressed={activeTab === 'directory'}
           onClick={() => setActiveTab('directory')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'directory' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -500,7 +500,7 @@ export default function EmployeeHub({
         >
           <BookOpen className="w-4 h-4" /> Company Directory ({allEmployees.length})
         </button>
-        <button
+        <button aria-pressed={activeTab === 'orgchart'}
           onClick={() => setActiveTab('orgchart')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'orgchart' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -508,7 +508,7 @@ export default function EmployeeHub({
         >
           <Users className="w-4 h-4" /> Org chart
         </button>
-        <button
+        <button aria-pressed={activeTab === 'leave'}
           onClick={() => setActiveTab('leave')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'leave' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -516,7 +516,7 @@ export default function EmployeeHub({
         >
           <Calendar className="w-4 h-4" /> Holiday & leave
         </button>
-        <button
+        <button aria-pressed={activeTab === 'rota'}
           onClick={() => setActiveTab('rota')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'rota' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -524,7 +524,7 @@ export default function EmployeeHub({
         >
           <CalendarClock className="w-4 h-4" /> Rota
         </button>
-        <button
+        <button aria-pressed={activeTab === 'expenses'}
           onClick={() => setActiveTab('expenses')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'expenses' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -532,7 +532,7 @@ export default function EmployeeHub({
         >
           <Receipt className="w-4 h-4" /> Expenses
         </button>
-        <button
+        <button aria-pressed={activeTab === 'time'}
           onClick={() => setActiveTab('time')}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'time' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -541,7 +541,7 @@ export default function EmployeeHub({
           <Timer className="w-4 h-4" /> Time
         </button>
         {canManagePeople && (
-          <button
+          <button aria-pressed={activeTab === 'people'}
             onClick={() => setActiveTab('people')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'people' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -551,7 +551,7 @@ export default function EmployeeHub({
           </button>
         )}
         {isMhraEnabled && (
-          <button
+          <button aria-pressed={activeTab === 'compliance'}
             onClick={() => setActiveTab('compliance')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'compliance' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -561,7 +561,7 @@ export default function EmployeeHub({
           </button>
         )}
 
-        <button
+        <button aria-pressed={activeTab === 'support'}
           onClick={() => setActiveTab('support' as any)}
           className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
             activeTab === 'support' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -571,7 +571,7 @@ export default function EmployeeHub({
         </button>
 
         {(isLeader || pendingDepartmentLeaves.length > 0) && (
-          <button
+          <button aria-pressed={activeTab === 'approvals'}
             onClick={() => setActiveTab('approvals')}
             className={`shrink-0 whitespace-nowrap px-3 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition ${
               activeTab === 'approvals' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-slate-200'
@@ -758,14 +758,14 @@ export default function EmployeeHub({
             </div>
 
             <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
-              <button
+              <button aria-pressed={supportType === 'IT'}
                 type="button"
                 onClick={() => setSupportType('IT')}
                 className={`px-3 py-1.5 rounded-lg transition ${supportType === 'IT' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
               >
                 IT Support
               </button>
-              <button
+              <button aria-pressed={supportType === 'HR'}
                 type="button"
                 onClick={() => setSupportType('HR')}
                 className={`px-3 py-1.5 rounded-lg transition ${supportType === 'HR' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}

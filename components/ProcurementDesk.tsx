@@ -639,7 +639,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             { id: 'year', label: 'Year' },
             { id: 'ytd', label: 'YTD' }
           ].map(tf => (
-            <button
+            <button aria-pressed={timeframe === tf.id}
               key={tf.id}
               onClick={() => setTimeframe(tf.id as TimeframeFilter)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
@@ -779,7 +779,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {filteredPOs.map(po => (
                 <tr key={po.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}<button onClick={() => setTalk({ id: po.id, name: po.poNumber })} aria-label={`Messages about ${po.poNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button></td>
+                  <th scope="row" className="py-3 px-4 font-mono font-bold text-indigo-400">{po.poNumber}<button onClick={() => setTalk({ id: po.id, name: po.poNumber })} aria-label={`Messages about ${po.poNumber}`} title="Messages about this" className="ml-1.5 rounded-sm p-1 align-middle text-slate-400 hover:bg-slate-800 hover:text-amber-300"><MessagesSquare className="h-3.5 w-3.5" /></button></th>
                   <td className="py-3 px-4 font-semibold text-white">{po.vendorName}</td>
                   <td className="py-3 px-4">
                     <div className="font-bold text-slate-200">{po.item}</div>
@@ -872,7 +872,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
               {filteredQuotes.map(q => (
                 <tr key={q.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-mono font-bold text-amber-400">{q.quoteRef}</td>
+                  <th scope="row" className="py-3 px-4 font-mono font-bold text-amber-400">{q.quoteRef}</th>
                   <td className="py-3 px-4 font-semibold text-white">{q.vendorName}</td>
                   <td className="py-3 px-4 font-bold text-slate-200">{q.item}</td>
                   <td className="py-3 px-4 text-center font-mono">{q.quantity}</td>
@@ -931,7 +931,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               {vendors.map(v => (
                 <React.Fragment key={v.id}>
                 <tr className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</td>
+                  <th scope="row" className="py-3 px-4 font-bold text-white">{v.name}{supplierFields && <button aria-expanded={openVendor === v.id} aria-label={`More about ${v.name}`} onClick={() => setOpenVendor(openVendor === v.id ? '' : v.id)} className="ml-2 text-[11px] font-normal text-indigo-400 underline">{openVendor === v.id ? 'Less' : 'More'}</button>}</th>
                   <td className="py-3 px-4 text-slate-300">{v.contact}</td>
                   <td className="py-3 px-4 text-slate-400">{v.email}</td>
                   <td className="py-3 px-4 font-mono text-purple-300">{v.vatNumber}</td>
@@ -1073,7 +1073,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Procurement Payment Terms</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <button aria-pressed={newPO.paymentType === 'Finance Invoice'}
                     type="button"
                     onClick={() => setNewPO({ ...newPO, paymentType: 'Finance Invoice' })}
                     className={`p-2 rounded-xl border text-left text-xs font-bold transition ${
@@ -1085,7 +1085,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                     <div>Finance Receives &amp; Pays</div>
                     <div className="text-[10px] font-normal text-slate-400">Invoice credit terms</div>
                   </button>
-                  <button
+                  <button aria-pressed={newPO.paymentType === 'Card Upfront'}
                     type="button"
                     onClick={() => setNewPO({ ...newPO, paymentType: 'Card Upfront' })}
                     className={`p-2 rounded-xl border text-left text-xs font-bold transition ${

@@ -36,7 +36,7 @@ export default function Accessibility() {
 
       <h2>What doesn&rsquo;t work well yet</h2>
       <ul>
-        <li><strong>Screen readers haven&rsquo;t been tried by someone who relies on one.</strong> The code is written for them, but that isn&rsquo;t the same.</li>
+        <li><strong>Screen readers haven&rsquo;t been tried by someone who relies on one.</strong> We&rsquo;ve used the main screens with one, Orca on Linux, and fixed what we found, but that isn&rsquo;t the same. NVDA, JAWS, VoiceOver and TalkBack are untested.</li>
         <li><strong>The whiteboard</strong> needs a mouse or a finger. There&rsquo;s no other way to use it.</li>
         <li><strong>Team calls</strong> have no live captions.</li>
         <li><strong>Reading aloud</strong> needs an English voice on your computer. <strong>Dictation</strong> needs up-to-date Chrome or Edge on a computer.</li>

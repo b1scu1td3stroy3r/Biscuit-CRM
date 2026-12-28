@@ -63,7 +63,7 @@ export default function BudgetsPanel() {
                 const gap = Math.abs(Math.round((r.year.actual - r.year.planned) * 100) / 100);
                 return (
                   <tr key={r.code}>
-                    <td className="p-3"><span className="font-semibold">{r.account}</span></td>
+                    <th scope="row" className="p-3"><span className="font-semibold">{r.account}</span></th>
                     <td className="p-3 text-right">{gbp(r.month.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.month.planned)}</td>
                     <td className="p-3 text-right">{gbp(r.year.actual)}</td><td className="p-3 text-right text-slate-400">{r.unplanned ? 'None' : gbp(r.year.planned)}</td>
                     <td className={`p-3 text-right font-semibold ${r.unplanned ? 'text-slate-500' : r.behind ? 'text-rose-300' : 'text-emerald-300'}`}>{r.unplanned ? 'No budget' : gap === 0 ? 'On plan' : `${gbp(gap)} ${r.year.actual > r.year.planned ? 'over' : 'under'}`}</td>

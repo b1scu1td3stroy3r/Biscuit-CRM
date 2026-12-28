@@ -291,7 +291,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
       {!editing && !view && <SalesForecast money={money} />}
       {!editing && !view && !simple && <WonAndLostPanel />}
       <div className="flex items-center gap-2 text-xs">
-        {(['open', 'all'] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
+        {(['open', 'all'] as const).map((f) => <button aria-pressed={filter === f} key={f} onClick={() => setFilter(f)} className={`px-2.5 py-1 rounded-md ${filter === f ? 'bg-slate-800 text-slate-100' : 'text-slate-400'}`}>{f === 'open' ? 'Open' : 'All'}</button>)}
       </div>
       <div className="rounded-xl border border-slate-800 overflow-x-auto">
         <table className="stack-on-phone w-full text-xs">
@@ -300,7 +300,7 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
             {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-slate-500">No quotes yet. Choose a customer and start one.</td></tr>}
             {shown.map((q) => { const st = STATUS[statusOf(q)]; return (
               <tr key={q.id} className="border-t border-slate-800 hover:bg-slate-900/60 cursor-pointer" onClick={() => { setViewing(q.id); setEditing(null); setMsg(null); }}>
-                <td className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></td>
+                <th scope="row" className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></th>
                 <td className="px-3 py-2 text-slate-300">{q.customerName}</td>
                 <td data-label="Total" className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
                 <td data-label="Valid until" className="px-3 py-2 text-slate-400">{q.validUntil}</td>

@@ -353,7 +353,7 @@ export default function TeamSyncPanel() {
         )}
       </div>
 
-      {message && <p className={`text-xs ${message.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{message.text}</p>}
+      {message && <p role="status" className={`text-xs ${message.kind === 'ok' ? 'text-emerald-400' : 'text-rose-400'}`}>{message.text}</p>}
 
       {settings && (
         <div className="text-[11px] text-slate-400 space-y-1">

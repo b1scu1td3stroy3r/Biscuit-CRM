@@ -240,7 +240,7 @@ function PeopleTab({ me, rows, ones, goals, run }: { me: EmployeeProfile; rows: 
     <div className="grid lg:grid-cols-[220px_1fr] gap-4">
       <ul className="space-y-1" aria-label="Team members">
         {rows.map((r) => (
-          <li key={r.person.id}><button onClick={() => setWho(r.person.id!)} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${who === r.person.id ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30' : 'text-slate-300 hover:bg-slate-900 border border-transparent'}`}>{r.person.name}<span className="block text-[10px] text-slate-500">Level {r.level} · {r.levelTitle}</span></button></li>
+          <li key={r.person.id}><button aria-pressed={who === r.person.id} onClick={() => setWho(r.person.id!)} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${who === r.person.id ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30' : 'text-slate-300 hover:bg-slate-900 border border-transparent'}`}>{r.person.name}<span className="block text-[10px] text-slate-500">Level {r.level} · {r.levelTitle}</span></button></li>
         ))}
       </ul>
       {person && (

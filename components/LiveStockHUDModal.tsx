@@ -179,7 +179,7 @@ export default function LiveStockHUDModal({ currentUserRole,
           </div>
           <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
             {categories.map((cat) => (
-              <button
+              <button aria-pressed={categoryFilter === cat}
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition capitalize whitespace-nowrap ${

@@ -131,7 +131,7 @@ function InnerForm({ contact, beforeCharge, onPaid, onClose, initialAmount, moto
         </div>
       )}
       {error && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+        <div role="alert" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
           {error}
         </div>
       )}

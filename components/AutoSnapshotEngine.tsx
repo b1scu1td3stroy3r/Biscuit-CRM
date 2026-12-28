@@ -365,7 +365,7 @@ export default function AutoSnapshotEngine() {
         <button
           type="button"
           onClick={() => setShowPrompt(true)}
-          title="Zero-Knowledge Local Storage Status"
+          title="Your backups, and getting your records back"
           className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg text-[11px] font-mono text-slate-300 transition"
         >
           <HardDrive className={`w-3.5 h-3.5 ${isPersisted && !offers.length ? 'text-emerald-400' : 'text-amber-400'}`} />

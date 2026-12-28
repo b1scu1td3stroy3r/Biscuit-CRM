@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Tried with a screen reader** (28 December 2026)
+- Biscuit was used with Orca, a real screen reader, and no mouse: adding a customer, invoices, quotes, tasks, money and the Display settings. These came out of it.
+- About 80 tabs and filters, such as **Overdue** on Invoices, only showed which one was on by its colour. Now it's said too.
+- Buttons in an invoice's row say whose it is: "Resend INV-0004", not "Resend". In other lists the row's name is read out as you reach it.
+- Saving a customer says so. Errors and notices on ten more screens are read out when they appear.
+- The browser tab is named after the screen you're on, such as "Invoices | Biscuit CRM".
+- The Backups button no longer describes itself as "Zero-Knowledge Local Storage Status".
+
 **Links to things that aren't on your computer** (28 December 2026)
 - If a customer or colleague a record pointed at wasn't on one computer, that computer could take the link off for the whole team, and drop people from approval lists. Now a link only goes if what it points at was really deleted.
 - When a manager's record was deleted, their team's board could be sent out as belonging to a different team. It isn't any more.

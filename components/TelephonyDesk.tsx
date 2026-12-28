@@ -316,7 +316,7 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
         </div>
       )}
       {notice && (
-        <p className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
+        <p role="status" className={`text-xs p-3 rounded-xl border ${notice.kind === 'ok' ? 'text-emerald-300 bg-emerald-500/5 border-emerald-500/20' : 'text-amber-300 bg-amber-500/5 border-amber-500/20'}`}>{notice.text}</p>
       )}
 
       {/* Live call console */}
@@ -559,10 +559,10 @@ export default function TelephonyDesk({ contacts, onOpenContact, currentUser, me
                 const valid = !!(c.phone && toE164(c.phone));
                 return (
                   <tr key={c.id} className="hover:bg-slate-800/30">
-                    <td className="px-5 py-3">
+                    <th scope="row" className="px-5 py-3">
                       <button onClick={() => onOpenContact(c)} className="font-semibold text-slate-100 hover:underline text-left">{c.name}</button>
                       <div className="text-[11px] text-slate-400">{c.company || 'Private'} · <span className="font-mono text-emerald-400">{c.accountNumber}</span></div>
-                    </td>
+                    </th>
                     <td className="px-5 py-3 font-mono text-xs">
                       {c.phone ? <span className={valid ? 'text-sky-400' : 'text-amber-400'}>{valid ? toE164(c.phone) : `${c.phone} (check number)`}</span> : <span className="text-slate-500">No number</span>}
                       {c.noCalls && <span className="mt-0.5 block font-sans text-[11px] text-amber-300">Asked not to be called ({new Date(c.noCalls.at).toLocaleDateString('en-GB')}) <button onClick={() => { if (window.confirm(`Has ${c.name} told you they’re happy to be called?`)) void setNoCalls(c.id!, false, currentUser).then(() => window.dispatchEvent(new Event('biscuit-contacts-changed'))); }} className="underline">They’re happy to be now</button></span>}

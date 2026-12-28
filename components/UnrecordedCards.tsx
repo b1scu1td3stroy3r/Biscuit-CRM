@@ -31,7 +31,7 @@ export default function UnrecordedCards({ found, canEdit, onDone }: { found: Unr
         </div>
       ))}
       <p className="text-xs text-amber-200/80">Don’t charge the card again. Press Not needed if you’ve refunded it in Stripe, or already recorded it by hand.</p>
-      {error && <p className="text-xs text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
     </div>
   );
 }
