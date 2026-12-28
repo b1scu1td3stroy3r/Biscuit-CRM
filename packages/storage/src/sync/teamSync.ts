@@ -14,6 +14,7 @@
 
 import { locale } from '../country';
 import { db, guardBooks } from '../db';
+import { newestVerifiedBackup } from '../driveBackup';
 import { IN_MONEY_EVENT } from '../inMoney';
 import { getGoogleAccessToken } from '../googleSession';
 import { getMicrosoftAccessToken } from '../microsoftSync';
@@ -26,13 +27,13 @@ import { GOOGLE_TEAM_SYNC_OFF, googleTeamSyncOn } from '../googleTeamSync';
 import { GoogleDriveStore } from './googleDriveStore';
 import { SharePointStore } from './sharePointStore';
 import { folderSyncStore, webDavSyncStore } from '../ownStorage';
-import type { ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
+import type { CanOpen, ChangeLogStore, SpaceFiles, SpaceInfo, SyncedRecord } from './types';
 import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
-import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
+import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, setLedgerSharing, settleLedger } from './ledgerSync';
 import { joinRates, mergeRates, sendRates, takeRates, TAX_RATES } from './taxRateSync';
 import { checkCurrency, joinCurrency, sendZone, takeZone } from './homeCurrencySync';
@@ -48,7 +49,8 @@ import { followLocks, withoutLocked } from '../lockStore';
 import { sendLocked } from '../costStore';
 import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
-import { LOCK_TYPES } from './lockedDetails';
+import { LOCK_TYPES, notReady, sayReady } from './lockedDetails';
+import { carryOver, MoneyMove, moneyMove, notCleaned, notThere, sayMove, takeOut } from './moneyFolder';
 import { CHAT_TYPES } from './privateChannels';
 import type { SyncReport } from './engine';
 import { KeptDownloads, KeptTable } from './keptDownloads';
@@ -230,12 +232,14 @@ export interface TeamSyncSettings {
   /** Shown to teammates as who made a change. */
   actor?: string;
   /**
-   * The team's second folder, for the books (docs/folders-plan.md, step 3).
-   * Nothing in Biscuit sets this yet: until it does, one folder holds everything.
+   * The team's second folder, for the books (docs/folders-plan.md), if this
+   * computer uses it. Without it, one folder holds everything.
    */
   money?: { spaceId: string; spaceName: string };
-  /** Or the team has one that this computer can't open, and who to ask (inMoney.ts). Nothing sets this yet either. */
+  /** Or the team has one that this computer isn't using, and who to ask (inMoney.ts). Set once the books have moved. */
   inMoney?: { ask: string };
+  /** A second folder that's been made, and has nothing in it yet. */
+  making?: { spaceId: string; spaceName: string };
 }
 
 /** One shared folder, and the kinds of record that go in it. */
@@ -351,6 +355,8 @@ interface Saved {
   meta: BridgeMeta;
   /** What the space keeps its books in, once this device has agreed to it (homeCurrencySync.ts). */
   currency?: string;
+  /** This computer has already sent its last about the books here. Choosing the space again mustn't send more. */
+  split?: boolean;
   /** The VAT scheme this device last agreed with the team (ledgerSync.ts). */
   scheme?: string;
   /** The VAT number this device last agreed with the team (vatNumberSync.ts). */
@@ -396,6 +402,19 @@ const together = (sides: Side[]): SyncReport => sides.length === 1 ? sides[0].re
   pushed: Object.assign({}, ...sides.map((x) => x.report.pushed)), pulled: Object.assign({}, ...sides.map((x) => x.report.pulled)), errors: Object.assign({}, ...sides.map((x) => x.report.errors)),
   rejectedBatches: sides.flatMap((x) => x.report.rejectedBatches), spaces: sides.flatMap((x) => x.report.spaces), begun: sides.flatMap((x) => x.report.begun ?? []),
 };
+
+/** What's shared through Money, for taking it off a computer that doesn't use it. */
+const MONEY_SPECS = [...SYNCED_TABLES, ...LEDGER_TABLES].filter((t) => folderOf(t.entityType) === 'money');
+
+/** Changes the settings without starting sync again, unless somebody has chosen a different space meanwhile. */
+function useSettings(change: (s: TeamSyncSettings) => TeamSyncSettings, was: TeamSyncSettings) {
+  const now = loadTeamSyncSettings();
+  if (!now || now.provider !== was.provider || now.spaceId !== was.spaceId) return;
+  const next = change(now);
+  globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(next));
+  if (next.inMoney) guardBooks();
+  globalThis.dispatchEvent?.(new Event(IN_MONEY_EVENT));
+}
 
 async function save(s: TeamSyncSettings, saved: Saved) {
   await db.syncState.put({ key: stateKey(s), value: saved, updatedAt: new Date().toISOString() });
@@ -476,6 +495,8 @@ export interface TeamSyncStatus {
   vat: (SharedVatNumber & { differs?: string }) | null;
   /** Who last changed the team's business details, and which of this device's are different. Null until someone shares some. */
   details: { by: string; differs: string[] } | null;
+  /** The books are on their way to a folder of their own, or there already. `left`: computers whose old files here still have some in. */
+  move?: (MoneyMove & { left: { who: string; mine: boolean }[] }) | null;
 }
 
 let status: TeamSyncStatus = { running: false, lastRunAt: null, lastResult: null, lastSent: null, lastReceived: null, error: null, stopped: null, conflicts: [], ledger: null, vat: null, details: null };
@@ -612,10 +633,14 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         sides.push({ place, saved: kept, downloads, engine, report: nothingYet() });
       }
       // With one folder, these are the same one. There's no `money` if the team's is one this computer can't open.
-      const everyone = sides[0], money: Side | undefined = sides.find((x) => x.place.folders.includes('money'));
+      const everyone = sides[0];
+      let money: Side | undefined = sides.find((x) => x.place.folders.includes('money'));
       const sideOf = (spec: TableSpec) => sides.find((x) => x.place.folders.includes(folderOf(spec.entityType)))!;
       const shared = (all: TableSpec[]) => all.filter(sideOf); // the rest stays where it is, sent nowhere
       tables = shared(tables);
+      /** For the rest of this run, nothing about money is sent or taken: it's on its way to a folder of its own, or already there. */
+      const leaveMoney = () => { if (money !== everyone) return; everyone.place.folders = ['everyone']; money = undefined; tables = shared(tables); };
+      const joiningNow = !everyone.saved.currency;
       const { engine, saved } = everyone;
       const progress = (done: number, total: number) => { if (total >= SHOW_PROGRESS_FROM && done % 25 === 0) emit({ progress: { done, total } }); };
       let joining: SyncReport | null = null;
@@ -649,6 +674,11 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         if (!first.errors[money.place.spaceId] || first.begun?.includes(money.place.spaceId)) money.saved.currency = home();
       }
       const ready = (x: Side) => !!x.saved.currency;
+      // What's changed here since the last sync goes out first, if the move is over: a computer
+      // with both folders carries it across. But a newcomer's own books were never the team's.
+      const before = moneyMove(engine, s.spaceId), split = money !== everyone;
+      if (before && (before.state === 'moving' || joiningNow || saved.split)) leaveMoney();
+      const sentMoney = money === everyone;
       let recorded = 0;
       await prepareStock();
       await ensureSyncIds();
@@ -680,6 +710,8 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       const report = everyone.report = joining?.errors[s.spaceId] ? joining : await engine.sync(s.spaceId, progress);
       if (joining && report !== joining) { report.pulled[s.spaceId] = (report.pulled[s.spaceId] ?? 0) + (joining.pulled[s.spaceId] ?? 0); report.rejectedBatches.unshift(...joining.rejectedBatches); }
       checkCurrency(engine, s.spaceId);
+      const move = moneyMove(engine, s.spaceId);
+      if (move) leaveMoney();
       await takeZone(engine, s.spaceId);
       // Money second, so the invoices and people its records point at are here first. If the
       // storage has said to slow down, it means this folder too.
@@ -753,11 +785,31 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       try {
         if (await followChat(engine, s.spaceId, canWrite(everyone))) await pushMore(everyone);
       } catch (e) { console.warn('Private messages couldn’t be followed this time:', e); } // never at the cost of the records
-      let mended = 0;
+      let mended = 0, nowInMoney: string | undefined;
       for (const x of sides) if (canWrite(x)) {
         try { mended += await x.engine.mend(x.place.spaceId); } catch (e) { console.warn('Biscuit: this computer’s own change files couldn’t be checked this time.', e); }
       }
       const conflicts = sides.flatMap((x) => conflictsFor(x.engine, x.place.spaceId)).filter((c) => !CHAT_TYPES.has(c.entityType) && !LOCK_TYPES.has(c.entityType));
+      // Someone who can only view has nothing the team is waiting for.
+      const viewer = report.errors[s.spaceId]?.kind === 'permission_denied' || report.spaces.find((x) => x.id === s.spaceId)?.access === 'read';
+      if (move?.state === 'moved' && (arrived(everyone) || viewer)) {
+        if (split && money && canWrite(money)) {
+          // Something a computer that was away has sent since. Into Money before it's taken out of here.
+          if (carryOver(engine, s.spaceId, money.engine, money.place.spaceId)) await pushMore(money);
+          if (!money.engine.waiting && canWrite(everyone) && takeOut(engine, s.spaceId)) await pushMore(everyone);
+        }
+        if (split) saved.split = true;
+        if (!s.money && !s.inMoney && (sentMoney || joiningNow || saved.split) && (!engine.waiting || viewer)) {
+          // Everything from here is safely with the team, so what they shared goes. Anything never shared stays, unseen.
+          if (sentMoney) for (const spec of MONEY_SPECS) applied.removed += await letGo(dexieTable(spec.table), spec, saved.meta, (r) => !!r.syncHash);
+          nowInMoney = move.ask;
+          saved.split = true;
+        }
+        if (canWrite(everyone) && !nowInMoney && !sentMoney) {
+          try { if ((await engine.cleanFiles(s.spaceId, storeFor(s))).done && sayReady(engine, s.spaceId, true)) await pushMore(everyone); }
+          catch (e) { console.warn('Biscuit: this computer’s old files will be cleaned another time.', e); }
+        }
+      }
       const vat = sharedVatNumber(engine, s.spaceId), teamDetails = sharedDetails(engine, s.spaceId);
       Object.assign(saved, { vatNumber, details });
       if (money) money.saved.scheme = scheme;
@@ -765,6 +817,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         await save(x.place, { ...x.saved, engine: x.engine.exportState() });
         await x.downloads.clear();
       }
+      if (nowInMoney !== undefined) useSettings((now) => ({ ...now, inMoney: { ask: nowInMoney! }, making: undefined }), s);
       const whole = together(sides);
       const errors = Object.values(whole.errors), nameOf = (e: StorageError) => ({ provider: s.provider, spaceName: sides.find((x) => Object.values(x.report.errors).includes(e))?.place.spaceName ?? s.spaceName });
       const slowDown = errors.find((e) => e.kind === 'quota');
@@ -786,6 +839,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         ledger,
         vat: vat && { ...vat, differs: vatDiffers },
         details: teamDetails && { by: teamDetails.by, differs: detailsDiffer },
+        move: move && { ...move, left: move.state === 'moved' ? notCleaned(engine, s.spaceId) : [] },
       });
       if (applied.added + applied.updated + applied.removed + recounted || newSetup) globalThis.dispatchEvent?.(new Event('biscuit-contacts-changed'));
       if (!errors.length) for (const x of sides) if (canWrite(x)) {
@@ -957,4 +1011,130 @@ export function stopTeamSync() {
 function restartTeamSync() {
   stopTeamSync();
   if (loadTeamSyncSettings()?.enabled) startTeamSync();
+}
+
+// ---- the books in a folder of their own (moneyFolder.ts) ----
+
+/** The team's folder as it was at the last sync, for asking questions about it. */
+async function everyoneNow(s: TeamSyncSettings) {
+  const place = placesOf(s)[0], saved = await loadSaved(place);
+  return { place, saved, engine: engineFor(place, storeFor(s), saved) };
+}
+const settingsNow = () => { const s = loadTeamSyncSettings(); if (!s?.enabled) throw new Error('Switch team sync on first.'); return s; };
+const inWords = (r: { report: SyncReport } | null) => { const e = teamSyncStatus().error; if (!r || e) throw new Error(e || 'Team sync didn’t finish. Try again in a minute.'); };
+
+/** What has to be put right before the books can move. Empty when it's all ready. */
+export async function beforeMoving(): Promise<string[]> {
+  const s = settingsNow(), { place, engine } = await everyoneNow(s), out: string[] = [], at = place.spaceId;
+  if (moneyMove(engine, at)?.state === 'moved') return ['The books have been moved already.'];
+  if (!ledgerSharing(engine, at)?.on) out.push('Share the accounts first, so all of the books are in one place, and let everyone sync.');
+  const behind = notReady(engine, at, Date.now(), true);
+  if (behind.length) out.push(`These need to open Biscuit again, so they have the new version: ${[...new Set(behind.map((b) => b.who || 'an unnamed computer'))].join(', ')}. An older one would go on sending bills to everyone.`);
+  const clashes = teamSyncStatus().conflicts.filter((c) => FOLDER_OF.get(c.entityType) === 'money').length;
+  if (clashes) out.push(`Settle the ${clashes === 1 ? 'change' : `${clashes} changes`} to the books that two people made differently.`);
+  const rule = engine.get('bank-rule'), me = engine.authorOf({ spaceId: at, version: null }).toLowerCase();
+  if (rule && !rule.deleted && (rule.data as any).on === true && engine.authorOf(rule).toLowerCase() !== me) out.push(`${String((rule.data as any).name || 'Somebody else')} set the rule that two people check bank details, so they need to do this.`);
+  const backup = newestVerifiedBackup();
+  if (!backup || Date.now() - Date.parse(backup.verifiedAt) > BACKUP_WITHIN_MS) out.push('Back up first (Backups). It has to be from the last hour.');
+  return out;
+}
+const BACKUP_WITHIN_MS = 60 * 60_000;
+
+/** Makes the folder. Nothing goes in it until moveBooks. */
+export async function makeMoneyFolder(name: string): Promise<SpaceInfo> {
+  const s = settingsNow();
+  if (s.making) return { id: s.making.spaceId, name: s.making.spaceName, access: 'write' };
+  if (name.trim().toLowerCase() === s.spaceName.trim().toLowerCase()) throw new Error('Give it a different name from the one everyone uses.');
+  const r = await storeFor(s).createSpace(name.trim());
+  if (!r.ok) throw new Error(syncErrorText(r.error, s));
+  useSettings((now) => ({ ...now, making: { spaceId: r.value.id, spaceName: r.value.name } }), s);
+  return r.value;
+}
+
+/** Who the storage says can open a folder. Null if it can't or won't say. */
+export async function whoCanOpen(spaceId: string): Promise<CanOpen[] | null> {
+  const store = storeFor(settingsNow()) as { whoCanOpen?: (id: string) => Promise<CanOpen[] | null> };
+  try { return (await store.whoCanOpen?.(spaceId)) ?? null; } catch { return null; }
+}
+
+/**
+ * Moves the books. It can be stopped anywhere and started again: until everything
+ * has been read back from Money, nothing has been taken out of Everyone.
+ */
+export async function moveBooks(ask: string, step: (doing: string) => void = () => {}): Promise<void> {
+  step('Getting everyone’s latest changes');
+  inWords(await runTeamSyncNow());
+  await serial(async () => {
+    const s = settingsNow(), to = s.money ?? s.making;
+    if (!to) throw new Error('Make the folder first.');
+    const { place, saved, engine } = await everyoneNow({ ...s, money: to }), from = s.spaceId, begun = moneyMove(engine, from);
+    if (begun?.state === 'moved') return;
+    if (!begun) {
+      const wrong = await beforeMoving();
+      if (wrong.length) throw new Error(wrong.join(' '));
+      step('Telling the team it’s starting');
+      sayMove(engine, from, { state: 'moving', ask, at: new Date().toISOString() });
+      const sent = await engine.push();
+      await save(place, { ...saved, engine: engine.exportState() });
+      if (sent.errors[from]) throw new Error(syncErrorText(sent.errors[from], s));
+    }
+    // What's set again there rather than copied, before anything else goes in.
+    const money = placesOf({ ...s, money: to })[1], kept = await loadSaved(money), its = engineFor(money, storeFor(s), kept);
+    const there = await its.pull(to.spaceId);
+    if (there.errors[to.spaceId]) throw new Error(syncErrorText(there.errors[to.spaceId], { provider: s.provider, spaceName: to.spaceName }));
+    const sharing = ledgerSharing(engine, from), rule = engine.get('bank-rule');
+    if (sharing && !ledgerSharing(its, to.spaceId)) setLedgerSharing(its, to.spaceId, sharing);
+    if (rule && !rule.deleted && !its.get('bank-rule')) setBankRule(its, to.spaceId, rule.data as any);
+    const sent = await its.push();
+    await save(money, { ...kept, engine: its.exportState(), currency: home(), scheme: sharing?.scheme });
+    if (sent.errors[to.spaceId]) throw new Error(syncErrorText(sent.errors[to.spaceId], { provider: s.provider, spaceName: to.spaceName }));
+    useSettings((now) => ({ ...now, money: to, making: undefined, inMoney: undefined }), s);
+  });
+  step('Copying the books');
+  inWords(await runTeamSyncNow());
+  await serial(async () => {
+    const s = settingsNow(), [everyone, money] = placesOf(s), a = await loadSaved(everyone), b = await loadSaved(money);
+    if (!money) throw new Error('The folder for the books has gone from this computer’s settings. Choose it again.');
+    const engine = engineFor(everyone, storeFor(s), a), its = engineFor(money, storeFor(s), b), from = everyone.spaceId, to = money.spaceId;
+    if (moneyMove(engine, from)?.state !== 'moving') return;
+    const failed = (sent: { errors: Record<string, StorageError> }) => { const e = Object.values(sent.errors)[0]; if (e) throw new Error(syncErrorText(e, s)); };
+    // Anything this computer never had a row for.
+    if (carryOver(engine, from, its, to)) {
+      const sent = await its.push();
+      await save(money, { ...b, engine: its.exportState() });
+      failed(sent);
+    }
+    step('Reading them back');
+    const fresh = engineFor(money, storeFor(s), { engine: newSyncState(newRecordId()), meta: { known: {} } });
+    failed(await fresh.pull(to));
+    const missing = notThere(engine, from, fresh);
+    if (missing) throw new Error(`${missing} of the books’ records ${missing === 1 ? 'isn’t' : 'aren’t'} in “${money.spaceName}” yet, so nothing’s been taken out of “${everyone.spaceName}”. Try again in a few minutes.`);
+    step('Taking them out of the folder everyone can open');
+    const was = moneyMove(engine, from)!;
+    takeOut(engine, from);
+    sayMove(engine, from, { ...was, state: 'moved', at: new Date().toISOString() }); // last, so nobody hears it's over before it is
+    const sent = await engine.push();
+    await save(everyone, { ...a, engine: engine.exportState() });
+    failed(sent);
+  });
+  step('Cleaning this computer’s old files');
+  await runTeamSyncNow();
+}
+
+/** For someone who's been let into Money: the folder they've picked, who made it, and whether it's really the books. */
+export async function lookAtMoney(space: SpaceInfo): Promise<{ madeBy: string }> {
+  const s = settingsNow();
+  if (space.id === s.spaceId) throw new Error('That’s the folder everyone uses. Choose the one for the books.');
+  const place = placesOf({ ...s, inMoney: undefined, money: { spaceId: space.id, spaceName: space.name } })[1];
+  const engine = engineFor(place, storeFor(s), { engine: newSyncState(newRecordId()), meta: { known: {} } }), r = await engine.pull(space.id);
+  if (r.errors[space.id]) throw new Error(syncErrorText(r.errors[space.id], { provider: s.provider, spaceName: space.name }));
+  const made = engine.list('ledgerSharing')[0];
+  if (!made) throw new Error(`“${space.name}” doesn’t have a team’s books in it.`);
+  return { madeBy: engine.authorOf(made) || 'someone your storage doesn’t name' };
+}
+/** Uses it from now on. Only ever from a person choosing it, never because a shared record says to. */
+export async function useMoneyFolder(space: SpaceInfo): Promise<void> {
+  await lookAtMoney(space);
+  await serial(async () => { useSettings((now) => ({ ...now, money: { spaceId: space.id, spaceName: space.name }, inMoney: undefined, making: undefined }), settingsNow()); });
+  inWords(await runTeamSyncNow());
 }

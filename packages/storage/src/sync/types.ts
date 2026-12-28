@@ -89,6 +89,14 @@ export interface ChangeLogStore {
   listBatches(spaceId: string, opts?: { whole?: boolean }): Promise<Result<BatchRef[]>>;
   /** Read the batch a listed reference points at (author included, since some providers allow duplicate names). Untrusted; the engine validates it. */
   readBatch(spaceId: string, ref: BatchRef): Promise<Result<unknown>>;
+  /**
+   * Deletes one of this device's own files, so it can be written again without
+   * what now belongs in another folder (engine.ts, cleanFiles). Left out if the storage can't.
+   */
+  dropBatch?(spaceId: string, ref: BatchRef): Promise<Result<void>>;
+  /** If one of a device's files is written again, the ones after it have to be too, or they'd look forged (signedFileStore.ts, tooLate). */
+  readonly rewritesAll?: boolean;
+  dropSummary?(spaceId: string, ref: SummaryRef): Promise<Result<void>>;
   /** Summaries are optional: without all three, every file is read. */
   listSummaries?(spaceId: string): Promise<Result<SummaryRef[]>>;
   /** Untrusted, like readBatch. */
@@ -96,6 +104,9 @@ export interface ChangeLogStore {
   /** Never overwrites. Fails with conflict if that part exists already. */
   writeSummary?(spaceId: string, summary: Summary): Promise<Result<void>>;
 }
+
+/** Who the storage says can open a space. `inherited`: because of the folder or site it's in, not because it was shared with them. */
+export interface CanOpen { name: string; kind: 'person' | 'group' | 'link'; inherited: boolean }
 
 /**
  * Files too big for a change file, such as a clip. They're encrypted before they

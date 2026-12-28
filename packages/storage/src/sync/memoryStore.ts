@@ -90,6 +90,25 @@ export class MemoryLogStore implements ChangeLogStore {
     return ok(JSON.parse(f.body));
   }
 
+  private mine(spaceId: string, f: StoredFile | undefined) { return this.access(spaceId) === 'write' && f?.author === this.user; }
+  async dropBatch(spaceId: string, { deviceId, seq }: BatchRef): Promise<Result<void>> {
+    const files = this.cloud.spaces.get(spaceId)?.files, key = `${deviceId}/${seq}`;
+    if (!this.mine(spaceId, files?.get(key))) return fail('permission_denied', 'Not yours to delete.');
+    files!.delete(key);
+    return ok(undefined);
+  }
+  async dropSummary(spaceId: string, s: SummaryRef): Promise<Result<void>> {
+    const all = this.cloud.summaries.get(spaceId), key = `${s.deviceId}/${s.upTo}/${s.part}/${s.parts}`;
+    if (!this.mine(spaceId, all?.get(key))) return fail('permission_denied', 'Not yours to delete.');
+    all!.delete(key);
+    return ok(undefined);
+  }
+  async createSpace(name: string): Promise<Result<SpaceInfo>> {
+    const id = `space-${this.cloud.spaces.size}`;
+    this.cloud.createSpace(id, name, { [this.user]: 'write' });
+    return ok({ id, name, access: 'write' });
+  }
+
   async listSummaries(spaceId: string): Promise<Result<SummaryRef[]>> {
     if (!this.access(spaceId)) return fail('permission_denied', 'You do not have access to this space.');
     return ok([...(this.cloud.summaries.get(spaceId) ?? [])].map(([key, f]) => {

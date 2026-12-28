@@ -16,7 +16,7 @@
 
 import { fail, ok, Result } from '../contract/types';
 import { batchFileName, httpError, plainFetch, safeDeviceId, parseSummaryFileName, summaryFileName } from './http';
-import { BatchRef, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
+import { BatchRef, CanOpen, ChangeBatch, ChangeLogStore, FILE_ID, SpaceFiles, SpaceInfo, Summary, SummaryRef } from './types';
 import { listingOf, look, type Listing, type Listings, type Seen } from './whatsNew';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
@@ -134,6 +134,33 @@ export class GoogleDriveStore implements ChangeLogStore, SpaceFiles {
     this.fileIds.set(`${spaceId}/${batch.deviceId}/${batch.seq}`, created.id);
     const author = created.lastModifyingUser?.emailAddress || created.lastModifyingUser?.permissionId || 'unknown';
     return ok({ deviceId: batch.deviceId, seq: batch.seq, author });
+  }
+
+  /** For good if Drive allows it, as it does for your own files. Otherwise into the bin. */
+  private async drop(id: string | undefined, what: string): Promise<Result<void>> {
+    if (!id) return fail('not_found', 'Not listed yet.');
+    const at = `${DRIVE}/files/${encodeURIComponent(id)}?supportsAllDrives=true`, auth = { Authorization: `Bearer ${await this.getToken()}` };
+    let res = await this.f(at, { method: 'DELETE', headers: auth });
+    if (res.status === 403) res = await this.f(at, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+    return res.ok || res.status === 404 ? ok(undefined) : httpError(res, what);
+  }
+  async dropBatch(spaceId: string, { deviceId, seq, author }: BatchRef): Promise<Result<void>> {
+    const key = `${spaceId}/${deviceId}/${seq}`, id = this.fileIds.get(`${key}#${author}`), r = await this.drop(id, 'Deleting an old file');
+    if (r.ok) { this.fileIds.delete(`${key}#${author}`); this.fileIds.delete(key); this.at(spaceId).wholeAt = 0; }
+    return r;
+  }
+  async dropSummary(spaceId: string, ref: SummaryRef): Promise<Result<void>> { return this.drop(this.fileIds.get(`${spaceId}/${summaryFileName(ref)}#${ref.author}`), 'Deleting an old summary'); }
+
+  /** Null if Drive won't say. */
+  async whoCanOpen(spaceId: string): Promise<CanOpen[] | null> {
+    const res = await this.get(`${DRIVE}/files/${encodeURIComponent(spaceId)}/permissions?fields=nextPageToken,permissions(type,emailAddress,displayName,domain,deleted,permissionDetails(inherited))&pageSize=100&supportsAllDrives=true`);
+    if (!res.ok) return null;
+    const data: any = await res.json().catch(() => null);
+    if (!Array.isArray(data?.permissions) || data.nextPageToken) return null; // part of a list would look like all of it
+    return data.permissions.filter((p: any) => !p.deleted).map((p: any): CanOpen => ({
+      name: String(p.type === 'anyone' ? 'Anyone with the link' : p.emailAddress || p.displayName || p.domain || 'Someone').slice(0, 120),
+      kind: p.type === 'user' ? 'person' : p.type === 'anyone' ? 'link' : 'group', inherited: !!p.permissionDetails?.some((d: any) => d.inherited),
+    }));
   }
 
   async listSummaries(spaceId: string): Promise<Result<SummaryRef[]>> {
