@@ -225,13 +225,13 @@ export default function FinanceDesk({
                   </thead>
                   <tbody>
                     <tr class="section-row"><td colspan="2">Trading Revenue</td></tr>
-                    <tr><td>Gross Turnover / Sales Invoiced</td><td style="text-align: right;">£${statutoryMetrics.revenue.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Gross Turnover / Sales Invoiced</td><td style="text-align: right;">${formatMoney(statutoryMetrics.revenue, 'GBP')}</td></tr>
                     <tr class="section-row"><td colspan="2">Direct Cost of Sales</td></tr>
                     <tr><td>Direct Labor & Procurement COGS</td><td style="text-align: right;">(£${statutoryMetrics.cogs.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
-                    <tr class="total-row"><td>Gross Profit</td><td style="text-align: right;">£${statutoryMetrics.grossProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr class="total-row"><td>Gross Profit</td><td style="text-align: right;">${formatMoney(statutoryMetrics.grossProfit, 'GBP')}</td></tr>
                     <tr class="section-row"><td colspan="2">Operating Overheads</td></tr>
                     <tr><td>Administrative & Operational Expenses</td><td style="text-align: right;">(£${statutoryMetrics.expenses.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
-                    <tr class="total-row"><td>Net Operating Profit / (Loss)</td><td style="text-align: right; color: ${statutoryMetrics.netProfit >= 0 ? '#0284c7' : '#dc2626'};">£${statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr class="total-row"><td>Net Operating Profit / (Loss)</td><td style="text-align: right; color: ${statutoryMetrics.netProfit >= 0 ? '#0284c7' : '#dc2626'};">${formatMoney(statutoryMetrics.netProfit, 'GBP')}</td></tr>
                   </tbody>
                 </table>`
               : `<table>
@@ -240,14 +240,14 @@ export default function FinanceDesk({
                   </thead>
                   <tbody>
                     <tr class="section-row"><td colspan="2">Assets</td></tr>
-                    <tr><td>Current & Fixed Tangible Assets (Bank + Stock + AR)</td><td style="text-align: right;">£${statutoryMetrics.assets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Current & Fixed Tangible Assets (Bank + Stock + AR)</td><td style="text-align: right;">${formatMoney(statutoryMetrics.assets, 'GBP')}</td></tr>
                     <tr class="section-row"><td colspan="2">Liabilities</td></tr>
                     <tr><td>Current Liabilities & Trade Creditors</td><td style="text-align: right;">(£${statutoryMetrics.liabilities.toLocaleString('en-GB', { minimumFractionDigits: 2 })})</td></tr>
-                    <tr class="total-row"><td>Net Assets</td><td style="text-align: right;">£${statutoryMetrics.netAssets.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr class="total-row"><td>Net Assets</td><td style="text-align: right;">${formatMoney(statutoryMetrics.netAssets, 'GBP')}</td></tr>
                     <tr class="section-row"><td colspan="2">Capital & Reserves</td></tr>
-                    <tr><td>Retained Earnings / Current Period Net Earnings</td><td style="text-align: right;">£${statutoryMetrics.netProfit.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
-                    <tr><td>Capital & Opening Balances</td><td style="text-align: right;">£${statutoryMetrics.equity.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
-                    <tr class="total-row"><td>Total Shareholders' Equity</td><td style="text-align: right;">£${statutoryMetrics.shareholdersFunds.toLocaleString('en-GB', { minimumFractionDigits: 2 })}</td></tr>
+                    <tr><td>Retained Earnings / Current Period Net Earnings</td><td style="text-align: right;">${formatMoney(statutoryMetrics.netProfit, 'GBP')}</td></tr>
+                    <tr><td>Capital & Opening Balances</td><td style="text-align: right;">${formatMoney(statutoryMetrics.equity, 'GBP')}</td></tr>
+                    <tr class="total-row"><td>Total Shareholders' Equity</td><td style="text-align: right;">${formatMoney(statutoryMetrics.shareholdersFunds, 'GBP')}</td></tr>
                   </tbody>
                 </table>`
           }

@@ -105,6 +105,8 @@ describe('bundles', () => {
     expect(invoiceTotals({ lines: toInvoiceLines(q), payments: [], currency: 'GBP', fxRate: 1 } as any).gross).toBe(quoteTotals(q).total);
     await db.quotes.put(quote(q.lines, { id: 'q2' })); await convertToInvoice('q2'); expect((await db.invoices.toArray()).at(-1)!.lines[0].description).toContain('2 × bracket');
     expect(quoteHtml(quote([line({ bundle: { ...b, parts: [{ ...b.parts[0], name: '<script>' }] } })]), quoteTotals(q))).not.toContain('<script>');
+    // A price rule or a discount line can take a figure below zero.
+    expect(quoteHtml(q, { ...quoteTotals(q), net: -1069.55 })).toContain('Net -£1,069.55<br>');
   });
 });
 
