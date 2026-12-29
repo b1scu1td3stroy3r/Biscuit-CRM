@@ -73,14 +73,14 @@ export function campaignProblems(c: CallCampaign): string[] {
   if (!(Number.isInteger(c.tries) && c.tries >= 1 && c.tries <= 6)) out.push('Ring each person between 1 and 6 times.');
   if (!(Number.isInteger(c.gapDays) && c.gapDays >= 1 && c.gapDays <= 30)) out.push('Leave between 1 and 30 days before trying again.');
   const bad = [...unknownMergeFields(c.script), ...unknownMergeFields(c.voicemail)];
-  if (bad.length) out.push(`Biscuit doesn’t know ${[...new Set(bad)].map((b) => `{{${b}}}`).join(', ')}.`);
+  if (bad.length) out.push(`Biscuit CRM doesn’t know ${[...new Set(bad)].map((b) => `{{${b}}}`).join(', ')}.`);
   return out;
 }
 
 /** Why someone can't be rung for this, or null. Asked again just before each call. */
 export function callBlock(c: Contact | undefined, campaign: Pick<CallCampaign, 'selling'>): string | null {
   if (!c || c.isDeleted) return 'No longer a customer';
-  if (!c.phone || !toE164(c.phone)) return 'No number Biscuit can ring';
+  if (!c.phone || !toE164(c.phone)) return 'No number Biscuit CRM can ring';
   if (campaign.selling && c.noCalls) return 'Asked not to be called';
   if (campaign.selling && c.marketingConsent === 'opted_out') return 'Said no to marketing';
   return null;

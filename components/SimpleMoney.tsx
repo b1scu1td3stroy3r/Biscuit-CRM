@@ -73,7 +73,7 @@ export default function SimpleMoney({ onInvoices, onOpen }: { onInvoices: () => 
         ))}
       </div>
       {inMoney ? <InMoneyNote who={inMoney}>Money in and out, profit, bills and the bank are there. You can still send invoices, take payments and see who owes what.</InMoneyNote>
-        : <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit. Money in and out includes any {taxWord()}.</p>}
+        : <p className="text-xs text-slate-400">These only count what’s been recorded in Biscuit CRM. Money in and out includes any {taxWord()}.</p>}
       {m.late.length > 0 && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

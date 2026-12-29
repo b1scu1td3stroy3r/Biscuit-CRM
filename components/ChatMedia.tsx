@@ -95,7 +95,7 @@ export function ClipRecorder({ kind, onDone, onClose }: { kind: 'voice' | 'video
     } catch (e: any) {
       off();
       if (kind === 'screen' && e?.name === 'NotAllowedError') return; // they changed their mind
-      setError(e?.name === 'NotAllowedError' ? 'Your browser won’t let Biscuit use the microphone or camera. Allow it from the icon beside the address, then try again.' : e?.name === 'NotFoundError' ? `This computer doesn’t seem to have a ${kind === 'voice' ? 'microphone' : 'camera and microphone'}.` : kind === 'screen' ? 'Biscuit couldn’t record your screen. Phones can’t do this.' : 'Biscuit couldn’t start recording. Is another program using it?');
+      setError(e?.name === 'NotAllowedError' ? 'Your browser won’t let Biscuit CRM use the microphone or camera. Allow it from the icon beside the address, then try again.' : e?.name === 'NotFoundError' ? `This computer doesn’t seem to have a ${kind === 'voice' ? 'microphone' : 'camera and microphone'}.` : kind === 'screen' ? 'Biscuit CRM couldn’t record your screen. Phones can’t do this.' : 'Biscuit CRM couldn’t start recording. Is another program using it?');
     }
   };
   const Icon = kind === 'voice' ? Mic : kind === 'video' ? Video : Monitor;
@@ -104,7 +104,7 @@ export function ClipRecorder({ kind, onDone, onClose }: { kind: 'voice' | 'video
       <p className="flex items-center gap-2 font-semibold text-slate-100"><Icon className="h-4 w-4 text-amber-300" /> {LABEL[kind]} <span className="font-mono font-normal text-slate-300" role="timer">{length(secs)} of {length(MOST_SECS)}</span></p>
       {state === 'recording' && kind !== 'voice' && <video ref={view} autoPlay muted playsInline className="max-h-48 rounded-lg bg-black" />}
       {state === 'done' && (kind === 'voice' ? <audio controls src={url} className="w-full" /> : <video controls playsInline src={url} className="max-h-56 w-full rounded-lg bg-black" />)}
-      {noSound && <p className="text-amber-200">Biscuit couldn’t use your microphone, so this has no sound.</p>}
+      {noSound && <p className="text-amber-200">Biscuit CRM couldn’t use your microphone, so this has no sound.</p>}
       {error && <p role="alert" className="text-rose-300">{error}</p>}
       <div className="flex flex-wrap gap-2">
         {state === 'ready' && <button type="button" onClick={start} className={`${btn} bg-rose-500 text-white`}><Circle className="h-3.5 w-3.5 fill-current" /> Start recording</button>}

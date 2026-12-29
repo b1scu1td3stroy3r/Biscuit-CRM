@@ -22,9 +22,9 @@ Matching uses only what's written in the address. Nothing is looked up online.
 
 ## Who a new lead goes to
 
-- **Website forms:** add **Your postcode** as a question. Without it, or an address question, Biscuit can't tell where someone is.
+- **Website forms:** add **Your postcode** as a question. Without it, or an address question, Biscuit CRM can't tell where someone is.
 - **Imports:** customers with no account manager in the file go to whoever covers their address.
-- **Adding someone by hand:** they stay with you. If somebody else covers the address, Biscuit says so and offers to give them the customer.
+- **Adding someone by hand:** they stay with you. If somebody else covers the address, Biscuit CRM says so and offers to give them the customer.
 
 If several people share a territory, the lead goes to whoever has the fewest open leads, or to each in turn if you choose that. Anyone on approved leave today is passed over, unless nobody else is there.
 

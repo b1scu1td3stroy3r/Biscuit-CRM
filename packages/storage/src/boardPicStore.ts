@@ -60,7 +60,7 @@ export async function fetchPic(p: Pic, at: Place | null = place()): Promise<stri
   const r = await at.store.getFile(at.spaceId, p.id);
   if (!r.ok) throw new Error(r.error.kind === 'not_found' ? 'It hasn’t arrived yet, or it’s been deleted. Try again in a minute.' : r.error.message);
   const bytes = new Uint8Array(await openFile(p.id, p.key, r.value));
-  if (!isJpeg(bytes) || bytes.length > MAX_PIC) throw new Error('That isn’t a photo, so Biscuit won’t open it.');
+  if (!isJpeg(bytes) || bytes.length > MAX_PIC) throw new Error('That isn’t a photo, so Biscuit CRM won’t open it.');
   const data = toData(bytes);
   // One that was sent from here keeps its place, so it isn't cleared away later.
   await db.boardPics.put({ ...p, data, state: had?.state === 'sent' ? 'sent' : 'here', space: at.spaceId, at: now() }).catch(() => {});

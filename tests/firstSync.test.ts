@@ -258,7 +258,7 @@ describe('the app, when a first sync is interrupted', () => {
     try {
       store.before = (_, nth) => (nth > 150 ? fail('quota', 'Too many (429)', { retryAfterMs: 120_000 }) : undefined);
       await team.runTeamSyncNow();
-      expect(team.teamSyncStatus()).toMatchObject({ error: expect.stringMatching(/Google Drive has asked Biscuit to slow down/), stopped: null });
+      expect(team.teamSyncStatus()).toMatchObject({ error: expect.stringMatching(/Google Drive has asked Biscuit CRM to slow down/), stopped: null });
       expect(await db.contacts.count()).toBe(150);
       expect(store.reads.length).toBeLessThanOrEqual(150 + READ_AT_ONCE); // not asked again once told to wait
       again();

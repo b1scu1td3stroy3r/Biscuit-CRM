@@ -30,6 +30,10 @@
 - It can text a mobile that didn't get through, and you can ring customers from your business's number.
 - It uses your own Twilio account, which charges you. Deploy your relay again first.
 
+**Biscuit CRM in full** (29 December 2026)
+- The app, its messages and its guides now say Biscuit CRM instead of just Biscuit. Biscuit Intelligence is now Call Intelligence, and the browser extension is called Biscuit CRM quick actions.
+- **Nothing in your storage is renamed.** Backups and shared files stay in the folder called Biscuit, and your relay carries on without being deployed again.
+
 **Clearer terms, and more kept out of the logs** (29 December 2026)
 - The [terms of use](https://biscuitcrm.app/terms) have changed, so Biscuit CRM asks everyone to agree again. **You confirm that you have authority to agree for your business, or permission from a director, partner or owner.** Your records are as you left them.
 - Save a receipt when you agree, or later from Help and support. You can also email an address for notices about a data breach or a change to who handles your data.

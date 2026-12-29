@@ -160,7 +160,7 @@ export class SyncEngine {
   holds?: (spaceId: string, entityType: string) => boolean;
   /** Changes to records that aren't this space's stop here, before they're recorded anywhere. */
   private check(spaceId: string, entityType: string): void {
-    if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit stopped a record going to the wrong shared folder (${entityType}).`);
+    if (this.holds && !this.holds(spaceId, entityType)) throw new Error(`Biscuit CRM stopped a record going to the wrong shared folder (${entityType}).`);
   }
 
   /** False only for a kind that's known to belong in another space. One from a newer Biscuit is left where it arrived. */

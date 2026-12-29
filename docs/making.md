@@ -6,13 +6,13 @@ For anything you make from parts or ingredients: what goes in, what's being made
 
 A recipe says what goes into one of your stock items, and how many you make at a time.
 
-- **Unit:** leave it empty for things you count, and Biscuit rounds up, because you can't use half a box. For things you measure, put kg, m or litres, and keep your stock in the same unit.
+- **Unit:** leave it empty for things you count, and Biscuit CRM rounds up, because you can't use half a box. For things you measure, put kg, m or litres, and keep your stock in the same unit.
 - **Waste:** extra for offcuts and spills.
 - **Steps:** what to do, where, and how long it takes to set up and for each one.
 - **Costs:** what an hour's work costs you, and anything else each time.
 - **Another business makes it for us:** what they charge and how many days they take.
 
-A part can be something you make too. Biscuit won't let a thing be made out of itself, however far down.
+A part can be something you make too. Biscuit CRM won't let a thing be made out of itself, however far down.
 
 Each item has one recipe in use. Changing it affects the next ones you plan. What's already planned keeps the recipe it had.
 
@@ -29,7 +29,7 @@ The parts come off stock and the finished ones go on together, or not at all. Fi
 
 ## Batches and recalls
 
-If a part is tracked by batch, Biscuit asks which batch you used. It suggests the soonest to expire and refuses one that has expired. If what you make is tracked, it needs a batch or serial number.
+If a part is tracked by batch, Biscuit CRM asks which batch you used. It suggests the soonest to expire and refuses one that has expired. If what you make is tracked, it needs a batch or serial number.
 
 In Warehouse → Batches and dates, following a part's batch shows what it went into, and from there who had it. Anything used without a batch number can't be followed, and the form says so.
 
@@ -42,7 +42,7 @@ Adds up what's needed for everything being made and every customer waiting, then
 
 ## Timetable
 
-Add the places work is done, such as an oven or a bench, with their hours and days. Biscuit fits the work in, soonest needed first, and says when each thing could be ready and whether it looks late. Bank holidays are left out.
+Add the places work is done, such as an oven or a bench, with their hours and days. Biscuit CRM fits the work in, soonest needed first, and says when each thing could be ready and whether it looks late. Bank holidays are left out.
 
 It's a guide. It assumes the parts are here and someone is free. A thing with no timed step at a place gets no date.
 
@@ -50,9 +50,9 @@ It's a guide. It assumes the parts are here and someone is free. A thing with no
 
 The real cost is what the parts cost when they were used, the time you recorded, and the rest, shared between the good ones. It's shown beside what the recipe expected, to people who can see costs.
 
-That becomes the item's cost in stock, so margins use it. If any part has no cost, Biscuit says which, and leaves the item's cost alone.
+That becomes the item's cost in stock, so margins use it. If any part has no cost, Biscuit CRM says which, and leaves the item's cost alone.
 
-**Nothing here goes in your accounts.** Parts are already there from the supplier's bill, and wages from payroll. If another business makes something for you, log their bill as usual. Biscuit doesn't value unfinished work for your year end: ask your accountant.
+**Nothing here goes in your accounts.** Parts are already there from the supplier's bill, and wages from payroll. If another business makes something for you, log their bill as usual. Biscuit CRM doesn't value unfinished work for your year end: ask your accountant.
 
 ## With team sync
 

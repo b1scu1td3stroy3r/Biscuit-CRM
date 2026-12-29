@@ -113,7 +113,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
         </div>
         {fixed === false && !unnamed && (changing ? (
           <WhereWeAre />
-        ) : <button type="button" onClick={() => setChanging(true)} className="text-left text-xs text-slate-400 underline hover:text-white">This company is {country() === 'XX' ? 'outside the countries Biscuit knows' : `in ${here().name}`} and keeps its books in {currencyName(home())}. Change it, while there are no amounts in it</button>)}
+        ) : <button type="button" onClick={() => setChanging(true)} className="text-left text-xs text-slate-400 underline hover:text-white">This company is {country() === 'XX' ? 'outside the countries Biscuit CRM knows' : `in ${here().name}`} and keeps its books in {currencyName(home())}. Change it, while there are no amounts in it</button>)}
         {fixed && !unnamed && <WhereWeAre />}
         {unnamed ? (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run('name', async () => { await patchCompany({ name: mine.trim() }); setList(myCompanies()); setBusy(''); }); }}>
@@ -130,7 +130,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
                 <button disabled={!!busy || !name.trim()} className={`${button} flex items-center gap-1 whitespace-nowrap bg-amber-500 text-slate-950 hover:bg-amber-400`}>{busy === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add and open</button>
               </div>
               <CountryFields where={where} currency={currency} clock={clock} onChange={(w, c, z) => { setWhere(w); setCurrency(c); setClock(z); }} />
-              {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS and online subscriptions aren’t there either{cardCurrency(currency) ? '' : ', and Biscuit can’t take card payments in that currency'}. {UK_SHAPED} You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
+              {(currency !== 'GBP' || where !== 'GB') && <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">{NO_TAX} Payroll, CIS and online subscriptions aren’t there either{cardCurrency(currency) ? '' : ', and Biscuit CRM can’t take card payments in that currency'}. {UK_SHAPED} You can still invoice in any currency. The currency can’t be changed once there’s an amount in it.</p>}
               <p className="text-xs text-slate-400">It starts empty, with the same passcode if you have one. Set up its backups, and encryption if you use it, before you put real records in.</p>
             </form>
             <div className="space-y-2">
@@ -145,7 +145,7 @@ export default function Companies({ open, onClose }: { open: boolean; onClose: (
                   ))}
                   {found.found.length > 0 && <p className="text-xs text-slate-400">It opens empty. Then restore its backup from Backups: Google Drive and OneDrive offer it by themselves, and for a folder or your own server, choose it again first.</p>}
                   {!found.found.length && <p className="text-xs text-slate-400">{found.looked.length ? `No other companies in ${found.looked.join(', ')}.` : 'Nowhere to look yet. Connect Google Drive, OneDrive, your folder or your own server in Backups first.'}</p>}
-                  {found.missed.length > 0 && <p className="text-xs text-amber-200">Biscuit couldn’t look in {found.missed.join(', ')}.</p>}
+                  {found.missed.length > 0 && <p className="text-xs text-amber-200">Biscuit CRM couldn’t look in {found.missed.join(', ')}.</p>}
                 </div>
               )}
             </div>

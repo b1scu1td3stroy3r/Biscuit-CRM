@@ -38,7 +38,7 @@ const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 
 /** Biscuit only knows what's owed on a return in the UK. */
-const NOT_HERE = (): Answer => ({ text: 'Biscuit doesn’t know your country’s tax returns, so it can’t say what you owe. What you’ve charged and paid is under Money, then Tax rates.', rows: [] });
+const NOT_HERE = (): Answer => ({ text: 'Biscuit CRM doesn’t know your country’s tax returns, so it can’t say what you owe. What you’ve charged and paid is under Money, then Tax rates.', rows: [] });
 
 /** The dates a question is about. Null if it doesn't say. Nothing runs past today. */
 export function readPeriod(question: string, today: string, startMonth: number): Period | null {
@@ -211,7 +211,7 @@ export function answer(q: Question, r: Records): Answer {
       const spent = mine.filter((b) => inPeriod(toIsoDate(b.invoiceDate || b.timestamp))).reduce((t, b) => t + pence(b.netAmount), 0) / 100, owed = mine.filter((b) => b.status === 'Pending').reduce((t, b) => t + pence(b.grossAmount), 0) / 100;
       return { text: `${name} billed you ${gbp(spent)} ${p.label}. ${owed ? `You owe them ${gbp(owed)}.` : 'You don’t owe them anything.'}`, rows: [], note: `Bills dated ${dates(p)}, before ${taxWord()}. What’s owed includes it.`, open: 'payables' };
     }
-    case 'bank': return { text: `Your bank account should have ${gbp(bankBalance(r.ledger, r.today))} in it.`, rows: [], note: 'From what’s recorded in Biscuit. Your bank’s own figure is the right one.', open: 'reconciliation' };
+    case 'bank': return { text: `Your bank account should have ${gbp(bankBalance(r.ledger, r.today))} in it.`, rows: [], note: 'From what’s recorded in Biscuit CRM. Your bank’s own figure is the right one.', open: 'reconciliation' };
     case 'cash': {
       if (!r.flow) return { text: 'There isn’t enough here to look ahead yet.', rows: [], open: 'cash_flow' };
       const { lowest, shortFrom } = r.flow;

@@ -27,7 +27,7 @@ export function useSpeech() {
 export function SpeechNote({ speech }: { speech: ReturnType<typeof useSpeech> }) {
   const { support, busy, failed, get } = speech;
   if (!support || support.state === 'ready') return null;
-  if (support.state === 'unsupported') return <p className="text-xs text-slate-400">This browser can’t turn speech into words without sending it to a company’s servers, so Biscuit won’t. Up-to-date Chrome or Edge on a computer may be able to. You can still bring in a transcript from Teams, Zoom or your phone system.</p>;
+  if (support.state === 'unsupported') return <p className="text-xs text-slate-400">This browser can’t turn speech into words without sending it to a company’s servers, so Biscuit CRM won’t. Up-to-date Chrome or Edge on a computer may be able to. You can still bring in a transcript from Teams, Zoom or your phone system.</p>;
   if (support.state === 'downloading') return <p className="text-xs text-slate-400">The browser is still downloading its speech recognition. Try again in a few minutes.</p>;
   return (
     <div className="space-y-1 text-xs text-slate-300">

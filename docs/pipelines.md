@@ -24,7 +24,7 @@ A pipeline with deals in it can't be removed, and nor can a stage with open deal
 
 ## Renewals
 
-Customers' contracts whose term ends in the next 90 days are listed above the board. **Add** one and Biscuit fills in the customer, the date and what the next term is worth. Contracts where notice has been given aren't listed. Only people who can see contracts see this.
+Customers' contracts whose term ends in the next 90 days are listed above the board. **Add** one and Biscuit CRM fills in the customer, the date and what the next term is worth. Contracts where notice has been given aren't listed. Only people who can see contracts see this.
 
 ## Who can see what
 
@@ -35,4 +35,4 @@ You see a deal if you can see its customer, or if you're the one looking after i
 - Winning a deal doesn't raise a quote, order or invoice, or count towards sales targets. Those count what's been sold.
 - [Sales steps](sales-steps.md), automations and lead scores only use the main pipeline.
 - If two people change the same deal while apart, team sync asks which to keep.
-- A director still using an older version of Biscuit who saves Business set-up would remove the pipelines. The deals are kept. Get everyone to reload first.
+- A director still using an older version of Biscuit CRM who saves Business set-up would remove the pipelines. The deals are kept. Get everyone to reload first.

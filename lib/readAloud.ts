@@ -100,7 +100,7 @@ export async function voice(): Promise<SpeechSynthesisVoice | null> {
   return pickVoice(s.getVoices());
 }
 
-export const NO_VOICE = 'This browser has no English voice of its own on this computer. Biscuit won’t use one that sends your words to a company. You can usually add a voice in your computer’s speech settings.';
+export const NO_VOICE = 'This browser has no English voice of its own on this computer. Biscuit CRM won’t use one that sends your words to a company. You can usually add a voice in your computer’s speech settings.';
 
 export function stopReading() {
   run += 1;

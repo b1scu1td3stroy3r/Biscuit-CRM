@@ -63,7 +63,7 @@ const site = () => {
       if (p.length > 200 || !FILE.test(p) || !PRINT.test(f?.hash) || !Number.isInteger(f.size) || f.size < 0 || f.size > BIGGEST) return no(`This website can’t have a file called ${p.slice(0, 80)}.`);
       manifest[p] = { hash: f.hash, size: f.size };
     }
-    if ((env.SITE || '') !== b.was && b.over !== true) return no('The website isn’t what your Biscuit last put there.', 409, { site: env.SITE || '' });
+    if ((env.SITE || '') !== b.was && b.over !== true) return no('The website isn’t what your Biscuit CRM last put there.', 409, { site: env.SITE || '' });
     const r = await ask(`${mine(env)}/assets-upload-session`, env.CLOUDFLARE_KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ manifest }) });
     const told = await r.json().catch(() => null);
     if (!r.ok || !told?.result?.jwt) return refused(r, told);

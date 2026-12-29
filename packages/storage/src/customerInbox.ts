@@ -163,7 +163,7 @@ export async function sendReply(i: InboxItem, m: { subject: string; text: string
   if ((await saidSoFar(i)) !== seen) throw new AnsweredAlready();
   const about = await replyingTo(i).catch(() => null);
   await send({ to: [i.to], subject: m.subject.trim(), text: m.text.trim(), ...(about ? { inReplyTo: about.ref } : {}) });
-  try { await recordSent(i, m.text, by); } catch { throw new Error('It’s been sent, but Biscuit couldn’t note it down. Don’t send it again.'); }
+  try { await recordSent(i, m.text, by); } catch { throw new Error('It’s been sent, but Biscuit CRM couldn’t note it down. Don’t send it again.'); }
 }
 /** Something they emailed back, or said, typed in by whoever read it. */
 export async function addTheirs(i: Pick<InboxItem, 'kind' | 'id' | 'name'>, text: string, by: string): Promise<void> {

@@ -258,7 +258,7 @@ export function answerSales(q: SalesQuestion, r: SalesRecords): SalesAnswer {
     }
     case 'leads': {
       const scores = scoreLeads(r.contacts, r, Date.parse(`${r.today}T12:00:00Z`)), all = r.contacts.flatMap((c) => { const s = isOpenLead(c) ? scores.get(c.id!) : undefined; return s && s.band !== 'cold' ? [{ c, s }] : []; }).sort((a, b) => b.s.score - a.s.score);
-      return { text: all.length ? `${all[0].c.company || all[0].c.name} looks the strongest. ${some(all.filter((x) => x.s.band === 'hot').length, 'lead has', 'leads have')} said they’ll order, and ${all.filter((x) => x.s.band === 'warm').length} more look promising.` : 'No lead stands out yet. Calls, quotes and what they’ve said all count towards it.', rows: all.map(({ c, s }) => ({ name: c.company || c.name, says: [...s.reasons].sort((a, b) => b.points - a.points)[0]?.text ?? '', contactId: c.id })), note: 'By Biscuit’s lead score, as shown on their record.' };
+      return { text: all.length ? `${all[0].c.company || all[0].c.name} looks the strongest. ${some(all.filter((x) => x.s.band === 'hot').length, 'lead has', 'leads have')} said they’ll order, and ${all.filter((x) => x.s.band === 'warm').length} more look promising.` : 'No lead stands out yet. Calls, quotes and what they’ve said all count towards it.', rows: all.map(({ c, s }) => ({ name: c.company || c.name, says: [...s.reasons].sort((a, b) => b.points - a.points)[0]?.text ?? '', contactId: c.id })), note: 'By Biscuit CRM’s lead score, as shown on their record.' };
     }
     case 'open': {
       const all = r.quotes.filter((x) => x.status === 'sent' && !isExpired(x, r.today)).map((x) => ({ x, net: quoteTotals(x).net })).sort((a, b) => b.net - a.net);

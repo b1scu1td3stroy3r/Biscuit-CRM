@@ -41,7 +41,7 @@ export default function ServerPasswordPrompt() {
   return (
     <form onSubmit={save} aria-label="Server password" className="fixed bottom-4 left-4 z-50 w-[min(22rem,calc(100vw-2rem))] p-4 rounded-xl bg-slate-900 border border-amber-500/50 shadow-2xl space-y-2 text-xs text-slate-300">
       <p className="font-bold text-slate-100 flex items-center gap-1.5"><Server className="w-4 h-4 text-amber-400" /> Enter your server password</p>
-      <p>Backups and team sync through {new URL(server.url).host} are waiting. Biscuit doesn’t keep the password when the page closes.</p>
+      <p>Backups and team sync through {new URL(server.url).host} are waiting. Biscuit CRM doesn’t keep the password when the page closes.</p>
       <input type="text" autoComplete="username" value={server.username} readOnly aria-label="Username" className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400" />
       <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" aria-label="App password" className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100" />
       {error && <p role="alert" className="text-rose-400">{error}</p>}

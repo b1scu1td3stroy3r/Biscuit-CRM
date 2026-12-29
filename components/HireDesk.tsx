@@ -46,7 +46,7 @@ export default function HireDesk({ contacts }: { contacts: Contact[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-400">Tools, plant, furniture or anything else you hire out. Biscuit won’t book more than you have.</p>
+        <p className="text-xs text-slate-400">Tools, plant, furniture or anything else you hire out. Biscuit CRM won’t book more than you have.</p>
         <span className="flex gap-2"><button onClick={() => setView({ kind: 'item' })} className={quiet}><Plus className="h-4 w-4" /> Add something to hire</button><button disabled={!live.length || !contacts.length} onClick={() => setView({ kind: 'book' })} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> Book a hire</button></span>
       </div>
       {live.length > 0 && !contacts.length && <p className="text-xs text-amber-200">Add a customer first, then book their hire.</p>}

@@ -52,7 +52,7 @@ export function ReadingTools() {
         onStop: (reason) => { stop.current = null; setHearing(false); if (reason) setNote(reason); },
       });
       box.current.focus();
-    } catch (e) { setHearing(false); setNote(`${why(e)} Up-to-date Chrome or Edge on a computer may be able to: look under Calls, Biscuit Intelligence for the one-off download.`); }
+    } catch (e) { setHearing(false); setNote(`${why(e)} Up-to-date Chrome or Edge on a computer may be able to: look under Calls, Call Intelligence for the one-off download.`); }
   };
   return (
     <div data-reading-tools role="region" aria-label="Reading and dictation" className="fixed bottom-20 left-3 z-[85] max-w-[calc(100vw-1.5rem)] space-y-2 md:bottom-4">

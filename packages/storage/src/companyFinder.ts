@@ -27,7 +27,7 @@ export const finderParams = (f: Finder) => new URLSearchParams({ find: '1', sic:
 /** On the server: anything could have been sent. */
 export function readFinder(p: URLSearchParams): Finder | { problem: string } {
   const sic = [...new Set((p.get('sic') || '').split(',').filter(Boolean))], from = p.get('from') || undefined, to = p.get('to') || undefined, start = Number(p.get('start') || 0);
-  if (sic.some((s) => !/^\d{5}$/.test(s)) || [from, to].some((d) => d !== undefined && !realDay(d)) || !Number.isInteger(start) || start < 0 || start >= MOST_FOUND || start % PAGE) return { problem: 'That search isn’t one Biscuit can do.' };
+  if (sic.some((s) => !/^\d{5}$/.test(s)) || [from, to].some((d) => d !== undefined && !realDay(d)) || !Number.isInteger(start) || start < 0 || start >= MOST_FOUND || start % PAGE) return { problem: 'That search isn’t one Biscuit CRM can do.' };
   const f: Finder = { sic, place: text(p.get('place'), 81), from, to, start }, problem = finderProblem(f);
   return problem ? { problem } : f;
 }

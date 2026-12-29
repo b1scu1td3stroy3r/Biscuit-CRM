@@ -55,11 +55,11 @@ test('a page left open says when there’s a newer Biscuit, and never reloads by
   await page.clock.install();
   await page.route('**/api/version', (r) => r.fulfill({ json: { build: 'a-newer-one' } }));
   await sample(page);
-  await expect(page.getByText('There’s a newer Biscuit.')).toHaveCount(0);
+  await expect(page.getByText('There’s a newer Biscuit CRM.')).toHaveCount(0);
   await page.clock.fastForward('31:00');
-  await expect(page.getByText('There’s a newer Biscuit.')).toBeVisible();
+  await expect(page.getByText('There’s a newer Biscuit CRM.')).toBeVisible();
   await page.getByRole('button', { name: 'Later' }).click();
-  await expect(page.getByText('There’s a newer Biscuit.')).toHaveCount(0);
+  await expect(page.getByText('There’s a newer Biscuit CRM.')).toHaveCount(0);
 });
 
 test('a tab left behind by a newer one is told to reload', async ({ page }) => {
@@ -68,7 +68,7 @@ test('a tab left behind by a newer one is told to reload', async ({ page }) => {
     const d = (await indexedDB.databases()).find((x) => x.name!.startsWith('biscuit_crm_db'))!;
     await new Promise<void>((ok, no) => { const r = indexedDB.open(d.name!, d.version! + 10); r.onsuccess = () => { r.result.close(); ok(); }; r.onerror = () => no(r.error); });
   });
-  await expect(page.getByText('Biscuit was updated in another tab.')).toBeVisible();
+  await expect(page.getByText('Biscuit CRM was updated in another tab.')).toBeVisible();
 });
 
 test('signing in on a page from before an update still opens Biscuit', async ({ page }) => {

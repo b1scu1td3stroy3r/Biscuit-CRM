@@ -195,7 +195,7 @@ describe('automations', () => {
     await sayAs({ id: 'x', name: 'Bot' }, ch, 'refund', 'bot-1');
     const c = (await loadChat())!; await react(boss, c, c.messages.find((x) => x.id === m)!, 'decision');
     expect([await runChatRules(), await runChatRules(), await runChatRules()]).toEqual([2, 0, 0]);
-    const said = (await loadChat())!.messages.filter((x) => x.by.name === 'Biscuit');
+    const said = (await loadChat())!.messages.filter((x) => x.by.name === 'Biscuit CRM');
     expect(said.map((x) => x.replyTo)).toEqual([m]);
     expect((await db.tasks.toArray()).map((t) => [t.title, t.assignee])).toEqual([['Do: She wants a refund!', 'Mia Boss']]);
     expect([says('Money-back please', 'money back'), says('refunds', 'refund'), says('Café?', 'cafe'), says('x', ' , ')]).toEqual([true, false, true, false]);

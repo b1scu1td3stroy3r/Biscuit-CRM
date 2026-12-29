@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if (wanted) return NextResponse.json(cleanFinds(data));
     if (!number) return NextResponse.json(data);
     const company = cleanProfile(data);
-    return company ? NextResponse.json({ company }) : NextResponse.json({ error: 'Companies House sent something Biscuit couldn’t read.' }, { status: 502 });
+    return company ? NextResponse.json({ company }) : NextResponse.json({ error: 'Companies House sent something Biscuit CRM couldn’t read.' }, { status: 502 });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to query Companies House' }, { status: 500 });
   }

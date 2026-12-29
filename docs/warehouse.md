@@ -14,7 +14,7 @@ You don't have to use it. Stock works as before until you add a shelf or turn on
 - **USB or Bluetooth scanner:** click in the box and scan. Any scanner that types like a keyboard works.
 - **By hand:** type a barcode, SKU or shelf.
 
-Scan a product Biscuit doesn't know and it asks which item it is, then remembers. Suppliers' longer barcodes (GS1) can fill in the batch number and expiry date too. If one looks as if two numbers have run together, Biscuit asks you to check it.
+Scan a product Biscuit CRM doesn't know and it asks which item it is, then remembers. Suppliers' longer barcodes (GS1) can fill in the batch number and expiry date too. If one looks as if two numbers have run together, Biscuit CRM asks you to check it.
 
 ## Batches, expiry dates and serial numbers
 
@@ -28,7 +28,7 @@ Set **Keep track of** on the item (Procurement → Live Stock Levels → Edit).
 - **Picking an order** asks which shelf and batch. It suggests the soonest to expire and won't use anything that's expired. Scan to check, and it says if you've picked up the wrong item.
 - **Batches and dates** lists what's about to expire. It also follows a batch from the delivery it came in on to every customer who had some, for a recall, including through things you [make](making.md).
 
-**Biscuit never guesses a batch or serial number.** If stock goes out without anyone saying which (materials used on a job, for example), the item says how many, so a recall list isn't wrong without you knowing. It's a record to help you. It doesn't know which rules on traceability apply to you.
+**Biscuit CRM never guesses a batch or serial number.** If stock goes out without anyone saying which (materials used on a job, for example), the item says how many, so a recall list isn't wrong without you knowing. It's a record to help you. It doesn't know which rules on traceability apply to you.
 
 ## How the numbers work
 

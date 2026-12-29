@@ -37,7 +37,7 @@ const firstWeek: StarterCourse = {
       - **First aid:** [your first aider's name]
       - **Keys, alarms and lock-up:** [who has the keys]
 
-      You can find everyone in Biscuit too, in the Employee Hub, under Company Directory.`),
+      You can find everyone in Biscuit CRM too, in the Employee Hub, under Company Directory.`),
       check: q('You’re stuck on something and your manager is nearby. What’s best?', ['Ask them', 'Guess, and mention it later', 'Leave it for someone else to find'], 0, 'A question takes a minute. Nobody minds.') },
     { title: 'Your day', body: text(`
       - **Start and finish:** [start and finish times]
@@ -54,7 +54,7 @@ const firstWeek: StarterCourse = {
       Ring [who to ring if late or ill] by [the time to ring by], on each day you're off unless you've agreed something else. Stay at home if you're not fit to work. If you're off for more than 7 days in a row, we'll need a fit note.
 
       ## Holiday
-      Our holiday year starts on [when your holiday year starts]. Ask for time off in Biscuit: Employee Hub, then Holiday & leave. You can see how much you have left there. Wait until it's agreed before you book flights.
+      Our holiday year starts on [when your holiday year starts]. Ask for time off in Biscuit CRM: Employee Hub, then Holiday & leave. You can see how much you have left there. Wait until it's agreed before you book flights.
 
       ## Something at home
       If there's an emergency with someone who depends on you, tell us and go. We'll sort out the rest afterwards.`),
@@ -78,7 +78,7 @@ const firstWeek: StarterCourse = {
   quiz: [
     q('What’s the first thing to do if the fire alarm goes off?', ['Finish what you’re doing', 'Leave by the nearest way out and go to the meeting point', 'Fetch your things'], 1, 'Leave everything. Things can be replaced.'),
     q('You’re asked to use a machine nobody has shown you. What do you do?', ['Watch a video and have a go', 'Say you haven’t been shown how yet', 'Do it slowly'], 1, 'Nobody will think less of you.'),
-    q('How do you ask for holiday?', ['In Biscuit, under Holiday & leave', 'Tell someone at lunch', 'Just don’t come in'], 0, 'That way it’s written down and your balance stays right.'),
+    q('How do you ask for holiday?', ['In Biscuit CRM, under Holiday & leave', 'Tell someone at lunch', 'Just don’t come in'], 0, 'That way it’s written down and your balance stays right.'),
     q('You wake up ill. What do you do?', ['Ring in before work starts', 'Send a message when you feel better', 'Come in anyway'], 0, 'Then the day can be planned without you.'),
     q('Who do you go to first with a question?', ['Your manager', 'A customer', 'Nobody, in your first week'], 0, 'They’d much rather be asked.'),
   ],
@@ -282,7 +282,7 @@ const scams: StarterCourse = {
       3. Ask someone you know there to read out the new details.
       4. If you can't reach them, wait. A late payment can be put right.
 
-      Biscuit holds payments to new or changed details until someone has confirmed them. If it stops you, that's why.
+      Biscuit CRM holds payments to new or changed details until someone has confirmed them. If it stops you, that's why.
 
       Here, the person who can agree a change of bank details is [who agrees changes to bank details].`),
       check: q('A supplier’s usual email address sends new bank details. What next?', ['Change them, because the address is right', 'Reply and ask if it’s really them', 'Ring them on a number you already had'], 2, 'If their email has been broken into, the criminal answers your reply.') },
@@ -307,7 +307,7 @@ const scams: StarterCourse = {
       ## Calls
       Your bank will never ask you to move money to keep it safe. Someone who says they're from Microsoft and wants to "fix" your computer isn't.
 
-      Not sure about a message or call? Biscuit has a Scam check, under More. It finds warning signs. It can't tell you something is safe.`),
+      Not sure about a message or call? Biscuit CRM has a Scam check, under More. It finds warning signs. It can't tell you something is safe.`),
       check: q('Someone from “the bank” rings and asks for the code you’ve just been texted. What do you do?', ['Read it out', 'Read out half of it', 'Put the phone down'], 2, 'That code is how they get in.') },
     { title: 'If it goes wrong', body: text(`
       It happens to careful people. What matters is how fast you say so, because the first hour is when money can sometimes be stopped.
@@ -355,7 +355,7 @@ const gdpr: StarterCourse = {
       - photos of someone, or of the inside of their home
       - notes you've written about them, and messages about them to a colleague
 
-      It counts on paper, on your phone and in a group chat, as well as in Biscuit.
+      It counts on paper, on your phone and in a group chat, as well as in Biscuit CRM.
 
       ## Some of it needs extra care
       Health, race, religion, politics, trade union membership, sex life or sexual orientation, and fingerprints or face scans used to identify someone. Don't write any of this down unless [who looks after data protection here] has said we need it.`),
@@ -369,7 +369,7 @@ const gdpr: StarterCourse = {
       6. **Keep it safe.** That's the next lesson.
 
       ## Marketing
-      If somebody asks us to stop sending them offers, we stop. No exceptions, and no "one last email". Mark it in Biscuit straight away.
+      If somebody asks us to stop sending them offers, we stop. No exceptions, and no "one last email". Mark it in Biscuit CRM straight away.
 
       ## Write notes as if they'll read them
       They have a right to ask for them. Stick to what happened.`),
@@ -433,7 +433,7 @@ const gdpr: StarterCourse = {
     q('A customer asks for their information while you’re fixing their boiler. Does it count?', ['No, it has to be in writing', 'Yes', 'Only if they say “GDPR”'], 1, 'They can ask anyone here, in any words.'),
     q('Which of these is a data breach?', ['Losing a work phone with customers’ numbers on it', 'Sending an invoice to the wrong person', 'Both'], 2, 'Report either one straight away.'),
     q('You think you’ve made a mistake but aren’t sure it’s a breach. What do you do?', ['Tell someone now', 'Look it up at the weekend', 'Wait to see if anyone notices'], 0, 'Deciding whether it counts isn’t your job. Saying so is.'),
-    q('Someone asks to stop getting our offers. What do you do?', ['Send one last offer', 'Stop, and mark it in Biscuit', 'Ask them why first'], 1, 'They don’t need a reason.'),
+    q('Someone asks to stop getting our offers. What do you do?', ['Send one last offer', 'Stop, and mark it in Biscuit CRM', 'Ask them why first'], 1, 'They don’t need a reason.'),
     q('You wonder what an old school friend owes us. Can you look?', ['Yes, you have access', 'Only if you don’t tell anyone', 'No, not unless the job needs it'], 2, 'Being able to open something isn’t a reason to.'),
     q('What’s fine to put in a customer’s notes?', ['“Prefers mornings. Dog in the garden.”', '“Seems depressed.”', '“Nightmare customer, avoid.”'], 0, 'Stick to what helps with the work, and what you’d be happy for them to read.'),
   ],
@@ -603,20 +603,20 @@ const safety: StarterCourse = {
 };
 
 const biscuit: StarterCourse = {
-  id: 'biscuit', title: 'Using Biscuit', summary: 'Finding your way round: customers, quotes, jobs, invoices, and asking for time off.', everyone: false, checked: '2026-12-27', sources: [],
+  id: 'biscuit', title: 'Using Biscuit CRM', summary: 'Finding your way round: customers, quotes, jobs, invoices, and asking for time off.', everyone: false, checked: '2026-12-27', sources: [],
   lessons: [
     { title: 'Finding your way round', body: text(`
-      Biscuit is where we keep our customers, work and money. It runs in your web browser, on a computer or a phone.
+      Biscuit CRM is where we keep our customers, work and money. It runs in your web browser, on a computer or a phone.
 
       Across the top, or the bottom on a phone, are the things used most: **Customers**, **Quotes**, **Invoices**, **Money**, **Tasks** and **More**. Everything else is under More. You might not have all of these, because some people see their department's screens instead.
 
       ## Two things to know
-      - **It works without the internet.** What you do is kept on your device, and goes to everyone else when you're back online. If you've been offline all day, open Biscuit somewhere with a signal before you finish.
+      - **It works without the internet.** What you do is kept on your device, and goes to everyone else when you're back online. If you've been offline all day, open Biscuit CRM somewhere with a signal before you finish.
       - **It belongs to the device you're on.** Don't clear your browser's data, and don't sign in on someone else's computer without asking.
 
       ## Try it
-      Open Biscuit in another tab, press More, and have a look at what's there. Looking doesn't change anything.`),
-      check: q('You’ve been working with no signal all day. What should you do before you finish?', ['Clear the browser', 'Open Biscuit where there’s a signal', 'Write it all out on paper'], 1, 'That’s when your work reaches everyone else.') },
+      Open Biscuit CRM in another tab, press More, and have a look at what's there. Looking doesn't change anything.`),
+      check: q('You’ve been working with no signal all day. What should you do before you finish?', ['Clear the browser', 'Open Biscuit CRM where there’s a signal', 'Write it all out on paper'], 1, 'That’s when your work reaches everyone else.') },
     { title: 'Customers', body: text(`
       ## Look before you add
       Search for them first by name, email or phone. Two records for one person means half their history is always missing.
@@ -631,7 +631,7 @@ const biscuit: StarterCourse = {
       check: q('Someone new rings. What do you do before adding them?', ['Search for them', 'Add them straight away', 'Ask for their date of birth'], 0, 'They may already be there under a different spelling.') },
     { title: 'Quotes and jobs', body: text(`
       ## Quotes
-      Under Quotes, choose the customer, add a line for each thing, and check the VAT and the total before it goes. A bigger discount may need someone to agree it. Biscuit tells you when it does.
+      Under Quotes, choose the customer, add a line for each thing, and check the VAT and the total before it goes. A bigger discount may need someone to agree it. Biscuit CRM tells you when it does.
 
       Once a customer says yes, don't change the quote. Ask, and we'll make a new one.
 
@@ -650,13 +650,13 @@ const biscuit: StarterCourse = {
 
       - **Check before you issue.** Once an invoice is issued it can't be edited, because it's part of our accounts. A mistake is put right with a credit note.
       - **Don't record a payment until it's arrived.** "It's on its way" isn't a payment.
-      - **A new bank account for a supplier has to be confirmed** by ringing a number we already had. Biscuit holds the payment until it has been.
+      - **A new bank account for a supplier has to be confirmed** by ringing a number we already had. Biscuit CRM holds the payment until it has been.
 
       If a figure looks wrong, say so before you change anything. [who looks after invoices and money] can help.`),
       check: q('You spot a mistake on an invoice you’ve already issued. How is it put right?', ['Edit it', 'With a credit note', 'Delete it'], 1, 'Issued invoices are part of the accounts, so they aren’t changed.') },
     { title: 'Your own things', body: text(`
       ## Time off
-      More, then **Rota, leave, handbook and training**, then **Holiday & leave**. Biscuit works out the days, and shows when it's been agreed.
+      More, then **Rota, leave, handbook and training**, then **Holiday & leave**. Biscuit CRM works out the days, and shows when it's been agreed.
 
       ## Tasks
       Things you need to do are under **Tasks**. Tick them off as you go, so nobody chases you for something you've done.
@@ -665,8 +665,8 @@ const biscuit: StarterCourse = {
       More, then **Scam check**. Paste it in to see the warning signs. If you're still not sure, ask.
 
       ## Stuck?
-      Ask [who to ask about Biscuit]. If something looks broken, take a picture of the screen before you close it. That's the most useful thing you can send.`),
-      check: q('Something in Biscuit looks broken. What helps most?', ['Closing it quickly', 'A picture of the screen', 'Trying it ten more times'], 1, 'Then whoever fixes it can see what you saw.') },
+      Ask [who to ask about Biscuit CRM]. If something looks broken, take a picture of the screen before you close it. That's the most useful thing you can send.`),
+      check: q('Something in Biscuit CRM looks broken. What helps most?', ['Closing it quickly', 'A picture of the screen', 'Trying it ten more times'], 1, 'Then whoever fixes it can see what you saw.') },
   ],
   quiz: [
     q('Where are the screens you can’t see along the main menu?', ['Under More', 'In your emails', 'They’ve been deleted'], 0, 'More has everything else you can use.'),

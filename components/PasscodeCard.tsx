@@ -45,7 +45,7 @@ export function AskPasscode({ settings, onRight, onBack }: { settings: Pick<Stor
   };
   return (
     <Card title="Enter your passcode" onSubmit={check}>
-      <p className="text-sm text-slate-300">This data was made without an account, so its passcode is how Biscuit knows it’s yours.</p>
+      <p className="text-sm text-slate-300">This data was made without an account, so its passcode is how Biscuit CRM knows it’s yours.</p>
       <input autoFocus type="password" inputMode="numeric" autoComplete="off" aria-label="Passcode" value={pin} onChange={(e) => setPin(digits(e.target.value))} className={`${input} text-center tracking-[0.4em]`} />
       {wait > 0 ? <p role="alert" className="text-xs text-rose-400">Too many wrong passcodes. Try again in {Math.ceil(wait / 60_000)} {wait > 60_000 ? 'minutes' : 'minute'}.</p> : error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       <button disabled={busy || wait > 0 || pin.length < 4} className={`${main} w-full`}>Open</button>

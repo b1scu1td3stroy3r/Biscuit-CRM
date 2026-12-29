@@ -12,11 +12,11 @@ Team leaders and above write it for the people they manage. Directors and the MD
 - **Publish** when you're happy. Drafts stay on your computer until then. After that, changes reach the team by themselves the next time team sync runs.
 - **Print** makes a page for the wall, with published shifts only.
 
-Everyone sees the published rota, and their own next shifts at the top. Biscuit doesn't email or text anyone when it changes.
+Everyone sees the published rota, and their own next shifts at the top. Biscuit CRM doesn't email or text anyone when it changes.
 
 ## What it checks
 
-Biscuit won't put one person in two places at once. Everything else is a warning you can go past, because there are exceptions it can't know about:
+Biscuit CRM won't put one person in two places at once. Everything else is a warning you can go past, because there are exceptions it can't know about:
 
 - They're on leave, or have asked for it.
 - More than 6 hours' work with less than a 20-minute break.
@@ -24,7 +24,7 @@ Biscuit won't put one person in two places at once. Everything else is a warning
 - No 24 hours clear in the week. Two days off in a fortnight can be allowed instead.
 - More than 48 hours in the week. The limit is an average, normally over 17 weeks, and people can choose to opt out.
 
-These are the usual limits for people over 18, checked against GOV.UK on 27 December 2026: [rest breaks](https://www.gov.uk/rest-breaks-work) and [weekly hours](https://www.gov.uk/maximum-weekly-working-hours). Biscuit doesn't know anyone's age. Under-18s have stricter limits, including 8 hours a day and 40 a week. It isn't legal advice.
+These are the usual limits for people over 18, checked against GOV.UK on 27 December 2026: [rest breaks](https://www.gov.uk/rest-breaks-work) and [weekly hours](https://www.gov.uk/maximum-weekly-working-hours). Biscuit CRM doesn't know anyone's age. Under-18s have stricter limits, including 8 hours a day and 40 a week. It isn't legal advice.
 
 Hours are worked out on [your business's clock](countries.md#time-zones), so a night when the clocks change comes out an hour longer or shorter.
 

@@ -4,7 +4,7 @@ Decide who gets a new lead by what it's about or worth, how soon they should rep
 
 ## Who gets a lead
 
-For leads from your website and imports, Biscuit looks in this order:
+For leads from your website and imports, Biscuit CRM looks in this order:
 
 1. **Lead rules**, from the top. A rule can look for words in what they asked, a value, or both. It names the people who get them, and can include anyone with a skill from the Skills list.
 2. **[Territories](territories.md)**, by area.
@@ -25,11 +25,11 @@ Set a number of working hours. It uses the hours in your [ticket targets](ticket
 These count as a reply:
 
 - a call from you, even if nobody answered, or one of theirs where you spoke
-- an email sent from their record in Biscuit
+- an email sent from their record in Biscuit CRM
 - an answer in the Customer inbox or live chat
 - a quote sent to them
 
-Automated emails don't count. Emails sent from outside Biscuit can't be seen: note the reply in the Customer inbox, or mark the enquiry as dealt with.
+Automated emails don't count. Emails sent from outside Biscuit CRM can't be seen: note the reply in the Customer inbox, or mark the enquiry as dealt with.
 
 ## Passing leads on
 
@@ -38,7 +38,7 @@ Two switches, both off to start with:
 - **Whoever has it is off** today, and nobody has replied.
 - **They're in, but haven't replied in time.**
 
-Biscuit gives the lead to somebody else under the same rules, and notes it in the audit log. The new person gets the full time to reply. The lead's own clock keeps running from when it came in, so the figures show how long the customer really waited.
+Biscuit CRM gives the lead to somebody else under the same rules, and notes it in the audit log. The new person gets the full time to reply. The lead's own clock keeps running from when it came in, so the figures show how long the customer really waited.
 
 It won't move a lead if:
 
@@ -47,7 +47,7 @@ It won't move a lead if:
 - it was imported, because there's no telling who's been in touch
 - everyone who could have it has had it already
 
-One computer does this, about every five minutes while Biscuit is open on it. It's the one it was switched on from, and you can change it. If it's off, nothing is passed on.
+One computer does this, about every five minutes while Biscuit CRM is open on it. It's the one it was switched on from, and you can change it. If it's off, nothing is passed on.
 
 ## Limits
 

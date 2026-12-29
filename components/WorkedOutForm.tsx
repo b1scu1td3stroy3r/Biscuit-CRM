@@ -18,7 +18,7 @@ export function WorkedOutForm({ value, own, onChange }: { value?: WorkedOut[]; /
     <section aria-label="Fields that work themselves out" className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
       <div>
         <h3 className="text-xs font-bold text-slate-100">Fields that work themselves out</h3>
-        <p className="text-[11px] text-slate-400">Write a formula once, and Biscuit shows the answer on every record: an area from a width and a height, the days until a renewal, or a commission. They’re always up to date and can’t be typed over. Customers’ ones work in groups, automations that start from a group, lead scores and downloads too.</p>
+        <p className="text-[11px] text-slate-400">Write a formula once, and Biscuit CRM shows the answer on every record: an area from a width and a height, the days until a renewal, or a commission. They’re always up to date and can’t be typed over. Customers’ ones work in groups, automations that start from a group, lead scores and downloads too.</p>
         <details className="mt-1 text-[11px] text-slate-400"><summary className="cursor-pointer text-slate-300">How to write one</summary>
           <ul className="mt-1 ml-4 list-disc space-y-0.5">
             <li>Put a field’s name in square brackets, then use + - * / and brackets: <code>[Width] * [Height]</code></li>

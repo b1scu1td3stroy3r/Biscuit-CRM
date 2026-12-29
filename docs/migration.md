@@ -1,6 +1,6 @@
 # Stable IDs and the migration plan
 
-How Biscuit moves from browser-only numeric IDs to globally unique IDs without losing a record or a link. Part of milestone B in [architecture.md](architecture.md).
+How Biscuit CRM moves from browser-only numeric IDs to globally unique IDs without losing a record or a link. Part of milestone B in [architecture.md](architecture.md).
 
 ## The problem
 

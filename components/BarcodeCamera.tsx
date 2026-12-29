@@ -51,7 +51,7 @@ export default function BarcodeCamera({ onRead, onClose }: { onRead: (text: stri
         };
         look();
       } catch (e: any) {
-        if (on) setError(e?.name === 'NotAllowedError' ? 'Biscuit isn’t allowed to use the camera. Allow it in your browser’s settings for this site, or type the number in.' : 'There’s no camera Biscuit can use here. Type the number in, or use a USB scanner.');
+        if (on) setError(e?.name === 'NotAllowedError' ? 'Biscuit CRM isn’t allowed to use the camera. Allow it in your browser’s settings for this site, or type the number in.' : 'There’s no camera Biscuit CRM can use here. Type the number in, or use a USB scanner.');
       }
     })();
     return () => { on = false; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };

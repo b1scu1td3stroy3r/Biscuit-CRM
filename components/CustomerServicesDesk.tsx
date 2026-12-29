@@ -358,7 +358,7 @@ export default function CustomerServicesDesk({
                 <span>First Contact Resolution:</span>
                 <span className="font-mono text-slate-500">—</span>
               </div>
-              <p className="text-[10px] text-slate-500">These fill in once calls are logged; Biscuit doesn’t estimate them.</p>
+              <p className="text-[10px] text-slate-500">These fill in once calls are logged; Biscuit CRM doesn’t estimate them.</p>
             </div>
           </div>
 

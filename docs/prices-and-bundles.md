@@ -35,7 +35,7 @@ Stock items sold together, at a percentage off or a price of their own.
 
 - **What it gives:** a percentage off everything, a category or a bundle, or a percentage or a price for one item.
 - **Limits:** a start and last day, a least spend, how many times in all, and once for each customer. The least spend is before VAT, at your usual prices.
-- **Using it:** on a quote, type it in the Promo code box. Biscuit says what it takes off, or why it doesn't work.
+- **Using it:** on a quote, type it in the Promo code box. Biscuit CRM says what it takes off, or why it doesn't work.
 - **It never adds to another price.** Someone whose own price is already lower keeps that instead.
 - **Lines typed by hand**, such as labour, get the percentage off if the code is for everything and they have no other discount. A price you've typed over a stock item's is left alone.
 - **Approval:** what a code takes off doesn't need approving, because a manager made the code. Any more off does.
@@ -46,7 +46,7 @@ Codes are used by your staff on quotes. Customers can't type one in themselves y
 
 ## On a quote
 
-Add something from stock, or a bundle, and Biscuit fills in the price for that customer. It changes with the quantity, says which rule it came from, and says when a few more would be cheaper. Type over it and Biscuit leaves your price alone, and offers the usual one back.
+Add something from stock, or a bundle, and Biscuit CRM fills in the price for that customer. It changes with the quantity, says which rule it came from, and says when a few more would be cheaper. Type over it and Biscuit CRM leaves your price alone, and offers the usual one back.
 
 ### Approval
 

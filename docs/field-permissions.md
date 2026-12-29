@@ -2,15 +2,15 @@
 
 **Status, 28 December 2026: steps 1 and 2 are built, and experimental.** You can lock your own fields, keep a private note on each customer, and hide what things cost you. Details that only some can change aren't built. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It adds to [team sync](sync-and-access.md) and uses the same locks as [private channels](messages.md#how-private-channels-work).
 
-You choose a detail, such as what an item costs you, and the people who can see it. Everyone else's Biscuit never receives it, so there's nothing on their computer to find.
+You choose a detail, such as what an item costs you, and the people who can see it. Everyone else's Biscuit CRM never receives it, so there's nothing on their computer to find.
 
 ## Using it
 
 You need team sync, and yourself on the team list.
 
 1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it.
-2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit shows. They'll find theirs in Messages, under **New channel or message**. Google and Microsoft say whose account it is, so there's no code.
-3. Under **What's locked**, choose **Lock for…** beside a detail. Biscuit says who'll see it and who won't.
+2. If your team shares a folder or your own server, rather than Google or Microsoft, ring each person and check the code Biscuit CRM shows. They'll find theirs in Messages, under **New channel or message**. Google and Microsoft say whose account it is, so there's no code.
+3. Under **What's locked**, choose **Lock for…** beside a detail. Biscuit CRM says who'll see it and who won't.
 4. You'll find it on the record, with who else can see it. Everyone else sees "Hidden from you", and who to ask.
 
 | To | Do this |
@@ -18,7 +18,7 @@ You need team sync, and yourself on the team list.
 | Take someone out | **Take out**, in the group. It's removed from their computer at their next sync, and they get nothing new |
 | Move a detail | **Move to…** People who aren't in the new group lose it |
 | Share it with everyone again | **Unlock**, by whoever locked it. A private note can move, but can't be unlocked |
-| Follow a new owner | If someone says a detail is theirs now, Biscuit asks you first. Check with them |
+| Follow a new owner | If someone says a detail is theirs now, Biscuit CRM asks you first. Check with them |
 
 **You can't lock** a field that's needed to finish a job, or used by a customer group, an automation, a website form or a sales step. Take it out of there first. Once it's locked, none of them offer it, and imports and downloads leave it out.
 
@@ -30,7 +30,7 @@ Choose **What things cost you, and margins**. It covers cost prices on stock, qu
 
 | Someone who can't see costs | What happens |
 | :--- | :--- |
-| Writes a quote | They can't see its margin. If you have a margin rule, it goes to someone who can, however senior they are. Biscuit fills in what stock items cost there |
+| Writes a quote | They can't see its margin. If you have a margin rule, it goes to someone who can, however senior they are. Biscuit CRM fills in what stock items cost there |
 | Starts a purchase order | It's a draft with no price, never £0. Someone who can see costs prices, approves and sends it |
 | Books in a delivery | Works as usual. What the items cost is brought up to date on the next sync of someone who can see it |
 | Records something as made | Works, but what the finished item costs isn't worked out |
@@ -48,9 +48,9 @@ Choose **What things cost you, and margins**. It covers cost prices on stock, qu
 
 ## Where things stood
 
-- Everything else in a shared space reaches every computer in the team. Any Biscuit user can read all of it, whatever their department, with the browser's own tools.
-- Roles in Biscuit tidy the screens. They don't protect anything, and the [threat model](threat-model.md) says so.
-- There's no Biscuit server holding the data that could say no. Hiding a box on screen would look like a permission without being one.
+- Everything else in a shared space reaches every computer in the team. Any Biscuit CRM user can read all of it, whatever their department, with the browser's own tools.
+- Roles in Biscuit CRM tidy the screens. They don't protect anything, and the [threat model](threat-model.md) says so.
+- There's no Biscuit CRM server holding the data that could say no. Hiding a box on screen would look like a permission without being one.
 
 So there are only two real protections: **don't send it**, which needs a separate shared folder, or **lock it before it's sent**.
 
@@ -63,14 +63,14 @@ So there are only two real protections: **don't send it**, which needs a separat
 | 3 | Who's in charge of a group? | **Whoever makes it, and only them.** The MD isn't let in automatically. They have to be added, like anyone else |
 | 4 | What do other people see? | **"Hidden from you", and who to ask.** Never a blank or a zero, because someone would act on it |
 | 5 | What about what's already been shared? | **Say plainly that it can't be taken back,** and suggest a new space if it matters |
-| 6 | What if a colleague's Biscuit is out of date? | **A detail can't be locked until every computer used in the last 30 days is up to date** |
+| 6 | What if a colleague's Biscuit CRM is out of date? | **A detail can't be locked until every computer used in the last 30 days is up to date** |
 | 7 | Can a detail be visible to all, but changed by a few? | **Yes, as a later step.** It's weaker, and the screen should say so |
 | 8 | Hiding whole customers from some people? | **Not with this.** It needs separate spaces, and a design of its own. A whole app can be locked: see [private apps](private-apps.md) |
 
 ## How it goes
 
 1. In Management → **Who can see what**, someone makes a group, such as Costs, and adds people. Their computers are recognised as for private channels: by Google or Microsoft account, or by checking a code where storage has no accounts.
-2. They choose the details it covers. Biscuit says who'll lose sight of them, and that old copies remain.
+2. They choose the details it covers. Biscuit CRM says who'll lose sight of them, and that old copies remain.
 3. For people in the group, nothing changes. A small lock shows who else can see each one.
 4. For everyone else it says "Hidden from you. Ask Jo."
 5. Taking someone out changes the key. They get nothing new.
@@ -91,8 +91,8 @@ A throwaway test on the simulated cloud, with a director, a finance person in th
 | :--- | :--- |
 | Reading a locked cost as the rep | Nothing to open. The words aren't in any shared file |
 | The rep writes over the locked record | **With one shared record, the cost was lost for everyone,** with no clash shown. This is why each computer writes its own |
-| The rep writes over the finance person's own copy | It's ignored, but the cost disappears until the finance person's Biscuit puts it back. So Biscuit has to check its own copies each time, as it does for keys |
-| Taking the finance person out | They can't open anything new, and their Biscuit knows |
+| The rep writes over the finance person's own copy | It's ignored, but the cost disappears until the finance person's Biscuit CRM puts it back. So Biscuit CRM has to check its own copies each time, as it does for keys |
+| Taking the finance person out | They can't open anything new, and their Biscuit CRM knows |
 | A cost that was shared first and locked afterwards | **The old one is still in the shared folder,** readable by everyone in the space |
 | The rep makes a group with the same name and adds the director | It arrives as a separate group. Names aren't proof, so the screen has to show who owns each one |
 | Two locked values, one long and one short | The sizes differed, so lengths need rounding |
@@ -111,7 +111,7 @@ A detail can only be hidden if nothing else gives it away. That rules out more t
 | Deal values | Used in 21 files, and in every total and forecast | Not suggested |
 | Bank details and accounts | These have protections of their own already | No change |
 
-**Costs change how approvals work.** If a quote needs approval below a certain margin, the rep's own Biscuit used to work that out. Without costs it can't, so every quote they write goes to someone who can see costs, and more wait for a person. That's the price of hiding costs from sales.
+**Costs change how approvals work.** If a quote needs approval below a certain margin, the rep's own Biscuit CRM used to work that out. Without costs it can't, so every quote they write goes to someone who can see costs, and more wait for a person. That's the price of hiding costs from sales.
 
 **Where a locked detail mustn't turn up:** search, exports, totals, dashboards, the activity log, announcements, webhooks, the customer portal, Ask, quick actions, and the copy of customers in Google Sheets. Each needs a test.
 
@@ -119,7 +119,7 @@ A detail can only be hidden if nothing else gives it away. That rules out more t
 
 Some details everyone needs, but only some should change, such as a selling price.
 
-Each colleague's Biscuit can ignore a change from someone who isn't allowed to make it, because storage says who wrote it. So a rep's changed price would never reach anyone else.
+Each colleague's Biscuit CRM can ignore a change from someone who isn't allowed to make it, because storage says who wrote it. So a rep's changed price would never reach anyone else.
 
 It doesn't stop the rep changing it **on their own computer** and sending a customer a quote at that price. Nothing in a browser can. It protects the team's records, not what someone does with their own copy.
 
@@ -128,9 +128,9 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 | Attack | Defence | What's left |
 | :--- | :--- | :--- |
 | Reading it with the browser's tools, or from the shared folder | It never arrives, and what's in the folder is locked | Copies from before it was locked |
-| Changing your role in Biscuit | Roles have no say. A key goes to a computer, by account | None known |
+| Changing your role in Biscuit CRM | Roles have no say. A key goes to a computer, by account | None known |
 | Someone who can write to the space says a detail now belongs to **their** group, so colleagues lock it for them | Each computer follows the first owner it saw for a detail, and takes changes only from them, as for bank approval | Someone could lock a detail nobody has locked yet, and it would go from everyone else's computers. They could already have deleted it, and old versions stay in the shared folder. A new computer trusts the first it sees, so the screen shows the owner's account |
-| Someone says a detail isn't locked any more | The same. And Biscuit never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
+| Someone says a detail isn't locked any more | The same. And Biscuit CRM never starts sharing a locked one because a message said so: the owner has to unlock it | None known |
 | Writing over or deleting locked copies | Ignored, and put back by any computer in the group that has them. If the files themselves are damaged or deleted, the computer that wrote them [says it again](sync-and-access.md) after about two minutes | A new computer may have to wait until one of those is next on |
 | Someone in the group passes it on | None | Anyone who can see it can copy it |
 | Working it out from something else | Margins, stock value and order totals are hidden with costs | Bills and the accounts aren't, and one could have been missed. A total for a single item can still give it away |
@@ -143,7 +143,7 @@ It doesn't stop the rep changing it **on their own computer** and sending a cust
 
 Keys are only in browsers, and are left out of backups. If the owner goes, people in the group can still read and write, but nobody can be added.
 
-Anyone in the group can make a new one and move the details to it, because they can read them. Every colleague's Biscuit asks a person before following the new owner. So **put at least two people in every group**, and Biscuit warns about a group of one: if that computer is lost, only their backup has the details. Restored on a new computer, it shows them, and you can move them to a new group.
+Anyone in the group can make a new one and move the details to it, because they can read them. Every colleague's Biscuit CRM asks a person before following the new owner. So **put at least two people in every group**, and Biscuit CRM warns about a group of one: if that computer is lost, only their backup has the details. Restored on a new computer, it shows them, and you can move them to a new group.
 
 ## Things to know before switching it on
 
@@ -156,11 +156,11 @@ Anyone in the group can make a new one and move the details to it, because they 
 
 Every quote, invoice, job and call carries the customer's name, and more than 20 kinds of record point to a customer. Locking the customer would mean locking all of them.
 
-The better answer is the one team sync was designed around: **a separate shared folder for each part of the business** ([the plan](folders-plan.md)), with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
+The better answer is the one team sync was designed around: **a separate shared folder for each part of the business** ([the plan](folders-plan.md)), with Google, Microsoft or your server deciding who can open each. The sync engine can already follow several. Biscuit CRM's screens only use one. That's a bigger piece of work: a record can't move between folders today, and a quote in one could be for a customer in another.
 
 ## Proving it
 
-**Tested automatically,** with whole copies of Biscuit syncing through a pretend Google Drive, and one test with a folder's codes: everything under "Using it"; reading, writing over, deleting, claiming and "unlocking" locked details from outside the group; someone outside editing the same customer 40 times; edits made before hearing of a lock; removal and return; new computers; lost owners; backups; and a browser that can't keep a key. A marker phrase was looked for in the shared folder and in every table on the outsider's computer. For costs, 17 different numbers were put in the places a cost can be, and none was left on the outsider's computer or in the newest shared records. Then each safeguard was switched off in turn, to check a test noticed.
+**Tested automatically,** with whole copies of Biscuit CRM syncing through a pretend Google Drive, and one test with a folder's codes: everything under "Using it"; reading, writing over, deleting, claiming and "unlocking" locked details from outside the group; someone outside editing the same customer 40 times; edits made before hearing of a lock; removal and return; new computers; lost owners; backups; and a browser that can't keep a key. A marker phrase was looked for in the shared folder and in every table on the outsider's computer. For costs, 17 different numbers were put in the places a cost can be, and none was left on the outsider's computer or in the newest shared records. Then each safeguard was switched off in turn, to check a test noticed.
 
 **In Chrome** (27 December 2026): three separate browsers with made-up data, sharing through a simple WebDAV server on one computer, with a code checked between two of them. One locked a field and wrote a note, the second read and changed them, and the third saw "Hidden from you". The note and the changed value were in no file on the server. Then the second was taken out, and the field unlocked. On 28 December the same was done with costs: someone outside the group, signed in as an MD, raised an order, booked in a delivery and wrote a quote without seeing a price, and the first priced the order and was asked about the quote.
 

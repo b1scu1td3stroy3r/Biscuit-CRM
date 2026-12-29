@@ -232,7 +232,7 @@ export default function DataImportWizard({ onImportComplete, currentUser }: Data
             <h2 className="font-bold text-slate-100 text-base">Import your data</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Migrate from HubSpot, Salesforce, Pipedrive, or Excel. Files are read in your browser and never uploaded to a Biscuit server.
+            Migrate from HubSpot, Salesforce, Pipedrive, or Excel. Files are read in your browser and never uploaded to a Biscuit CRM server.
           </p>
         </div>
 

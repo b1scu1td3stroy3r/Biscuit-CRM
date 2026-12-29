@@ -12,7 +12,7 @@ Tickets opened before targets were switched on are never judged by them.
 
 ## Working a ticket
 
-- **I've replied to them** records the first reply. Biscuit doesn't send anything or read your email, so press it when you've been in touch. Resolving a ticket counts as answering it.
+- **I've replied to them** records the first reply. Biscuit CRM doesn't send anything or read your email, so press it when you've been in touch. Resolving a ticket counts as answering it.
 - **Waiting for the customer** stops the clock for sorting it out, once you've replied. Press **They've got back to us** to start it again. It never covers a slow first reply, and it doesn't make a late ticket on time.
 - **With** hands the ticket to someone else.
 - Reopening a resolved ticket starts a new clock for sorting it out.
@@ -27,7 +27,7 @@ Open tickets are listed with the soonest due first.
 | Late | Their manager as well |
 | Later still, or if they have no manager | Directors and the MD |
 
-It's a notice inside Biscuit, so people only see it while Biscuit is open. Nothing is emailed. It relies on team sync being on, and on each person's position and manager being right on the team list. Tickets are matched to people by name.
+It's a notice inside Biscuit CRM, so people only see it while Biscuit CRM is open. Nothing is emailed. It relies on team sync being on, and on each person's position and manager being right on the team list. Tickets are matched to people by name.
 
 ## Results
 

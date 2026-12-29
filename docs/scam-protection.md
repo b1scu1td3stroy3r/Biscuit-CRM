@@ -2,7 +2,7 @@
 
 Three tools that work together. All of them run in the browser, need no extra permission from Google or Microsoft, and send nothing anywhere.
 
-They find warning signs. None of them can tell you something is safe, and Biscuit never says it is.
+They find warning signs. None of them can tell you something is safe, and Biscuit CRM never says it is.
 
 ## Payments on hold
 
@@ -10,13 +10,13 @@ They find warning signs. None of them can tell you something is safe, and Biscui
 
 - A supplier's bank details are on hold until someone confirms them: by ringing a number already held, face to face, or because that exact account has been paid before.
 - Change one digit and the payment is on hold again. "Paid before" isn't offered for a change.
-- Biscuit keeps who confirmed, when, how and on what number.
+- Biscuit CRM keeps who confirmed, when, how and on what number.
 - The check is made on what's stored at the moment the file is made, and a bill can only be in one file.
 - It points out two suppliers sharing an account, and names that are nearly the same.
 
 Details saved before this was added need confirming once.
 
-If you pay from your bank's website instead, Biscuit shows where the supplier's details stand before you mark the bill as paid. It can't stop a payment made outside it.
+If you pay from your bank's website instead, Biscuit CRM shows where the supplier's details stand before you mark the bill as paid. It can't stop a payment made outside it.
 
 **Limits:** unless you turn on two people (below), one person can both change and confirm, and confirmations stay on the computer they were made on and in its backups.
 
@@ -32,7 +32,7 @@ Suppliers you'd already confirmed need confirming once more, by a second person.
 
 - **Who counts as a different person:** on Google Drive or SharePoint, a different account, as Google or Microsoft records it. Typing someone else's name makes no difference. On a shared folder or your own server, storage can only tell **computers** apart, so the person who turned it on also says whose each one is. A computer that hasn't been put down to anyone counts for nothing.
 - **Who can see them:** everyone in the team space can read these bank details.
-- **What it can't stop:** whoever turned it on putting a second computer of their own down to somebody else, someone who changes Biscuit on their own computer, or a payment made from the bank's website. Ask your bank for two-person approval as well: that's the check that holds the money.
+- **What it can't stop:** whoever turned it on putting a second computer of their own down to somebody else, someone who changes Biscuit CRM on their own computer, or a payment made from the bank's website. Ask your bank for two-person approval as well: that's the check that holds the money.
 
 ## Scam check: emails and messages
 

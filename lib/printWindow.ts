@@ -8,7 +8,7 @@
 export function printHtml(html: string): boolean {
   const w = window.open('', '_blank');
   if (!w) {
-    alert('Your browser blocked the print window. Allow pop-ups for Biscuit, then try again.');
+    alert('Your browser blocked the print window. Allow pop-ups for Biscuit CRM, then try again.');
     return false;
   }
   w.document.write(html);

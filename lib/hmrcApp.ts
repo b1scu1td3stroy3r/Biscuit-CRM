@@ -51,7 +51,7 @@ export function credentialProblem(clientId: string, clientSecret: string, env: s
   if (env !== 'sandbox' && env !== 'production') return 'Choose sandbox or production.';
   if (!/^[A-Za-z0-9]{16,64}$/.test(clientId)) return 'That doesn’t look like an HMRC client ID. Copy it from your application’s page on the HMRC Developer Hub.';
   if (!/^[A-Za-z0-9-]{20,80}$/.test(clientSecret)) return 'That doesn’t look like an HMRC client secret. Generate one on your application’s page on the HMRC Developer Hub and copy it in full.';
-  if (clientId === process.env.HMRC_CLIENT_ID) return 'That’s Biscuit’s own application, not yours. Leave this blank to use Biscuit’s.';
+  if (clientId === process.env.HMRC_CLIENT_ID) return 'That’s Biscuit CRM’s own application, not yours. Leave this blank to use Biscuit CRM’s.';
   return null;
 }
 

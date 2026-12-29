@@ -171,7 +171,7 @@ export async function saveBot(by: Ref, d: { id?: string; name: string; about?: s
   const name = d.name.trim().slice(0, 60), command = d.command?.trim().toLowerCase().replace(/^\//, '') || undefined, url = d.url?.trim() || undefined;
   if (!name) throw new Error('Give the bot a name.');
   if (command && !COMMAND.test(command)) throw new Error('A command is one word: letters, numbers and dashes.');
-  if (command && BUILT_IN.includes(command)) throw new Error(`Biscuit already answers /${command}. Choose another word.`);
+  if (command && BUILT_IN.includes(command)) throw new Error(`Biscuit CRM already answers /${command}. Choose another word.`);
   if (command && !url) throw new Error('Add the address to send commands to.');
   const relay = loadRelaySettings();
   if (url) { const wrong = addressProblem(url, relay ? new URL(relay.url).hostname : ''); if (wrong) throw new Error(wrong); }

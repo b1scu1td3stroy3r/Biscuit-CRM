@@ -125,7 +125,7 @@ export async function findNear(n: Near, fetchImpl: typeof fetch = fetch, o: { on
     try { d = await ask({ kinds: n.kinds.join(','), lat: String(n.lat), lon: String(n.lon), miles: String(n.miles) }, fetchImpl); break; } catch (e) {
       if (!(e instanceof Busy) || o.signal?.aborted) throw e;
       const s = Math.min(e.wait * go, 30);
-      if ((waited += s) > PATIENCE) throw new Error('The map is very busy. Biscuit kept trying for two minutes. Try again later, or look under Registered companies.');
+      if ((waited += s) > PATIENCE) throw new Error('The map is very busy. Biscuit CRM kept trying for two minutes. Try again later, or look under Registered companies.');
       o.onWait?.(s);
       await (o.wait ?? pause)(s, o.signal);
       if (o.signal?.aborted) throw e;

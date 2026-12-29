@@ -38,7 +38,7 @@ export async function openFile(k: FileKind, text: string, code: string, say: { n
   let f: any;
   try { f = JSON.parse(text); } catch { f = null; }
   if (f?.format !== k.format || typeof f.data !== 'string') throw new Error(say.notOurs);
-  if (f.version !== k.version) throw new Error('That file was made by a newer version of Biscuit. Reload this page and try again.');
+  if (f.version !== k.version) throw new Error('That file was made by a newer version of Biscuit CRM. Reload this page and try again.');
   if (f.kind !== k.kind) throw new Error(say.wrongKind);
   let salt, iv, data;
   try { salt = fromB64(f.salt); iv = fromB64(f.iv); data = fromB64(f.data); } catch { throw new Error('That file is damaged. Ask for it again.'); }

@@ -67,7 +67,7 @@ export default function ContractsDesk({ by }: { by: string }) {
       </div>
       {(m.in > 0 || m.out > 0) && <p className="text-sm text-slate-300">In an average month: <b className="text-emerald-300">{money(m.in)}</b> from customers, <b className="text-rose-300">{money(m.out)}</b> to suppliers. <span className="text-xs text-slate-400">Signed contracts only, without one-off sums.</span></p>}
       {d.contracts.length > 5 && <input aria-label="Find a contract" placeholder="Find by title or name" value={find} onChange={(e) => setFind(e.target.value)} className={`${input} max-w-sm`} />}
-      {!d.contracts.length && <p className={`${card} text-sm text-slate-400`}>Nothing here yet. A good first one is something you already pay for: add its dates and the signed copy, and Biscuit tells you before it renews.</p>}
+      {!d.contracts.length && <p className={`${card} text-sm text-slate-400`}>Nothing here yet. A good first one is something you already pay for: add its dates and the signed copy, and Biscuit CRM tells you before it renews.</p>}
       {rows.length > 0 && <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-slate-900/40">
         {rows.map(({ c, k }) => (
           <li key={c.id}><button onClick={() => setOpen(c.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 p-3 text-left hover:bg-slate-800/50">
@@ -188,7 +188,7 @@ function Notice({ c, busy, onSave }: { c: Contract; busy: boolean; onSave: (p: {
         <label className={label}>Given on<input type="date" className={input} value={on} onChange={(e) => setOn(e.target.value)} /></label>
         <label className={label}>Last day<input type="date" className={input} value={last || works} onChange={(e) => setLast(e.target.value)} /></label>
       </div>
-      <p className="text-xs text-slate-400">Biscuit works out the last day from the dates and notice you entered. Check it against the contract itself. This records the notice; it doesn’t send it.</p>
+      <p className="text-xs text-slate-400">Biscuit CRM works out the last day from the dates and notice you entered. Check it against the contract itself. This records the notice; it doesn’t send it.</p>
       <button disabled={busy || !on} className={main}>Record it</button>
     </form>
   );
@@ -250,7 +250,7 @@ function Editor({ was, d, by, onClose }: { was: Contract | null; d: Data; by: st
           <button type="button" onClick={keepClause} className={quiet}>Keep selected words as a clause</button>
         </div>
         <label className={label}>The contract<textarea ref={area} rows={16} className={`${input} leading-relaxed`} placeholder={'# What we’ll do\n…\n\n# Price\n{{them}} will pay {{us}} {{value}}.'} value={f.text} onChange={(e) => set({ text: e.target.value })} /></label>
-        <p className="text-xs text-slate-400">Start a line with # for a heading; Biscuit numbers them. Biscuit doesn’t write contracts or check them: use your own wording, or have a solicitor look at it. If you already have a signed one, leave this empty and add the copy after saving.</p>
+        <p className="text-xs text-slate-400">Start a line with # for a heading; Biscuit CRM numbers them. Biscuit CRM doesn’t write contracts or check them: use your own wording, or have a solicitor look at it. If you already have a signed one, leave this empty and add the copy after saving.</p>
         {said && <p role="status" className="text-xs text-emerald-300">{said}</p>}
       </div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

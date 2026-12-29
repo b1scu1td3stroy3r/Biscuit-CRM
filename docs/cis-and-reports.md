@@ -15,7 +15,7 @@ On their bill, tick **Subcontractor, under CIS** and enter the materials. The de
 
 Tax months run from the 6th to the 5th, and a bill counts in the month it was paid. For each month there are the figures for the return as a CSV, a payment and deduction statement for each subcontractor, and the dates to send and pay by.
 
-Biscuit doesn't verify subcontractors or send returns. Both are done on HMRC's CIS online service. The rules followed are in HMRC's guide for contractors, [CIS 340](https://www.gov.uk/government/publications/construction-industry-scheme-cis-340).
+Biscuit CRM doesn't verify subcontractors or send returns. Both are done on HMRC's CIS online service. The rules followed are in HMRC's guide for contractors, [CIS 340](https://www.gov.uk/government/publications/construction-industry-scheme-cis-340).
 
 Tax references and rates are in this browser and its backups, and aren't shared through team sync. The amounts held back are part of the bill, which is.
 
@@ -25,7 +25,7 @@ Record their payment on the invoice and enter the CIS tax they kept. The invoice
 
 ## Domestic reverse charge
 
-When a UK supplier's bill says you account for the VAT, choose that under **Who accounts for the VAT**. The VAT shows as due in box 1 and reclaimed in box 4, and the cost in box 7. Services from abroad are different: see [foreign-bills.md](foreign-bills.md). Biscuit doesn't yet add the reverse charge wording to invoices you send.
+When a UK supplier's bill says you account for the VAT, choose that under **Who accounts for the VAT**. The VAT shows as due in box 1 and reclaimed in box 4, and the cost in box 7. Services from abroad are different: see [foreign-bills.md](foreign-bills.md). Biscuit CRM doesn't yet add the reverse charge wording to invoices you send.
 
 ## Kinds of cost
 
