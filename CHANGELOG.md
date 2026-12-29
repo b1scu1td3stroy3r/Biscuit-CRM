@@ -15,6 +15,17 @@
 - Seven of the boards in the ready-made apps come with some. Apps you've already made aren't changed.
 - Colleagues on an older version don't see these, but don't lose them either.
 
+**VAT could switch to cash accounting by itself: fixed** (28 December 2026)
+- **This only affects a business that has never chosen its VAT scheme in Biscuit.** Recording a bank receipt that didn't match an invoice switched it to cash accounting, with nothing said. New invoices then stayed out of the books, and out of VAT, until they were paid.
+- Now it stays on invoice accounting until someone chooses. If invoices were left out, Money lists them under **isn't in the books yet**. Check the dates against any VAT return you've sent, and ask your accountant if one falls inside it.
+- If you're on HMRC's Cash Accounting Scheme, choose it under Finance, so Biscuit doesn't have to guess.
+
+**Bank money that was paying an invoice** (28 December 2026)
+- If money from your bank statement was recorded as a sale, and it was really paying an invoice that isn't in the books, you can now move it onto the invoice. You see every entry first. Nothing is deleted.
+- The list of things that aren't in the books now updates as soon as you add one. If you'd chosen a VAT scheme, it stayed the same until you reloaded.
+- **Income Tax** shows vans and other vehicles apart from other equipment, and says to keep to one way of treating VAT.
+- Biscuit says where exchange differences go, and tells businesses outside the UK to check their own rules on records and e-invoicing.
+
 **Bank details, approval rules and the VAT number are checked before they change: a serious fault fixed** (28 December 2026)
 - **Anybody who could change files in a team's shared folder could change the bank details on everyone's invoices, the approval rules or the VAT number, in somebody else's name.** Nobody was told. Biscuit only checked their role on their own screen.
 - Now a change by anyone except the person who first set them waits, and what you had is used until then. Every screen says so, with the account your storage says it came from. A director or Finance can accept it for everyone, or keep what you had.

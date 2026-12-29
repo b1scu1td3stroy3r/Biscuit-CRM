@@ -105,7 +105,7 @@ describe('counting money when it’s paid', () => {
     expect(some(withAssets([...es, settle('2026-08-01', 1080)], laptop, 0))).toEqual({});
     const u = withAssets([...es, settle('2026-08-01', 540), settle('2027-01-10', 540)], laptop);
     expect(some(u)).toEqual({ other: 900 }); expect(some(withAssets([...es, settle('2026-08-01', 540), settle('2027-01-10', 540)], laptop, 1))).toEqual({ other: 450 });
-    expect(u.checks.join()).toContain('£900.00 of equipment is counted as a cost'); expect(u.records[0].date).toBe('2026-08-01');
+    expect(u.checks.join()).toContain('£900.00 of equipment under “Other business expenses”'); expect(u.records[0].date).toBe('2026-08-01');
   });
   it('counts one bought straight from the bank, by the owner, or billed as an asset, once each', () => {
     const laptop = [asset('a', 'Computers & IT')];
@@ -125,6 +125,17 @@ describe('counting money when it’s paid', () => {
       const u = withAssets(es, assets as any); expect(some(u)).toEqual({}); expect(u.checks.join()).toContain(says);
     }
     expect(some(withAssets(es, [asset('v', 'Vehicles', { car: false })]))).toEqual({ other: 9000 });
+  });
+  it('shows vans on a line of their own, billed or paid straight from the bank, and each can be moved', () => {
+    const both = [asset('a', 'Computers & IT'), asset('v', 'Vehicles', { car: false })];
+    const van = [e('2026-07-01', '7300 Vehicles and Fuel', '2100 Trade Creditors', 12000, { memo: 'Supplier invoice from Vans', reference: 'V1' }), e('2026-07-02', '2100 Trade Creditors', '1200 Bank Current Account', 12000, { memo: 'Paid Vans', reference: 'V1' }), ...kept('v', '7300 Vehicles and Fuel', 12000, '2026-07-01')];
+    const straight = [e('2026-07-01', '7300 Vehicles and Fuel', '1200 Bank Current Account', 12000), ...kept('v', '7300 Vehicles and Fuel', 12000, '2026-07-01')], laptop = [...bill(), settle('2026-06-02', 1080), ...kept('a', '5000 Cost of Sales / Expense', 900)];
+    for (const v of [van, straight]) {
+      const u = withAssets([...laptop, ...v], both); expect(some(u)).toEqual({ other: 12900 });
+      expect(u.accounts.map((a) => [a.code, a.amount]).filter(([c]) => String(c).startsWith('00'))).toEqual([['0010', 900], ['0011', 12000]]);
+      expect(u.checks.join()).toContain('£900.00 of equipment under “Other business expenses”, and £12,000.00 of vans and other vehicles under');
+    }
+    expect(some(withAssets([...laptop, ...van], both, 3, { ...cash, moved: { '0011': 'travel' } }))).toEqual({ other: 900, travel: 12000 });
   });
   it('what it’s sold for is income, because all of it was a cost', () => {
     const es = [e('2026-09-01', '1200 Bank Current Account', '4000 Sales Revenue', 300), ...posting([e('2026-09-01', '0020 Accumulated Depreciation', '0010 Fixed Assets at Cost', 100), e('2026-09-01', '7010 Profit or Loss on Selling Assets', '0010 Fixed Assets at Cost', 800), e('2026-09-01', '4000 Sales Revenue', '7010 Profit or Loss on Selling Assets', 300)] as any, 'sold:a') as any[]];
