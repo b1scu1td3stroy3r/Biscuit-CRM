@@ -21,7 +21,8 @@ export async function sample(page: Page) {
 /** The terms, which everyone's asked to agree to once. */
 export async function agree(page: Page) {
   await page.getByRole('checkbox', { name: /I agree to the terms/ }).check();
-  await page.getByRole('button', { name: 'Agree and open Biscuit' }).click();
+  await page.getByRole('button', { name: 'Agree to the terms' }).click();
+  await page.getByRole('button', { name: 'Open Biscuit CRM' }).click();
 }
 
 /** A sole trader with no Google or Microsoft account. */

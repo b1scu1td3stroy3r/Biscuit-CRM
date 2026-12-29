@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
+import { askedFor } from '../../../lib/askedFor';
 import { companySearchProblem } from '../../../lib/companySearch';
 import { cleanFinds, finderQuery, readFinder } from '../../../packages/storage/src/companyFinder';
 import { cleanProfile, companyNumber } from '../../../packages/storage/src/companyFacts';
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
+export async function POST(request: Request) {
+  const searchParams = await askedFor(request);
   const q = searchParams.get('q');
 
   const asked = searchParams.get('number');
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ items: [] });
   }
 
-  const refused = companySearchProblem(request);
+  const refused = companySearchProblem(request, q);
   if (refused) return NextResponse.json({ error: refused.error }, { status: refused.status });
 
   // Only ever a company number, so nothing typed can lead the request anywhere else.

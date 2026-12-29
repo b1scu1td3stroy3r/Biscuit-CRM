@@ -132,7 +132,7 @@ if (!only) for (const path of PUBLIC) { await page.goto(HOME + path); await wait
 
 // The terms, then the way in: someone starting with their own business has to tick the box first.
 if (!only) {
-  const main = () => page.getByRole('navigation', { name: 'Main' }), agree = () => page.getByRole('button', { name: 'Agree and open Biscuit' });
+  const main = () => page.getByRole('navigation', { name: 'Main' }), agree = () => page.getByRole('button', { name: 'Agree to the terms' });
   await fresh();
   await page.goto(HOME);
   await page.getByRole('button', { name: 'Use without a Google or Microsoft account' }).click();
@@ -145,6 +145,10 @@ if (!only) {
   if (await main().count()) crashes.add('Biscuit opened without the terms being agreed to');
   await page.getByRole('checkbox').check();
   await agree().click();
+  const open = page.getByRole('button', { name: 'Open Biscuit CRM' });
+  await open.waitFor();
+  await check('the terms receipt', Object.keys(LOOKS));
+  await open.click();
   await main().waitFor({ timeout: 30_000 });
   await page.reload();
   await main().waitFor({ timeout: 30_000 }).catch(() => crashes.add('Biscuit asked for the terms to be agreed to twice'));

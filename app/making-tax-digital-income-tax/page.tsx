@@ -16,7 +16,7 @@ export default function MakingTaxDigitalIncomeTax() {
     <GuidePage
       guide={GUIDES.incomeTax}
       heading="Making Tax Digital for Income Tax, for sole traders"
-      intro="Who has to use it, what you send and when, and how Biscuit can keep the records and add up each update for free."
+      intro="Who has to use it, what you send and when, and how Biscuit CRM can keep the records and add up each update for free."
       sources={[
         ['GOV.UK: find out if and when you need to use it', 'https://www.gov.uk/guidance/find-out-if-and-when-you-need-to-use-making-tax-digital-for-income-tax'],
         ['GOV.UK: create digital records', 'https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/create-digital-records'],
@@ -24,7 +24,7 @@ export default function MakingTaxDigitalIncomeTax() {
         ['GOV.UK: find compatible software', 'https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-income-tax'],
       ]}
     >
-      <p><strong>The short version:</strong> Biscuit keeps the records, adds up the tax year so far under HMRC’s headings and makes a file. <strong>It can’t send that file to HMRC.</strong> You bring it into software from HMRC’s list, which does the sending.</p>
+      <p><strong>The short version:</strong> Biscuit CRM keeps the records, adds up the tax year so far under HMRC’s headings and makes a file. <strong>It can’t send that file to HMRC.</strong> You bring it into software from HMRC’s list, which does the sending.</p>
 
       <h2>Do you have to use it?</h2>
       <p>It’s for sole traders and landlords registered for Self Assessment. HMRC adds up your income from self-employment and property, before expenses, on your tax return.</p>
@@ -50,7 +50,7 @@ export default function MakingTaxDigitalIncomeTax() {
       <p>The amount, the date and the category of everything you earn and spend. If your turnover from the business is under £90,000, you can just say whether each one is income or an expense.</p>
       <p>You can use more than one program, but the figures have to move between them digitally. Importing a file counts. Once a record is part of an update, retyping it or copying and pasting it doesn’t.</p>
 
-      <h2>What Biscuit does</h2>
+      <h2>What Biscuit CRM does</h2>
       <ol>
         <li><strong>Keeps the records</strong> as you invoice, record costs and match your bank statement.</li>
         <li><strong>Adds up the year so far</strong> under HMRC’s headings, by when money moved or when it was invoiced.</li>
