@@ -1,6 +1,6 @@
 # Building your own apps
 
-**Status, 29 December 2026: steps 1 to 4 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out), [rules](boards-and-workload.md#what-a-column-insists-on), [links to customers, jobs, suppliers and stock](boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock) and [photos](boards-and-workload.md#photos), and [save one as a file](boards-and-workload.md#saving-an-app-as-a-file) for someone else. Step 5 isn't built, but has [a design of its own](private-apps.md). The choices [at the end](#to-decide) were agreed as suggested.
+**Status, 29 December 2026: steps 1 to 4 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out), [rules](boards-and-workload.md#what-a-column-insists-on), [links to customers, jobs, suppliers and stock](boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock) and [photos](boards-and-workload.md#photos), and [save one as a file](boards-and-workload.md#saving-an-app-as-a-file) for someone else. [Private apps](private-apps.md), the first part of step 5, are built and experimental. The choices [at the end](#to-decide) were agreed as suggested.
 
 An app is a set of lists that work together, made without writing code: equipment and its servicing, or suppliers and their yearly assessments.
 
@@ -81,7 +81,7 @@ Each is its own pull request, and useful without the next.
 2. **Columns that work something out, and rules** (built)**.**
 3. **Links to jobs, suppliers and stock** (built)**,** and what's on boards shown on the record itself, customers included.
 4. **Photos, and saving an app as a file** (built)**.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
-5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [The design](private-apps.md) suggests locking private apps, and keeping shared folders for the departments of [bigger companies](groups-and-bigger-companies.md).
+5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). [Private apps](private-apps.md) are locked, and the first part is built. Shared folders are kept for the departments of [bigger companies](groups-and-bigger-companies.md).
 
 **Left out:** drag-and-drop page layouts, typed formulas, scripts, a shop for other people's apps, and automations that run while Biscuit is closed. That last one needs a server, so it belongs with the plan for two-way email and texts.
 

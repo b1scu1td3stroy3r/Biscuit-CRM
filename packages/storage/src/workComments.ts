@@ -9,7 +9,7 @@ import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { rank } from './progression';
 import { cleanBoard, Ref } from './workBoards';
-import { canOpen, findRef, refTo } from './workBoardStore';
+import { canOpen, findRef, marks, refTo } from './workBoardStore';
 
 export interface WorkComment {
   id: string;
@@ -22,6 +22,8 @@ export interface WorkComment {
   to?: Ref[];
   /** On a personal board, so it isn't shared. */
   personal?: boolean;
+  /** In a private app: who it's locked for. */
+  locked?: string;
 }
 
 export const MAX_COMMENT = 2000;
@@ -74,7 +76,7 @@ export async function addComment(me: EmployeeProfile, itemId: string, raw: strin
   const to = mentioned(text, people.filter((p) => p.status !== 'Dormant' && p.id !== me.id && canOpen(board.scope, p, people)));
   const by = await refTo('person', me.id);
   const refs = await Promise.all(to.map((p) => refTo('person', p.id!)));
-  const c: WorkComment = { id: newRecordId(), boardId: board.id, itemId, by, text, at: new Date().toISOString(), ...(refs.length ? { to: refs } : {}), ...(board.scope.startsWith('personal:') ? { personal: true } : {}) };
+  const c: WorkComment = { id: newRecordId(), boardId: board.id, itemId, by, text, at: new Date().toISOString(), ...(refs.length ? { to: refs } : {}), ...marks(board.scope) };
   await db.transaction('rw', db.workItems, db.workComments, async () => {
     if (!(await db.workItems.get(itemId))) throw new Error('That item no longer exists.');
     await db.workComments.add(c);

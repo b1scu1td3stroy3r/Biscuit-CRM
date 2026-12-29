@@ -77,7 +77,7 @@ Before you make a ready-made one, you can rename it and its boards, and untick a
 - **One app each:** a board can be in one app for the team, and in one of your own as well.
 - **Removing an app** leaves its boards, and everything on them. Deleting a board takes it out of its app.
 - **Limits:** 30 apps, with up to 10 boards in each.
-- **It isn't a lock.** With team sync on, everyone in your shared space receives the records, whoever the app is for. Apps that are **Just me** never leave your computer.
+- **It isn't a lock.** With team sync on, everyone in your shared space receives the records, whoever the app is for. Apps that are **Just me** never leave your computer. To keep one to a few people, make it a [private app](private-apps.md).
 
 Apps made before this are listed by name on the same screen. Press **Make this an app** to give one its own page. Colleagues who haven't updated see the boards but not the app.
 

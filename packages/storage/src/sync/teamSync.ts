@@ -52,6 +52,8 @@ import { followLocks, withoutLocked } from '../lockStore';
 import { sendLocked } from '../costStore';
 import { loadLocks } from '../locks';
 import { stripAll } from '../costs';
+import { isLocked } from '../privateApps';
+import { followPrivateApps } from '../privateAppStore';
 import { LOCK_TYPES, notCleanNow, notReady, openers, sayReady } from './lockedDetails';
 import { calledOff, calledOffAt, callOff, carryOver, Lost, MoneyMove, moneyMove, movedBy, notCleaned, notThere, markBooks, onlyBooks, refused, sayMove, strays, takeOut, timeToRemove } from './moneyFolder';
 import { CHAT_TYPES } from './privateChannels';
@@ -165,11 +167,11 @@ export const SYNCED_TABLES: TableSpec[] = [
   { entityType: 'target', table: 'teamKpis', key: 'auto', refs: { managerId: { entityType: 'employee' }, targetEmployeeId: { entityType: 'employee' } } },
   { entityType: 'board', table: 'boards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' } } },
   // Personal boards stay on the computer they were made on.
-  { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') },
-  { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') },
+  { entityType: 'workBoard', table: 'workBoards', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (b) => String(b.scope).startsWith('personal:') || isLocked(b.scope) },
+  { entityType: 'workApp', table: 'workApps', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } }, isPrivate: (a) => String(a.scope).startsWith('personal:') || isLocked(a.scope) },
   { entityType: 'teamForm', table: 'teamForms', key: 'text', refs: { scope: { entityType: 'employee', prefix: 'team:' }, createdById: { entityType: 'employee' } } },
-  { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true },
-  { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true },
+  { entityType: 'workItem', table: 'workItems', key: 'text', isPrivate: (i) => i.personal === true || i.locked !== undefined },
+  { entityType: 'workComment', table: 'workComments', key: 'text', isPrivate: (c) => c.personal === true || c.locked !== undefined },
   // Words in a private channel are encrypted before they're stored, so what's shared is already sealed (privateChannels.ts).
   { entityType: 'chatChannel', table: 'chatChannels', key: 'text' },
   { entityType: 'chatMessage', table: 'chatMessages', key: 'text', localOnly: ['author', 'authorOf', 'gotAt'] },
@@ -811,6 +813,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
         const r = await followLocks(engine, s.spaceId, canWrite(everyone), SYNCED_TABLES, ix);
         ({ locks } = r);
         tables = shared(withoutLocked(SYNCED_TABLES, locks, r.costs));
+        if (await followPrivateApps(engine, s.spaceId, { writes: canWrite(everyone), ...r.team }).catch((e) => { console.warn('Private apps couldn’t be followed this time:', e); return false; })) r.changed = true;
         if (r.changed) await pushMore(everyone);
       } catch (e) { console.warn('Locked details couldn’t be followed this time:', e); }
       for (const x of sides) await combinePayments(x.engine, x.place.spaceId, x.report);

@@ -57,11 +57,12 @@ export function keyCode(fp: string): string {
 
 // ---------------------------------------------------------------- sealing
 
-async function aes(raw: Uint8Array) { return subtle().importKey('raw', bytes(raw), 'AES-GCM', false, ['encrypt', 'decrypt']); }
-/** `pad` rounds the length up, so the size says little about what's inside. Spaces after JSON mean nothing. */
-async function seal(key: CryptoKey, value: unknown, label: string, pad = false): Promise<string> {
+const imported = new Map<string, Promise<CryptoKey>>(); // getting a key ready takes longer than using it
+const aes = (raw: string) => { let k = imported.get(raw); if (!k) imported.set(raw, (k = subtle().importKey('raw', bytes(unb64u(raw)), 'AES-GCM', false, ['encrypt', 'decrypt']))); return k; };
+/** `pad` rounds the length up in steps of this many bytes, so the size says little about what's inside. Spaces after JSON mean nothing. */
+async function seal(key: CryptoKey, value: unknown, label: string, pad = 0): Promise<string> {
   let plain = te.encode(JSON.stringify(value));
-  if (pad) { const full = new Uint8Array(plain.length <= 256 ? 256 : Math.ceil(plain.length / 2048) * 2048).fill(32); full.set(plain); plain = full; }
+  if (pad) { const full = new Uint8Array(plain.length <= 256 ? 256 : Math.ceil(plain.length / pad) * pad).fill(32); full.set(plain); plain = full; }
   const iv = random(12);
   const ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: bytes(iv), additionalData: bytes(te.encode(label)) }, key, bytes(plain)));
   return `${b64u(iv)}.${b64u(ct)}`;
@@ -81,16 +82,18 @@ async function between(mine: ChatKey, theirs: JsonWebKey): Promise<CryptoKey> {
   return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('biscuit-channel-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-export type Sealed = 'message' | 'reaction' | 'doc' | 'part' | 'signal' | 'locked';
+export type Sealed = 'message' | 'reaction' | 'doc' | 'part' | 'signal' | 'locked' | 'row';
+/** There can be thousands of rows, so they go up in smaller steps. */
+const PAD: Partial<Record<Sealed, number>> = { locked: 2048, row: 512 };
 const label = (what: string, r: { id: string; channelId: string }, kid: string) => `${what}|${r.channelId}|${r.id}|${kid}`;
 export async function sealFor(room: Pick<PrivateRoom, 'keys' | 'kid'>, what: Sealed, r: { id: string; channelId: string }, value: unknown): Promise<{ kid: string; box: string }> {
   const raw = room.keys[room.kid];
   if (!raw) throw new Error('This computer doesn’t have the key to that channel.');
-  return { kid: room.kid, box: await seal(await aes(unb64u(raw)), value, label(what, r, room.kid), what === 'locked') };
+  return { kid: room.kid, box: await seal(await aes(raw), value, label(what, r, room.kid), PAD[what]) };
 }
 export async function openWith(room: Pick<PrivateRoom, 'keys'>, what: Sealed, r: { id: string; channelId: string; kid?: string; box?: string }): Promise<any> {
   const raw = r.kid && Object.hasOwn(room.keys, r.kid) ? room.keys[r.kid] : '';
-  return raw ? unseal(await aes(unb64u(raw)), r.box, label(what, r, r.kid!)) : null;
+  return raw ? unseal(await aes(raw), r.box, label(what, r, r.kid!)) : null;
 }
 
 // ---------------------------------------------------------------- channels

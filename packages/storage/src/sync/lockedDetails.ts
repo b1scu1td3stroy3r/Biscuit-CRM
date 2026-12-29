@@ -21,11 +21,11 @@ import { ChatKey, Computer, LOCK_GRANT, openWith, PrivateRoom, sealFor } from '.
 
 export const LOCK_RULE = 'lockRule', LOCKED_VALUE = 'lockedValue', DEVICE_CAN = 'deviceCan';
 /** Never shown as a clash: there's nothing in them for a person to choose between. */
-export const LOCK_TYPES = new Set([LOCK_GRANT, LOCK_RULE, LOCKED_VALUE, DEVICE_CAN]);
+export const LOCK_TYPES = new Set([LOCK_GRANT, LOCK_RULE, LOCKED_VALUE, DEVICE_CAN, 'sealedRow']);
 /** The shared records that can have a locked detail. */
 export const LOCKABLE = [...new Set(['contact', 'job', 'stockItem', 'vendor', ...Object.keys(COSTS)])];
 
-const heads = (engine: SyncEngine, spaceId: string, type: string) =>
+export const heads = (engine: SyncEngine, spaceId: string, type: string) =>
   engine.list(type, { includeDeleted: true }).filter((r) => r.spaceId === spaceId)
     .flatMap((r) => [r, ...r.conflicts].filter((v) => !v.deleted).map((v) => ({ id: r.id, version: v.version, d: v.data as any, author: engine.authorOf({ spaceId, version: v.version }).toLowerCase() })))
     .filter((v) => v.author && v.author !== 'unknown');
@@ -90,7 +90,7 @@ export interface Copy { rec: string; detail: Detail; by: string; v: LockedValue[
 export type Groups = Map<string, PrivateRoom>;
 export const groupFor = (groups: Groups, lock: { owner: string; cid: string } | undefined) => { const g = lock && groups.get(`${lock.owner}|${lock.cid}`); return g && !g.removed ? g : undefined; };
 
-const STAMP = /^\d{15}-[\w-]{20,60}$/;
+export const STAMP = /^\d{15}-[\w-]{20,60}$/;
 export const stampAt = (n: string) => (STAMP.test(n) ? Number(n.slice(0, 15)) : 0);
 /** Later than everything it's told about, however wrong this computer's clock is. */
 export const stamp = (fp: string, after: string[] = [], now = Date.now()) => `${String(Math.max(now, ...after.map((n) => stampAt(n) + 1))).padStart(15, '0')}-${fp}`;

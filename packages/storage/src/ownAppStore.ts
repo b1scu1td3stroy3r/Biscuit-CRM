@@ -9,6 +9,7 @@ import { cleanRules, RULES_KEY, saveRule } from './boardRules';
 import { db, EmployeeProfile } from './db';
 import { newRecordId } from './contract/ids';
 import { appOf, AppIcon, boardsIn, cleanApp, cleanFront, FrontTile, justMe, MAX_APP_BOARDS, MAX_APPS, startFront, WorkApp } from './ownApps';
+import { inCharge, inGroup, isLocked, knowGroups } from './privateApps';
 import type { BoardScope } from './whiteboard';
 import { cleanTeamForm, TeamForm } from './teamForms';
 import { cleanBoard, fromTemplate, TEMPLATES, WorkBoard } from './workBoards';
@@ -19,11 +20,17 @@ export const HIDDEN_KEY = 'biscuit_hidden_apps';
 const now = () => new Date().toISOString();
 const TABLES = () => [db.workApps, db.workBoards, db.workItems, db.workComments, db.employees];
 
-export const canChangeApp = (a: Pick<WorkApp, 'scope'>, me: EmployeeProfile) => (justMe(a) ? a.scope === `personal:${me.id}` : canApprove(me));
-const allApps = async () => (await db.workApps.toArray()).map(cleanApp).filter((a): a is WorkApp => !!a);
+/** A private app takes someone in its group: whoever's in charge of it, or a manager who's in it. */
+export const canChangeApp = (a: Pick<WorkApp, 'scope'>, me: EmployeeProfile) => (justMe(a) ? a.scope === `personal:${me.id}` : isLocked(a.scope) ? inGroup(a.scope, me) && (canApprove(me) || inCharge(a.scope, me)) : canApprove(me));
+/** A private app only ever has its own boards, and no other app has them. Otherwise one could claim a board from outside, and take it out of the app it's in. */
+const allApps = async () => {
+  const [apps, boards] = await Promise.all([db.workApps.toArray(), db.workBoards.toArray()]), at = new Map(boards.map((b) => [b.id, String(b.scope)]));
+  return apps.map(cleanApp).filter((a): a is WorkApp => !!a).map((a) => ({ ...a, boards: a.boards.filter((id) => { const s = at.get(id); return isLocked(a.scope) ? s === undefined || s === a.scope : !isLocked(s); }) }));
+};
 
 /** The apps this person has, with only the boards they can open. Someone who can change an app sees it even when it's empty. */
 export async function loadApps(me: EmployeeProfile): Promise<WorkApp[]> {
+  await knowGroups();
   const [apps, boards, people] = await Promise.all([allApps(), db.workBoards.toArray(), db.employees.toArray()]);
   const open = new Set(boards.map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people)).map((b) => b.id));
   return apps.filter((a) => canOpen(a.scope, me, people)).map((a) => ({ ...a, boards: boardsIn(a, apps).filter((id) => open.has(id)) }))
@@ -46,6 +53,7 @@ export async function hideApp(id: string, hide: boolean): Promise<void> {
 /** Throws if they can't have an app for that group. */
 export function checkGroup(scope: BoardScope, me: EmployeeProfile, people: EmployeeProfile[]) {
   if (!canOpen(scope, me, people)) throw new Error('You can’t make an app for that group.');
+  if (isLocked(scope)) { if (!inCharge(scope, me)) throw new Error('Only whoever made that group can make an app for it.'); return; }
   if (!justMe({ scope }) && !canApprove(me)) throw new Error('Only someone who manages people can make an app for others. You can make one that’s just for you.');
 }
 export async function checkRoom() { if (await db.workApps.count() >= MAX_APPS) throw new Error(`Biscuit holds up to ${MAX_APPS} apps. Remove one first.`); }
@@ -60,7 +68,8 @@ export async function saveApp(me: EmployeeProfile, d: AppDesign, id?: string): P
     const people = await db.employees.toArray(), apps = await allApps(), was = id ? apps.find((a) => a.id === id) : undefined;
     if (id && !was) throw new Error('That app no longer exists.');
     if (was && !(canOpen(was.scope, me, people) && canChangeApp(was, me))) throw new Error('Only someone who manages people can change this app.');
-    checkGroup(d.scope, me, people);
+    if (was && was.scope !== d.scope && (isLocked(was.scope) || isLocked(d.scope))) throw new Error(isLocked(was.scope) ? 'Who a private app is for can’t change. Change who’s in its group instead.' : 'An app you have already can’t be made private, because colleagues have had what’s in it. Make a new one.');
+    if (was?.scope !== d.scope || !isLocked(d.scope)) checkGroup(d.scope, me, people);
     if (was && justMe(d) && !justMe(was)) throw new Error('Other people already have this app, so it can’t become just yours.');
     if (!was) await checkRoom();
 
@@ -77,6 +86,7 @@ export async function saveApp(me: EmployeeProfile, d: AppDesign, id?: string): P
       }
       if (chosen.includes(b.id)) continue;
       if (!opens(b.id)) throw new Error('One of those boards has gone, or isn’t shared with you.');
+      if (isLocked(d.scope) !== isLocked(saved.get(b.id)!.scope) || (isLocked(d.scope) && saved.get(b.id)!.scope !== d.scope)) throw new Error(isLocked(d.scope) ? `${saved.get(b.id)!.name} can’t go in a private app, because colleagues have had what’s on it. Add a new board instead.` : `${saved.get(b.id)!.name} is in a private app, so it can’t go in this one.`);
       const at = appOf(b.id, apps, mine);
       if (at && at.id !== id) throw new Error(`${saved.get(b.id)!.name} is already in ${canOpen(at.scope, me, people) ? at.name : 'another app'}. Take it out of there first.`);
       if (!mine && justMe(saved.get(b.id)!)) toShare.push(saved.get(b.id)!);
@@ -147,8 +157,8 @@ export async function addAppFile(me: EmployeeProfile, text: string, o: { name: s
     const taken = new Set((await db.workBoards.toArray()).map((b) => String(b.name ?? '').trim().toLowerCase())), free = (n: string) => { let out = n; for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${n.slice(0, 76)} ${i}`; taken.add(out.toLowerCase()); return out; };
     const stamp = { scope: o.scope, createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name };
     await db.workBoards.bulkAdd(x.boards.map((b) => toStore({ ...b, ...stamp, name: free(b.name), app: name })));
-    // A form is for other people to fill in, so an app that's just yours can't have any.
-    if (!justMe(o)) await db.teamForms.bulkAdd(x.forms.map((f) => ({ ...f, scope: o.scope, createdById: me.id, updatedAt: now(), updatedBy: me.name })));
+    // A form is for other people to fill in, so an app that's just yours can't have any. A private one can't yet.
+    if (!justMe(o) && !isLocked(o.scope)) await db.teamForms.bulkAdd(x.forms.map((f) => ({ ...f, scope: o.scope, createdById: me.id, updatedAt: now(), updatedBy: me.name })));
     for (const r of x.rules) await saveRule(r);
     const a = cleanApp({ ...x.app, ...stamp, id: newRecordId(), name, icon: o.icon, boards: x.boards.map((b) => b.id) })!;
     await db.workApps.add(a);

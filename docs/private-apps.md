@@ -1,8 +1,32 @@
-# Apps only some people can read: design
+# Apps only some people can read
 
-**Status, 29 December 2026: a proposal. None of it is built.** It's step 5 of [building your own apps](app-builder.md), and it settles how that step fits with [bigger companies](groups-and-bigger-companies.md).
+**Status, 29 December 2026: step 1 is built, and experimental.** You can make a new private app with boards, items, comments and photos. Forms, approvals and recorded time don't work in one yet. Nobody outside the project has tried to break it, so don't rely on it for anything that would do real harm if it got out. It's step 5 of [building your own apps](app-builder.md), and it settles how that step fits with [bigger companies](groups-and-bigger-companies.md).
 
-A private app would be for things like grievances, pay reviews or a sale you haven't announced. Colleagues who aren't in it would never receive what's in it.
+A private app is for a few people and one subject, such as grievances, pay reviews or a sale you haven't announced. Colleagues who aren't in it never receive what's in it.
+
+## Using it
+
+You need team sync, and yourself on the team list.
+
+1. **Management → Who can see what → New group.** Name it and tick who's in it. You're in it already, and in charge of it. If you're on the simple view, **More → Show everything** brings up Management. On a shared folder or your own server, [check each person's code](field-permissions.md#using-it).
+2. **Apps and boards → New app.** Under **Who it's for**, choose **Locked for…** your group. Biscuit says who'll be able to read it, and who hasn't been let in yet.
+3. It works like any other app, with a small padlock beside its name. Nobody else sees that it's there.
+
+| To | Do this |
+| :--- | :--- |
+| Add someone | Add them to the group. They get everything in it |
+| Take someone out | Take them out of the group. It goes from their computer at their next sync, and they get nothing new |
+| Choose between two changes | If two people change the same item while apart, the later one shows, with the other beside it. Either of you can choose |
+| Get one back from a backup | It opens on your computer only. If its group has gone, make a new one and lock it for that, at the top of **Apps and boards** |
+
+**Things to know:**
+
+- **An app or board you have already can't be made private,** because colleagues have had what's in it.
+- **Put at least two people in the group.** The key is only in your browsers. If you're alone in it and lose the computer, only your backup has the app.
+- **Update everyone in the group first.** An older version doesn't show private apps.
+- **Backups aren't locked** unless [you've switched that on](encrypted-backups.md). Yours has the app in it.
+
+The rest of this page is why it works this way, and what's next.
 
 ## The short answer
 
@@ -21,7 +45,7 @@ If a company later has a folder for HR, an app could live there instead, with no
 
 ## Where things stand
 
-An app says who can open it, but that only tidies the menu. In a trial with today's code, Jo made a board for Finance and shared it through a pretend cloud. Rae isn't in Finance and can't open the board. **Her computer received all of it,** in seven kinds of record:
+An app says who can open it, but that only tidies the menu. Before private apps, in a trial, Jo made a board for Finance and shared it through a pretend cloud. Rae isn't in Finance and can't open the board. **Her computer received all of it,** in seven kinds of record:
 
 | Kind of record | What Rae had |
 | :--- | :--- |
@@ -37,18 +61,9 @@ An item on a different board, open to everyone, also had the private item's name
 
 So locking the board and its items isn't enough. The other places have to be closed too, and that's most of the work.
 
-## What it would be like
+## What was decided
 
-1. **New app → Who it's for → Only a group.** Choose a group you're in charge of, or make one. These are the groups in **Management → Who can see what**.
-2. Biscuit says who'll be able to read it, and who's still waiting for their computer to be let in.
-3. For people in the group, it's an ordinary app with a small lock beside its name.
-4. For everyone else, there's nothing. It isn't in their menu, search or totals.
-
-It would need team sync. **Just me** is still there for things nobody else should have.
-
-## To decide
-
-| # | Question | Suggested |
+| # | Question | Decision |
 | :-- | :--- | :--- |
 | 1 | Lock private apps, or give each one a folder? | **Lock them.** Folders stay for departments and branches |
 | 2 | Can one board in an app be private? | **No, the whole app or none of it.** Otherwise links and totals between its boards would give things away |
@@ -59,32 +74,31 @@ It would need team sync. **Just me** is still there for things nobody else shoul
 | 7 | What can leave the app? | **Nothing by itself.** See [below](#closing-the-other-places) |
 | 8 | If two people change the same item while apart? | **The later one shows, with the other beside it to choose from,** as for locked details |
 
-Questions 5 and 6 are the ones most worth disagreeing with.
-
 ## Closing the other places
 
-| Place | What would happen |
+| Place | What happens |
 | :--- | :--- |
 | Links to customers, jobs, suppliers and stock | They work, and are locked with the item. "On your boards" shows them only to the group |
 | Links from other boards | A board outside the app can't point at one inside it |
 | Automations | They can change items, and tell people in the group. They can't add a task, or an item to a board outside the app |
-| Approvals | Only people in the group can be asked, and the request is locked too |
-| Time records | They say "Private app", never the item's name |
-| Totals, workload, dashboards and portfolios | Worked out on each computer, so only the group sees them. If a dashboard is shared, everyone else is told it uses something they can't open, not given a wrong total |
+| Forms and approvals | Not in a private app yet. Later, only people in the group will be asked, and the request will be locked too |
+| Time records | Can't be made against a private item yet |
+| Workload and portfolios | Worked out on each computer, so only the group sees them |
+| Dashboards | Can't use a private board. The app's own front page can |
 | Photos | Their keys are on the item, so locking the item locks them |
 | Saving the app as a file | As now: the design only, and only by someone who could change the app |
 | Announcements, webhooks and the activity log | Left out |
 | Backups | In the group's own backups, readable unless [backups are encrypted](encrypted-backups.md). Never in anybody else's |
 
-Every kind of record that can point at a board item would have to say what it does with a private one. A test would fail if a new one didn't, as there is for folders.
-
-## How it would work
+## How it works
 
 - Each private app uses its group's key, locked separately for each computer of each person in the group.
-- **Every record is sealed whole:** the app, its boards, items, comments, forms and approvals. What's left outside is a random ID, the group, who wrote it and when.
+- **Every record is sealed whole:** the app, its boards, items and comments. What's left outside is a random ID, the group, who wrote it and when. Not even what kind of record it is.
 - **Each computer writes its own copy of what it changes.** Readers take the newest. The [trial for locked details](field-permissions.md#what-was-tried) showed why: with one shared copy, someone who couldn't read it could still wipe it for everyone.
+- **What arrives can only go where its key belongs.** Someone in one group can't use it to change a board outside it, or another group's. And an ordinary, unlocked record that says it's on a private board isn't shown there.
 - Sizes are rounded up, so a long item doesn't stand out.
-- Sealed records would be new kinds. An older version shouldn't show them or change them, but that has to be tried.
+- On computers in the group, the records are kept with other boards' and marked, so team sync leaves them alone. An older version doesn't know about sealed records, and leaves them as they are.
+- A change made without knowing that somebody had deleted the item brings it back, so nobody's work vanishes.
 
 ### Speed
 
@@ -96,9 +110,9 @@ Sealing 5,000 items, the most a board can hold, with ten columns filled in on ea
 | Locked, exact sizes | 0.4 s | 0.5 s | 5.0 MB |
 | Locked, rounded as locked details are | 0.6 s | 1.0 s | 14.3 MB |
 
-That was today's code, outside a browser, on a development computer. It gets the key ready again for every record. In a simpler test in Chrome that did so once, 5,000 took under 0.1 seconds each way. So time isn't the problem, but size could be. Locked details are rounded to 2 KB, which is too coarse for small items, so smaller steps need trying.
+That was measured before it was built, outside a browser, on a development computer. Private apps go up in steps of 512 bytes instead of 2 KB. With it built, sending a full board like that one took about 1.5 seconds and added 9 MB to the shared folder. A colleague's computer took about 2 seconds to take it in. Taking someone out sent the 9 MB again.
 
-**Taking someone out changes the key,** so everything is sealed and sent again. For a full board that's the whole size above, once.
+**Taking someone out changes the key,** so everything is sealed and sent again, once.
 
 ## Attacks, and what's left
 
@@ -108,11 +122,12 @@ That was today's code, outside a browser, on a development computer. It gets the
 | Changing your role or department in Biscuit | Roles have no say. Keys go to computers, by account | None known |
 | Deleting or writing over locked records | Ignored, and put back by any computer in the group that has them | It may be missing until one of those is on |
 | Making an app with the same name, to trick someone into using it | It's a separate app, and shows whose account it came from | Someone who doesn't look |
+| Someone in the group writes something false | It can't leave the app, or change anything outside it | They can change anything in it, as in any app, and could make a change look like a colleague's |
 | Someone in the group passes it on | None | Anyone who can read it can copy it |
 | A lost computer | Take it out of the group | What's already on it, unless its disk is encrypted |
 | Whoever runs your Google or Microsoft account | They can't open what's locked | They could reset a colleague's password and sign in as them |
 
-**If the only person in a group leaves or loses their computer, the app is gone,** apart from their backups. So Biscuit would ask for at least two people.
+**If the only person in a group leaves or loses their computer, the app is gone,** apart from their backups. So Biscuit asks for at least two people.
 
 **Private doesn't mean exempt.** People can still ask what you hold about them, so whoever answers those requests needs to be in the group, or to ask it. This isn't legal advice.
 
@@ -120,19 +135,23 @@ That was today's code, outside a browser, on a development computer. It gets the
 
 Each is its own pull request, and useful without the next.
 
-1. **New private apps:** boards, items, comments, photos and links out, with every place in the table above closed. Forms and approvals aren't offered yet.
+1. **New private apps** (built)**:** boards, items, comments, photos and links out, with every place in the table above closed.
 2. **Forms, approvals and time** inside the group.
 3. **A private copy** of an app you already have.
 4. **Forms from people outside the group,** who can send but not read.
 
-Steps 1 to 3 would be marked experimental until somebody outside the project has tried to break them.
+Steps 1 to 3 stay marked experimental until somebody outside the project has tried to break them.
 
-## How it would be checked
+## How it was checked
 
-- The trial above, run again: a marker word in every part of a private app, and none of them on Rae's computer or in the shared folder.
-- Someone outside the group deleting and writing over locked records many times. Nothing is ever lost.
-- People joining, leaving, being away for a month and changing computers, in a random order.
-- The version before it, sharing the same folder.
-- A full board on a phone-sized screen.
-- Each safeguard broken on purpose, to see a test fail.
-- Then two people on real Google and Microsoft accounts.
+**Tested automatically,** with whole copies of Biscuit sharing a pretend Google Drive: two people in the group, a director outside it, and someone attacking the shared folder.
+
+- A marker word went in every part of a private app: its name, boards, columns, items, comments, photos and what automations wrote. None of it was on the director's computer, in her backup, or readable in the shared folder.
+- Locked records were deleted and written over six times. Nothing was lost.
+- People were added and taken out, used a second computer, changed the same thing while apart, and restored old backups.
+- Someone in the group tried to change boards outside it. Someone taken out tried their old key, and tried sending an ordinary item with a private one's ID.
+- Each safeguard was then broken on purpose, to see a test fail.
+
+**In Chrome** (29 December 2026): three separate browsers with made-up people, sharing through a simple WebDAV server on one computer, with codes checked between them. Two were in the group. The third was a director on the version before this one, and had none of it on her computer or in the shared files. One person changed an item with no internet while the other changed it too, and chose between them afterwards. Then one was taken out, and it went from their computer. Adding the older version to the group showed nothing there, and broke nothing.
+
+**Still to do:** two people on real Google and Microsoft accounts, a real phone, and somebody outside the project trying to break it.

@@ -3,6 +3,7 @@
 // lines. One board per team, department or the whole company, plus personal
 // boards. Pure editing rules; boardStore.ts saves.
 
+import { isLocked, lockedLabel } from './privateApps';
 import { rank, scopeOf, Person } from './progression';
 
 export type ItemType = 'sticky' | 'rect' | 'ellipse' | 'text' | 'arrow' | 'pen';
@@ -141,6 +142,8 @@ export function sanitiseItems(raw: unknown): BoardItem[] {
 
 /** Who can open and edit a board. Directors can open every board. */
 export function canUseBoard(scope: BoardScope, me: Person, people: Person[]): boolean {
+  // Locked for a group (privateApps.ts). Being a director doesn't count.
+  if (scope.startsWith('locked:')) return false;
   if (scope === 'company') return true;
   if (rank(me.tier) >= 3) return true;
   if (scope.startsWith('personal:')) return Number(scope.slice(9)) === me.id;
@@ -157,6 +160,7 @@ export function canUseBoard(scope: BoardScope, me: Person, people: Person[]): bo
 export function scopeLabel(scope: BoardScope, people: Person[]): string {
   if (scope === 'company') return 'Whole company';
   if (scope.startsWith('personal:')) return 'Just me';
+  if (isLocked(scope)) return lockedLabel(scope);
   if (scope.startsWith('team:')) { const p = people.find((x) => x.id === Number(scope.slice(5))); return `${p?.name || 'A'}'s team`; }
   return `${scope} department`;
 }

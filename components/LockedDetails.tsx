@@ -104,7 +104,7 @@ export function WhoCanSee() {
     <div className="space-y-4">
       <section className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
         <h3 className="font-bold text-slate-100">Who can see what</h3>
-        <p>Make a group, then choose details that only its people can see. They’re encrypted before they leave this computer, so nobody else in your team can read them, even in the shared folder.</p>
+        <p>Make a group, then choose details that only its people can see, or make an app just for them. They’re encrypted before they leave this computer, so nobody else in your team can read them, even in the shared folder.</p>
         <ul className="list-disc space-y-1 pl-4 text-slate-400">
           <li>Anything your team has already shared stays in the shared folder, and in people’s backups. Locking only covers what’s written from now on.</li>
           <li>Whoever makes a group is in charge of it. The MD isn’t let in unless they’re added.</li>
@@ -132,10 +132,10 @@ function NewGroup({ v, busy, act }: { v: LockView; busy: boolean; act: Act }) {
   const [name, setName] = useState(''), [who, setWho] = useState<number[]>([]);
   const others = v.people.filter((p) => p.status !== 'Dormant' && p.id !== v.me!.id).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <form className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300" onSubmit={(e) => { e.preventDefault(); void act(async () => { await makeGroup(name, others.filter((p) => who.includes(p.id!))); setName(''); setWho([]); }, 'Group made. Now choose what it covers.'); }}>
+    <form className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300" onSubmit={(e) => { e.preventDefault(); void act(async () => { await makeGroup(name, others.filter((p) => who.includes(p.id!))); setName(''); setWho([]); }, 'Group made. Now choose what it covers below, or make a private app for it under Apps and boards.'); }}>
       <h3 className="flex items-center gap-1.5 font-bold text-slate-100"><Plus className="h-3.5 w-3.5" /> New group</h3>
       <label className="block space-y-1">Name<input className={input} maxLength={80} placeholder="Directors" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <fieldset className="space-y-1"><legend>People, besides you</legend>{!others.length && <p className="text-slate-400">There’s nobody else on your team list yet.</p>}{others.map((p) => <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={who.includes(p.id!)} onChange={(e) => setWho(e.target.checked ? [...who, p.id!] : who.filter((x) => x !== p.id))} /> {p.name} <span className="text-slate-500">{p.email}</span></label>)}</fieldset>
+      <fieldset className="space-y-1"><legend>People, besides you</legend>{!others.length && <p className="text-slate-400">There’s nobody else on your team list yet.</p>}{others.map((p) => <label key={p.id} className="flex min-h-6 items-center gap-2"><input type="checkbox" checked={who.includes(p.id!)} onChange={(e) => setWho(e.target.checked ? [...who, p.id!] : who.filter((x) => x !== p.id))} /> {p.name} <span className="text-slate-500">{p.email}</span></label>)}</fieldset>
       <button disabled={busy || !name.trim()} className={`${btn} bg-emerald-500 text-slate-950`}>Make the group</button>
     </form>
   );
@@ -147,7 +147,7 @@ function Group({ g, v, busy, act }: { g: LockView['groups'][number]; v: LockView
   return (
     <section aria-label={`Group: ${g.name}`} className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
       <h3 className="flex flex-wrap items-center gap-1.5 font-bold text-slate-100"><Users className="h-3.5 w-3.5" /> {g.name} <span className="font-normal text-slate-400">made by {own ? 'you' : ownerName({ owner: g.owner, name: g.members[0]?.name ?? '' }, v.people)}{accounts ? ` (${g.owner})` : ''}</span></h3>
-      <p>{covers.length ? `Covers: ${covers.map((l) => detailName(l.detail, v.fields)).join(', ')}.` : 'Doesn’t cover anything yet.'}</p>
+      <p className="break-words">{covers.length || v.apps[g.id] ? `Covers: ${[...covers.map((l) => detailName(l.detail, v.fields)), ...(v.apps[g.id] ?? []).map((n) => `the app ${n}`)].join(', ')}.` : 'Doesn’t cover anything yet.'}</p>
       {g.members.length < 2 && <p className="text-amber-200">There’s only one person in this group. If that computer is lost, only their backup has the details.</p>}
       <ul className="space-y-1.5">{groupStanding(v, g).map(({ member: m, ready, waiting }) => {
         const p = findRef(v.people, m), me = !!v.me && !!findRef([v.me], m), name = p?.name ?? m.name;
@@ -155,7 +155,7 @@ function Group({ g, v, busy, act }: { g: LockView['groups'][number]; v: LockView
           <li key={m.id} className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span><b className="text-slate-100">{name}{me ? ' (you)' : ''}</b> <span className="text-slate-400">{m.account ?? ''}{me || ready.length ? '' : waiting.length ? ' can’t see anything until you’ve checked their code' : ' hasn’t opened this version of Biscuit yet. They’ll be let in once they have'}</span>{(!p || p.status === 'Dormant') && <span className="font-semibold text-rose-300"> has left the team</span>}</span>
-              {own && !me && <button disabled={busy} className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${name} out of ${g.name}? Biscuit removes these details from their computer and they get nothing new. They could have copied what they’ve already seen.`)) void act(() => takeOutOfGroup(g.id, m), `${name} is out.`); }}>Take out</button>}
+              {own && !me && <button disabled={busy} className="font-semibold text-rose-300 hover:underline" onClick={() => { if (confirm(`Take ${name} out of ${g.name}? Biscuit removes what it covers from their computer and they get nothing new. They could have copied what they’ve already seen.`)) void act(() => takeOutOfGroup(g.id, m), `${name} is out.`); }}>Take out</button>}
             </div>
             {own && !me && waiting.map((c) => <div key={c.fp} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
               {accounts ? <p>A computer on <b>{c.account}</b> says it’s {name}’s, but you added them as {m.account ?? 'someone without an email'}. Only let it in if you’ve checked with them.</p> : <p>Ring {name} or ask in person: does their computer show <b className="font-mono">{c.code}</b>? They’ll find it in Messages, under New channel or message.</p>}
