@@ -324,11 +324,9 @@ describe('what can leave it', () => {
     expect((await sam.items('MARKPEOPLE'))!.map((i) => i.name)).toContain('MARKCOPY MARKNEW');
     await nothing(rae); expect(folder()).not.toContain('MARK');
   });
-  it('no forms, no recorded time, no dashboard, and @ only finds the group', async () => {
+  it('no dashboard, and @ only finds the group', async () => {
     const { g, app } = await make(), i = await jo.item('MARKITEM');
     await jo.on(async (me) => {
-      await expect(jo.forms.saveTeamForm(me, { id: 'f', boardId: app.boards[0], name: 'F', scope: 'company', questions: [{ field: 'txt' }], steps: [], updatedAt: '', updatedBy: '' })).rejects.toThrow(/can’t have forms/);
-      await expect(jo.time.saveTime({ employeeId: me.id, employeeName: 'Jo', date: '2026-01-01', minutes: 5, note: 'x', billable: false, on: { kind: 'item', id: i.id } })).rejects.toThrow(/private app/);
       expect((await jo.talk.addComment(me, i.id, 'MARK @Rae @Sam')).to!.map((r) => r.name)).toEqual(['Sam']);
       const r = await jo.wb.makeApp(me, jo.panels.APPS[0], SCOPE(g), { money: true }, { name: 'MARKREADY' });
       expect(r.dashboardId).toBeUndefined();
@@ -468,7 +466,7 @@ describe('less common moments', () => {
       expect(await fresh.db.privateRows.where('scope').equals(SCOPE(g)).count()).toBe(0);
     });
   });
-  it('an app from a file leaves its forms out, and an unlocked item doesn’t set off an automation', async () => {
+  it('an unlocked item doesn’t set off an automation, and an app from a file has its forms locked too', async () => {
     const { g, app } = await make();
     await jo.on(async (me) => {
       const open = await jo.apps.saveApp(me, { name: 'Open', icon: 'key', scope: 'company', boards: [{ name: 'Checks', template: 'blank' }] });
@@ -477,7 +475,7 @@ describe('less common moments', () => {
       const file = await jo.apps.saveAppFile(me, open.id);
       expect(file.text).toContain('"forms"');
       await jo.apps.addAppFile(me, file.text, { name: 'MARKFILE', icon: 'key', scope: SCOPE(g) });
-      expect(await jo.db.teamForms.count()).toBe(1);
+      expect((await jo.db.teamForms.toArray()).map((x) => x.scope).sort()).toEqual(['company', SCOPE(g)]);
       const r = jo.br.newRule(app.boards[1], { kind: 'added' }, [{ id: '1', kind: 'add', boardId: app.boards[0], name: 'MARKCOPY {{name}}' } as any]);
       await jo.br.saveRule(r as any); await jo.br.switchRule(me, r.id, true);
       await jo.db.workItems.add({ id: 'plain-item-1', boardId: app.boards[1], name: 'EVIL', values: {}, createdAt: '2026-01-01', updatedAt: '2026-01-01' });

@@ -46,6 +46,7 @@ function told(c: Clash, item?: WorkItem, board?: WorkBoard): string[] {
     return [...(o.name !== item.name ? [`Name: ${o.name}`] : []), ...board.fields.filter((f) => !f.calc && JSON.stringify(o.values[f.id]) !== JSON.stringify(item.values[f.id])).map((f) => `${f.name}: ${showValue(f, o.values[f.id]) || 'empty'}`)];
   }
   if (c.t === 'board') { const b = cleanBoard({ ...c.other, id: c.id, scope: '' }); return b ? [`Name: ${b.name}`, `Columns: ${b.fields.map((f) => f.name).join(', ') || 'none'}`] : []; }
+  if (c.t === 'form') { const o = c.other as { name?: unknown; questions?: unknown; steps?: unknown }, n = (x: unknown) => (Array.isArray(x) ? x.length : 0); return [`Name: ${String(o.name ?? '')}`, `${n(o.questions)} ${n(o.questions) === 1 ? 'question' : 'questions'}, ${n(o.steps)} to agree`]; }
   const a = cleanApp({ ...c.other, id: c.id, scope: '' });
   return a ? [`Name: ${a.name}`, `${a.boards.length} ${a.boards.length === 1 ? 'board' : 'boards'}, ${a.front.length} on the front page`] : [];
 }

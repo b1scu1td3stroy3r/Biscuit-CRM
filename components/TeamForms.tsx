@@ -12,11 +12,13 @@ import { decideApproval } from '../packages/storage/src/approvals';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { Contact, db, EmployeeProfile } from '../packages/storage/src/db';
 import { asking, askOf, canCount, formProblem, inTheWay, MAX_STEPS, Question, RANK_LABEL, readAnswers, sayWho, Step, TeamForm, Who } from '../packages/storage/src/teamForms';
-import { deleteTeamForm, FormHere, FormsData, loadForms, saveTeamForm, sendForm, Standing, standing, takeBack } from '../packages/storage/src/teamFormStore';
+import { deleteTeamForm, FormHere, FormsData, loadForms, formOn, saveTeamForm, sendForm, Standing, standing, takeBack } from '../packages/storage/src/teamFormStore';
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import { canApprove, refTo } from '../packages/storage/src/workBoardStore';
 import { Field, Ref, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
 
+import { inGroup, isLocked } from '../packages/storage/src/privateApps';
+import { ClashNote, Padlock } from './PrivateApps';
 import { Photos } from './BoardPhotos';
 import { cleanPics, picsIn } from '../packages/storage/src/boardPics';
 import { dropPics } from '../packages/storage/src/boardPicStore';
@@ -50,7 +52,7 @@ export default function TeamForms({ me, onBoards }: { me: EmployeeProfile | null
       {d.waiting.length > 0 && <div className="space-y-2"><h2 className="text-sm font-bold">Waiting for you to agree</h2>{d.waiting.map((r) => <Agree key={r.id} r={r} me={me} />)}</div>}
       <div className="space-y-2">
         {d.forms.length > 0 && <h2 className="text-sm font-bold">Fill one in</h2>}
-        <ul className="grid gap-2 sm:grid-cols-2">{d.forms.map(({ form, problem }) => <li key={form.id}><button disabled={!!problem} onClick={() => { setSaid(''); setOpen(form.id); }} className={`${card} flex h-full w-full items-start gap-3 text-left enabled:hover:border-amber-400 disabled:opacity-60`}><ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /><span><span className="block text-sm font-bold">{form.name}</span>{form.about && <span className="block text-xs text-slate-400">{form.about}</span>}{problem && <span className="block text-xs text-amber-300">Needs putting right on its board first.</span>}</span></button></li>)}</ul>
+        <ul className="grid gap-2 sm:grid-cols-2">{d.forms.map(({ form, problem }) => <li key={form.id}><button disabled={!!problem} onClick={() => { setSaid(''); setOpen(form.id); }} className={`${card} flex h-full w-full items-start gap-3 text-left enabled:hover:border-amber-400 disabled:opacity-60`}><ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" /><span><span className="block text-sm font-bold">{form.name}{isLocked(form.scope) && <> <Padlock /></>}</span>{form.about && <span className="block text-xs text-slate-400">{form.about}</span>}{problem && <span className="block text-xs text-amber-300">Needs putting right on its board first.</span>}</span></button></li>)}</ul>
         {!d.forms.length && <div className={`${card} space-y-3 text-sm`}><p>No forms yet. Make one from a board: open it, press <b>Forms</b>, and choose what to ask. Each one sent becomes an item there.</p><button onClick={onBoards} className={`${btn} bg-amber-500 text-slate-950`}>Go to Boards</button></div>}
       </div>
       {d.sent.length > 0 && <div className={card}><h2 className="text-sm font-bold">What you’ve sent</h2><ul className="mt-1 divide-y divide-slate-800 text-sm">{d.sent.map((s) => <Sent key={s.item.id} s={s} me={me} />)}</ul></div>}
@@ -95,7 +97,7 @@ export function Agree({ r, me, onDone }: { r: ApprovalRequest; me: EmployeeProfi
   const decide = async (yes: boolean) => { setBusy(true); setError(''); try { await decideApproval(r.id, me, yes, note); runBoardRules(me).catch(() => {}); onDone?.(); } catch (e) { setError(why(e)); setBusy(false); } };
   return (
     <article aria-label={r.title} className={`${card} space-y-3`}>
-      <div><h3 className="break-words text-sm font-bold">{r.title}</h3><p className="text-xs text-slate-400">From {r.requestedBy}, {uk(r.createdAt)}. {r.reasons.join(' ')}</p></div>
+      <div><h3 className="break-words text-sm font-bold">{r.title}{r.locked && <> <Padlock /></>}</h3><p className="text-xs text-slate-400">From {r.requestedBy}, {uk(r.createdAt)}. {r.reasons.join(' ')}</p></div>
       <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">{(Array.isArray(r.said) ? r.said : []).map((x, n) => <div key={n} className="min-w-0"><dt className="text-xs text-slate-400">{String(x?.q ?? '')}</dt><dd className="whitespace-pre-line break-words">{String(x?.a ?? '')}</dd></div>)}</dl>
       <Sees r={r} />
       <input aria-label="Note" className={input} maxLength={1000} placeholder="Note (needed to turn it down)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -170,21 +172,22 @@ function Answer({ f, text, name, help, v, put, people, contacts, list, bad, onEr
 /** The forms for one board, and making or changing them. */
 export function BoardForms({ me, board, people, scopes }: { me: EmployeeProfile; board: WorkBoard; people: EmployeeProfile[]; scopes: BoardScope[] }) {
   const [forms, setForms] = useState<TeamForm[]>([]), [edit, setEdit] = useState<TeamForm | null>(null), [error, setError] = useState('');
-  useEffect(() => { const s = liveQuery(() => db.teamForms.where('boardId').equals(board.id).toArray()).subscribe({ next: setForms, error: () => {} }); return () => s.unsubscribe(); }, [board.id]);
+  useEffect(() => { const s = liveQuery(() => db.teamForms.where('boardId').equals(board.id).toArray()).subscribe({ next: (l) => setForms(l.filter((f) => formOn(f, board))), error: () => {} }); return () => s.unsubscribe(); }, [board.id, board.scope]); // eslint-disable-line react-hooks/exhaustive-deps
   if (board.scope.startsWith('personal:')) return <p className={`${card} text-sm text-slate-300`}>This board is only yours. Share it first, under Columns, and then you can make a form for it.</p>;
   if (edit) return <FormEditor me={me} board={board} people={people} scopes={scopes} start={edit} onClose={() => setEdit(null)} />;
   const fresh = (): TeamForm => ({ id: newRecordId(), boardId: board.id, name: '', scope: board.scope, questions: [], steps: [], updatedAt: '', updatedBy: '' });
   return (
     <section aria-label="Forms for this board" className={`${card} space-y-3`}>
-      <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-bold">Forms</h3><p className="text-xs text-slate-400">A quick way for people to add to this board, even if they can’t open it. They fill them in under Forms, which works well on a phone.</p></div><button onClick={() => setEdit(fresh())} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New form</button></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-bold">Forms</h3><p className="text-xs text-slate-400">{isLocked(board.scope) ? 'A quick way to add to this board. This app is private, so only its group can fill them in, agree them or see that they’re there.' : 'A quick way for people to add to this board, even if they can’t open it. They fill them in under Forms, which works well on a phone.'}</p></div><button onClick={() => setEdit(fresh())} className={`${btn} bg-amber-500 text-slate-950`}><Plus className="h-4 w-4" /> New form</button></div>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      <ul className="divide-y divide-slate-800 text-sm">{forms.map((f) => { const bad = formProblem(f, board); return <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{f.name}</b><span className="block text-xs text-slate-400">{f.questions.length} {f.questions.length === 1 ? 'question' : 'questions'}, for {scopeLabel(f.scope, people)}{f.steps.length ? `. Agreed by ${f.steps.map((s) => sayWho(s.who).toLowerCase()).join(', then ')}` : ''}</span>{bad && <span className="block text-xs text-amber-300">{bad}</span>}</span><span className="flex gap-2"><button onClick={() => setEdit(f)} className={quiet}>Change</button><button aria-label={`Delete ${f.name}`} onClick={() => { if (confirm(`Delete “${f.name}”? What’s been sent stays on the board.`)) deleteTeamForm(me, f.id).catch((e) => setError(why(e))); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button></span></li>; })}</ul>
+      <ul className="divide-y divide-slate-800 text-sm">{forms.map((f) => { const bad = formProblem(f, board); return <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{f.name}</b>{isLocked(board.scope) && <ClashNote id={f.id} />}<span className="block text-xs text-slate-400">{f.questions.length} {f.questions.length === 1 ? 'question' : 'questions'}, for {scopeLabel(f.scope, people)}{f.steps.length ? `. Agreed by ${f.steps.map((s) => sayWho(s.who).toLowerCase()).join(', then ')}` : ''}</span>{bad && <span className="block text-xs text-amber-300">{bad}</span>}</span><span className="flex gap-2"><button onClick={() => setEdit(f)} className={quiet}>Change</button><button aria-label={`Delete ${f.name}`} onClick={() => { if (confirm(`Delete “${f.name}”? What’s been sent stays on the board.`)) deleteTeamForm(me, f.id).catch((e) => setError(why(e))); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button></span></li>; })}</ul>
     </section>
   );
 }
 
-function FormEditor({ me, board, people, scopes, start, onClose }: { me: EmployeeProfile; board: WorkBoard; people: EmployeeProfile[]; scopes: BoardScope[]; start: TeamForm; onClose: () => void }) {
+function FormEditor({ me, board, people: everyone, scopes, start, onClose }: { me: EmployeeProfile; board: WorkBoard; people: EmployeeProfile[]; scopes: BoardScope[]; start: TeamForm; onClose: () => void }) {
   const [f, setF] = useState(start), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const people = isLocked(board.scope) ? everyone.filter((p) => inGroup(board.scope, p)) : everyone;
   const set = (p: Partial<TeamForm>) => setF((x) => ({ ...x, ...p })), field = (id: string) => board.fields.find((x) => x.id === id);
   const setQ = (id: string, p: Partial<Question>) => set({ questions: f.questions.map((q) => (q.field === id ? { ...q, ...p } : q)) }), setS = (id: string, p: Partial<Step>) => set({ steps: f.steps.map((s) => (s.id === id ? { ...s, ...p } : s)) });
   const move = (n: number, by: number) => { const l = [...f.questions]; [l[n], l[n + by]] = [l[n + by], l[n]]; set({ questions: l }); };
@@ -198,7 +201,7 @@ function FormEditor({ me, board, people, scopes, start, onClose }: { me: Employe
       <h3 className="text-sm font-bold">{start.name ? `Change ${start.name}` : 'New form'}</h3>
       <div className="grid gap-3 text-xs text-slate-300 sm:grid-cols-2">
         <label className="space-y-1">Name<input className={small} maxLength={80} placeholder="Daily van check" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label className="space-y-1">Who can fill it in<select className={small} value={f.scope} onChange={(e) => set({ scope: e.target.value })}>{[...new Set([f.scope, ...scopes.filter((s) => !s.startsWith('personal:'))])].map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
+        <label className="space-y-1">Who can fill it in<select className={small} value={f.scope} onChange={(e) => set({ scope: e.target.value })}>{(isLocked(board.scope) ? [board.scope] : [...new Set([f.scope, ...scopes.filter((s) => !s.startsWith('personal:'))])]).map((s) => <option key={s} value={s}>{scopeLabel(s, people)}</option>)}</select></label>
         <label className="space-y-1">What it’s for (optional)<input className={small} maxLength={300} value={f.about ?? ''} onChange={(e) => set({ about: e.target.value })} /></label>
         <label className="space-y-1">Ask for a title (optional)<input className={small} maxLength={100} placeholder="What do you need? Empty uses their name and the day" value={f.title ?? ''} onChange={(e) => set({ title: e.target.value })} /></label>
       </div>
@@ -219,7 +222,7 @@ function FormEditor({ me, board, people, scopes, start, onClose }: { me: Employe
       </div>
       <div className="space-y-2 border-t border-slate-800 pt-3 text-xs">
         <h4 className="font-bold">Who has to agree it (optional)</h4>
-        <p className="text-slate-400">One after another, each a different person, and never whoever sent it.</p>
+        <p className="text-slate-400">One after another, each a different person, and never whoever sent it.{isLocked(board.scope) ? ' Only people in the group can be asked.' : ''}</p>
         {f.steps.map((s, n) => <div key={s.id} className="flex flex-wrap items-center gap-2"><span className="w-4 text-slate-500">{n + 1}.</span>
           <select aria-label={`Step ${n + 1}: who`} className={`${small} !w-auto`} value={s.who.kind === 'rank' ? `rank${s.who.rank}` : s.who.kind} onChange={(e) => { const k = e.target.value; if (k === 'manager') setS(s.id, { who: { kind: 'manager' } }); else if (k.startsWith('rank')) setS(s.id, { who: { kind: 'rank', rank: Number(k.slice(4)) as 1 } }); else if (people[0]) person(s.id, String(people[0].id)); }}><option value="manager">Their manager</option>{([1, 2, 3] as const).map((r) => <option key={r} value={`rank${r}`}>{RANK_LABEL[r]}</option>)}<option value="person">Someone in particular</option></select>
           {s.who.kind === 'person' && <select aria-label={`Step ${n + 1}: person`} className={`${small} !w-auto`} value={String(pid(s.who) ?? '')} onChange={(e) => person(s.id, e.target.value)}>{pid(s.who) == null && <option value="">{s.who.person.name} (left)</option>}{people.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}</select>}

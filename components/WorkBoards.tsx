@@ -227,7 +227,7 @@ function BoardView({ me, d, board, items, first, error, act, onBack, onDesign, o
         <div className="flex flex-wrap gap-2">
           <button onClick={() => downloadCsv(toRows(board, shown), `${board.name.replace(/[^\w -]/g, '').trim() || 'board'}.csv`)} className={quiet}><Download className="h-3.5 w-3.5" /> Spreadsheet</button>
           {canDesign(board, me) && <button aria-pressed={rules} onClick={() => setRules(!rules)} className={rules ? `${btn} bg-slate-200 text-slate-950` : quiet}><Zap className="h-3.5 w-3.5" /> Automations</button>}
-          {canDesign(board, me) && !isLocked(board.scope) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
+          {canDesign(board, me) && <button aria-pressed={forms} onClick={() => setForms(!forms)} className={forms ? `${btn} bg-slate-200 text-slate-950` : quiet}><ClipboardList className="h-3.5 w-3.5" /> Forms</button>}
           {canDesign(board, me) && <button onClick={onDesign} className={quiet}><Settings2 className="h-3.5 w-3.5" /> Columns</button>}
           {canDesign(board, me) && <button aria-label="Delete board" onClick={async () => { if (confirm(`Delete “${board.name}” and its ${items.length} ${items.length === 1 ? 'item' : 'items'}${board.scope.startsWith('personal:') ? '' : isLocked(board.scope) ? ', for everyone in the group' : ', for everyone'}? This can’t be undone.`) && await act(() => deleteWorkBoard(me, board.id))) onBack(); }} className={quiet}><Trash2 className="h-3.5 w-3.5" /></button>}
         </div>
@@ -437,7 +437,7 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
         {wrong.length > 0 && <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-200">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
         {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}<OpenRow f={f} item={item} d={d} /></div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
-        {!board.scope.startsWith('personal:') && !isLocked(board.scope) && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
+        {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
         <p className="text-xs text-slate-500">{item.createdBy ? `Added by ${item.createdBy}` : 'Added'} on {item.createdAt.slice(0, 10).split('-').reverse().join('/')}{isDone(board, item) ? '. Finished.' : '.'} Changes save as you go.</p>
         <button onClick={async () => { if (confirm(`Delete “${item.name}”? This can’t be undone.`) && await act(() => deleteItem(me, item.id))) onClose(); }} className={`${quiet} text-rose-300`}><Trash2 className="h-3.5 w-3.5" /> Delete item</button>
@@ -458,7 +458,7 @@ function OpenRow({ f, item, d }: { f: Field; item: WorkItem; d: Data }) {
 function TimeSpent({ me, board, item, act }: { me: EmployeeProfile; board: WorkBoard; item: WorkItem; act: Act }) {
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [form, setForm] = useState({ time: '', note: '' });
-  useEffect(() => { const s = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: (all) => setEntries(all.filter((e) => { const on = onOf(e); return on?.kind === 'item' && on.id === item.id; }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))), error: () => {} }); return () => s.unsubscribe(); }, [item.id]);
+  useEffect(() => { const s = liveQuery(() => db.timeEntries.toArray()).subscribe({ next: (all) => setEntries(all.filter((e) => { const on = onOf(e); return on?.kind === 'item' && on.id === item.id && e.locked === item.locked; }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))), error: () => {} }); return () => s.unsubscribe(); }, [item.id, item.locked]);
   const minutes = entries.reduce((t, e) => t + e.minutes, 0), planned = plannedOn(board, item), spent = Math.round((minutes / 60) * 10) / 10, over = planned !== undefined && spent > planned;
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -469,7 +469,7 @@ function TimeSpent({ me, board, item, act }: { me: EmployeeProfile; board: WorkB
       <h3 className="text-sm font-bold">Time spent <span className={`font-normal ${over ? 'text-amber-200' : 'text-slate-400'}`}>({spent} h{planned !== undefined ? ` of ${planned} h estimated${over ? ', over' : ''}` : ', no estimate'})</span></h3>
       {entries.length > 0 && <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-300">{entries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{e.date.split('-').reverse().join('/')}, {e.employeeName}{e.note !== item.name ? `: ${e.note}` : ''}</span><b className="tabular-nums">{showTime(e.minutes)}</b></li>)}</ul>}
       <form onSubmit={add} className="flex gap-2"><input aria-label="Time spent today" className={`${input} !w-24 !py-1.5`} placeholder="1:30" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /><input aria-label="What you did" className={`${input} !py-1.5`} maxLength={200} placeholder="What you did (optional)" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /><button disabled={!form.time.trim()} className={quiet}>Add</button></form>
-      <p className="text-xs text-slate-500">Adds to your own time for today, not billed. For another day, or to bill it, use Time in the Employee Hub or Finance.</p>
+      <p className="text-xs text-slate-500">{item.locked ? 'Only the group can see this time, and it can’t be billed. For another day, use Time in the Employee Hub or Finance.' : 'Adds to your own time for today, not billed. For another day, or to bill it, use Time in the Employee Hub or Finance.'}</p>
     </section>
   );
 }

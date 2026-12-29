@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Forms, approvals and time in private apps** (29 December 2026, experimental)
+- Boards in a private app can have forms. Only its group can fill them in, agree them or see that they're there. ([guide](docs/private-apps.md))
+- Requests to agree something, with the answers, are encrypted for the group. Directors outside it aren't asked.
+- If two people decide at the same moment and one says no, it counts as turned down.
+- You can record time on a private item. Only the group sees it, and it can't be billed or put against a customer.
+- Everyone in the group needs this version to see forms, requests and time.
+
 **Private apps** (29 December 2026, experimental)
 - Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
 - The groups are the ones in **Management → Who can see what**. Taking someone out removes the app from their computer.

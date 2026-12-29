@@ -12,6 +12,7 @@ import { appOf, AppIcon, boardsIn, cleanApp, cleanFront, FrontTile, justMe, MAX_
 import { inCharge, inGroup, isLocked, knowGroups } from './privateApps';
 import type { BoardScope } from './whiteboard';
 import { cleanTeamForm, TeamForm } from './teamForms';
+import { formOn } from './teamFormStore';
 import { cleanBoard, fromTemplate, TEMPLATES, WorkBoard } from './workBoards';
 import { canApprove, canOpen, shareBoard } from './workBoardStore';
 
@@ -143,7 +144,7 @@ export async function saveAppFile(me: EmployeeProfile, id: string): Promise<{ te
   const [boards, forms, rules] = await Promise.all([db.workBoards.bulkGet(app.boards), db.teamForms.toArray(), db.settings.get(RULES_KEY)]);
   const mine = boards.map(cleanBoard).filter((b): b is WorkBoard => !!b);
   if (!mine.length) throw new Error('There’s nothing in this app to save yet.');
-  const { file, left } = packApp(app, mine, forms.map(cleanTeamForm).filter((f): f is TeamForm => !!f), cleanRules(rules?.value));
+  const { file, left } = packApp(app, mine, forms.map(cleanTeamForm).filter((f): f is TeamForm => !!f && formOn(f, app)), cleanRules(rules?.value));
   return { text: JSON.stringify(file, null, 1), name: `${app.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'App'}.${APP_FORMAT}.json`, left };
 }
 
@@ -157,8 +158,8 @@ export async function addAppFile(me: EmployeeProfile, text: string, o: { name: s
     const taken = new Set((await db.workBoards.toArray()).map((b) => String(b.name ?? '').trim().toLowerCase())), free = (n: string) => { let out = n; for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${n.slice(0, 76)} ${i}`; taken.add(out.toLowerCase()); return out; };
     const stamp = { scope: o.scope, createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name };
     await db.workBoards.bulkAdd(x.boards.map((b) => toStore({ ...b, ...stamp, name: free(b.name), app: name })));
-    // A form is for other people to fill in, so an app that's just yours can't have any. A private one can't yet.
-    if (!justMe(o) && !isLocked(o.scope)) await db.teamForms.bulkAdd(x.forms.map((f) => ({ ...f, scope: o.scope, createdById: me.id, updatedAt: now(), updatedBy: me.name })));
+    // A form is for other people to fill in, so an app that's just yours can't have any.
+    if (!justMe(o)) await db.teamForms.bulkAdd(x.forms.map((f) => ({ ...f, scope: o.scope, createdById: me.id, updatedAt: now(), updatedBy: me.name })));
     for (const r of x.rules) await saveRule(r);
     const a = cleanApp({ ...x.app, ...stamp, id: newRecordId(), name, icon: o.icon, boards: x.boards.map((b) => b.id) })!;
     await db.workApps.add(a);
