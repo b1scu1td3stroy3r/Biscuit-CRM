@@ -3,6 +3,7 @@
 // Dashboards made of tiles: money, stock, delivery, team and customers side by
 // side, plus charts of any board. For managers, Finance and the MD.
 
+import { isLocked } from '../packages/storage/src/privateApps';
 import { useCosts } from './useCosts';
 import { useInMoney } from './InMoney';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -41,7 +42,7 @@ export default function Dashboards({ me, money, first: opening, onGo }: { onGo?:
     const s = liveQuery(async (): Promise<Data> => {
       const [quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, people, leave, tasks, boards, saved, setup, documents, posts] = await Promise.all([
         db.quotes.toArray(), db.invoices.toArray(), db.contacts.toArray(), db.table('dispatchOrders').toArray(), db.jobs.toArray(), db.recurringInvoices.toArray(), db.journalEntries.toArray(), db.inventory.toArray(),
-        db.customerTickets.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), loadWorkBoards(me), db.settings.get(DASH_KEY), loadStructure(), db.documents.toArray(), onGo?.('social') ? db.socialPosts.toArray() : []]);
+        db.customerTickets.toArray(), db.employees.toArray(), db.leaveRequests.toArray(), db.tasks.toArray(), loadWorkBoards(me).then((l) => l.filter((b) => !isLocked(b.board.scope))), db.settings.get(DASH_KEY), loadStructure(), db.documents.toArray(), onGo?.('social') ? db.socialPosts.toArray() : []]);
       const mine = people.find((p) => p.id === me.id), team = [...(mine ? [mine] : []), ...scopeOf(me, people)].filter((p) => p.status !== 'Dormant'), ids = new Set(team.map((p) => p.id));
       return { quotes, invoices, contacts, orders, jobs, repeats, ledger, stock, tickets, boards, team, leave, targets: setup.tickets, documents: documents.flatMap((x) => cleanDoc(x) ?? []), posts, saved: cleanDashboards(saved?.value), work: collectWork({ people, jobs, tasks, boards, find: (r) => findRef(people, r) }).filter((w) => w.personId != null && ids.has(w.personId)) };
     }).subscribe({ next: setD, error: () => setFailed(true) });

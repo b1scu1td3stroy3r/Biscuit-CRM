@@ -4,6 +4,7 @@
 // first, and nothing's made until they say so.
 
 import React, { useState } from 'react';
+import { isLocked } from '../packages/storage/src/privateApps';
 import { FileUp } from 'lucide-react';
 import { MAX_APP_FILE, openApp, Opened } from '../packages/storage/src/appFile';
 import { newRecordId } from '../packages/storage/src/contract/ids';
@@ -59,7 +60,7 @@ export function AppFromFile({ me, people, scopes, from, onClose }: { me: Employe
         <h3 className="font-bold">What’s in it</h3>
         {app.about && <p className="break-words text-xs text-slate-300">{app.about}</p>}
         <ul className="space-y-2">{boards.map((b) => <li key={b.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-3"><b className="break-words">{b.name}</b><span className="block break-words text-xs text-slate-400">{[...b.fields.map((f) => `${f.name} (${FIELD_LABEL[f.type].replace(/ \(.*/, "").toLowerCase()})`), ...(b.sums ?? []).map((s) => `${s.name} (worked out)`)].join(', ') || 'Just a name for each item'}</span></li>)}</ul>
-        {forms.length > 0 && <p className="break-words text-xs text-slate-300"><b>Forms:</b> {forms.map((f) => f.name).join(', ')}.{mine ? ' These won’t be added, because an app that’s just for you can’t have forms.' : ''}</p>}
+        {forms.length > 0 && <p className="break-words text-xs text-slate-300"><b>Forms:</b> {forms.map((f) => f.name).join(', ')}.{mine ? ' These won’t be added, because an app that’s just for you can’t have forms.' : isLocked(scope) ? ' These won’t be added, because a private app can’t have forms yet.' : ''}</p>}
         {rules.length > 0 && <p className="text-xs text-slate-300"><b>Automations:</b> {rules.length}, switched off. Look at each one before you switch it on.</p>}
         {left.length > 0 && <div className="text-xs text-amber-200"><p className="font-bold">Left out</p><ul className="list-disc pl-5">{left.map((l) => <li key={l} className="break-words">{l}</li>)}</ul></div>}
       </div>

@@ -11,6 +11,7 @@ import { loadStructure } from './approvals';
 import { newRecordId } from './contract/ids';
 import { accept, assign, claimsOn, Detail, fieldOf, followRules, ignore, COST, isDetail, Lock, LOCK_BEHIND, LOCK_BOOK, LOCK_GROUPS, LockBook, LockedValue, Locks, locksOf, loadBook, MAX_NOTE, NOTE, ownDetail, strip, valueId, loadLocks } from './locks';
 import { chatKey, CHECKED_KEY, member, meRef, samePerson, self, TEAM_KEY, teamAccount, whoAmI } from './messageStore';
+import { isLocked, lockedScope } from './privateApps';
 import { cantRead, OWN_ON, OwnField, OwnOn, OwnValue, ownValue } from './ownFields';
 import { OWN_TABLE } from './ownFieldStore';
 import { COSTS, costsOn, stripAll, withCosts } from './costs';
@@ -48,12 +49,16 @@ export interface LockView {
   fields: OwnField[];
   /** How many of each this computer holds. */
   held: Record<Detail, number>;
+  /** The names of each group's private apps, by group. */
+  apps: Record<string, string[]>;
 }
 export async function loadLockView(): Promise<LockView> {
   const [people, groups, book, behind, team, checked, setup, rows] = await Promise.all([db.employees.toArray(), groupList(), loadBook(), setting(LOCK_BEHIND), setting(TEAM_KEY), setting(CHECKED_KEY), loadStructure(), db.lockedValues.toArray()]);
+  const apps: Record<string, string[]> = {};
+  for (const a of await db.workApps.toArray()) if (isLocked(a.scope)) { const id = a.scope.slice(lockedScope({ id: '' }).length); apps[id] = [...(apps[id] ?? []), String(a.name)]; }
   const held: Record<Detail, number> = {};
   for (const r of rows) held[r.detail] = (held[r.detail] ?? 0) + 1;
-  return { me: whoAmI(people) ?? null, account: (team as Team)?.account ?? '', people, groups, locks: [...locksOf(book).values()], claims: claimsOn(book), behind: behind ?? null, team: team ?? null, checked: Array.isArray(checked) ? checked : [], fields: setup.ownFields ?? [], held };
+  return { me: whoAmI(people) ?? null, account: (team as Team)?.account ?? '', people, groups, locks: [...locksOf(book).values()], claims: claimsOn(book), behind: behind ?? null, team: team ?? null, checked: Array.isArray(checked) ? checked : [], fields: setup.ownFields ?? [], held, apps };
 }
 export const detailName = (d: Detail, fields: OwnField[]) => { if (d === NOTE) return 'Private note on customers'; if (d === COST) return 'What things cost you, and margins'; const f = fields.find((x) => x.id === fieldOf(d)); return f ? `${f.label} (${OWN_ON[f.on].toLowerCase()})` : 'A field that’s no longer in use'; };
 /** Who to ask. The name comes from the team list if the account's on it, because anyone can call themselves anything. */
@@ -260,7 +265,7 @@ async function sweep(locks: Locks, groups: Groups, fp: string, hashes?: { before
 }
 
 /** Runs with each team sync, after colleagues' changes are in and before they reach the records. */
-export async function followLocks(engine: SyncEngine, spaceId: string, writes: boolean, specs: TableSpec[], ix?: RefIndex): Promise<{ locks: Locks; changed: boolean; /** Costs by record, for someone who can see them. */ costs?: Map<string, unknown> }> {
+export async function followLocks(engine: SyncEngine, spaceId: string, writes: boolean, specs: TableSpec[], ix?: RefIndex): Promise<{ locks: Locks; changed: boolean; /** Costs by record, for someone who can see them. */ costs?: Map<string, unknown>; /** Who's here, for private apps. */ team: { account: string; computers: Computer[]; fp: string } }> {
   let changed = writes && sayReady(engine, spaceId);
   const people = await db.employees.toArray(), me = whoAmI(people), key = await chatKey().catch(() => null), was = locksOf(await loadBook());
   let account = engine.authorOf({ spaceId, version: null }).toLowerCase(), computers: Computer[] = [];
@@ -332,5 +337,5 @@ export async function followLocks(engine: SyncEngine, spaceId: string, writes: b
   engine.clean = (type, d) => (locks.size ? stripAll(type, d, locks) : d);
   const mine: Locks = new Map([...locks].filter(([, l]) => l.owner === account));
   if (writes && cleanShared(engine, spaceId, mine, (type, d) => stripAll(type, d, mine))) changed = true;
-  return { locks, changed, costs: await costsByRecord(locks, groups) };
+  return { locks, changed, costs: await costsByRecord(locks, groups), team: { account, computers, fp: me?.id != null && key ? key.fp : '' } };
 }

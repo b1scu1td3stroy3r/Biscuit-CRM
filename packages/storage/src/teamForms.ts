@@ -5,6 +5,7 @@
 // it. Some need agreeing first, by several people in turn. Rules only; saving is
 // in teamFormStore.ts.
 
+import { isLocked } from './privateApps';
 import type { ApprovalRequest } from './approvals';
 import type { EmployeeProfile } from './db';
 import { approversFor, ApproverRank } from './businessStructure';
@@ -61,7 +62,7 @@ export function cleanStep(x: any): Step | null {
 }
 /** A form from a colleague's computer. Null if any step can't be read: a missing step would let something through. */
 export function cleanTeamForm(x: any): TeamForm | null {
-  if (!x || typeof x !== 'object' || !goodId(x.id) || !goodId(x.boardId) || typeof x.scope !== 'string' || x.scope.startsWith('personal:')) return null;
+  if (!x || typeof x !== 'object' || !goodId(x.id) || !goodId(x.boardId) || typeof x.scope !== 'string' || x.scope.startsWith('personal:') || isLocked(x.scope)) return null;
   const raw = Array.isArray(x.steps) ? x.steps : x.steps == null ? [] : null, steps = raw?.map(cleanStep);
   if (!steps || steps.some((s: Step | null) => !s) || steps.length > MAX_STEPS) return null;
   const seen = new Set<string>();
@@ -77,6 +78,7 @@ export const askOf = (q: Question, f: Field) => q.ask || f.name;
 
 /** What has to be put right before it can be used, or null. */
 export function formProblem(form: TeamForm, b: Pick<WorkBoard, 'fields' | 'scope'>): string | null {
+  if (isLocked(b.scope)) return 'A private app can’t have forms yet.';
   if (b.scope.startsWith('personal:')) return 'This board is only yours. Share it before you make a form for it.';
   if (!form.name.trim() || form.name === 'Untitled form') return 'Give the form a name.';
   const asked = form.questions.filter((q) => fieldOf(b, q.field));

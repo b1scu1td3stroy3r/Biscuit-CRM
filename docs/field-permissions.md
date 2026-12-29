@@ -65,7 +65,7 @@ So there are only two real protections: **don't send it**, which needs a separat
 | 5 | What about what's already been shared? | **Say plainly that it can't be taken back,** and suggest a new space if it matters |
 | 6 | What if a colleague's Biscuit is out of date? | **A detail can't be locked until every computer used in the last 30 days is up to date** |
 | 7 | Can a detail be visible to all, but changed by a few? | **Yes, as a later step.** It's weaker, and the screen should say so |
-| 8 | Hiding whole customers from some people? | **Not with this.** It needs separate spaces, and a design of its own |
+| 8 | Hiding whole customers from some people? | **Not with this.** It needs separate spaces, and a design of its own. A whole app can be locked: see [private apps](private-apps.md) |
 
 ## How it goes
 

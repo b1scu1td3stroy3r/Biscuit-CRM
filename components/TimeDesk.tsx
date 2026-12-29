@@ -4,6 +4,7 @@
 // it is in Finance → Invoices, where unbilled time becomes a draft invoice.
 
 import React, { useEffect, useState } from 'react';
+import { isLocked } from '../packages/storage/src/privateApps';
 import { liveQuery } from 'dexie';
 import { Pause, Play, Trash2 } from 'lucide-react';
 import { dayHere, locale, taxWord } from '../packages/storage/src/country';
@@ -35,7 +36,7 @@ export default function TimeDesk({ me }: { me: EmployeeProfile }) {
     const s = liveQuery(() => Promise.all([db.tasks.toArray(), loadWorkBoards(me)])).subscribe({
       next: ([tasks, boards]) => setWork([
         { group: 'Your tasks', items: tasks.filter((t) => (t.assignee || '').trim().toLowerCase() === me.name.trim().toLowerCase()).map((t) => ({ key: `task:${t.id}`, name: t.title, done: t.status === 'Done' })) },
-        ...boards.filter(({ board }) => !board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc)).map(({ board, items }) => ({ group: board.name, items: items.map((i) => ({ key: `item:${i.id}`, name: i.name, done: isDone(board, i) })) })),
+        ...boards.filter(({ board }) => !board.scope.startsWith('personal:') && !isLocked(board.scope) && board.fields.some((f) => f.type === 'hours' && !f.calc)).map(({ board, items }) => ({ group: board.name, items: items.map((i) => ({ key: `item:${i.id}`, name: i.name, done: isDone(board, i) })) })),
       ]),
       error: () => {},
     });

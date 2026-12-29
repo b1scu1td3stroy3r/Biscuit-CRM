@@ -11,6 +11,7 @@ import { AppChoices, BoardApp, planApp } from './boardApps';
 import { cleanDashboards, DASH_KEY, MAX_DASHBOARDS, starter } from './dashboards';
 import { cleanApp, startFront, WorkApp } from './ownApps';
 import { checkGroup, checkRoom } from './ownAppStore';
+import { inGroup, isLocked, isOn, knowGroups } from './privateApps';
 import { rank } from './progression';
 import { BoardScope, canUseBoard } from './whiteboard';
 import { toStore } from './boardLinks';
@@ -21,10 +22,13 @@ import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, M
 
 const now = () => new Date().toISOString();
 const isPersonal = (scope: BoardScope) => scope.startsWith('personal:');
+/** Goes on whatever's on the board, so team sync knows not to send it as it is. */
+export const marks = (scope: BoardScope): { personal?: true; locked?: string } => (isPersonal(scope) ? { personal: true } : isLocked(scope) ? { locked: scope } : {});
 const top = (me: EmployeeProfile) => rank(me.tier) >= 3 || me.department === 'MD';
 
-/** Directors see every shared board. A personal one is only ever its owner's. */
+/** Directors see every shared board. A personal one is only ever its owner's, and a locked one its group's. */
 export function canOpen(scope: BoardScope, me: EmployeeProfile, people: EmployeeProfile[]): boolean {
+  if (isLocked(scope)) return inGroup(scope, me);
   if (isPersonal(scope)) return scope === `personal:${me.id}`;
   return top(me) || canUseBoard(scope, me, people);
 }
@@ -39,11 +43,12 @@ const needsManager = (f: Field, v: unknown, me: EmployeeProfile) => { const o = 
 
 /** The boards this person can open, with their items, and the columns that work something out. For showing: saving starts from what's stored. */
 export async function loadWorkBoards(me: EmployeeProfile): Promise<{ board: WorkBoard; items: WorkItem[] }[]> {
+  await knowGroups();
   const [boards, items, people] = await Promise.all([db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray()]);
   const by = new Map<string, WorkItem[]>();
   for (const i of items) by.set(i.boardId, [...(by.get(i.boardId) ?? []), i]);
   return workOut(boards.map(cleanBoard).filter((b): b is WorkBoard => !!b && canOpen(b.scope, me, people))
-    .map((board) => ({ board, items: (by.get(board.id) ?? []).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) }))
+    .map((board) => ({ board, items: (by.get(board.id) ?? []).filter((i) => isOn(board.scope, i)).map((i) => cleanItem(i, board.fields)).filter((i): i is WorkItem => !!i) }))
     .sort((a, b) => a.board.name.localeCompare(b.board.name)), new Date().toLocaleDateString('sv-SE'));
 }
 
@@ -64,6 +69,9 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     if (!canOpen(d.scope, me, await db.employees.toArray())) throw new Error('You can’t make a board for that group.');
     const was = id ? await open(id, me) : undefined;
     if (was && !canDesign(was, me)) throw new Error('Only the person who made this board, or a manager, can change it.');
+    if ((isLocked(d.scope) || isLocked(was?.scope)) && was?.scope !== d.scope) throw new Error(was ? (isLocked(was.scope) ? 'This board is in a private app, so who it’s for can’t change.' : 'A board you have already can’t be locked, because colleagues have had what’s on it.') : 'Make a private board from its app.');
+    // The names of what it points at would go with it, to people who can't open them.
+    if (!isLocked(d.scope)) for (const x of [...fields.map((f) => f.boardId), ...(d.sums ?? was?.sums ?? []).map((x) => (x.kind === 'linked' ? x.board : undefined))]) if (x && isLocked((await db.workBoards.get(x))?.scope)) throw new Error('That board is in a private app, so a board outside it can’t point at it.');
     // Colleagues already have a shared board, so it can't be taken back by calling it personal.
     if (was && isPersonal(d.scope) && !isPersonal(was.scope)) throw new Error('This board is already shared, so it can’t become a personal one. Make a new board instead.');
     // Otherwise whoever made the board could switch the lock off, approve their own, and switch it back.
@@ -113,7 +121,8 @@ export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardSc
     await db.workBoards.bulkAdd(plan.boards.map(toStore));
     const own = cleanApp({ id: newRecordId(), name: plan.boards[0].app, about: app.about, icon: o.icon ?? app.icon, scope, boards: plan.boards.map((b) => b.id), front: startFront(plan.boards, newRecordId, plan.charts), createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name })!;
     await db.workApps.add(own);
-    if (!dashboard) return { app: own, boards: plan.boards };
+    // A dashboard can be shared, and it would have the app's name.
+    if (!dashboard || isLocked(scope)) return { app: own, boards: plan.boards };
     const saved = cleanDashboards((await db.settings.get(DASH_KEY))?.value);
     // The one everybody starts with is only kept once it's changed, so keep it now or it would vanish.
     const all = saved.length ? saved : [starter(dashboard.money, newRecordId)];
@@ -148,7 +157,7 @@ export async function addItem(me: EmployeeProfile, boardId: string, name: string
     for (const f of b.fields) needsManager(f, values[f.id], me);
     const item = cleanItem({ id: newRecordId(), boardId, name: name.trim(), values: { ...(start ? { [first!.id]: start.id } : {}), ...values }, createdBy: me.name, createdAt: now(), updatedAt: now() }, b.fields)!;
     if (!o.unchecked) await insist(b, item, (more) => addItem(me, boardId, name, { ...values, ...more } as WorkItem['values']));
-    if (isPersonal(b.scope)) item.personal = true;
+    Object.assign(item, marks(b.scope));
     await db.workItems.add(item);
     return item;
   });
@@ -189,7 +198,7 @@ export async function setItem(me: EmployeeProfile, itemId: string, change: { nam
     const kept = new Set(picsIn(values).map((p) => p.id));
     await dropPics(picsIn(i.values).filter((p) => !kept.has(p.id)));
     // Who said yes, kept where everyone on the board can see it.
-    for (const text of agreed) await db.workComments.add({ id: newRecordId(), boardId: b.id, itemId, by: { id: 'approval', name: me.name }, text, at: now(), ...(isPersonal(b.scope) ? { personal: true } : {}) });
+    for (const text of agreed) await db.workComments.add({ id: newRecordId(), boardId: b.id, itemId, by: { id: 'approval', name: me.name }, text, at: now(), ...marks(b.scope) });
     await db.workItems.put({ ...i, values, updatedAt: now() });
   });
 }

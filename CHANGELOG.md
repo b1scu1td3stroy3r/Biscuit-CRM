@@ -9,6 +9,14 @@
 - Asking for an early start says plainly that they can still change their mind.
 - **Deploy your relay again** for their pages to know about late emails. ([guide](docs/subscriptions-for-people.md))
 
+**Private apps** (29 December 2026, experimental)
+- Make a new app that only a group can read. Everything in it is encrypted before it leaves your computer, so nobody else in your team receives it, directors included. ([guide](docs/private-apps.md))
+- The groups are the ones in **Management → Who can see what**. Taking someone out removes the app from their computer.
+- If two people change the same item while apart, both versions are kept until somebody chooses.
+- Boards outside a private app can't point into it, and its automations can't add tasks or write anywhere else.
+- Forms and recorded time don't work in one yet, and an app you have already can't be made private.
+- Update Biscuit for everyone in the group first. Older versions don't show private apps.
+
 **Let Biscuit answer your business's number** (29 December 2026)
 - Calls → Phone system: a welcome, a menu, your team's own phones in turn, opening hours, and voicemail when nobody's free. ([guide](docs/phone-system.md))
 - Voicemails are on the ring-back list and in the customer inbox. Play or delete them there.
