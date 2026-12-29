@@ -25,7 +25,7 @@ beforeEach(() => {
       if (body.get('code')) { const t = `g${++cloud.n}`; cloud.google.add(t); return say({ access_token: 'at', refresh_token: t, scope: '' }); }
       return cloud.google.has(body.get('refresh_token')!) ? say({ access_token: 'at', expires_in: 3600, scope: '' }) : say({ error: 'invalid_grant' }, 400);
     }
-    if (url.includes('login.microsoftonline.com')) {
+    if (new URL(url).hostname === 'login.microsoftonline.com') {
       const who = body.get('code') || body.get('refresh_token')!.split('-')[0];
       return say({ access_token: `at-${who}`, expires_in: 3600, refresh_token: `${who}-${++cloud.n}`, scope: '' });
     }
