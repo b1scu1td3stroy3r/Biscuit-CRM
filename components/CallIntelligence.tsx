@@ -75,6 +75,7 @@ export default function CallIntelligence({ me, contacts, openId, onOpenContact }
       <div>
         <h2 id="intelligence-title" className="text-lg font-bold">Biscuit Intelligence</h2>
         <p className="text-sm text-slate-400">See how calls went, what to try next time, and which deals need you.</p>
+        <p className="mt-1 text-xs text-slate-400">Marks can be wrong. Before you use them on staff, tell people, and check whether you need a <a href="https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/employment/monitoring-workers/data-protection-and-monitoring-workers/" target="_blank" rel="noopener noreferrer" className="underline">data protection impact assessment</a>. A person should make any decision about someone’s job.</p>
       </div>
       <div role="tablist" aria-label="Biscuit Intelligence" className="flex flex-wrap gap-1.5">
         {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`${btn} ${tab === t.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}>{t.icon}{t.label}</button>)}

@@ -16,6 +16,7 @@ import { guideData, GUIDES } from '../lib/guides';
 import { RETURNING_SCRIPT, SITE_DESCRIPTION, SITE_TITLE, STRUCTURED_DATA, WEBSITE_DATA } from '../lib/site';
 import { GOOGLE_CONNECTED_FLAG } from '../packages/storage/src/googleSession';
 import { localIdentity, saveIdentity } from '../packages/storage/src/identity';
+import { agreeToTerms, LIABILITY_CAP, TERMS_VERSION, termsFor } from '../lib/terms';
 import robots from '../app/robots';
 import sitemap from '../app/sitemap';
 
@@ -114,6 +115,24 @@ describe('about, privacy and terms', () => {
     expect(privacy).toContain('Limited Use');
     expect(privacy).toContain('href="/terms#processing"');
     expect(terms).toContain('id="processing"');
+  });
+  it('ask for agreement once, again when the terms change, and separately for each person', () => {
+    const bo = { provider: 'google' as const, id: '1', label: 'bo@example.com' }, al = { provider: 'google' as const, id: '2', label: 'al@example.com' };
+    expect(termsFor(bo)).toBe('never');
+    agreeToTerms(bo);
+    expect([termsFor(bo), termsFor({ provider: 'google', label: 'Bo@example.com' }), termsFor(al), termsFor({ ...bo, provider: 'microsoft' })]).toEqual(['agreed', 'agreed', 'never', 'never']);
+    agreeToTerms(al);
+    expect([termsFor(bo), termsFor(al)]).toEqual(['agreed', 'agreed']);
+    localStorage.setItem('biscuit_terms_agreed', localStorage.getItem('biscuit_terms_agreed')!.replaceAll(TERMS_VERSION, '2026-01-01'));
+    expect(termsFor(bo)).toBe('changed');
+    localStorage.setItem('biscuit_terms_agreed', '{broken');
+    expect(termsFor(bo)).toBe('never');
+  });
+  it('the limit is a term of its own, and the same wherever it is shown', () => {
+    const terms = page(Terms);
+    expect(terms).toContain(LIABILITY_CAP);
+    expect(terms).toMatch(/separate term/);
+    expect(terms).toContain('cannot be limited by law');
   });
   it('never show a personal email address', () => {
     for (const p of [Privacy, Terms, About, Accessibility]) for (const [, domain] of page(p).matchAll(/[\w.+-]+@([\w.-]+\w)/g)) expect(domain).toBe('biscuitcrm.app');
