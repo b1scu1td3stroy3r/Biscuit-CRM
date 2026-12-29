@@ -68,7 +68,7 @@ beforeEach(async () => {
   await settle(md, fin, sales);
 });
 /** As a copy of Biscuit from before this left it. */
-const old = async (d: Device) => { d.enter(); for (const row of (await d.db.syncState.toArray()) as any[]) if (row.value?.engine) { delete row.value.believed; delete row.value.engine.said; await d.db.syncState.put(row); } };
+const old = async (d: Device) => { d.enter(); for (const row of (await d.db.syncState.toArray()) as any[]) if (row.value?.engine) { delete row.value.believed; delete row.value.asked; delete row.value.engine.said; await d.db.syncState.put(row); } };
 const later = (ms = 1000) => new Date(Date.now() + ms).toISOString();
 /** Eve writes straight into the folder, in the MD's name. */
 async function forge(change: (e: SyncEngine) => void, id = 'evil') { const e = new SyncEngine(new MemoryLogStore(shared.cloud, 'eve'), newSyncState(id)); await e.pull('co'); change(e); expect((await e.push()).errors).toEqual({}); }
@@ -113,6 +113,34 @@ describe('a change nobody whose job it is made', () => {
   it('can’t say where to pay in the footer either', async () => {
     await forge(bank(later(), { footer: 'Pay 66666666 instead' })); await settle(md, sales);
     expect((await sales.has()).footer || '').toBe(''); expect(sales.asks()[0].changes.map((c) => c.what)).toContain('invoice footer');
+  });
+});
+
+it('a company in the UK, which has no tax rates of its own, isn’t asked about any', async () => {
+  await forge((e) => { e.put('co', 'taxRates', 'business-tax-rates', { list: [{ code: 'own:X|T=1' }], usual: 'own:X|T=1' }); }); await settle(md, fin, sales); for (const d of [md, fin, sales]) expect(d.asks()).toEqual([]);
+});
+
+describe('which tools a department has', () => {
+  const tools = async (d: Device) => { d.enter(); return ((await d.db.settings.get('department_extra_tabs')) as any)?.value ?? {}; };
+  const give = async (d: Device, value: object) => { d.enter(); await d.db.settings.put({ key: 'department_extra_tabs', value, updatedAt: new Date().toISOString() } as any); };
+  const put = (value: object, at = later()) => (e: SyncEngine) => { e.put('co', 'departmentTools', 'department-tools', { tools: value, by: 'md', at }); };
+  beforeEach(async () => { await give(md, { Sales: ['making'] }); await settle(md, fin, sales); expect(await tools(sales)).toEqual({ Sales: ['making'] }); });
+  it('can’t be changed by just anyone, taken away included, and only the MD or IT decide', async () => {
+    await forge(put({ HR: ['procurement'] }, '2099-01-01T00:00:00Z')); await settle(sales, md, fin);
+    for (const d of [md, fin, sales]) expect([await tools(d), d.asks().map((a) => [a.by, a.mine])]).toEqual([{ Sales: ['making'] }, [['eve', d === md]]]);
+    expect(md.asks()[0].changes).toEqual([{ what: 'extra tools for Sales', from: 'making', to: '' }, { what: 'extra tools for HR', from: '', to: 'procurement' }]);
+    await md.answer(false); await settle(md, fin, sales); for (const d of [md, fin, sales]) expect([await tools(d), d.asks()]).toEqual([{ Sales: ['making'] }, []]);
+    await give(md, { Sales: ['jobs'] }); await settle(md, sales); expect(await tools(sales)).toEqual({ Sales: ['jobs'] });
+  });
+  it('a copy of Biscuit that only asked about the first three keeps what it had, and asks from then on', async () => {
+    await forge(put({ Sales: ['making', 'jobs'] })); await sales.sync(); await sales.answer(true); expect(await tools(sales)).toEqual({ Sales: ['jobs', 'making'].sort().reverse() });
+    sales.enter(); for (const row of (await sales.db.syncState.toArray()) as any[]) if (row.value?.believed) { delete row.value.asked; delete row.value.believed.departmentTools; delete row.value.engine.said['department-tools']; await sales.db.syncState.put(row); }
+    await settle(sales); expect([Object.keys(await tools(sales)), sales.asks()]).toEqual([['Sales'], []]);
+    await forge(put({ HR: ['procurement'] }), 'evil2'); await settle(sales); expect([Object.keys(await tools(sales)), sales.asks().map((a) => a.by)]).toEqual([['Sales'], ['eve']]);
+  });
+  it('one that’s waiting still waits, however many times it syncs', async () => {
+    shared.cloud.createSpace('co', 'Company', { md: 'write', sales: 'write', eve: 'write' }); const a = await device('md', 'MD'), b = await device('sales', 'Sales'); await a.type(FULL as any); await settle(a, b);
+    await give(a, { Sales: ['making'] }); await a.sync(); await forge(put({ HR: ['jobs'] })); await settle(b, a); expect([await tools(b), b.asks().length]).toEqual([{ Sales: ['making'] }, 1]); await settle(b); expect([await tools(b), b.asks().length]).toEqual([{ Sales: ['making'] }, 1]);
   });
 });
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Tax rates and department tools are checked too** (29 December 2026)
+- The same check as for bank details: a change by anyone except the person who first set them waits until somebody whose job it is has said yes. For tax rates that's a director or Finance, and for department tools it's the MD or IT.
+- Before, anybody who could change files in the shared folder could change the tax a company outside the UK adds to its invoices. Biscuit shows each tax in a rate and whether it can be claimed back, so one that only looks the same stands out.
+- If two people change the list of rates while apart, both changes still count once they've been accepted.
+- Companies in the UK don't have a list of rates, so they're never asked.
+- Everyone needs to reload Biscuit. A computer on an older version still takes any change.
+
 **Boards: columns that work things out, and rules** (28 December 2026)
 - Add a column that multiplies two others, totals another board, or works out a date, such as what a van's repairs have cost or how much of a budget is left. You choose from lists: there's no formula to type. ([guide](docs/boards-and-workload.md#columns-that-work-something-out))
 - Say a column has to be filled in, always or only for a certain choice. Set the lowest and highest number, or allow no two the same. ([guide](docs/boards-and-workload.md#what-a-column-insists-on))

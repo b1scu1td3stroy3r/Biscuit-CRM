@@ -1,3 +1,4 @@
+import { believe } from '../packages/storage/src/sync/whoChanged';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { loadDepartmentExtraTabs, saveDepartmentExtraTabs } from '../lib/departmentConfig';
@@ -59,23 +60,24 @@ describe('a department’s extra tools', () => {
   const store = new Map<string, string>(), as = (role: string) => store.set('biscuit_identity', JSON.stringify({ provider: 'local', email: '', name: 'Me', personal: false, role, roleSource: 'chosen' }));
   beforeEach(async () => { await db.settings.clear(); store.clear(); vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) }); });
   afterEach(() => vi.unstubAllGlobals());
+  const follow = (e: any) => followDepartmentTools(e, 'co', true, believe(e, 'co', 'departmentTools', undefined));
   it('reach that department’s computers, from the MD or IT only', async () => {
     const [md, staff] = team('md', 'staff');
     as('MD'); await saveDepartmentExtraTabs({ 'Customer Services': ['making'] });
-    expect(await followDepartmentTools(md.engine, 'co', true)).toBe(false); await md.engine.sync('co');
+    expect(await follow(md.engine)).toBe(false); await md.engine.sync('co');
     await db.settings.clear(); as('Customer Services'); await staff.engine.sync('co');
-    expect(await followDepartmentTools(staff.engine, 'co', true)).toBe(true);
+    expect(await follow(staff.engine)).toBe(true);
     expect(await loadDepartmentExtraTabs()).toEqual({ 'Customer Services': ['making'] });
-    expect(await followDepartmentTools(staff.engine, 'co', true)).toBe(false);
+    expect(await follow(staff.engine)).toBe(false);
     // Someone else's own change doesn't go to the team, and the team's comes back.
     await db.settings.put({ key: 'department_extra_tabs', value: { Sales: ['making'] }, updatedAt: '2099-01-01T00:00:00Z' } as any);
-    expect(await followDepartmentTools(staff.engine, 'co', true)).toBe(true);
+    expect(await follow(staff.engine)).toBe(true);
     expect(await loadDepartmentExtraTabs()).toEqual({ 'Customer Services': ['making'] });
   });
   it('can’t open anything sensitive, whatever arrives', async () => {
     const [md] = team('md'); as('Sales');
     md.engine.put('co', 'departmentTools', 'department-tools', { at: '2026-12-27', tools: { Sales: ['finance', 'roster', 'management', 'making', 7], HR: 'all' } });
-    await followDepartmentTools(md.engine, 'co', true);
+    await follow(md.engine);
     expect(await loadDepartmentExtraTabs()).toEqual({ Sales: ['making'] });
   });
 });
