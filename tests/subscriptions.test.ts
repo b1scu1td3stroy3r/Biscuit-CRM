@@ -7,6 +7,7 @@ import { makeDueInvoices, saveRecurring, setRecurringStatus } from '../packages/
 import { chargeCard } from '../packages/storage/src/savedCards';
 import { handleSubscriptionRequest } from '../packages/storage/src/subscriptionRelay';
 import { cleanSub, coolingEmail, endedEmail, endingOn, fullFacts, keyFacts, periodOn, PublicSub, refundFor, reminderEmail, remindedPayments, renderJoin, ukDay, welcomeEmail } from '../packages/storage/src/subscriptions';
+import { coolingEnds } from '../packages/storage/src/subscriptions';
 import { afterItEnded, asksTooMuch, endByHand, noticeEmail, noticesDue, noticeSent, offerSub, sendNotices, startsOn, subLink, syncSubs, withdrawOffer } from '../packages/storage/src/subscriptionStore';
 
 const S: PublicSub = { what: 'Garden care', about: 'A visit each month', price: 60, every: 1, unit: 'month', business: 'Oak & Ember', address: '1 Yard\nExampleton', email: 'hi@oak.example', phone: '01632 960000', complaints: 'Email us', more: '', colour: '#1f2937' };
@@ -46,6 +47,18 @@ describe('dates in the rules', () => {
     // Any odd penny is theirs.
     expect(refundFor(S, '2027-03-01', '2027-03-10', { paid: 60, early: true, told: true })).toMatchObject({ keep: 19.35, back: 40.65 });
   });
+  it('runs longer if they were told late, and a year more if never', () => {
+    expect([coolingEnds('2027-03-01', '2027-03-01'), coolingEnds('2027-03-01', '2027-03-20'), coolingEnds('2027-03-01', '2028-03-01'), coolingEnds('2027-03-01', '2028-03-02'), coolingEnds('2027-03-01')]).toEqual(['2027-03-15', '2027-04-03', '2028-03-15', '2028-03-15', '2028-03-15']);
+    const on = (day: string, told: any, s = S) => endingOn(s, '2027-03-01', day, told).cooling;
+    expect([on('2027-04-03', { welcome: '2027-03-20' }), on('2027-04-04', { welcome: '2027-03-20' }), on('2027-06-01', {}), on('2027-06-01', undefined)]).toEqual(['first', null, 'first', null]);
+    const w = '2027-03-01', y = (day: string, sent?: string) => on(day, { welcome: w, cooling: sent ? { '2028-03-01': sent } : {} }, Y);
+    expect([y('2028-04-03', '2028-03-20'), y('2028-04-04', '2028-03-20'), y('2028-03-16', '2028-03-01'), y('2028-12-01')]).toEqual(['renewal', null, null, 'renewal']);
+  });
+  it('keeps a fair share of every period if they were told late, or none if never', () => {
+    // Joined 1 March, cancelled 10 April: all of March, and 10 of April's 30 days.
+    expect(refundFor(S, '2027-03-01', '2027-04-10', { paid: 120, early: true, told: true, cooling: 'first' })).toEqual({ back: 40, keep: 80, by: '2027-04-24' });
+    expect(refundFor(S, '2027-03-01', '2027-04-10', { paid: 120, early: true, told: false, cooling: 'first' }).back).toBe(120);
+  });
   it('goes by the date in the UK', () => {
     expect([ukDay('2027-07-01T23:30:00Z'), ukDay('2027-01-01T23:30:00Z')]).toEqual(['2027-07-02', '2027-01-01']);
     expect(periodOn(S, '2027-01-31', '2027-02-28')).toEqual({ n: 1, from: '2027-02-28', next: '2027-03-31' });
@@ -82,6 +95,24 @@ describe('what they’re told', () => {
     const e = endedEmail(S, 'Jo', { cooling: null, lastDay: '2027-03-31' }, '');
     expect(e.subject).toBe('Your subscription to Garden care ends on 31 March 2027');
     expect(e.text.split('\n')[2]).toBe('You ended your subscription to Garden care. Its last day is 31 March 2027.');
+  });
+  it('has the postal address in the box at the top, and both names and addresses if they differ', () => {
+    expect(key(S)).toContain('or write to 1 Yard, Exampleton.');
+    const who = (s: PublicSub) => Object.fromEntries(fullFacts(s))['Who we are'];
+    expect(who(S)).toBe('Oak & Ember\n1 Yard\nExampleton\nEmail: hi@oak.example\nPhone: 01632 960000');
+    const t = cleanSub({ ...S, trading: ' Green Fingers ', legal: '2 Court\nExampleton' }).sub;
+    expect(who(t)).toMatch(/^Oak & Ember, trading as Green Fingers\n[^]*Address for legal documents: 2 Court, Exampleton$/);
+    expect(renderJoin(t)).toContain('<p>From Green Fingers</p>'); expect(welcomeEmail(t, 'Jo', 'l', '2027-03-01', true).text).toMatch(/Green Fingers\nhi@oak\.example\n01632 960000$/);
+    expect(cleanSub({ ...S, trading: 'Oak & Ember', legal: S.address }).sub).toEqual(S);
+    expect(renderJoin({ ...t, trading: '<i>x' })).not.toContain('<i>x');
+  });
+  it('asking for an early start doesn’t sound like giving up the 14 days', () => { expect(renderJoin(S)).toMatch(/I can still change my mind in that time\. If I do, I’ll pay only for what I’ve had up to the day I tell you/); });
+  it('gives 14 days from when a late email goes, and says it’s late', () => {
+    const c = coolingEmail(Y, 'Jo', 'l', '2028-03-01', '2028-03-20');
+    expect(c.subject).toContain('until 3 April 2028'); expect(c.text).toContain('We should have told you this on 1 March 2028'); expect(c.text).toContain('14 days from today, until the end of 3 April 2028'); expect(c.text).not.toContain('15 March');
+    const w = welcomeEmail(S, 'Jo', 'l', '2027-03-01', false, '2027-03-04').text;
+    expect(w).toContain('you have longer to change your mind: 14 days from today, until the end of 18 March 2027'); expect(w).toContain('we’ll start after that, on 19 March 2027'); expect(w).not.toContain('15 March');
+    expect(welcomeEmail(S, 'Jo', 'l', '2027-03-01', true).text).not.toContain('late');
   });
   it('can’t go up without the business’s own details', () => {
     expect(cleanSub(S).problems).toEqual([]);
@@ -130,12 +161,14 @@ describe('from offer to end', () => {
     at('2027-03-09'); await press(path, { do: 'join' });
     at('2027-03-12'); expect(await syncSubs(via)).toEqual({ joined: 1, ended: 0 });
     const r = await only();
-    expect([r.start, r.status, r.consumer!.joined!.early, startsOn(r.consumer!)]).toEqual(['2027-03-09', 'active', false, '2027-03-24']);
+    expect([r.start, r.status, r.consumer!.joined!.early, startsOn(r.consumer!, '2027-03-12')]).toEqual(['2027-03-09', 'active', false, '2027-03-27']);
+    await noticeSent(id, 'welcome', '', '2027-03-09T12:00:00Z');
+    expect(startsOn((await only()).consumer!, '2027-03-12')).toBe('2027-03-24');
     expect((await makeDueInvoices('2027-03-12')).made.map((i) => i.id)).toEqual([`rec-${id}-2027-03-09`]);
     expect(await syncSubs(via)).toEqual({ joined: 0, ended: 0 });
   });
   it('one press ends it; a second, or an old page, changes nothing', async () => {
-    const { id, path } = await joined();
+    const { id, path } = await joined(); await noticeSent(id, 'welcome', ''); await syncSubs(via);
     at('2027-04-10');
     expect(await (await call(path)).text()).toContain('It carries on until 30 April 2027');
     expect(await (await press(path, { do: 'end' })).text()).toContain('Its last day is 30 April 2027');
@@ -192,6 +225,36 @@ describe('from offer to end', () => {
     expect(t).toContain('Your subscription has been ended'); expect(t).toContain('Its last day is 31 March 2027'); expect(t).not.toContain('You’ve ended');
     expect((await only()).consumer!.ended).toMatchObject({ cooling: null, lastDay: '2027-03-31' });
   });
+  it('and they’re emailed about it', async () => {
+    const { id } = await joined(); await noticeSent(id, 'welcome', '');
+    at('2027-03-05'); await endByHand(id, '2027-03-05', 'us', via);
+    expect(noticesDue(await only(), '2027-03-05')).toMatchObject([{ kind: 'ended', by: '2027-03-06' }]);
+    const m = await noticeEmail(id, 'ended', '');
+    expect(m.text).toContain('We’ve ended your subscription to Garden care. Its last day is 31 March 2027.'); expect(m.text).toContain('If you have a question, email'); expect(m.text).not.toContain('refund');
+  });
+  it('never told what they agreed to: still in time in month two, all of it back, and their page agrees', async () => {
+    const { id, path } = await joined();
+    await makeDueInvoices('2027-04-02');
+    for (const m of ['03', '04']) await db.invoices.update(`rec-${id}-2027-${m}-01`, { status: m === '03' ? 'paid' : 'issued', payments: m === '03' ? [{ id: 'p', date: '2027-03-01', amount: 60, amountGBP: 60, method: 'x' }] : [] } as any);
+    at('2027-04-10');
+    expect(await (await call(path)).text()).toContain('You still have time to change your mind. It ends today');
+    expect(await (await press(path, { do: 'end' })).text()).toContain('It ended on 10 April 2027');
+    await syncSubs(via);
+    expect((await only()).consumer!.ended).toMatchObject({ cooling: 'first', free: true, refund: 'We’ll refund you £60.00 by 24 April 2027, the way you paid.' });
+    for (const m of ['03', '04']) expect(asksTooMuch(await only(), { id: `rec-${id}-2027-${m}-01`, status: 'issued' })).toBe(true);
+    expect(asksTooMuch(await only(), { id: `rec-${id}-2027-05-01`, status: 'issued' })).toBe(false);
+  });
+  it('told late: their page hears when, and goes by it', async () => {
+    const { id, path } = await joined();
+    at('2027-03-20'); expect((await noticeEmail(id, 'welcome', '')).text).toContain('until the end of 3 April 2027');
+    await noticeSent(id, 'welcome', ''); await syncSubs(via);
+    at('2027-04-03'); expect(await (await call(path)).text()).toContain('You still have time to change your mind');
+    at('2027-04-04'); expect(await (await call(path)).text()).toContain('It carries on until 30 April 2027');
+    // Only the relay's own business can say so, and only dates are kept.
+    expect((await call(`/subscriptions/${id}`, { method: 'PUT', body: JSON.stringify({ told: {} }) })).status).toBe(401);
+    await call(`/subscriptions/${id}`, { method: 'PUT', headers: { Authorization: 'Bearer pull' }, body: JSON.stringify({ told: { welcome: '<b>', cooling: { x: 'y' }, more: 'jo@example.com' } }) });
+    expect(kv.get(`subt:${id}`)).toBe('{}');
+  });
   it('the relay won’t take a day before they joined, or one still to come', async () => {
     const { id } = await joined();
     at('2027-03-20');
@@ -200,7 +263,7 @@ describe('from offer to end', () => {
     expect((await only()).consumer!.ended).toMatchObject({ how: 'told', at: '2027-03-20T10:00:00.000Z' });
   });
   it('by phone when they’d already done it online: the first one counts', async () => {
-    const { id, path } = await joined();
+    const { id, path } = await joined(); await noticeSent(id, 'welcome', '');
     at('2027-04-10'); await press(path, { do: 'end' });
     at('2027-05-05'); await endByHand(id, '2027-05-05', 'told', via);
     expect((await only()).consumer!.ended).toMatchObject({ how: 'online', lastDay: '2027-04-30' });
@@ -247,6 +310,16 @@ describe('the emails they’re owed', () => {
     expect(await due('2028-01-16')).toEqual(['early 2028-03-01 2028-01-31']);
     expect(await due('2028-02-09')).toEqual(['reminder 2028-03-01 2028-02-23']);
     expect(await due('2028-03-01')).toEqual(['cooling 2028-03-01 2028-03-01']);
+  });
+  it('a year’s notice sent late gives 14 days from the day it’s sent, and their page and refund go by it', async () => {
+    const { id, path } = await joined({ unit: 'year' });
+    await noticeSent(id, 'welcome', ''); await makeDueInvoices('2028-03-01');
+    await db.invoices.update(`rec-${id}-2028-03-01`, { payments: [{ id: 'p', date: '2028-03-01', amount: 60, amountGBP: 60, method: 'x' }] } as any);
+    at('2028-03-20'); const sent: any[] = [];
+    await sendNotices(async (m) => { sent.push(m); }, '2028-03-20'); await syncSubs(via);
+    expect(sent.map((m) => m.subject)).toEqual(['You have until 3 April 2028 to cancel Garden care and get a refund']);
+    at('2028-04-03'); expect(await (await press(path, { do: 'end' })).text()).toContain('It ended on 3 April 2028'); await syncSubs(via);
+    expect((await only()).consumer!.ended).toMatchObject({ cooling: 'renewal', refund: expect.stringContaining('We’ll refund you £54.') });
   });
   it('sends each once, keeps one that fails, and says so', async () => {
     const { id, path } = await joined();

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Subscriptions sold to people: clearer, and fairer when an email is late** (29 December 2026)
+- If the email with what they agreed to goes late, or the one after a year renews, they have 14 days from the day it goes. The email, their page and the refund all go by that. Before, a late one could give a date that had passed.
+- They're emailed when you end their subscription, not only when they do.
+- Your postal address is in the box at the top of their page. You can add the name customers know you by, and a separate address for legal documents.
+- Asking for an early start says plainly that they can still change their mind.
+- **Deploy your relay again** for their pages to know about late emails. ([guide](docs/subscriptions-for-people.md))
+
 **Let Biscuit answer your business's number** (29 December 2026)
 - Calls → Phone system: a welcome, a menu, your team's own phones in turn, opening hours, and voicemail when nobody's free. ([guide](docs/phone-system.md))
 - Voicemails are on the ring-back list and in the customer inbox. Play or delete them there.

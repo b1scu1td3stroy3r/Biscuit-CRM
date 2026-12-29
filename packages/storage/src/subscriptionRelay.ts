@@ -11,7 +11,7 @@
 
 import { CORS, hasPullToken, json } from './edgeWorkerRelay';
 import { FormEnv, html } from './formRelay';
-import { cleanSub, PublicSub, refOpens, renderEnded, renderJoin, renderManage, SubState, ukDay } from './subscriptions';
+import { cleanSub, cleanTold, PublicSub, refOpens, renderEnded, renderJoin, renderManage, SubState, ukDay } from './subscriptions';
 import { FORM_ID, renderMessage } from './webForms';
 
 export const MAX_SUBS = 1000;
@@ -23,7 +23,7 @@ export async function handleSubscriptionRequest(request: Request, env: FormEnv, 
   if (!env.SIGNING_SECRET || !env.PULL_TOKEN || !env.STORAGE_KEY) return json({ error: 'Relay is not configured.' }, 503);
   const kv = env.RELAY_KV, at = new Date(now).toISOString();
   const read = async <T>(key: string): Promise<T | undefined> => { const v = await kv.get(key); return v ? JSON.parse(v) : undefined; };
-  const state = async (x: string): Promise<SubState> => ({ id: x, joined: await read(`subj:${x}`), ended: await read(`sube:${x}`) });
+  const state = async (x: string): Promise<SubState> => ({ id: x, joined: await read(`subj:${x}`), ended: await read(`sube:${x}`), told: (await read<SubState['told']>(`subt:${x}`)) ?? null });
 
   if (area === 'subscriptions') {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...CORS, 'Access-Control-Allow-Methods': 'GET, PUT, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
@@ -63,6 +63,8 @@ export async function handleSubscriptionRequest(request: Request, env: FormEnv, 
       }
       return json({ ended: joined });
     }
+    // Which emails have gone, and when: their time to change their mind depends on it.
+    if (joined && raw?.told && typeof raw.told === 'object') { await kv.put(`subt:${id}`, JSON.stringify(cleanTold(raw.told))); return json({ noted: true }); }
     if (joined) return json({ error: 'They’ve already subscribed to this.' }, 409);
     const { sub, problems } = cleanSub(raw);
     if (problems.length) return json({ error: problems.join(' ') }, 400);
@@ -75,7 +77,7 @@ export async function handleSubscriptionRequest(request: Request, env: FormEnv, 
   const sub = extra === undefined && (await refOpens(env.STORAGE_KEY, id, ref)) ? await read<PublicSub>(`sub:${id}`) : undefined;
   if (!sub) return say('This link doesn’t work', 'Check you have all of it, or get in touch with whoever sent it. If you want to end a subscription, any clear message to them is enough.', 404);
   const s = await state(id), today = ukDay(now), show = (body: string, status = 200) => html(body, status, false);
-  const page = (x: SubState) => (x.ended ? renderEnded(sub, ukDay(x.joined!.at), ukDay(x.ended.at), x.ended.how === 'us') : x.joined ? renderManage(sub, ukDay(x.joined.at), today) : renderJoin(sub));
+  const page = (x: SubState) => (x.ended ? renderEnded(sub, ukDay(x.joined!.at), ukDay(x.ended.at), x.ended.how === 'us', x.told ?? {}) : x.joined ? renderManage(sub, ukDay(x.joined.at), today, x.told ?? {}) : renderJoin(sub));
   if (request.method === 'GET' || request.method === 'HEAD') return show(page(s));
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
   if (Number(request.headers.get('content-length') || 0) > MAX_POST) return say('That was too long', 'Please go back and try again.', 413);
