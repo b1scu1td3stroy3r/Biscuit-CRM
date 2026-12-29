@@ -18,6 +18,9 @@ export function nameFor(updatedBy: string | undefined, devices: Pick<SpaceDevice
   return `${devices.find((d) => d.fp === fp)?.actor || 'A colleague'} (key ${fp.slice(0, 4)} ${fp.slice(4, 8)})`;
 }
 
+/** For the middle of a sentence. */
+export const inSentence = (who: string) => who.replace(/^A colleague \(/, 'a colleague (');
+
 /** The team list, for putting names to emails. */
 export function usePeople(): { name: string; email?: string }[] {
   const [list, setList] = useState<{ name: string; email?: string }[]>([]);

@@ -13,7 +13,7 @@ import type { Result } from './contract/types';
 import type { BatchRef, ChangeBatch, SpaceInfo } from './sync/types';
 import { DirHandle, FolderStore, folderAccessSupported, folderBackupTarget, folderPermission, pickFolder } from './sync/folderStore';
 import { loadWebDavConfig, savedServer, WebDavStore, webDavBackupTarget } from './sync/webdavStore';
-import type { SpaceDevice } from './sync/signedFileStore';
+import type { CheckedFiles, SpaceDevice } from './sync/signedFileStore';
 
 /** Before 24 Dec 2026 backups and team sync shared one folder setting. */
 const LEGACY_KEY = 'biscuit_storage_folder';
@@ -132,8 +132,12 @@ async function needFolder(): Promise<DirHandle> {
 }
 
 /** Team sync through the saved folder, resolved on each call so a re-granted permission takes effect. */
+/** Kept until the page closes, for each place, so a sync only downloads what's new. */
+const checked = new Map<string, CheckedFiles>();
+const checkedAt = (place: string): CheckedFiles => { const c = checked.get(place) ?? new Map(); checked.set(place, c); return c; };
+
 export function folderSyncStore(actor?: string) {
-  const store = async () => new FolderStore(await needFolder(), { actor });
+  const store = async () => { const dir = await needFolder(); return new FolderStore(dir, { actor, checked: checkedAt(`folder ${dir.name}`) }); };
   const wrap = async <T,>(fn: (s: FolderStore) => Promise<Result<T>>): Promise<Result<T>> => {
     try { return fn(await store()); } catch (e: any) { return { ok: false, error: { kind: 'permission_denied', message: e.message } } as Result<T>; }
   };
@@ -157,7 +161,7 @@ export function folderSyncStore(actor?: string) {
 export function webDavSyncStore(actor?: string): WebDavStore {
   const cfg = loadWebDavConfig();
   if (!cfg) throw new Error(savedServer() ? 'Enter your server password to carry on syncing. Biscuit doesn’t keep it when the page closes.' : 'Set up your server first (Team sync → Own server).');
-  return new WebDavStore(cfg, undefined, { actor });
+  return new WebDavStore(cfg, undefined, { actor, checked: checkedAt(`${cfg.url} ${cfg.username}`) });
 }
 
 /** Backup targets that don't need a cloud account, for those that are set up and usable now. */

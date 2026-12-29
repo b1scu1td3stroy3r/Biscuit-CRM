@@ -76,6 +76,7 @@ import CorporationTaxEstimate from './CorporationTaxEstimate';
 import PayrollPanel, { PayeOwed, PayrollDue } from './PayrollPanel';
 import { payrollPaid } from '../packages/storage/src/payroll';
 import { CIS_RATES, CisRate, cisOn, CisSettings, loadCis, subKey } from '../packages/storage/src/cis';
+import { categoryFor, isWagesAccount } from '../packages/storage/src/sync/wages';
 import { COST_KINDS, lastKind, onAccount, SUBCONTRACTORS } from '../packages/storage/src/costKinds';
 import { billPostings, inPounds, isForeign } from '../packages/storage/src/supplierBills';
 import TimeDesk from './TimeDesk';
@@ -632,10 +633,10 @@ export default function FinanceDesk({
     }
 
     const reference = outgoingForm.reference || randomRef('OUT'), split = splitGross(amt, outgoingForm.vatCode);
-    postToLedger(onAccount(postingsForBankLine({ date: dayHere(), description: `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
+    postToLedger(onAccount(postingsForBankLine({ date: dayHere(), description: isWagesAccount(outgoingForm.costAccount) ? 'Wages paid' : `Paid ${outgoingForm.payee.trim()}`, amount: amt, type: 'DEBIT' }, outgoingForm.vatCode, reference), outgoingForm.costAccount).map((x) => ({ ...x, reconciled: false })));
     recordTransaction({
       type: 'outgoing',
-      category: outgoingForm.category,
+      category: categoryFor(outgoingForm.category, outgoingForm.costAccount),
       reference,
       counterparty: outgoingForm.payee,
       // The amount typed in is what was paid, VAT included.
@@ -2566,10 +2567,11 @@ export default function FinanceDesk({
 
               <div>
                 <label htmlFor="bill-kind" className="block text-xs font-semibold text-slate-300 mb-1">What it was for</label>
-                <select id="bill-kind" value={newInvoiceForm.costAccount} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">
+                <select id="bill-kind" aria-describedby="bill-wages" value={newInvoiceForm.costAccount} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400">
                   <option value="">Not sure</option>
                   {COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}
                 </select>
+                <p id="bill-wages" className="mt-1 text-xs text-slate-400 empty:hidden">{isWagesAccount(newInvoiceForm.costAccount) && 'If you share with a team, they can see supplier bills. For what a person’s paid, use Record money out or Payroll instead, which keep their name on this computer.'}</p>
               </div>
               <div className="space-y-2 text-xs text-slate-300">
                 {ukTax() && isHome(newInvoiceForm.currency) && <label className="flex items-center gap-2"><input type="checkbox" checked={newInvoiceForm.cis} onChange={(e) => setNewInvoiceForm({ ...newInvoiceForm, cis: e.target.checked, ...(e.target.checked ? { cisRate: cis.subs[subKey(newInvoiceForm.vendorName)]?.rate ?? 30, costAccount: newInvoiceForm.costAccount || SUBCONTRACTORS } : {}) })} /> Subcontractor, under CIS</label>}
@@ -2706,6 +2708,7 @@ export default function FinanceDesk({
               <div>
                 <label htmlFor="out-kind" className="block text-xs font-semibold text-slate-300 mb-1">What it was for</label>
                 <select id="out-kind" value={outgoingForm.costAccount} onChange={(e) => setOutgoingForm({ ...outgoingForm, costAccount: e.target.value })} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-hidden focus:border-purple-400"><option value="">Not sure</option>{COST_KINDS.map((k) => <option key={k.account} value={k.account}>{k.label}</option>)}</select>
+                {isWagesAccount(outgoingForm.costAccount) && <p role="status" className="mt-1 text-xs text-slate-400">Who this was paid to stays on this computer. If your team shares the accounts, the books they see have the amount, without the name.</p>}
               </div>
               <div>
                 <label htmlFor="out-vat" className="block text-xs font-semibold text-slate-300 mb-1">{TaxWord()} in that amount</label>

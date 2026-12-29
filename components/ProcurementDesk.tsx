@@ -462,7 +462,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
     }
 
     // 1. Update PO status to Sent (from the latest list: sending an email takes a moment)
-    setPos(list => list.map(p => p.id === po.id ? { ...p, status: 'Sent' } : p));
+    setPos(list => list.map(p => p.id === po.id ? { ...p, status: p.status === 'Approved' ? 'Sent' : p.status } : p)); // sent again after some of it came: it still came
 
     // The bill to pay is added when the supplier's invoice is checked, or typed in.
 
@@ -1014,7 +1014,7 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <Plus className="w-4 h-4 text-indigo-400"/> New purchase order
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Directly commitments inventory to warehouse receiving.</p>
+                <p className="text-xs text-slate-400 mt-0.5">Once it’s sent, the warehouse can book it in when it arrives.</p>
               </div>
               <button aria-label="Close" onClick={() => setShowPOModal(false)} className="text-slate-400 hover:text-white p-1">
                 <X className="w-5 h-5"/>
