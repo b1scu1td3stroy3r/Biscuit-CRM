@@ -71,7 +71,13 @@ Single details can be locked for a group of people, so nobody else who can open 
 
 ## Sharing the accounts
 
-Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space: everyone's Biscuit follows it at its next sync, and uses the same VAT scheme.
+Tools → Team sync → **Share the accounts** (Finance or the MD) shares ledger entries and bank lines with the whole space, so VAT returns and accounts are right on every device. The choice is for the space, and every computer in it uses the same VAT scheme.
+
+**A director's or Finance's computer asks before it follows.** The switch is a record in the shared folder, so anyone who can change files there can set it. Until a person says yes on that computer, its books don't leave it and the team's don't arrive, and the question shows on every screen with who the storage says switched it on. **Until they answer, the team's accounts are without what's on that computer.**
+
+- The same goes for any computer with a bank statement on it that hasn't been shared. Others follow without asking: what they have in the ledger comes from invoices and orders the team can already see.
+- Whoever switches it on has said yes. So has a team that was already sharing, and somebody new with no books of their own.
+- Yes lasts until sharing is switched off. If it's switched on again, it's asked again.
 
 **Everyone who can open the space can then read the accounts**, whatever their department, because access is decided by the shared folder and not by roles in Biscuit. If some people shouldn't see them, don't switch it on in a space they can open.
 

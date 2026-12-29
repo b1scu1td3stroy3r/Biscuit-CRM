@@ -18,6 +18,7 @@ import {
   resolveConflict,
   resolveSharePointSite,
   runTeamSyncNow,
+  agreeToShareLedger,
   shareLedgerWithTeam,
   saveTeamSyncSettings,
   storeFor,
@@ -185,6 +186,27 @@ function SpaceDevices({ settings }: { settings: TeamSyncSettings }) {
   );
 }
 
+const many = (n: number, one: string, more: string) => `${n.toLocaleString(locale())} ${n === 1 ? one : more}`;
+/** Before this computer's books go anywhere because of a switch somebody else set. */
+function AskToShare({ ask, spaceName, busy, mayStop }: { ask: NonNullable<TeamSyncStatus['ledgerAsk']>; spaceName: string; busy: boolean; mayStop: boolean }) {
+  const [doing, setDoing] = useState(false), [error, setError] = useState(''), devices = useDevices(), people = usePeople();
+  const act = async (f: () => Promise<void>) => { setDoing(true); setError(''); try { await f(); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); } setDoing(false); };
+  const who = nameFor(ask.by, devices, people);
+  return (
+    <div role="group" aria-label="Share this computer’s accounts?" className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/40 space-y-2 text-amber-100">
+      <p className="font-semibold">Share this computer’s accounts?</p>
+      <p>Sharing the accounts was switched on in “{spaceName}” by <b className="[overflow-wrap:anywhere]">{who || 'somebody your storage doesn’t name'}</b>. Nothing’s left this computer yet, and the team’s figures don’t count what’s here.</p>
+      <p>If you say yes, {ask.entries + ask.lines > 0 && <>{many(ask.entries, 'ledger entry', 'ledger entries')} and {many(ask.lines, 'bank line', 'bank lines')}, and </>}whatever’s added here from now on, go to everyone who can open that folder, whatever their department. You can’t take back what’s gone.</p>
+      <p>If you didn’t expect this, ask them first. Anyone who can change files in the folder can switch it on.</p>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={doing || busy} onClick={() => act(agreeToShareLedger)} className="rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50">{doing ? 'Working…' : 'Yes, share them'}</button>
+        {mayStop && <button disabled={doing || busy} onClick={() => act(async () => shareLedgerWithTeam(false, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', loadIdentity()?.name || 'Someone'))} className="rounded-lg bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-50">No, switch it off for everyone</button>}
+      </div>
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
 /** Finance or the MD can share the accounts with the space. Everyone else sees whether they're shared. */
 function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName: string }) {
   const [busy, setBusy] = useState(false);
@@ -193,10 +215,11 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
   const mayChange = who?.role === 'MD' || who?.role === 'Finance';
   const on = !!status.ledger?.on, inMoney = useInMoney();
   if (inMoney || status.move) return null; // BooksFolder says where they are
+  if (status.ledgerAsk) return <AskToShare ask={status.ledgerAsk} spaceName={spaceName} busy={status.running} mayStop={mayChange} />;
   const change = async () => {
     if (!window.confirm(on
       ? `Stop sharing the accounts in “${spaceName}”?\n\nNew ledger entries and bank lines will stay on the device that makes them, so VAT returns and accounts will be incomplete again. What’s already shared stays shared.`
-      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.`)) return;
+      : `Share the ledger and bank lines with everyone who can open “${spaceName}”?\n\nThey’ll be able to read your sales, costs, bank transactions and any wages in them, whatever their department. If that’s not right, only invite people who should see the accounts to this space.\n\nThe VAT scheme chosen here will be used on every device.\n\nDirectors and Finance are each asked on their own computer before its books are shared.`)) return;
     setBusy(true); setError('');
     try { await shareLedgerWithTeam(!on, (await currentVatBasis()) === 'cash' ? 'Cash Accounting' : 'Standard Accrual', who?.name || 'Someone'); } catch (e) { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); }
     setBusy(false);
@@ -205,7 +228,7 @@ function LedgerSwitch({ status, spaceName }: { status: TeamSyncStatus; spaceName
     <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
       <p className="text-slate-200 font-semibold">Accounts: {on ? 'shared with this space' : 'kept on each device'}</p>
       <p>{on
-        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced.</>
+        ? <>Ledger entries and bank lines reach everyone in “{spaceName}”. Switched on by {status.ledger!.by}. Before a VAT return, make sure everyone who takes payments has synced, and that directors and Finance have each said yes on their own computer.</>
         : 'Each device only has the sales and payments recorded on it, so do VAT returns and accounts on one device, or share them.'}</p>
       {mayChange && <button onClick={change} disabled={busy || status.running} className="underline text-slate-300 hover:text-white disabled:opacity-50">{busy ? 'Working…' : on ? 'Stop sharing the accounts' : 'Share the accounts'}</button>}
       {error && <p role="alert" className="text-rose-400">{error}</p>}
