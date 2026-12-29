@@ -8,6 +8,8 @@ import OperationsDesk from '../components/OperationsDesk';
 import JobsDesk from '../components/JobsDesk';
 import WorkBoards from '../components/WorkBoards';
 import { AppPic } from '../components/OwnApps';
+import { BoardHost } from '../components/BoardItems';
+import type { About } from '../packages/storage/src/boardLinks';
 import { menuApps } from '../packages/storage/src/ownAppStore';
 import type { WorkApp } from '../packages/storage/src/ownApps';
 import Messages, { MessagesButton } from '../components/Messages';
@@ -1204,6 +1206,14 @@ function Dashboard() {
     setFinanceTab(undefined);
     goTo(kind === 'invoice' ? (simple ? 'invoices' : 'finance') : kind === 'quote' ? 'quotes' : kind === 'job' ? 'jobs' : kind === 'ticket' ? 'customer-services' : kind === 'order' ? 'operations' : kind === 'approval' ? 'management' : 'procurement');
   };
+  /** From a board to what one of its columns points at, for the kinds this person has a screen for. */
+  const openRow = (kind: About, id: string | number): (() => void) | undefined => {
+    if (kind === 'customer') { const c = contacts.find((x) => x.id === id); return c && (() => setSelectedDealForDrawer(c)); }
+    if (!(isMD || (kind === 'job' ? allowedTabs.includes('jobs') : allowedTabs.includes('procurement') || allowedTabs.includes('finance')))) return undefined;
+    return () => { openRecord(kind, String(id)); setFinanceTab(undefined); goTo(kind === 'job' ? 'jobs' : 'procurement'); };
+  };
+  /** And back again. */
+  const openBoardItem = (boardId: string, itemId: string) => { setSelectedDealForDrawer(null); openRecord('boardItem', `${boardId}:${itemId}`); goTo('boards'); };
   const openRoom = (room: string) => { setFirstMessage({ room }); goTo('messages'); };
   const openFound = (f: Found) => {
     if (f.type === 'record') return openLinked(f.kind, f.row);
@@ -1289,6 +1299,7 @@ function Dashboard() {
     || moreScreens.flatMap((g) => g.items).find((i) => i.view === viewMode)?.label || 'Screen';
 
   return (
+    <BoardHost.Provider value={{ me: currentProfile, open: openBoardItem }}>
     <main className={simple ? 'simple max-w-6xl mx-auto px-4 pt-5 pb-28 md:px-6 md:py-8' : 'max-w-[1540px] mx-auto px-6 py-8'}>
       <ScreenName name={screenName} />
       <SampleBanner onLeave={handleSignOut} />
@@ -2080,7 +2091,7 @@ function Dashboard() {
       {viewMode === 'warehouse' && (isMD || allowedTabs.includes('warehouse')) && <WarehouseDesk by={currentProfile?.name || senderName || ''} />}
 
       {/* Screen: Boards. Open to everyone; each board says who it's for. */}
-      {viewMode === 'boards' && <WorkBoards me={currentProfile} appId={ownApp} onApp={setOwnApp} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
+      {viewMode === 'boards' && <WorkBoards me={currentProfile} appId={ownApp} onApp={setOwnApp} openRow={openRow} dashboards={seesDashboards ? { money: seesMoney, onOpen: (id) => { setFirstDashboard(id); goTo('dashboards'); } } : undefined} />}
 
       {/* Screen: Documents */}
       {viewMode === 'forms' && <TeamForms me={currentProfile} onBoards={() => setViewMode('boards')} />}
@@ -2670,5 +2681,6 @@ function Dashboard() {
 
 
     </main>
+    </BoardHost.Provider>
   );
 }

@@ -16,7 +16,7 @@ const BACK = 12, AHEAD = 24;
 
 export const dateFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => f.type === 'date');
 /** What rows can be grouped by: a stage, a person, a customer, or text such as a sprint or release. */
-export const groupFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => ['status', 'text', 'person', 'customer', 'item'].includes(f.type));
+export const groupFields = (b: Pick<WorkBoard, 'fields'>) => b.fields.filter((f) => ['status', 'text', 'person', 'customer', 'item', 'job', 'supplier', 'stock'].includes(f.type));
 export const endField = (b: Pick<WorkBoard, 'fields'>) => dateFields(b).find((f) => f.deadline) ?? dateFields(b)[0];
 /** A date that's named like a start. Otherwise there isn't one, and each item is a point. */
 export const startField = (b: Pick<WorkBoard, 'fields'>) => dateFields(b).find((f) => f.id !== endField(b)?.id && /^(start|begin|from\b)/i.test(f.name.trim()));

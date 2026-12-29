@@ -18,6 +18,9 @@ import { onOf, parseTime, saveTime, showTime, TimeEntry } from '../packages/stor
 import { hiddenApps, loadApps, taken } from '../packages/storage/src/ownAppStore';
 import { AppIcon, WorkApp } from '../packages/storage/src/ownApps';
 import { runBoardRules } from '../packages/storage/src/boardRules';
+import { About, findRow, isLinkType, LINK_TYPES, LinkRow, LinkType } from '../packages/storage/src/boardLinks';
+import { LinkRows, linkRows, refToRow } from '../packages/storage/src/boardLinkStore';
+import { useOpenRecord } from './openRecord';
 import { allWrong, Checks, NeedsMore, saySum, Sum, typed } from '../packages/storage/src/boardSums';
 import BoardRules from './BoardRules';
 import { CheckRow, SumsEditor } from './BoardSums';
@@ -41,18 +44,20 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Loaded = { board: WorkBoard; items: WorkItem[] };
-interface Data { boards: Loaded[]; apps: WorkApp[]; /** Boards in an app for the team, whether or not this person can see that app. */ taken: string[]; /** Apps left out of this person's menu. */ hidden: string[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[]; /** Can make the choices that need a manager. */ approver: boolean }
+interface Data { boards: Loaded[]; /** Jobs, suppliers and stock, for boards that point at them. */ rows: LinkRows; /** Opens one, if this person has a screen for it. */ openRow?: (kind: About, id: string | number) => (() => void) | undefined; apps: WorkApp[]; /** Boards in an app for the team, whether or not this person can see that app. */ taken: string[]; /** Apps left out of this person's menu. */ hidden: string[]; people: EmployeeProfile[]; contacts: Contact[]; /** Only for items on boards this person can open. */ comments: WorkComment[]; seen: string[]; /** Can make the choices that need a manager. */ approver: boolean }
 type Act = (f: () => Promise<unknown>) => Promise<boolean>;
 
-export default function WorkBoards({ me, appId, onApp, dashboards }: { me: EmployeeProfile | null; /** The app that's open, if one is. */ appId: string | null; onApp: (id: string | null) => void; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
-  const [d, setD] = useState<Data | null>(null);
+export default function WorkBoards({ me, appId, onApp, openRow, dashboards }: { me: EmployeeProfile | null; openRow?: Data['openRow']; /** The app that's open, if one is. */ appId: string | null; onApp: (id: string | null) => void; /** Set if they have the Dashboards screen, so an app can come with one. */ dashboards?: { money: boolean; onOpen: (id: string) => void } }) {
+  const [loaded, setD] = useState<Omit<Data, 'openRow'> | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   /** An item to go straight to, from a mention. */
   const [goto, setGoto] = useState<string | null>(null);
   const [design, setDesign] = useState<{ board?: WorkBoard; name?: string; about?: string; fields?: Field[] } | 'pick' | 'app' | null>(null);
+  /** An item to go to once the app that's open has been left. */
+  const next = useRef<{ board: string; item: string } | null>(null);
   const [editing, setEditing] = useState<{ app?: WorkApp; start?: { name: string; boards: string[]; scope: string } } | null>(null);
-  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); }, [appId]);
+  useEffect(() => { setOpen(null); setGoto(null); setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setError(''); if (next.current) { setGoto(next.current.item); setOpen(next.current.board); next.current = null; } }, [appId]);
   const [app, setApp] = useState<BoardApp | null>(null);
   const [portfolio, setPortfolio] = useState(false);
   /** An app that's just been made. */
@@ -66,15 +71,23 @@ export default function WorkBoards({ me, appId, onApp, dashboards }: { me: Emplo
       const [boards, apps, held, hidden, people, contacts, said, seen] = await Promise.all([loadWorkBoards(me), loadApps(me), taken(), hiddenApps(), db.employees.toArray(), db.contacts.toArray(), db.workComments.toArray(), db.settings.get(SEEN_KEY)]);
       const mine = new Set(boards.flatMap((b) => b.items.map((i) => i.id)));
       const comments = said.map(cleanComment).filter((c): c is WorkComment => !!c && mine.has(c.itemId)).sort((a, b) => a.at.localeCompare(b.at));
-      return { approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, apps, taken: held, hidden, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
+      const rows = await linkRows(boards.map((b) => b.board));
+      return { rows, approver: canApprove(me), comments, seen: Array.isArray(seen?.value) ? (seen!.value as string[]) : [], boards, apps, taken: held, hidden, people: people.filter((p) => p.status !== 'Dormant'), contacts: contacts.filter((c) => !c.isDeleted) };
     }).subscribe({ next: setD, error: () => setFailed(true) });
     return () => s.unsubscribe();
   }, [me]);
+  /** From a customer, a job and so on: straight to the item, out of any app. */
+  useOpenRecord('boardItem', (id) => {
+    const [board, item] = id.split(':');
+    if (appId) { next.current = { board, item }; return onApp(null); }
+    setEditing(null); setDesign(null); setApp(null); setPortfolio(false); setGoto(item); setOpen(board);
+  });
   const act: Act = async (f) => { setError(''); try { await f(); if (me) runBoardRules(me).catch(() => {}); return true; } catch (e) { if (e instanceof NeedsMore) return new Promise<boolean>((done) => setAsk({ need: e, done })); setError(why(e)); return false; } };
 
   if (!me) return <p className="text-sm text-slate-400">Boards need your name on the team list first. Add yourself under your profile, then come back.</p>;
   if (failed) return <p role="alert" className="text-sm text-rose-300">Boards couldn’t be loaded. Reload the page to try again.</p>;
-  if (!d) return <p className="text-sm text-slate-400">Loading boards…</p>;
+  if (!loaded) return <p className="text-sm text-slate-400">Loading boards…</p>;
+  const d: Data = { ...loaded, openRow };
 
   const here = d.boards.find((b) => b.board.id === open);
   const inside = d.apps.find((a) => a.id === appId);
@@ -87,8 +100,8 @@ export default function WorkBoards({ me, appId, onApp, dashboards }: { me: Emplo
   const view = here && <BoardView key={here.board.id} me={me} d={d} {...here} first={goto} error={error} act={act} back={tab ? null : inside ? inside.name : portfolio ? 'All projects' : 'Apps and boards'} onBack={() => { setOpen(null); setGoto(null); setError(''); }} onDesign={() => { setError(''); setGoto(null); setDesign({ board: here.board }); }} onGo={(b, i) => { setGoto(i); setOpen(b); }} />;
   const asking = ask && <Ask key={ask.need.fields.join()} d={d} need={ask.need} onDone={(ok) => { ask.done(ok); setAsk(null); }} onMore={(need) => setAsk({ need, done: ask.done })} />;
   if (inside && (!here || tab)) return <><AppPage key={inside.id} me={me} app={inside} boards={d.boards} people={d.people} hidden={d.hidden.includes(inside.id)} open={here ? here.board.id : null} said={made?.id === inside.id ? <Ready n={made.count} onDashboard={made.dashboardId && dashboards ? () => dashboards.onOpen(made.dashboardId!) : undefined} /> : undefined}
-    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>{asking}</>;
-  if (view) return <>{view}{asking}</>;
+    onOpen={(id) => { setMade(null); setGoto(null); setError(''); setOpen(id); }} onBack={() => { setMade(null); onApp(null); }} onChange={() => setEditing({ app: inside })}>{view}</AppPage>{asking}<RowLists rows={d.rows} /></>;
+  if (view) return <>{view}{asking}<RowLists rows={d.rows} /></>;
 
   if (portfolio) return <Portfolio boards={d.boards} people={d.people} onBack={() => setPortfolio(false)} onOpen={(b, i) => { setGoto(i); setOpen(b); }} />;
 
@@ -303,6 +316,7 @@ function nameOf(f: Field, i: WorkItem, d: Data): string {
   if (f.type === 'person') return findRef(d.people, r)?.name ?? r.name;
   if (f.type === 'customer') { const c = findRef(d.contacts, r); return c ? c.company || c.name : r.name; }
   if (f.type === 'item') return d.boards.find((b) => b.board.id === f.boardId)?.items.find((x) => x.id === r.id)?.name ?? r.name;
+  if (isLinkType(f.type)) return findRow(d.rows[f.type], r)?.name ?? r.name;
   return showValue(f, i.values[f.id]);
 }
 
@@ -336,9 +350,35 @@ function Cell({ f, i, d, set, act, compact, onOpen }: { f: Field; i: WorkItem; d
       <option value="" className="bg-slate-900">{compact ? '' : 'None'}</option>{ref && !has && <option value={ref.id} className="bg-slate-900">{ref.name}</option>}{other.items.map((x) => <option key={x.id} value={x.id} className="bg-slate-900">{x.name}</option>)}
     </select>;
   }
+  if (isLinkType(f.type)) { const kind = f.type, ref = v as Ref | undefined, cur = findRow(d.rows[kind], ref); return <PickRow key={`${ref?.id}:${cur?.label}`} kind={kind} rows={d.rows[kind]} now={cur?.label ?? ref?.name ?? ''} name={name} box={`${box} ${compact ? 'min-w-44' : ''}`} onPick={(row) => (row ? act(async () => { await save(await refToRow(kind, row)); }) : save(undefined))} />; }
   if (f.type === 'notes' && compact) return <button aria-label={`${name}: ${v ? String(v) : 'Add notes'}`} onClick={onOpen} className="block max-w-56 truncate px-2 py-1.5 text-left text-sm text-slate-300 hover:text-white">{v ? String(v) : <span className="text-slate-600">Add notes</span>}</button>;
   return <Typed key={`${f.id}:${String(v ?? '')}`} f={f} v={v as string | number | undefined} box={box} name={name} compact={compact} save={save} />;
 }
+
+const LINK_WORD: Record<LinkType, string> = { job: 'job', supplier: 'supplier', stock: 'stock item' };
+/** Type to find a record. The list is shared by every box of its kind, so a long table of them stays quick. */
+function PickRow({ kind, rows, now, name, box, onPick }: { kind: LinkType; rows: LinkRow[]; now: string; name: string; box: string; onPick: (r: LinkRow | null) => Promise<boolean> }) {
+  const [text, setText] = useState(now), [bad, setBad] = useState(false), sent = useRef(false);
+  const find = (t: string) => rows.find((r) => r.label.toLowerCase() === t.trim().toLowerCase());
+  const save = async (t: string) => {
+    if (t === now || sent.current) return;
+    const row = t.trim() ? find(t) : null;
+    if (row === undefined) return setBad(true);
+    sent.current = true;
+    if (!(await onPick(row))) setText(now);
+    sent.current = false;
+  };
+  return (
+    <span className="block">
+      <input list={`rows-${kind}`} aria-label={name} aria-invalid={bad || undefined} autoComplete="off" maxLength={300} className={box} placeholder={rows.length ? '' : `No ${LINK_WORD[kind]}s yet`} value={text}
+        onChange={(e) => { const t = e.target.value; setText(t); setBad(false); /* Chosen from the list, not typed. */ if (!(e.nativeEvent as InputEvent).inputType?.startsWith('insertText') && find(t)) void save(t); }}
+        onBlur={() => void save(text)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(text); } if (e.key === 'Escape' && text !== now) { setText(now); setBad(false); e.stopPropagation(); } }} />
+      {bad && <span role="alert" className="block text-xs text-rose-300">Choose a {LINK_WORD[kind]} from the list.</span>}
+    </span>
+  );
+}
+/** What those boxes offer. */
+const RowLists = ({ rows }: { rows: LinkRows }) => <>{LINK_TYPES.map((k) => rows[k].length > 0 && <datalist key={k} id={`rows-${k}`}>{rows[k].filter((r) => !r.old).map((r) => <option key={r.key} value={r.label} />)}</datalist>)}</>;
 
 /** A box that saves when you leave it or press Enter. */
 function Typed({ f, v, box, name, compact, save }: { f: Field; v: string | number | undefined; box: string; name: string; compact?: boolean; save: (x: unknown) => Promise<boolean> }) {
@@ -380,7 +420,7 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <ItemStanding item={item} me={me} people={d.people} />
         {wrong.length > 0 && <ul className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-200">{wrong.map((w) => <li key={w}>{w}</li>)}</ul>}
-        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}</div>)}
+        {board.fields.map((f) => <div key={f.id} className={f.type === 'tick' ? 'flex flex-row-reverse items-center justify-end gap-2 text-xs text-slate-300' : label}><span>{f.name}{f.calc && !f.broken && <span className="text-slate-500"> ({saySum(f.calc, board, d.boards)})</span>}</span><Cell f={f} i={item} d={d} set={set} act={act} />{f.type === 'item' && d.boards.some((b) => b.board.id === f.boardId && b.items.some((x) => x.id === (item.values[f.id] as Ref | undefined)?.id)) && <button onClick={() => onGo(f.boardId!, (item.values[f.id] as Ref).id)} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button>}<OpenRow f={f} item={item} d={d} /></div>)}
         {pointingAt(d.boards, board.id, item.id).map((p) => <Linked key={p.field.id} p={p} many={p.board.fields.filter((f) => f.type === 'item' && f.boardId === board.id).length > 1} onGo={onGo} onAdd={(name) => act(() => addItem(me, p.board.id, name, { [p.field.id]: { id: item.id, name: item.name } }))} />)}
         {!board.scope.startsWith('personal:') && board.fields.some((f) => f.type === 'hours' && !f.calc) && <TimeSpent me={me} board={board} item={item} act={act} />}
         <Comments me={me} d={d} board={board} item={item} comments={comments} act={act} />
@@ -389,6 +429,14 @@ function ItemPanel({ wrong, onGo, comments, board, item, d, error, set, act, me,
       </div>
     </div>
   );
+}
+
+/** Goes to the customer, job, supplier or stock item a column points at. */
+function OpenRow({ f, item, d }: { f: Field; item: WorkItem; d: Data }) {
+  const ref = item.values[f.id] as Ref | undefined;
+  if (!ref || (f.type !== 'customer' && !isLinkType(f.type))) return null;
+  const id = f.type === 'customer' ? findRef(d.contacts, ref)?.id : findRow(d.rows[f.type], ref)?.id, go = id != null ? d.openRow?.(f.type, id) : undefined;
+  return id == null ? <span className="text-xs text-slate-400">No longer in Biscuit, or not on this computer yet.</span> : go ? <button onClick={go} className="text-xs text-amber-300 underline">Open {nameOf(f, item, d)}</button> : null;
 }
 
 /** Time recorded on an item, against its estimate. */

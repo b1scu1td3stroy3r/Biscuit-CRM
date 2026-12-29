@@ -16,6 +16,9 @@ import { deleteTeamForm, FormHere, FormsData, loadForms, saveTeamForm, sendForm,
 import { runBoardRules } from '../packages/storage/src/boardRules';
 import { canApprove, refTo } from '../packages/storage/src/workBoardStore';
 import { Field, Ref, WorkBoard, WorkItem } from '../packages/storage/src/workBoards';
+
+import { isLinkType, LinkType } from '../packages/storage/src/boardLinks';
+import { refToRow } from '../packages/storage/src/boardLinkStore';
 import { BoardScope, scopeLabel } from '../packages/storage/src/whiteboard';
 import { homeUnit } from '../packages/storage/src/homeCurrency';
 
@@ -132,6 +135,8 @@ function Fill({ me, h, people, onClose }: { me: EmployeeProfile; h: FormHere; pe
 function Answer({ f, text, name, help, v, put, people, contacts, list, bad, onError }: { f: Field; text: React.ReactNode; name: string; help?: string; v: unknown; put: (v: unknown) => void; people: EmployeeProfile[]; contacts: Contact[]; list?: Ref[]; bad?: string; onError: (t: string) => void }) {
   const under = <>{help && <span className="block text-xs font-normal text-slate-400">{help}</span>}</>, wrong = bad && <span role="alert" className="block text-xs font-normal text-rose-300">{bad}</span>;
   const options = f.options?.filter((o) => !o.manager) ?? [];
+  // Stock gets the ID every computer shares when it's picked, so the list may know it by another for a moment.
+  const [picked, setPicked] = useState('');
   if (f.type === 'tick') return <div className="space-y-1"><label className="flex items-start gap-3 text-sm font-semibold"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-500" checked={v === true} onChange={(e) => put(e.target.checked || undefined)} /><span>{text}{under}</span></label>{wrong}</div>;
   if (f.type === 'status' && options.length <= 5) return <fieldset className="space-y-1.5"><legend className="text-sm font-semibold">{text}{under}</legend><div className="flex flex-wrap gap-2">{options.map((o) => <label key={o.id} className={`cursor-pointer rounded-lg border px-4 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-amber-400 ${v === o.id ? 'border-amber-400 bg-amber-500/20 text-amber-100' : 'border-slate-700 text-slate-300'}`}><input type="radio" className="sr-only" name={f.id} checked={v === o.id} onChange={() => put(o.id)} />{o.label}</label>)}</div>{wrong}</fieldset>;
   const ref = v as Ref | undefined;
@@ -139,6 +144,7 @@ function Answer({ f, text, name, help, v, put, people, contacts, list, bad, onEr
   const rows: any[] = f.type === 'person' ? people : contacts, chosen = rows.find((r) => r.syncId === ref?.id || (Array.isArray(r.syncAliases) && r.syncAliases.includes(ref?.id)));
   const box = f.type === 'status' ? <select className={input} value={String(v ?? '')} onChange={(e) => put(e.target.value || undefined)}><option value="">Choose…</option>{options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
     : f.type === 'person' || f.type === 'customer' ? <select className={input} value={chosen ? String(chosen.id) : ''} onChange={(e) => pick(f.type as 'person', e.target.value)}><option value="">Choose…</option>{rows.map((r) => <option key={r.id} value={String(r.id)}>{f.type === 'customer' ? r.company || r.name : r.name}</option>)}</select>
+    : isLinkType(f.type) ? <select className={input} value={ref ? list?.find((x) => x.id === ref.id || x.id === picked)?.id ?? '' : ''} onChange={(e) => { const x = list?.find((y) => y.id === e.target.value); setPicked(e.target.value); if (!x) put(undefined); else refToRow(f.type as LinkType, { key: x.id, also: [], id: x.id.replace('local:', ''), name: x.name, label: x.name }).then(put, (err) => onError(why(err))); }}><option value="">Choose…</option>{list?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
     : f.type === 'item' ? <select className={input} value={ref?.id ?? ''} onChange={(e) => put(list?.find((x) => x.id === e.target.value))}><option value="">Choose…</option>{list?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
     : f.type === 'notes' ? <textarea rows={4} maxLength={5000} className={input} value={String(v ?? '')} onChange={(e) => put(e.target.value)} />
     : <input className={input} type={f.type === 'date' ? 'date' : 'text'} inputMode={canCount(f) || f.type === 'percent' ? 'decimal' : f.type === 'link' ? 'url' : undefined} maxLength={f.type === 'link' ? 500 : 200} value={String(v ?? '')} onChange={(e) => put(e.target.value)} />;
@@ -191,6 +197,7 @@ function FormEditor({ me, board, people, scopes, start, onClose }: { me: Employe
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><label className="flex items-center gap-1.5"><input type="checkbox" checked={!!q.must} onChange={(e) => setQ(q.field, { must: e.target.checked || undefined })} /> {x.type === 'tick' ? 'Has to be ticked' : 'They must answer'}</label>
               {before.length > 0 && <label className="flex flex-wrap items-center gap-1.5">Ask <select aria-label={`${at}: when to ask`} className={`${small} !w-auto`} value={q.when?.field ?? ''} onChange={(e) => { const y = field(e.target.value); setQ(q.field, { when: y ? { field: y.id, is: y.type === 'tick' ? 'yes' : y.options![0].id } : undefined }); }}><option value="">always</option>{before.map((y) => <option key={y.id} value={y.id}>if “{y.name}” is</option>)}</select>{on && <select aria-label={`${at}: which answer`} className={`${small} !w-auto`} value={q.when!.is} onChange={(e) => setQ(q.field, { when: { field: on.id, is: e.target.value } })}>{on.type === 'tick' ? <><option value="yes">ticked</option><option value="no">not ticked</option></> : on.options?.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>}</label>}
             </div>
+            {isLinkType(x.type) && <p className="text-slate-500">They choose from your {x.type === 'stock' ? 'stock' : `${x.type}s`}, by name, even if they don’t have that screen.</p>}
             {x.type === 'item' && <p className="text-slate-500">They choose from the names on the board it points at, even if they can’t open it.</p>}
             {x.options?.some((o) => o.manager) && <p className="text-slate-500">Choices only a manager can make aren’t offered.</p>}
           </li>); })}</ol>

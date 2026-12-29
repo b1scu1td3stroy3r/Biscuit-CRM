@@ -5,7 +5,7 @@
 A board is a list of anything you need to keep track of: vehicles, vacancies, building sites, bugs. You choose the columns. **Apps and boards** is under Tools & Analytics, or **More** in the simple view, and everyone can open it.
 
 1. **New board:** start with a template (projects, building sites, vehicles, recruitment, new customers, content plan, cases, software sprints, bug tracker) or a blank one.
-2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
+2. **Columns:** choices with colours, text, notes, numbers, money, hours, percentages, dates, tick boxes, web links, people on your team, customers, jobs, suppliers, stock, and items on another board. Mark a choice as **Means finished** and a date as **the deadline**, and Biscuit works out what's done and what's late.
 3. **Work on it:** as a table, as cards you drag between choices, by date, or as a roadmap. Search, sort, show one person's items, and download a spreadsheet.
 
 A column's type can't be changed once it's saved. Add a new column instead.
@@ -83,11 +83,22 @@ Apps made before this are listed by name on the same screen. Press **Make this a
 
 Hiring, lettings, and health and safety hold details about people, so Biscuit asks who they're for instead of assuming everyone. Don't keep medical details on them.
 
-What's planned next, such as links to jobs and suppliers, is in [building your own apps](app-builder.md).
+What's planned next, such as photos and saving an app as a file, is in [building your own apps](app-builder.md).
 
 ### Links between boards
 
 An **Item on another board** column works from both ends. Open a van and you see its repairs, what they've cost, and a box to add another. Open a repair and you can go to its van. This works on boards you make yourself too. If someone can't open the other board, they don't see its items.
+
+### Links to customers, jobs, suppliers and stock
+
+Add a column of that kind to a board, such as a **Supplier** column on a list of complaints. For jobs, suppliers and stock, start typing and choose from the list. It offers jobs that are open, or finished in the last year, and leaves out suppliers marked Dormant.
+
+- **From the board:** open an item and press **Open** beside the customer, job, supplier or stock item. You only see it if you have that screen.
+- **From the other end:** customers, jobs, suppliers and stock items have a part called **On your boards**. It lists what your boards have about them, what's left to do first, with a box to add another. It only appears once a board has a column for that kind of record, and only shows boards you can open.
+- **Names stay up to date** on boards if the record's name changes. Charts, searches and downloads use the name it had when it was chosen.
+- **On forms,** people choose from the names, even if they don't have that screen.
+- **Anyone who can open the board** sees the names of the jobs, suppliers or stock it can point at. It doesn't show prices.
+- **Colleagues on an older version** don't see these columns. They can still change the board without losing them.
 
 ### Roadmap
 

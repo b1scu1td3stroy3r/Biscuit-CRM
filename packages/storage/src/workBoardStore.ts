@@ -13,6 +13,7 @@ import { cleanApp, startFront, WorkApp } from './ownApps';
 import { checkGroup, checkRoom } from './ownAppStore';
 import { rank } from './progression';
 import { BoardScope, canUseBoard } from './whiteboard';
+import { toStore } from './boardLinks';
 import { Checks, cleanChecks, cleanSums, NeedsMore, Sum, sumsProblem, workOut, wrongWith } from './boardSums';
 import { cleanBoard, cleanFields, cleanItem, cleanValue, Field, fieldsProblem, MAX_ITEMS, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
 
@@ -76,7 +77,7 @@ export async function saveWorkBoard(me: EmployeeProfile, d: Design, id?: string)
     if (wrong) throw new Error(wrong);
     const upside = Object.entries(checks).find(([, c]) => c.min !== undefined && c.max !== undefined && c.min > c.max);
     if (upside) throw new Error(`${fields.find((f) => f.id === upside[0])!.name}: the lowest is more than the highest.`);
-    await db.workBoards.put(b);
+    await db.workBoards.put(toStore(b));
     if (was && isPersonal(was.scope) && !isPersonal(b.scope)) await shareItems(b.id);
     return b;
   });
@@ -100,7 +101,7 @@ export async function makeApp(me: EmployeeProfile, app: BoardApp, scope: BoardSc
     await checkRoom();
     const plan = planApp(app, { ...o, scope, taken: (await db.workBoards.toArray()).flatMap((b) => [String(b.name ?? ''), String(b.app ?? '')]), newId: newRecordId, at: now(), by: me.name, byId: me.id });
     for (const b of plan.boards) { const problem = fieldsProblem(b.name, b.fields); if (problem) throw new Error(problem); }
-    await db.workBoards.bulkAdd(plan.boards);
+    await db.workBoards.bulkAdd(plan.boards.map(toStore));
     const own = cleanApp({ id: newRecordId(), name: plan.boards[0].app, about: app.about, icon: o.icon ?? app.icon, scope, boards: plan.boards.map((b) => b.id), front: startFront(plan.boards, newRecordId, plan.charts), createdById: me.id, createdAt: now(), updatedAt: now(), updatedBy: me.name })!;
     await db.workApps.add(own);
     if (!dashboard) return { app: own, boards: plan.boards };
