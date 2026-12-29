@@ -854,7 +854,7 @@ export class SyncEngine {
     let cleaned = 0;
     for (let looked = 0; all[spaceId] > 0 && looked < most; looked++) {
       const seq = all[spaceId], ref = own.get(seq);
-      if (!ref || ref.old) return { done: false, cleaned }; // mend is about to put it back, or right
+      if (!ref || (ref.old && !(await this.knows(spaceId, ref)))) return { done: false, cleaned }; // mend is about to put it back. An old one copied in from another space is never signed again
       const raw = await store.readBatch(spaceId, ref), batch = raw.ok ? validateBatch(raw.value, ref) : null;
       if (!batch) return { done: false, cleaned };
       // Somebody with both folders hasn't moved this across yet. Wait for them.
