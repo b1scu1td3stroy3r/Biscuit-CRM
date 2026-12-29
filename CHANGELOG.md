@@ -9,6 +9,9 @@
 - It can text a mobile that didn't get through, and you can ring customers from your business's number.
 - It uses your own Twilio account, which charges you. Deploy your relay again first.
 
+**Who can put things in the books** (29 December 2026)
+- The list of things that aren't in the books told everyone in Finance that someone in Finance could add them. It takes a Finance manager or a managing director, and it now says so.
+
 **Photos on boards, and apps you can pass on** (29 December 2026)
 - Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
 - Forms can ask for photos, and whoever agrees the form sees them.
