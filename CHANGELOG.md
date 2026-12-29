@@ -5,6 +5,15 @@
 **Who can put things in the books** (29 December 2026)
 - The list of things that aren't in the books told everyone in Finance that someone in Finance could add them. It takes a Finance manager or a managing director, and it now says so.
 
+**Wages, deliveries and your own server** (29 December 2026)
+- **Wages recorded with Record money out went to the whole team.** Somebody sharing with a team who chose Wages, PAYE and pensions there sent the person's name and the amount to every colleague's computer, whatever their department. Those now stay on the computer that recorded them, and the books say Wages paid, without the name. Older ones are taken back from colleagues the next time the computer that recorded them syncs. They stay in the shared folder's older files and in colleagues' backups. Books entries made before this still name them, so anybody the accounts are shared with can see those.
+- **A delivery could be undone on the order.** If one person marked a purchase order as sent, or booked in another part of it, while somebody else booked in a delivery, Biscuit asked which to keep. Until somebody answered, the order could say nothing had arrived though the stock had gone up. Both are now kept. It still asks if it could be the same delivery twice.
+- Sending an order again after it had arrived put it back to Sent. It stays as it was.
+- **On your own server or a shared folder, every sync downloaded every file.** Now only what's new is, and joining downloads each file once, not twice. Opening Biscuit still downloads them all once. Google and Microsoft weren't affected.
+- Two people looking up the same company at Companies House aren't asked which to keep.
+- The question about sharing the accounts said nothing had left the computer. Bills and money out are shared separately, so it now says that.
+- Plainer words when a server can't be reached or a login can't open a folder, and when an order's deliveries clash.
+
 **Photos on boards, and apps you can pass on** (29 December 2026)
 - Add a **Photos** column to a board, and up to 6 photos to each item. They're made smaller first, which also takes off the location a phone adds. ([guide](docs/boards-and-workload.md#photos))
 - Forms can ask for photos, and whoever agrees the form sees them.

@@ -32,6 +32,8 @@ import type { Result, StorageError } from '../contract/types';
 import { BridgeMeta } from './contactBridge';
 import { CONTACT_SPEC } from './contactBridge';
 import { autoMerge, paymentClash, withAllPayments } from './invoiceMerge';
+import { mergePurchaseOrder } from './purchaseMerge';
+import { takeBackWages } from './wages';
 import { COUNT_FIELDS, prepareStock, recountStock } from './stockCounts';
 import { Applied, applyRemoteChanges, buildRefIndex, conflictsFor, fingerprint, keyOf, LocalTable, recordLocalChanges, RefIndex, letGo, resolvePendingRefs, shareMissing, syncableData, TableSpec, withdrawPrivate } from './tableBridge';
 import { followScheme, LEDGER_TABLES, LedgerSharing, ledgerSharing, mergeLedger, prepareLedger, LEDGER_SWITCH, SWITCH_ID as LEDGER_SWITCH_ID, setLedgerSharing, settleLedger } from './ledgerSync';
@@ -763,6 +765,7 @@ export function runTeamSyncNow(): Promise<TeamSyncResult | null> {
       for (const spec of tables) {
         const side = sideOf(spec), { engine, place, saved } = side;
         if (!ready(side)) continue; // noted once it's been read
+        if (spec.entityType === 'transaction') recorded += await takeBackWages(engine, place.spaceId);
         recorded += await withdrawPrivate(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, seesPay);
         if (spec.table === 'invoices') await shareInvoiceCustomers(); // contacts come first in the list, so they have IDs by now
         recorded += await recordLocalChanges(engine, dexieTable(spec.table), spec, place.spaceId, saved.meta, ix);
@@ -990,7 +993,8 @@ export function sameContents(versions: { deleted: boolean; data: Record<string, 
 
 /**
  * Settles what needs nobody's opinion: invoices where two people each recorded
- * a payment (both are kept), customers where they changed different details, tax rates, and
+ * a payment (both are kept), customers where they changed different details, purchase
+ * orders where one booked in a delivery, tax rates, and
  * records both people left the same. Skipped
  * for people who can only view.
  */
@@ -1003,7 +1007,7 @@ export async function combinePayments(engine: SyncEngine, spaceId: string, repor
     // Without locked details: someone who still had one isn't disagreeing about anything a person here can settle.
     const tidy = (d: Record<string, unknown>) => engine.clean?.(r.entityType, d) ?? d, was = engine.before(r.id);
     const versions = versionsOf(r).map((v) => ({ ...v, data: tidy(v.data) }));
-    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
+    const data = sameContents(versions) ? versions[0].data : r.entityType === 'invoice' ? autoMerge(versions) : r.entityType === 'contact' ? mergeCustomer(was && tidy(was), versions) : r.entityType === 'purchaseOrder' ? mergePurchaseOrder(was && tidy(was), versions) : mergeLedger(r.entityType, versions);
     if (!data) continue;
     engine.put(spaceId, r.entityType, r.id, data, { resolves: versions.map((v) => v.version) });
     merged++;

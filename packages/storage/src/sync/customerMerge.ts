@@ -9,6 +9,7 @@
 import { stable } from './tableBridge';
 
 type Data = Record<string, unknown>;
+const COMPANY = ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'companyFacts', 'creditHold', 'creditHoldReason', 'upfrontOnly'];
 
 /**
  * Details that only make sense together. Consent is for one email address, and a
@@ -20,7 +21,7 @@ const TOGETHER = [
   ['email', 'marketingConsent', 'consentSource', 'consentAt', 'mailchimpStatus'],
   ['accountManager', 'ownerId', 'secondaryAssigneeIds', 'sharedOut'],
   ['stage', 'stepsDone', 'stepsFrom', 'saidYesAt'],
-  ['company', 'crn', 'companyHouseStatus', 'companyVerifiedAt', 'companyFacts', 'creditHold', 'creditHoldReason', 'upfrontOnly'],
+  COMPANY,
   ['invoiceStatus', 'invoiceNumber', 'invoiceDate', 'paymentMethod'],
   ['leadSource', 'leadCampaignId'],
   ['shippingAddress', 'addressChangedOn', 'ordering'],
@@ -30,10 +31,10 @@ const TOGETHER = [
 const empty = (v: unknown) => v === undefined || v === null || v === '';
 const same = (a: unknown, b: unknown) => (empty(a) && empty(b)) || stable(a) === stable(b);
 const isMap = (v: unknown): v is Data => !!v && typeof v === 'object' && !Array.isArray(v);
-const keysOf = (...all: Data[]) => [...new Set(all.flatMap((d) => Object.keys(d)))].sort();
+export const keysOf = (...all: Data[]) => [...new Set(all.flatMap((d) => Object.keys(d)))].sort();
 
 /** Each set of keys comes from whoever changed it. Null if two people changed the same set to different things. */
-function take(before: Data, versions: Data[], sets: string[][]): Data | null {
+export function take(before: Data, versions: Data[], sets: string[][]): Data | null {
   const out: Data = {};
   for (const set of sets) {
     const changed = versions.filter((v) => set.some((k) => !same(v[k], before[k])));
@@ -44,10 +45,19 @@ function take(before: Data, versions: Data[], sets: string[][]): Data | null {
   return out;
 }
 
+const found = (d: Data) => stable(COMPANY.map((k) => (k === 'companyVerifiedAt' ? null : k === 'companyFacts' && isMap(d[k]) ? { ...d[k], checkedAt: null, by: null } : d[k] ?? null)));
+/** Two people who looked up the same company, and found the same, agree. The later check is the one to keep. */
+function sameCompany(before: Data, all: Data[]): Data[] {
+  const looked = all.filter((d) => COMPANY.some((k) => !same(d[k], before[k])));
+  if (looked.length < 2 || looked.some((d) => found(d) !== found(looked[0]))) return all;
+  const last = [...looked].sort((a, b) => `${b.companyVerifiedAt} ${stable(b.companyFacts)}`.localeCompare(`${a.companyVerifiedAt} ${stable(a.companyFacts)}`))[0];
+  return all.map((d) => (looked.includes(d) ? { ...d, companyVerifiedAt: last.companyVerifiedAt, companyFacts: last.companyFacts } : d));
+}
+
 /** The customer with everyone's changes, or null if a person needs to decide. */
 export function mergeCustomer(before: Data | null, versions: { deleted: boolean; data: Data }[]): Data | null {
   if (!before || versions.some((v) => v.deleted)) return null;
-  const all = versions.map((v) => v.data);
+  const all = sameCompany(before, versions.map((v) => v.data));
   // The business's own fields are separate details, each settled on its own.
   const own = (d: Data) => (isMap(d.customFields) ? d.customFields : {});
   const fields = take(own(before), all.map(own), keysOf(own(before), ...all.map(own)).map((k) => [k]));

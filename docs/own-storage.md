@@ -137,6 +137,8 @@ Google Drive and SharePoint record who wrote every file, and Biscuit relies on t
 
 What signing can't do: changes written by versions before 27 December 2026 don't name their space, so one of those could still be copied into a space where its device hasn't written since; someone who can delete files in the shared folder can still remove or disrupt files (keep backups on, and give write access only to people who need it), and a brand-new colleague's Biscuit has nothing to compare the first keys it sees against, so it trusts them, just like the first time you meet someone. Comparing keys once in Devices writing here closes that gap.
 
+Checking a signature means downloading the file. Biscuit does that for every file once each time it's opened, and after that only for new or changed ones. Before 29 December 2026 it did it for every file on every sync.
+
 ## How it fits
 
 Both options implement the same storage contract as Google Drive and SharePoint (`packages/storage/src/sync/folderStore.ts`, `webdavStore.ts`), pass the same live check, and use the same verified backup routine. Signing: `sync/signing.ts` and `sync/signedFileStore.ts`. Tests: `tests/ownStorage.test.ts`, including forged, unsigned, edited and blocking files, and a replaced key.
