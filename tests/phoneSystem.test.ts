@@ -174,6 +174,10 @@ describe('going out', () => {
     await use(); await w.biscuit('POST', `numbers/PN${hex('1')}`);
     expect(Object.fromEntries(w.asked.at(-1)!.body)).toMatchObject({ VoiceUrl: `${AT}/phone/voice`, SmsUrl: `${AT}/phone/text`, StatusCallback: `${AT}/phone/status` });
   });
+  it('only Twilio’s own demo counts as a number nobody’s using', async () => {
+    const other = async (voice_url: string) => { w.answers(() => new Response(JSON.stringify({ incoming_phone_numbers: [{ sid: `PN${hex('1')}`, phone_number: US, voice_url }] }))); return ((await (await w.biscuit('GET', 'numbers')).json()) as any).numbers[0].other; };
+    expect([await other(''), await other('https://demo.twilio.com/welcome/voice/'), await other('https://pbx.example/?x=demo.twilio.com')]).toEqual([false, false, true]);
+  });
   it('voicemails play through the relay', async () => {
     w.answers(() => new Response('sound'));
     const r = await w.biscuit('GET', `message/RE${hex('1')}`);

@@ -70,7 +70,7 @@ export async function handlePhoneRequest(request: Request, env: PhoneEnv, now = 
   if (what === 'numbers' && !id && method === 'GET') {
     const r = await twilio('GET', 'IncomingPhoneNumbers.json?PageSize=100');
     if (!r.ok) return json({ error: r.error }, 502);
-    return json({ numbers: (r.data.incoming_phone_numbers ?? []).filter((n: any) => SID.test(n?.sid) && E164.test(n.phone_number)).map((n: any) => ({ id: n.sid, number: n.phone_number, calls: n.capabilities?.voice === true, texts: n.capabilities?.sms === true, ours: n.voice_url === `${url.origin}/phone/voice`, other: !!n.voice_url && n.voice_url !== `${url.origin}/phone/voice` && !/demo\.twilio\.com/.test(n.voice_url) })) });
+    return json({ numbers: (r.data.incoming_phone_numbers ?? []).filter((n: any) => SID.test(n?.sid) && E164.test(n.phone_number)).map((n: any) => ({ id: n.sid, number: n.phone_number, calls: n.capabilities?.voice === true, texts: n.capabilities?.sms === true, ours: n.voice_url === `${url.origin}/phone/voice`, other: !!n.voice_url && n.voice_url !== `${url.origin}/phone/voice` && !String(n.voice_url).startsWith('https://demo.twilio.com/') })) });
   }
   if (what === 'numbers' && SID.test(id) && method === 'POST') {
     if (!(await readPlan())) return json({ error: 'Save how calls are answered first.' }, 409);
