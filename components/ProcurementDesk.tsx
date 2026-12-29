@@ -39,7 +39,7 @@ import { useRecords } from '../packages/storage/src/useRecords';
 import { ApprovalRequest, canDecideApproval, decideApproval, loadStructure, requestApproval } from '../packages/storage/src/approvals';
 import { approvalNeeded } from '../packages/storage/src/businessStructure';
 import { db as approvalDb } from '../packages/storage/src/db';
-import { addRecord } from '../packages/storage/src/recordTables';
+import { payOrderByCard } from '../packages/storage/src/cardOrders';
 import StockControl from './StockControl';
 import { OwnFieldsCard, useHasOwn } from './OwnFields';
 import { LockedDetails } from './LockedDetails';
@@ -369,26 +369,9 @@ export default function ProcurementDesk({ currentEmployee }: { currentEmployee?:
       ...({ sku: stocked?.sku, lines: [{ sku: stocked?.sku, name: stocked?.item || newPO.item, quantity: Number(newPO.quantity) || 1, unitCost: blind ? undefined : Number(newPO.unitPrice) || 0, receivedQty: 0 }] } as any),
     };
 
-    // If paid upfront via card, log immediate settled outgoing
+    // Paid by card: the payment and its ledger entries, together or not at all.
     if (isCard) {
-      try {
-        const vat = vatOn(newPO.vendorName, calculatedAmount);
-        addRecord('financialTransactions', {
-          id: randomRef('TX', 10),
-          type: 'outgoing',
-          category: 'Supplier Payable',
-          reference: `${poNum} (Corporate Card Upfront)`,
-          counterparty: newPO.vendorName,
-          grossAmount: calculatedAmount + vat,
-          vatAmount: vat,
-          netAmount: calculatedAmount,
-          status: 'Settled',
-          paymentMethod: 'Corporate Card',
-          timestamp: new Date().toISOString()
-        }).catch(console.warn);
-      } catch (err) {
-        console.warn(err);
-      }
+      try { await payOrderByCard({ poNumber: poNum, vendorName: newPO.vendorName, net: calculatedAmount, vat: vatOn(newPO.vendorName, calculatedAmount) }); } catch (err) { return alert(`The order wasn’t saved, because the payment couldn’t be recorded. ${err instanceof Error ? err.message : ''}`); }
     }
 
     setPos([entry, ...pos]);

@@ -33,6 +33,7 @@ import { CIS_METHOD } from '../packages/storage/src/cis';
 import { draftFromTime, showTime, TimeEntry, toBill } from '../packages/storage/src/timeTracking';
 import { Job, jobPrice, jobsToBill } from '../packages/storage/src/jobs';
 import { draftFromJob } from '../packages/storage/src/jobStore';
+import LongList from './LongList';
 import RecurringInvoices from './RecurringInvoices';
 import { claimReminder, issueInvoice, markSent, mirrorToContact, payInvoice, releaseReminder, voidInvoice } from '../packages/storage/src/invoiceStore';
 import { NO_TAX, RATE_FROM, home, homeUnit, isHome, booksInPounds, ukTax, YOUR_RATES } from '../packages/storage/src/homeCurrency';
@@ -95,6 +96,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
   const [payError, setPayError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState<'open' | 'overdue' | 'draft' | 'paid' | 'all'>('open');
+  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -135,10 +137,11 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       if (filter === 'paid') return i.status === 'paid';
       return true;
     })
+    .filter(i => { const want = search.trim().toLowerCase(); return !want || [i.number, i.customerName, i.customerEmail, i.lines?.map(l => l.description).join(' ')].some(x => String(x || '').toLowerCase().includes(want)); })
     .sort((a, b) => (b.issueDate || b.createdAt).localeCompare(a.issueDate || a.createdAt));
 
   const contactFor = useCallback((inv: Invoice) => contacts.find(c => belongsTo(inv, c as any)), [contacts]);
-  const wonDeals = contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all));
+  const wonDeals = useMemo(() => contacts.filter(c => (Number(c.dealValue) || 0) > 0 && !isAlreadyInvoiced(c as any, all)), [contacts, all]);
   const unbilled = invoices ? ordersToInvoice(orders, all) : [];
   const unbilledTime = useMemo(() => toBill(time, all), [time, all]);
   const unbilledJobs = useMemo(() => jobsToBill(jobs, all), [jobs, all]);
@@ -450,6 +453,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
       {canEdit && <RecurringInvoices contacts={contacts} settings={settings} invoices={invoices ?? []} stripe={!!stripe?.connected} onMade={() => setFilter('draft')} onPaid={onContactUpdated} />}
 
       {/* List */}
+      {all.length > 10 && <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Invoice number, customer or what it was for" aria-label="Search invoices" className={input} />}
       {shown.length === 0 ? (
         <div className="p-10 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-400 space-y-2">
           <FileText className="w-6 h-6 mx-auto text-slate-600" />
@@ -471,7 +475,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-              {shown.map(inv => {
+              <LongList items={shown} on={`${filter}|${search}`} columns={8}>{(some) => some.map(inv => {
                 const tot = invoiceTotals(inv);
                 const st = displayStatus(inv, t);
                 const late = daysOverdue(inv, t);
@@ -518,7 +522,7 @@ export default function InvoicesDesk({ contacts, onContactUpdated, canEdit, star
                     </td>
                   </tr>
                 );
-              })}
+              })}</LongList>
             </tbody>
           </table>
         </div>

@@ -143,6 +143,10 @@ import { CompanyFacts, CompanyFound, companyNumber, findCompanies, inTrouble, lo
 import MarketingDesk, { LEAD_SOURCES } from '../components/MarketingDesk';
 import DataImportWizard from '../components/DataImportWizard';
 import DepartmentNewsfeed from '../components/DepartmentNewsfeed';
+import LongList from './LongList';
+import SignOutEverywhere, { OPEN_SIGN_OUT_EVERYWHERE } from './SignOutEverywhere';
+import SaveTrouble, { NewerBiscuit } from './SaveTrouble';
+import { ScreenGuard } from './SafetyNet';
 import DisconnectedBanner from './DisconnectedBanner';
 import { customerProblems, sameCustomers, tidyCustomer } from '../packages/storage/src/customerChecks';
 import { scopeContactsByOrg } from '../packages/storage/src/orgEngine';
@@ -676,6 +680,8 @@ function Dashboard() {
     // Start again from nothing: no records left in this page's memory.
     window.location.replace('/');
   };
+
+  const signOutEverywhere = () => { window.dispatchEvent(new Event(OPEN_SIGN_OUT_EVERYWHERE)); };
 
   const handleDisconnectGoogle = () => {
     disconnectGoogle();
@@ -1266,6 +1272,7 @@ function Dashboard() {
       more('Help and support', 'it_helpdesk'),
       { label: 'Show everything', text: 'Every department’s screens. Come back any time.', onPick: () => chooseView('full') },
       { label: 'Sign out', onPick: handleSignOut },
+      ...(isSample() ? [] : [{ label: 'Sign out everywhere', text: 'If a computer’s been lost or stolen', onPick: signOutEverywhere }]),
     ] },
   ];
 
@@ -1369,6 +1376,7 @@ function Dashboard() {
               </select>
               <button onClick={() => chooseView('simple')} className="whitespace-nowrap text-[11px] text-slate-400 hover:text-slate-200 underline">Simple view</button>
               <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+            {!isSample() && <button onClick={signOutEverywhere} title="If a computer’s been lost or stolen" className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out everywhere</button>}
             </div>
         ) : (
           <div className="flex items-center gap-2">
@@ -1385,6 +1393,7 @@ function Dashboard() {
               </span>
             )}
             <button onClick={handleSignOut} className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out</button>
+            {!isSample() && <button onClick={signOutEverywhere} title="If a computer’s been lost or stolen" className="whitespace-nowrap text-[11px] text-slate-500 hover:text-slate-300 underline">Sign out everywhere</button>}
           </div>
         )}
 
@@ -1957,6 +1966,9 @@ function Dashboard() {
         />
       )}
 
+      {!isSample() && <SignOutEverywhere onSignOut={handleSignOut} />}
+      <NewerBiscuit />
+      <SaveTrouble />
       {/* Team sync conflicts need a person's decision: say so on every screen */}
       <DisconnectedBanner />
       <TeamSyncStoppedBanner onReview={() => setShowSyncModal(true)} />
@@ -1971,6 +1983,8 @@ function Dashboard() {
       {/* Website chats on every screen, once a form with live chat is published */}
       <LiveChat contacts={contacts} onOpenContact={(c) => setSelectedDealForDrawer(c)} currentUser={senderName} />
 
+      {/* From here to the pop-ups, one screen that can't be drawn doesn't take the rest with it. */}
+      <ScreenGuard on={viewMode} name={screenName}>
       {/* Screen: Telephony & CTI */}
       {viewMode === 'telephony' && (isMD || allowedTabs.includes('telephony')) && (
         <TelephonyDesk
@@ -2189,7 +2203,7 @@ function Dashboard() {
                 </div>
 
                 <div className="space-y-2.5 flex-1 overflow-y-auto">
-                  {colContacts.map(c => {
+                  <LongList items={colContacts} step={50}>{(some) => some.map(c => {
                     const sla = calculateSLAStatus(c);
 
                     return (
@@ -2302,7 +2316,7 @@ function Dashboard() {
                         </div>
                       </div>
                     );
-                  })}
+                  })}</LongList>
                 </div>
               </div>
             );
@@ -2348,7 +2362,7 @@ function Dashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
-              {contacts.map((c) => (
+              <LongList items={contacts} columns={6}>{(some) => some.map((c) => (
                 <tr key={c.id} onClick={() => setSelectedDealForDrawer(c)} className="hover:bg-slate-800/30 cursor-pointer">
                   <td className="px-6 py-4 font-mono text-emerald-400 font-semibold text-xs">{c.accountNumber}</td>
                   <td className="px-6 py-4 font-semibold text-slate-100">{c.name}</td>
@@ -2363,7 +2377,7 @@ function Dashboard() {
                     </span>
                   </td>
                 </tr>
-              ))}
+              ))}</LongList>
             </tbody>
           </table>
         </section>
@@ -2431,6 +2445,8 @@ function Dashboard() {
 
       {/* Text to put in with a shortcut. Every department writes to people, so everyone has it. */}
       {viewMode === 'templates' && <QuickActions me={currentProfile} manages={isMD || canAccessManagerHub(currentProfile)} />}
+
+      </ScreenGuard>
 
       {/* Manual Business Intake Modal */}
       {isModalOpen && (
@@ -2636,6 +2652,7 @@ function Dashboard() {
       )}
 
       {/* Deal Detail Drawer */}
+      <ScreenGuard on={String(selectedDealForDrawer?.id ?? '')} name="This customer" onClose={() => setSelectedDealForDrawer(null)}>
       <DealDetailDrawer
         contact={contacts.find(c => c.id === selectedDealForDrawer?.id) ?? selectedDealForDrawer}
         isOpen={Boolean(selectedDealForDrawer)}
@@ -2652,6 +2669,7 @@ function Dashboard() {
           triggerDebouncedSync();
         }}
       />
+      </ScreenGuard>
 
       <QuickType me={currentProfile} contacts={contacts} seesMoney={seesMoney} onManage={() => { setSelectedDealForDrawer(null); goTo('templates'); }} onChanged={loadData} />
 

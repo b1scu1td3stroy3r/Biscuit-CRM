@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { openToken } from '../lib/tokenSeal';
+import { openSession } from '../lib/signedOut';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/google/start/route';
@@ -66,7 +66,7 @@ describe('/api/auth/google/callback', () => {
     expect(res.cookies.get('biscuit_rt_google')).toMatchObject({ httpOnly: true });
     // Stored encrypted, never as the raw token.
     expect(res.cookies.get('biscuit_rt_google')!.value).not.toContain(RT);
-    expect(openToken('google', res.cookies.get('biscuit_rt_google')!.value)?.token).toBe(RT);
+    expect(openSession('google', res.cookies.get('biscuit_rt_google')!.value)?.token).toBe(RT);
     expect(res.cookies.get(GOOGLE_OAUTH_COOKIE)!.value).toBe('');
   });
 

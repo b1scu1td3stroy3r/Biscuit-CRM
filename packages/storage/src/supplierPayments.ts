@@ -6,6 +6,7 @@
 // file, or the same bill into two.
 
 import { db } from './db';
+import { billedAgain } from './cardOrders';
 import { loadStructure } from './approvals';
 import { needsTwo, storedBook, teamBankState } from './bankVotes';
 import { buildPaymentCsv, buildStandard18, BuiltBatch, PayerAccount, SupplierPayment } from './bacs';
@@ -34,8 +35,10 @@ export async function makePaymentFile(o: { ids: string[]; payer: PayerAccount; f
     const book = await storedBook(), two = needsTwo(await loadStructure(), book);
     const rows = await bills.bulkGet([...new Set(o.ids)]);
     const { banks, checks } = await storedBanksAndChecks();
+    const twice = billedAgain(await bills.toArray());
     const payments = rows.map((b): SupplierPayment => {
       if (!b || !waitingToPay(b)) throw new Error('One of these bills has been paid or removed since you opened this. Look at the list again.');
+      if (twice.has(b.id)) throw new Error(`${b.counterparty}: ${billReference(b)} was paid by card when it was ordered, so it can’t go in a payment file.`);
       if (b.bacsBatchRef) throw new Error(`${b.counterparty}: this bill is already in payment file ${b.bacsBatchRef}.`);
       if (isHeld(two ? teamBankState(b.counterparty, banks, book) : bankState(b.counterparty, banks, checks))) throw new Error(`${b.counterparty}: their bank details haven’t been confirmed${two ? ' by a second person' : ''}, so this payment is on hold.`);
       const key = supplierKey(b.counterparty);

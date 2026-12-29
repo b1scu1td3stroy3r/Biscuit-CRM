@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { openToken } from '../lib/tokenSeal';
+import { openSession } from '../lib/signedOut';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as start } from '../app/api/auth/microsoft/start/route';
@@ -84,7 +84,7 @@ describe('/api/auth/microsoft/callback', () => {
     expect(location).not.toContain('at');
     const rt = res.cookies.get('biscuit_rt_ms')!;
     expect(rt.value).not.toContain('rt-secret');
-    expect(openToken('microsoft', rt.value)?.token).toBe('rt-secret');
+    expect(openSession('microsoft', rt.value)?.token).toBe('rt-secret');
     expect(rt.httpOnly).toBe(true);
     expect(res.cookies.get(MS_OAUTH_COOKIE)!.value).toBe('');
   });
@@ -159,6 +159,7 @@ describe('/api/auth/microsoft/refresh', () => {
     vi.resetModules();
     const asked: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => {
+      if (_u.includes('signed-out.json')) return new Response('{}', { status: 404 });
       const scope = new URLSearchParams(init.body).get('scope') || '';
       asked.push(scope);
       return scope.includes('Sites.Selected')

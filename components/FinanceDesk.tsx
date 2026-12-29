@@ -92,6 +92,8 @@ import { invoiceForContact, issueInvoice, leaveCashAccounting, mirrorToContact, 
 import { ledgerStatements } from '../packages/storage/src/ledger';
 import { settleSupplierBill } from '../packages/storage/src/bankMatchStore';
 import BooksWaiting from './BooksWaiting';
+import PaidByCard from './PaidByCard';
+import { billedAgain } from '../packages/storage/src/cardOrders';
 import { CreditNote, isRefundTo, KnownRefund, Refund, REFUND_CATEGORY, refundsKnown } from '../packages/storage/src/creditNotes';
 import { CreditNoteModal, CreditNotesPanel } from './CreditNotes';
 import { moneyIn } from '../packages/storage/src/moneyIn';
@@ -1569,6 +1571,7 @@ export default function FinanceDesk({
       {activeTab === 'payables' && !inMoney && (() => {
         const supplierPayables = transactions.filter(t => t.category === 'Supplier Payable' || t.category === 'Shipping Courier' || t.category === EXPENSE_CATEGORY);
         const pendingPayables = supplierPayables.filter(t => t.status === 'Pending');
+        const twice = billedAgain(transactions);
         const settledPayables = supplierPayables.filter(t => t.status === 'Settled');
 
         return (
@@ -1645,7 +1648,7 @@ export default function FinanceDesk({
                     {pendingPayables.map(tx => (
                       <tr key={tx.id} className="hover:bg-slate-800/40 transition">
                         <th scope="row" className="py-3 px-4 font-bold text-purple-300">{tx.reference}</th>
-                        <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}</td>
+                        <td className="py-3 px-4 font-sans font-bold text-white">{tx.counterparty}{twice.has(tx.id) && <PaidByCard card={twice.get(tx.id)!} />}</td>
                         <td className="py-3 px-4 text-right text-slate-200">{homeSign()}{tx.netAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right text-slate-400">{homeSign()}{tx.vatAmount.toFixed(2)}</td>
                         <td className="py-3 px-4 text-right font-black text-rose-400">{isForeign(tx) ? <>{formatMoney(tx.foreignAmount ?? 0, tx.currency!)}<span className="block font-normal text-slate-400">about {homeSign()}{tx.grossAmount.toFixed(2)}</span></> : `${homeSign()}${tx.grossAmount.toFixed(2)}`}</td>
@@ -1684,7 +1687,7 @@ export default function FinanceDesk({
               </div>
             </div>
 
-            {ukTax() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY)} currentUser={currentUser} />}
+            {ukTax() && <SupplierPayments bills={pendingPayables.filter((t) => t.category !== EXPENSE_CATEGORY && !twice.has(t.id))} currentUser={currentUser} />}
 
             {/* Settled Supplier Invoices History */}
             <div className="space-y-3 pt-4">

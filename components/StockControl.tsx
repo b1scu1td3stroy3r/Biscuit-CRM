@@ -11,7 +11,7 @@ import { liveQuery } from 'dexie';
 import { AlertTriangle, ClipboardCheck, History, PackagePlus, Plus, ShieldCheck, X } from 'lucide-react';
 import { db, InventoryItem } from '../packages/storage/src/db';
 import { POLike, StockMovement, available, canPay, needsReorder, normaliseSku, poLines, suggestedOrderQty, threeWayMatch } from '../packages/storage/src/stock';
-import { approveSupplierInvoice, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
+import { approveSupplierInvoice, CardPaymentMissing, countStock, findItem, moveStock, receiveGoods, recordSupplierInvoice } from '../packages/storage/src/stockStore';
 import { placeName, readScan, StockPart, StockPlace } from '../packages/storage/src/warehouse';
 import { newRecordId } from '../packages/storage/src/contract/ids';
 import { currentVatBasis } from '../packages/storage/src/invoiceStore';
@@ -372,8 +372,9 @@ function InvoiceCheckModal({ po, by, onClose, onSaved }: { po: any; by: string; 
     try {
       await recordSupplierInvoice(po.id, { number: number.trim(), date, lines: inv, vat });
       if (approve) {
-        await approveSupplierInvoice(po.id, by, match.ok ? undefined : override, await currentVatBasis());
-        onSaved(`Invoice ${number} approved: it's in Finance → Bills to pay, ready to pay.`);
+        const basis = await currentVatBasis(), ok = (evenSo?: boolean) => approveSupplierInvoice(po.id, by, match.ok ? undefined : override, basis, evenSo);
+        const said = await ok().catch((e) => { if (e instanceof CardPaymentMissing && confirm(`${e.message}\n\nOnly press OK if you’re sure it was never paid by card. The whole bill will be added to pay.`)) return ok(true); throw e; });
+        onSaved(`Invoice ${number} approved. ${said ?? 'It’s in Finance → Bills to pay, ready to pay.'}`);
       } else onSaved(match.ok ? 'Saved: the invoice matches.' : 'Saved and on hold: it doesn’t match yet.');
     } catch (e: any) { setErr(e.message); }
   };

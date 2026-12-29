@@ -4,6 +4,7 @@
 // record the customer's answer, and turn an accepted quote into an invoice or
 // a sales order. Replaces the old CPQ pop-up, which only showed an alert.
 
+import LongList from './LongList';
 import { dayHere, locale, TaxWord, taxWord } from '../packages/storage/src/country';
 import { useCosts } from './useCosts';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -300,14 +301,14 @@ export default function QuotesDesk({ money = false, me, contacts, onAddCustomer,
           <thead className="bg-slate-900 text-slate-400"><tr><th className="text-left px-3 py-2">Quote</th><th className="text-left px-3 py-2">Customer</th><th className="text-right px-3 py-2">Total</th><th className="text-left px-3 py-2">Valid until</th><th className="text-left px-3 py-2">Status</th></tr></thead>
           <tbody>
             {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-slate-500">No quotes yet. Choose a customer and start one.</td></tr>}
-            {shown.map((q) => { const st = STATUS[statusOf(q)]; return (
+            <LongList items={shown} on={filter} columns={5}>{(some) => some.map((q) => { const st = STATUS[statusOf(q)]; return (
               <tr key={q.id} className="border-t border-slate-800 hover:bg-slate-900/60 cursor-pointer" onClick={() => { setViewing(q.id); setEditing(null); setMsg(null); }}>
                 <th scope="row" className="px-3 py-2 text-slate-100"><button className="font-semibold hover:underline">{q.number || '(unsaved)'}{q.version > 1 ? ` v${q.version}` : ''}</button></th>
                 <td className="px-3 py-2 text-slate-300">{q.customerName}</td>
                 <td data-label="Total" className="px-3 py-2 text-right text-slate-200">{gbp(quoteTotals(q).total)}</td>
                 <td data-label="Valid until" className="px-3 py-2 text-slate-400">{q.validUntil}</td>
                 <td className="px-3 py-2"><span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span></td>
-              </tr>); })}
+              </tr>); })}</LongList>
           </tbody>
         </table>
       </div>
