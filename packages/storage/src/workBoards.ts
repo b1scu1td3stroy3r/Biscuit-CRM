@@ -8,15 +8,16 @@
 // cleanItem check the shape of everything before a screen uses it.
 
 import { locale } from './country';
+import { isLinkType, LinkType, withLinks } from './boardLinks';
 import { addsUp, Checks, cleanChecks, cleanSums, sayDays, Sum } from './boardSums';
 import type { BoardScope } from './whiteboard';
 import { validDate } from './leave';
 import { home, homeUnit } from './homeCurrency';
 
-export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item';
+export type FieldType = 'status' | 'text' | 'notes' | 'number' | 'money' | 'hours' | 'percent' | 'date' | 'person' | 'customer' | 'tick' | 'link' | 'item' | LinkType;
 export const FIELD_LABEL: Record<FieldType, string> = {
   status: 'Choices (status, stage, type)', text: 'Short text', notes: 'Notes', number: 'Number', money: `Money (${homeUnit()})`, hours: 'Hours of work', percent: 'Percentage done',
-  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board',
+  date: 'Date', person: 'Person on your team', customer: 'Customer', tick: 'Tick box', link: 'Web link', item: 'Item on another board', job: 'Job', supplier: 'Supplier', stock: 'Something in stock',
 };
 export const FIELD_TYPES = Object.keys(FIELD_LABEL) as FieldType[];
 
@@ -55,6 +56,8 @@ export interface WorkBoard {
   /** Columns that work something out, and what the others insist on. Beside `fields`, where older versions leave them alone. */
   sums?: Sum[];
   checks?: Checks;
+  /** Columns kept beside the others when it's saved (boardLinks.ts). Once it's been read, only kinds a newer version added. */
+  links?: unknown[];
   createdById?: number;
   createdAt: string;
   updatedAt: string;
@@ -105,7 +108,7 @@ export function cleanValue(f: Field, v: unknown): Value | undefined {
     case 'link': return typeof v === 'string' ? safeLink(v)?.slice(0, 500) : undefined;
     case 'date': return typeof v === 'string' && validDate(v) ? v : undefined;
     case 'tick': return v === true ? true : undefined;
-    case 'person': case 'customer': case 'item': return isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined;
+    case 'person': case 'customer': case 'item': case 'job': case 'supplier': case 'stock': return isRef(v) && v.id ? { id: v.id.slice(0, 80), name: v.name.slice(0, 200) } : undefined;
     default: {
       const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[£,%\s]/g, '')) : NaN;
       if (!Number.isFinite(n) || Math.abs(n) > 1e12) return undefined;
@@ -147,8 +150,8 @@ export function cleanFields(raw: unknown): Field[] {
 
 export function cleanBoard(x: any): WorkBoard | null {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || typeof x.scope !== 'string') return null;
-  const fields = cleanFields(x.fields), sums = cleanSums(x.sums, fields), checks = cleanChecks(x.checks, fields), { sums: _s, checks: _c, ...rest } = x;
-  return { ...rest, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields, ...(sums.length ? { sums } : {}), ...(Object.keys(checks).length ? { checks } : {}), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
+  const put = withLinks(cleanFields(x.fields), x.links, MAX_FIELDS), fields = put.fields, sums = cleanSums(x.sums, fields), checks = cleanChecks({ ...(x.checks && typeof x.checks === 'object' ? x.checks : {}), ...put.checks }, fields), { sums: _s, checks: _c, links: _l, ...rest } = x;
+  return { ...rest, name: str(x.name, 80) || 'Untitled board', about: str(x.about, 300) || undefined, app: str(x.app, 80) || undefined, fields, ...(put.left.length ? { links: put.left } : {}), ...(sums.length ? { sums } : {}), ...(Object.keys(checks).length ? { checks } : {}), createdAt: str(x.createdAt, 40), updatedAt: str(x.updatedAt, 40), updatedBy: str(x.updatedBy, 200) };
 }
 
 export function cleanItem(x: any, fields: Field[]): WorkItem | null {

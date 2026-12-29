@@ -9,6 +9,12 @@
 - Companies in the UK don't have a list of rates, so they're never asked.
 - Everyone needs to reload Biscuit. A computer on an older version still takes any change.
 
+**Boards that point at jobs, suppliers and stock** (29 December 2026)
+- New kinds of column: a job, a supplier, or something in stock. Start typing and choose from the list, then open the record from the item. ([guide](docs/boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock))
+- Customers, jobs, suppliers and stock items now show what your boards have about them, with a box to add more. You only see boards you can open.
+- Forms can ask for them too.
+- Colleagues on an older version don't see these columns, but don't lose them.
+
 **Boards: columns that work things out, and rules** (28 December 2026)
 - Add a column that multiplies two others, totals another board, or works out a date, such as what a van's repairs have cost or how much of a budget is left. You choose from lists: there's no formula to type. ([guide](docs/boards-and-workload.md#columns-that-work-something-out))
 - Say a column has to be filled in, always or only for a certain choice. Set the lowest and highest number, or allow no two the same. ([guide](docs/boards-and-workload.md#what-a-column-insists-on))

@@ -1,6 +1,6 @@
 # Building your own apps
 
-**Status, 28 December 2026: steps 1 and 2 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out) and [rules](boards-and-workload.md#what-a-column-insists-on). Steps 3 to 5 aren't built. The choices [at the end](#to-decide) were agreed as suggested.
+**Status, 29 December 2026: steps 1 to 3 are built.** You can make [apps of your own](boards-and-workload.md#apps-several-boards-that-work-together), with [columns that work something out](boards-and-workload.md#columns-that-work-something-out) [rules](boards-and-workload.md#what-a-column-insists-on), and [links to customers, jobs, suppliers and stock](boards-and-workload.md#links-to-customers-jobs-suppliers-and-stock). Steps 4 and 5 aren't built. The choices [at the end](#to-decide) were agreed as suggested.
 
 An app is a set of lists that work together, made without writing code: equipment and its servicing, or suppliers and their yearly assessments.
 
@@ -79,7 +79,7 @@ Each is its own pull request, and useful without the next.
 
 1. **Apps of your own** (built): name, icon, boards as tabs, a place in the menu, a front page, and the six new ready-made ones.
 2. **Columns that work something out, and rules** (built)**.**
-3. **Links to jobs, suppliers and stock,** and a customer's boards shown on their record.
+3. **Links to jobs, suppliers and stock** (built)**,** and what's on boards shown on the record itself, customers included.
 4. **Photos, and saving an app as a file.** Photos are made smaller first, encrypted, and sent separately from team sync, as files in messages are.
 5. **Apps only some people can read,** using the groups from [locked details](field-permissions.md). The proposal for [bigger companies](groups-and-bigger-companies.md) would keep departments in shared folders of their own. If that goes ahead, it may do this job for whole departments, so settle it first.
 

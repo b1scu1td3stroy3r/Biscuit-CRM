@@ -9,6 +9,8 @@ import { newRecordId } from './contract/ids';
 import { db, EmployeeProfile } from './db';
 import { agreersFor, cleanTeamForm, askedBefore, formProblem, inTheWay, inWords, readAnswers, sayWho, stepApplies, stepOf, sumOf, TeamForm, titleFor } from './teamForms';
 import { canApprove, canDesign, canOpen, findRef, refTo } from './workBoardStore';
+import { isLinkType } from './boardLinks';
+import { linkRows } from './boardLinkStore';
 import { wrongWith } from './boardSums';
 import { cleanBoard, cleanItem, MAX_ITEMS, Ref, showValue, WorkBoard, WorkItem } from './workBoards';
 
@@ -161,6 +163,7 @@ export interface FormsData { forms: FormHere[]; waiting: ApprovalRequest[]; sent
 export async function loadForms(me: EmployeeProfile): Promise<FormsData> {
   const [forms, boards, items, people, approvals] = await Promise.all([db.teamForms.toArray(), db.workBoards.toArray(), db.workItems.toArray(), db.employees.toArray(), db.approvals.where('kind').equals('form').toArray()]);
   const mine = people.find((p) => p.id === me.id) ?? me;
+  const asked = new Set(forms.map((f) => f.boardId)), rows = await linkRows(boards.filter((b) => asked.has(b.id)).flatMap((b) => cleanBoard(b) ?? []));
   return {
     people: people.filter((p) => p.status !== 'Dormant'),
     forms: forms.flatMap((x) => {
@@ -168,7 +171,7 @@ export async function loadForms(me: EmployeeProfile): Promise<FormsData> {
       if (!form || !board || !canOpen(form.scope, me, people)) return [];
       const lists: FormHere['lists'] = {};
       // Only the names, and only from boards the form was made to ask about.
-      for (const q of form.questions) { const f = board.fields.find((y) => y.id === q.field); if (f?.type === 'item' && f.boardId) lists[f.id] = items.filter((i) => i.boardId === f.boardId && !i.personal && typeof i.name === 'string').map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); }
+      for (const q of form.questions) { const f = board.fields.find((y) => y.id === q.field); if (f?.type === 'item' && f.boardId) lists[f.id] = items.filter((i) => i.boardId === f.boardId && !i.personal && typeof i.name === 'string').map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); else if (f && isLinkType(f.type)) lists[f.id] = rows[f.type].filter((r) => !r.old).map((r) => ({ id: r.key, name: r.label })); }
       return [{ form, board, problem: formProblem(form, board), lists }];
     }).sort((a, b) => a.form.name.localeCompare(b.form.name)),
     waiting: approvals.filter((r) => canDecideApproval(me, r) && !inTheWay(r, approvals, me)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
